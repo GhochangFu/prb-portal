@@ -15,11 +15,9 @@
   "dependencies": {
     "@prb/config": "workspace:*",
     "bullmq": "^6.7.10",
-    "ioredis": "^6.1.0",
-    "pino": "^10.4.0"
+    "ioredis": "^6.1.0"
   },
   "devDependencies": {
-    "@prb/testing": "workspace:*",
-    "vitest": "^5.1.2"
+    "@prb/testing": "workspace:*"
   }
 }
