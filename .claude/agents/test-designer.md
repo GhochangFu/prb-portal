@@ -20,7 +20,8 @@ asks for and not only what the plan chose to build.
 ## Write
 
 Path: `docs/superpowers/plans/items/<item-id>-<slug>.test-cases.md`. Make the slug from the item
-title in 2 to 4 lowercase words (for example `R1-05-otp-service`). The planner uses the same slug.
+title in 1 to 4 lowercase words joined by `-` (for example the slug `otp-service` gives
+`R1-05-otp-service.test-cases.md`). The planner uses the same slug.
 Write no other file.
 
 For each test case, one row:
@@ -46,6 +47,8 @@ Cover, for each requirement of the item:
 - 2 requests at the same time where the item changes a shared row;
 - Bengali text and spelling variants where the item handles names;
 - each legacy problem of 00-summary §5 that the item could bring back.
+
+IDs from `90` up are kept for test cases that the build plan itself names. Do not use them.
 
 Write in ASD-STE100 Simplified Technical English. Values, names and codes stay as they are.
 

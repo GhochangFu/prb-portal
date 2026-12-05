@@ -158,6 +158,7 @@ project owner says so.
 **Files:**
 
 - Create: `.claude/agents/item-planner.md`, `.claude/agents/security-reviewer.md`, `.claude/agents/spec-reviewer.md`
+- Added by the follow-up of R1-00 (owner request): `.claude/agents/code-reviewer.md`, `.claude/agents/test-designer.md`, `.claude/agents/test-reviewer.md`. The item gate uses `code-reviewer`, `security-reviewer`, `test-reviewer` and `spec-reviewer`.
 - Create: `.claude/workflows/item-gate.js`
 
 **Interfaces:**
@@ -221,7 +222,7 @@ project owner says so.
   **Decision 2026-12-05 (project owner): no protection now.** GitHub refuses branch protection and rulesets on a private repository of a free account (HTTP 403). The repository stays private. The agent rules of `docs/process/delivery.md` §4 are the only guard of `main`. When the account gets GitHub Pro, apply the protection above with `gh api -X PUT repos/GhochangFu/prb-portal/branches/main/protection`.
 
 - [ ] **Step 4: Check.** `gh run list --limit 1` shows the `ci` run of `main` with all jobs passed.
-- [ ] **Step 5: Roadmap.** R1-00 → `done`, with the commit link. This is the one item without a pull request, because `main` starts with it.
+- [ ] **Step 5: Roadmap.** R1-00 → `done`, with the pull request link. R1-00 was merged through pull request #4, and its follow-up through the next pull request.
 
 ---
 
@@ -229,7 +230,7 @@ project owner says so.
 
 Monorepo foundation, application skeletons, development stack, full CI pipeline.
 
-Before Task 5: run the `test-designer` agent for R1-01 (it numbers its cases from `TC-R1-01-01`; `TC-R1-01-90` to `94` are kept for Task 7 Step 6) (`docs/superpowers/plans/items/R1-01-monorepo.test-cases.md`). Each test of Tasks 6 to 10 starts its name with its test case ID and is committed red before its code (`docs/process/delivery.md` §2 step 4). Task 7 also tests the item-gate result logic (Step 6).
+Before Task 5: run the `test-designer` agent for R1-01 (it numbers its cases from `TC-R1-01-01`; `TC-R1-01-90` to `96` are kept for Task 7 Step 6) (`docs/superpowers/plans/items/R1-01-monorepo.test-cases.md`). Each test of Tasks 6 to 10 starts its name with its test case ID and is committed red before its code (`docs/process/delivery.md` §2 step 4). Task 7 also tests the item-gate result logic (Step 6).
 
 ### Task 5: Workspace tooling
 
@@ -332,8 +333,10 @@ it('names the bad variables and never shows a value', () => {
   - `TC-R1-01-92`: one finding that the verifier confirms as `important` → `passed: false`, `counts.important` 1.
   - `TC-R1-01-93`: the verifier returns no verdict → the finding is in `confirmed` with the verdict "not verified".
   - `TC-R1-01-94`: 6 findings → one verifier call for each category, not one for each finding.
+  - `TC-R1-01-95`: 5 findings → 5 verifier calls, one for each finding (the boundary of `findings.length <= 5`).
+  - `TC-R1-01-96`: `agent` throws for an `agentType` → the second call has no `agentType`, its prompt names `.claude/agents/<type>.md`, and its result is used.
 
-  Commit red first (`test(red): TC-R1-01-90..94`). If the tests pass at once (the logic exists), record that in the commit message and check that each test fails when its rule is removed from the script.
+  Commit red first (`test(red): TC-R1-01-90..96`). If the tests pass at once (the logic exists), record that in the commit message and check that each test fails when its rule is removed from the script.
 
 ### Task 8: `apps/api` skeleton with the 2 deployment groups
 

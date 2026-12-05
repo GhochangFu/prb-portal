@@ -20,7 +20,8 @@ run the test, coverage and check scripts of the repository.
    `pnpm test:coverage` if the script exists. Docker must run for the integration tests. If a script
    does not exist yet, say so in the evidence of one finding and continue.
 2. **Failing tests.** Each failing test is an important finding. Quote the test name and the error.
-3. **Test cases.** For each test case ID `TC-<item>-<nn>` of the file, find the test whose name has the
+3. **Test cases.** For each test case ID `TC-<item>-<nn>` of the file, and each test case ID that the
+   item plan or the build plan names for the item, find the test whose name has the
    ID (`grep -rn "TC-R1-05-03"`). A test case without a test, or with a skipped test, is an important
    finding.
 4. **Test quality.** Read each changed test:

@@ -101,25 +101,22 @@ const REVIEWERS = [
   },
 ];
 
-// A project agent is in the registry only after a session restart. Without it, the default
-// agent reads the agent file and follows it.
+// Each reviewer is a project agent (.claude/agents/<agentType>.md). A project agent is in the
+// registry only after a session restart. Without it, a default agent reads the agent file and
+// follows it.
 async function review(r) {
   const opts = { label: `review:${r.category}`, phase: 'Review', schema: FINDINGS };
-  const prompt = `${CONTEXT}\n\n${r.prompt}`;
-  if (r.agentType) {
-    let res = null;
-    try {
-      res = await agent(prompt, { ...opts, agentType: r.agentType });
-    } catch (e) {
-      log(`agent type ${r.agentType} is not available (${String(e).slice(0, 80)}); using the file`);
-    }
-    if (res) return res;
-    return agent(
-      `${CONTEXT}\n\nRead .claude/agents/${r.agentType}.md. Act as that agent: follow its body. ${r.prompt}`,
-      opts,
-    );
+  let res = null;
+  try {
+    res = await agent(`${CONTEXT}\n\n${r.prompt}`, { ...opts, agentType: r.agentType });
+  } catch (e) {
+    log(`agent type ${r.agentType} is not available (${String(e).slice(0, 80)}); using the file`);
   }
-  return agent(prompt, opts);
+  if (res) return res;
+  return agent(
+    `${CONTEXT}\n\nRead .claude/agents/${r.agentType}.md. Act as that agent: follow its body. ${r.prompt}`,
+    opts,
+  );
 }
 
 phase('Review');
