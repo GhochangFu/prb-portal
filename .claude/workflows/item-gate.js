@@ -3,7 +3,7 @@ export const meta = {
   description:
     'Review the diff of one roadmap item with 4 reviewers in parallel, then verify each finding',
   whenToUse:
-    'Before the pull request of a WBPRB roadmap item (docs/process/delivery.md step 4). args = { itemId, base, specSections }',
+    'Before the pull request of a WBPRB roadmap item (docs/process/delivery.md §2 step 5). args = { itemId, base, specSections }',
   phases: [
     { title: 'Review', detail: 'correctness, security, tests and spec reviewers in parallel' },
     { title: 'Verify', detail: 'check each finding against the code' },

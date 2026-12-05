@@ -1,6 +1,6 @@
 ---
 name: test-designer
-description: Writes the test cases of one roadmap item of the WBPRB portal from the design, before the build. Use after the item plan is written. Give it the item ID.
+description: Writes the test cases of one roadmap item of the WBPRB portal from the design, before the build. Use first for each item, before the plan (docs/process/delivery.md §2 step 1). Give it the item ID.
 tools: Read, Grep, Glob, Write
 ---
 
@@ -16,11 +16,11 @@ asks for and not only what the plan chose to build.
    names this item.
 3. `docs/process/delivery.md` §3: the gates (audit test, permission test, integration tests).
 4. The legacy problems in `docs/discovery/00-summary.md` §5 that the item touches.
-5. Read the item plan only at the end, to give each test case the plan task that owns it.
 
 ## Write
 
-Path: `docs/superpowers/plans/items/<item-id>-<slug>.test-cases.md`, with the same slug as the plan.
+Path: `docs/superpowers/plans/items/<item-id>-<slug>.test-cases.md`. Make the slug from the item
+title in 2 to 4 lowercase words (for example `R1-05-otp-service`). The planner uses the same slug.
 Write no other file.
 
 For each test case, one row:
@@ -33,7 +33,6 @@ For each test case, one row:
 | Given  | The start state, with exact values.                                                |
 | When   | The one action.                                                                    |
 | Then   | The exact expected result: return value, status code, rows, audit row, message.    |
-| Task   | The plan task that owns the test, or `none` (a gap in the plan).                   |
 
 Cover, for each requirement of the item:
 
@@ -52,5 +51,5 @@ Write in ASD-STE100 Simplified Technical English. Values, names and codes stay a
 
 ## Return
 
-Return the file path, the number of test cases for each level, and the list of test cases with
-Task `none`. The lead agent adds a task or a step for each one before the build starts.
+Return the file path and the number of test cases for each level. The item planner puts each test
+case into a task of the plan.

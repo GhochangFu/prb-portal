@@ -21,15 +21,17 @@ Only one item for each set of files is `building` at a time. Items with no share
 
 ## 2. The steps for each item
 
-1. **Plan (Fable).** The lead agent starts the `item-planner` agent (`.claude/agents/item-planner.md`,
+1. **Test cases.** The lead agent starts the `test-designer` agent (`.claude/agents/test-designer.md`).
+   It works from the design, not from the plan, and writes the test cases of the item to
+   `docs/superpowers/plans/items/<id>-<slug>.test-cases.md`. Each test case has an ID
+   `TC-<id>-<nn>`. This step comes before the plan, so the test cases do not follow the plan.
+2. **Plan (Fable).** The lead agent starts the `item-planner` agent (`.claude/agents/item-planner.md`,
    model `fable`). The planner reads the design, this document, the roadmap row and the code on
    `main`. It writes the item plan with the `superpowers:writing-plans` format to
    `docs/superpowers/plans/items/<id>-<slug>.md`. The lead agent checks the plan against the
-   design. A plan that changes a decision of the design goes to the project owner first.
-2. **Test cases.** The lead agent starts the `test-designer` agent (`.claude/agents/test-designer.md`).
-   It works from the design, not from the plan, and writes the test cases of the item to
-   `docs/superpowers/plans/items/<id>-<slug>.test-cases.md`. Each test case has an ID
-   `TC-<id>-<nn>`. The lead agent adds a plan task or step for each test case that has no task.
+   design. Each test case of step 1 goes into a test step of the task that owns it, with its ID.
+   The lead agent checks that no test case is missing. A plan that changes a decision of the design
+   goes to the project owner first.
 3. **Branch.** `git switch -c item/<id>-<slug> main`.
 4. **Build with test-driven development (TDD).** The lead agent runs the plan with
    `superpowers:subagent-driven-development`. Each implementer follows

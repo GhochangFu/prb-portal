@@ -67,8 +67,8 @@ Most of the code comes in later items. Each line below names the item that must 
 
 The full rule is in `docs/process/delivery.md`. In short:
 
-1. **Plan with Fable.** The `item-planner` agent (model `fable`, `.claude/agents/item-planner.md`) writes `docs/superpowers/plans/items/<id>-<slug>.md` in this plan format. The lead agent checks the plan against the spec.
-2. **Test cases.** The `test-designer` agent writes `docs/superpowers/plans/items/<id>-<slug>.test-cases.md` from the design. Each test case has an ID `TC-<id>-<nn>`.
+1. **Test cases.** The `test-designer` agent writes `docs/superpowers/plans/items/<id>-<slug>.test-cases.md` from the design, before the plan. Each test case has an ID `TC-<id>-<nn>`.
+2. **Plan with Fable.** The `item-planner` agent (model `fable`, `.claude/agents/item-planner.md`) writes `docs/superpowers/plans/items/<id>-<slug>.md` in this plan format. The lead agent checks the plan against the spec. Each test case goes into a test step of the task that owns it, with its ID.
 3. **Build with TDD** on `item/<id>-<slug>` with superpowers:subagent-driven-development and superpowers:test-driven-development. For each task: the failing tests (named with their test case IDs) in a `test(red)` commit, then the code that makes them pass, then refactor. Independent tasks run in parallel through a workflow.
 4. **Item gate.** The workflow `.claude/workflows/item-gate.js` runs these reviewer agents in parallel, then verifies each finding:
    - `code-reviewer`: correctness, data integrity, module boundaries, maintainability;
@@ -229,7 +229,7 @@ project owner says so.
 
 Monorepo foundation, application skeletons, development stack, full CI pipeline.
 
-Before Task 5: run the `test-designer` agent for R1-01 (`docs/superpowers/plans/items/R1-01-monorepo.test-cases.md`). Each test of Tasks 6 to 10 starts its name with its test case ID and is committed red before its code (`docs/process/delivery.md` §2 step 4). Task 6 also adds a Vitest test of the item-gate result logic (the `passed` and `failedReviewers` rules), with the logic moved to a small module that the workflow and the test both use, if the workflow runtime allows an import; if not, the test copies the logic and the gate review checks that both copies agree.
+Before Task 5: run the `test-designer` agent for R1-01 (it numbers its cases from `TC-R1-01-01`; `TC-R1-01-90` to `94` are kept for Task 7 Step 6) (`docs/superpowers/plans/items/R1-01-monorepo.test-cases.md`). Each test of Tasks 6 to 10 starts its name with its test case ID and is committed red before its code (`docs/process/delivery.md` §2 step 4). Task 7 also tests the item-gate result logic (Step 6).
 
 ### Task 5: Workspace tooling
 
@@ -300,7 +300,7 @@ it('names the bad variables and never shows a value', () => {
 });
 ```
 
-- [ ] **Step 2: Run** `pnpm --filter @prb/config test`. Expected: FAIL, `loadConfig` is not defined.
+- [ ] **Step 2: Run** `pnpm --filter @prb/config test`. Expected: FAIL, `loadConfig` is not defined. Then commit the red tests: `git commit -m "test(red): <TC IDs>"`. Each test name starts with its test case ID from `docs/superpowers/plans/items/R1-01-monorepo.test-cases.md` (`docs/process/delivery.md` §2 step 4).
 - [ ] **Step 3: Implement `loadConfig`** with a Zod schema. Build the `ConfigError` message from the issue paths only.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "feat(config): validated settings without values in errors"`
@@ -309,7 +309,7 @@ it('names the bad variables and never shows a value', () => {
 
 **Files:**
 
-- Create: `packages/testing/src/containers.ts`, `packages/testing/src/containers.test.ts`, `package.json` (name `@prb/testing`)
+- Create: `packages/testing/src/containers.ts`, `packages/testing/src/containers.test.ts`, `package.json` (name `@prb/testing`), `packages/testing/src/item-gate.test.ts`
 
 **Interfaces:**
 
@@ -322,10 +322,18 @@ it('names the bad variables and never shows a value', () => {
 - [ ] **Step 1: Write the failing tests.**
   - `postgres answers select 1`: `startPostgres()`, then connect with `pg` and expect `(await client.query('select 1 as n')).rows[0].n === 1`.
   - `redis answers ping`: `startRedis()`, then expect `PONG`.
-- [ ] **Step 2: Run** the tests. Expected: FAIL. Docker must run locally: start Docker Desktop first.
+- [ ] **Step 2: Run** the tests. Expected: FAIL. Docker must run locally: start Docker Desktop first. Then commit the red tests: `git commit -m "test(red): <TC IDs>"`. Each test name starts with its test case ID from `docs/superpowers/plans/items/R1-01-monorepo.test-cases.md` (`docs/process/delivery.md` §2 step 4).
 - [ ] **Step 3: Implement** both functions with `@testcontainers/postgresql` and `@testcontainers/redis`.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "test: shared PostgreSQL and Redis helpers for integration tests"`
+- [ ] **Step 6: Test the item-gate result logic** in `packages/testing/src/item-gate.test.ts`. The test reads `.claude/workflows/item-gate.js`, changes `export const meta` to `const meta`, and runs the body as an `AsyncFunction` with the parameters `args`, `agent`, `parallel`, `log` and `phase`, with fake agents. So the test runs the real file, and there is no copy of the logic. Tests:
+  - `TC-R1-01-90`: one reviewer returns `null` → `passed: false`, and `failedReviewers` has its category.
+  - `TC-R1-01-91`: all reviewers return no findings → `passed: true`, `counts.found` 0.
+  - `TC-R1-01-92`: one finding that the verifier confirms as `important` → `passed: false`, `counts.important` 1.
+  - `TC-R1-01-93`: the verifier returns no verdict → the finding is in `confirmed` with the verdict "not verified".
+  - `TC-R1-01-94`: 6 findings → one verifier call for each category, not one for each finding.
+
+  Commit red first (`test(red): TC-R1-01-90..94`). If the tests pass at once (the logic exists), record that in the commit message and check that each test fails when its rule is removed from the script.
 
 ### Task 8: `apps/api` skeleton with the 2 deployment groups
 
@@ -355,7 +363,7 @@ it('names the bad variables and never shows a value', () => {
   - `unknown error shows no detail`: a test-only controller throws `new Error('db password p@ss')`. The response is 500 and its body is exactly `{ error: 'internal_error', requestId: <uuid> }`.
   - `security headers`: no `x-powered-by`; `x-content-type-options: nosniff` is present.
   - `rejects unknown body fields`: a test DTO with `whitelist` and `forbidNonWhitelisted` returns 400 for an extra field.
-- [ ] **Step 2: Run** `pnpm --filter api test`. Expected: FAIL.
+- [ ] **Step 2: Run** `pnpm --filter api test`. Expected: FAIL. Then commit the red tests: `git commit -m "test(red): <TC IDs>"`. Each test name starts with its test case ID from `docs/superpowers/plans/items/R1-01-monorepo.test-cases.md` (`docs/process/delivery.md` §2 step 4).
 - [ ] **Step 3: Implement.**
   - helmet;
   - `disable('x-powered-by')`;
@@ -382,7 +390,7 @@ it('names the bad variables and never shows a value', () => {
   - job `system.ping` with result `{ pong: true }`.
 
 - [ ] **Step 1: Write the failing test** `processes a ping job`: add `system.ping` with a BullMQ `Queue`, wait with `QueueEvents.waitUntilFinished`, expect `{ pong: true }`.
-- [ ] **Step 2: Run** it. Expected: FAIL.
+- [ ] **Step 2: Run** it. Expected: FAIL. Then commit the red tests: `git commit -m "test(red): <TC IDs>"`. Each test name starts with its test case ID from `docs/superpowers/plans/items/R1-01-monorepo.test-cases.md` (`docs/process/delivery.md` §2 step 4).
 - [ ] **Step 3: Implement** `startWorker` with a BullMQ `Worker` on `QUEUES.system`.
 - [ ] **Step 4: Run** it. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "feat(worker): BullMQ worker skeleton"`
@@ -401,7 +409,7 @@ it('names the bad variables and never shows a value', () => {
   - Both set the headers `Content-Security-Policy` (default-src 'self'), `X-Frame-Options: DENY` and `Referrer-Policy: same-origin` in `next.config`.
 
 - [ ] **Step 1: Write the failing test** `health route returns ok`. Import the route `GET` handler and call it. Expect status 200 and the JSON above.
-- [ ] **Step 2: Run** `pnpm --filter portal test`. Expected: FAIL.
+- [ ] **Step 2: Run** `pnpm --filter portal test`. Expected: FAIL. Then commit the red tests: `git commit -m "test(red): <TC IDs>"`. Each test name starts with its test case ID from `docs/superpowers/plans/items/R1-01-monorepo.test-cases.md` (`docs/process/delivery.md` §2 step 4).
 - [ ] **Step 3: Implement** both apps.
 - [ ] **Step 4: Run** `pnpm test && pnpm build`. Expected: all PASS, and both apps build.
 - [ ] **Step 5: Commit.** `git commit -m "feat(web): candidate portal and admin console skeletons"`
