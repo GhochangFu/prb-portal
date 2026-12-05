@@ -49,6 +49,7 @@ describe.each(['candidate', 'admin'] as const)('group %s', (group) => {
 
     const unknown = await request(server).get('/does-not-exist');
     expect(unknown.status).toBe(404);
+    expect(Object.keys(unknown.body as object).sort()).toEqual(['error', 'requestId']);
     expect((unknown.body as { error: string }).error).toBe('not_found');
     expect((unknown.body as { requestId: string }).requestId).toMatch(UUID_V4);
     expect(unknown.text).not.toContain('Cannot GET');
@@ -138,7 +139,7 @@ describe('candidate app with test routes', () => {
     async (name) => {
       const { server } = await app('candidate');
       const res = await request(server).post('/candidate/v1/test-echo').send({ name });
-      expect(res.status).toBe(201);
+      expect(res.status).toBe(200);
       expect((res.body as { name: string }).name).toBe(name);
       expect(Buffer.from((res.body as { name: string }).name, 'utf8')).toEqual(
         Buffer.from(name, 'utf8'),
@@ -209,5 +210,35 @@ describe('candidate app with test routes', () => {
       expect(logs.text).not.toContain(secret);
     }
     expect(logs.text).toContain('[Redacted]');
+  });
+
+  it('TC-R1-01-42 logs method, path and status of each request, without query or headers', async () => {
+    const { server, logs } = await app('candidate');
+    const res = await request(server)
+      .get('/candidate/v1/meta?otp=123456')
+      .set('Authorization', 'Bearer tok-SECRET-7');
+    expect(res.status).toBe(200);
+    const done = logs.lines
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((l) => l.msg === 'request completed');
+    expect(done).toHaveLength(1);
+    expect(done[0]?.req).toEqual({ method: 'GET', path: '/candidate/v1/meta' });
+    expect(done[0]?.res).toEqual({ statusCode: 200 });
+    expect(done[0]?.requestId).toBe(res.headers['x-request-id']);
+    expect(logs.text).not.toContain('123456');
+    expect(logs.text).not.toContain('tok-SECRET-7');
+  });
+
+  it('TC-R1-01-43 removes secret fields of a thrown error from the log', async () => {
+    const { server, logs } = await app('candidate');
+    const res = await request(server).get('/candidate/v1/test-error-secret');
+    expect(res.status).toBe(500);
+    const errorLine = logs.lines
+      .map((l) => JSON.parse(l) as { level: number; err?: { message?: string; stack?: string } })
+      .find((l) => l.level >= 50);
+    expect(errorLine?.err?.message).toBe('lookup failed');
+    expect(errorLine?.err?.stack).toBeTruthy();
+    expect(logs.text).not.toContain('SECRET-5');
+    expect(logs.text).not.toContain('777766665555');
   });
 });

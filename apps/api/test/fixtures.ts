@@ -1,5 +1,5 @@
 // Test-only modules. They are added to an app only in the tests.
-import { Body, Controller, Get, Inject, Module, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Module, Post } from '@nestjs/common';
 import { IsString } from 'class-validator';
 import type { Logger } from 'pino';
 import { LOGGER } from '../src/common/logger.js';
@@ -23,6 +23,16 @@ class CandidateTestController {
   }
 
   @Public()
+  @Get('test-error-secret')
+  failWithSecret(): never {
+    throw Object.assign(new Error('lookup failed'), {
+      password: 'SECRET-5',
+      detail: { aadhaar: '777766665555' },
+    });
+  }
+
+  @Public()
+  @HttpCode(200)
   @Post('test-echo')
   echo(@Body() body: EchoDto): { name: string } {
     calls.echo += 1;

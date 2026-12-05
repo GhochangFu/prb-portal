@@ -11,21 +11,24 @@ async function lintSample(code: string) {
   const messages = result?.messages ?? [];
   // A parse error would hide the rule, so the test fails on it.
   expect(messages.filter((m) => m.fatal)).toEqual([]);
-  return messages.filter((m) => m.ruleId === 'no-restricted-syntax');
+  // All errors of all rules: the sample must give only the expected error.
+  return messages.filter((m) => m.severity === 2);
 }
 
-const PRELUDE =
-  'declare const sql: { raw(s: string): unknown };\n' +
-  'declare const db: { raw(s: string): unknown };\n' +
-  'declare const id: string;\ndeclare const col: string;\n';
+const SQL = 'declare const sql: { raw(s: string): unknown };\n';
+const DB = 'declare const db: { raw(s: string): unknown };\n';
 
 describe('ESLint rule: no SQL text with values in it (design §16)', () => {
   it('TC-R1-01-41 refuses a template literal in .raw() and accepts a constant string', async () => {
-    const first = await lintSample(`${PRELUDE}sql.raw(\`select * from t where id = \${id}\`);\n`);
-    const second = await lintSample(`${PRELUDE}db.raw(\`select \${col} from t\`);\n`);
-    const third = await lintSample(`${PRELUDE}sql.raw('select 1');\n`);
-    expect(first).toHaveLength(1);
-    expect(second).toHaveLength(1);
-    expect(third).toHaveLength(0);
+    const first = await lintSample(
+      `${SQL}declare const id: string;\nsql.raw(\`select * from t where id = \${id}\`);\n`,
+    );
+    const second = await lintSample(
+      `${DB}declare const col: string;\ndb.raw(\`select \${col} from t\`);\n`,
+    );
+    const third = await lintSample(`${SQL}sql.raw('select 1');\n`);
+    expect(first.map((m) => m.ruleId)).toEqual(['no-restricted-syntax']);
+    expect(second.map((m) => m.ruleId)).toEqual(['no-restricted-syntax']);
+    expect(third).toEqual([]);
   });
 });
