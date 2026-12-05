@@ -10,8 +10,8 @@ export const LOGGER = Symbol('LOGGER');
 const REDACTED = '[Redacted]';
 
 const SENSITIVE_KEYS = new Set(['authorization', 'cookie', 'set-cookie']);
-// A key that contains one of these parts (any case) is hidden, for example aadhaarNumber,
-// mobileOtp or apiKey.
+// A key that contains one of these parts (any case, without `-` and `_`) is hidden, for example
+// aadhaarNumber, apiKey, x-api-key, private_key, centralDatabaseUrl or connectionString.
 const SENSITIVE_PARTS = [
   'password',
   'passphrase',
@@ -19,9 +19,10 @@ const SENSITIVE_PARTS = [
   'token',
   'aadhaar',
   'apikey',
-  'api_key',
   'privatekey',
-  'private_key',
+  'credential',
+  'databaseurl',
+  'connectionstring',
 ];
 const MAX_DEPTH = 8;
 
@@ -39,8 +40,11 @@ function hasOtpWord(key: string): boolean {
 
 function isSensitive(key: string): boolean {
   const k = key.toLowerCase();
+  const joined = k.replace(/[-_]/g, '');
   return (
-    SENSITIVE_KEYS.has(k) || SENSITIVE_PARTS.some((part) => k.includes(part)) || hasOtpWord(key)
+    SENSITIVE_KEYS.has(k) ||
+    SENSITIVE_PARTS.some((part) => joined.includes(part)) ||
+    hasOtpWord(key)
   );
 }
 

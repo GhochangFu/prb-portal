@@ -166,3 +166,11 @@ and `rootPath`" was repaired: TC-R1-01-28 failed first, and now `otp` must be a 
 its start or end. This nit stays open: the API and the worker have the same "load the settings or
 exit with code 1" block in `main.ts`. A helper in `@prb/config` can replace both when a third
 process needs it.
+
+The sixth gate run found 9 findings: 4 confirmed (1 important, 3 nits), 5 dismissed. The important
+finding: the reviewers cannot verify the approval of the TDD deviation from the repository, because
+an agent wrote the note above. The owner confirms the approval in the review of the PR. The nit
+"the log redaction misses `x-api-key`, database URLs and credentials" was repaired: TC-R1-01-28
+failed first, and now the match ignores `-` and `_` and also hides keys with `credential`,
+`databaseUrl` or `connectionString`. The `/health` rate limit nit and the TC-R1-01-40 order nit
+stay open (see above).
