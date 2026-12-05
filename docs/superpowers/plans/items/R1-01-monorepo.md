@@ -136,7 +136,7 @@ Nest already maps the errors of the body parser. These nits were repaired too:
 These nits stay open: the probe check of TC-R1-01-36 means something only when the build had the
 probe `.env` file (the CI job `build` makes it); the TDD-order nit on TC-R1-01-40 (see above).
 
-The fourth gate run found 11 findings: 5 confirmed (2 important, 3 nits), 6 dismissed. The
+The fourth gate run found 10 findings: 5 confirmed (2 important, 3 nits), 5 dismissed. The
 important findings:
 
 - `.dockerignore` excluded `.env`, `*.pem` and `*.key` only at the root of the build context.
