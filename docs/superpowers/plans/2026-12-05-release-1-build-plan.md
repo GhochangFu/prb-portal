@@ -162,7 +162,7 @@ project owner says so.
   - agent `item-planner` (frontmatter `model: fable`; tools Read, Grep, Glob, Write; writes only under `docs/superpowers/plans/items/`);
   - agent `security-reviewer`;
   - agent `spec-reviewer`;
-  - workflow `item-gate` with input `args = { itemId: string, base: string, specSections: string[] }`, which returns `{ confirmed: Finding[], dismissed: Finding[] }`, where `Finding = { title, file, line, severity: 'important'|'nit', category: 'correctness'|'security'|'tests'|'spec', evidence }`.
+  - workflow `item-gate` with input `args = { itemId: string, base: string, specSections: string[] }`, which returns `{ passed: boolean, failedReviewers: string[], confirmed: Finding[], dismissed: Finding[], counts }` (`passed` = each reviewer returned a result and no confirmed finding is `important`), where `Finding = { title, file, line, severity: 'important'|'nit', category: 'correctness'|'security'|'tests'|'spec', evidence }`.
 
 - [ ] **Step 1: Write `item-planner.md`.** The body tells the agent to:
   - read the spec sections of the roadmap row, `docs/process/delivery.md`, the Global Constraints and the Review Focus of this plan, and the current code;
@@ -178,7 +178,7 @@ project owner says so.
 
   Keep the run under 10 agents for a normal item by merging the findings of each reviewer into one verify call when there are more than 5.
 
-- [ ] **Step 5: Test the workflow** on this branch with `args = { itemId: 'R1-00', base: '<first commit>', specSections: ['§17'] }`. Expected: it completes and returns the 2 arrays.
+- [ ] **Step 5: Test the workflow** on this branch with `args = { itemId: 'R1-00', base: '<first commit>', specSections: ['§17'] }`. Expected: it completes, returns the 2 arrays, `failedReviewers` is `[]`, and `passed` is `true` only when `counts.important` is 0.
 - [ ] **Step 6: Commit.** `git commit -m "chore: planner and reviewer agents, item-gate workflow"`
 
 ### Task 3: Pull request template and CI skeleton
@@ -189,7 +189,7 @@ project owner says so.
 
 **Interfaces:**
 
-- Produces: the CI workflow `ci` with the jobs `format`, `secret-scan` and `sast`. R1-01 adds `lint`, `typecheck`, `test`, `dependency-scan` and `build`. The job names are the required status checks of `main`.
+- Produces: the CI workflow `ci` with the jobs `format`, `secret-scan` and `sast`. R1-01 adds `lint`, `typecheck`, `test`, `dependency-scan` and `build`. The job names become the required status checks of `main` when protection is available (see Task 4).
 
 - [ ] **Step 1: Write the pull request template.**
   - Sections: Roadmap item, Plan link, Spec sections, What changed, How it was tested.
@@ -213,6 +213,9 @@ project owner says so.
     - a pull request is required, with 0 required approvals, because the agents open pull requests with the account of the owner and GitHub does not let an author approve;
     - the status checks `format`, `secret-scan` and `sast` are required, and the branch must be up to date;
     - no force push, no deletion.
+
+  **Decision 2026-12-05 (project owner): no protection now.** GitHub refuses branch protection and rulesets on a private repository of a free account (HTTP 403). The repository stays private. The agent rules of `docs/process/delivery.md` §4 are the only guard of `main`. When the account gets GitHub Pro, apply the protection above with `gh api -X PUT repos/GhochangFu/prb-portal/branches/main/protection`.
+
 - [ ] **Step 4: Check.** `gh run list --limit 1` shows the `ci` run of `main` with all jobs passed.
 - [ ] **Step 5: Roadmap.** R1-00 → `done`, with the commit link. This is the one item without a pull request, because `main` starts with it.
 
@@ -446,7 +449,7 @@ it('names the bad variables and never shows a value', () => {
   - **`build`:** a matrix job for the 4 apps with `docker/build-push-action`.
     - On pull requests: build only, no push.
     - On `main`: push to GitHub Container Registry, with `permissions: packages: write` for this job only.
-  - Add `lint`, `typecheck`, `test`, `dependency-scan` and `build` to the required status checks of `main`.
+  - Only if `main` has protection (Task 4: not now): add `lint`, `typecheck`, `test`, `dependency-scan` and `build` to its required status checks. Without protection, skip this step.
 - [ ] **Step 3: Check.** Push the branch and open the pull request. Expected: all jobs pass. The test job shows the counts of the Tasks 6 to 10 tests.
 - [ ] **Step 4: Commit.** `git commit -m "ci: tests with services, dependency scans, image builds"`
 

@@ -32,7 +32,8 @@ Only one item for each set of files is `building` at a time. Items with no share
    plan has independent tasks, the lead agent uses a workflow to run them in parallel.
 4. **Item gate.** The lead agent runs the item-gate workflow (`.claude/workflows/item-gate.js`).
    It runs the reviewers of §3 in parallel and checks each finding. The lead agent repairs each
-   confirmed finding and runs the gate again, until no finding of severity "important" stays.
+   confirmed finding and runs the gate again, until the result has `passed: true`: each reviewer
+   returned a result (`failedReviewers` is empty) and no confirmed finding is "important".
 5. **Pull request.** The lead agent pushes the branch to GitHub and opens a pull request. GitHub
    fills it from `.github/pull_request_template.md`. The CI workflow must pass.
 6. **Approval and merge.** The project owner (or the person that the owner names) reviews the
@@ -63,4 +64,7 @@ An item is `done` only when all of these are true:
 - Never push to a legacy repository. Push only to the GitHub repository `GhochangFu/prb-portal`.
 - Push to the GitLab copy (remote `gitlab`) only when the project owner says so.
 - Never merge, push to `main`, or change the protection of `main`.
+- GitHub does not protect `main` (private repository on a free account; project owner decision
+  2026-12-05). This rule is the only guard. Always work on an item branch and open a pull request.
+  Never use `git push --force` to `main`.
 - A change to a decision of the design needs the project owner first.
