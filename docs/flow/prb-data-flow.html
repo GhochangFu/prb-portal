@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRB portal data flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* VOICE work: a technical design and data-flow document for a team approval, calm and exact
+   IDEA a metro map: the candidate's data rides one line through the stations of a drive
+   PICTURE the route with all stations, a token that travels it, and the 4 stores that light up at each stop
+   COLOUR white or night #0e1116; red = release 1, blue = release 2, grey = later; amber = "written now"
+   TYPE Figtree 800 for titles, Figtree 400/600 for text
+   LAYOUT title and conclusion, then the full-width map, then calm sections with tables and diagrams; phone: map turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#5a6270,#9aa3b2);--rule:light-dark(#dfe3e9,#2a303a);--panel:light-dark(#f4f6f9,#161b23);--r1:#e6261f;--r2:light-dark(#0a5cff,#4d8bff);--r3:light-dark(#8a929e,#6b7380);--hot:#ffb400}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-weight:800;font-size:20px;margin:22px 0 6px;line-height:1.2}
+p{margin:0 0 12px;max-width:72ch}
+ul,ol{margin:0 0 12px;padding-left:22px;max-width:76ch}
+li{margin-bottom:5px}
+code{font-size:.92em;overflow-wrap:anywhere}
+.lede{font-size:18px;max-width:72ch}
+.note{color:var(--mute);font-size:14px}
+.call{font-size:13px;font-weight:600;color:var(--mute);border:1px solid var(--rule);border-radius:10px;padding:0 7px;white-space:nowrap}
+.top{border-top:6px solid var(--r1)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0 0;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:28px;height:6px;border-radius:3px}
+.fig{position:relative;min-height:280px;margin-top:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-family:Figtree,system-ui,sans-serif}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 20px}
+button,select{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:22px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover,select:hover{background:var(--panel)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#play[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#count{color:var(--mute);font-size:14px;white-space:nowrap}
+.stage{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+.stage h3{margin-top:0}
+.rel{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:12px;color:#fff;margin-bottom:8px}
+.who{color:var(--mute);margin-bottom:8px}
+.stores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.st{border:1.5px solid var(--rule);border-radius:10px;padding:12px 14px;background:var(--panel);transition:border-color .3s,background .3s}
+.st b{display:block;font-size:15px;margin-bottom:4px}
+.st p{font-size:14px;margin:0;color:var(--mute)}
+.st.on{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 14%,var(--bg))}
+.st.on p{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,48px);align-items:start}
+.two.c{align-items:center}
+.dia svg{width:100%;height:auto;display:block;color:var(--ink)}
+.dia.wide{min-width:760px}
+.alt{background:var(--panel)}
+.adg{margin:16px 0 0}.adg iframe{display:block;width:100%;height:var(--h);border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+@media(max-width:760px){.adg iframe{height:min(var(--h),80vh)}}
+.alt .st{background:var(--bg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:16px 32px;margin-top:8px}
+.rules div{border-top:3px solid var(--ink);padding-top:10px}
+.rules h3{margin-top:0}
+.rules p{font-size:15px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:16px;margin:12px 0 20px}
+.figs div{border-left:4px solid var(--r1);padding:2px 0 2px 12px}
+.figs b{display:block;font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.figs span{font-size:14px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--rule)}
+th{font-weight:800;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:18px;font-size:15px}
+.nav a{color:var(--ink);font-weight:600}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.45;margin:0 0 12px}
+.alt pre{background:var(--bg)}
+@media(max-width:760px){.stage,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stores{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;font-weight:600;color:var(--mute)}}
+@media(prefers-reduced-motion:reduce){.st{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<h1>How data moves in the new PRB recruitment portal</h1>
+<p class="lede">Each candidate has one account in a central database. When the candidate submits an application, the system copies the data into a separate database for that drive. After that, each step of the drive writes only to that copy. Each step also writes to the audit log.</p>
+<p class="note">For team approval before the build. The project owner approved the design on 2026-12-05. Revision 2 adds the modular monolith, the candidate summary, the e-Sahaj changes, social login, the legacy payment service and the admit cards and printed venue documents. Source: <code>docs/superpowers/specs/2026-12-05-prb-portal-design.md</code> and the discovery reports in <code>docs/discovery/</code>. Written in ASD-STE100. A <span class="call">my call</span> label marks a decision of the designer that the team can change.</p>
+<nav class="nav" aria-label="Sections"><a href="#route">Data route</a><a href="#intent">Intent and goals</a><a href="#arch">Architecture</a><a href="#stack">Technical stack</a><a href="#decisions">Design decisions</a><a href="#data">Data model</a><a href="#identity">Identity</a><a href="#config">Drive configuration</a><a href="#stages">Stages</a><a href="#verify">Verification</a><a href="#alloc">Allocation and admit</a><a href="#docs">Admit cards and print</a><a href="#roles">Roles</a><a href="#r1">Release 1</a><a href="#pay">Files and payment</a><a href="#audit">Audit log</a><a href="#load">Load</a><a href="#security">Security</a><a href="#ops">Hosting</a><a href="#open">Open items</a></nav>
+</div>
+</header>
+
+<section class="band" id="route" style="padding-top:0">
+<div class="wrap">
+<h2>The route of the data, step by step</h2>
+<p>Select a station, or press Play. The panel below the map shows who does the step, what the system checks, and where it stores the data.</p>
+<div class="legend"><span><i style="background:var(--r1)"></i>Release 1: application</span><span><i style="background:var(--r2)"></i>Release 2: verification, allocation, admit</span><span><i style="background:repeating-linear-gradient(90deg,var(--r3) 0 8px,transparent 8px 12px)"></i>Later releases: exams and selection</span><span><i style="background:var(--hot)"></i>Store written in this step</span></div>
+<div class="fig" id="mapbox"><svg id="map" role="img" aria-label="Metro map of the 15 steps from registration to selection, with a token at the selected step"></svg></div>
+<div class="ctrl">
+<button id="prev" type="button" aria-label="Previous step">Previous</button>
+<button id="play" type="button" aria-pressed="false">Play</button>
+<button id="next" type="button" aria-label="Next step">Next</button>
+<label for="pick" class="note">Step</label><select id="pick"></select>
+<span id="count" aria-live="polite"></span>
+</div>
+<div class="stage">
+<div>
+<span class="rel" id="rel"></span>
+<h3 id="name"></h3>
+<div class="who" id="who"></div>
+<ul id="what"></ul>
+</div>
+<div class="stores" aria-label="Where the data goes">
+<div class="st" id="s-c"><b>Central database</b><p></p></div>
+<div class="st" id="s-d"><b>Drive database</b><p></p></div>
+<div class="st" id="s-f"><b>File storage</b><p></p></div>
+<div class="st" id="s-a"><b>Audit log</b><p></p></div>
+</div>
+</div>
+<h3 style="margin-top:32px">The same route as 2 workflow diagrams</h3>
+<p>The first diagram shows release 1, from registration to a complete application. The second diagram shows the work after the application windows close. Each row is one actor. The lowest row shows the stores.</p>
+<figure class="adg" style="--h:700px"><iframe src="diagrams/prb-route.html" title="Workflow: release 1, the application route" loading="lazy"></iframe><figcaption class="note">Release 1: register, profile, draft, final submit, payment check, complete. Exceptions: duplicate check, repay, edit window. <a href="diagrams/prb-route.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+<figure class="adg" style="--h:700px"><iframe src="diagrams/prb-after.html" title="Workflow: the work after the application" loading="lazy"></iframe><figcaption class="note">After the application: freeze, verification, allocation, admit cards, exam stages, selection. <a href="diagrams/prb-after.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+</div>
+</section>
+
+<section class="band alt" id="intent">
+<div class="wrap">
+<h2>Why the board replaces the legacy system</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">The legacy system</h3>
+<ul>
+<li>One copy of the portal, the admin panel and the database for each season. After the application phase, the team copies the database once for each drive.</li>
+<li>The candidate must register again in each season.</li>
+<li>The rules are in 5 places: data, SQL text in data, procedure-name switches, procedure copies and about 200 <code>ExamID</code> branches in JavaScript. No rule has a version or a test.</li>
+<li>Operators do the cut-off and the selection with SQL that they write by hand.</li>
+<li>Serious security problems: SQL injection, personal data without login, payment success without a hash check, fixed admin OTPs, plain-text passwords.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">Goals of the new system</h3>
+<ol>
+<li>One portal and one candidate account for all drives and all years.</li>
+<li>One database for each drive. The data of one drive does not change the data of another drive.</li>
+<li>A drive configuration with versions and tests, made on screen with help from an agent.</li>
+<li>A stage pipeline for each drive, because the drives use different stages.</li>
+<li>A complete audit log that no one can change.</li>
+<li>Capacity for the peak of the application period and of the admit and result days.</li>
+<li>No security problem of the legacy system.</li>
+</ol>
+</div>
+</div>
+<h3>The project fails, even if the software works, if</h3>
+<ul>
+<li>a change for one drive changes the data of a submitted application in another drive;</li>
+<li>a rule goes live without a test and without the approval of a second person;</li>
+<li>a person can change data, and the audit log does not show who did it;</li>
+<li>the selection result depends on SQL that a person writes by hand on the live data;</li>
+<li>the SQL team cannot query the data with normal SQL.</li>
+</ul>
+<h3>Not in release 1</h3>
+<ul>
+<li>The stages after the application. Release 1 designs their data model, but it does not build them.</li>
+<li>A ground app for PMT/PET. The grounds keep their local process.</li>
+<li>A calculation of the reservation roster. The admin types the seat matrix.</li>
+<li>Migration of the legacy drives. The drives that started in the legacy system finish there. <span class="call">my call</span></li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="arch">
+<div class="wrap">
+<h2>Architecture: a modular monolith with 3 separate services</h2>
+<p><b>Decided by the project owner.</b> Microservices do not make this system faster: the worst measured minute is about 45 writes a second, and one PostgreSQL server does thousands. Each split adds a network call, a separate deployment and transactions across services. A part becomes a separate service only if it has a different load, a different security need or a different failure risk.</p>
+<figure class="adg" style="--h:820px"><iframe src="diagrams/prb-architecture.html" title="Architecture diagram of the new PRB portal" loading="lazy"></iframe><figcaption class="note">Select a component to read what it does. Red lines are security checks. Dashed lines are copies and background jobs. <a href="diagrams/prb-architecture.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+<div class="two" style="margin-top:20px">
+<div>
+<h3 style="margin-top:0">The modular monolith</h3>
+<ul>
+<li>One NestJS code base with modules: identity, drive configuration, applications, edits, verification, allocation, stages and results, documents and templates, reports, audit, staff.</li>
+<li>A module calls another module only through its public interface. It does not read the tables of another module. <span class="call">my call</span></li>
+<li>The same code runs in 2 deployment groups: the <b>candidate group</b> (candidates and VLE operators) and the <b>admin group</b>. A heavy admin task cannot slow the candidates, and each group scales on its own. <span class="call">my call</span></li>
+<li>A module moves to its own service only when a measurement shows the need.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">Why these parts are separate</h3>
+<ul>
+<li><b>Payment service</b>: it holds the merchant keys and receives the bank callbacks, which must work at the peak.</li>
+<li><b>OTP and notification service</b>: it has the largest peak, 2,601 OTP rows in 1 minute.</li>
+<li><b>Admit and result service</b> (release 2): release days have the highest read load. It reads only the candidate summary and files that are already made, through a CDN.</li>
+<li><b>Worker service and PDF renderers</b>: long jobs and short CPU-heavy bursts must not slow the requests.</li>
+</ul>
+</div>
+</div>
+<div class="scroll" style="margin-top:20px"><table class="stack">
+<thead><tr><th>Component</th><th>Work</th></tr></thead>
+<tbody>
+<tr><td>Candidate portal</td><td>Registration, login, profile, application form, payment, edit window, admit cards and results. The e-Sahaj operators use it too.</td></tr>
+<tr><td>Admin console</td><td>Drive configuration, templates, dashboards, helpdesk, reconciliation, verification, allocation, bulk documents, audit view.</td></tr>
+<tr><td>API, candidate group and admin group</td><td>The modular monolith. All business logic and all access to the central and drive databases. No state, so more copies can run at peak time. It checks each permission for each request.</td></tr>
+<tr><td>Payment service</td><td>One adapter for each gateway and for e-Sahaj. It checks signature, amount and status, keeps its own payment database, and sends a signed result to the API.</td></tr>
+<tr><td>OTP and notification service</td><td>OTP, SMS and email with limits for each mobile number and IP address.</td></tr>
+<tr><td>Admit and result service</td><td>Admit cards and results for the candidates, from the candidate summary and the files in object storage, through a CDN.</td></tr>
+<tr><td>Worker service</td><td>Jobs from the queue: outbox copy to the candidate summary, imports, nightly reconciliation, bulk documents, audit export.</td></tr>
+<tr><td>PDF renderers</td><td>Headless browser containers that print a template with data to PDF. More copies start for a bulk job.</td></tr>
+<tr><td>Rule engine package</td><td>One TypeScript package. It reads a form definition and checks the data. The portal, the admin console and the API all use it, so each rule exists one time.</td></tr>
+<tr><td>Agent helper</td><td>Reads an advertisement and makes a draft drive configuration or a draft template. It cannot publish.</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:12px">All code is in one repository (monorepo). <span class="call">my call</span></p>
+</div>
+</section>
+
+<section class="band alt" id="stack">
+<div class="wrap">
+<h2>Technical stack</h2>
+<p>The project owner selected option A: TypeScript from end to end, on PostgreSQL. The system must run on Azure or on AWS, so it uses only services that both clouds have.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Layer</th><th>Choice</th><th>On Azure</th><th>On AWS</th><th>Reason</th></tr></thead>
+<tbody>
+<tr><td>Language</td><td>TypeScript</td><td colspan="2">Same</td><td>One language for the portals, the API, the worker and the rules. The agents and the new team work in one language.</td></tr>
+<tr><td>Frontend</td><td>Next.js (React)</td><td colspan="2">Container</td><td>Server rendering for fast first pages on slow mobile networks. Same rule engine as the server.</td></tr>
+<tr><td>Backend</td><td>NestJS</td><td colspan="2">Container</td><td>Clear modules, guards for permissions, good support for queues and tests.</td></tr>
+<tr><td>Database</td><td>PostgreSQL, managed, with high availability and a read replica</td><td>Azure Database for PostgreSQL Flexible Server</td><td>RDS or Aurora PostgreSQL</td><td>No licence cost. Strong JSONB. Same engine on both clouds. <code>pgaudit</code> and <code>postgres_fdw</code> on both.</td></tr>
+<tr><td>Connection pool</td><td>PgBouncer</td><td colspan="2">Same</td><td>Thousands of users share a small number of database connections.</td></tr>
+<tr><td>Cache and queue</td><td>Redis</td><td>Azure Cache for Redis</td><td>ElastiCache</td><td>Sessions, OTP limits, rate limits, job queue.</td></tr>
+<tr><td>Files</td><td>Object storage with signed links</td><td>Blob Storage</td><td>S3</td><td>Files do not go through the servers. No file is public.</td></tr>
+<tr><td>Audit copy</td><td>Write-once storage</td><td>Immutable Blob storage</td><td>S3 Object Lock</td><td>No person can change or delete the daily copy.</td></tr>
+<tr><td>Containers</td><td>Docker</td><td>Container Apps or AKS</td><td>ECS or EKS</td><td>The same images run on both clouds. The database is not in Docker.</td></tr>
+<tr><td>Infrastructure</td><td>Terraform</td><td colspan="2">Release 1: first cloud only</td><td>The infrastructure is code, with review and history. <span class="call">my call</span></td></tr>
+<tr><td>Secrets</td><td>Secret manager of the cloud</td><td>Key Vault</td><td>Secrets Manager</td><td>No secret in code, configuration files or tables.</td></tr>
+<tr><td>Agent helper</td><td>Claude model through the API</td><td colspan="2">Same</td><td>Drafts of drive configurations from the advertisement.</td></tr>
+<tr><td>SQL tools</td><td>DBeaver or pgAdmin</td><td colspan="2">Same</td><td>SSMS does not connect to PostgreSQL. Both tools are free.</td></tr>
+<tr><td>Load test</td><td>k6</td><td colspan="2">Same</td><td>A test at 3 times the measured peak is a release condition.</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:12px">Left to the builder: the ORM or query builder (it must support one connection for each drive database and columns added for each drive), the validation library, the UI component library, the test tools, and the CI/CD pipeline.</p>
+</div>
+</section>
+
+<section class="band" id="decisions">
+<div class="wrap">
+<h2>Design decisions</h2>
+<p>Each row shows the options that we considered, the decision and the reason. "Owner" means that the project owner decided it. "Designer" means a <span class="call">my call</span> that the team can change.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Subject</th><th>Options considered</th><th>Decision</th><th>Reason</th><th>By</th></tr></thead>
+<tbody>
+<tr><td>Stack</td><td>A: TypeScript, NestJS + Next.js. B: ASP.NET Core + React. C: Python + React.</td><td>A</td><td>The form rules run in the browser and on the server from the same code. B and C write the rules two times. The board wants to move away from ASP.</td><td>Owner</td></tr>
+<tr><td>Database engine</td><td>PostgreSQL. Stay on SQL Server.</td><td>PostgreSQL</td><td>No licence cost, strong JSONB, same engine on all clouds. The SQL team gets views and training.</td><td>Owner</td></tr>
+<tr><td>Database layout</td><td>One database with a drive key. One schema for each drive. One database for each drive.</td><td>A separate PostgreSQL database for each drive, plus one central database</td><td>The drives stay apart. A large drive can move to its own server. Cross-drive views come from a reporting database.</td><td>Owner, layout by designer</td></tr>
+<tr><td>Dynamic fields</td><td>All fields in JSONB. Typed columns only. Typed core plus JSONB extras.</td><td>Typed core plus a small JSONB part</td><td>Fields for filters, joins, merit, admit and reports need typed columns. JSONB holds fields for display only.</td><td>Designer, agreed by owner</td></tr>
+<tr><td>Profile</td><td>One shared profile. A copy for each drive.</td><td>Central current profile, copied into the drive at final submit</td><td>A change for one drive must not change another drive.</td><td>Owner</td></tr>
+<tr><td>Identity</td><td>1: Aadhaar required. 2: Aadhaar optional with a duplicate check. 3: Mobile only.</td><td>Option 2. DigiLocker if the client approves.</td><td>Legal limits on a required Aadhaar. A duplicate check still catches 2 accounts for one person.</td><td>Owner</td></tr>
+<tr><td>Drive configuration</td><td>1: Full visual builder. 2: Library of tested parts. 3: Files in git.</td><td>A mix of 1, 2 and 3, with an agent helper</td><td>The super admin works without a developer, each part has tests, and each version can be reviewed.</td><td>Owner</td></tr>
+<tr><td>Publish control</td><td>One person. Two persons.</td><td>2 persons, with test candidates before the approval</td><td>A wrong rule must not go live without a second check.</td><td>Designer</td></tr>
+<tr><td>Corrigendum</td><td>(a) New applications only. (b) Check all applications again.</td><td>(b), with approval by the PRB admin</td><td>A changed rule must apply to all candidates in the same way.</td><td>Owner</td></tr>
+<tr><td>Seat matrix</td><td>1: Admin types it. 2: System calculates the roster.</td><td>1</td><td>The advertisement is the legal source of the seat figures.</td><td>Owner</td></tr>
+<tr><td>Stage moves</td><td>System calculates. Board imports. Both.</td><td>Import, calculate, PRB admin confirms, super admin approves</td><td>The board makes the final decision, and the system keeps the evidence.</td><td>Owner</td></tr>
+<tr><td>PMT/PET grounds</td><td>1: Keep the ground process and import. 2: Ground app.</td><td>1 now, 2 later</td><td>A ground app is a large part to build and to test at the grounds.</td><td>Owner</td></tr>
+<tr><td>e-Sahaj</td><td>Include. Leave out.</td><td>Include, with a switch for each drive</td><td>Some drives use the kiosk channel.</td><td>Owner</td></tr>
+<tr><td>Architecture style</td><td>Microservices. One monolith. A modular monolith with some separate services.</td><td>Modular monolith, 2 API deployment groups, and separate payment, OTP and notification, and admit and result services</td><td>The load is small for one database. Splits only where the load, the security or the failure risk is different.</td><td>Owner</td></tr>
+<tr><td>Candidate summary</td><td>Query each drive database. Keep a summary in the central database.</td><td>A summary row for each candidate and drive, and counts for each drive and stage, copied through an outbox</td><td>"My applications", the admit download and the dashboards read one database. The drive database stays the master copy.</td><td>Owner suggested it, details by designer</td></tr>
+<tr><td>e-Sahaj accounts</td><td>Account with login blocked (legacy). Normal candidate account.</td><td>Normal account, made with an OTP to the candidate</td><td>One account for each candidate for all drives.</td><td>Designer</td></tr>
+<tr><td>e-Sahaj application</td><td>Kiosk only. Kiosk, then the candidate online.</td><td>The kiosk makes the full application and pays. The candidate can change it online in the edit window and use the later stages.</td><td>The candidate owns the application after the kiosk visit.</td><td>Owner</td></tr>
+<tr><td>Social login</td><td>Google login. Government single sign-on. None.</td><td>None in release 1. Government single sign-on first, if the client wants it.</td><td>The mobile OTP is necessary for contact and for the duplicate check. A shared email account is easy to take over.</td><td>Designer, client decides</td></tr>
+<tr><td>Printed documents</td><td>Fixed layouts. Templates for each drive and stage.</td><td>Templates (HTML with placeholders) for each drive and stage, with versions and 2-person approval</td><td>Each drive and stage has its own admit card, attendance sheet and seating plan.</td><td>Owner, engine by designer</td></tr>
+<tr><td>Admit generation</td><td>At the time of the download. Before the release.</td><td>All admit cards before the release, and one card again at once after a change</td><td>A download is then only a file transfer at the busiest hour, and the file is the same each time.</td><td>Designer</td></tr>
+<tr><td>First release</td><td>Application only. Full flow.</td><td>Application only</td><td>The next drive opens soon.</td><td>Owner</td></tr>
+<tr><td>Release 2 order</td><td>—</td><td>Verification, then allocation and PWE admit cards</td><td>The verification decides who gets an admit card.</td><td>Designer</td></tr>
+<tr><td>Payment</td><td>Call the legacy <code>portal-pg-service</code>. A new payment service with adapters.</td><td>A new payment service with one adapter for each gateway. Port the gateway mappings from the legacy service.</td><td>The legacy service writes into the portal database, has no amount check, and does not check the HDFC BillDesk v2 signature.</td><td>Designer</td></tr>
+<tr><td>Legacy drives</td><td>Migrate. Finish in the legacy system.</td><td>Finish in the legacy system</td><td>A migration of drives in progress has a high risk.</td><td>Designer</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="data">
+<div class="wrap">
+<h2>Data model: one central database and one database for each drive</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">The central database holds</h3>
+<ul><li>candidate accounts: login, mobile, email, password hash, verification state;</li><li>the current profile of each candidate;</li><li>the duplicate-check results;</li><li>the application index: candidate, drive, application number, state;</li><li>the drive list, the drive configurations and their versions;</li><li>the venue master: centres, venues and rooms with capacity;</li><li>staff accounts, roles and permissions;</li><li>the central audit log.</li></ul>
+</div>
+<div>
+<h3 style="margin-top:0">A drive database holds</h3>
+<ul><li>the applications and the profile snapshots;</li><li>the payments and the reconciliation records;</li><li>the edits and the caste changes;</li><li>the verification decisions and locks;</li><li>the allocation and the admit data;</li><li>the imports, the marks, the stage results and the selection;</li><li>the audit log of that drive.</li></ul>
+<p>When the super admin creates a drive, the system creates its database from the standard schema. Schema changes reach all drive databases through migrations.</p>
+</div>
+</div>
+<div style="margin-top:12px">
+<div>
+<h3>One profile, a separate copy for each drive</h3>
+<p>At final submit, the system copies the profile into the drive database, with the version of the drive rules that checked it.</p>
+<p>A later change in drive A changes only the copy in drive A, for example an edit or a caste change. Drive B and the central profile do not change.</p>
+<p>The next new application starts from the current profile. The candidate checks it and confirms it.</p>
+</div>
+
+</div>
+<figure class="adg" style="--h:680px"><iframe src="diagrams/prb-snapshot.html" title="Data flow: one profile, a separate copy for each drive" loading="lazy"></iframe><figcaption class="note">A change in one drive never reaches another drive or the central profile. <a href="diagrams/prb-snapshot.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+<h3>Candidate summary in the central database <span class="call">owner suggested it</span></h3>
+<div class="two">
+<div>
+<p><b>Candidate summary:</b> one row for each candidate and each drive, with the application state, the payment state, the current stage, the published stage results, the roll number, the admit state and file key, and the next action for the candidate.</p>
+<p><b>Drive statistics:</b> counts for each drive and stage, by state, category, gender, district and post, for the dashboards.</p>
+</div>
+<div>
+<ul>
+<li>The drive database is the master copy. No decision uses the summary.</li>
+<li>A change in a drive writes an outbox row in the same transaction. The worker copies it to the summary, some seconds later. The copy is safe to repeat.</li>
+<li>A job calculates the counts every minute. No trigger updates a counter for each row. <span class="call">my call</span></li>
+<li>A rebuild job can make the summaries again from the drive databases.</li>
+</ul>
+</div>
+</div>
+<h3>Typed columns and JSONB</h3>
+<p>Rule: if a field is used in a filter, a join, the merit list, the selection, an admit card or a report, it is a typed column. If a field is only for display or print, it can go in JSONB.</p>
+<pre>application (in each drive database)
+  typed columns : application_no, name, dob, gender, caste, sub-categories
+                  (ex-serviceman, civic volunteer, home guard, MSP, sports), domicile state,
+                  district, subdivision and police station of both addresses,
+                  post, post preferences, education level, fee, payment state, ...
+  extra_fields  : JSONB, only for the fields of this drive that do not need a column</pre>
+<ul>
+<li>The legacy form has about 230 columns, and most of them are common to all drives. They go to the standard schema.</li>
+<li>If a drive needs a new field for the selection, the publish step adds a typed column to that drive database only.</li>
+<li>Each drive database has flat views, for example <code>v_application</code>. The views show the JSONB keys as normal columns, so the SQL team uses normal SQL.</li>
+<li>Plain SQL cannot join 2 databases. A reporting database on the replica server gives cross-drive views through <code>postgres_fdw</code>. <span class="call">my call</span></li>
+</ul>
+<h3>The order of the application steps <span class="call">my call</span></h3>
+<ol>
+<li><b>Draft.</b> The draft is in the drive database from the first save. The candidate can change it.</li>
+<li><b>Final submit.</b> The system checks all rules, locks the form and makes the snapshot. After this step, only an edit window can change the form.</li>
+<li><b>Payment.</b> The application is complete only after the server check of the payment.</li>
+<li><b>Repay.</b> If the payment fails, the candidate can pay again until the payment closing date of the configuration.</li>
+</ol>
+</div>
+</section>
+
+<section class="band" id="identity">
+<div class="wrap">
+<h2>Identity and accounts</h2>
+<ul>
+<li>The candidate registers one time with a mobile OTP and an email OTP. The account is valid for all drives and all years.</li>
+<li>Aadhaar is optional. The system stores it encrypted and shows only the last 4 digits. <span class="call">my call</span></li>
+<li>The duplicate check compares name, date of birth and father's name, with tolerance for spelling differences. A match does not block the candidate. A PRB user checks it, and the audit log records the decision.</li>
+<li>When a PRB user confirms a duplicate, the system does not merge the accounts. It links them. In each drive, only the first complete application stays valid, and the PRB admin decides on the others. <span class="call">my call</span></li>
+<li>A change of mobile number or email needs an OTP to the old and the new value. <span class="call">my call</span></li>
+<li>DigiLocker integration can come in a later release, if the client approves.</li>
+<li><b>Social login is not in release 1.</b> Registration always starts with the mobile OTP, because the board must contact each candidate and the duplicate check needs identity data. If the client wants a single sign-on, the first choice is a government service (MeriPehchaan or DigiLocker). A Google login can come later only as an extra way to log in to an account that exists, after the client approves. <span class="call">my call</span></li>
+</ul>
+</div>
+</section>
+
+<section class="band alt" id="config">
+<div class="wrap">
+<h2>Drive configuration</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">What a configuration holds</h3>
+<ul>
+<li>Drive data: name, advertisement number, posts, dates, edit windows.</li>
+<li>Eligibility: age bands by category, gender, state, ex-servicemen and departmental candidates, with the reference date; education; domicile.</li>
+<li>Fees by category, gateway charges, e-Sahaj charge.</li>
+<li>Form definition: sections, fields, types, pick-lists, labels and help text in English and Bengali, required rules, "show field if" rules, cross-field rules.</li>
+<li>Documents: which document, for which candidates, file type and size limits.</li>
+<li>Photo and signature rules, preview checklist, declarations.</li>
+<li>Seat matrix, stage pipeline, verification reasons and chain levels.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">How the super admin makes it</h3>
+<ul>
+<li><b>Library of parts.</b> Developers build and test parts: field types, age-band table, "show field if", fee by category, "document required if". A new kind of rule needs a developer one time.</li>
+<li><b>Rules are data.</b> A rule holds no SQL text and no procedure name. The legacy system runs SQL text from tables with <code>EXEC</code>.</li>
+<li><b>Visual editor</b> for sections, order, labels, help text and simple conditions.</li>
+<li><b>File view.</b> Each configuration is a versioned file: compare, review, go back, copy to git.</li>
+<li><b>Agent helper.</b> It reads the advertisement and makes a draft. It shows the line of the advertisement for each rule. It cannot publish.</li>
+</ul>
+</div>
+</div>
+<h3>Publish and change control</h3>
+<ol>
+<li>One person prepares a configuration. A second person checks and approves it. <span class="call">my call</span></li>
+<li>Before the approval, the system runs test candidates through the configuration: eligible or not, fee, fields shown, documents required.</li>
+<li>The approved version is locked. Each application records the version that checked it.</li>
+<li><b>Corrigendum after the drive opens:</b> the system checks all drafts and submitted applications against the new version and lists the applications that are not eligible now and the fee differences. A PRB admin approves the list before any change. Then the system tells each candidate by SMS and email.</li>
+</ol>
+<div class="two">
+<div>
+<h3>Edit window rules <span class="call">my call</span></h3>
+<ul>
+<li>The configuration sets the fields that the candidate can change (legacy <code>MST_CategoryAllowedEdit</code>) and the maximum number of edits (legacy <code>MaxEditAllowedTimes</code>).</li>
+<li>A higher fee: the candidate pays the difference. A lower fee: no refund (legacy policy).</li>
+<li>An edit uses the rule version of the application, and the server checks all rules again.</li>
+</ul>
+<h3>Seat matrix</h3>
+<p>The super admin types it from the advertisement: vertical seats for each post (UR, SC, ST, OBC-A, OBC-B, EWS) and horizontal seats inside each category (ex-servicemen, civic volunteer, home guard / NVF, MSP, sports). The system checks the totals.</p>
+</div>
+<div>
+<h3>e-Sahaj kiosk channel</h3>
+<ul>
+<li>A switch in the drive configuration, with the e-Sahaj charge and the application-number code of the channel.</li>
+<li>The VLE operator is a new role: personal account, password hash, OTP to the operator's mobile. The legacy VLE passwords are in plain text.</li>
+<li>The operator uses the same form and rules. The operator registers the candidate with an OTP to the candidate's mobile. The candidate can then log in online. <span class="call">my call</span></li>
+<li><b>The kiosk makes the full application and pays the fee</b> (owner). Payment goes through the e-Sahaj adapter of the payment service, with its own reconciliation file. Report by VLE and by category.</li>
+<li><b>The candidate can change it later</b> (owner): online in the edit window, or the VLE with an OTP to the candidate. Both use the same edit count. A higher fee after an edit is paid online or at the kiosk, and reconciliation links both channels. <span class="call">my call</span></li>
+<li>The system refuses a VLE mobile number as a candidate mobile number and limits the accounts for each mobile number. The candidate sets the password at the first online login. The VLE never knows it. <span class="call">my call</span></li>
+<li>The candidate downloads the admit card online. The VLE can also print it.</li>
+<li>Offline paper applications are not in release 1. <span class="call">my call</span></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="stages">
+<div class="wrap">
+<h2>Stages: each drive selects its own</h2>
+<p>The library has stage types: Application, Verification, PWE (OMR), PMT/PET, FWE or FCCE (OMR), Interview, document check and Closure. The legacy <code>GlobalMilestone</code> table shows that drives differ: WBNVF 2020 has no PWE. For each stage, the configuration sets the dates, the admit card, the marks that count towards the merit, and the candidate functions that open.</p>
+<pre>qualified list → outside work (OMR scan, ground test) → import → system calculates
+→ result proposal → PRB admin confirms → super admin approves the move → next stage</pre>
+<h3>The states of one application</h3>
+<p>The drive database holds the state. The application index in the central database shows it to the candidate. Each change writes to the audit log.</p>
+<figure class="adg" style="--h:640px"><iframe src="diagrams/prb-application-states.html" title="Lifecycle: the states of one application in one drive" loading="lazy"></iframe><figcaption class="note">Red lines need an approval or a recorded reason. The card under the diagram gives the condition for each step of the main path. <a href="diagrams/prb-application-states.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+<div class="two">
+<div>
+<h3>PWE and FWE</h3>
+<p>An outside process scans and evaluates the OMR sheets. The board imports the OMR data. The system calculates the marks and marks each candidate as qualified or not qualified. The PRB admin confirms. The super admin approves the move to the next stage.</p>
+<h3>PMT/PET</h3>
+<p>The test happens at 4 or 5 grounds, each with a local database. After 10 to 15 days, the team merges the data and imports one file with fit or unfit for each candidate (legacy <code>DAT_PMTPETFit</code>). The new system defines one import format.</p>
+</div>
+<div>
+<h3>Rules for all imports</h3>
+<ul>
+<li>The system checks each import: unknown, missing and duplicate candidates, values outside the permitted range.</li>
+<li>The system keeps the original file in object storage, with its checksum.</li>
+<li>Until the approval, the super admin can reverse an import and do it again.</li>
+<li>The confirmation and the approval are 2 steps by 2 roles. The audit log records each step.</li>
+</ul>
+<h3>Selection</h3>
+<p>The merit key is total marks, then written marks, then Paper I for KP SI, then date of birth (older first). UR seats fill first by merit, then SC, ST, OBC and EWS, then the horizontal seats. Unfilled horizontal seats go back to the vertical category.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="verify">
+<div class="wrap">
+<h2>Application verification (scrutiny)</h2>
+<p>Source: <code>docs/discovery/05-application-verification.md</code>.</p>
+<div class="figs">
+<div><b>1,003,363</b><span>applications, WBP Constable 2024</span></div>
+<div><b>1,680,840</b><span>decisions by 35 users</span></div>
+<div><b>14,883</b><span>rejected</span></div>
+<div><b>538</b><span>police stations locked</span></div>
+</div>
+<div class="two">
+<div>
+<h3 style="margin-top:0">The legacy process</h3>
+<ul>
+<li>The unit of work is the police station (PS) of the permanent address. A user gets a scope: one district, one subdivision, one PS, or all. The scopes can overlap.</li>
+<li>"No Discrepancy" or "Discrepancy". A discrepancy needs one reason from a master list. In 2024, 11 of 27 reasons are active.</li>
+<li>Chain: ASI → Sub Inspector → DSP → Member Secretary → Super Admin. Each level locks a PS and sends it on. A senior level can change a junior decision. An unlock sends the PS back to the first level.</li>
+<li>The super admin locks the task. The lock is refused while "Pending" or "Skipped" decisions exist.</li>
+<li>Defects: the save procedure does not check the lock, the read-only flag or the scope. The log keeps no old values. The task lock has no audit.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">The new system</h3>
+<ol>
+<li><b>Freeze.</b> The super admin freezes the data. The system makes the base record for verification and admit.</li>
+<li><b>Allocation of work.</b> The configuration sets the unit: PS, subdivision or district. A first-level user takes one application at a time from a queue. <span class="call">my call</span></li>
+<li><b>The check.</b> Photo, signature and the listed fields. A discrepancy needs one or more reasons. A remark is required for "Other". <span class="call">my call</span></li>
+<li><b>The chain.</b> Levels and roles from the configuration; the legacy chain is the default. A senior change needs a reason.</li>
+<li><b>Final lock</b> after the PRB admin confirms. Refused while any application has no final decision.</li>
+<li><b>Server checks</b> of scope, level and lock for each save.</li>
+<li><b>Audit</b> of each decision with old and new values, each lock, each scope and chain change.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="alloc">
+<div class="wrap">
+<h2>Centre allocation, venue allocation and admit cards</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">The legacy process</h3>
+<p>One procedure groups the approved candidates by home PS and gender. An admin selects a centre for each group by hand. The code has no rule for capacity, distance or preference. No procedure assigns a venue or a room. Scripts outside the code did this (inferred).</p>
+</div>
+<div>
+<h3 style="margin-top:0">The new system <span class="call">my call</span></h3>
+<ol>
+<li>The central venue master holds centres, venues and rooms with capacity.</li>
+<li>The configuration sets the grouping. The super admin gives each group a centre. The system refuses an allocation over the capacity.</li>
+<li>The system assigns venues, rooms, seats and roll numbers by a configured order and format.</li>
+<li>The PRB admin confirms, and the super admin locks. A change after the lock needs an unlock with a reason.</li>
+<li>The worker service and the PDF renderers make all admit PDFs and the venue documents from the templates of the drive and stage. See <a href="#docs">Admit cards and printed venue documents</a>.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="docs">
+<div class="wrap">
+<h2>Admit cards and printed venue documents</h2>
+<p>For each exam stage (PWE, PMT/PET, FWE, interview), the board needs admit cards for 5 to 6 lakh candidates, and printed attendance sheets, seating plans and other reports for each venue. The photos and signatures are in object storage (S3 or Blob). These are the design rules that keep this fast.</p>
+<h3>Templates for each drive and stage <span class="call">owner</span></h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Template type</th><th>Stages</th><th>For whom</th></tr></thead>
+<tbody>
+<tr><td>Application PDF</td><td>Application</td><td>Candidate</td></tr>
+<tr><td>Admit card</td><td>PWE, PMT/PET, FWE, interview</td><td>Candidate</td></tr>
+<tr><td>Attendance sheet: photo, signature, space for the signature at the venue</td><td>PWE, PMT/PET, FWE, interview</td><td>Venue, PRB</td></tr>
+<tr><td>Seating plan of each room</td><td>PWE, FWE</td><td>Venue</td></tr>
+<tr><td>Door list: roll numbers for each room</td><td>PWE, FWE</td><td>Venue</td></tr>
+<tr><td>Venue and room summary, and other static reports</td><td>All exam stages</td><td>PRB, venue</td></tr>
+</tbody></table></div>
+<ul style="margin-top:12px">
+<li>The library has a standard template for each type. A drive and a stage select one and can change a copy of it. <span class="call">my call</span></li>
+<li>A template is HTML and CSS with placeholders from a fixed field list, for example <code>{{roll_no}}</code> and <code>{{photo}}</code>, and repeated blocks for list rows. No script and no outside link. <span class="call">my call</span></li>
+<li>Preview with test candidates on A4. Versions, 2-person approval and lock, as for the drive configuration. Each document records its template version.</li>
+<li>Release 1 builds the template editor and the PDF renderers for the application PDF. Release 2 uses the same parts for admit cards and venue documents.</li>
+</ul>
+<div class="two" style="margin-top:12px">
+<div>
+<h3>Why storage in S3 or Blob does not make it slow <span class="call">my call</span></h3>
+<ol>
+<li><b>Print copies at upload time.</b> The worker makes a print copy of each photo and signature at a fixed size (about 25 KB and 10 KB) when the candidate uploads it, not during the bulk job.</li>
+<li><b>Parallel reads in the same region.</b> The worker runs in the same cloud region as the storage. It reads many files at the same time. Each read takes some milliseconds.</li>
+<li><b>No signed link inside the render.</b> The worker gives the photos to the renderer directly, so the renderer makes no network call for each photo.</li>
+<li><b>Many pages in one render.</b> One render makes about 500 admit cards. Then the worker splits them into one PDF for each candidate.</li>
+</ol>
+</div>
+<div>
+<h3>Estimates, to be measured before release 2</h3>
+<div class="scroll"><table>
+<thead><tr><th>Work</th><th>Estimate</th></tr></thead>
+<tbody>
+<tr><td>Read the print copies of 6 lakh candidates (about 21 GB)</td><td>A few minutes with 8 workers</td></tr>
+<tr><td>Render 6 lakh admit cards in groups of 500</td><td>About 5 to 10 CPU-hours: under 1 hour with 16 cores</td></tr>
+<tr><td>Attendance sheets, about 20 candidates on each page</td><td>About 30,000 pages</td></tr>
+</tbody></table></div>
+<p class="note">The admit job starts at least 2 days before the release, and the venue documents at least 3 days before the exam. The load test includes a bulk job at full size.</p>
+</div>
+</div>
+<h3>Admit cards: made before the release, downloaded as files <span class="call">my call</span></h3>
+<p>The PRB template sets the layout. The system makes all admit cards after the allocation lock and before the release date. On the release date, the admit and result service checks the login, reads the summary row and gives a signed link to the file through a CDN. A download is then only a file transfer at the busiest hour, and the file and its checksum are the same each time. If the data of one candidate changes, the system makes that card again at once. A missing file is made at the request and stored. Optional for each drive: a QR code with signed data that the venue staff scan.</p>
+<figure class="adg" style="--h:660px"><iframe src="diagrams/prb-admit.html" title="Data flow: admit cards from photo upload to download" loading="lazy"></iframe><figcaption class="note">The admit job runs before the release. On the release day the service reads only the candidate summary and gives a link to a file that already exists. <a href="diagrams/prb-admit.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+<h3>Bulk venue documents for print</h3>
+<p>After the allocation lock, the super admin starts a bulk job for the stage. The worker makes one task for each venue. Each task renders the attendance sheets, the seating plan, the door list and the venue summary of that venue, and stores the PDFs with a checksum. When all venues are complete, the worker makes one ZIP for each district with a manifest. The PRB admin downloads them or gives a time-limited link to the print vendor. A failed or changed venue runs again alone. The audit log records each job, download and link.</p>
+<figure class="adg" style="--h:700px"><iframe src="diagrams/prb-bulk-docs.html" title="Workflow: bulk venue documents for print" loading="lazy"></iframe><figcaption class="note">One task for each venue. A failed task runs again, and a venue that changes after the job is made again alone. <a href="diagrams/prb-bulk-docs.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+</div>
+</section>
+
+<section class="band alt" id="roles">
+<div class="wrap">
+<h2>Who does what</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Role</th><th>Main work</th><th>Writes to</th></tr></thead>
+<tbody>
+<tr><td>Candidate</td><td>Registers, applies, pays, edits in an edit window, submits a caste change, uploads documents, downloads admit cards, sees results.</td><td>Central database, drive database, file storage</td></tr>
+<tr><td>VLE operator</td><td>Fills the application for a candidate at an e-Sahaj kiosk, with an OTP to the candidate. Only in drives that switch on e-Sahaj.</td><td>Central database, drive database</td></tr>
+<tr><td>PRB user</td><td>Tasks that the super admin gives: verification at one level and in one scope, helpdesk, reconciliation, marks entry, caste-change review, duplicate check. Each permission applies to one drive, and when necessary to one board or venue.</td><td>Drive database</td></tr>
+<tr><td>PRB admin</td><td>Sees the dashboards of all drives, confirms stage results and allocations, reads the audit log.</td><td>Drive database (confirmations)</td></tr>
+<tr><td>Super admin</td><td>Configures drives with the agent helper, freezes data, allocates work, locks stages, runs allocation and admit generation, imports results, approves stage moves, manages staff accounts.</td><td>Central database, drive database, file storage</td></tr>
+</tbody></table></div>
+<p style="margin-top:12px">Each staff member has a personal account and a second factor from an authenticator app. No shared accounts and no fixed OTP. A PRB user sees only the data that the task needs. <span class="call">my call</span></p>
+</div>
+</section>
+
+<section class="band" id="r1">
+<div class="wrap">
+<h2>Release 1: the application part</h2>
+<p>The first drive is not known. It can be a constable drive, or an SI drive for KP or WBP. Release 1 must support all of them.</p>
+<div class="two">
+<div>
+<h3 style="margin-top:0">Candidate side</h3>
+<ol>
+<li>Registration with mobile and email OTP. Aadhaar optional.</li>
+<li>Login, password reset with OTP, profile.</li>
+<li>Drive list with the eligibility shown before the start.</li>
+<li>The form from the drive configuration, checked in the browser and on the server.</li>
+<li>Photo and signature crop in the browser, direct upload.</li>
+<li>Document upload when the configuration asks for it.</li>
+<li>Preview with checklist and declarations.</li>
+<li>Payment and repay.</li>
+<li>Confirmation by SMS and email, and the application PDF.</li>
+<li>Edit window with OTP.</li>
+<li>"My applications" across all drives.</li>
+<li>e-Sahaj channel when the drive switches it on.</li>
+</ol>
+</div>
+<div>
+<h3 style="margin-top:0">Admin side</h3>
+<ol>
+<li>Drive configuration: library, visual editor, file view, agent helper, test candidates, 2-person publish.</li>
+<li>Seat matrix entry.</li>
+<li>Live dashboard: registrations, applications by step, payments, by category and post.</li>
+<li>Helpdesk search with no change of data.</li>
+<li>Payment reconciliation and mismatch list.</li>
+<li>Duplicate-check queue.</li>
+<li>Staff accounts, roles and permissions.</li>
+<li>Audit log view and export.</li>
+</ol>
+</div>
+</div>
+<div class="two">
+<div>
+<h3>Order of work <span class="call">my call</span></h3>
+<ol>
+<li>Candidate side, with the configuration as a versioned file and test candidates.</li>
+<li>Payment, reconciliation, audit log, dashboard, helpdesk.</li>
+<li>2-person publish and the file view.</li>
+<li>The visual editor.</li>
+<li>The agent helper.</li>
+</ol>
+<p>Each step gives a system that can run a drive. If the time is short, steps 4 and 5 move to a later release.</p>
+</div>
+<div>
+<h3>Acceptance tests</h3>
+<ul>
+<li><b>Drives:</b> configure the 2024 drives again (ExamID 31 KP SI, 32 KP Constable, 33 WBP SI, 34 WBP Constable). Test candidates get the same eligibility, age result and fee as the legacy rules.</li>
+<li><b>Load:</b> a test at 3 times the measured peak passes before the first drive opens.</li>
+<li><b>Security:</b> none of the legacy problems is present.</li>
+<li><b>Audit:</b> a change through each function and through SQL shows in the audit log.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="pay">
+<div class="wrap">
+<h2>Files, payment and notifications</h2>
+<div class="rules">
+<div><h3>Photos and documents</h3><p>The browser crops and resizes the photo and the signature to the limits of the drive, then sends each file directly to object storage with a signed link. The API checks type, size and dimensions after the upload. The database stores the key, size, type and checksum. No file is public.</p></div>
+<div><h3>PDFs</h3><p>The PDF renderers make the application PDF and, later, the admit cards and venue documents from the templates of the drive (see <a href="#docs">Admit cards and print</a>). For an admit or result day, all PDFs are ready before the release.</p></div>
+<div><h3>Payment <span class="call">my call</span></h3><p>One payment interface with an adapter for each gateway and for e-Sahaj. The server checks the signature, compares the amount with the fee and asks the gateway for the status. No "mark as success" step without these checks. A late or repeated response makes no second record. Each night, the system compares its payments with the settlement file.</p><p><b>Separate payment service (owner).</b> It keeps the gateway attempts and the reconciliation in its own database and sends a signed result to the API. The API marks the application as paid in one transaction with a row lock.</p><p><b>Legacy <code>portal-pg-service</code>.</b> The organization has a .NET payment service with 6 gateways. The new system does not call it: it writes into the portal database, has no amount check, and does not check the HDFC BillDesk v2 signature. The builder ports its gateway mappings, encryption and status calls into TypeScript adapters. Report: <code>docs/discovery/06-payment-service.md</code>.</p></div>
+<div><h3>SMS and email <span class="call">my call</span></h3><p>Interfaces with one adapter for each provider. The worker sends from the queue. SMS templates meet the DLT rules. The providers are not chosen yet.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="audit">
+<div class="wrap">
+<h2>Audit log: a hard requirement</h2>
+<div class="rules">
+<div><h3>Application log</h3><p>Each action of each user: the user, the role, the action, the object, the old and the new value, the time, the IP address, the device, and the reason or order number when the action needs one.</p></div>
+<div><h3>Database log</h3><p>Triggers on all data tables write each change to a history table, also changes made with SQL. <code>pgaudit</code> logs the statements of the SQL logins.</p></div>
+<div><h3>No change to the log</h3><p>The audit tables accept INSERT only. No login can do UPDATE or DELETE on them, the application login included. Each record holds a hash of the record before it.</p></div>
+<div><h3>Write-once copy</h3><p>Each day, the worker copies the log to S3 Object Lock or immutable Blob storage. The retention period is an open item.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="load">
+<div class="wrap">
+<h2>Load: the worst minute is about 45 writes a second</h2>
+<p>Measured with the read-only login in the legacy 2024 season database. This one database served 3 drives with about 2 million applications.</p>
+<div class="scroll"><table>
+<thead><tr><th>What</th><th class="n">Total</th><th class="n">Peak day</th><th class="n">Peak hour</th><th class="n">Peak minute</th></tr></thead>
+<tbody>
+<tr><td>Registrations</td><td class="n">1,207,370</td><td class="n">53,189</td><td class="n">6,815</td><td class="n">417</td></tr>
+<tr><td>Form step 1</td><td class="n">2,035,570</td><td class="n">98,170</td><td class="n">10,970</td><td class="n">241</td></tr>
+<tr><td>Status events</td><td class="n">13,122,418</td><td class="n">617,387</td><td class="n">66,546</td><td class="n">1,401</td></tr>
+<tr><td>OTP rows</td><td class="n">6,733,892</td><td class="n">607,872</td><td class="n">136,775</td><td class="n">2,601</td></tr>
+</tbody></table></div>
+<ul style="margin-top:14px">
+<li>A PostgreSQL server with 8 vCPUs does thousands of simple transactions a second, so the capacity is at least 50 times the measured peak.</li>
+<li>The largest OTP peak (607,872 in one day, 2025-11-10) came after the application period. An admit or result release is the probable cause. Those days need the most capacity.</li>
+<li>Design rules: API with no state and more copies at peak time, in 2 groups (candidate and admin) that scale separately; admit and result service that reads only the candidate summary and files through a CDN; PgBouncer; read replica for reports and the SQL team; files direct to object storage; PDFs made before a release day; Redis limits for each mobile number and IP address; load test at 3 times the peak.</li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="security">
+<div class="wrap">
+<h2>Security: none of the legacy problems</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Legacy problem</th><th>New rule</th></tr></thead>
+<tbody>
+<tr><td>SQL injection through the client IP in <code>Insert_ApplicantDocUpload</code></td><td>No dynamic SQL from user input. All queries use parameters.</td></tr>
+<tr><td>Personal data without login (<code>GetApplicantDetails.ashx</code>); a page runs any procedure that the browser names</td><td>Each endpoint checks the login and the permission on the server.</td></tr>
+<tr><td>Payment success without a hash check; no amount check</td><td>Server checks of signature, amount and gateway status.</td></tr>
+<tr><td>Fixed admin OTPs <code>000000</code> and <code>666666</code>; OTP sent back to the browser; OTP from <code>RAND()</code></td><td>Cryptographic OTP, never sent to the browser, with expiry, try limit and one use. Staff use an authenticator app.</td></tr>
+<tr><td>Plain-text passwords; password reset without OTP</td><td>Argon2id or bcrypt hashes. Reset with OTP.</td></tr>
+<tr><td>Secrets in source, configuration and tables</td><td>All secrets in the secret manager of the cloud.</td></tr>
+<tr><td>Application logins with <code>db_owner</code>; technical error pages</td><td>Least privilege for the application login. No technical details on error pages.</td></tr>
+<tr><td>Public uploaded files</td><td>Signed links after a permission check. Aadhaar and other sensitive fields encrypted.</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="ops">
+<div class="wrap">
+<h2>Hosting and access for the SQL team</h2>
+<ul>
+<li>Containers for the candidate portal, the admin console, the 2 API groups, the payment service, the OTP and notification service, the admit and result service, the worker service and the PDF renderers.</li>
+<li>Managed PostgreSQL with high availability and a read replica; managed Redis; object storage of the same cloud.</li>
+<li>Terraform for the first cloud in release 1. Interfaces for files, payments, SMS and email keep a later move to the other cloud possible. The state data centre is not a target of release 1. <span class="call">my call</span></li>
+<li>The SQL team connects as today: host name, port 5432, a personal login and TLS, through a VPN or an IP allow list. They query the read replica with DBeaver or pgAdmin. Docker gives them no disadvantage, because the database is not in Docker.</li>
+<li>Only a few named persons get write access to the main database, and <code>pgaudit</code> logs each statement that they run.</li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="open">
+<div class="wrap">
+<h2>Open items and next steps</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Item</th><th>Who decides</th><th>Needed for</th></tr></thead>
+<tbody>
+<tr><td>Payment gateway and merchant contract holder</td><td>Board</td><td>Go-live of release 1</td></tr>
+<tr><td>First cloud: Azure or AWS</td><td>Project owner</td><td>Start of the build</td></tr>
+<tr><td>Retention period of the audit log and of candidate data</td><td>Board, government rules</td><td>Go-live of release 1</td></tr>
+<tr><td>SMS and email providers</td><td>Project owner</td><td>Go-live of release 1</td></tr>
+<tr><td>DigiLocker integration</td><td>Client</td><td>Later release</td></tr>
+<tr><td>The first drive and its date</td><td>Board</td><td>Release 1 plan</td></tr>
+<tr><td>Does a candidate see the verification result and reason? Is there a grievance window?</td><td>Board</td><td>Release 2</td></tr>
+<tr><td>Are the legacy chain levels the rule for all drive types?</td><td>Board</td><td>Release 2</td></tr>
+<tr><td>Social login or a government single sign-on (MeriPehchaan, DigiLocker)</td><td>Client</td><td>Later release</td></tr>
+<tr><td>The templates for each stage and the list of printed venue documents</td><td>Board</td><td>Release 2</td></tr>
+<tr><td>The legacy HDFC BillDesk v2 handler does not check the signature. Repair it and change the secrets of the legacy payment service.</td><td>Owner of the legacy service</td><td>Now, outside this project</td></tr>
+</tbody></table></div>
+<h3>Next steps</h3>
+<ol>
+<li>The team checks this document and approves it, or sends changes.</li>
+<li>We write the build plan for release 1.</li>
+<li>The build starts.</li>
+</ol>
+</div>
+</section>
+
+<script>
+{
+const S=[
+{n:'Register',r:1,who:'Candidate, or a VLE operator with an OTP to the candidate',what:['The candidate gives the mobile number and the email, and confirms both with an OTP.','Aadhaar is optional. The system stores it encrypted.','The system compares name, date of birth and father\'s name with other accounts. A possible duplicate goes to a PRB user.'],c:'New account with password hash. Verification state. Duplicate-check result.',a:'Registration, OTP requests, duplicate flag.'},
+{n:'Profile',r:1,who:'Candidate',what:['The candidate enters personal data, address, education and category.','The address includes the district, the subdivision and the police station. The verification uses them later.'],c:'Current profile of the candidate.',a:'Each profile change, with old and new values.'},
+{n:'Draft',r:1,who:'Candidate',what:['The candidate selects an open drive. The portal shows the eligibility before the start.','The form comes from the drive configuration. The system fills it from the profile.','The rule engine checks each field in the browser. The server checks it again at each save.'],c:'Application index: candidate, drive, state "draft". The drive rules and their version.',d:'Draft application.',a:'Draft created and saved.'},
+{n:'Photo and files',r:1,who:'Candidate',what:['The candidate crops the photo and the signature in the browser.','The browser makes the file at the size limits of the drive and sends it directly to file storage with a signed link.','The server checks the type, the size and the dimensions.'],d:'File key, size, type and checksum.',f:'Photo, signature, documents. No file is public.',a:'Each upload and each replacement.'},
+{n:'Final submit',r:1,who:'Candidate',what:['The candidate checks the preview and the declarations.','The server checks all rules again and locks the form.','The system copies the profile into the drive database, with the rule version.'],c:'Application index state "submitted, not paid".',d:'Locked application. Profile snapshot. Rule version.',a:'Final submit, with the rule version.'},
+{n:'Payment',r:1,who:'Candidate, payment gateway or e-Sahaj',what:['The candidate pays through the gateway, or at the kiosk through e-Sahaj.','The server checks the signature, compares the amount with the fee, and asks the gateway for the status.','If the payment fails, the candidate can pay again until the payment closing date.','Each night, the system compares its payments with the settlement file.'],c:'Application index state "complete".',d:'Payment record. Application complete. Reconciliation result.',f:'Application PDF. Settlement files.',a:'Each payment attempt, each check result, each mismatch.'},
+{n:'Edit window',r:1,who:'Candidate, with OTP',what:['The drive configuration sets the fields that the candidate can change and the maximum number of edits.','A higher fee needs payment of the difference. A lower fee gives no refund.','The server checks all rules again after the edit.'],d:'Changes to the drive copy only.',a:'Each edit with old and new values.'},
+{n:'Freeze',r:2,who:'Super admin',what:['After the edit window closes, the super admin freezes the application data.','The system makes the base record for the verification and the admit cards.'],d:'Frozen base record of each complete application.',a:'Freeze, by whom and when.'},
+{n:'Verification',r:2,who:'PRB users at each level of the chain',what:['Each user works in a scope: a police station, a subdivision or a district.','A first-level user takes one application at a time from a queue, checks the photo, the signature and the listed fields, and selects "No Discrepancy" or "Discrepancy" with a reason.','Each level locks a unit and sends it to the next level. A senior level can change a decision with a reason.','The super admin locks the stage when all applications have a final decision.'],d:'Decision, reasons and level for each application. Unit locks.',a:'Each decision with old and new values. Each lock and unlock.'},
+{n:'Allocation',r:2,who:'Super admin, PRB admin confirms',what:['The system groups the candidates, for example by home police station and gender.','The super admin gives each group a centre. The system refuses an allocation over the capacity.','The system assigns venues, rooms, seats and roll numbers.'],c:'Centres, venues and rooms with capacity.',d:'Centre, venue, room, seat and roll number of each candidate.',a:'Each allocation, each change, each lock.'},
+{n:'Admit cards',r:2,who:'Super admin starts the batch',what:['The worker service and the PDF renderers make all admit PDFs from the template of the drive and stage, before the release date.','The same job makes the attendance sheets, seating plans and door lists for each venue.','After the release date, the candidate downloads the admit card through a signed link and a CDN.'],d:'Admit data and download records.',f:'Admit PDFs.',a:'Each batch and each download.'},
+{n:'PWE',r:3,who:'Super admin imports, PRB admin confirms',what:['An outside process scans the OMR sheets. The super admin imports the data.','The system calculates the marks and marks each candidate as qualified or not qualified.','The PRB admin confirms. The super admin approves the move to the next stage.'],d:'OMR data, marks, stage result.',f:'Original import file with checksum.',a:'Import, calculation, confirmation, approval.'},
+{n:'PMT/PET',r:3,who:'Grounds, then the super admin imports',what:['The grounds test the candidates with their own local process.','The super admin imports one merged file with fit or unfit for each candidate.','The system checks the file, then the PRB admin confirms the result.'],d:'Fit or unfit, measurements, stage result.',f:'Original import file with checksum.',a:'Import, reversal, confirmation, approval.'},
+{n:'FWE, interview',r:3,who:'Super admin, interview boards',what:['Each drive has its own stages. Some drives have a final written test, some go directly to the interview.','Interview boards enter the marks of each member and lock each session.'],d:'Marks and results of each stage.',f:'Import files.',a:'Each mark, each lock, each approval.'},
+{n:'Selection',r:3,who:'Super admin runs it, PRB admin confirms',what:['The system calculates the merit list with the drive rules and the seat matrix.','UR seats fill first, then the reserved categories, then the horizontal seats.','The PRB admin confirms, and the super admin approves the publication.'],c:'Seat matrix of the drive.',d:'Merit list and final selection.',f:'Result PDFs.',a:'Each run, its rule version, each confirmation.'}
+];
+const N=S.length,REL={1:['Release 1','var(--r1)'],2:['Release 2','var(--r2)'],3:['Later release','var(--r3)']};
+const svg=document.getElementById('map'),box=document.getElementById('mapbox'),pick=document.getElementById('pick'),playB=document.getElementById('play');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur=0,from=0,t0=0,timer=null,raf=0,P=[];
+pick.innerHTML=S.map((s,i)=>'<option value="'+i+'">'+(i+1)+'. '+s.n+'</option>').join('');
+const col=r=>getComputedStyle(document.documentElement).getPropertyValue(r===1?'--r1':r===2?'--r2':'--r3').trim()||'#888';
+function layout(){
+ const W=box.clientWidth,vert=W<720;
+ if(vert){const H=N*40+36;box.style.height=H+'px';P=S.map((s,i)=>({x:44,y:24+i*40,lx:72,ly:24+i*40+5,a:'start'}));}
+ else{const H=260;box.style.height=H+'px';const ml=48,mr=48,y=H/2;P=S.map((s,i)=>{const x=ml+i*(W-ml-mr)/(N-1),up=i%2===0;return{x,y,lx:x,ly:up?y-30:y+44,a:'middle'}});}
+}
+function draw(){
+ layout();
+ const now=performance.now(),k=reduce?1:Math.min(1,(now-t0)/700),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+ let h='';
+ for(let i=0;i<N-1;i++){const a=P[i],b=P[i+1],r=S[i+1].r;h+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+col(r)+'" stroke-width="8" stroke-linecap="round"'+(r===3?' stroke-dasharray="14 8"':'')+'/>';}
+ S.forEach((s,i)=>{const p=P[i],on=i===cur;h+='<g data-i="'+i+'" style="cursor:pointer"><circle cx="'+p.x+'" cy="'+p.y+'" r="20" fill="transparent"/><circle cx="'+p.x+'" cy="'+p.y+'" r="'+(on?11:8)+'" fill="var(--bg)" stroke="var(--ink)" stroke-width="3"/><text x="'+p.lx+'" y="'+p.ly+'" text-anchor="'+p.a+'" font-size="14" font-weight="'+(on?800:400)+'" fill="var(--ink)">'+s.n+'</text></g>';});
+ const A=P[from],B=P[cur],tx=A.x+(B.x-A.x)*e,ty=A.y+(B.y-A.y)*e;
+ h+='<circle cx="'+tx+'" cy="'+ty+'" r="7" fill="var(--hot)" stroke="var(--ink)" stroke-width="2" pointer-events="none"/>';
+ svg.innerHTML=h;
+ if(k<1)raf=requestAnimationFrame(draw);
+}
+function show(i){
+ from=cur;cur=(i+N)%N;t0=performance.now();cancelAnimationFrame(raf);draw();
+ const s=S[cur],R=REL[s.r];
+ const rel=document.getElementById('rel');rel.textContent=R[0];rel.style.background=R[1];
+ document.getElementById('name').textContent=(cur+1)+'. '+s.n;
+ document.getElementById('who').textContent='Who: '+s.who;
+ const ul=document.getElementById('what');ul.textContent='';s.what.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
+ ['c','d','f','a'].forEach(k=>{const el=document.getElementById('s-'+k),v=s[k];el.classList.toggle('on',!!v);el.querySelector('p').textContent=v||'Not used in this step.';});
+ pick.value=String(cur);
+ document.getElementById('count').textContent='Step '+(cur+1)+' of '+N;
+}
+function stop(){clearInterval(timer);timer=null;playB.setAttribute('aria-pressed','false');playB.textContent='Play';}
+function play(){if(timer){stop();return}playB.setAttribute('aria-pressed','true');playB.textContent='Pause';timer=setInterval(()=>show(cur+1),4200);}
+svg.addEventListener('click',ev=>{const g=ev.target.closest('g[data-i]');if(g){stop();show(+g.dataset.i)}});
+document.getElementById('prev').addEventListener('click',()=>{stop();show(cur-1)});
+document.getElementById('next').addEventListener('click',()=>{stop();show(cur+1)});
+pick.addEventListener('change',()=>{stop();show(+pick.value)});
+playB.addEventListener('click',play);
+document.addEventListener('keydown',ev=>{if(ev.target.closest('select,input,textarea'))return;if(ev.key==='ArrowRight'){stop();show(cur+1)}else if(ev.key==='ArrowLeft'){stop();show(cur-1)}});
+const ro=new ResizeObserver(()=>draw());ro.observe(box);
+show(0);
+if(!reduce)play();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,473 @@
+# WBPRB Portal Release 1 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build release 1 of the new WBPRB recruitment portal (the application part) as a series of small roadmap items. Each item has its own plan, tests, reviews and GitLab merge request.
+
+**Architecture:** This is a modular monolith in a pnpm + Turborepo monorepo:
+
+- a NestJS API, deployed as a candidate group and an admin group;
+- separate payment, OTP and notification, and worker services;
+- 2 Next.js apps.
+
+PostgreSQL has one central database and one database for each drive, plus Redis and object storage. This document holds 3 parts:
+
+- the delivery model;
+- the full roadmap;
+- the detailed tasks for the first 2 items (R1-00 and R1-01).
+
+Each later item gets its own plan from the Fable planner agent when the item starts.
+
+**Tech Stack:** TypeScript, Node.js 24 LTS, pnpm, Turborepo, NestJS, Next.js, PostgreSQL 16, Redis 7, BullMQ, Kysely, Zod, Vitest, Testcontainers, Playwright, pino, Docker, GitLab CI, Kaniko.
+
+**Spec:** `docs/superpowers/specs/2026-12-05-prb-portal-design.md` (revision 2). Read it with `docs/process/delivery.md` and `ROADMAP.md`.
+
+## Global Constraints
+
+- Stack: TypeScript. NestJS for the backend, Next.js (React) for the frontend (spec §3).
+- Database: PostgreSQL. A separate database for each drive, not a schema (spec §6.1).
+- Architecture: one NestJS code base. It runs as deployment group `candidate` or `admin`, selected by `API_GROUP` (spec §5.1).
+- A module never reads the tables of another module (spec §5.1).
+- Rules are data, not code. A rule contains no SQL text and no procedure name (spec §8.2).
+- No dynamic SQL from user input. All queries use parameters (spec §16).
+- Each endpoint checks the login and the permission on the server (spec §16).
+- Passwords use Argon2id. OTPs use a cryptographic random source. An OTP is never sent to the browser (spec §16).
+- No secret in code, configuration files, tables, logs or test fixtures (spec §16). `.env*` is in `.gitignore`. Only `.env.example` with fake values is committed.
+- Every data change writes to the audit log (spec §14). It is a hard requirement.
+- Error responses show no technical detail (spec §16).
+- Library choices for spec §20 (my calls):
+  - Kysely as the query builder: one instance for each drive database, and columns added for each drive;
+  - Zod for validation;
+  - Vitest for tests;
+  - Testcontainers for integration tests;
+  - Playwright for browser tests;
+  - pino for logs.
+- Library versions: use the current stable major at R1-01. The lockfile pins them. Node.js 24 LTS (`.nvmrc` = `24`). `packageManager` = `pnpm@9.12.0`.
+- Test data is synthetic. No connection to any legacy database. No push to any legacy repository.
+- Repository text (code comments, commit messages, docs) follows the repository style. User-facing reports are in ASD-STE100.
+
+## Review Focus
+
+Most of the code comes in later items. Each line below names the item that must pin it with a test. The item planner copies the line into that item plan as a test step.
+
+1. **A gateway response comes late or 2 times.** Expected: the system makes exactly one payment record and one "paid" change. A second callback after "paid" is logged and makes no change. Owner: R1-18 (test `marks paid once for duplicate callbacks`).
+2. **A migration fails on one drive database out of many.** Expected: the runner stops, names the drive, and leaves no drive half-migrated. Each drive migration is one transaction. The runner can run again safely. Owner: R1-02 (test `stops and reports the failed drive, rerun completes`).
+3. **Someone changes data with direct SQL, not through the API.** Expected: the audit trigger records the change with the database user, and the hash chain check still passes. A row deleted from the audit table breaks the chain check. Owner: R1-03 (tests `direct update is audited`, `deleted audit row fails chain check`).
+4. **Names in Bengali, and names in English with different spellings or spaces.** Expected:
+   - the duplicate check finds "Sk. Rahaman" and "Shaikh Rahman" with the same date of birth and father's name;
+   - forms and PDFs show Bengali text correctly.
+
+   Owners: R1-08 (test `matches common spelling variants`) and R1-17 (test `renders Bengali name in PDF`).
+
+5. **OTP abuse: many requests for one mobile number or from one IP address, and guesses.** Expected: the limits refuse the request after the configured count, a used or expired OTP is refused, and the response does not show whether an account exists. Owner: R1-05 (tests `rate limit per mobile and per IP`, `no account enumeration`).
+
+---
+
+## The delivery model (applies to every item)
+
+The full rule is in `docs/process/delivery.md`. In short:
+
+1. **Plan with Fable.** The `item-planner` agent (model `fable`, `.claude/agents/item-planner.md`) writes `docs/superpowers/plans/items/<id>-<slug>.md` in this plan format. The lead agent checks the plan against the spec.
+2. **Build** on `item/<id>-<slug>` with superpowers:subagent-driven-development. TDD for each task. Independent tasks run in parallel through a workflow.
+3. **Item gate.** The workflow `.claude/workflows/item-gate.js` runs these reviewers in parallel, then verifies each finding:
+   - correctness review;
+   - security review (design §16, the legacy problems, the `security-review` skill);
+   - test-quality review;
+   - spec-conformance review.
+
+   Each confirmed "important" finding is repaired, and the gate runs again.
+
+4. **Merge request** with the template `.gitlab/merge_request_templates/item.md`. The GitLab pipeline must pass. The project owner approves. No agent merges.
+5. **Roadmap.** The item row changes to `done` with the merge request link.
+
+## File Structure (after R1-01)
+
+```
+prb-portal/                      new repository, local path D:\UDProjects\PRBProject\prb-portal
+  ROADMAP.md                     moved from docs/ROADMAP.md, links adjusted
+  README.md                      purpose, prerequisites, dev commands
+  package.json  pnpm-workspace.yaml  turbo.json  tsconfig.base.json
+  eslint.config.mjs  .prettierrc.json  .editorconfig  .nvmrc  .gitignore  .gitattributes
+  .env.example                   fake values only
+  .gitlab-ci.yml
+  .gitlab/merge_request_templates/item.md
+  .claude/agents/item-planner.md         model: fable
+  .claude/agents/security-reviewer.md
+  .claude/agents/spec-reviewer.md
+  .claude/workflows/item-gate.js
+  docs/                          spec, flow document, discovery, process, plans
+  infra/dev/docker-compose.yml   postgres 16, redis 7, minio, mailpit
+  infra/dev/postgres/01-databases.sql   creates prb_central and prb_drive_dev
+  packages/config/               loadConfig(): typed, validated settings
+  packages/testing/              startPostgres(), startRedis() for integration tests
+  apps/api/                      NestJS, candidate and admin groups, /health
+  apps/worker/                   BullMQ worker
+  apps/portal/                   Next.js candidate portal
+  apps/console/                  Next.js admin console
+  apps/*/Dockerfile              multi-stage, non-root
+```
+
+The discovery documents in `docs/discovery/` are copied with the secrets already masked. `legacy/`, `.env`, `.archify/` and `legacy/db_objects/` are never copied into the new repository.
+
+---
+
+## Item R1-00
+
+GitLab project, repository rules, merge request template, CI skeleton, agent and workflow files.
+
+**Input from the project owner:** the GitLab namespace (group) for the project, and the person who approves merge requests.
+
+### Task 1: Local repository with the design documents
+
+**Files:**
+
+- Create: `prb-portal/.gitignore`, `.gitattributes`, `.editorconfig`, `.nvmrc`, `.prettierrc.json`, `package.json`, `README.md`
+- Create: `prb-portal/ROADMAP.md` (from `docs/ROADMAP.md`, relative links changed from `superpowers/...` to `docs/superpowers/...` and from `process/...` to `docs/process/...`)
+- Copy: `docs/superpowers/`, `docs/flow/`, `docs/discovery/`, `docs/process/` into `prb-portal/docs/`
+
+**Interfaces:**
+
+- Produces: root scripts `format`, `format:check`; the `.gitignore` rules that later tasks rely on.
+
+- [ ] **Step 1: Write `.gitignore`.** It must contain `node_modules/`, `.turbo/`, `dist/`, `.next/`, `coverage/`, `.env`, `.env.*`, `!.env.example`, `*.pem`, `*.key`, `.archify/`.
+- [ ] **Step 2: Copy the docs and write `ROADMAP.md`** with the adjusted links.
+- [ ] **Step 3: Check for secrets in the copied docs.**
+      Run: `grep -rniE "(password|pwd|secret|apikey|api_key|token)\s*[=:]\s*[^*[:space:]]" docs/ || echo CLEAN`
+      Expected: `CLEAN`, or only lines that show `***`.
+- [ ] **Step 4: Write `package.json`.**
+  - `"private": true`
+  - `"packageManager": "pnpm@9.12.0"`
+  - `"engines": {"node": ">=24"}`
+  - scripts `format` (`prettier --write .`) and `format:check` (`prettier --check .`)
+  - dev dependency `prettier`
+
+  `.prettierrc.json` = `{"singleQuote": true, "printWidth": 100}`. Add a `.prettierignore` for `docs/flow/diagrams/` and `docs/discovery/`.
+
+- [ ] **Step 5: Run** `pnpm install && pnpm format:check`. Expected: exit 0.
+- [ ] **Step 6: Commit.** `git init -b main && git add -A && git commit -m "chore: repository with design, roadmap and delivery process"`. Then run `git ls-files | grep -iE "\.env$|legacy/"`. Expected: no output.
+
+### Task 2: Agent definitions and the item-gate workflow
+
+**Files:**
+
+- Create: `.claude/agents/item-planner.md`, `.claude/agents/security-reviewer.md`, `.claude/agents/spec-reviewer.md`
+- Create: `.claude/workflows/item-gate.js`
+
+**Interfaces:**
+
+- Produces:
+  - agent `item-planner` (frontmatter `model: fable`; tools Read, Grep, Glob, Write; writes only under `docs/superpowers/plans/items/`);
+  - agent `security-reviewer`;
+  - agent `spec-reviewer`;
+  - workflow `item-gate` with input `args = { itemId: string, base: string, specSections: string[] }`, which returns `{ confirmed: Finding[], dismissed: Finding[] }`, where `Finding = { title, file, line, severity: 'important'|'nit', category: 'correctness'|'security'|'tests'|'spec', evidence }`.
+
+- [ ] **Step 1: Write `item-planner.md`.** The body tells the agent to:
+  - read the spec sections of the roadmap row, `docs/process/delivery.md`, the Global Constraints and the Review Focus of this plan, and the current code;
+  - write the item plan in the superpowers:writing-plans format;
+  - copy each Review Focus line that names the item as a test step;
+  - list each spec decision that the plan cannot meet, and not change it;
+  - write no product code.
+- [ ] **Step 2: Write `security-reviewer.md`.** The body is a checklist: every point of spec §16, the legacy problems of `docs/discovery/00-summary.md` §5 and of `docs/discovery/06-payment-service.md`, OWASP ASVS level 2 for authentication, sessions, access control, input handling and files. It reports findings in the `Finding` shape.
+- [ ] **Step 3: Write `spec-reviewer.md`.** It compares the diff with the spec sections that it gets and reports each difference as a `Finding` with category `spec`.
+- [ ] **Step 4: Write `item-gate.js`.** Load the `workflow-authoring` skill first. Then write a 2-phase script:
+  - **Review:** 4 agents in parallel on `git diff <base>...HEAD`: correctness, `security-reviewer`, test quality, `spec-reviewer`, all with the `Finding` schema.
+  - **Verify:** one verifier agent for each finding, which checks it against the code.
+
+  Keep the run under 10 agents for a normal item by merging the findings of each reviewer into one verify call when there are more than 5.
+
+- [ ] **Step 5: Test the workflow** on this branch with `args = { itemId: 'R1-00', base: '<first commit>', specSections: ['§17'] }`. Expected: it completes and returns the 2 arrays.
+- [ ] **Step 6: Commit.** `git commit -m "chore: planner and reviewer agents, item-gate workflow"`
+
+### Task 3: Merge request template and CI skeleton
+
+**Files:**
+
+- Create: `.gitlab/merge_request_templates/item.md`, `.gitlab-ci.yml`
+
+**Interfaces:**
+
+- Produces: the stages `verify`, `test`, `security`, `build` (R1-01 fills `test` and `build`), and the cache key on `pnpm-lock.yaml`.
+
+- [ ] **Step 1: Write `item.md`.**
+  - Sections: Roadmap item, Plan link, Spec sections, What changed, How it was tested.
+  - Checklist with the gates of `docs/process/delivery.md` §3: tests, coverage, lint and types, code review, security review, spec check, audit, CI, docs.
+  - "Item gate result" with the counts of confirmed and repaired findings.
+- [ ] **Step 2: Write `.gitlab-ci.yml`.**
+  - `workflow:rules`: run for merge request pipelines and for `main`.
+  - Default image `node:24-bookworm-slim`, with `corepack enable` in `before_script` and the pnpm store cached in `.pnpm-store`.
+  - Job `format` in `verify`: `pnpm install --frozen-lockfile && pnpm format:check`.
+  - Include `Jobs/Secret-Detection.gitlab-ci.yml` and `Jobs/SAST.gitlab-ci.yml` in `security`.
+- [ ] **Step 3: Commit.** `git commit -m "ci: pipeline skeleton with secret detection and SAST"`
+
+### Task 4: GitLab project and protection of `main`
+
+- [ ] **Step 1: Create the project.**
+  - Add the remote: `git remote add origin https://gitlab.euphoriainfotech.com/<namespace>/prb-portal.git`.
+  - Run `git push -u origin main`. If the server does not create a project on push, the project owner first creates an empty **private** project `prb-portal` in the GitLab web page. Then run the push again.
+- [ ] **Step 2: The project owner sets these** in the GitLab web page. The agents do not change project settings.
+  - Visibility: private.
+  - Protected branch `main`: allowed to push = no one; allowed to merge = Maintainers.
+  - Merge requests: "Pipelines must succeed", "All threads must be resolved", "Delete source branch" by default.
+  - CI/CD: a runner with the Docker executor is available to the project (shared or group runner).
+- [ ] **Step 3: Check.** Open the pipeline of `main` in GitLab. Expected: `format`, `secret_detection` and the SAST jobs pass.
+- [ ] **Step 4: Roadmap.** R1-00 → `done`, with the commit link. This is the one item without a merge request, because `main` starts with it.
+
+---
+
+## Item R1-01
+
+Monorepo foundation, application skeletons, development stack, full CI pipeline.
+
+### Task 5: Workspace tooling
+
+**Files:**
+
+- Create: `pnpm-workspace.yaml` (`apps/*`, `packages/*`), `turbo.json`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.workspace.ts`
+- Modify: `package.json`
+
+**Interfaces:**
+
+- Produces:
+  - root scripts `build`, `lint`, `typecheck`, `test`, `test:ci` (all through `turbo run`);
+  - every package defines `build`, `lint`, `typecheck` and `test`;
+  - `tsconfig.base.json` with `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`, `module`/`moduleResolution` `NodeNext`, `target` `ES2023`.
+
+- [ ] **Step 1: Write the config files.**
+  - ESLint flat config with `typescript-eslint` `strictTypeChecked`.
+  - The rule `no-restricted-syntax` forbids template literals inside a call to `sql.raw` or `.raw(`.
+  - Prettier compatibility config.
+- [ ] **Step 2: Run** `pnpm install && pnpm lint && pnpm typecheck`. Expected: exit 0, with "no packages" warnings only.
+- [ ] **Step 3: Commit.** `git commit -m "build: pnpm workspace, turbo, strict TypeScript, ESLint"`
+
+### Task 6: `packages/config`
+
+**Files:**
+
+- Create: `packages/config/src/index.ts`, `packages/config/src/index.test.ts`, `package.json` (name `@prb/config`), `tsconfig.json`
+
+**Interfaces:**
+
+- Produces:
+  - `loadConfig(env: NodeJS.ProcessEnv): AppConfig`;
+  - `AppConfig = { nodeEnv: 'development'|'test'|'production'; apiGroup: 'candidate'|'admin'; port: number; centralDatabaseUrl: string; redisUrl: string; logLevel: 'fatal'|'error'|'warn'|'info'|'debug' }`;
+  - `class ConfigError extends Error { readonly variables: string[] }`.
+
+- [ ] **Step 1: Write the failing tests.**
+
+```ts
+const base = {
+  NODE_ENV: 'test',
+  API_GROUP: 'candidate',
+  PORT: '3000',
+  CENTRAL_DATABASE_URL: 'postgres://u:p@localhost:5432/prb_central',
+  REDIS_URL: 'redis://localhost:6379',
+  LOG_LEVEL: 'info',
+};
+
+it('parses a valid environment', () => {
+  expect(loadConfig(base)).toEqual({
+    nodeEnv: 'test',
+    apiGroup: 'candidate',
+    port: 3000,
+    centralDatabaseUrl: base.CENTRAL_DATABASE_URL,
+    redisUrl: base.REDIS_URL,
+    logLevel: 'info',
+  });
+});
+it('rejects an unknown API group', () => {
+  expect(() => loadConfig({ ...base, API_GROUP: 'public' })).toThrow(ConfigError);
+});
+it('names the bad variables and never shows a value', () => {
+  try {
+    loadConfig({ ...base, CENTRAL_DATABASE_URL: 'not-a-url-p@ss', PORT: 'x' });
+  } catch (e) {
+    expect((e as ConfigError).variables.sort()).toEqual(['CENTRAL_DATABASE_URL', 'PORT']);
+    expect(String((e as Error).message)).not.toContain('p@ss');
+  }
+});
+```
+
+- [ ] **Step 2: Run** `pnpm --filter @prb/config test`. Expected: FAIL, `loadConfig` is not defined.
+- [ ] **Step 3: Implement `loadConfig`** with a Zod schema. Build the `ConfigError` message from the issue paths only.
+- [ ] **Step 4: Run** the tests. Expected: PASS.
+- [ ] **Step 5: Commit.** `git commit -m "feat(config): validated settings without values in errors"`
+
+### Task 7: `packages/testing`
+
+**Files:**
+
+- Create: `packages/testing/src/containers.ts`, `packages/testing/src/containers.test.ts`, `package.json` (name `@prb/testing`)
+
+**Interfaces:**
+
+- Produces:
+  - `startPostgres(): Promise<{ url: string; stop(): Promise<void> }>`;
+  - `startRedis(): Promise<{ url: string; stop(): Promise<void> }>`.
+
+  If `TEST_POSTGRES_URL` or `TEST_REDIS_URL` is set (CI services), the function returns that URL and `stop` does nothing. If not, it starts a Testcontainers container (`postgres:16-alpine`, `redis:7-alpine`).
+
+- [ ] **Step 1: Write the failing tests.**
+  - `postgres answers select 1`: `startPostgres()`, then connect with `pg` and expect `(await client.query('select 1 as n')).rows[0].n === 1`.
+  - `redis answers ping`: `startRedis()`, then expect `PONG`.
+- [ ] **Step 2: Run** the tests. Expected: FAIL. Docker must run locally: start Docker Desktop first.
+- [ ] **Step 3: Implement** both functions with `@testcontainers/postgresql` and `@testcontainers/redis`.
+- [ ] **Step 4: Run** the tests. Expected: PASS.
+- [ ] **Step 5: Commit.** `git commit -m "test: shared PostgreSQL and Redis helpers for integration tests"`
+
+### Task 8: `apps/api` skeleton with the 2 deployment groups
+
+**Files:**
+
+- Create in `apps/api/src/`: `main.ts`, `app.factory.ts`, `app.module.ts`, `groups.ts`, `health/health.controller.ts`, `meta/meta.controller.ts`, `common/error.filter.ts`, `common/logger.ts`
+- Test: `apps/api/test/app.e2e.test.ts`
+
+**Interfaces:**
+
+- Consumes: `loadConfig`, `AppConfig` (Task 6); `startPostgres`, `startRedis` (Task 7).
+- Produces:
+  - `createApp(config: AppConfig): Promise<INestApplication>`;
+  - `AppModule.forGroup(group: 'candidate'|'admin'): DynamicModule`;
+  - `GROUP_MODULES: Record<'candidate'|'admin', Type[]>` in `groups.ts`. Later items register their modules here;
+  - routes:
+    - `GET /health` → 200 `{ status: 'ok', group, checks: { postgres: 'up', redis: 'up' } }`, or 503 with `'down'` for the failed check;
+    - `GET /candidate/v1/meta` (candidate group only) and `GET /admin/v1/meta` (admin group only) → `{ group }`;
+  - error body `{ error: string, requestId: string }`;
+  - every response has the header `x-request-id`.
+
+- [ ] **Step 1: Write the failing tests** in `app.e2e.test.ts`, with real PostgreSQL and Redis from Task 7:
+  - `health reports up`: 200, `checks.postgres === 'up'`, `checks.redis === 'up'`.
+  - `health reports down when redis is stopped`: 503, `checks.redis === 'down'`.
+  - `candidate group hides admin routes`: candidate app, `GET /admin/v1/meta` → 404, `GET /candidate/v1/meta` → `{ group: 'candidate' }`.
+  - `admin group hides candidate routes`: the reverse.
+  - `unknown error shows no detail`: a test-only controller throws `new Error('db password p@ss')`. The response is 500 and its body is exactly `{ error: 'internal_error', requestId: <uuid> }`.
+  - `security headers`: no `x-powered-by`; `x-content-type-options: nosniff` is present.
+  - `rejects unknown body fields`: a test DTO with `whitelist` and `forbidNonWhitelisted` returns 400 for an extra field.
+- [ ] **Step 2: Run** `pnpm --filter api test`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+  - helmet;
+  - `disable('x-powered-by')`;
+  - global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })`;
+  - the error filter: log the error with the request ID, return the safe body;
+  - the pino logger with `redact: ['req.headers.authorization', 'req.headers.cookie', '*.password', '*.otp', '*.aadhaar']`;
+  - the health checks with `pg` and `ioredis`, each with a 2-second timeout.
+- [ ] **Step 4: Run** the tests. Expected: PASS.
+- [ ] **Step 5: Commit.** `git commit -m "feat(api): NestJS skeleton, candidate and admin groups, health, safe errors"`
+
+### Task 9: `apps/worker` skeleton
+
+**Files:**
+
+- Create: `apps/worker/src/main.ts`, `apps/worker/src/queues.ts`, `apps/worker/src/processors/system.processor.ts`
+- Test: `apps/worker/test/system.test.ts`
+
+**Interfaces:**
+
+- Consumes: `loadConfig`; `startRedis`.
+- Produces:
+  - `QUEUES = { system: 'system' } as const`;
+  - `startWorker(config: AppConfig): Promise<{ close(): Promise<void> }>`;
+  - job `system.ping` with result `{ pong: true }`.
+
+- [ ] **Step 1: Write the failing test** `processes a ping job`: add `system.ping` with a BullMQ `Queue`, wait with `QueueEvents.waitUntilFinished`, expect `{ pong: true }`.
+- [ ] **Step 2: Run** it. Expected: FAIL.
+- [ ] **Step 3: Implement** `startWorker` with a BullMQ `Worker` on `QUEUES.system`.
+- [ ] **Step 4: Run** it. Expected: PASS.
+- [ ] **Step 5: Commit.** `git commit -m "feat(worker): BullMQ worker skeleton"`
+
+### Task 10: `apps/portal` and `apps/console` skeletons
+
+**Files:**
+
+- Create: `apps/portal/` and `apps/console/` (Next.js App Router, TypeScript). Each has `app/page.tsx`, `app/api/health/route.ts` and `test/health.test.ts`.
+
+**Interfaces:**
+
+- Produces: `GET /api/health` → `{ status: 'ok', app: 'portal' | 'console' }`.
+  - Portal title: "WBPRB Recruitment Portal".
+  - Console title: "WBPRB Admin Console".
+  - Both set the headers `Content-Security-Policy` (default-src 'self'), `X-Frame-Options: DENY` and `Referrer-Policy: same-origin` in `next.config`.
+
+- [ ] **Step 1: Write the failing test** `health route returns ok`. Import the route `GET` handler and call it. Expect status 200 and the JSON above.
+- [ ] **Step 2: Run** `pnpm --filter portal test`. Expected: FAIL.
+- [ ] **Step 3: Implement** both apps.
+- [ ] **Step 4: Run** `pnpm test && pnpm build`. Expected: all PASS, and both apps build.
+- [ ] **Step 5: Commit.** `git commit -m "feat(web): candidate portal and admin console skeletons"`
+
+### Task 11: Development stack
+
+**Files:**
+
+- Create: `infra/dev/docker-compose.yml`, `infra/dev/postgres/01-databases.sql`, `.env.example`
+- Modify: `README.md` (section "Run locally")
+
+**Interfaces:**
+
+- Produces: the services `postgres` (16, port 5432, databases `prb_central` and `prb_drive_dev`), `redis` (7, 6379), `minio` (9000, console 9001, bucket `prb-dev` made by an init container) and `mailpit` (SMTP 1025, UI 8025). `.env.example` has the variable names of Task 6 with local fake values.
+
+- [ ] **Step 1: Write the files.**
+- [ ] **Step 2: Run:**
+  1. `docker compose -f infra/dev/docker-compose.yml up -d`;
+  2. `cp .env.example .env`;
+  3. `pnpm --filter api dev`;
+  4. `curl -s localhost:3000/health`.
+
+  Expected: `{"status":"ok","group":"candidate",...}`.
+
+- [ ] **Step 3: Commit.** `git commit -m "chore: local development stack"`
+
+### Task 12: Dockerfiles and the full CI pipeline
+
+**Files:**
+
+- Create: `apps/api/Dockerfile`, `apps/worker/Dockerfile`, `apps/portal/Dockerfile`, `apps/console/Dockerfile`, `.dockerignore`
+- Modify: `.gitlab-ci.yml`
+
+**Interfaces:**
+
+- Produces:
+  - image names `$CI_REGISTRY_IMAGE/<app>:$CI_COMMIT_SHORT_SHA`;
+  - each image runs as a non-root user;
+  - the API image starts in group `candidate` or `admin` from `API_GROUP`.
+
+- [ ] **Step 1: Write the Dockerfiles.**
+  - Multi-stage: `node:24-bookworm-slim` with `pnpm deploy --filter <app> --prod`.
+  - `USER node`.
+  - Next.js with `output: 'standalone'`.
+- [ ] **Step 2: Extend `.gitlab-ci.yml`.**
+  - **`verify`:** `lint`, `typecheck`.
+  - **`test`:** `test` with services `postgres:16-alpine` (alias `postgres`, `POSTGRES_PASSWORD: test`) and `redis:7-alpine`.
+    - `TEST_POSTGRES_URL=postgres://postgres:test@postgres:5432/postgres` and `TEST_REDIS_URL=redis://redis:6379`.
+    - `pnpm test:ci` writes JUnit and Cobertura reports as artifacts.
+    - The coverage regex reads the Vitest summary.
+  - **`security`:**
+    - `dependency_audit`: `pnpm audit --prod --audit-level high`;
+    - `osv_scan`: image `ghcr.io/google/osv-scanner`, `--lockfile pnpm-lock.yaml`;
+    - the templates of Task 3.
+  - **`build`:** one Kaniko job for each app.
+    - Image `gcr.io/kaniko-project/executor:debug`.
+    - On merge requests: `--no-push`.
+    - On `main`: push to the project registry.
+- [ ] **Step 3: Check.** Push the branch and open the merge request. Expected: all jobs pass. The test job shows the counts of the Tasks 6 to 10 tests.
+- [ ] **Step 4: Commit.** `git commit -m "ci: tests with services, dependency scans, image builds"`
+
+### Task 13: Item gate and merge request for R1-01
+
+- [ ] **Step 1: Run the item gate.** `item-gate` with `{ itemId: 'R1-01', base: 'main', specSections: ['§5', '§16', '§17'] }`. Repair each confirmed "important" finding. Run it again until none stays.
+- [ ] **Step 2: Fill in the merge request template.** Add the gate result. Set R1-01 to `review` in `ROADMAP.md`.
+- [ ] **Step 3: After the owner approves and merges:** R1-01 → `done` with the merge request link. Start the planner for R1-02, R1-05 and R1-09. These 3 items do not share files, so they can be built in parallel.
+
+---
+
+## Later items
+
+Each item row in `ROADMAP.md` (R1-02 to R1-36) gets its plan from the `item-planner` agent when the item starts. The planner must use:
+
+- the Global Constraints and the Review Focus of this document;
+- the spec sections that the row names;
+- the interfaces that R1-01 produces: `loadConfig`, `GROUP_MODULES`, `startPostgres`/`startRedis`, `QUEUES`, the error body and the `x-request-id` header.
+
+Blocked items wait for their open item in spec §19:
+
+- R1-19 waits for the gateway (open item 1).
+- R1-32 to R1-34 wait for the cloud (open item 2).
+- R1-21 needs the e-Sahaj interface details before its adapter task.

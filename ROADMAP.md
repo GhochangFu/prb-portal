@@ -1,0 +1,93 @@
+# Roadmap: new WBPRB recruitment portal, release 1
+
+Release 1 is the application part (design §11). Each row is one item. Each item gets its own
+plan, branch, merge request and gates ([delivery process](docs/process/delivery.md)). The states are
+`todo`, `blocked`, `planning`, `planned`, `building`, `review` and `done`.
+
+Design: [2026-12-05-prb-portal-design.md](docs/superpowers/specs/2026-12-05-prb-portal-design.md).
+Build plan: [2026-12-05-release-1-build-plan.md](docs/superpowers/plans/2026-12-05-release-1-build-plan.md).
+
+The order follows design §11.3. Each milestone gives a system that can run more of a drive. If the
+time is short, M7 items R1-29 and R1-30 move to a later release.
+
+## M0 Platform
+
+| ID    | Item                                                                                                                                                                                      | Design          | Depends      | State     | Plan                                                                               | MR  |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------ | --------- | ---------------------------------------------------------------------------------- | --- |
+| R1-00 | GitLab project, protected `main`, merge request template, CI pipeline, agent and workflow files                                                                                           | §17, process    | —            | `planned` | [build plan](docs/superpowers/plans/2026-12-05-release-1-build-plan.md#item-r1-00) |     |
+| R1-01 | Monorepo: pnpm + Turborepo, NestJS API with candidate and admin groups, worker, 2 Next.js apps, config package, dev stack (PostgreSQL, Redis, MinIO, Mailpit), Dockerfiles                | §5, §17         | R1-00        | `planned` | [build plan](docs/superpowers/plans/2026-12-05-release-1-build-plan.md#item-r1-01) |     |
+| R1-02 | Database platform: central migrations, drive database creation from the standard schema, connection for each drive, migrations to all drive databases, least-privilege logins, flat views | §6.1, §6.3, §16 | R1-01        | `todo`    |                                                                                    |     |
+| R1-03 | Audit log: INSERT-only tables, hash chain, triggers, actor context, chain check job, daily write-once copy                                                                                | §14             | R1-02        | `todo`    |                                                                                    |     |
+| R1-04 | Outbox and candidate summary: outbox rows, copy job, summary rows with versions, drive statistics job, rebuild job                                                                        | §6.4            | R1-02, R1-03 | `todo`    |                                                                                    |     |
+
+## M1 Identity
+
+| ID    | Item                                                                                                                                                                    | Design         | Depends      | State  | Plan | MR  |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------ | ------ | ---- | --- |
+| R1-05 | OTP and notification service: cryptographic OTP, Redis limits, SMS and email adapters (fake first), DLT template IDs, queue                                             | §5.2, §16, §18 | R1-01        | `todo` |      |     |
+| R1-06 | Candidate accounts: registration with mobile and email OTP, Argon2id login, sessions, password reset, change of mobile or email with 2 OTPs, optional encrypted Aadhaar | §7, §16        | R1-03, R1-05 | `todo` |      |     |
+| R1-07 | Staff accounts: roles, permissions, scope, authenticator 2FA, admin group guard                                                                                         | §10, §16       | R1-03        | `todo` |      |     |
+| R1-08 | Duplicate check: name, date of birth and father's name with tolerance (Bengali and English), queue, link decision                                                       | §7             | R1-06, R1-07 | `todo` |      |     |
+
+## M2 Drive configuration and rules
+
+| ID    | Item                                                                                                                                     | Design            | Depends      | State  | Plan | MR  |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
+| R1-09 | Rule engine package: form definition schema, library of parts, eligibility, age, fee, "show field if", same result in browser and server | §8.1, §8.2        | R1-01        | `todo` |      |     |
+| R1-10 | Drive configuration as versioned file, test candidates, drive creation, the 2024 drives (ExamID 31 to 34) as acceptance tests            | §8.3, §8.4, §11.4 | R1-02, R1-09 | `todo` |      |     |
+| R1-11 | Seat matrix entry and checks                                                                                                             | §8.5              | R1-10        | `todo` |      |     |
+
+## M3 Candidate application
+
+| ID    | Item                                                                                                  | Design            | Depends      | State  | Plan | MR  |
+| ----- | ----------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
+| R1-12 | Profile in the central database, with district, subdivision and police station masters                | §6.2, §7          | R1-06        | `todo` |      |     |
+| R1-13 | Drive list with eligibility before the start                                                          | §11.1             | R1-10, R1-12 | `todo` |      |     |
+| R1-14 | Application draft in the drive database, form from the configuration, checks on each save             | §6.2, §8          | R1-13        | `todo` |      |     |
+| R1-15 | Photo, signature and documents: browser crop, signed upload, check after upload, print copy           | §12.1             | R1-14        | `todo` |      |     |
+| R1-16 | Preview, declarations, final submit: lock, profile snapshot, rule version, application number, outbox | §6.2              | R1-04, R1-15 | `todo` |      |     |
+| R1-17 | Templates and PDF renderers, application PDF, confirmation SMS and email                              | §12.2, §12.3, §18 | R1-16, R1-05 | `todo` |      |     |
+
+## M4 Payment
+
+| ID    | Item                                                                                                                                                                                  | Design    | Depends      | State                                                                | Plan | MR  |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------ | -------------------------------------------------------------------- | ---- | --- |
+| R1-18 | Payment service: payment interface, payment database, test-mode adapter, signed result to the API, paid in one transaction with a row lock, repeat-safe, repay until the closing date | §5.2, §13 | R1-16        | `todo`                                                               |      |     |
+| R1-19 | Real gateway adapter, ported from the legacy `portal-pg-service` mappings                                                                                                             | §13       | R1-18        | `blocked` (open item 1: gateway)                                     |      |     |
+| R1-20 | Nightly reconciliation and the mismatch list                                                                                                                                          | §13       | R1-18        | `todo`                                                               |      |     |
+| R1-21 | e-Sahaj channel: VLE role and accounts, kiosk flow with candidate OTP, e-Sahaj adapter, VLE mobile block, report by VLE                                                               | §8.7      | R1-18, R1-07 | `todo` (the e-Sahaj interface details are needed before the adapter) |      |     |
+
+## M5 Edit window and candidate dashboard
+
+| ID    | Item                                                                                                      | Design      | Depends      | State  | Plan | MR  |
+| ----- | --------------------------------------------------------------------------------------------------------- | ----------- | ------------ | ------ | ---- | --- |
+| R1-22 | Edit window: allowed fields, edit count, OTP, fee difference payment, old and new values in the audit log | §8.6        | R1-18        | `todo` |      |     |
+| R1-23 | "My applications" from the candidate summary, with the next action                                        | §6.4, §11.1 | R1-04, R1-16 | `todo` |      |     |
+
+## M6 Admin console
+
+| ID    | Item                                                             | Design    | Depends      | State  | Plan | MR  |
+| ----- | ---------------------------------------------------------------- | --------- | ------------ | ------ | ---- | --- |
+| R1-24 | Admin console shell and live dashboard from the drive statistics | §11.2     | R1-04, R1-07 | `todo` |      |     |
+| R1-25 | Helpdesk search, read only                                       | §11.2     | R1-24        | `todo` |      |     |
+| R1-26 | Duplicate-check queue screen                                     | §7, §11.2 | R1-08, R1-24 | `todo` |      |     |
+| R1-27 | Reconciliation screen                                            | §13       | R1-20, R1-24 | `todo` |      |     |
+| R1-28 | Audit log view and export                                        | §14       | R1-03, R1-24 | `todo` |      |     |
+
+## M7 Configuration publish and editors
+
+| ID    | Item                                                                                           | Design      | Depends      | State  | Plan | MR  |
+| ----- | ---------------------------------------------------------------------------------------------- | ----------- | ------------ | ------ | ---- | --- |
+| R1-29 | 2-person publish, version compare, corrigendum re-check with PRB admin approval                | §8.4        | R1-10, R1-24 | `todo` |      |     |
+| R1-30 | Visual editor of the configuration and the template editor                                     | §8.3, §12.2 | R1-29, R1-17 | `todo` |      |     |
+| R1-31 | Agent helper: draft configuration from an advertisement, source line for each rule, no publish | §8.3        | R1-29        | `todo` |      |     |
+
+## M8 Release readiness
+
+| ID    | Item                                                                                                           | Design     | Depends      | State                          | Plan | MR  |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------------------------------ | ---- | --- |
+| R1-32 | Infrastructure as code for the first cloud, environments, deploy stage of the pipeline                         | §17        | R1-01        | `blocked` (open item 2: cloud) |      |     |
+| R1-33 | Operations: backups, monitoring, alerts, runbooks, SQL team access with personal logins, read replica, pgaudit | §17        | R1-32        | `blocked` (R1-32)              |      |     |
+| R1-34 | Load test with k6 at 3 times the measured peak, including the OTP peak                                         | §15, §11.4 | R1-32, R1-23 | `blocked` (R1-32)              |      |     |
+| R1-35 | Security test against the legacy problems and design §16                                                       | §16, §11.4 | R1-23        | `todo`                         |      |     |
+| R1-36 | Audit acceptance test: each function and direct SQL show in the audit log                                      | §14, §11.4 | R1-28        | `todo`                         |      |     |
