@@ -70,7 +70,13 @@ describe('health with a dependency that does not answer', () => {
 
   afterEach(async () => {
     sockets.splice(0).forEach((s) => s.destroy());
-    await new Promise<void>((resolve) => (silent ? silent.close(() => resolve()) : resolve()));
+    await new Promise<void>((resolve) => {
+      if (silent)
+        silent.close(() => {
+          resolve();
+        });
+      else resolve();
+    });
     silent = undefined;
   });
 

@@ -46,10 +46,12 @@ export default tseslint.config(
     },
   },
   {
-    // NestJS uses classes with decorators only, and empty module classes.
+    // NestJS uses classes with decorators only, and empty module classes. NestJS declares its
+    // option objects (for example NestApplicationOptions) as classes, not interfaces.
     files: ['apps/api/**/*.ts', 'apps/worker/**/*.ts'],
     rules: {
       '@typescript-eslint/no-extraneous-class': 'off',
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
     },
   },
   {

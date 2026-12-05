@@ -1,0 +1,66 @@
+// The pino logger of the API. No secret goes to the log (design §16): the sensitive fields are
+// replaced at each level of the logged object, and the request log has no headers and no query.
+import { randomUUID } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AppConfig } from '@prb/config';
+import { type DestinationStream, type Logger, pino } from 'pino';
+import { pinoHttp } from 'pino-http';
+
+export const LOGGER = Symbol('LOGGER');
+export const REDACTED = '[Redacted]';
+
+const SENSITIVE_KEYS = new Set(['otp', 'aadhaar', 'authorization', 'cookie', 'set-cookie']);
+const SENSITIVE_PARTS = ['password', 'secret', 'token'];
+const MAX_DEPTH = 8;
+
+function isSensitive(key: string): boolean {
+  const k = key.toLowerCase();
+  return SENSITIVE_KEYS.has(k) || SENSITIVE_PARTS.some((part) => k.includes(part));
+}
+
+export function redactDeep(value: unknown, depth = 0): unknown {
+  if (value === null || typeof value !== 'object' || value instanceof Error) return value;
+  if (depth >= MAX_DEPTH) return REDACTED;
+  if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value)) {
+    out[key] = isSensitive(key) ? REDACTED : redactDeep(v, depth + 1);
+  }
+  return out;
+}
+
+export function createLogger(config: AppConfig, stream?: DestinationStream): Logger {
+  const options = {
+    level: config.logLevel,
+    base: { group: config.apiGroup },
+    formatters: {
+      log: (object: Record<string, unknown>) => redactDeep(object) as Record<string, unknown>,
+    },
+  };
+  return stream ? pino(options, stream) : pino(options);
+}
+
+export const REQUEST_ID_HEADER = 'x-request-id';
+
+// The request ID is always new (UUID v4). An ID from the caller is not used, because it is
+// input that the caller controls (legacy problem 1).
+export function createHttpLogger(logger: Logger) {
+  return pinoHttp({
+    logger,
+    genReqId: (_req: IncomingMessage, res: ServerResponse) => {
+      const id = randomUUID();
+      res.setHeader(REQUEST_ID_HEADER, id);
+      return id;
+    },
+    customAttributeKeys: { reqId: 'requestId' },
+    // 5xx errors are logged one time, by the error filter, with the request ID.
+    customLogLevel: (_req, res) => (res.statusCode >= 500 ? 'warn' : 'info'),
+    serializers: {
+      req: (req: { method?: string; url?: string }) => ({
+        method: req.method,
+        path: (req.url ?? '').split('?')[0],
+      }),
+      res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
+    },
+  });
+}

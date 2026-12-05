@@ -140,7 +140,9 @@ describe('candidate app with test routes', () => {
       const res = await request(server).post('/candidate/v1/test-echo').send({ name });
       expect(res.status).toBe(201);
       expect((res.body as { name: string }).name).toBe(name);
-      expect([...(res.body as { name: string }).name]).toEqual([...name]);
+      expect(Buffer.from((res.body as { name: string }).name, 'utf8')).toEqual(
+        Buffer.from(name, 'utf8'),
+      );
       expect(res.headers['content-type']).toBe('application/json; charset=utf-8');
     },
   );
