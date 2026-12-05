@@ -2,6 +2,7 @@
 
 - Item: R1-xx — <title>
 - Plan: `docs/superpowers/plans/items/<id>-<slug>.md`
+- Test cases: `docs/superpowers/plans/items/<id>-<slug>.test-cases.md` (<n> cases)
 - Design sections: §…
 
 ## What changed
@@ -20,7 +21,8 @@
 
 ## Definition of done (`docs/process/delivery.md` §3)
 
-- [ ] Tests: each plan task has tests; unit and integration tests pass; no skipped test
+- [ ] Tests: each test case `TC-<id>-<nn>` has a passing test; unit, integration and e2e tests pass; no skipped test
+- [ ] TDD: each task has its `test(red)` commit before the code commit
 - [ ] Coverage: changed packages ≥ 80 % (rule engine and payment ≥ 95 %)
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm format:check` pass
 - [ ] Code review: no open "important" finding

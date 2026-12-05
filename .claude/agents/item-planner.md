@@ -23,8 +23,9 @@ You plan one roadmap item of the new WBPRB recruitment portal. You write a plan.
   `docs/superpowers/plans/items/R1-05-otp-service.md`. Write no other file.
 - Use the `superpowers:writing-plans` format: the header (Goal, Architecture, Tech Stack, Spec), the
   Global Constraints, the Review Focus, then the tasks with Files, Interfaces and checkbox steps.
-- Each task follows test-driven development: a failing test with its exact assertions, the command and
-  the expected failure, the code step with the exact signature, the passing command, the commit.
+- Each task follows test-driven development (`docs/process/delivery.md` §2 step 4): the failing tests
+  with their exact assertions and test case IDs, the command and the expected failure, the
+  `test(red)` commit, the code step with the exact signature, the passing command, the code commit.
 - Copy each Review Focus line of the build plan that names this item into a test step of the task that
   owns the code.
 - Each data change of the item writes to the audit log (design §14). Add the test that shows it.

@@ -68,17 +68,18 @@ Most of the code comes in later items. Each line below names the item that must 
 The full rule is in `docs/process/delivery.md`. In short:
 
 1. **Plan with Fable.** The `item-planner` agent (model `fable`, `.claude/agents/item-planner.md`) writes `docs/superpowers/plans/items/<id>-<slug>.md` in this plan format. The lead agent checks the plan against the spec.
-2. **Build** on `item/<id>-<slug>` with superpowers:subagent-driven-development. TDD for each task. Independent tasks run in parallel through a workflow.
-3. **Item gate.** The workflow `.claude/workflows/item-gate.js` runs these reviewers in parallel, then verifies each finding:
-   - correctness review;
-   - security review (design §16, the legacy problems, the `security-review` skill);
-   - test-quality review;
-   - spec-conformance review.
+2. **Test cases.** The `test-designer` agent writes `docs/superpowers/plans/items/<id>-<slug>.test-cases.md` from the design. Each test case has an ID `TC-<id>-<nn>`.
+3. **Build with TDD** on `item/<id>-<slug>` with superpowers:subagent-driven-development and superpowers:test-driven-development. For each task: the failing tests (named with their test case IDs) in a `test(red)` commit, then the code that makes them pass, then refactor. Independent tasks run in parallel through a workflow.
+4. **Item gate.** The workflow `.claude/workflows/item-gate.js` runs these reviewer agents in parallel, then verifies each finding:
+   - `code-reviewer`: correctness, data integrity, module boundaries, maintainability;
+   - `security-reviewer`: design §16, the legacy problems, OWASP ASVS level 2;
+   - `test-reviewer`: runs the tests and coverage, checks each test case and the TDD commit order;
+   - `spec-reviewer`: the design sections of the item.
 
    Each confirmed "important" finding is repaired, and the gate runs again.
 
-4. **Pull request** on GitHub with the template `.github/pull_request_template.md`. The CI workflow must pass. The project owner reviews and merges. No agent merges.
-5. **Roadmap.** The item row changes to `done` with the pull request link.
+5. **Pull request** on GitHub with the template `.github/pull_request_template.md`. The CI workflow must pass. The project owner reviews and merges, or tells the lead agent to merge that pull request.
+6. **Roadmap.** The item row changes to `done` with the pull request link.
 
 ## File Structure (after R1-01)
 
@@ -92,7 +93,10 @@ prb-portal/                      new repository, local path D:\UDProjects\PRBPro
   .github/workflows/ci.yml
   .github/pull_request_template.md  .github/dependabot.yml
   .claude/agents/item-planner.md         model: fable
+  .claude/agents/test-designer.md
+  .claude/agents/code-reviewer.md
   .claude/agents/security-reviewer.md
+  .claude/agents/test-reviewer.md
   .claude/agents/spec-reviewer.md
   .claude/workflows/item-gate.js
   docs/                          spec, flow document, discovery, process, plans
@@ -224,6 +228,8 @@ project owner says so.
 ## Item R1-01
 
 Monorepo foundation, application skeletons, development stack, full CI pipeline.
+
+Before Task 5: run the `test-designer` agent for R1-01 (`docs/superpowers/plans/items/R1-01-monorepo.test-cases.md`). Each test of Tasks 6 to 10 starts its name with its test case ID and is committed red before its code (`docs/process/delivery.md` §2 step 4). Task 6 also adds a Vitest test of the item-gate result logic (the `passed` and `failedReviewers` rules), with the logic moved to a small module that the workflow and the test both use, if the workflow runtime allows an import; if not, the test copies the logic and the gate review checks that both copies agree.
 
 ### Task 5: Workspace tooling
 
