@@ -18,7 +18,6 @@ const SENSITIVE_PARTS = [
   'secret',
   'token',
   'aadhaar',
-  'otp',
   'apikey',
   'api_key',
   'privatekey',
@@ -26,9 +25,23 @@ const SENSITIVE_PARTS = [
 ];
 const MAX_DEPTH = 8;
 
+// "otp" is a short word, so it must be a word of the key (otp, otpCode, mobileOtp, mobile_otp)
+// or its start or end. Other keys that contain the letters o-t-p (slotPeriod, rootPath) stay.
+function hasOtpWord(key: string): boolean {
+  const k = key.toLowerCase();
+  if (k.startsWith('otp') || k.endsWith('otp')) return true;
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/);
+  return words.includes('otp');
+}
+
 function isSensitive(key: string): boolean {
   const k = key.toLowerCase();
-  return SENSITIVE_KEYS.has(k) || SENSITIVE_PARTS.some((part) => k.includes(part));
+  return (
+    SENSITIVE_KEYS.has(k) || SENSITIVE_PARTS.some((part) => k.includes(part)) || hasOtpWord(key)
+  );
 }
 
 function redactDeep(value: unknown, depth = 0): unknown {
