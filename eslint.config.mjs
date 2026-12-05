@@ -4,6 +4,19 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+// No dynamic SQL from user input (design §16): a template literal inside sql.raw(...) or
+// x.raw(...) can carry user input into the SQL text, so it is forbidden.
+const NO_RAW_TEMPLATE = [
+  {
+    selector: "CallExpression[callee.property.name='raw'] TemplateLiteral",
+    message: 'No template literal in .raw(...): use parameters (design §16).',
+  },
+  {
+    selector: "CallExpression[callee.name='raw'] TemplateLiteral",
+    message: 'No template literal in raw(...): use parameters (design §16).',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -28,6 +41,7 @@ export default tseslint.config(
       },
     },
     rules: {
+      'no-restricted-syntax': ['error', ...NO_RAW_TEMPLATE],
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
     },
   },
