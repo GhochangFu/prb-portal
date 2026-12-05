@@ -16,14 +16,78 @@ console.
 - Node.js 24 (`.nvmrc`) and pnpm 11 (`corepack enable`)
 - Docker (development stack and integration tests)
 
+## Layout
+
+| Path                  | Content                                                                           |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `apps/api`            | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`. |
+| `apps/worker`         | BullMQ worker for the queue jobs.                                                 |
+| `apps/portal`         | Next.js candidate portal.                                                         |
+| `apps/console`        | Next.js admin console.                                                            |
+| `packages/config`     | `loadConfig()`: typed and validated settings.                                     |
+| `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                          |
+| `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                     |
+| `infra/dev`           | Local development stack (Docker Compose).                                         |
+
 ## Commands
 
-| Command             | Use                       |
-| ------------------- | ------------------------- |
-| `pnpm install`      | Install the dependencies. |
-| `pnpm format:check` | Check the formatting.     |
+| Command                                        | Use                                                              |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm install`                                 | Install the dependencies.                                        |
+| `pnpm build`                                   | Build all packages and apps.                                     |
+| `pnpm lint`                                    | ESLint.                                                          |
+| `pnpm typecheck`                               | TypeScript checks.                                               |
+| `pnpm test`                                    | Unit and integration tests (Docker, or the `TEST_*_URL` below).  |
+| `pnpm format:check`                            | Check the formatting.                                            |
+| `pnpm --filter portal test:e2e`                | Browser test of the portal (after `pnpm build`). Also `console`. |
+| `pnpm --filter @prb/repo-tests test:images`    | Checks of the 4 images (after `docker build`, see `IMAGES`).     |
+| `pnpm --filter @prb/repo-tests test:dev-stack` | Starts the dev stack and checks it, then stops it.               |
 
-The application commands come with roadmap item R1-01.
+The integration tests use real PostgreSQL 16 and Redis 7. Without settings, they start containers
+with Testcontainers (Docker must run). To use servers that already run, set `TEST_POSTGRES_URL`
+and `TEST_REDIS_URL` (the CI does this).
+
+## Run locally
+
+1. Start the development stack: PostgreSQL 16 (port 5432, databases `prb_central` and
+   `prb_drive_dev`), Redis 7 (6379), S3 storage (SeaweedFS, 9000, bucket `prb-dev`) and Mailpit
+   (SMTP 1025, web 8025). Each port is on `127.0.0.1` only.
+
+   ```sh
+   docker compose -f infra/dev/docker-compose.yml up -d --wait
+   ```
+
+2. Copy the settings. `.env.example` has fake values only. Git ignores `.env`.
+
+   ```sh
+   cp .env.example .env
+   ```
+
+3. Start the API (group `candidate`; set `API_GROUP=admin` for the admin group) and check it.
+
+   ```sh
+   pnpm install && pnpm build
+   pnpm --filter api dev
+   curl -s localhost:3000/health
+   ```
+
+   Expected: `{"status":"ok","group":"candidate","checks":{"postgres":"up","redis":"up"}}`.
+
+4. Stop the stack: `docker compose -f infra/dev/docker-compose.yml down`.
+
+## Settings
+
+| Variable               | Values                                      |
+| ---------------------- | ------------------------------------------- |
+| `NODE_ENV`             | `development`, `test` or `production`       |
+| `API_GROUP`            | `candidate` or `admin`                      |
+| `PORT`                 | 1 to 65535                                  |
+| `CENTRAL_DATABASE_URL` | `postgres://` or `postgresql://` URL        |
+| `REDIS_URL`            | `redis://` or `rediss://` (TLS) URL         |
+| `LOG_LEVEL`            | `fatal`, `error`, `warn`, `info` or `debug` |
+
+A bad or missing setting stops the service with exit code 1. The message names the variables and
+never shows a value.
 
 ## Source control
 
