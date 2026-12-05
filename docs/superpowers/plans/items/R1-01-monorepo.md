@@ -84,8 +84,11 @@ No change touches a decision of the design. These are changes to the build plan:
 14. **Dependency fixes.** `pnpm-workspace.yaml` overrides `glob` (`^14.0.6`) and `minimatch`
     (`^11.0.9`) under `testcontainers > archiver`. `cross-spawn` 7.0.6 (from ESLint; the flaws
     affect Windows only) needs 7.1.1, which the 7-day rule refuses until 2026-12-05 23:10 UTC.
-    `osv-scanner.toml` ignores its 2 advisories until 2026-12-12, with the reason. After the
-    7 days, add the override `cross-spawn: ^7.1.1` and remove the ignore entries.
+    `osv-scanner.toml` ignores its 3 advisories until 2026-12-12, with the reason. After the
+    7 days, add the override `cross-spawn: ^7.1.1` and remove the ignore entries. `minimatch`
+    11.0.9 (from ESLint) has an advisory from 2026-12-04 (a `__proto__` key in the options; ESLint
+    gives fixed options). Its fix 11.0.10 is refused until 2026-12-07 19:40 UTC, so
+    `osv-scanner.toml` ignores it until 2026-12-14. Then raise it to `^11.0.10`.
 15. **Optional build secret `extra_ca`.** The Dockerfiles accept the CA bundle of a TLS proxy as a
     build secret, for builds behind a proxy. The secret does not go into an image.
 16. **`AppModule.forGroup(config, extraModules)`.** The plan interface is `forGroup(group)`. The
