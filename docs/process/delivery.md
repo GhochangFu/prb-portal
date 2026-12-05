@@ -63,4 +63,7 @@ An item is `done` only when all of these are true:
 - Never push to a legacy repository. Push only to the GitHub repository `GhochangFu/prb-portal`.
 - Push to the GitLab copy (remote `gitlab`) only when the project owner says so.
 - Never merge, push to `main`, or change the protection of `main`.
+- GitHub does not protect `main` (private repository on a free account; project owner decision
+  2026-12-05). This rule is the only guard. Always work on an item branch and open a pull request.
+  Never use `git push --force` to `main`.
 - A change to a decision of the design needs the project owner first.

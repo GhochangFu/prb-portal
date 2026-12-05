@@ -213,6 +213,9 @@ project owner says so.
     - a pull request is required, with 0 required approvals, because the agents open pull requests with the account of the owner and GitHub does not let an author approve;
     - the status checks `format`, `secret-scan` and `sast` are required, and the branch must be up to date;
     - no force push, no deletion.
+
+  **Decision 2026-12-05 (project owner): no protection now.** GitHub refuses branch protection and rulesets on a private repository of a free account (HTTP 403). The repository stays private. The agent rules of `docs/process/delivery.md` §4 are the only guard of `main`. When the account gets GitHub Pro, apply the protection above with `gh api -X PUT repos/GhochangFu/prb-portal/branches/main/protection`.
+
 - [ ] **Step 4: Check.** `gh run list --limit 1` shows the `ci` run of `main` with all jobs passed.
 - [ ] **Step 5: Roadmap.** R1-00 → `done`, with the commit link. This is the one item without a pull request, because `main` starts with it.
 
