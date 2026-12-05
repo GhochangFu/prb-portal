@@ -9,8 +9,21 @@ import { pinoHttp } from 'pino-http';
 export const LOGGER = Symbol('LOGGER');
 export const REDACTED = '[Redacted]';
 
-const SENSITIVE_KEYS = new Set(['otp', 'aadhaar', 'authorization', 'cookie', 'set-cookie']);
-const SENSITIVE_PARTS = ['password', 'secret', 'token'];
+const SENSITIVE_KEYS = new Set(['authorization', 'cookie', 'set-cookie']);
+// A key that contains one of these parts (any case) is hidden, for example aadhaarNumber,
+// mobileOtp or apiKey.
+const SENSITIVE_PARTS = [
+  'password',
+  'passphrase',
+  'secret',
+  'token',
+  'aadhaar',
+  'otp',
+  'apikey',
+  'api_key',
+  'privatekey',
+  'private_key',
+];
 const MAX_DEPTH = 8;
 
 function isSensitive(key: string): boolean {

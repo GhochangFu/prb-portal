@@ -5,7 +5,15 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
-    exclude: ['src/images.test.ts', 'src/dev-stack.test.ts'],
+    exclude: ['src/images.test.ts', 'src/images-api.test.ts', 'src/dev-stack.test.ts'],
     testTimeout: 30_000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      // images.ts serves only the image tests, which run with vitest.images.config.ts.
+      exclude: ['src/**/*.test.ts', 'src/lint-fixture.ts', 'src/images.ts'],
+      reporter: ['text', 'json-summary', 'lcov'],
+      thresholds: { lines: 80 },
+    },
   },
 });

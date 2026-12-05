@@ -107,3 +107,13 @@ checkout of the CI. These nits stay open for later items:
   first uses such a status adds its code.
 - `proxy.ts` and `next.config.ts` are the same in the portal and the console. A shared package can
   come when the 2 policies must change together.
+
+The second gate run found 12 findings: 8 confirmed (2 important, 6 nits), 4 dismissed. The 2
+important findings got failing tests first (TC-R1-01-45: the PostgreSQL health check of the dev
+stack uses TCP; TC-R1-01-46: the summary table of the CI) and a repair. `packages/repo-tests` now
+measures coverage with the 80 % limit. These nits were repaired too: the log redaction hides keys
+that contain `aadhaar`, `otp`, `apiKey` or `privateKey` (TC-R1-01-28); the 2 web apps send
+`Strict-Transport-Security` (TC-R1-01-34); TC-R1-01-19 checks the exact 404 body; the api image
+test is a separate file, so the CI matrix jobs of the other images report no skipped test. The
+worker settings nit stays open (see above). The TDD-order nit on TC-R1-01-40 is recorded here: the
+assertion for the push step changed in the same commit as the CI file (plan change 12).

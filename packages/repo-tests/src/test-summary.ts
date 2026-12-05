@@ -23,7 +23,7 @@ export function countJunit(xml: string): JunitCounts {
   return counts;
 }
 
-function summaryTable(root: string): string {
+export function summaryTable(root: string): string {
   const rows: string[] = [];
   for (const group of ['apps', 'packages']) {
     for (const name of readdirSync(join(root, group)).sort()) {
