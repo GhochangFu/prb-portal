@@ -201,6 +201,10 @@ describe('candidate app with test routes', () => {
         mobileOtp: '771122',
         apiKey: 'SECRET-8',
         otpCode: '334455',
+        headers: { 'x-api-key': 'SECRET-9', 'private-key': 'SECRET-10' },
+        centralDatabaseUrl: 'postgres://u:SECRET-11@db/x',
+        connectionString: 'postgres://u:SECRET-12@db/x',
+        credentials: 'SECRET-13',
         slotPeriod: 'plain-value-1',
         rootPath: 'plain-value-2',
       });
@@ -217,6 +221,11 @@ describe('candidate app with test routes', () => {
       '771122',
       'SECRET-8',
       '334455',
+      'SECRET-9',
+      'SECRET-10',
+      'SECRET-11',
+      'SECRET-12',
+      'SECRET-13',
     ]) {
       expect(logs.text).not.toContain(secret);
     }
