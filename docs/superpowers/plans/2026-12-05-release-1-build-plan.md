@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build release 1 of the new WBPRB recruitment portal (the application part) as a series of small roadmap items. Each item has its own plan, tests, reviews and GitLab merge request.
+**Goal:** Build release 1 of the new WBPRB recruitment portal (the application part) as a series of small roadmap items. Each item has its own plan, tests, reviews and GitHub pull request.
 
 **Architecture:** This is a modular monolith in a pnpm + Turborepo monorepo:
 
@@ -18,7 +18,7 @@ PostgreSQL has one central database and one database for each drive, plus Redis 
 
 Each later item gets its own plan from the Fable planner agent when the item starts.
 
-**Tech Stack:** TypeScript, Node.js 24 LTS, pnpm, Turborepo, NestJS, Next.js, PostgreSQL 16, Redis 7, BullMQ, Kysely, Zod, Vitest, Testcontainers, Playwright, pino, Docker, GitLab CI, Kaniko.
+**Tech Stack:** TypeScript, Node.js 24 LTS, pnpm, Turborepo, NestJS, Next.js, PostgreSQL 16, Redis 7, BullMQ, Kysely, Zod, Vitest, Testcontainers, Playwright, pino, Docker, GitHub Actions, GitHub Container Registry. GitLab keeps a copy of the source.
 
 **Spec:** `docs/superpowers/specs/2026-12-05-prb-portal-design.md` (revision 2). Read it with `docs/process/delivery.md` and `ROADMAP.md`.
 
@@ -77,8 +77,8 @@ The full rule is in `docs/process/delivery.md`. In short:
 
    Each confirmed "important" finding is repaired, and the gate runs again.
 
-4. **Merge request** with the template `.gitlab/merge_request_templates/item.md`. The GitLab pipeline must pass. The project owner approves. No agent merges.
-5. **Roadmap.** The item row changes to `done` with the merge request link.
+4. **Pull request** on GitHub with the template `.github/pull_request_template.md`. The CI workflow must pass. The project owner reviews and merges. No agent merges.
+5. **Roadmap.** The item row changes to `done` with the pull request link.
 
 ## File Structure (after R1-01)
 
@@ -89,8 +89,8 @@ prb-portal/                      new repository, local path D:\UDProjects\PRBPro
   package.json  pnpm-workspace.yaml  turbo.json  tsconfig.base.json
   eslint.config.mjs  .prettierrc.json  .editorconfig  .nvmrc  .gitignore  .gitattributes
   .env.example                   fake values only
-  .gitlab-ci.yml
-  .gitlab/merge_request_templates/item.md
+  .github/workflows/ci.yml
+  .github/pull_request_template.md  .github/dependabot.yml
   .claude/agents/item-planner.md         model: fable
   .claude/agents/security-reviewer.md
   .claude/agents/spec-reviewer.md
@@ -113,9 +113,12 @@ The discovery documents in `docs/discovery/` are copied with the secrets already
 
 ## Item R1-00
 
-GitLab project, repository rules, merge request template, CI skeleton, agent and workflow files.
+GitHub repository, repository rules, pull request template, CI skeleton, GitLab copy, agent and workflow files.
 
-**Input from the project owner:** the GitLab namespace (group) for the project, and the person who approves merge requests.
+**Decided by the project owner:** the code is managed in the private GitHub repository
+`GhochangFu/prb-portal`, like the earlier projects. GitLab project 472
+(`eiipl-learnings/eiipl-india/wbprb/prb-portal`) keeps a copy. The agents push to GitLab only when the
+project owner says so.
 
 ### Task 1: Local repository with the design documents
 
@@ -178,39 +181,40 @@ GitLab project, repository rules, merge request template, CI skeleton, agent and
 - [ ] **Step 5: Test the workflow** on this branch with `args = { itemId: 'R1-00', base: '<first commit>', specSections: ['§17'] }`. Expected: it completes and returns the 2 arrays.
 - [ ] **Step 6: Commit.** `git commit -m "chore: planner and reviewer agents, item-gate workflow"`
 
-### Task 3: Merge request template and CI skeleton
+### Task 3: Pull request template and CI skeleton
 
 **Files:**
 
-- Create: `.gitlab/merge_request_templates/item.md`, `.gitlab-ci.yml`
+- Create: `.github/pull_request_template.md`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `.semgrepignore`
 
 **Interfaces:**
 
-- Produces: the stages `verify`, `test`, `security`, `build` (R1-01 fills `test` and `build`), and the cache key on `pnpm-lock.yaml`.
+- Produces: the CI workflow `ci` with the jobs `format`, `secret-scan` and `sast`. R1-01 adds `lint`, `typecheck`, `test`, `dependency-scan` and `build`. The job names are the required status checks of `main`.
 
-- [ ] **Step 1: Write `item.md`.**
+- [ ] **Step 1: Write the pull request template.**
   - Sections: Roadmap item, Plan link, Spec sections, What changed, How it was tested.
-  - Checklist with the gates of `docs/process/delivery.md` §3: tests, coverage, lint and types, code review, security review, spec check, audit, CI, docs.
+  - Checklist with the gates of `docs/process/delivery.md` §3.
   - "Item gate result" with the counts of confirmed and repaired findings.
-- [ ] **Step 2: Write `.gitlab-ci.yml`.**
-  - `workflow:rules`: run for merge request pipelines and for `main`.
-  - Default image `node:24-bookworm-slim`, with `corepack enable` in `before_script` and the pnpm store cached in `.pnpm-store`.
-  - Job `format` in `verify`: `pnpm install --frozen-lockfile && pnpm format:check`.
-  - Include `Jobs/Secret-Detection.gitlab-ci.yml` and `Jobs/SAST.gitlab-ci.yml` in `security`.
-- [ ] **Step 3: Commit.** `git commit -m "ci: pipeline skeleton with secret detection and SAST"`
+- [ ] **Step 2: Write `ci.yml`.**
+  - Triggers: `pull_request`, and `push` to `main`. `permissions: contents: read`. One run for each ref (`concurrency`).
+  - `format`: `pnpm/action-setup`, `actions/setup-node` with `.nvmrc` and the pnpm cache, then `pnpm install --frozen-lockfile && pnpm format:check`.
+  - `secret-scan`: gitleaks `v8.18.4` on the full history, with `--redact`.
+  - `sast`: Semgrep with `p/default`, `--metrics=off --error`. `.semgrepignore` excludes `docs/flow/` and `docs/discovery/`.
+  - `dependabot.yml`: weekly updates for npm and GitHub Actions.
+- [ ] **Step 3: Commit.** `git commit -m "ci: GitHub Actions skeleton with secret scan and SAST"`
 
-### Task 4: GitLab project and protection of `main`
+### Task 4: GitHub repository, protection of `main`, GitLab copy
 
-- [ ] **Step 1: Create the project.**
-  - Add the remote: `git remote add origin https://gitlab.euphoriainfotech.com/<namespace>/prb-portal.git`.
-  - Run `git push -u origin main`. If the server does not create a project on push, the project owner first creates an empty **private** project `prb-portal` in the GitLab web page. Then run the push again.
-- [ ] **Step 2: The project owner sets these** in the GitLab web page. The agents do not change project settings.
-  - Visibility: private.
-  - Protected branch `main`: allowed to push = no one; allowed to merge = Maintainers.
-  - Merge requests: "Pipelines must succeed", "All threads must be resolved", "Delete source branch" by default.
-  - CI/CD: a runner with the Docker executor is available to the project (shared or group runner).
-- [ ] **Step 3: Check.** Open the pipeline of `main` in GitLab. Expected: `format`, `secret_detection` and the SAST jobs pass.
-- [ ] **Step 4: Roadmap.** R1-00 → `done`, with the commit link. This is the one item without a merge request, because `main` starts with it.
+- [ ] **Step 1: Create the repository.** `gh repo create GhochangFu/prb-portal --private --source . --remote origin --push`.
+- [ ] **Step 2: Add the GitLab copy.** `git remote add gitlab https://gitlab.euphoriainfotech.com/eiipl-learnings/eiipl-india/wbprb/prb-portal.git`. Push to it with `git push gitlab main` only when the project owner says so.
+- [ ] **Step 3: Repository settings** (the project owner asked for them):
+  - Delete the head branch after a merge. Allow squash merge.
+  - Protection of `main`:
+    - a pull request is required, with 0 required approvals, because the agents open pull requests with the account of the owner and GitHub does not let an author approve;
+    - the status checks `format`, `secret-scan` and `sast` are required, and the branch must be up to date;
+    - no force push, no deletion.
+- [ ] **Step 4: Check.** `gh run list --limit 1` shows the `ci` run of `main` with all jobs passed.
+- [ ] **Step 5: Roadmap.** R1-00 → `done`, with the commit link. This is the one item without a pull request, because `main` starts with it.
 
 ---
 
@@ -420,12 +424,12 @@ it('names the bad variables and never shows a value', () => {
 **Files:**
 
 - Create: `apps/api/Dockerfile`, `apps/worker/Dockerfile`, `apps/portal/Dockerfile`, `apps/console/Dockerfile`, `.dockerignore`
-- Modify: `.gitlab-ci.yml`
+- Modify: `.github/workflows/ci.yml`
 
 **Interfaces:**
 
 - Produces:
-  - image names `$CI_REGISTRY_IMAGE/<app>:$CI_COMMIT_SHORT_SHA`;
+  - image names `ghcr.io/ghochangfu/prb-portal-<app>:<short sha>`;
   - each image runs as a non-root user;
   - the API image starts in group `candidate` or `admin` from `API_GROUP`.
 
@@ -433,28 +437,24 @@ it('names the bad variables and never shows a value', () => {
   - Multi-stage: `node:24-bookworm-slim` with `pnpm deploy --filter <app> --prod`.
   - `USER node`.
   - Next.js with `output: 'standalone'`.
-- [ ] **Step 2: Extend `.gitlab-ci.yml`.**
-  - **`verify`:** `lint`, `typecheck`.
-  - **`test`:** `test` with services `postgres:16-alpine` (alias `postgres`, `POSTGRES_PASSWORD: test`) and `redis:7-alpine`.
-    - `TEST_POSTGRES_URL=postgres://postgres:test@postgres:5432/postgres` and `TEST_REDIS_URL=redis://redis:6379`.
-    - `pnpm test:ci` writes JUnit and Cobertura reports as artifacts.
-    - The coverage regex reads the Vitest summary.
-  - **`security`:**
-    - `dependency_audit`: `pnpm audit --prod --audit-level high`;
-    - `osv_scan`: image `ghcr.io/google/osv-scanner`, `--lockfile pnpm-lock.yaml`;
-    - the templates of Task 3.
-  - **`build`:** one Kaniko job for each app.
-    - Image `gcr.io/kaniko-project/executor:debug`.
-    - On merge requests: `--no-push`.
-    - On `main`: push to the project registry.
-- [ ] **Step 3: Check.** Push the branch and open the merge request. Expected: all jobs pass. The test job shows the counts of the Tasks 6 to 10 tests.
+- [ ] **Step 2: Extend `ci.yml`.**
+  - **`lint`** and **`typecheck`** jobs.
+  - **`test`:** job services `postgres:16-alpine` (`POSTGRES_PASSWORD: test`, port 5432) and `redis:7-alpine` (port 6379).
+    - `TEST_POSTGRES_URL=postgres://postgres:test@localhost:5432/postgres` and `TEST_REDIS_URL=redis://localhost:6379`.
+    - `pnpm test:ci` writes JUnit and coverage reports. Upload them as artifacts, and write the coverage summary to the job summary.
+  - **`dependency-scan`:** `pnpm audit --prod --audit-level high`, and OSV-Scanner (image `ghcr.io/google/osv-scanner`) with `--lockfile pnpm-lock.yaml`.
+  - **`build`:** a matrix job for the 4 apps with `docker/build-push-action`.
+    - On pull requests: build only, no push.
+    - On `main`: push to GitHub Container Registry, with `permissions: packages: write` for this job only.
+  - Add `lint`, `typecheck`, `test`, `dependency-scan` and `build` to the required status checks of `main`.
+- [ ] **Step 3: Check.** Push the branch and open the pull request. Expected: all jobs pass. The test job shows the counts of the Tasks 6 to 10 tests.
 - [ ] **Step 4: Commit.** `git commit -m "ci: tests with services, dependency scans, image builds"`
 
-### Task 13: Item gate and merge request for R1-01
+### Task 13: Item gate and pull request for R1-01
 
 - [ ] **Step 1: Run the item gate.** `item-gate` with `{ itemId: 'R1-01', base: 'main', specSections: ['§5', '§16', '§17'] }`. Repair each confirmed "important" finding. Run it again until none stays.
-- [ ] **Step 2: Fill in the merge request template.** Add the gate result. Set R1-01 to `review` in `ROADMAP.md`.
-- [ ] **Step 3: After the owner approves and merges:** R1-01 → `done` with the merge request link. Start the planner for R1-02, R1-05 and R1-09. These 3 items do not share files, so they can be built in parallel.
+- [ ] **Step 2: Fill in the pull request template.** Add the gate result. Set R1-01 to `review` in `ROADMAP.md`.
+- [ ] **Step 3: After the owner approves and merges:** R1-01 → `done` with the pull request link. Start the planner for R1-02, R1-05 and R1-09. These 3 items do not share files, so they can be built in parallel.
 
 ---
 

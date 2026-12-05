@@ -24,3 +24,10 @@ console.
 | `pnpm format:check` | Check the formatting.     |
 
 The application commands come with roadmap item R1-01.
+
+## Source control
+
+- Development: private GitHub repository `GhochangFu/prb-portal` (remote `origin`). Work goes
+  through pull requests; `main` is protected.
+- Copy: GitLab project `eiipl-learnings/eiipl-india/wbprb/prb-portal` (remote `gitlab`). It is
+  updated with `git push gitlab main` only when the project owner asks for it.

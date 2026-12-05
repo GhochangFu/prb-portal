@@ -1,7 +1,7 @@
 # Roadmap: new WBPRB recruitment portal, release 1
 
 Release 1 is the application part (design §11). Each row is one item. Each item gets its own
-plan, branch, merge request and gates ([delivery process](docs/process/delivery.md)). The states are
+plan, branch, pull request and gates ([delivery process](docs/process/delivery.md)). The states are
 `todo`, `blocked`, `planning`, `planned`, `building`, `review` and `done`.
 
 Design: [2026-12-05-prb-portal-design.md](docs/superpowers/specs/2026-12-05-prb-portal-design.md).
@@ -12,9 +12,9 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M0 Platform
 
-| ID    | Item                                                                                                                                                                                      | Design          | Depends      | State     | Plan                                                                               | MR  |
+| ID    | Item                                                                                                                                                                                      | Design          | Depends      | State     | Plan                                                                               | PR  |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------ | --------- | ---------------------------------------------------------------------------------- | --- |
-| R1-00 | GitLab project, protected `main`, merge request template, CI pipeline, agent and workflow files                                                                                           | §17, process    | —            | `planned` | [build plan](docs/superpowers/plans/2026-12-05-release-1-build-plan.md#item-r1-00) |     |
+| R1-00 | Private GitHub repo, protected `main`, pull request template, GitHub Actions CI, GitLab copy as a second remote, agent and workflow files                                                 | §17, process    | —            | `planned` | [build plan](docs/superpowers/plans/2026-12-05-release-1-build-plan.md#item-r1-00) |     |
 | R1-01 | Monorepo: pnpm + Turborepo, NestJS API with candidate and admin groups, worker, 2 Next.js apps, config package, dev stack (PostgreSQL, Redis, MinIO, Mailpit), Dockerfiles                | §5, §17         | R1-00        | `planned` | [build plan](docs/superpowers/plans/2026-12-05-release-1-build-plan.md#item-r1-01) |     |
 | R1-02 | Database platform: central migrations, drive database creation from the standard schema, connection for each drive, migrations to all drive databases, least-privilege logins, flat views | §6.1, §6.3, §16 | R1-01        | `todo`    |                                                                                    |     |
 | R1-03 | Audit log: INSERT-only tables, hash chain, triggers, actor context, chain check job, daily write-once copy                                                                                | §14             | R1-02        | `todo`    |                                                                                    |     |
@@ -22,7 +22,7 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M1 Identity
 
-| ID    | Item                                                                                                                                                                    | Design         | Depends      | State  | Plan | MR  |
+| ID    | Item                                                                                                                                                                    | Design         | Depends      | State  | Plan | PR  |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------ | ------ | ---- | --- |
 | R1-05 | OTP and notification service: cryptographic OTP, Redis limits, SMS and email adapters (fake first), DLT template IDs, queue                                             | §5.2, §16, §18 | R1-01        | `todo` |      |     |
 | R1-06 | Candidate accounts: registration with mobile and email OTP, Argon2id login, sessions, password reset, change of mobile or email with 2 OTPs, optional encrypted Aadhaar | §7, §16        | R1-03, R1-05 | `todo` |      |     |
@@ -31,7 +31,7 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M2 Drive configuration and rules
 
-| ID    | Item                                                                                                                                     | Design            | Depends      | State  | Plan | MR  |
+| ID    | Item                                                                                                                                     | Design            | Depends      | State  | Plan | PR  |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
 | R1-09 | Rule engine package: form definition schema, library of parts, eligibility, age, fee, "show field if", same result in browser and server | §8.1, §8.2        | R1-01        | `todo` |      |     |
 | R1-10 | Drive configuration as versioned file, test candidates, drive creation, the 2024 drives (ExamID 31 to 34) as acceptance tests            | §8.3, §8.4, §11.4 | R1-02, R1-09 | `todo` |      |     |
@@ -39,7 +39,7 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M3 Candidate application
 
-| ID    | Item                                                                                                  | Design            | Depends      | State  | Plan | MR  |
+| ID    | Item                                                                                                  | Design            | Depends      | State  | Plan | PR  |
 | ----- | ----------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
 | R1-12 | Profile in the central database, with district, subdivision and police station masters                | §6.2, §7          | R1-06        | `todo` |      |     |
 | R1-13 | Drive list with eligibility before the start                                                          | §11.1             | R1-10, R1-12 | `todo` |      |     |
@@ -50,7 +50,7 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M4 Payment
 
-| ID    | Item                                                                                                                                                                                  | Design    | Depends      | State                                                                | Plan | MR  |
+| ID    | Item                                                                                                                                                                                  | Design    | Depends      | State                                                                | Plan | PR  |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------ | -------------------------------------------------------------------- | ---- | --- |
 | R1-18 | Payment service: payment interface, payment database, test-mode adapter, signed result to the API, paid in one transaction with a row lock, repeat-safe, repay until the closing date | §5.2, §13 | R1-16        | `todo`                                                               |      |     |
 | R1-19 | Real gateway adapter, ported from the legacy `portal-pg-service` mappings                                                                                                             | §13       | R1-18        | `blocked` (open item 1: gateway)                                     |      |     |
@@ -59,14 +59,14 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M5 Edit window and candidate dashboard
 
-| ID    | Item                                                                                                      | Design      | Depends      | State  | Plan | MR  |
+| ID    | Item                                                                                                      | Design      | Depends      | State  | Plan | PR  |
 | ----- | --------------------------------------------------------------------------------------------------------- | ----------- | ------------ | ------ | ---- | --- |
 | R1-22 | Edit window: allowed fields, edit count, OTP, fee difference payment, old and new values in the audit log | §8.6        | R1-18        | `todo` |      |     |
 | R1-23 | "My applications" from the candidate summary, with the next action                                        | §6.4, §11.1 | R1-04, R1-16 | `todo` |      |     |
 
 ## M6 Admin console
 
-| ID    | Item                                                             | Design    | Depends      | State  | Plan | MR  |
+| ID    | Item                                                             | Design    | Depends      | State  | Plan | PR  |
 | ----- | ---------------------------------------------------------------- | --------- | ------------ | ------ | ---- | --- |
 | R1-24 | Admin console shell and live dashboard from the drive statistics | §11.2     | R1-04, R1-07 | `todo` |      |     |
 | R1-25 | Helpdesk search, read only                                       | §11.2     | R1-24        | `todo` |      |     |
@@ -76,7 +76,7 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M7 Configuration publish and editors
 
-| ID    | Item                                                                                           | Design      | Depends      | State  | Plan | MR  |
+| ID    | Item                                                                                           | Design      | Depends      | State  | Plan | PR  |
 | ----- | ---------------------------------------------------------------------------------------------- | ----------- | ------------ | ------ | ---- | --- |
 | R1-29 | 2-person publish, version compare, corrigendum re-check with PRB admin approval                | §8.4        | R1-10, R1-24 | `todo` |      |     |
 | R1-30 | Visual editor of the configuration and the template editor                                     | §8.3, §12.2 | R1-29, R1-17 | `todo` |      |     |
@@ -84,7 +84,7 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M8 Release readiness
 
-| ID    | Item                                                                                                           | Design     | Depends      | State                          | Plan | MR  |
+| ID    | Item                                                                                                           | Design     | Depends      | State                          | Plan | PR  |
 | ----- | -------------------------------------------------------------------------------------------------------------- | ---------- | ------------ | ------------------------------ | ---- | --- |
 | R1-32 | Infrastructure as code for the first cloud, environments, deploy stage of the pipeline                         | §17        | R1-01        | `blocked` (open item 2: cloud) |      |     |
 | R1-33 | Operations: backups, monitoring, alerts, runbooks, SQL team access with personal logins, read replica, pgaudit | §17        | R1-32        | `blocked` (R1-32)              |      |     |

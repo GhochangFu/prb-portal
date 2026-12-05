@@ -30,5 +30,3 @@
 - [ ] CI pipeline passes
 - [ ] Docs updated (README, runbook) where needed
 - [ ] `ROADMAP.md` state updated
-
-/label ~"roadmap-item"

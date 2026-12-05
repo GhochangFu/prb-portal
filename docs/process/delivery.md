@@ -13,8 +13,8 @@ ASD-STE100 Simplified Technical English. The design is in
 | `planning` | The planner agent writes the item plan.                                         | Lead agent                 |
 | `planned`  | The item plan is in `docs/superpowers/plans/items/`. The lead agent checked it. | Lead agent                 |
 | `building` | Work on the branch `item/<id>-<slug>`.                                          | Lead agent                 |
-| `review`   | The merge request is open. The gates of §3 run.                                 | Lead agent                 |
-| `done`     | Merged into `main`. The row has the merge request link.                         | Lead agent after the merge |
+| `review`   | The pull request is open. The gates of §3 run.                                  | Lead agent                 |
+| `done`     | Merged into `main`. The row has the pull request link.                          | Lead agent after the merge |
 
 Only one item for each set of files is `building` at a time. Items with no shared files can be
 `building` at the same time.
@@ -33,11 +33,11 @@ Only one item for each set of files is `building` at a time. Items with no share
 4. **Item gate.** The lead agent runs the item-gate workflow (`.claude/workflows/item-gate.js`).
    It runs the reviewers of §3 in parallel and checks each finding. The lead agent repairs each
    confirmed finding and runs the gate again, until no finding of severity "important" stays.
-5. **Merge request.** The lead agent pushes the branch and opens a merge request with the template
-   `.gitlab/merge_request_templates/item.md`. The CI pipeline must pass.
-6. **Approval and merge.** The project owner (or the person that the owner names) approves the
-   merge request. The lead agent never merges without this approval.
-7. **Roadmap.** The roadmap row changes to `done`, with the merge request link.
+5. **Pull request.** The lead agent pushes the branch to GitHub and opens a pull request. GitHub
+   fills it from `.github/pull_request_template.md`. The CI workflow must pass.
+6. **Approval and merge.** The project owner (or the person that the owner names) reviews the
+   pull request. The project owner merges it. The lead agent never merges.
+7. **Roadmap.** The roadmap row changes to `done`, with the pull request link.
 
 ## 3. Definition of done (the gates)
 
@@ -52,7 +52,7 @@ An item is `done` only when all of these are true:
 | Security review | The `security-review` skill and the security reviewer agent check the change against design §16 and the legacy problems of `docs/discovery/00-summary.md` §5. Each "important" finding is repaired. |
 | Spec check      | A reviewer compares the change with the design sections that the item names. A difference is repaired or approved by the project owner.                                                             |
 | Audit           | Each data change of the item writes to the audit log, and a test shows it.                                                                                                                          |
-| CI              | The GitLab pipeline passes: lint, types, tests, secret scan, dependency scan, SAST, image build.                                                                                                    |
+| CI              | The GitHub Actions CI passes: lint, types, tests, secret scan, dependency scan, SAST, image build.                                                                                                  |
 | Docs            | The item updates the README or the runbook if it adds a command, a setting or an operation.                                                                                                         |
 
 ## 4. Rules for the agents
@@ -60,6 +60,7 @@ An item is `done` only when all of these are true:
 - Never put a secret in the repository, a log, a test file or a message. Use `.env` files that git
   ignores, and the secret manager in the cloud.
 - Never connect to a legacy production database. Test data is synthetic.
-- Never push to a legacy repository. Push only to the new GitLab project.
+- Never push to a legacy repository. Push only to the GitHub repository `GhochangFu/prb-portal`.
+- Push to the GitLab copy (remote `gitlab`) only when the project owner says so.
 - Never merge, push to `main`, or change the protection of `main`.
 - A change to a decision of the design needs the project owner first.
