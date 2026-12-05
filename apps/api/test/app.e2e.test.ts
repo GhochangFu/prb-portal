@@ -200,6 +200,9 @@ describe('candidate app with test routes', () => {
         aadhaarNumber: '555544443333',
         mobileOtp: '771122',
         apiKey: 'SECRET-8',
+        otpCode: '334455',
+        slotPeriod: 'plain-value-1',
+        rootPath: 'plain-value-2',
       });
     expect(res.status).toBe(201);
     for (const secret of [
@@ -213,9 +216,13 @@ describe('candidate app with test routes', () => {
       '555544443333',
       '771122',
       'SECRET-8',
+      '334455',
     ]) {
       expect(logs.text).not.toContain(secret);
     }
+    // A key that only contains the letters o-t-p is not a secret.
+    expect(logs.text).toContain('plain-value-1');
+    expect(logs.text).toContain('plain-value-2');
     expect(logs.text).toContain('[Redacted]');
   });
 
