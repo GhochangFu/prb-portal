@@ -7,8 +7,8 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "next typegen && eslint .",
+    "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
     "test": "vitest run --coverage",
     "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
     "test:e2e": "playwright test"
