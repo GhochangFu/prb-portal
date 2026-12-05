@@ -32,7 +32,8 @@ Only one item for each set of files is `building` at a time. Items with no share
    plan has independent tasks, the lead agent uses a workflow to run them in parallel.
 4. **Item gate.** The lead agent runs the item-gate workflow (`.claude/workflows/item-gate.js`).
    It runs the reviewers of §3 in parallel and checks each finding. The lead agent repairs each
-   confirmed finding and runs the gate again, until no finding of severity "important" stays.
+   confirmed finding and runs the gate again, until the result has `passed: true`: each reviewer
+   returned a result (`failedReviewers` is empty) and no confirmed finding is "important".
 5. **Pull request.** The lead agent pushes the branch to GitHub and opens a pull request. GitHub
    fills it from `.github/pull_request_template.md`. The CI workflow must pass.
 6. **Approval and merge.** The project owner (or the person that the owner names) reviews the

@@ -189,7 +189,7 @@ project owner says so.
 
 **Interfaces:**
 
-- Produces: the CI workflow `ci` with the jobs `format`, `secret-scan` and `sast`. R1-01 adds `lint`, `typecheck`, `test`, `dependency-scan` and `build`. The job names are the required status checks of `main`.
+- Produces: the CI workflow `ci` with the jobs `format`, `secret-scan` and `sast`. R1-01 adds `lint`, `typecheck`, `test`, `dependency-scan` and `build`. The job names become the required status checks of `main` when protection is available (see Task 4).
 
 - [ ] **Step 1: Write the pull request template.**
   - Sections: Roadmap item, Plan link, Spec sections, What changed, How it was tested.
@@ -449,7 +449,7 @@ it('names the bad variables and never shows a value', () => {
   - **`build`:** a matrix job for the 4 apps with `docker/build-push-action`.
     - On pull requests: build only, no push.
     - On `main`: push to GitHub Container Registry, with `permissions: packages: write` for this job only.
-  - Add `lint`, `typecheck`, `test`, `dependency-scan` and `build` to the required status checks of `main`.
+  - Only if `main` has protection (Task 4: not now): add `lint`, `typecheck`, `test`, `dependency-scan` and `build` to its required status checks. Without protection, skip this step.
 - [ ] **Step 3: Check.** Push the branch and open the pull request. Expected: all jobs pass. The test job shows the counts of the Tasks 6 to 10 tests.
 - [ ] **Step 4: Commit.** `git commit -m "ci: tests with services, dependency scans, image builds"`
 

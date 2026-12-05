@@ -11,7 +11,8 @@ export const meta = {
 };
 
 // Input: args = { itemId: 'R1-05', base: '<commit or branch>', specSections: ['§7', '§16'] }
-// Output: { itemId, base, confirmed: Finding[], dismissed: Finding[], counts }
+// Output: { itemId, base, passed, failedReviewers: string[], confirmed: Finding[], dismissed: Finding[], counts }
+// passed = every reviewer returned a result and no confirmed finding is 'important'.
 // Finding = { title, file, line, severity: 'important'|'nit', category: 'correctness'|'security'|'tests'|'spec', evidence }
 // Confirmed and dismissed findings also carry `verdict`, the reason of the verifier.
 
@@ -131,9 +132,9 @@ async function review(r) {
 
 phase('Review');
 const reviews = await parallel(REVIEWERS.map((r) => () => review(r)));
-reviews.forEach((res, i) => {
-  if (!res) log(`reviewer ${REVIEWERS[i].category} returned no result`);
-});
+// A reviewer without a result fails the gate (fail closed): its category was not reviewed.
+const failedReviewers = REVIEWERS.filter((r, i) => !reviews[i]).map((r) => r.category);
+failedReviewers.forEach((c) => log(`reviewer ${c} returned no result: the gate cannot pass`));
 
 // Barrier: dedup across all reviewers before verification.
 const seen = new Set();
@@ -157,6 +158,8 @@ if (findings.length === 0) {
   return {
     itemId,
     base,
+    passed: failedReviewers.length === 0,
+    failedReviewers,
     confirmed: [],
     dismissed: [],
     counts: { found: 0, confirmed: 0, important: 0 },
@@ -205,14 +208,13 @@ findings.forEach((f, i) => {
   }
 });
 
+const important = confirmed.filter((f) => f.severity === 'important').length;
 return {
   itemId,
   base,
+  passed: failedReviewers.length === 0 && important === 0,
+  failedReviewers,
   confirmed,
   dismissed,
-  counts: {
-    found: findings.length,
-    confirmed: confirmed.length,
-    important: confirmed.filter((f) => f.severity === 'important').length,
-  },
+  counts: { found: findings.length, confirmed: confirmed.length, important },
 };
