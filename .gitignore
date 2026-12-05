@@ -13,3 +13,5 @@ coverage/
 .archify/
 .DS_Store
 reports/
+playwright-report/
+test-results/
