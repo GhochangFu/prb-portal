@@ -1,6 +1,6 @@
 // The images under test. IMAGES lists the apps (default: all 4). The image name is
 // `${IMAGE_REPO}-<app>:${IMAGE_TAG}` (default `prb-portal-<app>:local`).
-export const ALL_APPS = ['api', 'worker', 'portal', 'console'] as const;
+const ALL_APPS = ['api', 'worker', 'portal', 'console'] as const;
 
 export function imageApps(env: NodeJS.ProcessEnv = process.env): string[] {
   return (env.IMAGES ?? ALL_APPS.join(','))

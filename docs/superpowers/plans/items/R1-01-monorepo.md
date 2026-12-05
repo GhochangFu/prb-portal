@@ -135,3 +135,25 @@ Nest already maps the errors of the body parser. These nits were repaired too:
 
 These nits stay open: the probe check of TC-R1-01-36 means something only when the build had the
 probe `.env` file (the CI job `build` makes it); the TDD-order nit on TC-R1-01-40 (see above).
+
+The fourth gate run found 11 findings: 5 confirmed (2 important, 3 nits), 6 dismissed. The
+important findings:
+
+- `.dockerignore` excluded `.env`, `*.pem` and `*.key` only at the root of the build context.
+  Next.js copies `apps/<app>/.env` and `.env.production` into its standalone output, so these files
+  went into the portal and console images. A test build showed it. TC-R1-01-49 failed first. Now
+  the patterns start with `**/`, and the CI build also puts probe files in `apps/$APP/`, so
+  TC-R1-01-36 now fails on an image that holds an app `.env` (checked on the image from before the
+  repair).
+- TC-R1-01-48 was not red before the code of the worker entry file: the entry file came in Task 9
+  without a test. The history cannot change without a rewrite, so a mutation check replaces the red
+  step. TC-R1-01-48 must fail on each of 3 mutants of `apps/worker/src/main.ts`: no
+  `process.exit(1)` on a bad setting, no `SIGTERM` handler, and exit code 2 on stop. The first
+  mutant passed the test, so the test now also refuses a stack trace on stderr. Now all 3 mutants
+  fail and the real file passes. This is a deviation from the TDD order of delivery.md §2. The PR
+  reports it to the owner.
+
+These nits were repaired: a `Date` in a log line is written as an ISO string (TC-R1-01-50), and the
+last 2 unused exports are removed. This nit stays open: `/health` has no rate limit, and it runs a
+PostgreSQL query and a Redis ping for each anonymous call. The item that adds the rate limits
+(design §16) or the load balancer settings (R1-32) must cover it.

@@ -14,7 +14,7 @@ const CODES: Record<number, string> = {
   429: 'too_many_requests',
 };
 
-export interface ErrorBody {
+interface ErrorBody {
   error: string;
   requestId: string;
 }

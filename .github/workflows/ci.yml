@@ -200,11 +200,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: image tag
         run: echo "IMAGE_TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-      - name: docker build (with a probe .env that must not go into the image)
+      - name: docker build (with probe .env files that must not go into the image)
         run: |
           printf 'SECRET_PROBE=probe-value-1\n' > .env
+          printf 'SECRET_PROBE=probe-value-1\n' > apps/$APP/.env
+          printf 'SECRET_PROBE=probe-value-1\n' > apps/$APP/.env.production
           docker build -f "apps/$APP/Dockerfile" -t "$IMAGE_REPO-$APP:$IMAGE_TAG" .
-          rm .env
+          rm .env apps/$APP/.env apps/$APP/.env.production
       - name: image tests (TC-R1-01-36, TC-R1-01-37)
         run: |
           pnpm turbo run build --filter=@prb/repo-tests...

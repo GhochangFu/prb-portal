@@ -35,6 +35,8 @@ function redactDeep(value: unknown, depth = 0): unknown {
   if (value === null || typeof value !== 'object') return value;
   // An error is written as a plain object (message, stack, own fields), then redacted too.
   if (value instanceof Error) return redactDeep(pino.stdSerializers.err(value), depth);
+  // A Date has no own fields: write it as JSON does (an ISO string, or null for a bad date).
+  if (value instanceof Date) return value.toJSON();
   if (depth >= MAX_DEPTH) return REDACTED;
   if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1));
   const out: Record<string, unknown> = {};
