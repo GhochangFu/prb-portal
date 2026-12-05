@@ -19,7 +19,9 @@ function isSensitive(key: string): boolean {
 }
 
 export function redactDeep(value: unknown, depth = 0): unknown {
-  if (value === null || typeof value !== 'object' || value instanceof Error) return value;
+  if (value === null || typeof value !== 'object') return value;
+  // An error is written as a plain object (message, stack, own fields), then redacted too.
+  if (value instanceof Error) return redactDeep(pino.stdSerializers.err(value), depth);
   if (depth >= MAX_DEPTH) return REDACTED;
   if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1));
   const out: Record<string, unknown> = {};
@@ -29,13 +31,34 @@ export function redactDeep(value: unknown, depth = 0): unknown {
   return out;
 }
 
+// Only the method, the path (no query) and the status. No headers: they hold cookies and tokens.
+const SAFE_SERIALIZERS = {
+  req: (req: { method?: string; url?: string }) => ({
+    method: req.method,
+    path: (req.url ?? '').split('?')[0],
+  }),
+  res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
+};
+
+// The keys req and res keep their objects: their serializers below need the live request and
+// response (for example res.headersSent), and they write only fields without secrets.
+const SERIALIZED_KEYS = new Set(['req', 'res']);
+
+function redactLogObject(object: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(object)) {
+    if (SERIALIZED_KEYS.has(key)) out[key] = value;
+    else out[key] = isSensitive(key) ? REDACTED : redactDeep(value, 1);
+  }
+  return out;
+}
+
 export function createLogger(config: AppConfig, stream?: DestinationStream): Logger {
   const options = {
     level: config.logLevel,
     base: { group: config.apiGroup },
-    formatters: {
-      log: (object: Record<string, unknown>) => redactDeep(object) as Record<string, unknown>,
-    },
+    formatters: { log: redactLogObject },
+    serializers: SAFE_SERIALIZERS,
   };
   return stream ? pino(options, stream) : pino(options);
 }
@@ -52,15 +75,11 @@ export function createHttpLogger(logger: Logger) {
       res.setHeader(REQUEST_ID_HEADER, id);
       return id;
     },
+    // Each log line of a request has the top-level field requestId.
+    quietReqLogger: true,
     customAttributeKeys: { reqId: 'requestId' },
     // 5xx errors are logged one time, by the error filter, with the request ID.
     customLogLevel: (_req, res) => (res.statusCode >= 500 ? 'warn' : 'info'),
-    serializers: {
-      req: (req: { method?: string; url?: string }) => ({
-        method: req.method,
-        path: (req.url ?? '').split('?')[0],
-      }),
-      res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
-    },
+    serializers: SAFE_SERIALIZERS,
   });
 }

@@ -87,3 +87,23 @@ No change touches a decision of the design. These are changes to the build plan:
     7 days, add the override `cross-spawn: ^7.1.1` and remove the ignore entries.
 15. **Optional build secret `extra_ca`.** The Dockerfiles accept the CA bundle of a TLS proxy as a
     build secret, for builds behind a proxy. The secret does not go into an image.
+16. **`AppModule.forGroup(config, extraModules)`.** The plan interface is `forGroup(group)`. The
+    module also needs the database and Redis URLs for the health check, so it takes the whole
+    `AppConfig`, and an optional list of extra modules (for tests). The group still selects the
+    modules through `GROUP_MODULES[config.apiGroup]`.
+
+## 3. Item gate
+
+The first gate run found 16 findings: 13 confirmed (2 important, 11 nits), 3 dismissed. The 2
+important findings got failing tests first (TC-R1-01-42, TC-R1-01-44) and a repair. These nits
+were repaired too: secret fields of an `Error` in the log (TC-R1-01-43), the exact checks of
+TC-R1-01-18, TC-R1-01-24, TC-R1-01-29 and TC-R1-01-41, and `persist-credentials: false` on each
+checkout of the CI. These nits stay open for later items:
+
+- The worker has no logger yet: a failed job leaves only `failedReason` in Redis (R1-04 or the
+  first item with real jobs).
+- `loadConfig` has one schema, so the worker needs `API_GROUP` and `PORT` that it does not use.
+- An HTTP status without its own code (for example 409) gets the code `bad_request`. The item that
+  first uses such a status adds its code.
+- `proxy.ts` and `next.config.ts` are the same in the portal and the console. A shared package can
+  come when the 2 policies must change together.
