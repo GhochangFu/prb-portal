@@ -70,6 +70,7 @@ describe('modules of a group', () => {
     const candidate = await app('candidate');
     const res = await request(candidate.server).get('/admin/v1/test-only');
     expect(res.status).toBe(404);
+    expect(Object.keys(res.body as object).sort()).toEqual(['error', 'requestId']);
     expect((res.body as { error: string }).error).toBe('not_found');
     expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);
   });
@@ -196,6 +197,9 @@ describe('candidate app with test routes', () => {
         otp: '482913',
         aadhaar: '999988887777',
         profile: { password: 'SECRET-4', aadhaar: '888877776666' },
+        aadhaarNumber: '555544443333',
+        mobileOtp: '771122',
+        apiKey: 'SECRET-8',
       });
     expect(res.status).toBe(201);
     for (const secret of [
@@ -206,6 +210,9 @@ describe('candidate app with test routes', () => {
       '999988887777',
       'SECRET-4',
       '888877776666',
+      '555544443333',
+      '771122',
+      'SECRET-8',
     ]) {
       expect(logs.text).not.toContain(secret);
     }

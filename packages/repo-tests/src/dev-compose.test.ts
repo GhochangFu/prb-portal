@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { repoRoot } from './paths.js';
 
 interface Compose {
-  services: Record<string, { image?: string; ports?: string[] }>;
+  services: Record<string, { image?: string; ports?: string[]; healthcheck?: { test?: string[] } }>;
 }
 
 function tagOf(image: string | undefined): string {
@@ -21,5 +21,14 @@ describe('infra/dev/docker-compose.yml', () => {
     for (const port of ports) expect(port.startsWith('127.0.0.1:')).toBe(true);
     expect(tagOf(compose.services.postgres?.image)).toMatch(/^16/);
     expect(tagOf(compose.services.redis?.image)).toMatch(/^7/);
+  });
+
+  it('TC-R1-01-45 checks the PostgreSQL health over TCP', () => {
+    const compose = parse(
+      readFileSync(`${repoRoot}infra/dev/docker-compose.yml`, 'utf8'),
+    ) as Compose;
+    const test = (compose.services.postgres?.healthcheck?.test ?? []).join(' ');
+    expect(test).toContain('pg_isready');
+    expect(test).toMatch(/-h 127\.0\.0\.1/);
   });
 });

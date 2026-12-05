@@ -16,6 +16,7 @@ describe('security headers', () => {
     const headers = Object.fromEntries((all[0]?.headers ?? []).map((h) => [h.key, h.value]));
     expect(headers['X-Frame-Options']).toBe('DENY');
     expect(headers['Referrer-Policy']).toBe('same-origin');
+    expect(headers['Strict-Transport-Security']).toMatch(/max-age=\d{8,}/);
 
     const policies = [1, 2].map(() => {
       const res = proxy(new NextRequest('http://localhost/'));
