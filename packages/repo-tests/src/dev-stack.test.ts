@@ -12,6 +12,9 @@ const composeFile = `${repoRoot}infra/dev/docker-compose.yml`;
 const env = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
 let api: ChildProcess | undefined;
 
+// The dev stack publishes its ports on this address only (TC-R1-01-39).
+const local = (port: number, path: string) => `http://127.0.0.1:${String(port)}${path}`;
+
 function compose(...args: string[]) {
   execFileSync('docker', ['compose', '-f', composeFile, '-p', 'prb-dev-test', ...args], {
     stdio: 'inherit',
@@ -67,9 +70,9 @@ describe('dev stack', () => {
       redis.disconnect();
     }
 
-    const bucket = await fetch('http://127.0.0.1:9000/prb-dev', { method: 'HEAD' });
+    const bucket = await fetch(local(9000, '/prb-dev'), { method: 'HEAD' });
     expect(bucket.status).toBe(200);
-    const mail = await fetch('http://127.0.0.1:8025/api/v1/messages');
+    const mail = await fetch(local(8025, '/api/v1/messages'));
     expect(mail.status).toBe(200);
 
     api = spawn('pnpm', ['--filter', 'api', 'dev'], {
@@ -78,7 +81,7 @@ describe('dev stack', () => {
       detached: true,
       stdio: 'inherit',
     });
-    const res = await waitForHealth(`http://127.0.0.1:${env.PORT ?? ''}/health`, 60_000);
+    const res = await waitForHealth(local(Number(env.PORT), '/health'), 60_000);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { status: string; group: string };
     expect(body.status).toBe('ok');
