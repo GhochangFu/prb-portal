@@ -1,0 +1,24 @@
+{
+  "name": "worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/main.js",
+    "start": "node dist/main.js",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage",
+    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
+  },
+  "dependencies": {
+    "@prb/config": "workspace:*",
+    "bullmq": "^6.7.10",
+    "ioredis": "^6.1.0",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@prb/testing": "workspace:*"
+  }
+}
