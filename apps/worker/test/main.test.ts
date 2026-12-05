@@ -54,6 +54,9 @@ describe('worker main.js', () => {
     expect(badExit.code).toBe(1);
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(bad.output.stderr).toContain('REDIS_URL');
+    // Only the message of the settings error: no stack trace, no other error.
+    expect(bad.output.stderr).not.toMatch(/\bat \S+/);
+    expect(bad.output.stderr).not.toContain('TypeError');
     expect(bad.output.stderr + bad.output.stdout).not.toContain('S3cr3t-Pw9');
 
     const good = run(base(redis.url));

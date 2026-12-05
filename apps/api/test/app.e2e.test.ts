@@ -262,4 +262,13 @@ describe('candidate app with test routes', () => {
       .filter((l) => l.level >= 50 && l.requestId === body.requestId);
     expect(errorLines).toHaveLength(1);
   });
+
+  it('TC-R1-01-50 keeps a Date value in a log line', async () => {
+    const { server, logs } = await app('candidate');
+    expect((await request(server).get('/candidate/v1/test-log-date')).status).toBe(200);
+    const line = logs.lines
+      .map((l) => JSON.parse(l) as { msg?: string; at?: unknown })
+      .find((l) => l.msg === 'test date');
+    expect(line?.at).toBe('2026-01-02T03:04:05.000Z');
+  });
 });

@@ -54,6 +54,13 @@ class CandidateTestController {
   }
 
   @Public()
+  @Get('test-log-date')
+  logDate(): { ok: boolean } {
+    this.logger.info({ at: new Date('2026-01-02T03:04:05.000Z') }, 'test date');
+    return { ok: true };
+  }
+
+  @Public()
   @Post('test-log')
   log(@Body() body: unknown): { ok: boolean } {
     this.logger.info({ body }, 'test');
