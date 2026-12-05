@@ -161,7 +161,7 @@ PostgreSQL query and a Redis ping for each anonymous call. The item that adds th
 The fifth gate run found 7 findings: 3 confirmed (1 important, 2 nits), 4 dismissed. The important
 finding is the TDD order of the worker entry file again (see the fourth run). The reviewer says
 that it stays open until the owner approves the deviation, because delivery.md §2 has no exception.
-The PR asks the owner for this decision. The nit "the redaction part `otp` also hides `slotPeriod`
+The owner accepted this deviation on 2026-12-05, with the mutation check in place of the red step (see the fourth run). It is not an open finding. The nit "the redaction part `otp` also hides `slotPeriod`
 and `rootPath`" was repaired: TC-R1-01-28 failed first, and now `otp` must be a word of the key, or
 its start or end. This nit stays open: the API and the worker have the same "load the settings or
 exit with code 1" block in `main.ts`. A helper in `@prb/config` can replace both when a third
