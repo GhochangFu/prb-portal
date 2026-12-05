@@ -8,6 +8,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
+      // main.ts runs as a child process in its test (TC-R1-01-48); V8 coverage does
+      // not measure child processes.
       exclude: ['src/**/*.test.ts', 'src/main.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
       thresholds: { lines: 80 },

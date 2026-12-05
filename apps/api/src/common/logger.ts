@@ -7,7 +7,7 @@ import { type DestinationStream, type Logger, pino } from 'pino';
 import { pinoHttp } from 'pino-http';
 
 export const LOGGER = Symbol('LOGGER');
-export const REDACTED = '[Redacted]';
+const REDACTED = '[Redacted]';
 
 const SENSITIVE_KEYS = new Set(['authorization', 'cookie', 'set-cookie']);
 // A key that contains one of these parts (any case) is hidden, for example aadhaarNumber,
@@ -31,7 +31,7 @@ function isSensitive(key: string): boolean {
   return SENSITIVE_KEYS.has(k) || SENSITIVE_PARTS.some((part) => k.includes(part));
 }
 
-export function redactDeep(value: unknown, depth = 0): unknown {
+function redactDeep(value: unknown, depth = 0): unknown {
   if (value === null || typeof value !== 'object') return value;
   // An error is written as a plain object (message, stack, own fields), then redacted too.
   if (value instanceof Error) return redactDeep(pino.stdSerializers.err(value), depth);
@@ -76,7 +76,7 @@ export function createLogger(config: AppConfig, stream?: DestinationStream): Log
   return stream ? pino(options, stream) : pino(options);
 }
 
-export const REQUEST_ID_HEADER = 'x-request-id';
+const REQUEST_ID_HEADER = 'x-request-id';
 
 // The request ID is always new (UUID v4). An ID from the caller is not used, because it is
 // input that the caller controls (legacy problem 1).

@@ -19,14 +19,11 @@ export interface ErrorBody {
   requestId: string;
 }
 
+// Only an HttpException sets the status. Nest already turns the errors of the body parser into
+// an HttpException. Any other error is a fault of the server, also when it has a `status` field
+// (for example from an HTTP client of another service): it gives 500 and a log line.
 function statusOf(exception: unknown): number {
-  if (exception instanceof HttpException) return exception.getStatus();
-  // Errors of the body parser carry a 4xx status (for example 400 for bad JSON).
-  if (exception instanceof Error && 'status' in exception) {
-    const status = Number(exception.status);
-    if (status >= 400 && status < 500) return status;
-  }
-  return 500;
+  return exception instanceof HttpException ? exception.getStatus() : 500;
 }
 
 @Catch()

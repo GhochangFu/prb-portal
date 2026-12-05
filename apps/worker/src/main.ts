@@ -2,8 +2,6 @@ import { pathToFileURL } from 'node:url';
 import { ConfigError, loadConfig } from '@prb/config';
 import { startWorker } from './worker.js';
 
-export { startWorker } from './worker.js';
-
 async function main(): Promise<void> {
   let config;
   try {

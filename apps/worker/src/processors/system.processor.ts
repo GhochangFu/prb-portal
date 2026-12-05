@@ -1,6 +1,6 @@
 import type { Job } from 'bullmq';
 
-export interface PingResult {
+interface PingResult {
   pong: true;
 }
 

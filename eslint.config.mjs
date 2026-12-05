@@ -4,16 +4,20 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-// No dynamic SQL from user input (design §16): a template literal inside sql.raw(...) or
-// x.raw(...) can carry user input into the SQL text, so it is forbidden.
-const NO_RAW_TEMPLATE = [
+// No dynamic SQL from user input (design §16): the SQL text of raw(), query() and unsafe() must be
+// one string literal. Values go in as parameters. A template literal, a concatenation or a
+// variable can carry user input into the SQL text, so they are forbidden.
+const SQL_CALL = '/^(raw|query|unsafe)$/';
+const NO_DYNAMIC_SQL = [
   {
-    selector: "CallExpression[callee.property.name='raw'] TemplateLiteral",
-    message: 'No template literal in .raw(...): use parameters (design §16).',
+    selector: `CallExpression[callee.property.name=${SQL_CALL}][arguments.0.type!='Literal']`,
+    message:
+      'The SQL text of .raw/.query/.unsafe must be a string literal: use parameters (design §16).',
   },
   {
-    selector: "CallExpression[callee.name='raw'] TemplateLiteral",
-    message: 'No template literal in raw(...): use parameters (design §16).',
+    selector: `CallExpression[callee.name=${SQL_CALL}][arguments.0.type!='Literal']`,
+    message:
+      'The SQL text of raw/query/unsafe must be a string literal: use parameters (design §16).',
   },
 ];
 
@@ -41,7 +45,7 @@ export default tseslint.config(
       },
     },
     rules: {
-      'no-restricted-syntax': ['error', ...NO_RAW_TEMPLATE],
+      'no-restricted-syntax': ['error', ...NO_DYNAMIC_SQL],
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
     },
   },

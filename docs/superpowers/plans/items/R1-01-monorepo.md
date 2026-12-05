@@ -18,6 +18,7 @@ Tasks 5 to 13. This file does not repeat them. It gives:
 | Task 6: `packages/config`              | TC-R1-01-01 to TC-R1-01-09            | `packages/config/src/index.test.ts`                                                       |
 | Task 7: `packages/testing`             | TC-R1-01-11 to TC-R1-01-13            | `packages/testing/src/containers.test.ts`                                                 |
 | Task 7 Step 6: item-gate result logic  | TC-R1-01-90 to TC-R1-01-96            | `packages/testing/src/item-gate.test.ts`                                                  |
+| Item gate repairs (section 3)          | TC-R1-01-42 to TC-R1-01-48            | the test file of the code that each one repairs                                           |
 | Task 8: `apps/api`                     | TC-R1-01-14 to TC-R1-01-29            | `apps/api/test/*.test.ts`                                                                 |
 | Task 9: `apps/worker`                  | TC-R1-01-30 to TC-R1-01-32            | `apps/worker/test/system.test.ts`                                                         |
 | Task 10: `apps/portal`, `apps/console` | TC-R1-01-33 to TC-R1-01-35            | `apps/<app>/test/*.test.ts`, `apps/<app>/e2e/home.spec.ts`                                |
@@ -117,3 +118,20 @@ that contain `aadhaar`, `otp`, `apiKey` or `privateKey` (TC-R1-01-28); the 2 web
 test is a separate file, so the CI matrix jobs of the other images report no skipped test. The
 worker settings nit stays open (see above). The TDD-order nit on TC-R1-01-40 is recorded here: the
 assertion for the push step changed in the same commit as the CI file (plan change 12).
+
+The third gate run found 9 findings: 7 confirmed (1 important, 6 nits), 2 dismissed. The
+important finding got a failing test first (TC-R1-01-47): the error filter gave a 4xx status to
+any error with a `status` field, and did not log it. Now only an `HttpException` sets the status;
+Nest already maps the errors of the body parser. These nits were repaired too:
+
+- The SQL lint rule now refuses any SQL text in `raw()`, `query()` and `unsafe()` that is not one
+  string literal (TC-R1-01-41 is wider). The root `eslint.config.mjs` and `tsconfig.base.json` are
+  now `globalDependencies` of Turborepo, so a change to them runs the lint again.
+- The worker entry file has a test (TC-R1-01-48). It passed at once, because it tests code that
+  was there before.
+- The exports that no code used are removed.
+- TC-R1-01-29 does not probe the port after the process stopped, because that check could not
+  fail. The exit code 1 shows that no server started.
+
+These nits stay open: the probe check of TC-R1-01-36 means something only when the build had the
+probe `.env` file (the CI job `build` makes it); the TDD-order nit on TC-R1-01-40 (see above).

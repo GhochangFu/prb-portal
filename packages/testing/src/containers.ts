@@ -9,8 +9,8 @@ export interface StartedService {
   stop(): Promise<void>;
 }
 
-export const POSTGRES_IMAGE = 'postgres:16-alpine';
-export const REDIS_IMAGE = 'redis:7-alpine';
+const POSTGRES_IMAGE = 'postgres:16-alpine';
+const REDIS_IMAGE = 'redis:7-alpine';
 
 function fromEnv(name: string): StartedService | undefined {
   const url = process.env[name];

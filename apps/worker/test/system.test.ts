@@ -4,7 +4,7 @@ import { startRedis, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents } from 'bullmq';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { startWorker } from '../src/main.js';
+import { startWorker } from '../src/worker.js';
 import { QUEUES } from '../src/queues.js';
 
 let redis: StartedService;

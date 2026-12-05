@@ -4,7 +4,7 @@ import pg from 'pg';
 
 export type CheckState = 'up' | 'down';
 
-export const CHECK_TIMEOUT_MS = 2000;
+const CHECK_TIMEOUT_MS = 2000;
 
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;

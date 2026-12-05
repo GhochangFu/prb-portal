@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 // Content-Security-Policy with a new nonce for each request (design §16). Next.js reads the
 // policy from the request header and puts the nonce on its own scripts.
-export function buildCsp(nonce: string): string {
+function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,

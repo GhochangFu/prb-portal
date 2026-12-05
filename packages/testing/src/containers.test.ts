@@ -17,11 +17,14 @@ function restoreEnv() {
 
 afterEach(restoreEnv);
 
-async function pgQuery(url: string, text: string): Promise<pg.QueryResult> {
+async function pgQuery(
+  url: string,
+  run: (c: pg.Client) => Promise<pg.QueryResult>,
+): Promise<pg.QueryResult> {
   const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 3000 });
   await client.connect();
   try {
-    return await client.query(text);
+    return await run(client);
   } finally {
     await client.end();
   }
@@ -46,14 +49,14 @@ describe('startPostgres', () => {
   it('TC-R1-01-11 starts PostgreSQL 16, answers select 1, and stops', async () => {
     Reflect.deleteProperty(process.env, 'TEST_POSTGRES_URL');
     const db = await startPostgres();
-    const one = await pgQuery(db.url, 'select 1 as n');
+    const one = await pgQuery(db.url, (c) => c.query('select 1 as n'));
     expect(one.rows[0]).toEqual({ n: 1 });
-    const version = await pgQuery(db.url, 'show server_version_num');
+    const version = await pgQuery(db.url, (c) => c.query('show server_version_num'));
     const num = Number((version.rows[0] as { server_version_num: string }).server_version_num);
     expect(num).toBeGreaterThanOrEqual(160000);
     expect(num).toBeLessThanOrEqual(169999);
     await db.stop();
-    await expect(pgQuery(db.url, 'select 1')).rejects.toThrow();
+    await expect(pgQuery(db.url, (c) => c.query('select 1'))).rejects.toThrow();
   });
 
   it('TC-R1-01-13 uses TEST_POSTGRES_URL and does not stop that server', async () => {
@@ -64,7 +67,7 @@ describe('startPostgres', () => {
       const b = await startPostgres();
       expect(b.url).toBe(a.url);
       await b.stop();
-      const one = await pgQuery(a.url, 'select 1 as n');
+      const one = await pgQuery(a.url, (c) => c.query('select 1 as n'));
       expect(one.rows[0]).toEqual({ n: 1 });
     } finally {
       await a.stop();
