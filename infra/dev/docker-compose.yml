@@ -1,0 +1,107 @@
+# Local development stack. Fake credentials only; each port is published on 127.0.0.1 only.
+# Images are pinned by digest: change the tag and the digest together.
+#   docker compose -f infra/dev/docker-compose.yml up -d --wait
+name: prb-dev
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_USER: prb
+      POSTGRES_PASSWORD: prb_dev_only
+      POSTGRES_DB: postgres
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/01-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    healthcheck:
+      # Over TCP: during init, the image runs a temporary server on the Unix socket only.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U prb -d prb_central']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    read_only: true
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # S3-compatible object storage (SeaweedFS). MinIO images are no longer published.
+  s3:
+    <<: *hardening
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    command: ['server', '-dir=/data', '-ip=s3', '-ip.bind=0.0.0.0', '-s3', '-s3.port=9000']
+    ports:
+      - '127.0.0.1:9000:9000'
+    volumes:
+      - s3-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      # Healthy only when the bucket prb-dev exists (s3-init makes it).
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9000/prb-dev']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Makes the bucket prb-dev, then stops.
+  s3-init:
+    <<: *hardening
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    depends_on:
+      s3:
+        condition: service_started
+    entrypoint: ['/bin/sh', '-c']
+    # Create the bucket when the S3 server is ready (30 tries).
+    command:
+      - |
+        for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+          echo "s3.bucket.create -name prb-dev" | weed shell -master=s3:9333 >/dev/null 2>&1
+          wget -q -O /dev/null http://s3:9000/prb-dev && exit 0
+          sleep 1
+        done
+        exit 1
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: 'no'
+
+  mailpit:
+    <<: *hardening
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  redis-data:
+  s3-data:

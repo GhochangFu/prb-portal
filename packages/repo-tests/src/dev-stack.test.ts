@@ -1,0 +1,90 @@
+// TC-R1-01-38: the local development stack starts, and the API answers with it.
+// Needs Docker with Compose. Run: pnpm --filter @prb/repo-tests test:dev-stack
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
+import { Redis } from 'ioredis';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { repoRoot } from './paths.js';
+
+const composeFile = `${repoRoot}infra/dev/docker-compose.yml`;
+const env = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
+let api: ChildProcess | undefined;
+
+// The dev stack publishes its ports on this address only (TC-R1-01-39).
+const local = (port: number, path: string) => `http://127.0.0.1:${String(port)}${path}`;
+
+function compose(...args: string[]) {
+  execFileSync('docker', ['compose', '-f', composeFile, '-p', 'prb-dev-test', ...args], {
+    stdio: 'inherit',
+  });
+}
+
+beforeAll(() => {
+  compose('pull', '--quiet');
+}, 600_000);
+
+afterAll(() => {
+  if (api?.pid !== undefined) process.kill(-api.pid, 'SIGTERM');
+  compose('down', '--volumes');
+}, 120_000);
+
+async function waitForHealth(url: string, ms: number): Promise<Response> {
+  const end = Date.now() + ms;
+  for (;;) {
+    try {
+      return await fetch(url);
+    } catch (e) {
+      if (Date.now() > end) throw e;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
+
+describe('dev stack', () => {
+  it('TC-R1-01-38 starts PostgreSQL, Redis, S3 storage and Mailpit, and the API is healthy', async () => {
+    const started = Date.now();
+    compose('up', '--detach', '--wait', '--wait-timeout', '60');
+    expect(Date.now() - started).toBeLessThan(65_000);
+
+    const client = new pg.Client({ connectionString: env.CENTRAL_DATABASE_URL });
+    await client.connect();
+    try {
+      const version = await client.query<{ server_version_num: string }>('show server_version_num');
+      const num = Number(version.rows[0]?.server_version_num);
+      expect(num).toBeGreaterThanOrEqual(160000);
+      expect(num).toBeLessThanOrEqual(169999);
+      const dbs = await client.query<{ datname: string }>('select datname from pg_database');
+      expect(dbs.rows.map((r) => r.datname)).toEqual(
+        expect.arrayContaining(['prb_central', 'prb_drive_dev']),
+      );
+    } finally {
+      await client.end();
+    }
+
+    const redis = new Redis(env.REDIS_URL ?? '');
+    try {
+      expect(await redis.ping()).toBe('PONG');
+    } finally {
+      redis.disconnect();
+    }
+
+    const bucket = await fetch(local(9000, '/prb-dev'), { method: 'HEAD' });
+    expect(bucket.status).toBe(200);
+    const mail = await fetch(local(8025, '/api/v1/messages'));
+    expect(mail.status).toBe(200);
+
+    api = spawn('pnpm', ['--filter', 'api', 'dev'], {
+      cwd: repoRoot,
+      env: { ...process.env, ...env },
+      detached: true,
+      stdio: 'inherit',
+    });
+    const res = await waitForHealth(local(Number(env.PORT), '/health'), 60_000);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string; group: string };
+    expect(body.status).toBe('ok');
+    expect(body.group).toBe('candidate');
+  }, 300_000);
+});

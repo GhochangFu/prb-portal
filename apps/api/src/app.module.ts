@@ -1,0 +1,28 @@
+import { type DynamicModule, Module, type Type } from '@nestjs/common';
+import type { AppConfig } from '@prb/config';
+import { APP_GUARD } from '@nestjs/core';
+import { LoginGuard } from './common/login.guard.js';
+import { GROUP_MODULES } from './groups.js';
+import { HealthController } from './health/health.controller.js';
+import { HealthService } from './health/health.service.js';
+import { API_GROUP } from './tokens.js';
+
+@Module({})
+export class AppModule {
+  // The modules of one group, plus the parts that each group has (health, login guard).
+  static forGroup(config: AppConfig, extraModules: Type[] = []): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [...GROUP_MODULES[config.apiGroup], ...extraModules],
+      controllers: [HealthController],
+      providers: [
+        { provide: API_GROUP, useValue: config.apiGroup },
+        {
+          provide: HealthService,
+          useFactory: () => new HealthService(config.centralDatabaseUrl, config.redisUrl),
+        },
+        { provide: APP_GUARD, useClass: LoginGuard },
+      ],
+    };
+  }
+}

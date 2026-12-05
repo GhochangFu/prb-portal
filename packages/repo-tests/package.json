@@ -1,0 +1,24 @@
+{
+  "name": "@prb/repo-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage",
+    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
+    "test:images": "vitest run --config vitest.images.config.ts",
+    "test:dev-stack": "vitest run --config vitest.dev-stack.config.ts"
+  },
+  "devDependencies": {
+    "@prb/config": "workspace:*",
+    "@prb/testing": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.16.0",
+    "ioredis": "^6.1.0",
+    "pg": "^8.23.1",
+    "yaml": "^2.9.1"
+  }
+}

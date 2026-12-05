@@ -1,0 +1,66 @@
+// ESLint flat config for the whole monorepo.
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+// No dynamic SQL from user input (design §16): the SQL text of raw(), query() and unsafe() must be
+// one string literal. Values go in as parameters. A template literal, a concatenation or a
+// variable can carry user input into the SQL text, so they are forbidden.
+const SQL_CALL = '/^(raw|query|unsafe)$/';
+const NO_DYNAMIC_SQL = [
+  {
+    selector: `CallExpression[callee.property.name=${SQL_CALL}][arguments.0.type!='Literal']`,
+    message:
+      'The SQL text of .raw/.query/.unsafe must be a string literal: use parameters (design §16).',
+  },
+  {
+    selector: `CallExpression[callee.name=${SQL_CALL}][arguments.0.type!='Literal']`,
+    message:
+      'The SQL text of raw/query/unsafe must be a string literal: use parameters (design §16).',
+  },
+];
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/.next/**',
+      '**/coverage/**',
+      '**/reports/**',
+      '**/next-env.d.ts',
+      'docs/**',
+      '.claude/**',
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
+  {
+    languageOptions: {
+      globals: { ...globals.node },
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      'no-restricted-syntax': ['error', ...NO_DYNAMIC_SQL],
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+    },
+  },
+  {
+    // NestJS uses classes with decorators only, and empty module classes. NestJS declares its
+    // option objects (for example NestApplicationOptions) as classes, not interfaces.
+    files: ['apps/api/**/*.ts', 'apps/worker/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-extraneous-class': 'off',
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    },
+  },
+  {
+    files: ['**/*.mjs', '**/*.js'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+  prettier,
+);

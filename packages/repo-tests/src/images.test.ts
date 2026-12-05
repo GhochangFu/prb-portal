@@ -1,0 +1,28 @@
+// TC-R1-01-36: checks of the built images (TC-R1-01-37 is in images-api.test.ts). Run after
+// `docker build`: IMAGES=api,worker,portal,console pnpm --filter @prb/repo-tests test:images
+// The build must run with a file `.env` that has `SECRET_PROBE=probe-value-1` in the
+// repository root, so that the test can show that no `.env` content goes into an image.
+import { execFileSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { image, imageApps } from './images.js';
+
+const apps = imageApps();
+
+function run(app: string, script: string): string {
+  return execFileSync('docker', ['run', '--rm', '--entrypoint', 'sh', image(app), '-c', script], {
+    encoding: 'utf8',
+  });
+}
+
+describe.each(apps)('image %s', (app) => {
+  it('TC-R1-01-36 runs as a user that is not root and holds no secret file', () => {
+    const uid = execFileSync('docker', ['run', '--rm', '--entrypoint', 'id', image(app), '-u'], {
+      encoding: 'utf8',
+    }).trim();
+    expect(uid).not.toBe('0');
+    expect(
+      run(app, 'find . -name ".env" -o -name ".env.*" -o -name "*.pem" -o -name "*.key"').trim(),
+    ).toBe('');
+    expect(run(app, 'grep -r probe-value-1 . ; echo done').trim()).toBe('done');
+  });
+});

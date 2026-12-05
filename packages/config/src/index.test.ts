@@ -1,0 +1,126 @@
+import { inspect } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { ConfigError, loadConfig } from './index.js';
+
+const base = {
+  NODE_ENV: 'test',
+  API_GROUP: 'candidate',
+  PORT: '3000',
+  CENTRAL_DATABASE_URL: 'postgres://u:p@localhost:5432/prb_central',
+  REDIS_URL: 'redis://localhost:6379',
+  LOG_LEVEL: 'info',
+};
+
+function configError(env: NodeJS.ProcessEnv): ConfigError {
+  try {
+    loadConfig(env);
+  } catch (e) {
+    expect(e).toBeInstanceOf(ConfigError);
+    return e as ConfigError;
+  }
+  throw new Error('loadConfig did not throw');
+}
+
+describe('loadConfig', () => {
+  it.each(['candidate', 'admin'] as const)(
+    'TC-R1-01-01 parses a valid environment for group %s',
+    (group) => {
+      expect(loadConfig({ ...base, API_GROUP: group })).toEqual({
+        nodeEnv: 'test',
+        apiGroup: group,
+        port: 3000,
+        centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
+        redisUrl: 'redis://localhost:6379',
+        logLevel: 'info',
+      });
+    },
+  );
+
+  it.each([
+    ['API_GROUP', 'public'],
+    ['API_GROUP', 'Candidate'],
+    ['API_GROUP', 'candidate '],
+    ['API_GROUP', ''],
+    ['NODE_ENV', 'staging'],
+    ['LOG_LEVEL', 'trace'],
+  ])('TC-R1-01-02 rejects %s=%j and names only that variable', (name, value) => {
+    expect(configError({ ...base, [name]: value }).variables).toEqual([name]);
+  });
+
+  it('TC-R1-01-03 names all 6 variables of an empty environment', () => {
+    expect(configError({}).variables.sort()).toEqual([
+      'API_GROUP',
+      'CENTRAL_DATABASE_URL',
+      'LOG_LEVEL',
+      'NODE_ENV',
+      'PORT',
+      'REDIS_URL',
+    ]);
+  });
+
+  it.each([
+    ['1', 1],
+    ['65535', 65535],
+  ])('TC-R1-01-04 accepts the boundary PORT=%s', (value, port) => {
+    const config = loadConfig({ ...base, PORT: value });
+    expect(config.port).toBe(port);
+    expect(typeof config.port).toBe('number');
+  });
+
+  it.each(['0', '65536', '-1', '3000.5', '3e3', ' 3000', 'x', ''])(
+    'TC-R1-01-05 rejects PORT=%j',
+    (value) => {
+      expect(configError({ ...base, PORT: value }).variables).toEqual(['PORT']);
+    },
+  );
+
+  it('TC-R1-01-06 accepts postgresql:// and rediss:// (TLS) URLs without change', () => {
+    const config = loadConfig({
+      ...base,
+      CENTRAL_DATABASE_URL: 'postgresql://u:p@db.example.test:5432/prb_central',
+      REDIS_URL: 'rediss://cache.example.test:6380',
+    });
+    expect(config.centralDatabaseUrl).toBe('postgresql://u:p@db.example.test:5432/prb_central');
+    expect(config.redisUrl).toBe('rediss://cache.example.test:6380');
+  });
+
+  it.each([
+    ['CENTRAL_DATABASE_URL', 'mysql://u:p@localhost:3306/prb'],
+    ['CENTRAL_DATABASE_URL', 'not-a-url'],
+    ['REDIS_URL', 'http://localhost:6379'],
+    ['REDIS_URL', 'localhost:6379'],
+  ])('TC-R1-01-07 rejects %s=%s', (name, value) => {
+    expect(configError({ ...base, [name]: value }).variables).toEqual([name]);
+  });
+
+  it('TC-R1-01-08 names the bad variables and never shows a value', () => {
+    const e = configError({
+      ...base,
+      CENTRAL_DATABASE_URL: 'postgres//prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+      REDIS_URL: 'redis//:R3dis-Pw7@localhost:6379',
+    });
+    expect([...e.variables].sort()).toEqual(['CENTRAL_DATABASE_URL', 'REDIS_URL']);
+    for (const text of [e.message, String(e), JSON.stringify(e), inspect(e, { depth: 10 })]) {
+      expect(text).not.toContain('S3cr3t-Pw9');
+      expect(text).not.toContain('R3dis-Pw7');
+    }
+  });
+
+  it('TC-R1-01-09 returns only the known settings', () => {
+    const config = loadConfig({
+      ...base,
+      PATH: '/usr/bin',
+      HOME: '/home/u',
+      OTHER_TOKEN: 'zzz-unused',
+    });
+    expect(Object.keys(config).sort()).toEqual([
+      'apiGroup',
+      'centralDatabaseUrl',
+      'logLevel',
+      'nodeEnv',
+      'port',
+      'redisUrl',
+    ]);
+    expect(Object.values(config)).not.toContain('zzz-unused');
+  });
+});

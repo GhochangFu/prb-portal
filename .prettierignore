@@ -1,3 +1,9 @@
 docs/flow/
 docs/discovery/
 pnpm-lock.yaml
+reports/
+coverage/
+.next/
+dist/
+.turbo/
+**/next-env.d.ts

@@ -9,3 +9,15 @@ minimumReleaseAge: 10080
 trustPolicy: no-downgrade
 # Refuse transitive dependencies from git or tarball sources.
 blockExoticSubdeps: true
+# Install scripts of dependencies do not run, except for the packages listed as true.
+# These packages work without their scripts (native parts are optional or prebuilt).
+allowBuilds:
+  '@swc/core': false
+  cpu-features: false
+  msgpackr-extract: false
+  protobufjs: false
+  ssh2: false
+# Security fixes for transitive dependencies (testcontainers > archiver > archiver-utils).
+overrides:
+  'archiver-utils>glob': ^14.0.6
+  'glob>minimatch': ^11.0.9
