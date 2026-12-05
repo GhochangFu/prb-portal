@@ -162,7 +162,7 @@ project owner says so.
   - agent `item-planner` (frontmatter `model: fable`; tools Read, Grep, Glob, Write; writes only under `docs/superpowers/plans/items/`);
   - agent `security-reviewer`;
   - agent `spec-reviewer`;
-  - workflow `item-gate` with input `args = { itemId: string, base: string, specSections: string[] }`, which returns `{ confirmed: Finding[], dismissed: Finding[] }`, where `Finding = { title, file, line, severity: 'important'|'nit', category: 'correctness'|'security'|'tests'|'spec', evidence }`.
+  - workflow `item-gate` with input `args = { itemId: string, base: string, specSections: string[] }`, which returns `{ passed: boolean, failedReviewers: string[], confirmed: Finding[], dismissed: Finding[], counts }` (`passed` = each reviewer returned a result and no confirmed finding is `important`), where `Finding = { title, file, line, severity: 'important'|'nit', category: 'correctness'|'security'|'tests'|'spec', evidence }`.
 
 - [ ] **Step 1: Write `item-planner.md`.** The body tells the agent to:
   - read the spec sections of the roadmap row, `docs/process/delivery.md`, the Global Constraints and the Review Focus of this plan, and the current code;
@@ -178,7 +178,7 @@ project owner says so.
 
   Keep the run under 10 agents for a normal item by merging the findings of each reviewer into one verify call when there are more than 5.
 
-- [ ] **Step 5: Test the workflow** on this branch with `args = { itemId: 'R1-00', base: '<first commit>', specSections: ['§17'] }`. Expected: it completes and returns the 2 arrays.
+- [ ] **Step 5: Test the workflow** on this branch with `args = { itemId: 'R1-00', base: '<first commit>', specSections: ['§17'] }`. Expected: it completes, returns the 2 arrays, `failedReviewers` is `[]`, and `passed` is `true` only when `counts.important` is 0.
 - [ ] **Step 6: Commit.** `git commit -m "chore: planner and reviewer agents, item-gate workflow"`
 
 ### Task 3: Pull request template and CI skeleton
