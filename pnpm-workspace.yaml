@@ -1,3 +1,11 @@
 packages:
   - apps/*
   - packages/*
+
+# Supply-chain settings (pnpm 11). Semgrep p/default checks them.
+# Do not install a package version that is less than 7 days old.
+minimumReleaseAge: 10080
+# Refuse a new version that has less trust evidence than an earlier one.
+trustPolicy: no-downgrade
+# Refuse transitive dependencies from git or tarball sources.
+blockExoticSubdeps: true

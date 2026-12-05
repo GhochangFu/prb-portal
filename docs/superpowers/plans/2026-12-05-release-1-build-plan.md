@@ -42,7 +42,7 @@ Each later item gets its own plan from the Fable planner agent when the item sta
   - Testcontainers for integration tests;
   - Playwright for browser tests;
   - pino for logs.
-- Library versions: use the current stable major at R1-01. The lockfile pins them. Node.js 24 LTS (`.nvmrc` = `24`). `packageManager` = `pnpm@9.12.0`.
+- Library versions: use the current stable major at R1-01. The lockfile pins them. Node.js 24 LTS (`.nvmrc` = `24`). `packageManager` = `pnpm@11.29.0`. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, `trustPolicy: no-downgrade` and `blockExoticSubdeps: true`. CI pins each action to a commit SHA.
 - Test data is synthetic. No connection to any legacy database. No push to any legacy repository.
 - Repository text (code comments, commit messages, docs) follows the repository style. User-facing reports are in ASD-STE100.
 
@@ -139,7 +139,7 @@ project owner says so.
       Expected: `CLEAN`, or only lines that show `***`.
 - [ ] **Step 4: Write `package.json`.**
   - `"private": true`
-  - `"packageManager": "pnpm@9.12.0"`
+  - `"packageManager": "pnpm@11.29.0"`
   - `"engines": {"node": ">=24"}`
   - scripts `format` (`prettier --write .`) and `format:check` (`prettier --check .`)
   - dev dependency `prettier`
