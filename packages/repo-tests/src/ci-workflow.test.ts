@@ -5,7 +5,8 @@ import { repoRoot } from './paths.js';
 
 interface Step {
   uses?: string;
-  with?: Record<string, unknown>;
+  run?: string;
+  if?: string;
 }
 interface Job {
   permissions?: Record<string, string>;
@@ -42,13 +43,12 @@ describe('.github/workflows/ci.yml', () => {
       if (name === 'build') expect(job.permissions?.packages).toBe('write');
       else expect(job.permissions?.packages).toBeUndefined();
     }
-    const push = (wf.jobs.build?.steps ?? [])
-      .filter((s) => s.uses?.startsWith('docker/build-push-action@'))
-      .map((s) => String(s.with?.push));
-    expect(push.length).toBeGreaterThan(0);
-    for (const p of push) {
-      expect(p).toContain("github.event_name == 'push'");
-      expect(p).toContain('refs/heads/main');
+    // Images are pushed only on a push to main, by a step with that condition.
+    const pushSteps = (wf.jobs.build?.steps ?? []).filter((st) => st.run?.includes('docker push'));
+    expect(pushSteps.length).toBeGreaterThan(0);
+    for (const st of pushSteps) {
+      expect(st.if).toContain("github.event_name == 'push'");
+      expect(st.if).toContain('refs/heads/main');
     }
     const services = Object.values(wf.jobs.test?.services ?? {}).map((s) => s.image.split('@')[0]);
     expect(services).toEqual(expect.arrayContaining(['postgres:16-alpine', 'redis:7-alpine']));

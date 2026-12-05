@@ -1,9 +1,12 @@
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 // Security headers for all paths (design §16). The Content-Security-Policy comes from
 // proxy.ts, because it has a new nonce for each request.
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // The monorepo root, so that the standalone output has the workspace packages.
+  outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
   poweredByHeader: false,
   reactStrictMode: true,
   headers() {

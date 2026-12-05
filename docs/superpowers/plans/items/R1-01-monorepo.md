@@ -73,3 +73,17 @@ No change touches a decision of the design. These are changes to the build plan:
     test failed.
 11. **Required status checks.** `main` has no protection (build plan Task 4), so Task 12 adds no
     required status checks.
+12. **Image build with the Docker CLI, not `docker/build-push-action`.** The session could not get
+    read access to that action to pin its commit. The job `build` uses `docker build` and, on a
+    push to `main` only, `docker login` and `docker push` with `GITHUB_TOKEN`. This also removes a
+    third-party action from the pipeline. TC-R1-01-40 checks the `if` condition of the push step.
+13. **Image tests before the push.** The job `build` runs TC-R1-01-36 and TC-R1-01-37 on the image
+    that it built, then pushes it (on `main` only). The job `dev-stack` runs TC-R1-01-38. The job
+    `test` also runs the Playwright tests (TC-R1-01-35).
+14. **Dependency fixes.** `pnpm-workspace.yaml` overrides `glob` (`^14.0.6`) and `minimatch`
+    (`^11.0.9`) under `testcontainers > archiver`. `cross-spawn` 7.0.6 (from ESLint; the flaws
+    affect Windows only) needs 7.1.1, which the 7-day rule refuses until 2026-12-05 23:10 UTC.
+    `osv-scanner.toml` ignores its 2 advisories until 2026-12-12, with the reason. After the
+    7 days, add the override `cross-spawn: ^7.1.1` and remove the ignore entries.
+15. **Optional build secret `extra_ca`.** The Dockerfiles accept the CA bundle of a TLS proxy as a
+    build secret, for builds behind a proxy. The secret does not go into an image.

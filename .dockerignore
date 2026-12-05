@@ -1,0 +1,20 @@
+# Only the source goes into the build context. No secrets, no local builds.
+.git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/reports
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+docs
+.claude
+.archify
+legacy
