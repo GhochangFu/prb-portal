@@ -19,6 +19,7 @@
     "pino": "^10.4.0"
   },
   "devDependencies": {
-    "@prb/testing": "workspace:*"
+    "@prb/testing": "workspace:*",
+    "vitest": "^5.1.2"
   }
 }

@@ -171,6 +171,9 @@ importers:
       '@prb/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1))
 
   packages/config:
     dependencies:
