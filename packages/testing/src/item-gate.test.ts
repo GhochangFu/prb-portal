@@ -39,9 +39,11 @@ type GateBody = (
 
 function loadGate(): GateBody {
   const source = readFileSync(scriptPath, 'utf8').replace('export const meta', 'const meta');
-  const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor as new (
-    ...params: string[]
-  ) => GateBody;
+  // The constructor of async functions, from an async function of this file.
+  const asyncProto = Object.getPrototypeOf(parallel) as {
+    constructor: new (...params: string[]) => GateBody;
+  };
+  const AsyncFunction = asyncProto.constructor;
   return new AsyncFunction('args', 'agent', 'parallel', 'log', 'phase', source);
 }
 
