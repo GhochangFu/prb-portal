@@ -1,0 +1,28 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
+import { loadConfig } from '@prb/config';
+import { describe, expect, it } from 'vitest';
+import { repoRoot } from './paths.js';
+
+describe('.env.example', () => {
+  it('TC-R1-01-10 is a valid environment with fake values, and no .env file is in git', () => {
+    const parsed = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
+    expect(loadConfig(parsed).apiGroup).toBe('candidate');
+    expect(Object.keys(parsed)).toEqual(
+      expect.arrayContaining([
+        'NODE_ENV',
+        'API_GROUP',
+        'PORT',
+        'CENTRAL_DATABASE_URL',
+        'REDIS_URL',
+        'LOG_LEVEL',
+      ]),
+    );
+    const files = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8' }).split(
+      '\n',
+    );
+    const envFiles = files.filter((f) => /(^|\/)\.env(\..+)?$/.test(f));
+    expect(envFiles).toEqual(['.env.example']);
+  });
+});
