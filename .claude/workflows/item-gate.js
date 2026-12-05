@@ -3,7 +3,7 @@ export const meta = {
   description:
     'Review the diff of one roadmap item with 4 reviewers in parallel, then verify each finding',
   whenToUse:
-    'Before the pull request of a WBPRB roadmap item (docs/process/delivery.md step 4). args = { itemId, base, specSections }',
+    'Before the pull request of a WBPRB roadmap item (docs/process/delivery.md §2 step 5). args = { itemId, base, specSections }',
   phases: [
     { title: 'Review', detail: 'correctness, security, tests and spec reviewers in parallel' },
     { title: 'Verify', detail: 'check each finding against the code' },
@@ -79,12 +79,8 @@ const CONTEXT = [
 const REVIEWERS = [
   {
     category: 'correctness',
-    agentType: null,
-    prompt:
-      'You are the correctness reviewer. Find bugs that the change adds: wrong logic, unhandled ' +
-      'errors and edge cases, race conditions, wrong transaction or lock use, broken interfaces between ' +
-      'modules, a resource that is not closed. Severity important = wrong behavior a user or operator ' +
-      'can meet. Use category "correctness".',
+    agentType: 'code-reviewer',
+    prompt: 'Follow your code review checklist. Use category "correctness".',
   },
   {
     category: 'security',
@@ -93,14 +89,10 @@ const REVIEWERS = [
   },
   {
     category: 'tests',
-    agentType: null,
+    agentType: 'test-reviewer',
     prompt:
-      'You are the test reviewer. Check the tests of the change against docs/process/delivery.md §3: ' +
-      'each plan task has tests; integration tests use real PostgreSQL and Redis (Testcontainers); no ' +
-      'skipped or focused test; the assertions check behavior and not only that code ran; the audit ' +
-      'test of each data change exists; the Review Focus lines of the build plan for this item have ' +
-      'tests. Run the tests of the changed packages if a package.json script exists for them. Severity ' +
-      'important = a required test is missing or a test cannot fail. Use category "tests".',
+      'Run the tests, check each test case of the item test-case file, and check the test quality and ' +
+      'the coverage. Use category "tests".',
   },
   {
     category: 'spec',
@@ -109,25 +101,22 @@ const REVIEWERS = [
   },
 ];
 
-// A project agent is in the registry only after a session restart. Without it, the default
-// agent reads the agent file and follows it.
+// Each reviewer is a project agent (.claude/agents/<agentType>.md). A project agent is in the
+// registry only after a session restart. Without it, a default agent reads the agent file and
+// follows it.
 async function review(r) {
   const opts = { label: `review:${r.category}`, phase: 'Review', schema: FINDINGS };
-  const prompt = `${CONTEXT}\n\n${r.prompt}`;
-  if (r.agentType) {
-    let res = null;
-    try {
-      res = await agent(prompt, { ...opts, agentType: r.agentType });
-    } catch (e) {
-      log(`agent type ${r.agentType} is not available (${String(e).slice(0, 80)}); using the file`);
-    }
-    if (res) return res;
-    return agent(
-      `${CONTEXT}\n\nRead .claude/agents/${r.agentType}.md. Act as that agent: follow its body. ${r.prompt}`,
-      opts,
-    );
+  let res = null;
+  try {
+    res = await agent(`${CONTEXT}\n\n${r.prompt}`, { ...opts, agentType: r.agentType });
+  } catch (e) {
+    log(`agent type ${r.agentType} is not available (${String(e).slice(0, 80)}); using the file`);
   }
-  return agent(prompt, opts);
+  if (res) return res;
+  return agent(
+    `${CONTEXT}\n\nRead .claude/agents/${r.agentType}.md. Act as that agent: follow its body. ${r.prompt}`,
+    opts,
+  );
 }
 
 phase('Review');

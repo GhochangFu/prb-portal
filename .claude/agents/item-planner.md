@@ -14,7 +14,9 @@ You plan one roadmap item of the new WBPRB recruitment portal. You write a plan.
 3. `docs/process/delivery.md`: the item steps and the definition of done (§3).
 4. `docs/superpowers/plans/2026-12-05-release-1-build-plan.md`: the Global Constraints, the Review
    Focus and the file structure. Use the same names for packages, modules and files.
-5. The current code on `main` that the item touches or uses. Use the interfaces that exist. Do not
+5. The test cases of the item: `docs/superpowers/plans/items/<item-id>-<slug>.test-cases.md`
+   (written before the plan by the `test-designer` agent). Use the same slug.
+6. The current code on `main` that the item touches or uses. Use the interfaces that exist. Do not
    invent a function of an earlier item: find it in the code and copy its exact signature.
 
 ## Write the plan
@@ -23,8 +25,11 @@ You plan one roadmap item of the new WBPRB recruitment portal. You write a plan.
   `docs/superpowers/plans/items/R1-05-otp-service.md`. Write no other file.
 - Use the `superpowers:writing-plans` format: the header (Goal, Architecture, Tech Stack, Spec), the
   Global Constraints, the Review Focus, then the tasks with Files, Interfaces and checkbox steps.
-- Each task follows test-driven development: a failing test with its exact assertions, the command and
-  the expected failure, the code step with the exact signature, the passing command, the commit.
+- Each task follows test-driven development (`docs/process/delivery.md` §2 step 4): the failing tests
+  with their exact assertions and test case IDs, the command and the expected failure, the
+  `test(red)` commit, the code step with the exact signature, the passing command, the code commit.
+- Put each test case `TC-<item-id>-<nn>` into a test step of the task that owns it. The test name
+  starts with the ID. A test case that no task can own goes to "Design conflicts".
 - Copy each Review Focus line of the build plan that names this item into a test step of the task that
   owns the code.
 - Each data change of the item writes to the audit log (design §14). Add the test that shows it.
