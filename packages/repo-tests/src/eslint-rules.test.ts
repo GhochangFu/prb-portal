@@ -17,18 +17,33 @@ async function lintSample(code: string) {
 
 const SQL = 'declare const sql: { raw(s: string): unknown };\n';
 const DB = 'declare const db: { raw(s: string): unknown };\n';
+const POOL = 'declare const pool: { query(s: string, v?: unknown[]): unknown };\n';
+const PG = 'declare const pg: { unsafe(s: string): unknown };\n';
 
 describe('ESLint rule: no SQL text with values in it (design §16)', () => {
-  it('TC-R1-01-41 refuses a template literal in .raw() and accepts a constant string', async () => {
-    const first = await lintSample(
+  it('TC-R1-01-41 refuses SQL text that is not a string literal in raw(), query() and unsafe()', async () => {
+    const refused = [
       `${SQL}declare const id: string;\nsql.raw(\`select * from t where id = \${id}\`);\n`,
-    );
-    const second = await lintSample(
       `${DB}declare const col: string;\ndb.raw(\`select \${col} from t\`);\n`,
-    );
-    const third = await lintSample(`${SQL}sql.raw('select 1');\n`);
-    expect(first.map((m) => m.ruleId)).toEqual(['no-restricted-syntax']);
-    expect(second.map((m) => m.ruleId)).toEqual(['no-restricted-syntax']);
-    expect(third).toEqual([]);
+      `${SQL}declare const id: string;\nsql.raw('select * from t where id = ' + id);\n`,
+      `${SQL}declare const text: string;\nsql.raw(text);\n`,
+      `${POOL}declare const x: string;\npool.query(\`select \${x}\`);\n`,
+      `${PG}declare const x: string;\npg.unsafe('select ' + x);\n`,
+    ];
+    for (const code of refused) {
+      const errors = await lintSample(code);
+      expect(
+        errors.map((m) => m.ruleId),
+        code,
+      ).toEqual(['no-restricted-syntax']);
+    }
+    const accepted = [
+      `${SQL}sql.raw('select 1');\n`,
+      `${POOL}pool.query('select 1');\n`,
+      `${POOL}declare const id: string;\npool.query('select * from t where id = $1', [id]);\n`,
+    ];
+    for (const code of accepted) {
+      expect(await lintSample(code), code).toEqual([]);
+    }
   });
 });

@@ -248,4 +248,18 @@ describe('candidate app with test routes', () => {
     expect(logs.text).not.toContain('SECRET-5');
     expect(logs.text).not.toContain('777766665555');
   });
+
+  it('TC-R1-01-47 a server error with a 4xx status field gives 500 and one error log line', async () => {
+    const { server, logs } = await app('candidate');
+    const res = await request(server).get('/candidate/v1/test-error-status');
+    expect(res.status).toBe(500);
+    expect(Object.keys(res.body as object).sort()).toEqual(['error', 'requestId']);
+    const body = res.body as { error: string; requestId: string };
+    expect(body.error).toBe('internal_error');
+    expect(body.requestId).toMatch(UUID_V4);
+    const errorLines = logs.lines
+      .map((l) => JSON.parse(l) as { level: number; requestId?: string })
+      .filter((l) => l.level >= 50 && l.requestId === body.requestId);
+    expect(errorLines).toHaveLength(1);
+  });
 });

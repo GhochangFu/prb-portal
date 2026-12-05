@@ -1,0 +1,79 @@
+// Tests of the built entry file (dist/main.js) as a process.
+import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { startRedis, type StartedService } from '@prb/testing';
+import { Queue, QueueEvents } from 'bullmq';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { QUEUES } from '../src/queues.js';
+
+const mainJs = fileURLToPath(new URL('../dist/main.js', import.meta.url));
+
+let redis: StartedService;
+
+beforeAll(async () => {
+  redis = await startRedis();
+});
+
+afterAll(async () => {
+  await redis.stop();
+});
+
+function run(env: Record<string, string>) {
+  const child = spawn(process.execPath, [mainJs], {
+    env: { PATH: process.env.PATH ?? '', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const output = { stdout: '', stderr: '' };
+  child.stdout.on('data', (d: Buffer) => (output.stdout += d.toString()));
+  child.stderr.on('data', (d: Buffer) => (output.stderr += d.toString()));
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) =>
+    child.on('exit', (code, signal) => {
+      resolve({ code, signal });
+    }),
+  );
+  return { child, output, exited };
+}
+
+function base(redisUrl: string): Record<string, string> {
+  return {
+    NODE_ENV: 'test',
+    API_GROUP: 'candidate',
+    PORT: '3000',
+    CENTRAL_DATABASE_URL: 'postgres://prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+    REDIS_URL: redisUrl,
+    LOG_LEVEL: 'info',
+  };
+}
+
+describe('worker main.js', () => {
+  it('TC-R1-01-48 stops with exit code 1 on a bad setting, and on SIGTERM after a job with exit code 0', async () => {
+    const bad = run({ ...base(redis.url), REDIS_URL: 'http://localhost:6379' });
+    const started = Date.now();
+    const badExit = await bad.exited;
+    expect(badExit.code).toBe(1);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(bad.output.stderr).toContain('REDIS_URL');
+    expect(bad.output.stderr + bad.output.stdout).not.toContain('S3cr3t-Pw9');
+
+    const good = run(base(redis.url));
+    let child: ChildProcess | undefined = good.child;
+    const queue = new Queue(QUEUES.system, { connection: { url: redis.url } });
+    const events = new QueueEvents(QUEUES.system, { connection: { url: redis.url } });
+    try {
+      await events.waitUntilReady();
+      const job = await queue.add('system.ping', {}, { jobId: `main-${randomUUID()}` });
+      expect(await job.waitUntilFinished(events, 20_000)).toEqual({ pong: true });
+      const stopped = Date.now();
+      good.child.kill('SIGTERM');
+      const goodExit = await good.exited;
+      child = undefined;
+      expect(goodExit).toEqual({ code: 0, signal: null });
+      expect(Date.now() - stopped).toBeLessThan(10_000);
+    } finally {
+      child?.kill('SIGKILL');
+      await events.close();
+      await queue.close();
+    }
+  });
+});

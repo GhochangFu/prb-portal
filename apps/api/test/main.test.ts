@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process';
-import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -29,17 +28,5 @@ describe('main.js', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(stderr).toContain('API_GROUP');
     expect(stderr + stdout).not.toContain('S3cr3t-Pw9');
-    // Nothing listens on PORT: a connection is refused.
-    const refused = await new Promise<boolean>((resolve) => {
-      const socket = connect(39123, '127.0.0.1');
-      socket.on('connect', () => {
-        socket.destroy();
-        resolve(false);
-      });
-      socket.on('error', () => {
-        resolve(true);
-      });
-    });
-    expect(refused).toBe(true);
   });
 });

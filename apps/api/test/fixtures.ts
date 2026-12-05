@@ -31,6 +31,13 @@ class CandidateTestController {
     });
   }
 
+  // Like an HTTP client of another service that was refused: a server fault with a 4xx status.
+  @Public()
+  @Get('test-error-status')
+  failWithStatus(): never {
+    throw Object.assign(new Error('upstream refused the service login'), { status: 401 });
+  }
+
   @Public()
   @HttpCode(200)
   @Post('test-echo')
