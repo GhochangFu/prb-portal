@@ -1112,6 +1112,25 @@ describe('checkAuditChain: each step', () => {
     expect((await check('audit_change')).status).toBe('ok');
   });
 
+  it('TC-R1-03-91 (step 4) audit_event: the lowest id of the rows older than the limit', async () => {
+    const drive = await fresh();
+    await changes(drive, 2);
+    const { linked, maxSeq } = await head('audit_event');
+    await insertUnlinked('audit_event', '1 minute');
+    const x = await insertUnlinked('audit_event', '2 hours');
+    const y = await insertUnlinked('audit_event', '3 hours');
+    const result = {
+      reason: 'unlinked_row_too_old' as const,
+      checkedRows: linked,
+      lastSeq: maxSeq,
+    };
+    expect(await check('audit_event')).toEqual(broken({ ...result, oldestUnlinkedId: x }));
+    expect(await check('audit_event', { unlinkedMaxAgeMinutes: 150 })).toEqual(
+      broken({ ...result, oldestUnlinkedId: y }),
+    );
+    expect(await check('audit_event', { unlinkedMaxAgeMinutes: 240 })).toEqual(ok(linked, maxSeq));
+  });
+
   it('TC-R1-03-91 (order) with 2 problems, the first step and the first test of a row win', async () => {
     const drive = await fresh();
     await changes(drive, 5);
