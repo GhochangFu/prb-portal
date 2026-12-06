@@ -120,14 +120,27 @@ export const DRIVE_BROKEN: BrokenState[] = [
     problems: APPLICATION_ROW,
     detail: 'application: audit_row',
   },
+  // An audit table has exactly its 3 triggers and no rule.
+  {
+    file: '9240_test_audit_extra_trigger',
+    sql: 'create function t_drop_row() returns trigger language plpgsql as $$ begin return null; end $$; create trigger zz_drop before insert on audit_change for each row execute function t_drop_row();',
+    problems: [{ table_name: 'audit_change', problem: 'zz_drop' }],
+    detail: 'audit_change: zz_drop',
+  },
+  {
+    file: '9241_test_audit_rule',
+    sql: 'create rule r as on insert to audit_change do instead nothing;',
+    problems: [{ table_name: 'audit_change', problem: 'rule:r' }],
+    detail: 'audit_change: rule:r',
+  },
 ];
 
 // The file of DRIVE_BROKEN that replaces the check function of the database: the database
 // function gives no row after it, only the runner query does.
 export const REPLACES_CHECK = '9228_test_fake_problems';
 
-// An enabled audit_row whose only fault is the key: the check reports it, and the runner makes it
-// again with the key of the table (as after a key change).
+// An enabled audit_row whose only fault is the key: the check reports it, and the runner repairs it
+// with the key of the table (as after a key change). Not an error (ruling 1).
 export const WRONG_KEY: BrokenState = {
   file: '9230_test_row_wrong_key',
   sql: "drop trigger audit_row on application; create trigger audit_row after insert or update or delete on application for each row execute function audit_record_change('application_no');",

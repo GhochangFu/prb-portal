@@ -675,11 +675,18 @@ describe('the data triggers', () => {
     ]);
   });
 
-  it('TC-R1-03-31 an enabled audit_row whose only fault is the key is made again with the key', async () => {
+  // Ruling 1: a wrong key alone is repaired, not an error. audit_trigger_problems() reports it
+  // before the repair (audit-trigger-check.test.ts, case 9230).
+  it('TC-R1-03-31 an enabled audit_row whose only fault is the key is repaired, not refused', async () => {
     await world.drives('drive_a');
     const dir = await testFolder('drive', { [WRONG_KEY.file]: WRONG_KEY.sql });
-    expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
-    expectDataTriggers(await triggersOf(DRIVE), 'application', DRIVE);
+    const result = await migrateAllDrives(opts(dir));
+    expect(result).toMatchObject({ status: 'ok' });
+    expect(result).not.toHaveProperty('reason');
+    // Repaired: audit_row is enabled, with the key of the table as its argument.
+    expectDataTriggers(await triggersOf(DRIVE), 'application', DRIVE, ['id']);
+    const names = (await withAdmin(world, DRIVE, historyOf)).map((r) => r.name);
+    expect(names).toContain(WRONG_KEY.file);
   });
 
   // Each case starts from its own state: a file that does not fail must not change the next case.
