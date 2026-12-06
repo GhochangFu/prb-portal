@@ -202,4 +202,38 @@ describe('the test world', () => {
     expectChain(rows);
     expect(rows.map((r) => r.txid)).toEqual([1001, 1002]);
   });
+
+  it('TC-R1-03-51 seedLinkedRows hashes the UTC text and takes the rows in seq order', async () => {
+    await world.stateA();
+    // A database time zone other than UTC: the line must still have the UTC text (+00:00).
+    await withAdmin(world, 'postgres', async (admin) => {
+      await admin.query("alter database prb_central set timezone = 'Asia/Kolkata'");
+    });
+    const lines: string[] = [];
+    const hash = databaseHash(CENTRAL, 'audit_event');
+    await seedLinkedRows(
+      world,
+      CENTRAL,
+      'audit_event',
+      [
+        { seq: 2, linkedAt: '2026-12-06T10:00:01+05:30' },
+        { seq: 1, linkedAt: '2026-12-06T10:00:00+05:30' },
+      ],
+      (line) => {
+        lines.push(line);
+        return hash(line);
+      },
+    );
+
+    const rows = await linkedRows(CENTRAL, 'audit_event');
+    expect(rows).toHaveLength(2);
+    expectChain(rows);
+    expect(rows.map((r) => r.linked_at)).toEqual([
+      at('2026-12-06T10:00:00+05:30'),
+      at('2026-12-06T10:00:01+05:30'),
+    ]);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('"linked_at": "2026-12-06T04:30:00+00:00"');
+    expect(lines[1]).toContain('"linked_at": "2026-12-06T04:30:01+00:00"');
+  });
 });
