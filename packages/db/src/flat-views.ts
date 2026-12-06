@@ -27,10 +27,7 @@ async function columnsOf(
   return result.rows;
 }
 
-async function rebuildFlatView(
-  trx: Transaction<unknown>,
-  keys: readonly string[],
-): Promise<void> {
+async function rebuildFlatView(trx: Transaction<unknown>, keys: readonly string[]): Promise<void> {
   // The check comes before any statement: sql.lit puts the text into the statement.
   for (const key of keys) {
     if (!VIEW_COLUMN_PATTERN.test(key)) throw new FlatViewError('invalid_view_column');
