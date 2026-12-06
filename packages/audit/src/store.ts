@@ -33,6 +33,24 @@ export interface AuditStore {
   list(prefix: string): Promise<string[]>;
 }
 
+// The errors of the store calls of the jobs. A storage error can have a network code (for example
+// ECONNREFUSED), but it is not a database that does not answer: a job that gets one fails.
+const storageErrors = new WeakSet<object>();
+
+// Runs a call of the store and marks its error as a storage error.
+export async function storage<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (typeof error === 'object' && error !== null) storageErrors.add(error);
+    throw error;
+  }
+}
+
+export function isStorageError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && storageErrors.has(error);
+}
+
 function lastModified(version: ObjectVersion): number {
   return version.LastModified?.getTime() ?? Number.POSITIVE_INFINITY;
 }

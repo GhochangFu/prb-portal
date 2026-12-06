@@ -296,6 +296,13 @@ function withOtherHash(line: string | undefined): string {
   return auditLine({ ...parseAuditLine(line ?? '{}'), hash: OTHER_HASH });
 }
 
+// The line with another seq (a text: the seq can be more than a bigint can hold).
+function withSeq(line: string, seq: string): string {
+  const changed = line.replace(/"seq": [0-9]+,/, `"seq": ${seq},`);
+  expect(changed).not.toBe(line);
+  return changed;
+}
+
 function dataOf(lines: readonly string[]): Buffer {
   return Buffer.from(lines.map((line) => `${line}\n`).join(''), 'utf8');
 }
@@ -467,6 +474,32 @@ const BAD_DATA: readonly (readonly [string, BadCopy])[] = [
     'a data object whose SHA-256 is not the sha256 of the manifest',
     (lines) => ({ manifest: manifestOf(lines, Buffer.from('other', 'utf8')) }),
   ],
+  [
+    'a byte that is not UTF-8 in a value of a line',
+    (lines) => {
+      const data = dataOf(lines);
+      const at = data.indexOf('Rahim Sk', data.indexOf('"seq": 15,'));
+      expect(at).toBeGreaterThan(0);
+      data[at] = 0xff;
+      return { data, manifest: manifestOf(lines, data) };
+    },
+  ],
+  [
+    'a line with a seq after the lastSeq of the manifest',
+    (lines) => {
+      const data = dataOf(lines.map((line, i) => (i === 4 ? withSeq(line, '99') : line)));
+      return { data, manifest: manifestOf(lines, data) };
+    },
+  ],
+  [
+    'a line with a seq after the highest bigint',
+    (lines) => {
+      const data = dataOf(
+        lines.map((line, i) => (i === 4 ? withSeq(line, '9223372036854775808') : line)),
+      );
+      return { data, manifest: manifestOf(lines, data) };
+    },
+  ],
 ];
 
 const BAD_MANIFEST: readonly (readonly [string, (lines: string[]) => Buffer, number | null])[] = [
@@ -478,6 +511,16 @@ const BAD_MANIFEST: readonly (readonly [string, (lines: string[]) => Buffer, num
       const manifest = JSON.parse(manifestOf(lines).toString('utf8')) as Row;
       delete manifest.sha256;
       return Buffer.from(JSON.stringify(manifest), 'utf8');
+    },
+    11,
+  ],
+  [
+    'an object with a lastSeq after the highest bigint',
+    (lines) => {
+      const manifest = manifestOf(lines).toString('utf8');
+      const changed = manifest.replace('"lastSeq":20,', '"lastSeq":9223372036854775808,');
+      expect(changed).not.toBe(manifest);
+      return Buffer.from(changed, 'utf8');
     },
     11,
   ],
@@ -523,6 +566,8 @@ describe('runAuditChainCheck with the write-once copies', () => {
     await seed(DRIVE_A, 'audit_change', 5);
     await copyDays(store);
     const keys = keysOf(DRIVE_A, 'audit_change', D);
+    // The other versions get a later LastModified (S3 keeps whole seconds).
+    await new Promise((resolve) => setTimeout(resolve, 1100));
 
     for (const key of [keys.data, keys.manifest]) {
       const [first] = await versionsOf(bucket, key);
@@ -715,6 +760,19 @@ describe('runAuditChainCheck with the write-once copies', () => {
     );
   });
 
+  it('TC-R1-03-61 (no manifest) a data object without a manifest is not read as a manifest', async () => {
+    const { store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 20);
+    const lines = await copyLines(DRIVE_A, 'audit_change');
+    await putCopy(store, 'audit_change', D_BEFORE, lines.slice(0, 10), { manifest: null });
+    await putCopy(store, 'audit_change', D, lines.slice(10));
+
+    const { entries, lines: log } = await run(store);
+
+    expect(entries).toEqual(expected({ change: 20 }));
+    expect(errors(log)).toEqual([]);
+  });
+
   it('TC-R1-03-61 (lowest seq) of the copy problems, the lowest seq is the result', async () => {
     const { store } = await fresh();
     await seed(DRIVE_A, 'audit_change', 20);
@@ -741,6 +799,60 @@ describe('runAuditChainCheck with the write-once copies', () => {
           lastSeq: 20,
           firstBrokenSeq: 7,
           reason: 'copy_mismatch',
+        }),
+      ),
+    );
+  });
+
+  it('TC-R1-03-61 (lowest seq) a manifest that cannot be read comes after a problem with a seq', async () => {
+    const { store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 20);
+    const lines = await copyLines(DRIVE_A, 'audit_change');
+    await putCopy(store, 'audit_change', D_BEFORE, lines.slice(0, 10), {
+      manifest: Buffer.from('not JSON', 'utf8'),
+    });
+    await putCopy(
+      store,
+      'audit_change',
+      D,
+      lines.slice(10).map((line, i) => (i === 4 ? withOtherHash(line) : line)),
+    );
+
+    const { entries } = await run(store);
+
+    expect(entries).toEqual(
+      expected(
+        { change: 20 },
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 20,
+          lastSeq: 20,
+          firstBrokenSeq: 15,
+          reason: 'copy_mismatch',
+        }),
+      ),
+    );
+  });
+
+  it('TC-R1-03-112 (manifest lastSeq) a manifest whose lastSeq is after the last linked row is a missing row', async () => {
+    const { store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 20);
+    const lines = await copyLines(DRIVE_A, 'audit_change');
+    // The data object holds seq 11 to 20; its manifest says seq 11 to 25.
+    const manifest = JSON.parse(manifestOf(lines.slice(10)).toString('utf8')) as Row;
+    await putCopy(store, 'audit_change', D, lines.slice(10), {
+      manifest: Buffer.from(JSON.stringify({ ...manifest, lastSeq: 25, rowCount: 15 }), 'utf8'),
+    });
+
+    const { entries } = await run(store);
+
+    expect(entries).toEqual(
+      expected(
+        { change: 20 },
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 20,
+          lastSeq: 20,
+          firstBrokenSeq: 21,
+          reason: 'missing_row',
         }),
       ),
     );

@@ -31,6 +31,11 @@ export function retainUntil(day: string, retentionDays: number): Date {
   return new Date(endOfIstDay(day).getTime() + retentionDays * DAY_MS);
 }
 
+// The prefix of the keys of the copies of a table: audit/<database>/<table>/.
+export function copyPrefix(database: string, table: AuditTable): string {
+  return `audit/${database}/${table}/`;
+}
+
 // The keys of the copy of a day: audit/<database>/<table>/YYYY/MM/DD.ndjson and the manifest
 // YYYY/MM/DD.manifest.json.
 export function objectKeys(
@@ -38,6 +43,6 @@ export function objectKeys(
   table: AuditTable,
   day: string,
 ): { data: string; manifest: string } {
-  const path = `audit/${database}/${table}/${day.replaceAll('-', '/')}`;
+  const path = `${copyPrefix(database, table)}${day.replaceAll('-', '/')}`;
   return { data: `${path}.ndjson`, manifest: `${path}.manifest.json` };
 }

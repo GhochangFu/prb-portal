@@ -1,7 +1,8 @@
 // The chain check job (design 14.3): checkAuditChain for both audit tables of prb_central and of
-// each ready drive. A drive that is not ready has no entry. A table of a drive that does not
-// answer gets an 'unavailable' entry, and the drive gets 1 error log line; the run goes on. Any
-// other error, and an error of the central database, make the run fail: BullMQ tries again. Then
+// each ready drive, with the write-once copies of the store when the job has one. A drive that is
+// not ready has no entry. A table of a drive that does not answer gets an 'unavailable' entry, and
+// the drive gets 1 error log line; the run goes on. Any other error, a storage error and an error
+// of the central database make the run fail: BullMQ tries again. Then
 // 1 audit_chain_check row for each entry, all in 1 withAudit on the central database, and 1 info
 // line. A log line holds no value of a row and no URL.
 import { sql } from 'kysely';
@@ -9,6 +10,7 @@ import { checkAuditChain, type ChainCheckResult } from '../chain-check.js';
 import { isUnavailable } from '../connection.js';
 import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '../databases.js';
 import type { AuditTable } from '../hash.js';
+import { isStorageError, type AuditStore } from '../store.js';
 import { withAudit } from '../with-audit.js';
 import type { AuditJobDeps, AuditLogger } from './link.js';
 
@@ -19,6 +21,11 @@ export interface AuditChainCheckEntry extends Omit<ChainCheckResult, 'status'> {
 }
 
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
+
+export type AuditChainCheckDeps = AuditJobDeps & {
+  unlinkedMaxAgeMinutes: number;
+  store?: AuditStore; // the write-once copies to compare with
+};
 
 const CHECK_CONTEXT = {
   actorId: 'audit-chain-check',
@@ -69,7 +76,7 @@ function logBroken(logger: AuditLogger, entry: AuditChainCheckEntry): void {
 async function checkDatabase(
   url: string,
   ref: AuditDatabaseRef,
-  options: { logger: AuditLogger; unlinkedMaxAgeMinutes: number },
+  options: { logger: AuditLogger; unlinkedMaxAgeMinutes: number; store?: AuditStore },
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
   let logged = false;
@@ -81,10 +88,12 @@ async function checkDatabase(
         database: ref.database,
         table,
         unlinkedMaxAgeMinutes: options.unlinkedMaxAgeMinutes,
+        ...(options.store === undefined ? {} : { store: options.store }),
       });
       entry = { ...result, database: ref.database, table };
     } catch (error) {
-      if (ref.driveCode === null || !isUnavailable(error)) throw error;
+      // A storage error can have a network code: it is not a drive that does not answer.
+      if (ref.driveCode === null || isStorageError(error) || !isUnavailable(error)) throw error;
       if (!logged) {
         options.logger.error(
           { event: 'audit_database_unavailable', database: ref.database, drive: ref.driveCode },
@@ -118,7 +127,7 @@ async function writeResults(
 
 async function checkAll(
   databases: AuditDatabases,
-  deps: AuditJobDeps & { unlinkedMaxAgeMinutes: number },
+  deps: AuditChainCheckDeps,
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
   for (const ref of await databases.list()) {
@@ -132,7 +141,7 @@ async function checkAll(
 // Each pool of the run is closed, also on an error. An error of the close does not hide the error
 // of the run.
 export async function runAuditChainCheck(
-  deps: AuditJobDeps & { unlinkedMaxAgeMinutes: number },
+  deps: AuditChainCheckDeps,
 ): Promise<{ entries: AuditChainCheckEntry[] }> {
   const databases = openAuditDatabases(deps.centralDatabaseUrl);
   let entries: AuditChainCheckEntry[];

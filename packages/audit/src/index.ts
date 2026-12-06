@@ -19,7 +19,7 @@ export type { ChainCheckOptions, ChainCheckResult, ChainReason } from './chain-c
 export { runAuditLink } from './jobs/link.js';
 export type { AuditJobDeps, AuditLinkEntry, AuditLogger } from './jobs/link.js';
 export { runAuditChainCheck } from './jobs/chain-check.js';
-export type { AuditChainCheckEntry } from './jobs/chain-check.js';
+export type { AuditChainCheckDeps, AuditChainCheckEntry } from './jobs/chain-check.js';
 export { runAuditDailyCopy } from './jobs/daily-copy.js';
 export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
 export { createS3AuditStore } from './store.js';

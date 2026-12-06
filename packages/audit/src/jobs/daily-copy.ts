@@ -19,7 +19,7 @@ import { addDays, endOfIstDay, istDay, objectKeys, retainUntil } from '../days.j
 import { AuditJobError } from '../errors.js';
 import { auditLine, parseAuditLine, type AuditTable } from '../hash.js';
 import { readLinkedRows, type LinkedRow } from '../rows.js';
-import type { AuditStore } from '../store.js';
+import { isStorageError, storage, type AuditStore } from '../store.js';
 import { withAudit } from '../with-audit.js';
 import type { AuditJobDeps, AuditLogger } from './link.js';
 
@@ -41,23 +41,6 @@ const COPY_CONTEXT = {
   action: 'audit.copy',
   ip: null,
 } as const;
-
-// The errors of the store: a storage error with a network code is not a database that does not
-// answer.
-const storageErrors = new WeakSet<object>();
-
-async function storage<T>(operation: () => Promise<T>): Promise<T> {
-  try {
-    return await operation();
-  } catch (error) {
-    if (typeof error === 'object' && error !== null) storageErrors.add(error);
-    throw error;
-  }
-}
-
-function isStorageError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && storageErrors.has(error);
-}
 
 // One fixed statement for each table.
 async function lockTable(trx: Transaction<unknown>, table: AuditTable): Promise<void> {
