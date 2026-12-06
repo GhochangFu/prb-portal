@@ -195,6 +195,36 @@ describe('the audit context of a request', () => {
     expect(exists).toBe(true);
   });
 
+  // With a hop count that is too high, req.ip is the entry of the client. If it is not an IP
+  // address that PostgreSQL inet accepts, the client gets 400, not 500, and nothing is written.
+  it.each([
+    ['garbage', 'garbage'],
+    ['an IPv6 address with a zone id', 'fe80::1%eth0'],
+  ])(
+    'TC-R1-03-47 (d) with TRUST_PROXY_HOPS 1, X-Forwarded-For %s gives 400 and changes nothing',
+    async (_label, forwardedFor) => {
+      const { server } = await app({ guard: TestSessionGuard, trustProxyHops: 1 });
+      const before = await counts();
+      const res = await request(server)
+        .post('/test/audit')
+        .set('X-Forwarded-For', forwardedFor)
+        .send({ name: 'Rahim Sk' });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: 'bad_request', requestId: res.headers['x-request-id'] });
+      expect(await counts()).toEqual(before);
+    },
+  );
+
+  it('TC-R1-03-47 (e) with TRUST_PROXY_HOPS 1 and no X-Forwarded-For, the connection address is used', async () => {
+    const { server } = await app({ guard: TestSessionGuard, trustProxyHops: 1 });
+    const before = await counts();
+    const res = await request(server).post('/test/audit').send({ name: 'Rahim Sk' });
+    expect(res.status).toBe(201);
+    const events = await newRows('audit_event', before.audit_event);
+    expect(events).toHaveLength(1);
+    expect(CLIENT_IPS).toContain(events[0]?.ip);
+  });
+
   it('TC-R1-03-48 a caller without login gets 401 and changes nothing', async () => {
     const { server } = await app();
     const before = await counts();
