@@ -20,6 +20,7 @@ import {
   type AuditWorld,
   type SecondServer,
 } from '@prb/test-world';
+import { sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openAuditDatabases } from '../src/databases.js';
@@ -419,6 +420,30 @@ describe('runAuditLink', () => {
         },
         { database: driveDb('zeta'), driveCode: 'zeta', ...other, state: 'failed' },
       ]);
+    } finally {
+      await databases.close();
+    }
+  });
+
+  // Finding G1: a job that hangs outside the database (for example on a store call) must not keep
+  // its transaction and its advisory lock: the server ends a transaction idle for 5 minutes. No
+  // statement timeout: a long link of a backlog must not fail.
+  it('TC-R1-03-113 (idle transaction) each session of a job pool ends a transaction idle for 5 minutes', async () => {
+    await world.stateA();
+    const databases = openAuditDatabases(world.appUrl);
+    try {
+      const drive = await databases.find(DRIVE_A);
+      if (drive === undefined) throw new Error('no drive_a');
+      for (const db of [databases.central, databases.open(drive)]) {
+        const idle = await sql<{
+          idle_in_transaction_session_timeout: string;
+        }>`show idle_in_transaction_session_timeout`.execute(db);
+        expect(idle.rows).toEqual([{ idle_in_transaction_session_timeout: '5min' }]);
+        const statement = await sql<{
+          statement_timeout: string;
+        }>`show statement_timeout`.execute(db);
+        expect(statement.rows).toEqual([{ statement_timeout: '0' }]);
+      }
     } finally {
       await databases.close();
     }

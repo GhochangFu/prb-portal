@@ -5,7 +5,7 @@
 // state A, then empties the audit tables and audit_copy (guard off), and uses a new bucket: a
 // locked object cannot be removed.
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:net';
+import { createServer, type Socket } from 'node:net';
 import {
   CreateBucketCommand,
   GetObjectCommand,
@@ -51,6 +51,7 @@ import {
   type AuditStore,
   type AuditTable,
 } from '../src/index.js';
+import { isStorageError } from '../src/store.js';
 import {
   CENTRAL,
   DRIVE_A,
@@ -566,6 +567,66 @@ async function closedPort(): Promise<number> {
     });
   });
   return port;
+}
+
+// A local TCP server that accepts each connection and never answers.
+async function silentServer(): Promise<{ endpoint: string; close: () => Promise<void> }> {
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    socket.on('error', () => undefined);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  return {
+    endpoint: `http://127.0.0.1:${String(port)}`,
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        server.close(() => {
+          resolve();
+        });
+      }),
+  };
+}
+
+// A store of the silent server, with a request timeout of 500 ms.
+function silentStore(endpoint: string): AuditStore {
+  return createS3AuditStore(
+    {
+      bucket: 'prb-silent',
+      endpoint,
+      region: s3.region,
+      accessKeyId: s3.workerKeys.accessKeyId,
+      secretAccessKey: s3.workerKeys.secretAccessKey,
+    },
+    { requestTimeoutMs: 500 },
+  );
+}
+
+const NO_ANSWER = 'no answer after 15 s';
+
+// The outcome of a call that must settle within 15 s, and its time in ms.
+async function within15s(
+  operation: Promise<unknown>,
+): Promise<{ error: unknown; elapsed: number }> {
+  const start = Date.now();
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(NO_ANSWER));
+    }, 15_000);
+  });
+  try {
+    await Promise.race([operation, limit]);
+    return { error: undefined, elapsed: Date.now() - start };
+  } catch (error) {
+    return { error, elapsed: Date.now() - start };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function istToday(): string {
@@ -1115,6 +1176,48 @@ describe('runAuditDailyCopy', () => {
     await expectOneVersionEach(bucket, 12);
   });
 
+  // Finding G1: a store that accepts the connection and never answers must not keep the run (and
+  // its transaction and advisory lock) open: the call fails after the request timeout, as a
+  // stopped store.
+  it('TC-R1-03-75 (no answer) a store that never answers makes the run fail within seconds, as a stopped store', async () => {
+    const { bucket } = await fresh();
+    await seed67();
+    const real = storeFor(bucket);
+    const silent = await silentServer();
+    try {
+      const hanging = silentStore(silent.endpoint);
+      const store: AuditStore = {
+        assertWriteOnce: () => real.assertWriteOnce(),
+        getVersion: (key, versionId) => hanging.getVersion(key, versionId),
+        list: (prefix) => hanging.list(prefix),
+        listOldest: (prefix) => hanging.listOldest(prefix),
+        put: (key, body, retainUntil) => hanging.put(key, body, retainUntil),
+        getOldest: (key) => hanging.getOldest(key),
+      };
+      const log = recorder();
+      const { error, elapsed } = await within15s(
+        runAuditDailyCopy({
+          centralDatabaseUrl: world.appUrl,
+          logger: log.logger,
+          now: clock(CLOCK),
+          store,
+          retentionDays: RETENTION_DAYS,
+        }),
+      );
+
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).not.toBe(NO_ANSWER);
+      expect(isStorageError(error)).toBe(true);
+      expect(error).not.toBeInstanceOf(AuditJobError);
+      expect(elapsed).toBeLessThan(15_000);
+      // A storage error is not a database that does not answer: no unavailable entry.
+      expect(log.lines).toEqual([]);
+      for (const database of DATABASES) expect(await copyRows(database)).toEqual([]);
+    } finally {
+      await silent.close();
+    }
+  });
+
   it('TC-R1-03-76 a bucket without Object Lock makes the run fail before any copy', async () => {
     await world.stateA();
     await emptyAuditTables(world);
@@ -1402,6 +1505,24 @@ describe('runAuditDailyCopy', () => {
 });
 
 describe('createS3AuditStore', () => {
+  it('TC-R1-03-75 (no answer) getOldest and put of a store that never answers fail after the request timeout', async () => {
+    const silent = await silentServer();
+    try {
+      const store = silentStore(silent.endpoint);
+      for (const call of [
+        () => store.getOldest('k/a'),
+        () => store.put('k/a', Buffer.from('x', 'utf8'), RETAIN_UNTIL),
+      ]) {
+        const { error, elapsed } = await within15s(call());
+        expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ name: 'TimeoutError' });
+        expect(elapsed).toBeLessThan(15_000);
+      }
+    } finally {
+      await silent.close();
+    }
+  });
+
   it('TC-R1-03-72 (store) getOldest gives the oldest version of exactly the key; list gives the keys in byte order', async () => {
     const bucket = await newBucket();
     const store = storeFor(bucket);
