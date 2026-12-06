@@ -51,6 +51,11 @@ export function createPool(target: ConnectionTarget, poolMax: number): pg.Pool {
   });
   // An idle client of a stopped server must not stop the process.
   pool.on('error', () => undefined);
+  // Nor a client in use whose connection breaks: the pool has no error listener on it then. The
+  // query of that client fails with the error.
+  pool.on('connect', (client) => {
+    client.on('error', () => undefined);
+  });
   return pool;
 }
 
@@ -76,8 +81,11 @@ export function isUnavailable(error: unknown): boolean {
     if (NODE_CODES.has(code) || SERVER_STATES.has(code) || code.startsWith('08')) return true;
   }
   const message = 'message' in error && typeof error.message === 'string' ? error.message : '';
+  // node-pg gives the last message to each query on a client whose connection broke, for example
+  // the rollback of a transaction. It replaces the first error, which had the code.
   return (
     message.startsWith('Connection terminated') ||
-    message.startsWith('timeout exceeded when trying to connect')
+    message.startsWith('timeout exceeded when trying to connect') ||
+    message.startsWith('Client has encountered a connection error')
   );
 }
