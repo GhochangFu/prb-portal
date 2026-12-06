@@ -823,6 +823,55 @@ describe('withAudit', () => {
     expect(await counts()).toEqual(before);
   });
 
+  // Finding N5: JSON.stringify gives null for a function and {} for a Map, with no error. Only plain
+  // JSON is accepted: null, a boolean, a finite number, a string, an array or a plain object
+  // (prototype Object.prototype or null) of such values.
+  it('TC-R1-03-38 (plain JSON) a value that JSON.stringify drops or changes throws before fn is called', async () => {
+    const drive = await fresh();
+    const spy = vi.fn(insertApp('A-0001'));
+    class Point {
+      x = 1;
+    }
+    const before = await counts();
+    const refused: [string, unknown][] = [
+      ['a function', () => 'x'],
+      ['a Map', new Map([['caste', 'SC']])],
+      ['a Set', new Set(['SC'])],
+      ['a Date', new Date('2026-12-06T00:00:00Z')],
+      ['a class instance', new Point()],
+      ['undefined in an object', { caste: undefined }],
+      ['undefined in an array', [1, undefined]],
+      ['a function in an object', { f: () => 'x' }],
+      ['NaN', Number.NaN],
+      ['Infinity', Number.POSITIVE_INFINITY],
+      ['-Infinity in an array', [Number.NEGATIVE_INFINITY]],
+      ['a symbol', Symbol('x')],
+    ];
+    for (const [label, value] of refused) {
+      for (const context of [
+        { ...CTX1, oldValue: value },
+        { ...CTX1, newValue: value },
+      ]) {
+        expect(await rejection(withAudit(drive, context, spy)), label).toBeInstanceOf(TypeError);
+      }
+    }
+    expect(spy).not.toHaveBeenCalled();
+    expect(await counts()).toEqual(before);
+
+    // Plain JSON is accepted, also an object without a prototype.
+    const bare = Object.assign(Object.create(null) as Record<string, unknown>, { caste: 'SC' });
+    const from = await mark();
+    await withAudit(
+      drive,
+      { ...CTX1, oldValue: bare, newValue: { a: [1, -0, 0.5, 'x', true, null, {}] } },
+      spy,
+    );
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await eventsAfter(from)).toMatchObject([
+      { old_value: { caste: 'SC' }, new_value: { a: [1, 0, 0.5, 'x', true, null, {}] } },
+    ]);
+  });
+
   it('TC-R1-03-50 the first row of a new drive is linked with seq 1 and 64 times 0', async () => {
     await world.stateA('drive_n');
     const database = driveDb('drive_n');
