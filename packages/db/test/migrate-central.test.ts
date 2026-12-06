@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MigrationError, migrateCentral } from '../src/index.js';
+import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { startWorld, type World } from './support/world.js';
 
@@ -59,15 +60,6 @@ function realNames(): string[] {
 }
 
 const PROBE = { '9001_test_probe': 'create table t_probe (id int)' };
-
-async function rejection(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise;
-  } catch (e) {
-    return e;
-  }
-  throw new Error('the call did not reject');
-}
 
 describe('migrateCentral', () => {
   it('TC-R1-02-06 applies the central files and records the login', async () => {

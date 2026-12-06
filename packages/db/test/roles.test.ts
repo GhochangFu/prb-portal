@@ -1,46 +1,8 @@
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootstrapRoles } from '../src/index.js';
+import { ROLE_ATTRIBUTES } from './support/roles.js';
 import { startWorld, type World } from './support/world.js';
-
-const ROLE_ATTRIBUTES = [
-  {
-    rolname: 'prb_app',
-    rolcanlogin: true,
-    rolsuper: false,
-    rolcreatedb: false,
-    rolcreaterole: false,
-    rolreplication: false,
-    rolbypassrls: false,
-  },
-  {
-    rolname: 'prb_migrator',
-    rolcanlogin: true,
-    rolsuper: false,
-    rolcreatedb: true,
-    rolcreaterole: false,
-    rolreplication: false,
-    rolbypassrls: false,
-  },
-  {
-    rolname: 'prb_owner',
-    rolcanlogin: false,
-    rolsuper: false,
-    rolcreatedb: false,
-    rolcreaterole: false,
-    rolreplication: false,
-    rolbypassrls: false,
-  },
-  {
-    rolname: 'prb_read',
-    rolcanlogin: false,
-    rolsuper: false,
-    rolcreatedb: false,
-    rolcreaterole: false,
-    rolreplication: false,
-    rolbypassrls: false,
-  },
-];
 
 async function roleRows(admin: pg.Client): Promise<unknown[]> {
   const result = await admin.query(
