@@ -167,10 +167,12 @@ describe('migrateAllDrives', () => {
     await world.drives('drive_a', 'drive_b', 'drive_c');
     const dir = await testFolder('drive', PROBE);
     await migrateAllDrives(opts(dir));
+    // The full rows: name, checksum, applied_by and applied_at.
+    const fullHistory = (code: string) => withAdmin(world, driveDb(code), historyOf);
     const before = [
-      await driveHistory('drive_a'),
-      await driveHistory('drive_b'),
-      await driveHistory('drive_c'),
+      await fullHistory('drive_a'),
+      await fullHistory('drive_b'),
+      await fullHistory('drive_c'),
     ];
 
     const again = await migrateAllDrives(opts(dir));
@@ -182,9 +184,9 @@ describe('migrateAllDrives', () => {
       { code: 'drive_c', applied: [] },
     ]);
     expect([
-      await driveHistory('drive_a'),
-      await driveHistory('drive_b'),
-      await driveHistory('drive_c'),
+      await fullHistory('drive_a'),
+      await fullHistory('drive_b'),
+      await fullHistory('drive_c'),
     ]).toEqual(before);
   });
 
