@@ -329,6 +329,28 @@ describe('createDriveDatabase', () => {
     expect(row).toMatchObject({ state: 'ready', schema_version: '9102_test_retry' });
   });
 
+  it('TC-R1-02-23 a failed write of the failed state does not hide the cause', async () => {
+    await world.stateC();
+    await withAdmin(world, 'prb_central', async (client) => {
+      await client.query(
+        "create function block_failed() returns trigger language plpgsql as $$ begin if new.state = 'failed' then raise exception 'test: state write blocked'; end if; return new; end $$",
+      );
+      await client.query(
+        'create trigger block_failed before update on drive_database for each row execute function block_failed()',
+      );
+    });
+    const dir = await testFolder('drive', { '9101_test_fail': 'select 1/0' });
+
+    const error = await rejection(
+      createDriveDatabase({ code: 'drive_f' }, { ...opts(), migrationsDir: dir }),
+    );
+    expect(error).toMatchObject({
+      name: 'DriveCreationError',
+      code: 'drive_migration_failed',
+      migration: '9101_test_fail',
+    });
+  });
+
   it('TC-R1-02-23 a retry refuses a database with tables but no migration history', async () => {
     await world.stateC();
     await insertDriveRows(world, [['drive_g', 'failed']]);
