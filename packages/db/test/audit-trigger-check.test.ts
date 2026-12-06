@@ -51,8 +51,21 @@ const NO_CHANGE: BrokenState = {
   detail: '',
 };
 
+// A foreign key that references audit_change adds internal triggers to audit_change. They are
+// not extra triggers of the audit log. The new table has no audit trigger yet (no runner here).
+const FOREIGN_KEY_TO_AUDIT: BrokenState = {
+  file: '9242_test_foreign_key_to_audit',
+  sql: 'create table t_ref (change_id bigint references audit_change (id));',
+  problems: [
+    { table_name: 't_ref', problem: 'audit_row' },
+    { table_name: 't_ref', problem: 'audit_truncate' },
+  ],
+  detail: '',
+};
+
 const STATES = [
   NO_CHANGE,
+  FOREIGN_KEY_TO_AUDIT,
   DISABLE_ALL,
   WRONG_KEY,
   ...DRIVE_BROKEN.filter((s) => s.file !== REPLACES_CHECK),
