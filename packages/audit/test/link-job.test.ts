@@ -23,13 +23,19 @@ import {
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openAuditDatabases } from '../src/databases.js';
-import { runAuditLink, type AuditLinkEntry, type AuditLogger } from '../src/index.js';
+import {
+  AuditJobError,
+  runAuditLink,
+  type AuditLinkEntry,
+  type AuditLogger,
+} from '../src/index.js';
 
 const CENTRAL = 'prb_central';
 const DRIVE_A = driveDb('drive_a');
 const DRIVE_B = driveDb('drive_b');
 const DRIVE_C = driveDb('drive_c');
 const DRIVE_BIG = driveDb('drive_big');
+const DRIVE_AA = driveDb('drive_aa');
 const SECRETS = [APP_PASSWORD, MIGRATOR_PASSWORD, 'postgres://'];
 
 let world: AuditWorld;
@@ -297,23 +303,73 @@ describe('runAuditLink', () => {
     ]);
   });
 
-  it('TC-R1-03-107 (error) a drive error that is not unavailability makes the run fail', async () => {
+  it('TC-R1-03-107 (error) a drive error that is not unavailability gives failed entries, and the run goes on', async () => {
     await world.stateA();
-    // A ready drive whose database has no audit_link function: the link fails with 42883.
-    await registryRows([['drive_x', 'ready']]);
+    // A ready drive whose database has no audit_link function: the link fails with 42883. In "C"
+    // order drive_aa comes before drive_b, so drive_b is linked after it.
+    await registryRows([['drive_aa', 'ready']]);
     await withAdmin(world, 'postgres', async (client) => {
-      await client.query('create database prb_drive_drive_x owner prb_owner');
-      await client.query('grant connect on database prb_drive_drive_x to prb_app');
+      await client.query('create database prb_drive_drive_aa owner prb_owner');
+      await client.query('grant connect on database prb_drive_drive_aa to prb_app');
     });
+    await addUnlinked(DRIVE_B, 3, 1);
     const log = recorder();
 
     const error = await rejection(
       runAuditLink({ centralDatabaseUrl: world.appUrl, logger: log.logger }),
     );
 
-    expect(error).toMatchObject({ code: '42883' });
-    expect(log.lines.filter((line) => line.level === 'info')).toEqual([]);
+    // After the info line, the run throws: BullMQ tries again, and the job failure is logged.
+    expect(error).toBeInstanceOf(AuditJobError);
+    expect(error).toMatchObject({ code: 'tables_failed', message: 'tables_failed' });
+    // drive_b was linked after the failed drive.
+    expect((await counts([DRIVE_B])).map((c) => c.unlinked)).toEqual([0, 0]);
+    // 1 error line for each failed table: the names and the codes, never the message.
+    expect(log.lines.map((line) => [line.level, line.fields])).toEqual([
+      [
+        'error',
+        {
+          event: 'audit_table_failed',
+          database: DRIVE_AA,
+          table: 'audit_event',
+          errorName: 'error',
+          errorCode: '42883',
+        },
+      ],
+      [
+        'error',
+        {
+          event: 'audit_table_failed',
+          database: DRIVE_AA,
+          table: 'audit_change',
+          errorName: 'error',
+          errorCode: '42883',
+        },
+      ],
+      // linked: 1 registry insert of prb_central and the 4 rows of drive_b.
+      ['info', { event: 'audit_link_run', linked: 5, skipped: 0, unavailable: 0, failed: 2 }],
+    ]);
     expectNoSecret([...errorTexts(error), ...log.lines.map((line) => JSON.stringify(line))]);
+    await expectNoAppSession();
+  });
+
+  it('TC-R1-03-107 (central error) a central error that is not unavailability makes the run throw at once', async () => {
+    await world.stateA();
+    await withAdmin(world, CENTRAL, (client) =>
+      client.query('revoke execute on function audit_link(text) from prb_app'),
+    );
+    await addUnlinked(DRIVE_A, 2, 1);
+    const log = recorder();
+
+    const error = await rejection(
+      runAuditLink({ centralDatabaseUrl: world.appUrl, logger: log.logger }),
+    );
+
+    expect(error).toMatchObject({ code: '42501' });
+    expect(log.lines).toEqual([]);
+    // The run stopped at prb_central: drive_a was not linked.
+    expect((await counts([DRIVE_A])).map((c) => c.unlinked)).toEqual([1, 2]);
+    expectNoSecret([...errorTexts(error)]);
     await expectNoAppSession();
   });
 
