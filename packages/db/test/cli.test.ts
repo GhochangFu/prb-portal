@@ -165,6 +165,12 @@ describe('command line tool', () => {
       expect(io.lines.length).toBeGreaterThan(0);
       expectNoSecret(io.lines.join('\n'));
     }
+    // A parseArgs error prints the usage text, not 'unexpected error'.
+    const option = recordIo();
+    expect(await runCli(['migrate', '--no-such-option'], env, option)).toBe(1);
+    expect(option.lines.join('\n')).toContain('--no-such-option');
+    expect(option.lines.join('\n')).toContain('usage: bootstrap | migrate');
+    expect(option.lines.join('\n')).not.toContain('unexpected error');
 
     const code = recordIo();
     expect(await runCli(['create-drive', 'x; drop database prb_central'], env, code)).toBe(1);
@@ -174,6 +180,20 @@ describe('command line tool', () => {
     const dir = recordIo();
     expect(await runCli(['migrate', '--drive-migrations', '/no/such/dir'], env, dir)).toBe(1);
     expectNoSecret(dir.lines.join('\n'));
+  });
+
+  it('TC-R1-02-42 another TypeError prints unexpected error, not the usage text', async () => {
+    await world.stateC();
+    // A TypeError with a code that is not a parseArgs code, thrown by the first output line.
+    const lines: string[] = [];
+    const io = {
+      out: () => {
+        throw Object.assign(new TypeError('test: output failed'), { code: 'ERR_INVALID_ARG_TYPE' });
+      },
+      err: (line: string) => lines.push(line),
+    };
+    expect(await runCli(['migrate'], { MIGRATION_DATABASE_URL: world.migratorUrl }, io)).toBe(1);
+    expect(lines).toEqual(['unexpected error: test: output failed']);
   });
 
   it('TC-R1-02-42 a server that is down gives exit code 1 and no password', async () => {
