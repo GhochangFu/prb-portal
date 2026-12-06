@@ -272,7 +272,9 @@ describe('migrateAllDrives', () => {
           const view = await client.query("select to_regclass('public.v_application') as v");
           expect(view.rows[0]).toEqual({ v: 'v_application' });
         });
-        await expect(app.query('commit')).resolves.toBeDefined();
+        // An aborted transaction also resolves, with the tag ROLLBACK: the tag must be COMMIT.
+        const commit = await app.query('commit');
+        expect(commit.command).toBe('COMMIT');
       },
     );
 
