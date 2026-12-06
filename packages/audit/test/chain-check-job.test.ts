@@ -240,8 +240,10 @@ async function expectNoAppSession(): Promise<void> {
 }
 
 // One fixed statement on drive_a with the guard off; it changes exactly 1 row.
-async function changeOneRow(statement: string): Promise<void> {
-  const result = await world.guardOff(DRIVE_A, (admin) => admin.query(statement));
+async function changeOneRow(
+  statement: (admin: pg.Client) => Promise<pg.QueryResult>,
+): Promise<void> {
+  const result = await world.guardOff(DRIVE_A, statement);
   expect(result.rowCount).toBe(1);
 }
 
@@ -366,23 +368,70 @@ describe('runAuditChainCheck', () => {
     await expectNoAppSession();
   });
 
+  it('TC-R1-03-56 (not ready) a drive that is not ready has no entry and no row', async () => {
+    await world.stateA();
+    await withLogin(world, MIGRATOR, CENTRAL, async (client) => {
+      await client.query(
+        "insert into drive_database (drive_code, host, port, database_name, state) values ('drive_c1', $1, $2, 'prb_drive_drive_c1', 'creating'), ('drive_f1', $1, $2, 'prb_drive_drive_f1', 'failed')",
+        [world.host, world.port],
+      );
+    });
+    // The databases exist: a check of a drive that is not ready would reach them.
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('create database prb_drive_drive_c1 owner prb_owner');
+      await client.query('create database prb_drive_drive_f1 owner prb_owner');
+    });
+    await resetAuditTables(world);
+
+    const { entries, lines } = await run();
+
+    expect(entries).toEqual(seeded());
+    expect(await checkRows()).toEqual(entries.map(rowOf));
+    expect(errors(lines)).toEqual([]);
+  });
+
   it.each([
     [
       '(a) new_row',
-      "update audit_change set new_row = jsonb_set(new_row, '{payment_state}', '\"failed\"') where seq = 10",
+      (admin: pg.Client) =>
+        admin.query(
+          "update audit_change set new_row = jsonb_set(new_row, '{payment_state}', '\"failed\"') where seq = 10",
+        ),
     ],
-    ['(b) reason', "update audit_change set reason = 'changed' where seq = 10"],
-    ['(c) ip', "update audit_change set ip = '198.51.100.9' where seq = 10"],
+    [
+      '(b) reason',
+      (admin: pg.Client) =>
+        admin.query("update audit_change set reason = 'changed' where seq = 10"),
+    ],
+    [
+      '(c) ip',
+      (admin: pg.Client) =>
+        admin.query("update audit_change set ip = '198.51.100.9' where seq = 10"),
+    ],
     [
       '(d) recorded_at',
-      "update audit_change set recorded_at = recorded_at + interval '1 second' where seq = 10",
+      (admin: pg.Client) =>
+        admin.query(
+          "update audit_change set recorded_at = recorded_at + interval '1 second' where seq = 10",
+        ),
     ],
-    ['(e) db_user', "update audit_change set db_user = 'prb_owner' where seq = 10"],
+    [
+      '(e) db_user',
+      (admin: pg.Client) =>
+        admin.query("update audit_change set db_user = 'prb_owner' where seq = 10"),
+    ],
     [
       '(f) linked_at',
-      "update audit_change set linked_at = linked_at + interval '1 second' where seq = 10",
+      (admin: pg.Client) =>
+        admin.query(
+          "update audit_change set linked_at = linked_at + interval '1 second' where seq = 10",
+        ),
     ],
-    ['(g) id', "update audit_change set id = nextval('audit_change_id_seq') where seq = 10"],
+    [
+      '(g) id',
+      (admin: pg.Client) =>
+        admin.query("update audit_change set id = nextval('audit_change_id_seq') where seq = 10"),
+    ],
   ])(
     'TC-R1-03-57 %s: a changed row of drive_a breaks its chain at seq 10',
     async (_, statement) => {
@@ -467,7 +516,7 @@ describe('runAuditChainCheck', () => {
   it('TC-R1-03-59 a deleted last row is a missing row after the first run', async () => {
     await fresh();
     expect((await run()).entries).toEqual(seeded());
-    await changeOneRow('delete from audit_change where seq = 100');
+    await changeOneRow((admin) => admin.query('delete from audit_change where seq = 100'));
 
     const { entries, lines } = await run();
 

@@ -3,15 +3,7 @@
 // answer for its own entry or for the write of the results; an error of close() after an error of
 // the run.
 import { createServer } from 'node:net';
-import {
-  MIGRATOR,
-  driveDb,
-  rejection,
-  startAuditWorld,
-  withAdmin,
-  withLogin,
-  type AuditWorld,
-} from '@prb/test-world';
+import { rejection, startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   runAuditChainCheck,
@@ -25,6 +17,8 @@ import { CENTRAL, DRIVE_A, resetAuditTables } from './support/audit-reset.js';
 const seam = vi.hoisted(() => ({
   // `<database>/<table>` of each check that throws a connection error.
   unavailable: [] as string[],
+  // `<database>/<table>` of the check that throws a SQL error (42883).
+  failing: null as string | null,
   // Each other check gives ok with 0 rows, without a database.
   fakeOk: false,
   closeError: false,
@@ -38,6 +32,9 @@ vi.mock('../src/chain-check.js', async (importOriginal) => {
     checkAuditChain: async (options: ChainCheckOptions) => {
       if (seam.unavailable.includes(`${options.database}/${options.table}`)) {
         throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+      }
+      if (seam.failing === `${options.database}/${options.table}`) {
+        throw Object.assign(new Error('test check error'), { code: '42883' });
       }
       if (seam.fakeOk) {
         return {
@@ -280,22 +277,16 @@ describe('runAuditChainCheck (seams)', () => {
 
   it('TC-R1-03-64 (close) an error of close() does not hide the error of the run', async () => {
     await world.stateA();
-    // A ready drive whose database has no audit function: the check fails with 42883.
-    await withLogin(world, MIGRATOR, CENTRAL, async (client) => {
-      await client.query(
-        'insert into drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, $5)',
-        ['drive_x', world.host, world.port, driveDb('drive_x'), 'ready'],
-      );
-    });
-    await withAdmin(world, 'postgres', async (client) => {
-      await client.query('create database prb_drive_drive_x owner prb_owner');
-      await client.query('grant connect on database prb_drive_drive_x to prb_app');
-    });
+    // The checks are fakes (they open no pool), so only the pools of the run get the close error.
+    seam.fakeOk = true;
+    seam.failing = `${DRIVE_A}/audit_change`;
     seam.closeError = true;
     try {
       const error = await rejection(start(recorder().logger));
-      expect(error).toMatchObject({ code: '42883' });
+      expect(error).toMatchObject({ code: '42883', message: 'test check error' });
     } finally {
+      seam.fakeOk = false;
+      seam.failing = null;
       seam.closeError = false;
     }
   });

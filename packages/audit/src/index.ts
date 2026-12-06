@@ -17,3 +17,5 @@ export { checkAuditChain } from './chain-check.js';
 export type { ChainCheckOptions, ChainCheckResult, ChainReason } from './chain-check.js';
 export { runAuditLink } from './jobs/link.js';
 export type { AuditJobDeps, AuditLinkEntry, AuditLogger } from './jobs/link.js';
+export { runAuditChainCheck } from './jobs/chain-check.js';
+export type { AuditChainCheckEntry } from './jobs/chain-check.js';
