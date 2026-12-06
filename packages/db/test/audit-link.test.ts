@@ -1,0 +1,389 @@
+// R1-03 migration 0002, part 3: the link function audit_link and the hash function audit_row_hash.
+// The link changes only the link columns of unlinked rows (owner answer Q5). Each statement is a
+// literal and each value is a parameter. Each attempt runs in its own transaction (rolled back).
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { attempt, type Run } from './support/attempt.js';
+import { driveDb, withAdmin, withLogin } from './support/clients.js';
+import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+
+const APP = { user: 'prb_app', password: APP_PASSWORD };
+const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
+const DRIVE = driveDb('drive_a');
+const ZERO_HASH = '0'.repeat(64);
+const LINK_KEYS = ['seq', 'prev_hash', 'hash', 'linked_at'];
+const REFUSED = 'audit_log_is_insert_only';
+
+type AuditTable = 'audit_event' | 'audit_change';
+type Row = Record<string, unknown>;
+
+let world: World;
+
+beforeAll(async () => {
+  world = await startWorld();
+});
+
+afterAll(async () => {
+  await world.stop();
+});
+
+// Rows with values in most columns, so that the hash covers them.
+const INSERT_EVENT: Run = (c) =>
+  c.query(
+    "insert into audit_event (request_id, actor_id, actor_role, ip, device, reason, order_no, action, object_type, object_id, old_value, new_value) values ('req-1', 'staff-1', 'prb_admin', '203.0.113.7', 'test agent', 'a reason', 'ORD/1', 'test.link', 'test', '1', '{\"a\": 1}', '{\"a\": 100.50, \"b\": \"x\\ny\"}')",
+  );
+const INSERT_CHANGE: Run = (c) =>
+  c.query(
+    "insert into audit_change (request_id, actor_id, actor_role, ip, device, reason, table_name, operation, row_key, old_row, new_row) values ('req-2', 'cand-1', 'candidate', '2001:db8::1', 'test agent', 'অ reason', 't', 'UPDATE', '{\"id\": 1}', '{\"n\": \"old\"}', '{\"n\": \"new\", \"big\": 9007199254740993}')",
+  );
+
+async function insertRows(run: Run, count: number): Promise<void> {
+  await withLogin(world, APP, DRIVE, async (app) => {
+    for (let i = 0; i < count; i += 1) expect((await run(app)).rowCount).toBe(1);
+  });
+}
+
+// One call of audit_link as prb_app, in its own transaction (read committed by default).
+async function link(table: AuditTable): Promise<number> {
+  return withLogin(world, APP, DRIVE, async (app) => {
+    const result = await app.query<{ n: number }>('select audit_link($1)::int as n', [table]);
+    return result.rows[0]?.n ?? -1;
+  });
+}
+
+interface Recorded {
+  event: string[];
+  change: string[];
+}
+
+// All columns of all rows of both audit tables, read as admin in UTC (to_jsonb(t)::text).
+async function record(): Promise<Recorded> {
+  return withAdmin(world, DRIVE, async (admin) => {
+    await admin.query("set timezone = 'UTC'");
+    const event = await admin.query<{ row: string }>(
+      'select to_jsonb(t)::text as row from audit_event t order by id',
+    );
+    const change = await admin.query<{ row: string }>(
+      'select to_jsonb(t)::text as row from audit_change t order by id',
+    );
+    return { event: event.rows.map((r) => r.row), change: change.rows.map((r) => r.row) };
+  });
+}
+
+interface Hashed {
+  row: string;
+  expected: string; // audit_row_hash of the row
+}
+
+// The rows of one audit table with the hash that audit_row_hash gives for each, as admin in UTC.
+async function hashed(table: AuditTable): Promise<Hashed[]> {
+  return withAdmin(world, DRIVE, async (admin) => {
+    await admin.query("set timezone = 'UTC'");
+    const result =
+      table === 'audit_event'
+        ? await admin.query<Hashed>(
+            "select to_jsonb(t)::text as row, audit_row_hash('audit_event', to_jsonb(t)) as expected from audit_event t order by id",
+          )
+        : await admin.query<Hashed>(
+            "select to_jsonb(t)::text as row, audit_row_hash('audit_change', to_jsonb(t)) as expected from audit_change t order by id",
+          );
+    return result.rows;
+  });
+}
+
+function parse(text: string): Row {
+  return JSON.parse(text) as Row;
+}
+
+function withoutLink(row: Row): Row {
+  return Object.fromEntries(Object.entries(row).filter(([key]) => !LINK_KEYS.includes(key)));
+}
+
+// The rows after a link run of `count` rows, compared with the rows before it. `n` is the highest
+// seq before the run. A row that was linked before is unchanged. Each row that was not linked has
+// the next seq in id order, the hash of the row before as prev_hash, its own hash (audit_row_hash)
+// and a linked_at; each other column is unchanged.
+function expectLinked(before: string[], after: Hashed[], n: number, count: number): void {
+  expect(after.map((r) => parse(r.row).id)).toEqual(before.map((r) => parse(r).id));
+  const hashOf = (seq: number): unknown =>
+    seq === 0 ? ZERO_HASH : after.map((r) => parse(r.row)).find((r) => r.seq === seq)?.hash;
+  let seq = n;
+  before.forEach((text, i) => {
+    const old = parse(text);
+    const current = after[i];
+    if (current === undefined) throw new Error(`no row ${String(i)} after the link`);
+    const row = parse(current.row);
+    if (old.seq !== null) {
+      expect(current.row, `linked row ${String(old.id)}`).toBe(text);
+      return;
+    }
+    seq += 1;
+    expect(row.seq, `row ${String(old.id)} seq`).toBe(seq);
+    expect(row.prev_hash, `row ${String(old.id)} prev_hash`).toBe(hashOf(seq - 1));
+    expect(row.hash, `row ${String(old.id)} hash`).toBe(current.expected);
+    expect(row.hash, `row ${String(old.id)} hash`).toMatch(/^[0-9a-f]{64}$/);
+    expect(typeof row.linked_at, `row ${String(old.id)} linked_at`).toBe('string');
+    expect(withoutLink(row), `row ${String(old.id)}`).toEqual(withoutLink(old));
+  });
+  expect(seq - n).toBe(count);
+}
+
+async function maxSeq(table: AuditTable): Promise<number> {
+  return withAdmin(world, DRIVE, async (admin) => {
+    const result =
+      table === 'audit_event'
+        ? await admin.query<{ n: number }>(
+            'select coalesce(max(seq), 0)::int as n from audit_event',
+          )
+        : await admin.query<{ n: number }>(
+            'select coalesce(max(seq), 0)::int as n from audit_change',
+          );
+    return result.rows[0]?.n ?? -1;
+  });
+}
+
+const LINK_CHANGE: Run = (c) => c.query("select audit_link('audit_change')");
+const READ_COMMITTED = 'audit_link_needs_read_committed';
+
+// The statements of the guard cases, one fixed text for each audit table. `link` sets seq,
+// prev_hash and linked_at of row `id`, and `hash` (null: the hash of the new row by
+// audit_row_hash).
+type Link = (seq: number, prev: string, hash: string | null, id: string) => Run;
+interface GuardRuns {
+  link: Link;
+  linkAndReason: (seq: number, prev: string, id: string) => Run; // a link and a new reason
+  reason: (id: string) => Run; // a new reason only
+  linkedSame: Run; // a linked row (seq 1): set seq = seq
+  linkedReason: Run; // a linked row: a new reason
+  linkedRelink: Run; // a linked row: a new linked_at with its new hash
+  remove: (id: string) => Run; // delete of one row
+}
+const GUARD: Record<AuditTable, GuardRuns> = {
+  audit_event: {
+    link: (seq, prev, hash, id) => (c) =>
+      c.query(
+        "update audit_event t set seq = $1::bigint, prev_hash = $2::text, linked_at = now(), hash = coalesce($3::text, audit_row_hash('audit_event', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', now()))) where id = $4::bigint",
+        [seq, prev, hash, id],
+      ),
+    linkAndReason: (seq, prev, id) => (c) =>
+      c.query(
+        "update audit_event t set seq = $1::bigint, prev_hash = $2::text, linked_at = now(), reason = 'x', hash = audit_row_hash('audit_event', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', now(), 'reason', 'x')) where id = $3::bigint",
+        [seq, prev, id],
+      ),
+    reason: (id) => (c) =>
+      c.query("update audit_event set reason = 'x' where id = $1::bigint", [id]),
+    linkedSame: (c) => c.query('update audit_event set seq = seq where seq = 1'),
+    linkedReason: (c) => c.query("update audit_event set reason = 'x' where seq = 1"),
+    linkedRelink: (c) =>
+      c.query(
+        "update audit_event t set linked_at = now(), hash = audit_row_hash('audit_event', to_jsonb(t) || jsonb_build_object('linked_at', now())) where seq = 1",
+      ),
+    remove: (id) => (c) => c.query('delete from audit_event where id = $1::bigint', [id]),
+  },
+  audit_change: {
+    link: (seq, prev, hash, id) => (c) =>
+      c.query(
+        "update audit_change t set seq = $1::bigint, prev_hash = $2::text, linked_at = now(), hash = coalesce($3::text, audit_row_hash('audit_change', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', now()))) where id = $4::bigint",
+        [seq, prev, hash, id],
+      ),
+    linkAndReason: (seq, prev, id) => (c) =>
+      c.query(
+        "update audit_change t set seq = $1::bigint, prev_hash = $2::text, linked_at = now(), reason = 'x', hash = audit_row_hash('audit_change', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', now(), 'reason', 'x')) where id = $3::bigint",
+        [seq, prev, id],
+      ),
+    reason: (id) => (c) =>
+      c.query("update audit_change set reason = 'x' where id = $1::bigint", [id]),
+    linkedSame: (c) => c.query('update audit_change set seq = seq where seq = 1'),
+    linkedReason: (c) => c.query("update audit_change set reason = 'x' where seq = 1"),
+    linkedRelink: (c) =>
+      c.query(
+        "update audit_change t set linked_at = now(), hash = audit_row_hash('audit_change', to_jsonb(t) || jsonb_build_object('linked_at', now())) where seq = 1",
+      ),
+    remove: (id) => (c) => c.query('delete from audit_change where id = $1::bigint', [id]),
+  },
+};
+
+// The values of a correct link of the first unlinked row: the next seq, the hash of the last
+// linked row, and the id. Read as admin.
+async function nextLink(table: AuditTable): Promise<{ seq: number; prev: string; id: string }> {
+  const n = await maxSeq(table);
+  const rows = (await record())[table === 'audit_event' ? 'event' : 'change'].map(parse);
+  const unlinked = rows.filter((r) => r.seq === null);
+  const last = rows.find((r) => r.seq === n);
+  const first = unlinked[0];
+  if (first === undefined || typeof last?.hash !== 'string') throw new Error('bad guard state');
+  return { seq: n + 1, prev: last.hash, id: String(first.id) };
+}
+
+describe('the link function of the audit tables (migration 0002)', () => {
+  it('TC-R1-03-106 audit_link changes only the link columns of unlinked rows', async () => {
+    await world.drives('drive_a');
+    await insertRows(INSERT_EVENT, 2);
+    await insertRows(INSERT_CHANGE, 2);
+    expect(await link('audit_change')).toBe(2);
+    const n = await maxSeq('audit_change');
+    expect(n).toBe(2);
+    await insertRows(INSERT_CHANGE, 3);
+    const before = await record();
+    expect(before.change.map(parse).filter((r) => r.seq === null)).toHaveLength(3);
+
+    expect(await link('audit_change')).toBe(3);
+    const linked = await record();
+    expect(linked.event).toEqual(before.event);
+    expectLinked(before.change, await hashed('audit_change'), n, 3);
+
+    // Each bad argument: 22023 not_an_audit_table, and no row changes.
+    await withLogin(world, APP, DRIVE, async (app) => {
+      for (const arg of [
+        'application',
+        'audit_change; truncate audit_event',
+        'Audit_Change',
+        '',
+        null,
+      ]) {
+        const outcome = await attempt(app, (c) => c.query('select audit_link($1)', [arg]));
+        expect({ code: outcome.code, message: outcome.message }, String(arg)).toEqual({
+          code: '22023',
+          message: 'not_an_audit_table',
+        });
+      }
+    });
+    expect(await record()).toEqual(linked);
+
+    // prb_app can call it, prb_read cannot; the caller gives the table name only.
+    await withAdmin(world, DRIVE, async (admin) => {
+      const rights = await admin.query<{ app: boolean; read: boolean }>(
+        "select has_function_privilege('prb_app', 'audit_link(text)', 'EXECUTE') as app, has_function_privilege('prb_read', 'audit_link(text)', 'EXECUTE') as read",
+      );
+      expect(rights.rows).toEqual([{ app: true, read: false }]);
+      const args = await admin.query<{ pronargs: number }>(
+        "select pronargs from pg_proc where proname = 'audit_link'",
+      );
+      expect(args.rows).toEqual([{ pronargs: 1 }]);
+    });
+
+    // A second call with no new row links nothing.
+    expect(await link('audit_change')).toBe(0);
+    expect(await record()).toEqual(linked);
+
+    // In a repeatable read transaction: 25001, and no row is linked.
+    await insertRows(INSERT_CHANGE, 1);
+    const one = await record();
+    await withLogin(world, APP, DRIVE, async (app) => {
+      const outcome = await attempt(app, LINK_CHANGE, [
+        (c) => c.query('set transaction isolation level repeatable read'),
+      ]);
+      expect({ code: outcome.code, message: outcome.message }).toEqual({
+        code: '25001',
+        message: READ_COMMITTED,
+      });
+    });
+    expect(await record()).toEqual(one);
+  });
+
+  it('TC-R1-03-106 guard refuses each other update of an audit row, also with the link setting on', async () => {
+    await world.drives('drive_a');
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 2);
+      expect(await link(table)).toBe(2);
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 2);
+    }
+    const before = await record();
+
+    const linkOn: Run = (c) => c.query("set local prb.audit_link = 'on'");
+    const utc: Run = (c) => c.query("set local timezone = 'UTC'");
+    const asOwner: Run = (c) => c.query('set local role prb_owner');
+
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const sql = GUARD[table];
+      const good = await nextLink(table);
+      // [label, statement]. Each differs from a correct link in one point.
+      const bad: [string, Run][] = [
+        ['(a) a new reason of an unlinked row', sql.reason(good.id)],
+        ['(a) a correct link and a new reason', sql.linkAndReason(good.seq, good.prev, good.id)],
+        ['(b) a wrong seq (one too high)', sql.link(good.seq + 1, good.prev, null, good.id)],
+        ['(b) a wrong seq (an existing seq)', sql.link(good.seq - 1, good.prev, null, good.id)],
+        ['(c) a wrong prev_hash', sql.link(good.seq, 'f'.repeat(64), null, good.id)],
+        ['(d) a wrong hash', sql.link(good.seq, good.prev, 'a'.repeat(64), good.id)],
+        ['(e) a linked row: set seq = seq', sql.linkedSame],
+        ['(e) a linked row: a new reason', sql.linkedReason],
+        ['(e) a linked row: a new linked_at and hash', sql.linkedRelink],
+        ['delete of an unlinked row', sql.remove(good.id)],
+      ];
+      const correct = sql.link(good.seq, good.prev, null, good.id);
+
+      await withLogin(world, APP, DRIVE, async (app) => {
+        for (const [label, run] of [...bad, ['the correct link', correct] as [string, Run]]) {
+          const outcome = await attempt(app, run, [linkOn, utc]);
+          expect(outcome.code, `${table} prb_app: ${label}`).toBe('42501');
+        }
+      });
+      await withLogin(world, MIGRATOR, DRIVE, async (migrator) => {
+        for (const [label, run] of bad) {
+          const outcome = await attempt(migrator, run, [asOwner, linkOn, utc]);
+          expect(
+            { code: outcome.code, message: outcome.message },
+            `${table} prb_owner: ${label}`,
+          ).toEqual({ code: '42501', message: REFUSED });
+        }
+        // Without the link setting, the correct link is refused too.
+        const off = await attempt(migrator, correct, [asOwner, utc]);
+        expect(off.code, `${table} prb_owner: correct link, setting off`).toBe('42501');
+        // Each refusal above comes from its one wrong value: the correct link is accepted.
+        const ok = await attempt(migrator, correct, [asOwner, linkOn, utc]);
+        expect(
+          { code: ok.code, message: ok.message },
+          `${table} prb_owner: the correct link`,
+        ).toEqual({ code: 'none', message: undefined });
+      });
+    }
+    expect(await record()).toEqual(before);
+  });
+
+  it('TC-R1-03-114 audit_link runs only in a read committed transaction', async () => {
+    await world.drives('drive_a');
+    await insertRows(INSERT_EVENT, 1);
+    await insertRows(INSERT_CHANGE, 1);
+    expect(await link('audit_change')).toBe(1);
+    await insertRows(INSERT_CHANGE, 2);
+    const n = await maxSeq('audit_change');
+    expect(n).toBe(1);
+    const before = await record();
+
+    await withLogin(world, APP, DRIVE, async (app) => {
+      const levels: [string, Run][] = [
+        ['repeatable read', (c) => c.query('set transaction isolation level repeatable read')],
+        ['serializable', (c) => c.query('set transaction isolation level serializable')],
+      ];
+      for (const [level, setLevel] of levels) {
+        const outcome = await attempt(app, LINK_CHANGE, [setLevel]);
+        expect({ code: outcome.code, message: outcome.message }, level).toEqual({
+          code: '25001',
+          message: READ_COMMITTED,
+        });
+      }
+    });
+    expect(await record()).toEqual(before);
+
+    // A new transaction with the default isolation level.
+    await withLogin(world, APP, DRIVE, async (app: pg.Client) => {
+      await app.query('begin');
+      try {
+        const level = await app.query<{ transaction_isolation: string }>(
+          'show transaction_isolation',
+        );
+        expect(level.rows).toEqual([{ transaction_isolation: 'read committed' }]);
+        const result = await app.query<{ n: number }>(
+          "select audit_link('audit_change')::int as n",
+        );
+        expect(result.rows).toEqual([{ n: 2 }]);
+        await app.query('commit');
+      } catch (error) {
+        await app.query('rollback');
+        throw error;
+      }
+    });
+    expect((await record()).event).toEqual(before.event);
+    expectLinked(before.change, await hashed('audit_change'), n, 2);
+  });
+});

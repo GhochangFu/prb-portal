@@ -8,6 +8,7 @@ import {
   migrateCentral,
   type MigrationOptions,
 } from '../src/index.js';
+import { attempt, codeOf, type Run } from './support/attempt.js';
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
@@ -55,18 +56,18 @@ const COLUMNS: Record<string, string[]> = {
   audit_change: [...COMMON_COLUMNS, 'table_name', 'operation', 'row_key', 'old_row', 'new_row'],
 };
 
-// The functions of the audit part (regprocedure text). Tasks 4 and 5 add theirs.
-const AUDIT_FUNCTIONS = ['audit_guard_row()', 'audit_guard_stmt()', 'audit_stamp()'];
+// The functions of the audit part (regprocedure text). Task 5 adds its functions.
+const AUDIT_FUNCTIONS = [
+  'audit_guard_row()',
+  'audit_guard_stmt()',
+  'audit_link(text)',
+  'audit_row_hash(text,jsonb)',
+  'audit_stamp()',
+];
 // The functions that prb_app can execute.
-const APP_FUNCTIONS: string[] = [];
+const APP_FUNCTIONS: string[] = ['audit_link(text)'];
 
-type Run = (client: pg.Client) => Promise<pg.QueryResult>;
 type Statement = readonly [label: string, run: Run];
-interface Outcome {
-  code: unknown;
-  message: unknown;
-  constraint?: unknown; // the constraint or column that PostgreSQL names in the error
-}
 
 let world: World;
 
@@ -137,37 +138,6 @@ async function allAuditRows(databases: readonly string[]): Promise<Map<string, A
   const rows = new Map<string, AuditRows>();
   for (const database of databases) rows.set(database, await auditRows(database));
   return rows;
-}
-
-function codeOf(error: unknown): unknown {
-  return typeof error === 'object' && error !== null && 'code' in error ? error.code : '?';
-}
-
-// Runs the setup and the statement in one transaction, then rolls back. `code` is 'none' when the
-// statement gives no error. A failure of the setup is not an outcome: it fails the test.
-async function attempt(client: pg.Client, run: Run, setup: readonly Run[] = []): Promise<Outcome> {
-  await client.query('begin');
-  try {
-    for (const step of setup) await step(client);
-    try {
-      await run(client);
-      return { code: 'none', message: undefined };
-    } catch (error) {
-      const fields = typeof error === 'object' && error !== null ? error : {};
-      return {
-        code: codeOf(error),
-        message: error instanceof Error ? error.message : undefined,
-        constraint:
-          'constraint' in fields && fields.constraint !== undefined
-            ? fields.constraint
-            : 'column' in fields
-              ? fields.column
-              : undefined,
-      };
-    }
-  } finally {
-    await client.query('rollback');
-  }
 }
 
 // Each statement fails with 42501 (and the message of the guard when `message` is set).
