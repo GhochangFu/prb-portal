@@ -17,6 +17,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "cli": "node --env-file-if-exists=../../.env dist/cli.js",
+    "migrate": "node --env-file-if-exists=../../.env dist/cli.js migrate",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --coverage",
