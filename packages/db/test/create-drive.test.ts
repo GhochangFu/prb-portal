@@ -67,6 +67,29 @@ async function columnNames(client: pg.Client, table: string): Promise<string[]> 
   return result.rows.map((row) => row.column_name);
 }
 
+// An orphan drive database: it has the full schema, its history and the old row O-0001, but the
+// registry has no row for it.
+async function orphan(code: string): Promise<void> {
+  await world.drives(code);
+  await withLogin(world, APP, `prb_drive_${code}`, async (app) => {
+    await app.query("insert into application (application_no, name) values ('O-0001', 'Old')");
+  });
+  await withAdmin(world, 'prb_central', async (client) => {
+    await client.query('delete from drive_database where drive_code = $1', [code]);
+  });
+}
+
+// The privileges of a database as text (null when it has the default privileges).
+async function databaseAcl(name: string): Promise<string | null> {
+  return withAdmin(world, 'postgres', async (client) => {
+    const result = await client.query<{ acl: string | null }>(
+      'select datacl::text as acl from pg_database where datname = $1',
+      [name],
+    );
+    return result.rows[0]?.acl ?? null;
+  });
+}
+
 describe('createDriveDatabase', () => {
   it('TC-R1-02-15 creates a drive database from the standard schema', async () => {
     await world.stateC();
@@ -227,14 +250,7 @@ describe('createDriveDatabase', () => {
   });
 
   it('TC-R1-02-21 refuses an orphan drive database at each call and keeps its data', async () => {
-    // The database has the full schema, its history and old rows, but the registry has no row.
-    await world.drives('si26');
-    await withLogin(world, APP, 'prb_drive_si26', async (app) => {
-      await app.query("insert into application (application_no, name) values ('O-0001', 'Old')");
-    });
-    await withAdmin(world, 'prb_central', async (client) => {
-      await client.query("delete from drive_database where drive_code = 'si26'");
-    });
+    await orphan('si26');
     const before = await withAdmin(world, 'prb_drive_si26', historyOf);
 
     for (let call = 0; call < 2; call += 1) {
@@ -248,6 +264,48 @@ describe('createDriveDatabase', () => {
       expect(rows.rows).toEqual([{ application_no: 'O-0001' }]);
       expect(await historyOf(client)).toEqual(before);
     });
+  });
+
+  it('TC-R1-02-21 a transient error on an orphan drive database does not open it to the next call', async () => {
+    await orphan('si26');
+    const before = await withAdmin(world, 'prb_drive_si26', historyOf);
+    // The first call cannot connect to the drive database (SQLSTATE 53300): a transient error
+    // after the claim and before the emptiness check.
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('alter database prb_drive_si26 connection limit 0');
+    });
+    const first = await rejection(createDriveDatabase({ code: 'si26' }, opts()));
+    expect((first as { code?: unknown }).code).toBe('53300');
+    expect((await registryRows()).filter((row) => row.drive_code === 'si26')).toEqual([]);
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('alter database prb_drive_si26 connection limit -1');
+    });
+
+    const second = await rejection(createDriveDatabase({ code: 'si26' }, opts()));
+    expect(second).toMatchObject({ name: 'DriveExistsError', code: 'drive_exists' });
+    expect((await registryRows()).filter((row) => row.drive_code === 'si26')).toEqual([]);
+    await withAdmin(world, 'prb_drive_si26', async (client) => {
+      const rows = await client.query('select application_no from application');
+      expect(rows.rows).toEqual([{ application_no: 'O-0001' }]);
+      expect(await historyOf(client)).toEqual(before);
+    });
+  });
+
+  it('TC-R1-02-21 a refused call does not change the privileges of the database', async () => {
+    await world.stateC();
+    // A database that an admin made, with a table and no grants (datacl is null).
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('create database prb_drive_drive_h owner prb_owner');
+    });
+    await withAdmin(world, 'prb_drive_drive_h', async (client) => {
+      await client.query('create table foreign_data (id int)');
+    });
+    const before = await databaseAcl('prb_drive_drive_h');
+    expect(before).toBeNull();
+
+    const error = await rejection(createDriveDatabase({ code: 'drive_h' }, opts()));
+    expect(error).toMatchObject({ name: 'DriveExistsError', code: 'drive_exists' });
+    expect(await databaseAcl('prb_drive_drive_h')).toEqual(before);
   });
 
   it('TC-R1-02-22 2 requests at the same time make 1 drive', async () => {
