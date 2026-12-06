@@ -526,6 +526,56 @@ describe('the link function of the audit tables (migration 0002)', () => {
     expect(await record()).toEqual(before);
   });
 
+  // Regression test of commit a2ac73c: TG_TABLE_NAME has type name, so for
+  // audit_row_hash(TG_TABLE_NAME, ...) a function audit_row_hash(name, jsonb) of schema public is
+  // a closer match than the text function. This one gives the hash of the new row as it is, so
+  // each hash would pass. The guard calls audit_row_hash(TG_TABLE_NAME::text, ...).
+  it('TC-R1-03-106 (public overload) a function audit_row_hash(name, jsonb) of schema public does not change the row guard', async () => {
+    await stateA();
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 1);
+      expect(await link(table)).toBe(1);
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 1);
+    }
+    const before = await record();
+    const linkOn: Run = (c) => c.query("set local prb.audit_link = 'on'");
+    const utc: Run = (c) => c.query("set local timezone = 'UTC'");
+
+    await withLogin(world, MIGRATOR, DRIVE, async (migrator) => {
+      await migrator.query('set role prb_owner');
+      await migrator.query(
+        "create function public.audit_row_hash(p_table name, p_row jsonb) returns text language sql immutable as $$ select p_row ->> 'hash' $$",
+      );
+      try {
+        for (const table of ['audit_event', 'audit_change'] as const) {
+          const sql = GUARD[table];
+          const good = await nextLink(table);
+          const forged = await attempt(
+            migrator,
+            sql.link(good.seq, good.prev, 'a'.repeat(64), good.id),
+            [linkOn, utc],
+          );
+          expect({ code: forged.code, message: forged.message }, `${table}: a wrong hash`).toEqual({
+            code: '42501',
+            message: REFUSED,
+          });
+          const ok = await attempt(migrator, sql.link(good.seq, good.prev, null, good.id), [
+            linkOn,
+            utc,
+          ]);
+          expect({ code: ok.code, message: ok.message }, `${table}: the correct link`).toEqual({
+            code: 'none',
+            message: undefined,
+          });
+        }
+      } finally {
+        await migrator.query('drop function public.audit_row_hash(name, jsonb)');
+        await migrator.query('reset role');
+      }
+    });
+    expect(await record()).toEqual(before);
+  });
+
   // Finding C1 (a): a link with a linked_at far in the future would stop the daily copy of each
   // later row. The guard accepts a linked_at from the linked_at of the row before up to 5 minutes
   // after the clock of the database.

@@ -357,6 +357,12 @@ const ENSURE_SHADOWS = [
     file: '9246_test_shadow_convert_to',
     sql: "create function public.convert_to(text, text) returns bytea language sql as $$ select '\\x00'::bytea $$;",
   },
+  // Regression test of commit a2ac73c: without the cast tgfoid = to_regprocedure(...)::oid, this
+  // operator (an exact match of oid and regprocedure) would be used in place of oid = oid.
+  {
+    file: '9248_test_shadow_oid_eq',
+    sql: 'create function public.t_oid_eq(oid, regprocedure) returns boolean language sql as $$ select false $$; create operator public.= (leftarg = oid, rightarg = regprocedure, function = public.t_oid_eq);',
+  },
 ];
 const KEY_TABLES =
   "create table t_key (id int primary key, v text); create trigger audit_row after insert or update or delete on t_key for each row execute function audit_record_change('v'); create table t_new (id int primary key, v text);";
