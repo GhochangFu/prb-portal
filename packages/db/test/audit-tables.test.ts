@@ -143,15 +143,17 @@ function codeOf(error: unknown): unknown {
 }
 
 // Runs the setup and the statement in one transaction, then rolls back. `code` is 'none' when the
-// statement gives no error.
+// statement gives no error. A failure of the setup is not an outcome: it fails the test.
 async function attempt(client: pg.Client, run: Run, setup: readonly Run[] = []): Promise<Outcome> {
   await client.query('begin');
   try {
     for (const step of setup) await step(client);
-    await run(client);
-    return { code: 'none', message: undefined };
-  } catch (error) {
-    return { code: codeOf(error), message: error instanceof Error ? error.message : undefined };
+    try {
+      await run(client);
+      return { code: 'none', message: undefined };
+    } catch (error) {
+      return { code: codeOf(error), message: error instanceof Error ? error.message : undefined };
+    }
   } finally {
     await client.query('rollback');
   }
