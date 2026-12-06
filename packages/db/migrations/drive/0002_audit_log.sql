@@ -411,7 +411,8 @@ end $$;
 -- One row for each fault of the audit triggers (finding I1): a data table of schema public without
 -- a correct audit_row or audit_truncate, an audit table without a correct audit_stamp,
 -- audit_guard_row or audit_guard_stmt (problem: the trigger name), and each table of another
--- schema (problem: not_in_public). A correct trigger is enabled, calls the expected function, has
+-- schema (problem: not_in_public). An audit table has no other trigger (problem: its name) and no
+-- rule (problem: rule:<name>). A correct trigger is enabled, calls the expected function, has
 -- the tgtype of its create statement, no WHEN condition, no UPDATE OF columns, and as arguments
 -- the primary key columns (audit_row) or none. The migration runner runs the same query as a
 -- fixed text (audit-triggers.ts), so that a file cannot replace it. Keep the 2 texts the same.
@@ -448,6 +449,19 @@ as $$
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where c.relkind in ('r', 'p') and n.nspname <> 'public'
        and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+    union all
+    select c.relname::text, g.tgname::text
+      from pg_trigger g join pg_class c on c.oid = g.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and not g.tgisinternal
+       and g.tgname not in ('audit_stamp', 'audit_guard_row', 'audit_guard_stmt')
+    union all
+    select c.relname::text, 'rule:' || w.rulename
+      from pg_rewrite w join pg_class c on c.oid = w.ev_class
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and w.rulename <> '_RETURN'
   ) as r
   order by r.table_name collate "C", r.problem collate "C"
 $$;

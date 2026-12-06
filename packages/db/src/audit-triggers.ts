@@ -52,6 +52,19 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where c.relkind in ('r', 'p') and n.nspname <> 'public'
        and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+    union all
+    select c.relname::text, g.tgname::text
+      from pg_trigger g join pg_class c on c.oid = g.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and not g.tgisinternal
+       and g.tgname not in ('audit_stamp', 'audit_guard_row', 'audit_guard_stmt')
+    union all
+    select c.relname::text, 'rule:' || w.rulename
+      from pg_rewrite w join pg_class c on c.oid = w.ev_class
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and w.rulename <> '_RETURN'
   ) as r
   order by r.table_name collate "C", r.problem collate "C"`.execute(db);
   await sql`select pg_catalog.set_config('search_path', ${saved.rows[0]?.path ?? ''}, true)`.execute(
