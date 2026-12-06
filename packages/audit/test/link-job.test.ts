@@ -426,9 +426,9 @@ describe('runAuditLink', () => {
   });
 
   // Finding G1: a job that hangs outside the database (for example on a store call) must not keep
-  // its transaction and its advisory lock: the server ends a transaction idle for 5 minutes. No
+  // its transaction and its advisory lock: the server ends a transaction idle for 15 minutes. No
   // statement timeout: a long link of a backlog must not fail.
-  it('TC-R1-03-113 (idle transaction) each session of a job pool ends a transaction idle for 5 minutes', async () => {
+  it('TC-R1-03-113 (idle transaction) each session of a job pool ends a transaction idle for 15 minutes', async () => {
     await world.stateA();
     const databases = openAuditDatabases(world.appUrl);
     try {
@@ -438,7 +438,7 @@ describe('runAuditLink', () => {
         const idle = await sql<{
           idle_in_transaction_session_timeout: string;
         }>`show idle_in_transaction_session_timeout`.execute(db);
-        expect(idle.rows).toEqual([{ idle_in_transaction_session_timeout: '5min' }]);
+        expect(idle.rows).toEqual([{ idle_in_transaction_session_timeout: '15min' }]);
         const statement = await sql<{
           statement_timeout: string;
         }>`show statement_timeout`.execute(db);
