@@ -72,6 +72,12 @@ describe('DriveConnections', () => {
 
   it('TC-R1-02-30 refuses an unknown drive and a drive code with SQL in it', async () => {
     await world.drives('drive_a');
+    // The database exists, so a wrong connect would work and count a session.
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('create database prb_drive_no_such_drive owner prb_owner');
+    });
+    const before = await driveSessions(world);
+    expect(Object.keys(before)).toContain('prb_drive_no_such_drive');
     const c = connect();
     try {
       const unknown = await rejection(c.get('no_such_drive'));
@@ -80,9 +86,7 @@ describe('DriveConnections', () => {
       const injected = await rejection(c.get('x; drop table application'));
       expect(injected).toBeInstanceOf(InvalidDriveCodeError);
       expect((injected as InvalidDriveCodeError).code).toBe('invalid_drive_code');
-      await withAdmin(world, 'postgres', async (client) => {
-        expect(await activity(client, 'prb_drive_no_such_drive')).toBe(0);
-      });
+      expect(await driveSessions(world)).toEqual(before);
       await withAdmin(world, 'prb_drive_drive_a', async (client) => {
         const table = await client.query<{ n: number }>(
           "select count(*)::int as n from pg_tables where schemaname = 'public' and tablename = 'application'",
