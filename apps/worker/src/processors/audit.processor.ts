@@ -1,6 +1,6 @@
-// Jobs of the queue `audit`. The processor only calls the job functions of @prb/audit; the job
-// result is their return value. They get only the central database URL of the settings. An
-// unknown job fails with `unknown_job`. The error of a job function is thrown again as a clean
+// Jobs of the audit queues. The processor only calls the job functions of @prb/audit; the job
+// result is their return value. They get only the central database URL of the settings. A job
+// that is unknown, or that is not a job of the queue of the processor, fails with `unknown_job`. The error of a job function is thrown again as a clean
 // error (cheap fix 1): BullMQ keeps failedReason and stacktrace in Redis, and the message of the
 // error can hold a URL or a key.
 import {
@@ -40,7 +40,11 @@ function cleanError(error: unknown): CleanJobError {
   return new CleanJobError(errorName, errorCode);
 }
 
-export function createAuditProcessor(deps: AuditProcessorDeps): (job: Job) => Promise<unknown> {
+// `jobs`: the names of the jobs of the queue of this processor.
+export function createAuditProcessor(
+  deps: AuditProcessorDeps,
+  jobs: readonly string[],
+): (job: Job) => Promise<unknown> {
   const { config, logger, store, now } = deps;
   const base: AuditJobDeps = {
     centralDatabaseUrl: config.centralDatabaseUrl,
@@ -64,7 +68,7 @@ export function createAuditProcessor(deps: AuditProcessorDeps): (job: Job) => Pr
     }
   };
   return async (job) => {
-    const running = run(job.name);
+    const running = jobs.includes(job.name) ? run(job.name) : undefined;
     if (running === undefined) throw new Error('unknown_job');
     try {
       return await running;

@@ -11,7 +11,8 @@ import { AUDIT_JOBS, QUEUES } from './queues.js';
 export interface WorkerOptions {
   // The BullMQ key prefix. Default: `bull`.
   prefix?: string;
-  // Default true: register the 3 job schedulers of the queue `audit`.
+  // Default true: register the 3 audit job schedulers (audit-link on the queue `audit-link`, the
+  // other 2 on the queue `audit`).
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
@@ -37,9 +38,9 @@ const TEMPLATE_OPTIONS: JobSchedulerTemplateOptions = {
 
 // The scheduler IDs are fixed (the job names): each worker that starts updates the same 3
 // schedulers, so 2 workers make each job 1 time.
-async function schedule(queue: Queue, config: WorkerConfig): Promise<void> {
+async function schedule(queue: Queue, linkQueue: Queue, config: WorkerConfig): Promise<void> {
   const template = (name: string) => ({ name, opts: TEMPLATE_OPTIONS });
-  await queue.upsertJobScheduler(
+  await linkQueue.upsertJobScheduler(
     AUDIT_JOBS.link,
     { every: config.audit.linkIntervalSeconds * 1000 },
     template(AUDIT_JOBS.link),
@@ -56,9 +57,9 @@ async function schedule(queue: Queue, config: WorkerConfig): Promise<void> {
   );
 }
 
-// 1 error line for each failed attempt of an audit job, so that a job that fails (for example
-// because the store does not answer) is visible. Only the name and the string code of the error
-// (errorFields of @prb/audit), never its message: it can hold a URL.
+// 1 error line for each failed attempt of an audit job (of both audit workers), so that a job that
+// fails (for example because the store does not answer) is visible. Only the name and the string
+// code of the error (errorFields of @prb/audit), never its message: it can hold a URL.
 function logFailures(worker: Worker, logger: Logger): void {
   worker.on('failed', (job, error) => {
     logger.error(
@@ -82,22 +83,37 @@ export async function startWorker(
   const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
   const prefix = options.prefix === undefined ? {} : { prefix: options.prefix };
   const system = new Worker(QUEUES.system, processSystemJob, { connection, ...prefix });
-  const processor = createAuditProcessor({
+  const deps = {
     config,
     logger,
     store: options.store ?? createS3AuditStore(config.audit.s3),
     now: options.now,
+  };
+  // 2 audit workers, each 1 job at a time: the link on its own queue, so that a long chain check
+  // or daily copy of the queue `audit` does not stop it.
+  const audit = new Worker(
+    QUEUES.audit,
+    createAuditProcessor(deps, [AUDIT_JOBS.dailyCopy, AUDIT_JOBS.chainCheck]),
+    { connection, concurrency: 1, ...prefix },
+  );
+  const link = new Worker(QUEUES.auditLink, createAuditProcessor(deps, [AUDIT_JOBS.link]), {
+    connection,
+    concurrency: 1,
+    ...prefix,
   });
-  // 1 audit job at a time for each worker.
-  const audit = new Worker(QUEUES.audit, processor, { connection, concurrency: 1, ...prefix });
   logFailures(audit, logger);
+  logFailures(link, logger);
   const queue = new Queue(QUEUES.audit, { connection, ...prefix });
-  if (options.schedule ?? true) await schedule(queue, config);
-  await Promise.all([system.waitUntilReady(), audit.waitUntilReady()]);
+  const linkQueue = new Queue(QUEUES.auditLink, { connection, ...prefix });
+  // An older worker version had the scheduler audit-link on the queue `audit`: remove it, so that
+  // the link does not run twice.
+  await queue.removeJobScheduler(AUDIT_JOBS.link);
+  if (options.schedule ?? true) await schedule(queue, linkQueue, config);
+  await Promise.all([system.waitUntilReady(), audit.waitUntilReady(), link.waitUntilReady()]);
   return {
     close: async () => {
-      await Promise.all([system.close(), audit.close()]);
-      await queue.close();
+      await Promise.all([system.close(), audit.close(), link.close()]);
+      await Promise.all([queue.close(), linkQueue.close()]);
       await connection.quit();
     },
   };

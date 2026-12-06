@@ -142,8 +142,15 @@ commands of "Run locally").
 
 ### The jobs
 
-The worker runs the queue `audit`. Each job has 5 attempts. After a failure, BullMQ waits 1 minute
-before the second attempt, then 2, 4 and 8 minutes. Times use the zone `Asia/Kolkata`.
+The worker runs 2 audit queues, each 1 job at a time: `audit-link` (only the job `audit-link`) and
+`audit` (`audit-daily-copy` and `audit-chain-check`). The link has its own queue because a chain
+check or a daily copy can run for a long time: on a shared queue, no row would be linked during that
+time, and the chain check would report rows that only wait for the link (`unlinked_row_too_old`).
+At start, the worker removes a scheduler `audit-link` from the queue `audit` (from an older worker
+version), so that the link does not run twice.
+
+Each job has 5 attempts. After a failure, BullMQ waits 1 minute before the second attempt, then 2,
+4 and 8 minutes. Times use the zone `Asia/Kolkata`.
 
 | Job                 | When                                           | What it does                                                                                                                                  |
 | ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
