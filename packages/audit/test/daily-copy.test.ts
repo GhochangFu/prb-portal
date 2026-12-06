@@ -61,6 +61,8 @@ import {
 } from './support/audit-reset.js';
 
 const DRIVE_BIG = driveDb('drive_big');
+const DRIVE_AA = driveDb('drive_aa');
+const INT8_MAX = '9223372036854775807';
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
 const DATABASES = [CENTRAL, DRIVE_A, DRIVE_B];
 const D = '2026-12-06';
@@ -188,6 +190,7 @@ function runLine(counts: {
   alreadyCopied?: number;
   skipped?: number;
   unavailable?: number;
+  failed?: number;
 }): object {
   return {
     event: 'audit_daily_copy_run',
@@ -195,7 +198,47 @@ function runLine(counts: {
     alreadyCopied: counts.alreadyCopied ?? 0,
     skipped: counts.skipped ?? 0,
     unavailable: counts.unavailable ?? 0,
+    failed: counts.failed ?? 0,
   };
+}
+
+// The error line of a failed table (finding I1): the names and the code, never the message.
+function tableFailed(database: string, table: AuditTable, errorName: string, errorCode: string) {
+  return { event: 'audit_table_failed', database, table, errorName, errorCode };
+}
+
+// The run of a run with a failed table: it throws AuditJobError('tables_failed') after its info
+// line.
+async function runWithFailedTables(
+  store: AuditStore,
+  at = CLOCK,
+): Promise<{ error: unknown; lines: LogLine[] }> {
+  const failed = await failedRun(store, at);
+  expect(failed.error).toBeInstanceOf(AuditJobError);
+  expect(failed.error).toMatchObject({ code: 'tables_failed', message: 'tables_failed' });
+  return failed;
+}
+
+// An audit_copy row inserted by prb_app (with an actor context, as each change of prb_app).
+async function insertCopyRow(
+  database: string,
+  row: {
+    table: AuditTable;
+    day: string;
+    firstSeq: string | null;
+    lastSeq: string | null;
+    rowCount: number;
+    lastHash: string | null;
+    objectKey: string;
+    sha256: string;
+  },
+): Promise<void> {
+  await withAudit(world.appDb(database), CTX1, async (trx) => {
+    await sql`insert into audit_copy (table_name, day, first_seq, last_seq, row_count, last_hash,
+        object_key, object_sha256)
+      values (${row.table}, ${row.day}::date, ${row.firstSeq}::bigint, ${row.lastSeq}::bigint,
+        ${row.rowCount}, ${row.lastHash}, ${row.objectKey}, ${row.sha256})`.execute(trx);
+  });
 }
 
 function entry(
@@ -681,7 +724,7 @@ describe('runAuditDailyCopy', () => {
     expect(infos(lines)).toEqual([runLine({ alreadyCopied: 6 })]);
   });
 
-  it('TC-R1-03-72 (other bytes) an object of the key with other bytes makes the run fail', async () => {
+  it('TC-R1-03-72 (other bytes) an object of the key with other bytes fails that table; the other tables are copied', async () => {
     const { bucket, store } = await fresh();
     await seed67();
     const keys = keysOf(DRIVE_A, 'audit_event', D);
@@ -706,14 +749,139 @@ describe('runAuditDailyCopy', () => {
       worker.destroy();
     }
 
-    const { error, lines } = await failedRun(store);
+    const { lines } = await runWithFailedTables(store);
 
-    expect(error).toBeInstanceOf(AuditJobError);
-    expect(error).toMatchObject({ code: 'copy_object_differs', message: 'copy_object_differs' });
     expect((await bytesOf(bucket, keys.data)).toString('utf8')).toBe('other\n');
     expect(await versionsOf(bucket, keys.manifest)).toEqual([]);
-    expect(await copyRows(DRIVE_A)).toEqual([]);
-    expect(infos(lines)).toEqual([]);
+    // drive_a / audit_change and the tables of prb_central and drive_b are copied.
+    expect((await copyRows(DRIVE_A)).map((row) => [row.table_name, row.day])).toEqual([
+      ['audit_change', D],
+    ]);
+    for (const database of [CENTRAL, DRIVE_B]) expect(await copyRows(database)).toHaveLength(2);
+    expect(errors(lines)).toEqual([
+      tableFailed(DRIVE_A, 'audit_event', 'AuditJobError', 'copy_object_differs'),
+    ]);
+    expect(infos(lines)).toEqual([runLine({ copied: 5, failed: 1 })]);
+  });
+
+  // Finding C1 (c): a forged audit_copy row of prb_app must not stop the copy without a sign.
+  it('TC-R1-03-74 (forged day) an audit_copy day after the last closed day fails that table', async () => {
+    const { bucket, store } = await fresh();
+    await seed67();
+    await insertCopyRow(DRIVE_A, {
+      table: 'audit_event',
+      day: '2099-12-31',
+      firstSeq: null,
+      lastSeq: null,
+      rowCount: 0,
+      lastHash: null,
+      objectKey: keysOf(DRIVE_A, 'audit_event', '2099-12-31').data,
+      sha256: EMPTY_SHA256,
+    });
+
+    const { lines } = await runWithFailedTables(store);
+
+    expect(errors(lines)).toEqual([
+      tableFailed(DRIVE_A, 'audit_event', 'AuditJobError', 'copy_day_after_last'),
+    ]);
+    expect(infos(lines)).toEqual([runLine({ copied: 5, failed: 1 })]);
+    expect(await allKeys(bucket, `audit/${DRIVE_A}/audit_event/`)).toEqual([]);
+    expect(await allKeys(bucket, `audit/${DRIVE_A}/audit_change/`)).toHaveLength(2);
+  });
+
+  it('TC-R1-03-74 (forged row) an audit_copy row whose manifest is not in the store fails that table', async () => {
+    const { bucket, store } = await fresh();
+    await seed67();
+    // A row of the day before D with the highest bigint as last_seq, and no copy in the store.
+    await insertCopyRow(DRIVE_A, {
+      table: 'audit_change',
+      day: '2026-12-05',
+      firstSeq: '1',
+      lastSeq: INT8_MAX,
+      rowCount: 5,
+      lastHash: null,
+      objectKey: keysOf(DRIVE_A, 'audit_change', '2026-12-05').data,
+      sha256: EMPTY_SHA256,
+    });
+
+    const { lines } = await runWithFailedTables(store);
+
+    expect(errors(lines)).toEqual([
+      tableFailed(DRIVE_A, 'audit_change', 'AuditJobError', 'copy_manifest_mismatch'),
+    ]);
+    expect(infos(lines)).toEqual([runLine({ copied: 5, failed: 1 })]);
+    expect(await allKeys(bucket, `audit/${DRIVE_A}/audit_change/`)).toEqual([]);
+    expect(await allKeys(bucket, `audit/${DRIVE_A}/audit_event/`)).toHaveLength(2);
+  });
+
+  it('TC-R1-03-72 (forged copy row) a last_seq or sha256 that differs from the manifest of its day fails that table', async () => {
+    const { bucket, store } = await fresh();
+    const D7 = '2026-12-07T10:00:00+05:30';
+    await seed(DRIVE_A, 'audit_event', [...seqs(1, 3, ON_D), ...seqs(4, 5, D7)]);
+    await seed(DRIVE_A, 'audit_change', [...seqs(1, 5, ON_D), ...seqs(6, 6, D7)]);
+    await run(store);
+    const rows = await copyRows(DRIVE_A);
+    expect(rows).toHaveLength(2);
+    // The owner empties audit_copy (guard off). prb_app inserts the rows of D again: audit_event
+    // with the highest bigint as last_seq, audit_change with another sha256.
+    await world.guardOff(DRIVE_A, (admin) => admin.query('truncate audit_copy'));
+    for (const row of rows) {
+      const isEvent = row.table_name === 'audit_event';
+      await insertCopyRow(DRIVE_A, {
+        table: row.table_name as AuditTable,
+        day: row.day,
+        firstSeq: String(row.first_seq),
+        lastSeq: isEvent ? INT8_MAX : String(row.last_seq),
+        rowCount: row.row_count,
+        lastHash: row.last_hash,
+        objectKey: row.object_key,
+        sha256: isEvent ? row.object_sha256 : 'a'.repeat(64),
+      });
+    }
+
+    const { lines } = await runWithFailedTables(store, '2026-12-08T01:00:00+05:30');
+
+    expect(errors(lines)).toEqual(
+      TABLES.map((table) => tableFailed(DRIVE_A, table, 'AuditJobError', 'copy_manifest_mismatch')),
+    );
+    expect(infos(lines)).toEqual([runLine({ copied: 4, alreadyCopied: 4, failed: 2 })]);
+    for (const table of TABLES) {
+      expect(await versionsOf(bucket, keysOf(DRIVE_A, table, '2026-12-07').data)).toEqual([]);
+    }
+  });
+
+  // Finding C1 (b): a linked_at that a Date cannot hold (infinity, a year after 9999) must not
+  // end the rows of a day: the copy would write days with 0 rows.
+  it('TC-R1-03-69 (linked_at infinity) a linked_at that a Date cannot hold fails that table; no day of it is written', async () => {
+    const { bucket, store } = await fresh();
+    await seed(CENTRAL, 'audit_event', seqs(1, 2, ON_D));
+    // With the guard off; the hash is not read by the copy.
+    await seedLinkedRows(
+      world,
+      CENTRAL,
+      'audit_event',
+      [{ seq: 3, linkedAt: 'infinity', values: seedValues('audit_event', 3) }],
+      () => 'e'.repeat(64),
+    );
+    await seed(DRIVE_A, 'audit_event', seqs(1, 2, ON_D));
+
+    const { lines } = await runWithFailedTables(store, '2026-12-09T01:00:00+05:30');
+
+    // A failed table of prb_central is a failed entry too: the run went on.
+    expect(errors(lines)).toEqual([
+      tableFailed(CENTRAL, 'audit_event', 'AuditJobError', 'linked_at_invalid'),
+    ]);
+    expect(await allKeys(bucket, `audit/${CENTRAL}/audit_event/`)).toEqual([]);
+    expect((await copyRows(CENTRAL)).filter((row) => row.table_name === 'audit_event')).toEqual([]);
+    expect(
+      (await copyRows(DRIVE_A))
+        .filter((row) => row.table_name === 'audit_event')
+        .map((row) => [row.day, row.row_count]),
+    ).toEqual([
+      [D, 2],
+      ['2026-12-07', 0],
+      ['2026-12-08', 0],
+    ]);
   });
 
   it('TC-R1-03-73 two runs at the same time make one copy', async () => {
@@ -1096,25 +1264,26 @@ describe('runAuditDailyCopy', () => {
     expect(await allKeys(bucket)).toEqual([]);
   });
 
-  it('TC-R1-03-78 (error) a drive error that is not unavailability makes the run fail', async () => {
+  it('TC-R1-03-78 (error) a drive error that is not unavailability fails its tables; the later drives are copied', async () => {
     const { bucket, store } = await fresh();
-    // A ready drive whose database has no audit table: the copy fails with 42P01.
-    await withLogin(world, MIGRATOR, CENTRAL, async (client) => {
-      await client.query(
-        'insert into drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, $5)',
-        ['drive_x', world.host, world.port, driveDb('drive_x'), 'ready'],
-      );
-    });
+    // A ready drive whose database has no audit table: the copy fails with 42P01. In "C" order
+    // drive_aa comes before drive_b.
+    await registryRows([['drive_aa', 'ready']]);
     await withAdmin(world, 'postgres', async (client) => {
-      await client.query('create database prb_drive_drive_x owner prb_owner');
-      await client.query('grant connect on database prb_drive_drive_x to prb_app');
+      await client.query('create database prb_drive_drive_aa owner prb_owner');
+      await client.query('grant connect on database prb_drive_drive_aa to prb_app');
     });
+    await seed(DRIVE_B, 'audit_event', seqs(1, 2, ON_D));
 
-    const { error, lines } = await failedRun(store);
+    const { lines } = await runWithFailedTables(store);
 
-    expect(error).toMatchObject({ code: '42P01' });
-    expect(lines).toEqual([]);
-    expect(await allKeys(bucket, `audit/${driveDb('drive_x')}/`)).toEqual([]);
+    expect(await allKeys(bucket, `audit/${DRIVE_AA}/`)).toEqual([]);
+    expect(errors(lines)).toEqual(
+      TABLES.map((table) => tableFailed(DRIVE_AA, table, 'error', '42P01')),
+    );
+    expect(infos(lines)).toEqual([runLine({ copied: 6, failed: 2 })]);
+    const keys = keysOf(DRIVE_B, 'audit_event', D);
+    expect((await linesOf(bucket, keys.data)).map((row) => row.seq)).toEqual([1, 2]);
   });
 
   it('TC-R1-03-110 the copy has only linked rows; a row linked later is in the copy of its link day', async () => {

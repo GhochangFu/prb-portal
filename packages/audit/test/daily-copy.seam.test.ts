@@ -2,14 +2,7 @@
 // make on demand: the central database stops answering after the list of the databases was read,
 // and an error of close() after an error of the run. The store is an in-memory fake: these tests
 // are about the databases.
-import {
-  MIGRATOR,
-  driveDb,
-  rejection,
-  startAuditWorld,
-  withAdmin,
-  withLogin,
-} from '@prb/test-world';
+import { rejection, startAuditWorld } from '@prb/test-world';
 import type { AuditWorld } from '@prb/test-world';
 import { createServer } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -139,23 +132,18 @@ describe('runAuditDailyCopy (seams)', () => {
 
   it('TC-R1-03-78 (close) an error of close() does not hide the error of the run', async () => {
     await world.stateA();
-    // A ready drive whose database has no audit table: the copy fails with 42P01.
-    await withLogin(world, MIGRATOR, 'prb_central', async (client) => {
-      await client.query(
-        'insert into drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, $5)',
-        ['drive_x', world.host, world.port, driveDb('drive_x'), 'ready'],
-      );
-    });
-    await withAdmin(world, 'postgres', async (client) => {
-      await client.query('create database prb_drive_drive_x owner prb_owner');
-      await client.query('grant connect on database prb_drive_drive_x to prb_app');
-    });
+    // The error of the run: the central database does not answer for the copy of prb_central.
+    const url = new URL(world.appUrl);
+    url.hostname = '127.0.0.1';
+    url.port = String(await closedPort());
+    seam.brokenCentralUrl = url.toString();
     seam.closeError = true;
     try {
       const error = await rejection(run(recorder().logger));
 
-      expect(error).toMatchObject({ code: '42P01' });
+      expect(error).toMatchObject({ code: 'ECONNREFUSED' });
     } finally {
+      seam.brokenCentralUrl = null;
       seam.closeError = false;
     }
   });
