@@ -170,7 +170,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm turbo run build --filter=api... --filter=@prb/repo-tests...
+      - run: pnpm turbo run build --filter=api... --filter=@prb/db... --filter=@prb/repo-tests...
       - run: pnpm --filter @prb/repo-tests test:dev-stack
 
   # One image for each app. The image is tested before the push. Only a push to main pushes the
