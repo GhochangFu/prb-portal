@@ -357,3 +357,109 @@ describe('canonicalJson (the jsonb::text rules)', () => {
     expect(new JsonNumber('-1.50e+3').source).toBe('-1.50e+3');
   });
 });
+
+// JSON.parse with the source text of each number: the results that parseLossless must keep.
+function reference(text: string): unknown {
+  return JSON.parse(text, (_key: string, parsed: unknown, context?: { source?: string }) =>
+    typeof parsed === 'number' ? new JsonNumber(context?.source ?? '') : parsed,
+  );
+}
+
+describe('parseLossless and canonicalJson without recursion', () => {
+  it('TC-R1-03-52 a value of depth 20000 is read and written without a stack overflow', () => {
+    const depth = 20000;
+    const arrays = '['.repeat(depth) + ']'.repeat(depth);
+    expect(canonicalJson(parseLossless(arrays))).toBe(arrays);
+    const objects = '{"a":'.repeat(depth) + '[1.50]' + '}'.repeat(depth);
+    const written = '{"a": '.repeat(depth) + '[1.50]' + '}'.repeat(depth);
+    expect(canonicalJson(parseLossless(objects))).toBe(written);
+    const row = { ...CHANGE_ROW, new_row: parseLossless(objects) };
+    expect(auditHash(row)).toMatch(/^[0-9a-f]{64}$/);
+    expect(auditHash(parseAuditLine(auditLine({ ...row, hash: 'x' })))).toBe(auditHash(row));
+  });
+
+  // These pass with the JSON.parse version too: they keep its results for the parser without
+  // recursion.
+  it.each([
+    '{"a": 1, "a": 2}',
+    '{"a": 1, "b": [true, false, null], "a": {"c": 3}}',
+    '{"__proto__": {"x": 1}, "constructor": 2, "toString": "s"}',
+    ' \t\n\r{ "k" : [ 1 , -0 , 0.5e-3 , 1E+2 , 12.340e1 , 9007199254740993 ] } \n',
+    String.raw`"\"\\\/\b\f\n\r\t é \u0001 😀 😀 ক"`,
+    String.raw`["\ud800", "a\udc00b"]`,
+    '[]',
+    '{}',
+    '[[], {}, [[{}]], {"": ""}]',
+    'true',
+    'false',
+    'null',
+    '-12.5',
+    '"x"',
+    '{"€": {"😀": [0, -1, 1e-7]}}',
+  ])('TC-R1-03-52 parseLossless reads %s as JSON.parse does', (text) => {
+    const parsed = parseLossless(text);
+    expect(parsed).toEqual(reference(text));
+    // The same keys in the same order (the last of duplicate keys wins, in the first place).
+    expect(JSON.stringify(parsed)).toBe(JSON.stringify(reference(text)));
+    if (typeof parsed === 'object' && parsed !== null && !(parsed instanceof JsonNumber)) {
+      expect(Object.getPrototypeOf(parsed)).toBe(
+        Array.isArray(parsed) ? Array.prototype : Object.prototype,
+      );
+    }
+  });
+
+  it('TC-R1-03-52 parseLossless refuses each text that JSON.parse refuses, with a SyntaxError', () => {
+    const bad = [
+      '',
+      ' ',
+      '{',
+      '}',
+      '[1,]',
+      '[,1]',
+      '{"a":1,}',
+      '{,}',
+      '01',
+      '-01',
+      '1.',
+      '.5',
+      '+1',
+      '-',
+      '1e',
+      '1e+',
+      'tru',
+      'nul',
+      'True',
+      '"abc',
+      String.raw`"\x"`,
+      String.raw`"\u12G4"`,
+      String.raw`"\u12"`,
+      '"a\nb"',
+      '"a\u0000b"',
+      "'a'",
+      '{a:1}',
+      '{"a" 1}',
+      '{"a":}',
+      '[1 2]',
+      '1 2',
+      'NaN',
+      'Infinity',
+      '[1]]',
+      '{"a":1}}',
+      ' 1',
+      ' 1',
+      '[1]x',
+      '{"a":1 "b":2}',
+    ];
+    for (const text of bad) {
+      expect(() => {
+        JSON.parse(text);
+      }, JSON.stringify(text)).toThrow(SyntaxError);
+      expect(() => parseLossless(text), JSON.stringify(text)).toThrow(SyntaxError);
+    }
+  });
+
+  it('TC-R1-03-52 a lone surrogate is read, and refused when it is written', () => {
+    expect(parseLossless(String.raw`"\ud800"`)).toBe('\ud800');
+    expect(() => canonicalJson(parseLossless(String.raw`{"k": "\udfff"}`))).toThrow(TypeError);
+  });
+});

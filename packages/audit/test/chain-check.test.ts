@@ -253,6 +253,12 @@ async function asOwner(statements: readonly string[], database = DRIVE): Promise
         case 'enable audit_event audit_guard_row':
           await client.query('alter table audit_event enable trigger audit_guard_row');
           break;
+        case 'disable audit_change audit_guard_row':
+          await client.query('alter table audit_change disable trigger audit_guard_row');
+          break;
+        case 'enable audit_change audit_guard_row':
+          await client.query('alter table audit_change enable trigger audit_guard_row');
+          break;
         default:
           throw new Error(`unknown statement ${statement}`);
       }
@@ -464,6 +470,7 @@ describe('checkAuditChain: the test cases', () => {
     const drive = await fresh();
     await withAudit(drive, CTX1, insertApp('A-0001'));
     const start = await head('audit_event');
+    const startChange = await head('audit_change');
     const update = async (trx: Transaction<unknown>): Promise<void> => {
       await sql`update application set payment_state = ${'paid'} where application_no = ${'A-0001'}`.execute(
         trx,
@@ -477,6 +484,7 @@ describe('checkAuditChain: the test cases', () => {
     );
     expect((failed as Error).message).toBe('test network error');
     expect(after(await rows('audit_event'), start.maxId)).toEqual([]);
+    expect(after(await rows('audit_change'), startChange.maxId)).toEqual([]);
 
     await withAudit(drive, CTX1, update);
     await withAudit(drive, CTX1, update);
@@ -867,6 +875,22 @@ describe('checkAuditChain: each step', () => {
     await expectBothOk();
   });
 
+  it('TC-R1-03-91 (step 1) a disabled guard trigger of audit_change breaks the audit_change check only', async () => {
+    const drive = await fresh();
+    await changes(drive, 2);
+    await asOwner(['disable audit_change audit_guard_row']);
+    try {
+      expect(await check('audit_change')).toEqual(
+        broken({ reason: 'trigger_missing', triggerTable: 'audit_change' }),
+      );
+      const { linked, maxSeq } = await head('audit_event');
+      expect(await check('audit_event')).toEqual(ok(linked, maxSeq));
+    } finally {
+      await asOwner(['enable audit_change audit_guard_row']);
+    }
+    await expectBothOk();
+  });
+
   it('TC-R1-03-91 (step 1) a dropped trigger of the central database breaks the central audit_change check', async () => {
     await fresh();
     await expectBothOk(CENTRAL);
@@ -947,6 +971,52 @@ describe('checkAuditChain: each step', () => {
     expect(await check('audit_change')).toEqual(
       broken({ reason: 'missing_row', firstBrokenSeq: 1 }),
     );
+  });
+
+  it('TC-R1-03-91 (step 2) a linked row with a seq below the safe integers gives missing_row at seq 1', async () => {
+    const drive = await fresh();
+    await changes(drive, 2);
+    for (const seq of ['-9223372036854775808', '-9007199254740992']) {
+      await world.guardOff(DRIVE, (admin) =>
+        admin.query(
+          "insert into audit_change (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, table_name, operation) values (nextval('audit_change_id_seq'), $1::bigint, repeat('0', 64), repeat('0', 64), now(), now(), 'prb_app', 1, 'application', 'INSERT')",
+          [seq],
+        ),
+      );
+      expect(await check('audit_change'), seq).toEqual(
+        broken({ reason: 'missing_row', firstBrokenSeq: 1 }),
+      );
+      await world.guardOff(DRIVE, (admin) =>
+        admin.query('delete from audit_change where seq = $1::bigint', [seq]),
+      );
+      expect((await check('audit_change')).status, seq).toBe('ok');
+    }
+  });
+
+  it('TC-R1-03-91 (step 2) a new_row of depth 5000 is checked; its hash is auditHash of its line', async () => {
+    const drive = await fresh();
+    await changes(drive, 2);
+    await world.sqlWriter1();
+    const start = await head('audit_change');
+    const depth = 5000;
+    const deep = '{"a": '.repeat(depth) + '{}' + '}'.repeat(depth);
+    const updated = await withLogin(world, SQL_WRITER_1, DRIVE, (client) =>
+      client.query(
+        "update application set extra_fields = $1::jsonb where application_no = 'A-0001'",
+        [deep],
+      ),
+    );
+    expect(updated.rowCount).toBe(1);
+    await withAudit(drive, CTX1, insertApp('A-0003'));
+    await world.link(DRIVE);
+
+    const lines = await readLinkedLines(world.appDb(DRIVE), 'audit_change', start.maxSeq, 10);
+    expect(lines).toHaveLength(2);
+    const row = parseAuditLine(lines[0] ?? '');
+    expect(row.db_user).toBe('sql_writer_1');
+    expect(auditHash(row)).toBe(row.hash);
+    const { linked, maxSeq } = await head('audit_change');
+    expect(await check('audit_change')).toEqual(ok(linked, maxSeq));
   });
 
   it('TC-R1-03-91 (step 2) a row with seq 0 before the chain gives missing_row at seq 1', async () => {
