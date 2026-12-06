@@ -6,11 +6,12 @@
 // the same time make 1 copy. A run that fails in the middle rolls back its audit_copy rows; the
 // next run finds the objects it put and checks that their bytes are equal.
 //
-// Before the copy of a table, its state is checked (finding C1): the highest audit_copy day must not
-// be after the last closed day, and the manifest of that day in the store (its oldest version) must
-// have the last_seq and the sha256 of its audit_copy row. prb_app can insert into audit_copy, so a
-// forged row must not stop the copy without a sign. A linked_at that a Date cannot hold is an
-// error too: it would end the rows of a day.
+// Before the copy of a table, its state is checked (finding C1): the highest audit_copy day must
+// not be after the last closed day. The manifest in the store (its oldest version) of the row of
+// that day, and of the row with the highest last_seq (the resume point), must have the last_seq
+// and the sha256 of its audit_copy row. prb_app can insert into audit_copy, so a forged row must
+// not stop the copy without a sign. A linked_at that a Date cannot hold is an error too: it would
+// end the rows of a day.
 //
 // A drive that is not ready is skipped. A table of a drive that does not answer gets an
 // 'unavailable' entry, and the drive gets 1 error line; the run goes on. Each other error of a
@@ -61,15 +62,22 @@ async function lockTable(trx: Transaction<unknown>, table: AuditTable): Promise<
   }
 }
 
-// The audit_copy row of the table with the highest day, and the highest last_seq of its copies.
-interface CopyState {
-  day: string; // the highest copied day
-  dayLastSeq: string | null; // last_seq of the row of that day
-  daySha256: string; // object_sha256 of the row of that day
-  lastSeq: string | null; // the highest last_seq of all rows of the table
+// One audit_copy row: its day, last_seq and object_sha256.
+interface CopyRow {
+  day: string;
+  lastSeq: string | null;
+  sha256: string;
 }
 
-// The state of the copies of the table, or undefined when the table has no copy.
+// The audit_copy row of the table with the highest day, and the row with the highest last_seq
+// (the resume point of the copy; none when no row has a last_seq).
+interface CopyState {
+  latest: CopyRow;
+  resume: CopyRow | undefined;
+}
+
+// The state of the copies of the table, or undefined when the table has no copy. (table_name,
+// day) is the primary key of audit_copy: a day names one row.
 async function copied(
   trx: Transaction<unknown>,
   table: AuditTable,
@@ -78,25 +86,32 @@ async function copied(
     day: string;
     day_last_seq: string | null;
     day_sha256: string;
+    seq_day: string | null;
     last_seq: string | null;
+    seq_sha256: string | null;
   }>`select pg_catalog.to_char(c.day, 'YYYY-MM-DD') as day, c.last_seq::text as day_last_seq,
-      c.object_sha256 as day_sha256,
-      (select max(m.last_seq)::text from public.audit_copy m where m.table_name = ${table})
-        as last_seq
-    from public.audit_copy c where c.table_name = ${table}
+      c.object_sha256 as day_sha256, r.day as seq_day, r.last_seq, r.object_sha256 as seq_sha256
+    from public.audit_copy c
+    left join lateral (select pg_catalog.to_char(m.day, 'YYYY-MM-DD') as day,
+        m.last_seq::text as last_seq, m.object_sha256
+      from public.audit_copy m where m.table_name = ${table} and m.last_seq is not null
+      order by m.last_seq desc, m.day desc limit 1) r on true
+    where c.table_name = ${table}
     order by c.day desc limit 1`.execute(trx);
   const row = result.rows[0];
   if (row === undefined) return undefined;
+  const resume =
+    row.seq_day === null || row.seq_sha256 === null
+      ? undefined
+      : { day: row.seq_day, lastSeq: row.last_seq, sha256: row.seq_sha256 };
   return {
-    day: row.day,
-    dayLastSeq: row.day_last_seq,
-    daySha256: row.day_sha256,
-    lastSeq: row.last_seq,
+    latest: { day: row.day, lastSeq: row.day_last_seq, sha256: row.day_sha256 },
+    resume,
   };
 }
 
 // True when the manifest has the lastSeq and the sha256 of the audit_copy row of its day.
-function manifestMatches(bytes: Uint8Array, state: CopyState): boolean {
+function manifestMatches(bytes: Uint8Array, row: CopyRow): boolean {
   let fields: JsonValue;
   try {
     fields = parseLossless(Buffer.from(bytes).toString('utf8'));
@@ -107,17 +122,26 @@ function manifestMatches(bytes: Uint8Array, state: CopyState): boolean {
   if (fields instanceof JsonNumber) return false;
   const { lastSeq, sha256 } = fields;
   const seq = lastSeq instanceof JsonNumber ? lastSeq.source : lastSeq;
-  return seq === state.dayLastSeq && sha256 === state.daySha256;
+  return seq === row.lastSeq && sha256 === row.sha256;
 }
 
-// The checks of finding C1 (c) before the copy of a table. The manifest is read in its oldest
-// version, at the key of the day (never at the object_key of the row).
-async function checkCopyState(copy: TableCopy, state: CopyState): Promise<void> {
-  if (state.day > copy.last) throw new AuditJobError('copy_day_after_last');
-  const keys = objectKeys(copy.database, copy.table, state.day);
+// The manifest of the row is read in its oldest version, at the key of its day (never at the
+// object_key of the row).
+async function checkManifest(copy: TableCopy, row: CopyRow): Promise<void> {
+  const keys = objectKeys(copy.database, copy.table, row.day);
   const manifest = await storage(() => copy.store.getOldest(keys.manifest));
-  if (manifest === undefined || !manifestMatches(manifest, state)) {
+  if (manifest === undefined || !manifestMatches(manifest, row)) {
     throw new AuditJobError('copy_manifest_mismatch');
+  }
+}
+
+// The checks of finding C1 (c) and of residual repair R1 before the copy of a table: the row of
+// the highest day, then the row of the resume point when it is another row.
+async function checkCopyState(copy: TableCopy, state: CopyState): Promise<void> {
+  if (state.latest.day > copy.last) throw new AuditJobError('copy_day_after_last');
+  await checkManifest(copy, state.latest);
+  if (state.resume !== undefined && state.resume.day !== state.latest.day) {
+    await checkManifest(copy, state.resume);
   }
 }
 
@@ -191,14 +215,14 @@ async function copyTable(trx: Transaction<unknown>, copy: TableCopy): Promise<Au
   // After the lock: in read committed, this read sees the copies of a run that held the lock.
   const state = await copied(trx, table);
   if (state !== undefined) await checkCopyState(copy, state);
-  const lastSeq = state?.lastSeq ?? null;
+  const lastSeq = state?.resume?.lastSeq ?? null;
   const reader = rowReader(trx, table, lastSeq === null ? null : BigInt(lastSeq));
   const entries: AuditCopyEntry[] = [];
   let from: string;
   if (state !== undefined) {
     // The last copied day gives already_copied.
-    entries.push({ database, table, day: state.day, status: 'already_copied' });
-    from = addDays(state.day, 1);
+    entries.push({ database, table, day: state.latest.day, status: 'already_copied' });
+    from = addDays(state.latest.day, 1);
   } else {
     const first = await reader.peek();
     const firstDay = first === undefined ? last : istDay(new Date(first.linkedAt));

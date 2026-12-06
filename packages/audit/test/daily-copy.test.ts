@@ -887,7 +887,7 @@ describe('runAuditDailyCopy', () => {
     // copyRows casts last_seq to int: the forged row is read with its own query.
     const days = await withAdmin(world, DRIVE_A, async (admin) => {
       const result = await admin.query<{ table_name: string; day: string; row_count: number }>(
-        "select table_name, pg_catalog.to_char(day, 'YYYY-MM-DD') as day, row_count from audit_copy order by table_name, day",
+        "select table_name, pg_catalog.to_char(day, 'YYYY-MM-DD') as day, row_count::int as row_count from audit_copy order by table_name, day",
       );
       return result.rows.map((row) => [row.table_name, row.day, row.row_count]);
     });
