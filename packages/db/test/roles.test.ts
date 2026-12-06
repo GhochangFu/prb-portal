@@ -44,10 +44,10 @@ const ROLE_ATTRIBUTES = [
 
 async function roleRows(admin: pg.Client): Promise<unknown[]> {
   const result = await admin.query(
-    `select rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
-       from pg_roles where rolname like 'prb\\_%' order by rolname`,
+    "select rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls from pg_roles where rolname like 'prb\\_%' order by rolname",
   );
-  return result.rows;
+  const rows: unknown[] = result.rows;
+  return rows;
 }
 
 describe('bootstrapRoles', () => {
@@ -70,9 +70,7 @@ describe('bootstrapRoles', () => {
     await world.reset();
     const admin = await world.admin('postgres');
     try {
-      for (const role of ['prb_migrator', 'prb_app', 'prb_owner', 'prb_read']) {
-        await admin.query(`drop role if exists ${role}`);
-      }
+      await admin.query('drop role if exists prb_migrator, prb_app, prb_owner, prb_read');
       const before = await admin.query("select rolname from pg_roles where rolname like 'prb\\_%'");
       expect(before.rows).toEqual([]);
 
@@ -109,24 +107,29 @@ describe('bootstrapRoles', () => {
       for (const arg of args) output.push(typeof arg === 'string' ? arg : JSON.stringify(arg));
     };
     for (const stream of [process.stdout, process.stderr]) {
-      vi.spyOn(stream, 'write').mockImplementation(((chunk: unknown) => {
+      vi.spyOn(stream, 'write').mockImplementation((chunk) => {
         record(chunk instanceof Uint8Array ? Buffer.from(chunk).toString() : chunk);
         return true;
-      }) as typeof stream.write);
+      });
     }
     for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-      vi.spyOn(console, method).mockImplementation(record);
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        record(...args);
+      });
     }
 
-    const first = await bootstrapRoles(world.adminUrl, {
-      PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
-      PRB_APP_PASSWORD: 'app-Test-Pw2',
-    });
-    const second = await bootstrapRoles(world.adminUrl, {
-      PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
-      PRB_APP_PASSWORD: 'app-Test-Pw3',
-    });
-    record(JSON.stringify(first ?? null), JSON.stringify(second ?? null));
+    await expect(
+      bootstrapRoles(world.adminUrl, {
+        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
+        PRB_APP_PASSWORD: 'app-Test-Pw2',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bootstrapRoles(world.adminUrl, {
+        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
+        PRB_APP_PASSWORD: 'app-Test-Pw3',
+      }),
+    ).resolves.toBeUndefined();
     vi.restoreAllMocks();
 
     const admin = await world.admin('postgres');
