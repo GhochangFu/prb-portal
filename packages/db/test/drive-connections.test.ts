@@ -13,6 +13,7 @@ import {
 } from '../src/index.js';
 import { withAdmin } from './support/clients.js';
 import { rejection } from './support/errors.js';
+import { insertDriveRows } from './support/registry-rows.js';
 import { startWorld, type World } from './support/world.js';
 
 let world: World;
@@ -93,18 +94,10 @@ describe('DriveConnections', () => {
 
   it('TC-R1-02-31 refuses a drive that is not ready', async () => {
     await world.stateC();
-    await withAdmin(world, 'prb_central', async (client) => {
-      await client.query('set role prb_owner');
-      for (const [code, state] of [
-        ['drive_c1', 'creating'],
-        ['drive_f1', 'failed'],
-      ] as const) {
-        await client.query(
-          'insert into drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, $5)',
-          [code, world.host, world.port, `prb_drive_${code}`, state],
-        );
-      }
-    });
+    await insertDriveRows(world, [
+      ['drive_c1', 'creating'],
+      ['drive_f1', 'failed'],
+    ]);
     const c = connect();
     try {
       for (const code of ['drive_c1', 'drive_f1']) {

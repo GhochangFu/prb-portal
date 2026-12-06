@@ -6,9 +6,11 @@ import {
   createDriveConnections,
   createDriveDatabase,
   loadDriveConnectionsConfig,
+  migrateAllDrives,
   type DriveConnections,
 } from '../src/index.js';
 import { withAdmin, withUrl } from './support/clients.js';
+import { testFolder } from './support/folders.js';
 import { dropPrbDatabases } from './support/sql.js';
 import { startSecondServer, type SecondServer } from './support/second-server.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
@@ -134,5 +136,47 @@ describe('a drive on another server', () => {
     } finally {
       await c.destroyAll();
     }
+  });
+
+  it('TC-R1-02-43 stops at a drive whose server does not answer, and a rerun completes', async () => {
+    await createDriveDatabase({ code: 'drive_a' }, { url: world.migratorUrl });
+    await createDriveDatabase(
+      { code: 'drive_big', host: s2.host, port: s2.port },
+      { url: world.migratorUrl },
+    );
+    await createDriveDatabase({ code: 'drive_c' }, { url: world.migratorUrl });
+    const dir = await testFolder('drive', {
+      '9201_test_add_probe': 'alter table application add column probe text',
+    });
+    const options = { url: world.migratorUrl, migrationsDir: dir };
+    s2Stopped = true;
+    await s2.stop();
+
+    const first = await migrateAllDrives(options);
+    expect(first).toMatchObject({
+      status: 'failed',
+      failedDrive: 'drive_big',
+      reason: 'drive_unavailable',
+      migrated: ['drive_a'],
+      notStarted: ['drive_c'],
+    });
+    await withAdmin(world, 'prb_drive_drive_c', async (client) => {
+      const columns = await client.query(
+        "select 1 from information_schema.columns where table_name = 'application' and column_name = 'probe'",
+      );
+      expect(columns.rows).toHaveLength(0);
+    });
+
+    await s2.start();
+    s2Stopped = false;
+    const second = await migrateAllDrives(options);
+    expect(second).toMatchObject({
+      status: 'ok',
+      drives: [
+        { code: 'drive_a', applied: [] },
+        { code: 'drive_big', applied: ['9201_test_add_probe'] },
+        { code: 'drive_c', applied: ['9201_test_add_probe'] },
+      ],
+    });
   });
 });

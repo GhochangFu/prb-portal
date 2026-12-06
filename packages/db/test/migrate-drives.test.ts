@@ -1,0 +1,337 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
+import { historyOf, withAdmin, withLogin } from './support/clients.js';
+import { rejection } from './support/errors.js';
+import { testFolder } from './support/folders.js';
+import { insertDriveRows } from './support/registry-rows.js';
+import { describeSchema } from './support/schema-description.js';
+import { APP_PASSWORD, startWorld, type World } from './support/world.js';
+
+let world: World;
+
+beforeAll(async () => {
+  world = await startWorld();
+});
+
+afterAll(async () => {
+  await world.stop();
+});
+
+const PROBE = { '9201_test_add_probe': 'alter table application add column probe text' };
+
+function opts(dir: string): { url: string; migrationsDir: string } {
+  return { url: world.migratorUrl, migrationsDir: dir };
+}
+
+function driveDb(code: string): string {
+  return `prb_drive_${code}`;
+}
+
+async function hasColumn(code: string, column: string): Promise<boolean> {
+  return withAdmin(world, driveDb(code), async (client) => {
+    const result = await client.query<{ found: number }>(
+      "select 1 as found from information_schema.columns where table_schema = 'public' and table_name = 'application' and column_name = $1",
+      [column],
+    );
+    return result.rows.length > 0;
+  });
+}
+
+async function driveHistory(code: string): Promise<string[]> {
+  return withAdmin(world, driveDb(code), async (client) =>
+    (await historyOf(client)).map((row) => row.name),
+  );
+}
+
+async function schemaVersion(code: string): Promise<string | null> {
+  return withAdmin(world, 'prb_central', async (client) => {
+    const result = await client.query<{ schema_version: string | null }>(
+      'select schema_version from drive_database where drive_code = $1',
+      [code],
+    );
+    return result.rows[0]?.schema_version ?? null;
+  });
+}
+
+async function schemaOf(code: string): Promise<string> {
+  return withAdmin(world, driveDb(code), (client) => describeSchema(client));
+}
+
+async function indexExists(code: string, index: string): Promise<boolean> {
+  return withAdmin(world, driveDb(code), async (client) => {
+    const result = await client.query<{ found: number }>(
+      "select 1 as found from pg_indexes where schemaname = 'public' and indexname = $1",
+      [index],
+    );
+    return result.rows.length > 0;
+  });
+}
+
+describe('migrateAllDrives', () => {
+  it('TC-R1-02-90 stops and reports the failed drive, rerun completes', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', {
+      ...PROBE,
+      '9202_test_add_probe_index': 'create index application_probe_idx on application (probe)',
+    });
+    await withAdmin(world, driveDb('drive_b'), async (client) => {
+      await client.query('set role prb_owner');
+      await client.query(
+        'create table x_block (v int); create index application_probe_idx on x_block (v);',
+      );
+    });
+    const before = {
+      history: {
+        drive_a: await driveHistory('drive_a'),
+        drive_b: await driveHistory('drive_b'),
+        drive_c: await driveHistory('drive_c'),
+      },
+      version: {
+        drive_b: await schemaVersion('drive_b'),
+        drive_c: await schemaVersion('drive_c'),
+      },
+    };
+
+    const first = await migrateAllDrives(opts(dir));
+    expect(first).toMatchObject({
+      status: 'failed',
+      failedDrive: 'drive_b',
+      migration: '9202_test_add_probe_index',
+      reason: 'migration_failed',
+      sqlState: '42P07',
+      migrated: ['drive_a'],
+      notStarted: ['drive_c'],
+    });
+
+    expect(await hasColumn('drive_a', 'probe')).toBe(true);
+    expect(await indexExists('drive_a', 'application_probe_idx')).toBe(true);
+    expect(await driveHistory('drive_a')).toEqual([
+      ...before.history.drive_a,
+      '9201_test_add_probe',
+      '9202_test_add_probe_index',
+    ]);
+    expect(await hasColumn('drive_b', 'probe')).toBe(false);
+    expect(await driveHistory('drive_b')).toEqual(before.history.drive_b);
+    expect(await hasColumn('drive_c', 'probe')).toBe(false);
+    expect(await driveHistory('drive_c')).toEqual(before.history.drive_c);
+    expect(await schemaVersion('drive_b')).toBe(before.version.drive_b);
+    expect(await schemaVersion('drive_c')).toBe(before.version.drive_c);
+
+    await withAdmin(world, driveDb('drive_b'), async (client) => {
+      await client.query('set role prb_owner');
+      await client.query('drop table x_block');
+    });
+    const second = await migrateAllDrives(opts(dir));
+    expect(second).toMatchObject({
+      status: 'ok',
+      drives: [
+        { code: 'drive_a', applied: [] },
+        { code: 'drive_b', applied: ['9201_test_add_probe', '9202_test_add_probe_index'] },
+        { code: 'drive_c', applied: ['9201_test_add_probe', '9202_test_add_probe_index'] },
+      ],
+    });
+    const a = await schemaOf('drive_a');
+    expect(await schemaOf('drive_b')).toEqual(a);
+    expect(await schemaOf('drive_c')).toEqual(a);
+  });
+
+  it('TC-R1-02-38 applies a new file to each drive, in the order of the drive code', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', PROBE);
+
+    const result = await migrateAllDrives(opts(dir));
+    expect(result).toEqual({
+      status: 'ok',
+      drives: [
+        { code: 'drive_a', applied: ['9201_test_add_probe'] },
+        { code: 'drive_b', applied: ['9201_test_add_probe'] },
+        { code: 'drive_c', applied: ['9201_test_add_probe'] },
+      ],
+      skipped: [],
+    });
+    for (const code of ['drive_a', 'drive_b', 'drive_c']) {
+      expect(await hasColumn(code, 'probe')).toBe(true);
+      expect((await driveHistory(code)).filter((n) => n === '9201_test_add_probe')).toHaveLength(1);
+      expect(await schemaVersion(code)).toBe('9201_test_add_probe');
+    }
+  });
+
+  it('TC-R1-02-40 a second run applies nothing', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', PROBE);
+    await migrateAllDrives(opts(dir));
+    const before = [
+      await driveHistory('drive_a'),
+      await driveHistory('drive_b'),
+      await driveHistory('drive_c'),
+    ];
+
+    const again = await migrateAllDrives(opts(dir));
+    expect(again.status).toBe('ok');
+    if (again.status !== 'ok') throw new Error('unreachable');
+    expect(again.drives).toEqual([
+      { code: 'drive_a', applied: [] },
+      { code: 'drive_b', applied: [] },
+      { code: 'drive_c', applied: [] },
+    ]);
+    expect([
+      await driveHistory('drive_a'),
+      await driveHistory('drive_b'),
+      await driveHistory('drive_c'),
+    ]).toEqual(before);
+  });
+
+  it('TC-R1-02-41 skips a drive that is not ready', async () => {
+    await world.drives('drive_a', 'drive_c');
+    await insertDriveRows(world, [
+      ['drive_c1', 'creating'],
+      ['drive_f1', 'failed'],
+    ]);
+    const dir = await testFolder('drive', PROBE);
+
+    const result = await migrateAllDrives(opts(dir));
+    expect(result.status).toBe('ok');
+    expect(result.drives.map((d) => d.code)).toEqual(['drive_a', 'drive_c']);
+    expect(result.skipped).toEqual(['drive_c1', 'drive_f1']);
+  });
+
+  it('TC-R1-02-44 2 runners at the same time apply each file 1 time', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', PROBE);
+
+    const [x, y] = await Promise.all([migrateAllDrives(opts(dir)), migrateAllDrives(opts(dir))]);
+    expect(x.status).toBe('ok');
+    expect(y.status).toBe('ok');
+    for (const code of ['drive_a', 'drive_b', 'drive_c']) {
+      const applied = [x, y].flatMap((r) => r.drives.filter((d) => d.code === code));
+      expect(applied.flatMap((d) => d.applied)).toEqual(['9201_test_add_probe']);
+      expect((await driveHistory(code)).filter((n) => n === '9201_test_add_probe')).toHaveLength(1);
+    }
+  });
+
+  it('TC-R1-02-45 gives up after the lock timeout and does not block the application', async () => {
+    await world.drives('drive_a');
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      await client.query("insert into application (application_no, name) values ('A-0001', 'A')");
+    });
+    const dir = await testFolder('drive', PROBE);
+
+    await withLogin(
+      world,
+      { user: 'prb_app', password: APP_PASSWORD },
+      driveDb('drive_a'),
+      async (app) => {
+        await app.query('begin');
+        await app.query(
+          "update application set payment_state = payment_state where application_no = 'A-0001'",
+        );
+        const started = Date.now();
+        const first = await migrateAllDrives(opts(dir));
+        expect(first).toMatchObject({
+          status: 'failed',
+          failedDrive: 'drive_a',
+          reason: 'lock_timeout',
+        });
+        expect(Date.now() - started).toBeLessThan(15000);
+        expect(await hasColumn('drive_a', 'probe')).toBe(false);
+        await withAdmin(world, driveDb('drive_a'), async (client) => {
+          const view = await client.query("select to_regclass('public.v_application') as v");
+          expect(view.rows[0]).toEqual({ v: 'v_application' });
+        });
+        await expect(app.query('commit')).resolves.toBeDefined();
+      },
+    );
+
+    const second = await migrateAllDrives(opts(dir));
+    expect(second.status).toBe('ok');
+    expect(await hasColumn('drive_a', 'probe')).toBe(true);
+  });
+
+  it('TC-R1-02-47 refuses a changed drive file before any change', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', PROBE, {
+      name: '0001_standard_schema',
+      change: (s) => s.replace('-- ', '--  '),
+    });
+
+    const result = await migrateAllDrives(opts(dir));
+    expect(result).toMatchObject({
+      status: 'failed',
+      failedDrive: 'drive_a',
+      reason: 'migration_changed',
+      migration: '0001_standard_schema',
+      migrated: [],
+      notStarted: ['drive_b', 'drive_c'],
+    });
+    for (const code of ['drive_a', 'drive_b', 'drive_c']) {
+      expect(await hasColumn(code, 'probe')).toBe(false);
+    }
+  });
+
+  it('TC-R1-02-48 a new drive has the same schema as a migrated drive', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', PROBE);
+    await migrateAllDrives(opts(dir));
+
+    await createDriveDatabase({ code: 'drive_d' }, opts(dir));
+    expect(await schemaOf('drive_d')).toEqual(await schemaOf('drive_a'));
+  });
+
+  it('TC-R1-02-49 refuses the application login before it connects to a drive', async () => {
+    await world.drives('drive_a', 'drive_b');
+    const dir = await testFolder('drive', PROBE);
+
+    const error = await rejection(migrateAllDrives({ url: world.appUrl, migrationsDir: dir }));
+    expect((error as { code?: unknown }).code).toBe('not_migration_login');
+    expect(await hasColumn('drive_a', 'probe')).toBe(false);
+    expect(await hasColumn('drive_b', 'probe')).toBe(false);
+  });
+
+  it('TC-R1-02-57 prb_app gets data changes only on a table that a later file adds', async () => {
+    await world.drives('drive_a');
+    const dir = await testFolder('drive', {
+      '9204_test_new_table': 'create table t_new (id int generated always as identity, v text)',
+    });
+    await migrateAllDrives(opts(dir));
+
+    await withLogin(
+      world,
+      { user: 'prb_app', password: APP_PASSWORD },
+      driveDb('drive_a'),
+      async (app) => {
+        const inserted = await app.query<{ id: number }>(
+          "insert into t_new (v) values ('x') returning id",
+        );
+        expect(inserted.rows).toEqual([{ id: 1 }]);
+        const rows = await app.query<{ id: number; v: string }>('select id, v from t_new');
+        expect(rows.rows).toEqual([{ id: 1, v: 'x' }]);
+      },
+    );
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      const has = async (role: string, privilege: string): Promise<boolean> => {
+        const result = await client.query<{ ok: boolean }>(
+          "select has_table_privilege($1, 't_new', $2) as ok",
+          [role, privilege],
+        );
+        return result.rows[0]?.ok === true;
+      };
+      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        expect(await has('prb_app', p)).toBe(true);
+      }
+      for (const p of ['TRUNCATE', 'REFERENCES', 'TRIGGER']) {
+        expect(await has('prb_app', p)).toBe(false);
+      }
+      for (const p of [
+        'SELECT',
+        'INSERT',
+        'UPDATE',
+        'DELETE',
+        'TRUNCATE',
+        'REFERENCES',
+        'TRIGGER',
+      ]) {
+        expect(await has('prb_read', p)).toBe(false);
+      }
+    });
+  });
+});
