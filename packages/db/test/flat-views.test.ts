@@ -12,7 +12,7 @@ import {
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection, sqlState } from './support/errors.js';
 import { testFolder } from './support/folders.js';
-import { MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
 let world: World;
 
@@ -73,6 +73,23 @@ async function sqlUser(): Promise<void> {
 
 async function asSqlUser<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
   return withLogin(world, SQL_USER, driveDb('drive_a'), fn);
+}
+
+// The SQLSTATE of an insert, an update and a delete through v_application as prb_app. The default
+// privileges give prb_app data changes on a new view; the rebuild must take them away.
+async function appWritesOnView(): Promise<unknown[]> {
+  return withLogin(
+    world,
+    { user: 'prb_app', password: APP_PASSWORD },
+    driveDb('drive_a'),
+    async (app) => [
+      await sqlState(
+        app.query("insert into v_application (application_no, name) values ('V-0001', 'V')"),
+      ),
+      await sqlState(app.query('update v_application set name = name')),
+      await sqlState(app.query('delete from v_application')),
+    ],
+  );
 }
 
 async function insertApplication(
@@ -277,6 +294,7 @@ describe('flat views', () => {
     await asSqlUser(async (client) => {
       await expect(client.query('select * from v_application')).resolves.toBeDefined();
     });
+    expect(await appWritesOnView()).toEqual(['42501', '42501', '42501']);
   });
 
   it('TC-R1-02-72 a refresh removes a key that the list does not have', async () => {
@@ -329,6 +347,7 @@ describe('flat views', () => {
     await asSqlUser(async (client) => {
       await expect(client.query('select * from v_application')).resolves.toBeDefined();
     });
+    expect(await appWritesOnView()).toEqual(['42501', '42501', '42501']);
   });
 
   it('TC-R1-02-59 the migration login needs no superuser', async () => {
