@@ -9,7 +9,7 @@ import {
   migrateCentral,
   refreshFlatViews,
 } from '../src/index.js';
-import { withAdmin, withLogin } from './support/clients.js';
+import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection, sqlState } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
@@ -28,10 +28,6 @@ const SQL_USER = { user: 'sql_user_1', password: 'sql-Test-Pw5' };
 
 function v(): { url: string } {
   return { url: world.migratorUrl };
-}
-
-function driveDb(code: string): string {
-  return `prb_drive_${code}`;
 }
 
 interface ViewColumn {

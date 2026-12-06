@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
-import { historyOf, withAdmin, withLogin } from './support/clients.js';
+import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { insertDriveRows } from './support/registry-rows.js';
@@ -21,10 +21,6 @@ const PROBE = { '9201_test_add_probe': 'alter table application add column probe
 
 function opts(dir: string): { url: string; migrationsDir: string } {
   return { url: world.migratorUrl, migrationsDir: dir };
-}
-
-function driveDb(code: string): string {
-  return `prb_drive_${code}`;
 }
 
 async function hasColumn(code: string, column: string): Promise<boolean> {
