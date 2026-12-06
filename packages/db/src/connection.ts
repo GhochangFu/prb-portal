@@ -52,3 +52,27 @@ export function openDatabase<T>(target: ConnectionTarget, poolMax: number): Kyse
   pool.on('error', () => undefined);
   return new Kysely<T>({ dialect: new PostgresDialect({ pool }) });
 }
+
+const NODE_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENOTFOUND',
+  'EPIPE',
+]);
+const SERVER_STATES = new Set(['57P01', '57P02', '57P03']);
+
+// True when the server cannot be reached or has closed the connection (not a SQL error).
+export function isUnavailable(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = 'code' in error && typeof error.code === 'string' ? error.code : undefined;
+  if (code !== undefined) {
+    if (NODE_CODES.has(code) || SERVER_STATES.has(code) || code.startsWith('08')) return true;
+  }
+  const message = 'message' in error && typeof error.message === 'string' ? error.message : '';
+  return (
+    message.startsWith('Connection terminated') ||
+    message.startsWith('timeout exceeded when trying to connect')
+  );
+}

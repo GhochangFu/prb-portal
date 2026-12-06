@@ -1,7 +1,12 @@
 // Makes one drive database: the registry row, the database, the grants and the standard schema.
 import { sql, type Kysely } from 'kysely';
-import { openDatabase, parseConnectionUrl } from './connection.js';
-import { DriveCreationError, DriveExistsError, MigrationError } from './errors.js';
+import { isUnavailable, openDatabase, parseConnectionUrl } from './connection.js';
+import {
+  DriveCreationError,
+  DriveExistsError,
+  DriveUnavailableError,
+  MigrationError,
+} from './errors.js';
 import { driveHooks } from './flat-views.js';
 import type { MigrationOptions } from './migrate-central.js';
 import { DRIVE_MIGRATIONS_DIR, loadMigrationFiles } from './migration-files.js';
@@ -12,6 +17,9 @@ import type { CentralDatabase } from './schema.js';
 
 export interface NewDrive {
   code: string;
+  // The server of the drive database. The default is the server of options.url.
+  host?: string;
+  port?: number;
 }
 
 export interface CreatedDrive {
@@ -47,27 +55,34 @@ export async function createDriveDatabase(
 
   const target = parseConnectionUrl(options.url);
   const central = openDatabase<CentralDatabase>(target, 1);
+  // The server of the drive. The user, the password and the TLS settings are the ones of the URL.
+  const host = drive.host ?? target.host;
+  const port = drive.port ?? target.port;
+  const server = { ...target, host, port };
+  let serverDb: Kysely<unknown> | undefined;
   let driveDb: Kysely<unknown> | undefined;
   try {
     await assertMigrationLogin(central);
     const claimed = await claimDrive(central, {
       driveCode: drive.code,
-      host: target.host,
-      port: target.port,
+      host,
+      port,
       databaseName,
     });
     if (!claimed) throw new DriveExistsError(drive.code);
 
     try {
-      if (!(await databaseExists(central, databaseName))) {
+      // Each drive server has its own prb_central: the database is made on that server.
+      serverDb = openDatabase<unknown>({ ...server, database: 'prb_central' }, 1);
+      if (!(await databaseExists(serverDb, databaseName))) {
         await sql`create database ${sql.id(databaseName)} owner prb_owner encoding 'UTF8' template template0`.execute(
-          central,
+          serverDb,
         );
       }
-      await sql`revoke all on database ${sql.id(databaseName)} from public`.execute(central);
-      await sql`grant connect on database ${sql.id(databaseName)} to prb_app`.execute(central);
+      await sql`revoke all on database ${sql.id(databaseName)} from public`.execute(serverDb);
+      await sql`grant connect on database ${sql.id(databaseName)} to prb_app`.execute(serverDb);
 
-      driveDb = openDatabase<unknown>({ ...target, database: databaseName }, 1);
+      driveDb = openDatabase<unknown>({ ...server, database: databaseName }, 1);
       // A retry after a failure must find an empty database.
       if (await hasTable(driveDb)) throw new DriveExistsError(drive.code);
       try {
@@ -84,11 +99,13 @@ export async function createDriveDatabase(
       await setDriveState(central, drive.code, 'ready', schemaVersion);
     } catch (error) {
       await setDriveState(central, drive.code, 'failed');
+      if (isUnavailable(error)) throw new DriveUnavailableError(drive.code);
       throw error;
     }
     return { code: drive.code, databaseName, state: 'ready', schemaVersion };
   } finally {
     await driveDb?.destroy();
+    await serverDb?.destroy();
     await central.destroy();
   }
 }

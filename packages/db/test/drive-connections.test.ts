@@ -153,9 +153,9 @@ describe('DriveConnections', () => {
       const db = await c.get('drive_a');
       let largest = 0;
       await withAdmin(world, 'postgres', async (client) => {
-        let running = true;
+        const state = { running: true };
         const sampler = (async () => {
-          while (running) {
+          while (state.running) {
             largest = Math.max(largest, await activity(client, 'prb_drive_drive_a'));
             await new Promise((r) => setTimeout(r, 50));
           }
@@ -165,7 +165,7 @@ describe('DriveConnections', () => {
           const results = await Promise.all(queries);
           expect(results).toHaveLength(5);
         } finally {
-          running = false;
+          state.running = false;
           await sampler;
         }
       });

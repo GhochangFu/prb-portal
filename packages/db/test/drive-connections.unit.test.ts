@@ -1,4 +1,5 @@
-import type { Kysely } from 'kysely';
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import type { DriveDatabase } from '../src/index.js';
 import { DriveConnections } from '../src/index.js';
@@ -6,7 +7,10 @@ import { DriveConnections } from '../src/index.js';
 describe('DriveConnections with a fake registry', () => {
   it('TC-R1-02-29 makes one instance for a drive when 2 requests come at the same time', async () => {
     let calls = 0;
-    const instance = {} as Kysely<DriveDatabase>;
+    // A real instance that never connects: the test only compares the object.
+    const instance = new Kysely<DriveDatabase>({
+      dialect: new PostgresDialect({ pool: new pg.Pool() }),
+    });
     const connections = new DriveConnections({
       lookup: (code) =>
         Promise.resolve(

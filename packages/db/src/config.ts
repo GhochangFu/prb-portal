@@ -30,3 +30,26 @@ export function loadMigrationConfig(env: NodeJS.ProcessEnv): MigrationConfig {
   const s = parseSettings(migrationSchema, env);
   return { migrationDatabaseUrl: s.MIGRATION_DATABASE_URL };
 }
+
+const drivePoolSchema = z.object({
+  CENTRAL_DATABASE_URL: postgresUrl,
+  // A whole number from 1 to 50. The default is 5.
+  DRIVE_POOL_MAX: z
+    .string()
+    .regex(/^[0-9]{1,2}$/)
+    .refine((value) => Number(value) >= 1 && Number(value) <= 50)
+    .optional(),
+});
+
+export interface DriveConnectionsConfig {
+  centralDatabaseUrl: string;
+  drivePoolMax: number;
+}
+
+export function loadDriveConnectionsConfig(env: NodeJS.ProcessEnv): DriveConnectionsConfig {
+  const s = parseSettings(drivePoolSchema, env);
+  return {
+    centralDatabaseUrl: s.CENTRAL_DATABASE_URL,
+    drivePoolMax: s.DRIVE_POOL_MAX === undefined ? 5 : Number(s.DRIVE_POOL_MAX),
+  };
+}
