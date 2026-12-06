@@ -164,6 +164,9 @@ table gets an entry with a status:
 - These errors stop the whole run at once: an error of `prb_central` (except an `AuditJobError` of
   one table of the copy job), and a store that does not answer.
 
+Timeouts: a store call fails after 5 s without a connection or 120 s without an answer, and the
+server ends a job database session that stays idle in a transaction for 5 minutes.
+
 At the end of the run, the job writes its info line, with a `failed` count. Then `audit-link` and
 `audit-daily-copy` fail with `AuditJobError` `tables_failed` when an entry is `failed`, so BullMQ
 tries again and `audit_job_failed` shows the failure. `audit-chain-check` does not fail for a

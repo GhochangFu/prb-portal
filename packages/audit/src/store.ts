@@ -75,10 +75,28 @@ function lastModified(version: ObjectVersion): number {
   return version.LastModified?.getTime() ?? Number.POSITIVE_INFINITY;
 }
 
-export function createS3AuditStore(config: AuditS3Config): AuditStore {
+// The timeouts of each store call, in ms. A call that has no connection after connectionTimeoutMs,
+// or no full answer after requestTimeoutMs, fails with a TimeoutError (the SDK then tries again).
+// Without them, a store that accepts the connection and never answers keeps the job, and its
+// transaction and advisory lock, open for ever.
+export interface AuditStoreTimeouts {
+  connectionTimeoutMs?: number; // default 5 000
+  requestTimeoutMs?: number; // default 120 000
+}
+
+export function createS3AuditStore(
+  config: AuditS3Config,
+  timeouts: AuditStoreTimeouts = {},
+): AuditStore {
   const { accessKeyId, secretAccessKey } = config;
   const client = new S3Client({
     region: config.region,
+    requestHandler: {
+      connectionTimeout: timeouts.connectionTimeoutMs ?? 5_000,
+      requestTimeout: timeouts.requestTimeoutMs ?? 120_000,
+      // Without this, a request timeout only logs a warning.
+      throwOnRequestTimeout: true,
+    },
     ...(config.endpoint === undefined ? {} : { endpoint: config.endpoint, forcePathStyle: true }),
     ...(accessKeyId === undefined || secretAccessKey === undefined
       ? {}

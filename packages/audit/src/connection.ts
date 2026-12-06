@@ -49,6 +49,10 @@ function createPool(target: ConnectionTarget, poolMax: number): pg.Pool {
     ...(target.ssl === undefined ? {} : { ssl: target.ssl }),
     max: poolMax,
     connectionTimeoutMillis: 5000,
+    // The server ends a transaction that is idle for 5 minutes (for example a job that waits on a
+    // store call that hangs), so that it does not keep its locks. No statement timeout: a long link
+    // of a backlog must not fail.
+    idle_in_transaction_session_timeout: 300_000,
   });
   // An idle client of a stopped server must not stop the process.
   pool.on('error', () => undefined);
