@@ -294,21 +294,32 @@ function scalarText(value: unknown): string {
   throw new TypeError('not a JSON value');
 }
 
-// A step of the writer: a text to write, or a value to write.
-type Step = { text: string } | { value: unknown };
+// A step of the writer: a text to write, a value to write, or the end of an array or an object.
+type Step = { text: string } | { value: unknown } | { leave: object };
 
-// Writes with an explicit stack (no recursion: a deep value cannot overflow the call stack).
+// Writes with an explicit stack (no recursion: a deep value cannot overflow the call stack). The
+// arrays and objects on the path from the root to the value are kept: a value that holds itself
+// (a cycle) is refused with a TypeError. A value used 2 times, not on its own path, is written.
 function valueText(root: unknown): string {
   const out: string[] = [];
   const steps: Step[] = [{ value: root }];
+  const path = new Set<object>();
   for (let step = steps.pop(); step !== undefined; step = steps.pop()) {
     if ('text' in step) {
       out.push(step.text);
       continue;
     }
+    if ('leave' in step) {
+      path.delete(step.leave);
+      continue;
+    }
     const { value } = step;
     // The parts of an array or an object, in the order of the text.
     const parts: Step[] = [];
+    if (typeof value === 'object' && value !== null && !(value instanceof JsonNumber)) {
+      if (path.has(value)) throw new TypeError('cyclic value');
+      path.add(value);
+    }
     if (Array.isArray(value)) {
       const items: unknown[] = value;
       parts.push({ text: '[' });
@@ -316,7 +327,7 @@ function valueText(root: unknown): string {
         if (i > 0) parts.push({ text: ', ' });
         parts.push({ value: item });
       });
-      parts.push({ text: ']' });
+      parts.push({ text: ']' }, { leave: value });
     } else if (typeof value === 'object' && value !== null && !(value instanceof JsonNumber)) {
       if (!isPlainObject(value)) throw new TypeError('not a JSON value');
       const members = Object.entries(value as Record<string, unknown>).map(([key, member]) => ({
@@ -330,11 +341,11 @@ function valueText(root: unknown): string {
         if (i > 0) parts.push({ text: ', ' });
         parts.push({ text: entry.key }, { value: entry.member });
       });
-      parts.push({ text: '}' });
+      parts.push({ text: '}' }, { leave: value });
     } else {
       out.push(scalarText(value));
     }
-    // The stack gives the parts back in the reverse order.
+    // The stack gives the parts back in the reverse order: { leave } (the last part) comes last.
     for (let i = parts.length - 1; i >= 0; i -= 1) steps.push(parts[i] ?? { text: '' });
   }
   return out.join('');

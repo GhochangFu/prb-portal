@@ -99,10 +99,10 @@ async function triggerProblem(db: Kysely<unknown>, table: AuditTable): Promise<s
 // The row of the line and its hash, or null when the line cannot be read or hashed. Only a changed
 // row gives null (for example a recorded_at of infinity gives a TypeError of auditHash). This is
 // code without the database: no error of the connection comes from here.
-function readRow(line: string): { row: AuditRow; hash: string } | null {
+function readRow(line: string, table: AuditTable): { row: AuditRow; hash: string } | null {
   try {
     const row = parseAuditLine(line);
-    return { row, hash: auditHash(row) };
+    return { row, hash: auditHash(row, table) };
   } catch {
     return null;
   }
@@ -124,7 +124,7 @@ async function walkChain(
       const seq = BigInt(linked.seq);
       const expected = walk.lastSeq === null ? 1n : walk.lastSeq + 1n;
       if (seq !== expected) return { reason: 'missing_row', firstBrokenSeq: Number(expected) };
-      const read = readRow(linked.line);
+      const read = readRow(linked.line, table);
       if (read === null || read.row.hash !== read.hash) {
         return { reason: 'hash_mismatch', firstBrokenSeq: Number(seq) };
       }

@@ -56,8 +56,11 @@ const INTEGER = /^-?[0-9]+$/;
 const TIMESTAMP =
   /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,6}))?(?:Z|\+00:00)$/;
 
-// The table of a row: audit_change when the row has the key `operation`.
-function tableOf(row: AuditRow): AuditTable {
+// The table of a row: the table that the caller gives. Without it, audit_change when the row has
+// the key `operation`. A caller that knows the table gives it: a later column named operation of
+// audit_event is not a hash column.
+function tableOf(row: AuditRow, table: AuditTable | undefined): AuditTable {
+  if (table !== undefined) return table;
   return Object.hasOwn(row, 'operation') ? 'audit_change' : 'audit_event';
 }
 
@@ -126,8 +129,13 @@ function columnValue(row: AuditRow, column: string): JsonValue {
 }
 
 // The object of the hash columns of the row (and `hash` for a line).
-function columnsObject(row: AuditRow, withHash: boolean): Record<string, JsonValue> {
-  const columns = tableOf(row) === 'audit_change' ? AUDIT_CHANGE_COLUMNS : AUDIT_EVENT_COLUMNS;
+function columnsObject(
+  row: AuditRow,
+  withHash: boolean,
+  table: AuditTable | undefined,
+): Record<string, JsonValue> {
+  const columns =
+    tableOf(row, table) === 'audit_change' ? AUDIT_CHANGE_COLUMNS : AUDIT_EVENT_COLUMNS;
   const object: Record<string, JsonValue> = {};
   for (const column of columns) object[column] = columnValue(row, column);
   if (withHash) object.hash = columnValue(row, 'hash');
@@ -135,14 +143,14 @@ function columnsObject(row: AuditRow, withHash: boolean): Record<string, JsonVal
 }
 
 // SHA-256 (64 lowercase hexadecimal characters) of the canonical text of the hash columns.
-export function auditHash(row: AuditRow): string {
-  const text = canonicalJson(columnsObject(row, false));
+export function auditHash(row: AuditRow, table?: AuditTable): string {
+  const text = canonicalJson(columnsObject(row, false, table));
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
 // One line of a copy: the canonical text of the hash columns and `hash`.
-export function auditLine(row: AuditRow): string {
-  return canonicalJson(columnsObject(row, true));
+export function auditLine(row: AuditRow, table?: AuditTable): string {
+  return canonicalJson(columnsObject(row, true, table));
 }
 
 // A line (or a to_jsonb(row)::text) as a row, without loss: each number is a JsonNumber.
