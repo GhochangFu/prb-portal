@@ -1,6 +1,6 @@
-// The queue `audit` of the worker (design 14.3, 14.4): the jobs audit-link, audit-chain-check and
-// audit-daily-copy, their schedule, 2 workers at the same time, a BullMQ retry, the login of the
-// database sessions, and no secret in any output. The job functions are tested in
+// The audit queues of the worker (design 14.3, 14.4): the job audit-link on the queue audit-link,
+// the jobs audit-chain-check and audit-daily-copy on the queue audit, their schedule, 2 workers at
+// the same time, a BullMQ retry, the login of the database sessions, and no secret in any output. The job functions are tested in
 // packages/audit/test; these tests run them through Redis and the worker. Each test has a new
 // BullMQ prefix (a new, empty queue) and a new bucket (a locked object cannot be removed).
 //
@@ -20,6 +20,7 @@ import {
 import {
   auditHash,
   checkAuditChain,
+  createS3AuditStore,
   parseAuditLine,
   type AuditChainCheckEntry,
   type AuditCopyEntry,
@@ -66,6 +67,8 @@ const D = '2026-12-06';
 const CLOCK = '2026-12-07T01:00:00+05:30';
 const ON_D = '2026-12-06T10:00:00+05:30';
 const JOB_TIMEOUT = 45_000;
+// The queue of the link job (finding G4: a long job of the queue audit must not stop the link).
+const LINK_QUEUE = 'audit-link';
 // After a restart, the S3 store can take about 20 to 35 s before the first copy completes.
 const RESTART_TIMEOUT = 90_000;
 // pino levels.
@@ -129,13 +132,16 @@ function workerEnv(bucket: string, changes: Record<string, string> = {}): NodeJS
 
 interface Setup {
   config: WorkerConfig;
-  queue: Queue;
+  queue: Queue; // the queue audit
   events: QueueEvents;
+  linkQueue: Queue; // the queue audit-link
+  linkEvents: QueueEvents;
   log: LogCapture;
 }
 
-// The workers (each with the same settings, Redis and prefix), a queue `audit` and its events.
-// All workers write to the same log capture.
+// The workers (each with the same settings, Redis and prefix), the queues `audit` and
+// `audit-link` and their events. All workers write to the same log capture. `before` runs on the
+// queue `audit` before the workers start.
 async function setup(
   options: {
     bucket?: string;
@@ -145,6 +151,7 @@ async function setup(
     now?: () => Date;
     store?: AuditStore;
     env?: Record<string, string>;
+    before?: (queue: Queue) => Promise<unknown>;
   } = {},
 ): Promise<Setup> {
   const bucket = options.bucket ?? (await newBucket());
@@ -158,36 +165,48 @@ async function setup(
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.store === undefined ? {} : { store: options.store }),
   };
+  const connection = new Redis(redis.url, { maxRetriesPerRequest: null });
+  const queue = new Queue(QUEUES.audit, { connection, prefix });
+  const linkQueue = new Queue(LINK_QUEUE, { connection, prefix });
+  const events = new QueueEvents(QUEUES.audit, { connection: { url: redis.url }, prefix });
+  const linkEvents = new QueueEvents(LINK_QUEUE, { connection: { url: redis.url }, prefix });
+  closers.push(
+    () => connection.quit(),
+    () => queue.close(),
+    () => linkQueue.close(),
+    () => events.close(),
+    () => linkEvents.close(),
+  );
+  await Promise.all([events.waitUntilReady(), linkEvents.waitUntilReady()]);
+  if (options.before !== undefined) await options.before(queue);
   const workers = await Promise.all(
     Array.from({ length: options.workers ?? 1 }, () => startWorker(config, workerOptions)),
   );
-  const connection = new Redis(redis.url, { maxRetriesPerRequest: null });
-  const queue = new Queue(QUEUES.audit, { connection, prefix });
-  const events = new QueueEvents(QUEUES.audit, { connection: { url: redis.url }, prefix });
-  await events.waitUntilReady();
-  closers.push(
-    ...workers.map((worker) => () => worker.close()),
-    () => events.close(),
-    () => queue.close(),
-    () => connection.quit(),
-  );
-  return { config, queue, events, log };
+  closers.push(...workers.map((worker) => () => worker.close()));
+  return { config, queue, events, linkQueue, linkEvents, log };
+}
+
+// The queue of a job and its events: audit-link on the queue audit-link, the other jobs on the
+// queue audit.
+function queueOf(setup: Setup, name: string): { queue: Queue; events: QueueEvents } {
+  return name === AUDIT_JOBS.link
+    ? { queue: setup.linkQueue, events: setup.linkEvents }
+    : { queue: setup.queue, events: setup.events };
 }
 
 // Adds the job and waits until it completes. The result is the return value of the job function.
-async function runJob(
-  { queue, events }: Setup,
-  name: string,
-  opts: JobsOptions = {},
-): Promise<unknown> {
+async function runJob(setup: Setup, name: string, opts: JobsOptions = {}): Promise<unknown> {
+  const { queue, events } = queueOf(setup, name);
   const job = await queue.add(name, {}, opts);
   return job.waitUntilFinished(events, JOB_TIMEOUT);
 }
 
 // Adds the jobs at the same time and waits until each completes.
 async function runJobsTogether(setup: Setup, names: readonly string[]): Promise<unknown[]> {
-  const jobs = await Promise.all(names.map((name) => setup.queue.add(name, {})));
-  return Promise.all(jobs.map((job) => job.waitUntilFinished(setup.events, JOB_TIMEOUT)));
+  const jobs = await Promise.all(names.map((name) => queueOf(setup, name).queue.add(name, {})));
+  return Promise.all(
+    jobs.map((job) => job.waitUntilFinished(queueOf(setup, job.name).events, JOB_TIMEOUT)),
+  );
 }
 
 // The first job of the queue with this name that is completed or failed.
@@ -393,8 +412,8 @@ async function sourceFiles(dir: string): Promise<string[]> {
     .map((entry) => `${entry.parentPath}/${entry.name}`);
 }
 
-describe('the queue audit of the worker', () => {
-  it('TC-R1-03-107 the worker registers audit-link each 60000 ms and runs it', async () => {
+describe('the audit queues of the worker', () => {
+  it('TC-R1-03-107 the worker registers audit-link each 60000 ms on the queue audit-link and runs it', async () => {
     await world.stateA();
     await registryRows([
       ['drive_c1', 'creating'],
@@ -410,16 +429,19 @@ describe('the queue audit of the worker', () => {
 
     // No AUDIT_LINK_INTERVAL_SECONDS: the default 60 s.
     // The default of the worker: the schedulers are registered.
-    const { queue, log } = await setup({ schedule: 'default' });
+    const { queue, linkQueue, log } = await setup({ schedule: 'default' });
 
-    const schedulers = await queue.getJobSchedulers();
-    expect(schedulers.find((s) => s.key === AUDIT_JOBS.link)).toMatchObject({
+    expect(QUEUES).toEqual({ system: 'system', audit: 'audit', auditLink: LINK_QUEUE });
+    const schedulers = await linkQueue.getJobSchedulers();
+    expect(schedulers).toHaveLength(1);
+    expect(schedulers[0]).toMatchObject({
       key: 'audit-link',
       name: 'audit-link',
       every: 60_000,
     });
+    expect((await queue.getJobSchedulers()).map((s) => s.key)).not.toContain(AUDIT_JOBS.link);
     // The first job of the scheduler runs at once.
-    const job = await firstFinished(queue, AUDIT_JOBS.link);
+    const job = await firstFinished(linkQueue, AUDIT_JOBS.link);
     expect(job.failedReason).toBeUndefined();
     // prb_central / audit_change links 4 rows: the 2 registry inserts add 2 unlinked rows.
     expect(job.returnvalue).toEqual({
@@ -462,6 +484,41 @@ describe('the queue audit of the worker', () => {
         msg: 'audit job failed',
       },
     ]);
+  });
+
+  // Finding G4: each queue runs only its own jobs. A job of the other queue fails as an unknown
+  // job, and the failure of each worker gives the same audit_job_failed line.
+  it('TC-R1-03-107 (wrong queue) a job on the wrong audit queue fails with unknown_job', async () => {
+    const setup_ = await setup();
+    const cases = [
+      [setup_.queue, setup_.events, AUDIT_JOBS.link],
+      [setup_.linkQueue, setup_.linkEvents, AUDIT_JOBS.dailyCopy],
+      [setup_.linkQueue, setup_.linkEvents, AUDIT_JOBS.chainCheck],
+      [setup_.linkQueue, setup_.linkEvents, 'audit-unknown'],
+    ] as const;
+
+    for (const [queue, events, name] of cases) {
+      const job = await queue.add(name, {});
+      await expect(job.waitUntilFinished(events, JOB_TIMEOUT), name).rejects.toThrow('unknown_job');
+      expect((await queue.getJob(job.id ?? ''))?.failedReason, name).toBe('unknown_job');
+    }
+    const lines = await waitFor(() => {
+      const found = failedLines(setup_.log);
+      return found.length === cases.length ? found : undefined;
+    }, 'audit_job_failed lines');
+    const fields = (line: LogLine): LogLine =>
+      Object.fromEntries(Object.entries(line).filter(([key]) => key !== 'time'));
+    expect(lines.map(fields)).toEqual(
+      cases.map(([, , name]) => ({
+        level: ERROR,
+        service: 'worker',
+        event: 'audit_job_failed',
+        job: name,
+        attempt: 1,
+        errorName: 'Error',
+        msg: 'audit job failed',
+      })),
+    );
   });
 
   it('TC-R1-03-56 the job audit-chain-check of the queue audit completes', async () => {
@@ -532,11 +589,9 @@ describe('the queue audit of the worker', () => {
 
     const schedulers = await setup_.queue.getJobSchedulers();
     const byKey = [...schedulers].sort((a, b) => a.key.localeCompare(b.key));
-    expect(byKey.map((s) => s.key)).toEqual([
-      'audit-chain-check',
-      'audit-daily-copy',
-      'audit-link',
-    ]);
+    expect(byKey.map((s) => s.key)).toEqual(['audit-chain-check', 'audit-daily-copy']);
+    const linkSchedulers = await setup_.linkQueue.getJobSchedulers();
+    expect(linkSchedulers.map((s) => s.key)).toEqual(['audit-link']);
     const template = { opts: { attempts: 5, backoff: { type: 'exponential', delay: 60_000 } } };
     expect(byKey[0]).toMatchObject({
       name: 'audit-chain-check',
@@ -550,7 +605,7 @@ describe('the queue audit of the worker', () => {
       tz: 'Asia/Kolkata',
       template,
     });
-    expect(byKey[2]).toMatchObject({ name: 'audit-link', every: 60_000, template });
+    expect(linkSchedulers[0]).toMatchObject({ name: 'audit-link', every: 60_000, template });
 
     const results = await runJobsTogether(setup_, [AUDIT_JOBS.chainCheck, AUDIT_JOBS.chainCheck]);
 
@@ -562,15 +617,18 @@ describe('the queue audit of the worker', () => {
   // Finding G2: audit-link runs each 60 s. Without a limit, Redis keeps each finished job for ever.
   it('TC-R1-03-66 (finished jobs) the jobs of each scheduler keep only the last 1000 completed and 5000 failed jobs', async () => {
     await world.stateA();
-    const { queue } = await setup({ schedule: true });
+    const { queue, linkQueue } = await setup({
+      schedule: true,
+      env: { AUDIT_LINK_INTERVAL_SECONDS: '600' },
+    });
 
-    const schedulers = await queue.getJobSchedulers();
-    expect(schedulers.map((s) => s.key).sort()).toEqual([
-      'audit-chain-check',
-      'audit-daily-copy',
-      'audit-link',
-    ]);
-    for (const scheduler of schedulers) {
+    const audit = await queue.getJobSchedulers();
+    const link = await linkQueue.getJobSchedulers();
+    expect(audit.map((s) => s.key).sort()).toEqual(['audit-chain-check', 'audit-daily-copy']);
+    expect(link.map((s) => s.key)).toEqual(['audit-link']);
+    // every = AUDIT_LINK_INTERVAL_SECONDS x 1000.
+    expect(link[0]?.every).toBe(600_000);
+    for (const scheduler of [...audit, ...link]) {
       expect(scheduler.template?.opts, scheduler.key).toEqual({
         attempts: 5,
         backoff: { type: 'exponential', delay: 60_000 },
@@ -596,6 +654,79 @@ describe('the queue audit of the worker', () => {
       .sort((a, b) => a[0] - b[0]);
     // The second job starts after the first job ends.
     expect(times[1]?.[0]).toBeGreaterThanOrEqual(times[0]?.[1] ?? Number.POSITIVE_INFINITY);
+  });
+
+  // Finding G4: audit-link has its own queue and worker. A long job of the queue audit (here a
+  // daily copy whose store check waits until the test releases it) does not stop the link.
+  it('TC-R1-03-66 (link queue) an audit-link job completes while a long job of the queue audit runs', async () => {
+    await state67();
+    await addUnlinked(DRIVE_A, 2, 1);
+    const bucket = await newBucket();
+    const real = createS3AuditStore({
+      bucket,
+      endpoint: s3.endpoint,
+      region: s3.region,
+      accessKeyId: s3.workerKeys.accessKeyId,
+      secretAccessKey: s3.workerKeys.secretAccessKey,
+    });
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let waiting = false;
+    const store: AuditStore = {
+      ...real,
+      assertWriteOnce: async () => {
+        waiting = true;
+        await gate;
+        await real.assertWriteOnce();
+      },
+    };
+    const setup_ = await setup({ bucket, store, now: clock(CLOCK) });
+    const copy = await setup_.queue.add(AUDIT_JOBS.dailyCopy, {});
+    try {
+      await waitFor(() => (waiting ? true : undefined), 'the daily copy waits on the store');
+
+      const result = (await runJob(setup_, AUDIT_JOBS.link)) as { entries: AuditLinkEntry[] };
+
+      expect(result.entries).toEqual([
+        ...linked(CENTRAL, 0, 0),
+        ...linked(DRIVE_A, 1, 2),
+        ...linked(DRIVE_B, 0, 0),
+      ]);
+      expect(await copy.getState()).toBe('active');
+    } finally {
+      release();
+    }
+    expect(await copy.waitUntilFinished(setup_.events, JOB_TIMEOUT)).toEqual({
+      entries: copiedOn(D),
+    });
+  });
+
+  // Finding G4: an older worker version registered audit-link on the queue audit. That scheduler
+  // is removed at start, so the link does not run twice.
+  it('TC-R1-03-66 (stale scheduler) a scheduler audit-link on the queue audit is removed at start', async () => {
+    await world.stateA();
+    const { queue, linkQueue } = await setup({
+      schedule: true,
+      before: async (audit) => {
+        await audit.upsertJobScheduler(
+          AUDIT_JOBS.link,
+          { every: 60_000, startDate: Date.now() + 60 * 60_000 },
+          { name: AUDIT_JOBS.link },
+        );
+        expect((await audit.getJobSchedulers()).map((s) => s.key)).toEqual(['audit-link']);
+      },
+    });
+
+    expect((await queue.getJobSchedulers()).map((s) => s.key).sort()).toEqual([
+      'audit-chain-check',
+      'audit-daily-copy',
+    ]);
+    expect((await linkQueue.getJobSchedulers()).map((s) => s.key)).toEqual(['audit-link']);
+    // The next job of the old scheduler is removed too.
+    const jobs = await queue.getJobs(['delayed', 'waiting', 'active']);
+    expect(jobs.map((job) => job.name)).not.toContain(AUDIT_JOBS.link);
   });
 
   it('TC-R1-03-73 two workers copy the same day one time', async () => {
