@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
 import {
   driveDb,
+  driveSessions,
   historyOf,
   waitForSleeper,
   withAdmin,
@@ -69,16 +70,6 @@ async function waitForLockWait(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error('the runner did not wait for the row lock');
-}
-
-// The number of sessions that connected to each drive database since the server started.
-async function driveSessions(): Promise<Record<string, number>> {
-  return withAdmin(world, 'postgres', async (client) => {
-    const result = await client.query<{ datname: string; sessions: number }>(
-      "select datname, sessions::int as sessions from pg_stat_database where datname like 'prb_drive_%' order by datname",
-    );
-    return Object.fromEntries(result.rows.map((row) => [row.datname, row.sessions]));
-  });
 }
 
 async function schemaOf(code: string): Promise<string> {
@@ -394,13 +385,13 @@ describe('migrateAllDrives', () => {
     await world.drives('drive_a', 'drive_b');
     const dir = await testFolder('drive', PROBE);
 
-    const before = await driveSessions();
+    const before = await driveSessions(world);
     expect(Object.keys(before)).toEqual(['prb_drive_drive_a', 'prb_drive_drive_b']);
 
     const error = await rejection(migrateAllDrives({ url: world.appUrl, migrationsDir: dir }));
     expect((error as { code?: unknown }).code).toBe('not_migration_login');
     // No session connected to a drive database during the call.
-    expect(await driveSessions()).toEqual(before);
+    expect(await driveSessions(world)).toEqual(before);
     expect(await hasColumn('drive_a', 'probe')).toBe(false);
     expect(await hasColumn('drive_b', 'probe')).toBe(false);
   });

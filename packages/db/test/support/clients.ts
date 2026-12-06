@@ -108,3 +108,14 @@ export async function waitForSleeper(world: World, user: string, terminate = fal
   }
   throw new Error('no session ran pg_sleep');
 }
+
+// The number of sessions that connected to each drive database since the server started
+// (pg_stat_database). A database that exists is listed also with 0 sessions.
+export async function driveSessions(world: World): Promise<Record<string, number>> {
+  return withAdmin(world, 'postgres', async (client) => {
+    const result = await client.query<{ datname: string; sessions: number }>(
+      "select datname, sessions::int as sessions from pg_stat_database where datname like 'prb_drive_%' order by datname",
+    );
+    return Object.fromEntries(result.rows.map((row) => [row.datname, row.sessions]));
+  });
+}

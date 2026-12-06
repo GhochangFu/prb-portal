@@ -12,7 +12,7 @@ import {
   loadDriveConnectionsConfig,
   type DriveConnections,
 } from '../src/index.js';
-import { waitForSleeper, withAdmin } from './support/clients.js';
+import { driveSessions, waitForSleeper, withAdmin } from './support/clients.js';
 import { startResetProxy } from './support/reset-proxy.js';
 import { rejection } from './support/errors.js';
 import { insertDriveRows } from './support/registry-rows.js';
@@ -100,6 +100,13 @@ describe('DriveConnections', () => {
       ['drive_c1', 'creating'],
       ['drive_f1', 'failed'],
     ]);
+    // The databases exist, so a wrong connect would work and count a session.
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('create database prb_drive_drive_c1 owner prb_owner');
+      await client.query('create database prb_drive_drive_f1 owner prb_owner');
+    });
+    const before = await driveSessions(world);
+    expect(Object.keys(before)).toEqual(['prb_drive_drive_c1', 'prb_drive_drive_f1']);
     const c = connect();
     try {
       for (const code of ['drive_c1', 'drive_f1']) {
@@ -107,10 +114,7 @@ describe('DriveConnections', () => {
         expect(error).toBeInstanceOf(DriveNotReadyError);
         expect((error as DriveNotReadyError).code).toBe('drive_not_ready');
       }
-      await withAdmin(world, 'postgres', async (client) => {
-        expect(await activity(client, 'prb_drive_drive_c1')).toBe(0);
-        expect(await activity(client, 'prb_drive_drive_f1')).toBe(0);
-      });
+      expect(await driveSessions(world)).toEqual(before);
     } finally {
       await c.destroyAll();
     }
