@@ -102,44 +102,45 @@ describe('privileges', () => {
   });
 
   it('TC-R1-02-55 prb_app cannot change the schema', async () => {
-    const inTransaction = async (app: pg.Client, statement: string): Promise<unknown> => {
-      await app.query('begin');
-      try {
-        return await sqlState(app.query(statement));
-      } finally {
-        await app.query('rollback');
+    type Attempt = [label: string, run: (app: pg.Client) => Promise<unknown>];
+    // Each statement is a literal. Each runs in its own transaction.
+    const inDrive: Attempt[] = [
+      ['create table', (app) => app.query('create table t (x int)')],
+      ['create schema', (app) => app.query('create schema s')],
+      ['add column', (app) => app.query('alter table application add column y int')],
+      ['create index', (app) => app.query('create index i on application (name)')],
+      ['drop table', (app) => app.query('drop table application')],
+      ['truncate', (app) => app.query('truncate application')],
+      ['drop view', (app) => app.query('drop view v_application')],
+    ];
+    const inCentral: Attempt[] = [
+      ['add column', (app) => app.query('alter table drive_database add column y int')],
+      ['drop table', (app) => app.query('drop table drive_database')],
+    ];
+    const check = async (app: pg.Client, attempts: Attempt[]): Promise<void> => {
+      for (const [label, run] of attempts) {
+        await app.query('begin');
+        try {
+          expect(await sqlState(run(app)), label).toBe('42501');
+        } finally {
+          await app.query('rollback');
+        }
       }
     };
     await withLogin(world, APP, DRIVE, async (app) => {
-      for (const statement of [
-        'create table t (x int)',
-        'create schema s',
-        'alter table application add column y int',
-        'create index i on application (name)',
-        'drop table application',
-        'truncate application',
-        'drop view v_application',
-      ]) {
-        expect(await inTransaction(app, statement), statement).toBe('42501');
-      }
+      await check(app, inDrive);
+      // These 2 cannot run in a transaction block (create database) or need no table.
       expect(await sqlState(app.query('create database x'))).toBe('42501');
       expect(await sqlState(app.query('create role x'))).toBe('42501');
 
       // PostgreSQL gives a warning only, and the public privilege does not change.
       await app.query('grant select on application to public');
-      const check = await app.query<{ has: boolean }>(
+      const has = await app.query<{ has: boolean }>(
         "select has_table_privilege('public', 'application', 'SELECT') as has",
       );
-      expect(check.rows).toEqual([{ has: false }]);
+      expect(has.rows).toEqual([{ has: false }]);
     });
-    await withLogin(world, APP, 'prb_central', async (app) => {
-      for (const statement of [
-        'alter table drive_database add column y int',
-        'drop table drive_database',
-      ]) {
-        expect(await inTransaction(app, statement), statement).toBe('42501');
-      }
-    });
+    await withLogin(world, APP, 'prb_central', (app) => check(app, inCentral));
   });
 
   it('TC-R1-02-56 prb_app cannot read or change the migration history', async () => {
@@ -150,13 +151,17 @@ describe('privileges', () => {
     }
     for (const database of databases) {
       await withLogin(world, APP, database, async (app) => {
-        for (const statement of [
-          "insert into schema_migration (name, checksum) values ('x', 'x')",
-          "update schema_migration set checksum = 'x'",
-          'delete from schema_migration',
-          'truncate schema_migration',
-        ]) {
-          expect(await sqlState(app.query(statement)), `${database}: ${statement}`).toBe('42501');
+        const attempts: [string, () => Promise<unknown>][] = [
+          [
+            'insert',
+            () => app.query("insert into schema_migration (name, checksum) values ('x', 'x')"),
+          ],
+          ['update', () => app.query("update schema_migration set checksum = 'x'")],
+          ['delete', () => app.query('delete from schema_migration')],
+          ['truncate', () => app.query('truncate schema_migration')],
+        ];
+        for (const [label, run] of attempts) {
+          expect(await sqlState(run()), `${database}: ${label}`).toBe('42501');
         }
       });
       expect(await withAdmin(world, database, historyOf)).toEqual(before.get(database));

@@ -1,0 +1,111 @@
+// Queries on the drive list (table drive_database of the central database). Values are
+// parameters of Kysely queries.
+import type { Kysely } from 'kysely';
+import type { CentralDatabase } from './schema.js';
+
+export type DriveState = 'creating' | 'ready' | 'failed';
+
+export interface DriveRegistryRow {
+  driveCode: string;
+  host: string;
+  port: number;
+  databaseName: string;
+  state: DriveState;
+}
+
+export type DriveClaim = Omit<DriveRegistryRow, 'state'>;
+
+// Inserts the row with state 'creating', or takes over a row with state 'failed'. Returns false
+// when the row is held by another request or the drive is already made. The unique key makes 2
+// requests at the same time safe: only 1 gets the row.
+export async function claimDrive(db: Kysely<CentralDatabase>, row: DriveClaim): Promise<boolean> {
+  const claimed = await db
+    .insertInto('drive_database')
+    .values({
+      drive_code: row.driveCode,
+      host: row.host,
+      port: row.port,
+      database_name: row.databaseName,
+      state: 'creating',
+    })
+    .onConflict((oc) =>
+      oc
+        .column('drive_code')
+        .doUpdateSet((eb) => ({
+          state: 'creating',
+          host: eb.ref('excluded.host'),
+          port: eb.ref('excluded.port'),
+        }))
+        .where('drive_database.state', '=', 'failed'),
+    )
+    .returning('drive_code')
+    .execute();
+  return claimed.length === 1;
+}
+
+export async function setDriveState(
+  db: Kysely<CentralDatabase>,
+  code: string,
+  state: DriveState,
+  schemaVersion?: string,
+): Promise<void> {
+  await db
+    .updateTable('drive_database')
+    .set({ state, ...(schemaVersion === undefined ? {} : { schema_version: schemaVersion }) })
+    .where('drive_code', '=', code)
+    .execute();
+}
+
+export async function setSchemaVersion(
+  db: Kysely<CentralDatabase>,
+  code: string,
+  name: string,
+): Promise<void> {
+  await db
+    .updateTable('drive_database')
+    .set({ schema_version: name })
+    .where('drive_code', '=', code)
+    .execute();
+}
+
+interface RegistryTableRow {
+  drive_code: string;
+  host: string;
+  port: number;
+  database_name: string;
+  state: DriveState;
+}
+
+function toRow(row: RegistryTableRow): DriveRegistryRow {
+  return {
+    driveCode: row.drive_code,
+    host: row.host,
+    port: row.port,
+    databaseName: row.database_name,
+    state: row.state,
+  };
+}
+
+export async function listDrives(db: Kysely<CentralDatabase>): Promise<DriveRegistryRow[]> {
+  const rows = await db
+    .selectFrom('drive_database')
+    .select(['drive_code', 'host', 'port', 'database_name', 'state'])
+    .orderBy(
+      (eb) => eb.ref('drive_code').$castTo<string>(),
+      (ob) => ob.collate('C'),
+    )
+    .execute();
+  return rows.map(toRow);
+}
+
+export async function findDrive(
+  db: Kysely<CentralDatabase>,
+  code: string,
+): Promise<DriveRegistryRow | undefined> {
+  const row = await db
+    .selectFrom('drive_database')
+    .select(['drive_code', 'host', 'port', 'database_name', 'state'])
+    .where('drive_code', '=', code)
+    .executeTakeFirst();
+  return row === undefined ? undefined : toRow(row);
+}

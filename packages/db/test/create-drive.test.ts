@@ -52,6 +52,10 @@ async function registryRows(): Promise<Record<string, unknown>[]> {
   });
 }
 
+function codePoints(text: string): (number | undefined)[] {
+  return Array.from(text, (c) => c.codePointAt(0));
+}
+
 async function describeDrive(code: string): Promise<string> {
   return withAdmin(world, `prb_drive_${code}`, describeSchema);
 }
@@ -97,7 +101,7 @@ describe('createDriveDatabase', () => {
     });
 
     await withAdmin(world, 'prb_drive_wbp_constable_2026', async (client) => {
-      const history = (await historyOf(client)) as { name: string; applied_by: string }[];
+      const history = await historyOf(client);
       expect(history.map((row) => row.name)).toEqual(driveFiles());
       for (const row of history) {
         expect(row.applied_by).toBe('prb_migrator');
@@ -291,9 +295,7 @@ describe('createDriveDatabase', () => {
         );
         const row = read.rows[0];
         expect(row?.name).toBe(name);
-        expect([...(row?.name ?? '')].map((c) => c.codePointAt(0))).toEqual(
-          [...name].map((c) => c.codePointAt(0)),
-        );
+        expect(codePoints(row?.name ?? '')).toEqual(codePoints(name));
         if (index === 0) expect(row?.extra_fields.father_name).toBe('করিম শেখ');
       }
       const count = await app.query<{ n: number }>(

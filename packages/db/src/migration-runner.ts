@@ -20,7 +20,7 @@ function messageOf(error: unknown): string | undefined {
 }
 
 // The login must be a member of prb_owner. Call it before any other statement.
-export async function assertMigrationLogin(db: Kysely<unknown>): Promise<void> {
+export async function assertMigrationLogin<T>(db: Kysely<T>): Promise<void> {
   let ok: boolean | undefined;
   try {
     const result = await sql<{

@@ -29,8 +29,15 @@ export async function withLogin<T>(
   }
 }
 
-export async function historyOf(client: pg.Client): Promise<unknown[]> {
-  const result = await client.query(
+interface HistoryRow {
+  name: string;
+  checksum: string;
+  applied_by: string;
+  applied_at: Date;
+}
+
+export async function historyOf(client: pg.Client): Promise<HistoryRow[]> {
+  const result = await client.query<HistoryRow>(
     'select name, checksum, applied_by, applied_at from schema_migration order by name collate "C"',
   );
   return result.rows;
