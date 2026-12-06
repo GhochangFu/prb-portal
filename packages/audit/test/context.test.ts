@@ -91,6 +91,17 @@ describe('validateAuditContext', () => {
     );
   });
 
+  it('TC-R1-03-39 (unit) the order number is counted in code points, not in bytes', () => {
+    expect(codeOf(ctx({ orderNo: 'ক'.repeat(100) }))).toBeUndefined();
+    expect(codeOf(ctx({ orderNo: 'ক'.repeat(101) }))).toBe('order_no_too_long');
+  });
+
+  it('TC-R1-03-39 (unit) the length limits hold without reasonRequired', () => {
+    expect(codeOf(ctx({ reason: 'a'.repeat(1001) }))).toBe('reason_too_long');
+    expect(codeOf(ctx({ orderNo: '9'.repeat(101) }))).toBe('order_no_too_long');
+    expect(codeOf(ctx({ reason: 'a'.repeat(1000), orderNo: '9'.repeat(100) }))).toBeUndefined();
+  });
+
   it('TC-R1-03-38 (unit) with reasonRequired, no reason and no order number is refused', () => {
     const required = { reasonRequired: true } as const;
     expect(codeOf(ctx({ ...required }))).toBe('reason_required');
