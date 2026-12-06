@@ -81,6 +81,45 @@ export const DRIVE_BROKEN: BrokenState[] = [
     problems: NOT_IN_PUBLIC,
     detail: 's.t: not_in_public',
   },
+  // A wrong key and one other fault: the runner must not repair it (only a key fault is repaired).
+  {
+    file: '9234_test_row_wrong_key_insert_only',
+    sql: "drop trigger audit_row on application; create trigger audit_row after insert on application for each row execute function audit_record_change('application_no');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9235_test_row_wrong_key_when_false',
+    sql: "drop trigger audit_row on application; create trigger audit_row after insert or update or delete on application for each row when (false) execute function audit_record_change('application_no');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9236_test_row_wrong_key_update_of',
+    sql: "drop trigger audit_row on application; create trigger audit_row after insert or update of name or delete on application for each row execute function audit_record_change('application_no');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9237_test_row_wrong_key_other_function',
+    sql: "create function t_noop() returns trigger language plpgsql as $$ begin return null; end $$; drop trigger audit_row on application; create trigger audit_row after insert or update or delete on application for each row execute function t_noop('application_no');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  // Objects in front of the catalog: a temporary view (pg_temp is searched first when the
+  // search_path does not name it), and a view of schema public with pg_catalog after public.
+  {
+    file: '9238_test_temp_catalog_view',
+    sql: 'create temporary view pg_trigger as select tgrelid, tgname, tgfoid, tgtype, tgqual, tgattr, \'O\'::"char" as tgenabled, tgargs from pg_catalog.pg_trigger; alter table application disable trigger audit_row;',
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9239_test_public_catalog_view',
+    sql: 'set local search_path = public, pg_catalog; create view pg_trigger as select tgrelid, tgname, tgfoid, tgtype, tgqual, tgattr, \'O\'::"char" as tgenabled, tgargs from pg_catalog.pg_trigger; alter table application disable trigger audit_row;',
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
 ];
 
 // The file of DRIVE_BROKEN that replaces the check function of the database: the database
