@@ -850,6 +850,55 @@ describe('runAuditDailyCopy', () => {
     }
   });
 
+  // Residual repair R1: the resume point is max(last_seq) of all audit_copy rows of the table, so
+  // the row that holds it is checked too, also when it is not the row of the highest day.
+  it('TC-R1-03-74 (forged older row) an audit_copy row of an older day with the highest last_seq fails that table', async () => {
+    const { bucket, store } = await fresh();
+    const D7 = '2026-12-07T10:00:00+05:30';
+    await seed(DRIVE_A, 'audit_event', [...seqs(1, 3, ON_D), ...seqs(4, 5, D7)]);
+    await seed(DRIVE_A, 'audit_change', [...seqs(1, 5, ON_D), ...seqs(6, 6, D7)]);
+    await run(store);
+    expect(await allKeys(bucket, `audit/${DRIVE_A}/audit_change/`)).toHaveLength(2);
+    // prb_app inserts a row of a day before the first copy, with the highest bigint as last_seq
+    // and no copy in the store. The row of the highest day (D) still matches its manifest.
+    await insertCopyRow(DRIVE_A, {
+      table: 'audit_change',
+      day: '2026-12-01',
+      firstSeq: '1',
+      lastSeq: INT8_MAX,
+      rowCount: 5,
+      lastHash: null,
+      objectKey: keysOf(DRIVE_A, 'audit_change', '2026-12-01').data,
+      sha256: EMPTY_SHA256,
+    });
+
+    const { lines } = await runWithFailedTables(store, '2026-12-08T01:00:00+05:30');
+
+    expect(errors(lines)).toEqual([
+      tableFailed(DRIVE_A, 'audit_change', 'AuditJobError', 'copy_manifest_mismatch'),
+    ]);
+    expect(infos(lines)).toEqual([runLine({ copied: 5, alreadyCopied: 5, failed: 1 })]);
+    // No object of 2026-12-07 (with 0 rows) for the failed table; the other table is copied.
+    expect(await allKeys(bucket, `audit/${DRIVE_A}/audit_change/`)).toHaveLength(2);
+    for (const key of Object.values(keysOf(DRIVE_A, 'audit_change', '2026-12-07'))) {
+      expect(await versionsOf(bucket, key)).toEqual([]);
+    }
+    expect(await allKeys(bucket, `audit/${DRIVE_A}/audit_event/`)).toHaveLength(4);
+    // copyRows casts last_seq to int: the forged row is read with its own query.
+    const days = await withAdmin(world, DRIVE_A, async (admin) => {
+      const result = await admin.query<{ table_name: string; day: string; row_count: number }>(
+        "select table_name, pg_catalog.to_char(day, 'YYYY-MM-DD') as day, row_count from audit_copy order by table_name, day",
+      );
+      return result.rows.map((row) => [row.table_name, row.day, row.row_count]);
+    });
+    expect(days).toEqual([
+      ['audit_change', '2026-12-01', 5],
+      ['audit_change', D, 5],
+      ['audit_event', D, 3],
+      ['audit_event', '2026-12-07', 2],
+    ]);
+  });
+
   // Finding C1 (b): a linked_at that a Date cannot hold (infinity, a year after 9999) must not
   // end the rows of a day: the copy would write days with 0 rows.
   it('TC-R1-03-69 (linked_at infinity) a linked_at that a Date cannot hold fails that table; no day of it is written', async () => {
