@@ -103,6 +103,23 @@ describe('loadWorkerConfig', () => {
     }
   });
 
+  it('TC-R1-03-80 (endpoint user info) AUDIT_S3_ENDPOINT with a user name or password is refused without the secret', () => {
+    for (const bad of ['http://key:secret@localhost:9000', 'http://key@localhost:9000']) {
+      expect(variablesOf(env({ AUDIT_S3_ENDPOINT: bad })), bad).toEqual(['AUDIT_S3_ENDPOINT']);
+      try {
+        loadWorkerConfig(env({ AUDIT_S3_ENDPOINT: bad }));
+        expect.unreachable();
+      } catch (error) {
+        expect((error as Error).message).not.toContain('secret');
+        expect(String(error)).not.toContain('secret');
+        expect(JSON.stringify(error)).not.toContain('secret');
+      }
+    }
+    expect(
+      loadWorkerConfig(env({ AUDIT_S3_ENDPOINT: 'http://localhost:9000' })).audit.s3.endpoint,
+    ).toBe('http://localhost:9000');
+  });
+
   it('TC-R1-03-108 the link interval and the age of an unlinked row have a default and limits', () => {
     expect(loadWorkerConfig(env()).audit.linkIntervalSeconds).toBe(60);
     // 3600 s is 60 minutes, the default age: the age must be more than the interval, so this
