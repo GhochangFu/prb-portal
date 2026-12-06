@@ -113,6 +113,50 @@ describe('addDriveColumn', () => {
     });
   });
 
+  it('TC-R1-02-67 keeps the value of a key that becomes a typed column', async () => {
+    await world.drives('drive_a');
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      await client.query(
+        "insert into application (application_no, name, extra_fields) values ('A-0001', 'Rahim Sk', '{\"x_height_cm\": \"170\"}'::jsonb)",
+      );
+    });
+    await refreshFlatViews('drive_a', ['x_height_cm'], m());
+    await addDriveColumn('drive_a', 'x_height_cm', 'integer', m());
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      const view = await client.query<{ x_height_cm: number }>(
+        "select x_height_cm from v_application where application_no = 'A-0001'",
+      );
+      expect(view.rows).toEqual([{ x_height_cm: 170 }]);
+      const table = await client.query<{ x_height_cm: number; key: string }>(
+        "select x_height_cm, extra_fields ->> 'x_height_cm' as key from application where application_no = 'A-0001'",
+      );
+      expect(table.rows).toEqual([{ x_height_cm: 170, key: '170' }]);
+    });
+  });
+
+  it('TC-R1-02-67 a key value that cannot be cast stops the call and changes nothing', async () => {
+    await world.drives('drive_a');
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      await client.query(
+        "insert into application (application_no, name, extra_fields) values ('A-0001', 'Rahim Sk', '{\"x_height_cm\": \"abc\"}'::jsonb)",
+      );
+    });
+    await refreshFlatViews('drive_a', ['x_height_cm'], m());
+    const before = await columnsOf('drive_a');
+
+    const error = await rejection(addDriveColumn('drive_a', 'x_height_cm', 'integer', m()));
+    expect((error as { code?: unknown }).code).toBe('22P02');
+    expect(await columnsOf('drive_a')).toEqual(before);
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      const record = await client.query('select column_name from drive_column');
+      expect(record.rows).toEqual([]);
+      const view = await client.query<{ x_height_cm: string }>(
+        "select x_height_cm from v_application where application_no = 'A-0001'",
+      );
+      expect(view.rows).toEqual([{ x_height_cm: 'abc' }]);
+    });
+  });
+
   it('TC-R1-02-68 refuses a bad name, a bad type, a column that exists and the application login', async () => {
     await state67();
     const before = await columnsOf('drive_a');
