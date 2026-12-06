@@ -48,6 +48,10 @@ export async function addDriveColumn(
       await sql`alter table application add column ${sql.id(name)} ${COLUMN_TYPES[type]}`.execute(
         trx,
       );
+      // A key of extra_fields with the same name keeps its value in the new column (the key stays).
+      // A value that cannot be cast stops the transaction, and nothing changes.
+      await sql`update application set ${sql.id(name)} = (extra_fields ->> ${name}::text)::${COLUMN_TYPES[type]}
+                 where extra_fields ? ${name}::text`.execute(trx);
       await sql`insert into drive_column (column_name, data_type) values (${name}, ${type})`.execute(
         trx,
       );
