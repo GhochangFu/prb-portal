@@ -22,6 +22,6 @@ export {
   type DriveConnectionsDeps,
   type DriveRegistryRow,
 } from './drive-connections.js';
-export { openDriveForSchemaChange, readFlatViewKeys, refreshFlatViews } from './flat-views.js';
-export { addDriveColumn } from './drive-column.js';
+export { refreshFlatViews } from './flat-views.js';
+export { addDriveColumn, type DriveColumnType } from './drive-column.js';
 export { runCli, type CliIo } from './run-cli.js';

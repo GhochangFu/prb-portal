@@ -16,9 +16,9 @@ const COLUMN_TYPES = {
   boolean: sql`boolean`,
 } as const;
 
-type ColumnTypeName = keyof typeof COLUMN_TYPES;
+export type DriveColumnType = keyof typeof COLUMN_TYPES;
 
-function isColumnType(type: string): type is ColumnTypeName {
+function isColumnType(type: string): type is DriveColumnType {
   return Object.hasOwn(COLUMN_TYPES, type);
 }
 
