@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseConnectionUrl } from '../src/connection.js';
+import { isUnavailable, parseConnectionUrl } from '../src/connection.js';
 
 let dir: string;
 
@@ -56,5 +56,49 @@ describe('parseConnectionUrl', () => {
       ...BASE,
       ssl: { ca: 'test-ca\n', cert: 'test-cert\n', key: 'test-key\n' },
     });
+  });
+});
+
+// The errors of a database that does not answer: the same set as isUnavailable of @prb/db (R1-02).
+// The link job goes on with the next drive only for these errors.
+describe('isUnavailable', () => {
+  const coded = (code: string): Error => Object.assign(new Error('e'), { code });
+
+  it.each([
+    'ECONNREFUSED',
+    'ECONNRESET',
+    'ETIMEDOUT',
+    'EHOSTUNREACH',
+    'ENOTFOUND',
+    'EPIPE',
+    '57P01',
+    '57P02',
+    '57P03',
+    '08000',
+    '08001',
+    '08006',
+  ])('TC-R1-03-107 (isUnavailable) the code %s is unavailability', (code) => {
+    expect(isUnavailable(coded(code))).toBe(true);
+  });
+
+  it.each([
+    'Connection terminated unexpectedly',
+    'Connection terminated due to connection timeout',
+    'Client has encountered a connection error and is not queryable',
+    'timeout exceeded when trying to connect',
+  ])('TC-R1-03-107 (isUnavailable) the node-pg message "%s" is unavailability', (message) => {
+    expect(isUnavailable(new Error(message))).toBe(true);
+  });
+
+  it('TC-R1-03-107 (isUnavailable) a SQL error or another value is not unavailability', () => {
+    expect(isUnavailable(coded('23505'))).toBe(false);
+    expect(isUnavailable(coded('42883'))).toBe(false);
+    expect(isUnavailable(coded('57014'))).toBe(false); // query canceled: the server answers
+    expect(isUnavailable(new Error('x'))).toBe(false);
+    expect(isUnavailable(new Error('the Connection terminated'))).toBe(false);
+    expect(isUnavailable({ code: 57 })).toBe(false);
+    expect(isUnavailable(null)).toBe(false);
+    expect(isUnavailable(undefined)).toBe(false);
+    expect(isUnavailable('ECONNREFUSED')).toBe(false);
   });
 });
