@@ -37,7 +37,8 @@ export function parseConnectionUrl(url: string): ConnectionTarget {
   return target;
 }
 
-export function openDatabase<T>(target: ConnectionTarget, poolMax: number): Kysely<T> {
+// The one place that builds a pool: the same settings for every connection of this package.
+export function createPool(target: ConnectionTarget, poolMax: number): pg.Pool {
   const pool = new pg.Pool({
     host: target.host,
     port: target.port,
@@ -50,7 +51,11 @@ export function openDatabase<T>(target: ConnectionTarget, poolMax: number): Kyse
   });
   // An idle client of a stopped server must not stop the process.
   pool.on('error', () => undefined);
-  return new Kysely<T>({ dialect: new PostgresDialect({ pool }) });
+  return pool;
+}
+
+export function openDatabase<T>(target: ConnectionTarget, poolMax: number): Kysely<T> {
+  return new Kysely<T>({ dialect: new PostgresDialect({ pool: createPool(target, poolMax) }) });
 }
 
 const NODE_CODES = new Set([

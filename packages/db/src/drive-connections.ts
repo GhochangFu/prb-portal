@@ -2,6 +2,7 @@
 import {
   Kysely,
   PostgresDialect,
+  type AbortableOperationOptions,
   type CompiledQuery,
   type DatabaseConnection,
   type DatabaseIntrospector,
@@ -12,9 +13,9 @@ import {
   type QueryResult,
   type TransactionSettings,
 } from 'kysely';
-import pg from 'pg';
 import type { DriveConnectionsConfig } from './config.js';
 import {
+  createPool,
   isUnavailable,
   openDatabase,
   parseConnectionUrl,
@@ -85,23 +86,41 @@ async function guard<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+type Control = Parameters<NonNullable<DatabaseConnection['cancelQuery']>>[0];
+type Compile = QueryCompiler['compileQuery'];
+
 class GuardedConnection implements DatabaseConnection {
   readonly inner: DatabaseConnection;
+  // Kysely looks for these 3 methods to find out what the connection can do: only a method
+  // that the inner connection has is set.
+  cancelQuery?: (control: Control) => Promise<void>;
+  killSession?: (control: Control) => Promise<void>;
+  collectSessionInfo?: () => Promise<void>;
 
   constructor(inner: DatabaseConnection) {
     this.inner = inner;
+    const cancel = inner.cancelQuery?.bind(inner);
+    if (cancel) this.cancelQuery = (control) => guard(() => cancel(control));
+    const kill = inner.killSession?.bind(inner);
+    if (kill) this.killSession = (control) => guard(() => kill(control));
+    const collect = inner.collectSessionInfo?.bind(inner);
+    if (collect) this.collectSessionInfo = () => guard(() => collect());
   }
 
-  executeQuery<R>(compiledQuery: CompiledQuery): Promise<QueryResult<R>> {
-    return guard(() => this.inner.executeQuery<R>(compiledQuery));
+  executeQuery<R>(
+    compiledQuery: CompiledQuery,
+    options?: AbortableOperationOptions,
+  ): Promise<QueryResult<R>> {
+    return guard(() => this.inner.executeQuery<R>(compiledQuery, options));
   }
 
   async *streamQuery<R>(
     compiledQuery: CompiledQuery,
     chunkSize: number,
+    options?: AbortableOperationOptions,
   ): AsyncIterableIterator<QueryResult<R>> {
     try {
-      yield* this.inner.streamQuery<R>(compiledQuery, chunkSize);
+      yield* this.inner.streamQuery<R>(compiledQuery, chunkSize, options);
     } catch (error) {
       if (isUnavailable(error)) throw new DriveUnavailableError();
       throw error;
@@ -122,12 +141,12 @@ class GuardedDriver implements Driver {
     return connection instanceof GuardedConnection ? connection.inner : connection;
   }
 
-  init(): Promise<void> {
-    return guard(() => this.#inner.init());
+  init(options?: AbortableOperationOptions): Promise<void> {
+    return guard(() => this.#inner.init(options));
   }
 
-  async acquireConnection(): Promise<DatabaseConnection> {
-    const inner = await guard(() => this.#inner.acquireConnection());
+  async acquireConnection(options?: AbortableOperationOptions): Promise<DatabaseConnection> {
+    const inner = await guard(() => this.#inner.acquireConnection(options));
     let wrapped = this.#wrapped.get(inner);
     if (wrapped === undefined) {
       wrapped = new GuardedConnection(inner);
@@ -148,12 +167,44 @@ class GuardedDriver implements Driver {
     return guard(() => this.#inner.rollbackTransaction(this.#unwrap(connection)));
   }
 
-  releaseConnection(connection: DatabaseConnection): Promise<void> {
-    return this.#inner.releaseConnection(this.#unwrap(connection));
+  // The dialect of this package is the PostgreSQL dialect, which has the 3 savepoint methods.
+  savepoint(connection: DatabaseConnection, name: string, compile: Compile): Promise<void> {
+    return guard(() => this.#savepointMethod('savepoint')(this.#unwrap(connection), name, compile));
   }
 
-  destroy(): Promise<void> {
-    return this.#inner.destroy();
+  rollbackToSavepoint(
+    connection: DatabaseConnection,
+    name: string,
+    compile: Compile,
+  ): Promise<void> {
+    return guard(() =>
+      this.#savepointMethod('rollbackToSavepoint')(this.#unwrap(connection), name, compile),
+    );
+  }
+
+  releaseSavepoint(connection: DatabaseConnection, name: string, compile: Compile): Promise<void> {
+    return guard(() =>
+      this.#savepointMethod('releaseSavepoint')(this.#unwrap(connection), name, compile),
+    );
+  }
+
+  #savepointMethod(
+    method: 'savepoint' | 'rollbackToSavepoint' | 'releaseSavepoint',
+  ): (connection: DatabaseConnection, name: string, compile: Compile) => Promise<void> {
+    const fn = this.#inner[method]?.bind(this.#inner);
+    if (!fn) throw new Error(`The \`${method}\` method is not supported by this driver`);
+    return fn;
+  }
+
+  releaseConnection(
+    connection: DatabaseConnection,
+    options?: AbortableOperationOptions,
+  ): Promise<void> {
+    return this.#inner.releaseConnection(this.#unwrap(connection), options);
+  }
+
+  destroy(options?: AbortableOperationOptions): Promise<void> {
+    return this.#inner.destroy(options);
   }
 }
 
@@ -182,19 +233,8 @@ class GuardedDialect implements Dialect {
 }
 
 function openDriveDatabase(target: ConnectionTarget, poolMax: number): Kysely<DriveDatabase> {
-  const pool = new pg.Pool({
-    host: target.host,
-    port: target.port,
-    database: target.database,
-    user: target.user,
-    password: target.password,
-    ...(target.ssl === undefined ? {} : { ssl: target.ssl }),
-    max: poolMax,
-    connectionTimeoutMillis: 5000,
-  });
-  // An idle client of a stopped server must not stop the process.
-  pool.on('error', () => undefined);
-  return new Kysely<DriveDatabase>({ dialect: new GuardedDialect(new PostgresDialect({ pool })) });
+  const dialect = new PostgresDialect({ pool: createPool(target, poolMax) });
+  return new Kysely<DriveDatabase>({ dialect: new GuardedDialect(dialect) });
 }
 
 export function createDriveConnections(config: DriveConnectionsConfig): DriveConnections {
