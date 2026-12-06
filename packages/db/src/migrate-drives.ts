@@ -53,12 +53,10 @@ export async function migrateAllDrives(options: MigrationOptions): Promise<Migra
         { ...target, host: row.host, port: row.port, database: row.databaseName },
         1,
       );
+      let applied: string[];
       try {
         await assertMigrationLogin(driveDb);
-        const { applied } = await runMigrations(driveDb, files, driveHooks());
-        // Also when nothing was applied: this repairs a version that a stopped run did not write.
-        await setSchemaVersion(central, row.driveCode, version);
-        drives.push({ code: row.driveCode, applied });
+        ({ applied } = await runMigrations(driveDb, files, driveHooks()));
       } catch (error) {
         const reason: DriveFailureReason | undefined =
           error instanceof MigrationError
@@ -83,6 +81,11 @@ export async function migrateAllDrives(options: MigrationOptions): Promise<Migra
       } finally {
         await driveDb.destroy();
       }
+      // Outside the drive try: an error of the central database is thrown, never reported as a
+      // failure of this drive. The drive is complete, and a rerun writes the version again.
+      // Also when nothing was applied: this repairs a version that a stopped run did not write.
+      await setSchemaVersion(central, row.driveCode, version);
+      drives.push({ code: row.driveCode, applied });
     }
     return { status: 'ok', drives, skipped };
   } finally {
