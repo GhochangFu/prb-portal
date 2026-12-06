@@ -26,9 +26,13 @@ export interface RunningWorker {
 }
 
 // The jobs of a scheduler: 5 attempts, the first retry after 1 minute, then 2, 4 and 8 minutes.
+// Redis keeps the last 1000 completed jobs and the last 5000 failed jobs (kept longer, for the
+// diagnosis), not each job for ever.
 const TEMPLATE_OPTIONS: JobSchedulerTemplateOptions = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 60_000 },
+  removeOnComplete: { count: 1000 },
+  removeOnFail: { count: 5000 },
 };
 
 // The scheduler IDs are fixed (the job names): each worker that starts updates the same 3
