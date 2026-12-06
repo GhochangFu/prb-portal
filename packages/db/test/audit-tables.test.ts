@@ -561,6 +561,14 @@ describe('the audit tables accept INSERT only (migration 0002)', () => {
               `${database} ${f.signature} search_path`,
             ).toBe(true);
           }
+          // Each audit function, also one that is not security definer, fixes its search_path
+          // with pg_temp last: a caller cannot put its own objects in front of the ones it uses.
+          if (AUDIT_FUNCTIONS.includes(f.signature)) {
+            expect(
+              (f.config ?? []).some((s) => /^search_path=.*\bpg_temp$/.test(s)),
+              `${database} ${f.signature} search_path with pg_temp last`,
+            ).toBe(true);
+          }
           for (const role of ['public', 'prb_read', 'prb_app']) {
             const result = await admin.query<{ ok: boolean }>(
               "select has_function_privilege($1::name, $2::text, 'EXECUTE') as ok",
