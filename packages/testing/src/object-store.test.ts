@@ -102,7 +102,7 @@ describe('test S3 store', () => {
             Retention: { Mode: 'COMPLIANCE', RetainUntilDate: earlier },
           }),
         ),
-      ).rejects.toBeInstanceOf(Error);
+      ).rejects.toMatchObject({ name: 'AccessDenied' });
       const retention = await c.send(
         new GetObjectRetentionCommand({
           Bucket: 'prb-lock-probe',
@@ -120,11 +120,13 @@ describe('test S3 store', () => {
       new PutObjectCommand({ Bucket: 'prb-lock-probe', Key: 'a.txt', Body: 'second' }),
     );
     const listed = await root.send(new ListObjectVersionsCommand({ Bucket: 'prb-lock-probe' }));
-    const versions = (listed.Versions ?? [])
-      .filter((v) => v.Key === 'a.txt')
-      .sort((a, b) => (a.LastModified?.getTime() ?? 0) - (b.LastModified?.getTime() ?? 0));
+    const versions = (listed.Versions ?? []).filter((v) => v.Key === 'a.txt');
     expect(versions).toHaveLength(2);
-    expect(versions[0]?.VersionId).toBe(firstVersion);
+    const firstEntry = versions.find((v) => v.VersionId === firstVersion);
+    const otherEntry = versions.find((v) => v.VersionId !== firstVersion);
+    expect(firstEntry).toBeDefined();
+    expect(otherEntry?.IsLatest).toBe(true);
+    expect(firstEntry?.IsLatest).toBe(false);
     const old = await root.send(
       new GetObjectCommand({ Bucket: 'prb-lock-probe', Key: 'a.txt', VersionId: firstVersion }),
     );
