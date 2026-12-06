@@ -891,4 +891,39 @@ describe('withAudit', () => {
       (await checkAuditChain({ url: world.appUrl, database: DRIVE, table: 'audit_change' })).status,
     ).toBe('ok');
   });
+
+  it('TC-R1-03-73 (isolation) the option read committed holds on a database whose default is repeatable read', async () => {
+    await world.stateA();
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query(
+        "alter database prb_drive_drive_a set default_transaction_isolation = 'repeatable read'",
+      );
+    });
+    try {
+      const drive = world.appDb(DRIVE);
+      const start = await mark();
+      const level = async (trx: Trx): Promise<string | undefined> => {
+        const result = await sql<{
+          level: string;
+        }>`select pg_catalog.current_setting('transaction_isolation') as level`.execute(trx);
+        return result.rows[0]?.level;
+      };
+
+      expect(await withAudit(drive, CTX1, level)).toBe('repeatable read');
+      expect(await withAudit(drive, CTX1, level, { isolationLevel: 'read committed' })).toBe(
+        'read committed',
+      );
+      expect(await withAudit(drive, CTX1, level, {})).toBe('repeatable read');
+      // Each call writes its audit_event row.
+      expect((await eventsAfter(start)).map((row) => row.action)).toEqual([
+        CTX1.action,
+        CTX1.action,
+        CTX1.action,
+      ]);
+    } finally {
+      await withAdmin(world, 'postgres', async (client) => {
+        await client.query('alter database prb_drive_drive_a reset default_transaction_isolation');
+      });
+    }
+  });
 });
