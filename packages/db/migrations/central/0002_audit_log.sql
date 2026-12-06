@@ -357,15 +357,18 @@ end $$;
 
 -- Gives each base table of schema public, except the audit tables, the triggers audit_row and
 -- audit_truncate if it does not have them. The arguments of audit_row are the primary key columns
--- in key order. The table and column names come from the catalog only. A trigger that is there
--- but disabled is not enabled: audit_trigger_problems reports it. The migration runner calls this
--- function after each file (owner only).
+-- in key order. The table and column names come from the catalog only. An enabled audit_row whose
+-- only fault is its arguments (the key of the table changed after the trigger was made) is made
+-- again with the key. Each other fault is not repaired, and a disabled trigger is not enabled:
+-- the check reports them. The migration runner calls this function after each file (owner only).
 create function audit_ensure_triggers() returns void
   language plpgsql set search_path = public, pg_temp
 as $$
 declare
   v_table record;
+  v_row record;
   v_args text;
+  v_key bytea;
 begin
   for v_table in
     select c.oid, c.relname from pg_catalog.pg_class c
@@ -374,13 +377,26 @@ begin
        and c.relname not in ('audit_event', 'audit_change')
      order by c.relname
   loop
-    select coalesce(string_agg(format('%I', a.attname), ', ' order by k.n), '') into v_args
+    select coalesce(string_agg(format('%I', a.attname), ', ' order by k.n), ''),
+        coalesce(string_agg(convert_to(a.attname::text, 'UTF8') || decode('00', 'hex'),
+          ''::bytea order by k.n), ''::bytea)
+      into v_args, v_key
       from pg_catalog.pg_constraint p
       cross join lateral unnest(p.conkey) with ordinality as k(attnum, n)
       join pg_catalog.pg_attribute a on a.attrelid = p.conrelid and a.attnum = k.attnum
      where p.conrelid = v_table.oid and p.contype = 'p';
-    if not exists (select 1 from pg_catalog.pg_trigger t
-        where t.tgrelid = v_table.oid and t.tgname = 'audit_row') then
+    select g.tgargs, g.tgenabled, g.tgfoid, g.tgtype, g.tgqual is null as no_qual,
+        cardinality(g.tgattr::int2[]) as columns
+      into v_row
+      from pg_catalog.pg_trigger g
+     where g.tgrelid = v_table.oid and g.tgname = 'audit_row';
+    if not found then
+      execute format('create trigger audit_row after insert or update or delete on public.%I '
+        'for each row execute function public.audit_record_change(%s)', v_table.relname, v_args);
+    elsif v_row.tgargs <> v_key and v_row.tgenabled in ('O', 'A')
+        and v_row.tgfoid = to_regprocedure('public.audit_record_change()') and v_row.tgtype = 29
+        and v_row.no_qual and v_row.columns = 0 then
+      execute format('drop trigger audit_row on public.%I', v_table.relname);
       execute format('create trigger audit_row after insert or update or delete on public.%I '
         'for each row execute function public.audit_record_change(%s)', v_table.relname, v_args);
     end if;
@@ -392,22 +408,48 @@ begin
   end loop;
 end $$;
 
--- One row for each missing or disabled trigger of the audit log: a data table without an enabled
--- audit_row or audit_truncate, an audit table without an enabled audit_stamp, audit_guard_row or
--- audit_guard_stmt. problem is the name of the trigger. No row: the audit log is complete.
+-- One row for each fault of the audit triggers (finding I1): a data table of schema public without
+-- a correct audit_row or audit_truncate, an audit table without a correct audit_stamp,
+-- audit_guard_row or audit_guard_stmt (problem: the trigger name), and each table of another
+-- schema (problem: not_in_public). A correct trigger is enabled, calls the expected function, has
+-- the tgtype of its create statement, no WHEN condition, no UPDATE OF columns, and as arguments
+-- the primary key columns (audit_row) or none. The migration runner runs the same query as a
+-- fixed text (audit-triggers.ts), so that a file cannot replace it. Keep the 2 texts the same.
 create function audit_trigger_problems() returns table (table_name text, problem text)
   language sql stable set search_path = pg_catalog, pg_temp
 as $$
-  select c.relname::text, w.name
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    cross join lateral unnest(case when c.relname in ('audit_event', 'audit_change')
-      then array['audit_stamp', 'audit_guard_row', 'audit_guard_stmt']
-      else array['audit_row', 'audit_truncate'] end) as w(name)
-   where n.nspname = 'public' and c.relkind = 'r'
-     and not exists (select 1 from pg_trigger t
-       where t.tgrelid = c.oid and t.tgname = w.name and t.tgenabled in ('O', 'A'))
-   order by 1, 2
+  select r.table_name, r.problem from (
+    select t.relname::text as table_name, e.name::text as problem
+      from (select c.oid, c.relname,
+              case when c.relname in ('audit_event', 'audit_change') then 'audit' else 'data' end
+                as kind,
+              (select coalesce(string_agg(convert_to(a.attname::text, 'UTF8') || decode('00', 'hex'),
+                  ''::bytea order by k.n), ''::bytea)
+                 from pg_constraint p
+                 cross join lateral unnest(p.conkey) with ordinality as k(attnum, n)
+                 join pg_attribute a on a.attrelid = p.conrelid and a.attnum = k.attnum
+                where p.conrelid = c.oid and p.contype = 'p') as key_args
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public' and c.relkind = 'r') as t
+      join (values ('data', 'audit_row', 'public.audit_record_change()', 29),
+          ('data', 'audit_truncate', 'public.audit_record_change()', 32),
+          ('audit', 'audit_stamp', 'public.audit_stamp()', 7),
+          ('audit', 'audit_guard_row', 'public.audit_guard_row()', 27),
+          ('audit', 'audit_guard_stmt', 'public.audit_guard_stmt()', 58))
+        as e(kind, name, fn, type) on e.kind = t.kind
+     where not exists (select 1 from pg_trigger g
+        where g.tgrelid = t.oid and g.tgname = e.name
+          and g.tgfoid = to_regprocedure(e.fn) and g.tgtype = e.type
+          and g.tgqual is null and cardinality(g.tgattr::int2[]) = 0
+          and g.tgenabled in ('O', 'A')
+          and g.tgargs = case when e.name = 'audit_row' then t.key_args else ''::bytea end)
+    union all
+    select n.nspname || '.' || c.relname, 'not_in_public'
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where c.relkind in ('r', 'p') and n.nspname <> 'public'
+       and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+  ) as r
+  order by r.table_name collate "C", r.problem collate "C"
 $$;
 
 revoke all on function audit_record_change() from public;
