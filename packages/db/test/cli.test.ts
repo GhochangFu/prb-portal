@@ -5,9 +5,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrateAllDrives, runCli } from '../src/index.js';
-import { driveDb, withAdmin, withLogin } from './support/clients.js';
+import { withAdmin, withLogin } from './support/clients.js';
 import { recordIo } from './support/cli-io.js';
-import { testFolder } from './support/folders.js';
+import { failingDriveState } from './support/probe-drives.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -61,22 +61,6 @@ async function driveRowCount(): Promise<number> {
   });
 }
 
-// The state of TC-R1-02-90 before the first run.
-async function failingState(): Promise<string> {
-  await world.drives('drive_a', 'drive_b', 'drive_c');
-  const dir = await testFolder('drive', {
-    '9201_test_add_probe': 'alter table application add column probe text',
-    '9202_test_add_probe_index': 'create index application_probe_idx on application (probe)',
-  });
-  await withAdmin(world, driveDb('drive_b'), async (client) => {
-    await client.query('set role prb_owner');
-    await client.query(
-      'create table x_block (v int); create index application_probe_idx on x_block (v);',
-    );
-  });
-  return dir;
-}
-
 function expectNoSecret(text: string): void {
   expect(text).not.toContain(MIGRATOR_PASSWORD);
   expect(text).not.toContain(APP_PASSWORD);
@@ -102,7 +86,7 @@ describe('command line tool', () => {
   });
 
   it('TC-R1-02-42 migrate names the failed drive and the file, and shows no secret', async () => {
-    const dir = await failingState();
+    const dir = await failingDriveState(world);
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
 
     const r = await run(['--drive-migrations', dir], env);

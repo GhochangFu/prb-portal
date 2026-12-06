@@ -3,6 +3,7 @@ import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
 import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
+import { failingDriveState, PROBE } from './support/probe-drives.js';
 import { insertDriveRows } from './support/registry-rows.js';
 import { describeSchema } from './support/schema-description.js';
 import { APP_PASSWORD, startWorld, type World } from './support/world.js';
@@ -16,8 +17,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await world.stop();
 });
-
-const PROBE = { '9201_test_add_probe': 'alter table application add column probe text' };
 
 function opts(dir: string): { url: string; migrationsDir: string } {
   return { url: world.migratorUrl, migrationsDir: dir };
@@ -65,17 +64,7 @@ async function indexExists(code: string, index: string): Promise<boolean> {
 
 describe('migrateAllDrives', () => {
   it('TC-R1-02-90 stops and reports the failed drive, rerun completes', async () => {
-    await world.drives('drive_a', 'drive_b', 'drive_c');
-    const dir = await testFolder('drive', {
-      ...PROBE,
-      '9202_test_add_probe_index': 'create index application_probe_idx on application (probe)',
-    });
-    await withAdmin(world, driveDb('drive_b'), async (client) => {
-      await client.query('set role prb_owner');
-      await client.query(
-        'create table x_block (v int); create index application_probe_idx on x_block (v);',
-      );
-    });
+    const dir = await failingDriveState(world);
     const before = {
       history: {
         drive_a: await driveHistory('drive_a'),
