@@ -4,6 +4,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDriveDatabase, migrateAllDrives, type DriveDatabase } from '../src/index.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import { inTestActor, withTestActor } from './support/actor.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
@@ -72,7 +73,9 @@ async function columnNames(client: pg.Client, table: string): Promise<string[]> 
 async function orphan(code: string): Promise<void> {
   await world.drives(code);
   await withLogin(world, APP, `prb_drive_${code}`, async (app) => {
-    await app.query("insert into application (application_no, name) values ('O-0001', 'Old')");
+    await withTestActor(app, () =>
+      app.query("insert into application (application_no, name) values ('O-0001', 'Old')"),
+    );
   });
   await withAdmin(world, 'prb_central', async (client) => {
     await client.query('delete from drive_database where drive_code = $1', [code]);
@@ -191,19 +194,25 @@ describe('createDriveDatabase', () => {
     });
 
     await withLogin(world, APP, 'prb_drive_drive_a', async (app) => {
-      const inserted = await app.query(
-        "insert into application (application_no, name) values ('A-0001', 'Rahim Sk') returning extra_fields",
+      const inserted = await withTestActor(app, () =>
+        app.query(
+          "insert into application (application_no, name) values ('A-0001', 'Rahim Sk') returning extra_fields",
+        ),
       );
       expect(inserted.rows).toEqual([{ extra_fields: {} }]);
       expect(
         await rejection(
-          app.query("insert into application (application_no, name) values ('A-0001', 'Again')"),
+          withTestActor(app, () =>
+            app.query("insert into application (application_no, name) values ('A-0001', 'Again')"),
+          ),
         ),
       ).toMatchObject({ code: '23505' });
       expect(
         await rejection(
-          app.query(
-            "insert into application (application_no, name, extra_fields) values ('A-0002', 'X', '[1]'::jsonb)",
+          withTestActor(app, () =>
+            app.query(
+              "insert into application (application_no, name, extra_fields) values ('A-0002', 'X', '[1]'::jsonb)",
+            ),
           ),
         ),
       ).toMatchObject({ code: '23514' });
@@ -233,7 +242,9 @@ describe('createDriveDatabase', () => {
   it('TC-R1-02-21 refuses a drive that exists and keeps its data', async () => {
     await world.drives('drive_a');
     await withLogin(world, APP, 'prb_drive_drive_a', async (app) => {
-      await app.query("insert into application (application_no, name) values ('A-0001', 'Rahim')");
+      await withTestActor(app, () =>
+        app.query("insert into application (application_no, name) values ('A-0001', 'Rahim')"),
+      );
     });
     const before = await withAdmin(world, 'prb_drive_drive_a', historyOf);
 
@@ -366,7 +377,9 @@ describe('createDriveDatabase', () => {
   it('TC-R1-02-23 a retry completes a drive whose schema committed but whose ready write failed', async () => {
     await world.drives('drive_a');
     await withLogin(world, APP, 'prb_drive_drive_a', async (app) => {
-      await app.query("insert into application (application_no, name) values ('A-0001', 'Rahim')");
+      await withTestActor(app, () =>
+        app.query("insert into application (application_no, name) values ('A-0001', 'Rahim')"),
+      );
     });
     const before = await withAdmin(world, 'prb_drive_drive_a', historyOf);
     await markFailed('drive_a');
@@ -484,9 +497,11 @@ describe('createDriveDatabase', () => {
     await withLogin(world, APP, 'prb_drive_drive_a', async (app) => {
       for (const [index, name] of names.entries()) {
         const extra = index === 0 ? { father_name: 'করিম শেখ' } : {};
-        await app.query(
-          'insert into application (application_no, name, extra_fields) values ($1, $2, $3)',
-          [`B-000${String(index)}`, name, JSON.stringify(extra)],
+        await withTestActor(app, () =>
+          app.query(
+            'insert into application (application_no, name, extra_fields) values ($1, $2, $3)',
+            [`B-000${String(index)}`, name, JSON.stringify(extra)],
+          ),
         );
       }
       const encoding = await app.query(
@@ -520,10 +535,12 @@ describe('createDriveDatabase', () => {
     });
     const db = new Kysely<DriveDatabase>({ dialect: new PostgresDialect({ pool }) });
     try {
-      await db
-        .insertInto('application')
-        .values({ application_no: 'D-0001', name: 'Rahim', dob: '2000-01-31' })
-        .execute();
+      await inTestActor(db, (trx) =>
+        trx
+          .insertInto('application')
+          .values({ application_no: 'D-0001', name: 'Rahim', dob: '2000-01-31' })
+          .execute(),
+      );
       const row = await db
         .selectFrom('application')
         .select(['dob', 'fee', 'id'])

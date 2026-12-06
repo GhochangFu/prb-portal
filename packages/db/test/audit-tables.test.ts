@@ -56,16 +56,19 @@ const COLUMNS: Record<string, string[]> = {
   audit_change: [...COMMON_COLUMNS, 'table_name', 'operation', 'row_key', 'old_row', 'new_row'],
 };
 
-// The functions of the audit part (regprocedure text). Task 5 adds its functions.
+// The functions of the audit part (regprocedure text).
 const AUDIT_FUNCTIONS = [
+  'audit_ensure_triggers()',
   'audit_guard_row()',
   'audit_guard_stmt()',
   'audit_link(text)',
+  'audit_record_change()',
   'audit_row_hash(text,jsonb)',
   'audit_stamp()',
+  'audit_trigger_problems()',
 ];
 // The functions that prb_app can execute.
-const APP_FUNCTIONS: string[] = ['audit_link(text)'];
+const APP_FUNCTIONS: string[] = ['audit_link(text)', 'audit_trigger_problems()'];
 
 type Statement = readonly [label: string, run: Run];
 

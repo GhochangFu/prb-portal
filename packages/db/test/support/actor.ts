@@ -1,0 +1,44 @@
+// The actor context of a test write as prb_app. The audit trigger refuses a change by prb_app
+// without it (audit_context_missing). @prb/db cannot use withAudit (plan change P2): these helpers
+// make the same set_config calls, for the transaction only.
+import { sql, type Kysely, type QueryExecutorProvider, type Transaction } from 'kysely';
+import type pg from 'pg';
+
+// Sets the test actor in the open transaction of the client.
+export async function setTestActor(client: pg.Client): Promise<void> {
+  await client.query(
+    "select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true)",
+  );
+}
+
+// Sets the test actor in an open Kysely transaction (also a controlled transaction).
+export async function setTestActorIn(trx: QueryExecutorProvider): Promise<void> {
+  await sql`select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true)`.execute(
+    trx,
+  );
+}
+
+// begin, the test actor, fn, commit. An error of fn rolls back and is thrown as it is.
+export async function withTestActor<T>(client: pg.Client, fn: () => Promise<T>): Promise<T> {
+  await client.query('begin');
+  try {
+    await setTestActor(client);
+    const result = await fn();
+    await client.query('commit');
+    return result;
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  }
+}
+
+// The same in db.transaction().
+export async function inTestActor<DB, T>(
+  db: Kysely<DB>,
+  fn: (trx: Transaction<DB>) => Promise<T>,
+): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await setTestActorIn(trx);
+    return fn(trx);
+  });
+}

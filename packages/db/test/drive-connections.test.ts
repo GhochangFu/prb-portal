@@ -12,6 +12,7 @@ import {
   loadDriveConnectionsConfig,
   type DriveConnections,
 } from '../src/index.js';
+import { inTestActor, setTestActorIn } from './support/actor.js';
 import { driveSessions, waitForSleeper, withAdmin } from './support/clients.js';
 import { startResetProxy } from './support/reset-proxy.js';
 import { rejection } from './support/errors.js';
@@ -61,8 +62,12 @@ describe('DriveConnections', () => {
     try {
       const a = await c.get('drive_a');
       const b = await c.get('drive_b');
-      await a.insertInto('application').values({ application_no: 'A-0001', name: 'A' }).execute();
-      await b.insertInto('application').values({ application_no: 'B-0001', name: 'B' }).execute();
+      await inTestActor(a, (trx) =>
+        trx.insertInto('application').values({ application_no: 'A-0001', name: 'A' }).execute(),
+      );
+      await inTestActor(b, (trx) =>
+        trx.insertInto('application').values({ application_no: 'B-0001', name: 'B' }).execute(),
+      );
       expect(await applicationNos(a)).toEqual(['A-0001']);
       expect(await applicationNos(b)).toEqual(['B-0001']);
     } finally {
@@ -247,10 +252,12 @@ describe('DriveConnections', () => {
       const db = await c.get('drive_a');
       const name = "Rahim'); drop table application; --";
       const extra = { note: "'; delete from application; --" };
-      await db
-        .insertInto('application')
-        .values({ application_no: 'A-0009', name, extra_fields: extra })
-        .execute();
+      await inTestActor(db, (trx) =>
+        trx
+          .insertInto('application')
+          .values({ application_no: 'A-0009', name, extra_fields: extra })
+          .execute(),
+      );
       const rows = await db
         .selectFrom('application')
         .select(['application_no', 'name', 'extra_fields'])
@@ -266,6 +273,7 @@ describe('DriveConnections', () => {
     try {
       const db = await c.get('drive_a');
       const trx = await db.startTransaction().execute();
+      await setTestActorIn(trx);
       await trx.insertInto('application').values({ application_no: 'A-0001', name: 'A' }).execute();
       const inner = await trx.savepoint('sp1').execute();
       await inner

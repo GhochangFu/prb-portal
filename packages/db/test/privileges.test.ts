@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { APP_PASSWORD, startWorld, type World } from './support/world.js';
+import { withTestActor } from './support/actor.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection, sqlState } from './support/errors.js';
 import { ROLE_ATTRIBUTES } from './support/roles.js';
@@ -86,17 +87,19 @@ describe('privileges', () => {
 
   it('TC-R1-02-54 prb_app can insert, select, update and delete an application', async () => {
     await withLogin(world, APP, DRIVE, async (app) => {
-      const insert = await app.query(
-        "insert into application (application_no, name) values ('A-0001', 'Rahim')",
+      const insert = await withTestActor(app, () =>
+        app.query("insert into application (application_no, name) values ('A-0001', 'Rahim')"),
       );
       expect(insert.rowCount).toBe(1);
       const select = await app.query("select * from application where application_no = 'A-0001'");
       expect(select.rowCount).toBe(1);
-      const update = await app.query(
-        "update application set payment_state = 'paid' where application_no = 'A-0001'",
+      const update = await withTestActor(app, () =>
+        app.query("update application set payment_state = 'paid' where application_no = 'A-0001'"),
       );
       expect(update.rowCount).toBe(1);
-      const remove = await app.query("delete from application where application_no = 'A-0001'");
+      const remove = await withTestActor(app, () =>
+        app.query("delete from application where application_no = 'A-0001'"),
+      );
       expect(remove.rowCount).toBe(1);
     });
   });

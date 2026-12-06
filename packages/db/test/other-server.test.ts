@@ -9,6 +9,7 @@ import {
   migrateAllDrives,
   type DriveConnections,
 } from '../src/index.js';
+import { inTestActor } from './support/actor.js';
 import { withAdmin, withUrl } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
@@ -72,10 +73,9 @@ describe('a drive on another server', () => {
     const c = connect();
     try {
       const db = await c.get('drive_big');
-      await db
-        .insertInto('application')
-        .values({ application_no: 'BIG-0001', name: 'B' })
-        .execute();
+      await inTestActor(db, (trx) =>
+        trx.insertInto('application').values({ application_no: 'BIG-0001', name: 'B' }).execute(),
+      );
 
       expect(await databasesOf(s2.adminUrl)).toContain('prb_drive_drive_big');
       expect(await databasesOf(world.adminUrl)).not.toContain('prb_drive_drive_big');

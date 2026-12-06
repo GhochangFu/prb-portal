@@ -9,6 +9,7 @@ import {
   withLogin,
   withMigratorDefault,
 } from './support/clients.js';
+import { setTestActor } from './support/actor.js';
 import { rejection, sqlState } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { failingDriveState, PROBE } from './support/probe-drives.js';
@@ -324,6 +325,7 @@ describe('migrateAllDrives', () => {
       driveDb('drive_a'),
       async (app) => {
         await app.query('begin');
+        await setTestActor(app);
         await app.query(
           "update application set payment_state = payment_state where application_no = 'A-0001'",
         );
