@@ -3,6 +3,7 @@ import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
 import {
   driveDb,
   historyOf,
+  waitForSleeper,
   withAdmin,
   withLogin,
   withMigratorDefault,
@@ -11,6 +12,7 @@ import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { failingDriveState, PROBE } from './support/probe-drives.js';
 import { insertDriveRows } from './support/registry-rows.js';
+import { startResetProxy } from './support/reset-proxy.js';
 import { describeSchema } from './support/schema-description.js';
 import { APP_PASSWORD, startWorld, type World } from './support/world.js';
 
@@ -289,6 +291,33 @@ describe('migrateAllDrives', () => {
       });
     });
     expect(await schemaVersion('drive_a')).toBe('9201_test_add_probe');
+  });
+
+  it('TC-R1-02-43 a connection lost inside a drive transaction is drive_unavailable', async () => {
+    await world.stateC();
+    // drive_p is reached through a proxy, which resets the connection while a file runs.
+    const proxy = await startResetProxy(world);
+    try {
+      await createDriveDatabase(
+        { code: 'drive_p', host: proxy.host, port: proxy.port },
+        { url: world.migratorUrl },
+      );
+      const dir = await testFolder('drive', { '9205_test_sleep': 'select pg_sleep(30)' });
+      const run = migrateAllDrives(opts(dir));
+      await waitForSleeper(world, 'prb_migrator');
+      proxy.resetAll();
+      const result = await run;
+      await waitForSleeper(world, 'prb_migrator', true).catch(() => undefined);
+      expect(result).toMatchObject({
+        status: 'failed',
+        failedDrive: 'drive_p',
+        reason: 'drive_unavailable',
+        migrated: [],
+        notStarted: [],
+      });
+    } finally {
+      await proxy.close();
+    }
   });
 
   it('TC-R1-02-45 gives up after the lock timeout and does not block the application', async () => {

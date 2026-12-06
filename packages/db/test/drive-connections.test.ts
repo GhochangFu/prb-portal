@@ -5,13 +5,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DriveNotFoundError,
   DriveNotReadyError,
+  DriveUnavailableError,
   InvalidDriveCodeError,
   createDriveConnections,
   createDriveDatabase,
   loadDriveConnectionsConfig,
   type DriveConnections,
 } from '../src/index.js';
-import { withAdmin } from './support/clients.js';
+import { waitForSleeper, withAdmin } from './support/clients.js';
+import { startResetProxy } from './support/reset-proxy.js';
 import { rejection } from './support/errors.js';
 import { insertDriveRows } from './support/registry-rows.js';
 import { startWorld, type World } from './support/world.js';
@@ -125,6 +127,35 @@ describe('DriveConnections', () => {
       expect(result.rows).toEqual([{ current_user: 'prb_app', session_user: 'prb_app' }]);
     } finally {
       await c.destroyAll();
+    }
+  });
+
+  it('TC-R1-02-33 a connection lost inside a transaction gives DriveUnavailableError', async () => {
+    await world.stateC();
+    // drive_p is reached through a proxy, which resets the connection while it is in use.
+    const proxy = await startResetProxy(world);
+    try {
+      await createDriveDatabase(
+        { code: 'drive_p', host: proxy.host, port: proxy.port },
+        { url: world.migratorUrl },
+      );
+      const c = connect();
+      try {
+        const db = await c.get('drive_p');
+        const run = rejection(
+          db.transaction().execute(async (trx) => {
+            await sql`select pg_sleep(30)`.execute(trx);
+          }),
+        );
+        await waitForSleeper(world, 'prb_app');
+        proxy.resetAll();
+        expect(await run).toBeInstanceOf(DriveUnavailableError);
+      } finally {
+        await waitForSleeper(world, 'prb_app', true).catch(() => undefined);
+        await c.destroyAll();
+      }
+    } finally {
+      await proxy.close();
     }
   });
 

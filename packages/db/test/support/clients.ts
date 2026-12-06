@@ -86,3 +86,25 @@ export async function withMigratorDefault<T>(
     });
   }
 }
+
+// Waits until a session of `user` runs `select pg_sleep(...)`. With `terminate`, an admin then ends
+// that session (pg_terminate_backend).
+export async function waitForSleeper(world: World, user: string, terminate = false): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    const found = await withAdmin(world, 'postgres', async (client) => {
+      const result = await client.query<{ pid: number }>(
+        "select pid from pg_stat_activity where usename = $1 and state = 'active' and query like 'select pg_sleep%'",
+        [user],
+      );
+      if (terminate) {
+        for (const row of result.rows) {
+          await client.query('select pg_terminate_backend($1)', [row.pid]);
+        }
+      }
+      return result.rows.length > 0;
+    });
+    if (found) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('no session ran pg_sleep');
+}
