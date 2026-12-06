@@ -1,4 +1,3 @@
-import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -8,6 +7,7 @@ import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './suppo
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
+import { fileNames } from './support/migration-files.js';
 import { describeSchema } from './support/schema-description.js';
 
 const DRIVE_DIR = fileURLToPath(new URL('../migrations/drive/', import.meta.url));
@@ -29,10 +29,7 @@ function opts(): { url: string } {
 }
 
 function driveFiles(): string[] {
-  return readdirSync(DRIVE_DIR)
-    .filter((f) => f.endsWith('.sql'))
-    .map((f) => f.slice(0, -'.sql'.length))
-    .sort();
+  return fileNames(DRIVE_DIR);
 }
 
 async function databaseNames(): Promise<string[]> {

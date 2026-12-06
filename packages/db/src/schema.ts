@@ -28,7 +28,8 @@ export interface ApplicationTable {
   id: Generated<string>;
   application_no: string;
   name: string;
-  dob: string | null;
+  // node-pg returns a date as a JavaScript Date.
+  dob: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
   gender: string | null;
   caste: string | null;
   is_ex_serviceman: Generated<boolean>;

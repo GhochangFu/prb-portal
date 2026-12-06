@@ -1,21 +1,16 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MigrationError, migrateCentral } from '../src/index.js';
+import { historyOf, withAdmin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
+import { fileNames } from './support/migration-files.js';
 import { startWorld, type World } from './support/world.js';
 
 const CENTRAL_DIR = fileURLToPath(new URL('../migrations/central/', import.meta.url));
-
-interface HistoryRow {
-  name: string;
-  checksum: string;
-  applied_by: string;
-  applied_at: Date;
-}
 
 let world: World;
 
@@ -27,21 +22,8 @@ afterAll(async () => {
   await world.stop();
 });
 
-async function withClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = await world.admin('prb_central');
-  try {
-    return await fn(client);
-  } finally {
-    await client.end();
-  }
-}
-
-function history(client: pg.Client): Promise<HistoryRow[]> {
-  return client
-    .query<HistoryRow>(
-      'select name, checksum, applied_by, applied_at from schema_migration order by name',
-    )
-    .then((r) => r.rows);
+function withClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
+  return withAdmin(world, 'prb_central', fn);
 }
 
 function tables(client: pg.Client): Promise<string[]> {
@@ -53,10 +35,7 @@ function tables(client: pg.Client): Promise<string[]> {
 }
 
 function realNames(): string[] {
-  return readdirSync(CENTRAL_DIR)
-    .filter((f) => f.endsWith('.sql'))
-    .map((f) => f.slice(0, -'.sql'.length))
-    .sort();
+  return fileNames(CENTRAL_DIR);
 }
 
 const PROBE = { '9001_test_probe': 'create table t_probe (id int)' };
@@ -72,7 +51,7 @@ describe('migrateCentral', () => {
     expect(result).toEqual({ applied: realNames() });
 
     await withClient(async (client) => {
-      const rows = await history(client);
+      const rows = await historyOf(client);
       for (const name of realNames()) {
         const bytes = readFileSync(`${CENTRAL_DIR}${name}.sql`);
         const matching = rows.filter((row) => row.name === name);
@@ -95,16 +74,16 @@ describe('migrateCentral', () => {
   it('TC-R1-02-07 a second run applies nothing and changes no history row', async () => {
     await world.stateC();
     await withClient(async (client) => {
-      const before = await history(client);
+      const before = await historyOf(client);
       expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
-      expect(await history(client)).toEqual(before);
+      expect(await historyOf(client)).toEqual(before);
     });
   });
 
   it('TC-R1-02-08 applies a new file', async () => {
     await world.stateC();
     await withClient(async (client) => {
-      const before = await history(client);
+      const before = await historyOf(client);
       const dir = await testFolder('central', PROBE);
       const result = await migrateCentral({ url: world.migratorUrl, migrationsDir: dir });
       expect(result).toEqual({ applied: ['9001_test_probe'] });
@@ -112,7 +91,7 @@ describe('migrateCentral', () => {
         "select pg_get_userbyid(relowner) as owner from pg_class where relname = 't_probe'",
       );
       expect(owner.rows).toEqual([{ owner: 'prb_owner' }]);
-      const after = await history(client);
+      const after = await historyOf(client);
       expect(after).toHaveLength(before.length + 1);
       expect(after.map((r) => r.name)).toContain('9001_test_probe');
       expect(after.at(-1)?.name).toBe('9001_test_probe');
@@ -122,7 +101,7 @@ describe('migrateCentral', () => {
   it('TC-R1-02-09 refuses a changed applied file', async () => {
     await world.stateC();
     await withClient(async (client) => {
-      const before = await history(client);
+      const before = await historyOf(client);
       const original = readFileSync(`${CENTRAL_DIR}0001_platform.sql`, 'utf8');
       const dir = await testFolder('central', PROBE, {
         name: '0001_platform',
@@ -133,7 +112,7 @@ describe('migrateCentral', () => {
       expect(error).toBeInstanceOf(MigrationError);
       expect(error).toMatchObject({ code: 'migration_changed', migration: '0001_platform' });
       expect(await tables(client)).not.toContain('t_probe');
-      expect(await history(client)).toEqual(before);
+      expect(await historyOf(client)).toEqual(before);
     });
   });
 
@@ -146,11 +125,11 @@ describe('migrateCentral', () => {
         ['a'.repeat(64)],
       );
       await client.query('reset role');
-      const before = await history(client);
+      const before = await historyOf(client);
       const error = await rejection(migrateCentral({ url: world.migratorUrl }));
       expect(error).toBeInstanceOf(MigrationError);
       expect(error).toMatchObject({ code: 'migration_missing', migration: '0099_removed' });
-      expect(await history(client)).toHaveLength(before.length);
+      expect(await historyOf(client)).toHaveLength(before.length);
     });
   });
 
@@ -159,7 +138,7 @@ describe('migrateCentral', () => {
     const first = await testFolder('central', PROBE);
     await migrateCentral({ url: world.migratorUrl, migrationsDir: first });
     await withClient(async (client) => {
-      const before = await history(client);
+      const before = await historyOf(client);
       const dir = await testFolder('central', {
         ...PROBE,
         '9000_test_late': 'create table t_late (id int)',
@@ -167,7 +146,7 @@ describe('migrateCentral', () => {
       const error = await rejection(migrateCentral({ url: world.migratorUrl, migrationsDir: dir }));
       expect(error).toBeInstanceOf(MigrationError);
       expect(error).toMatchObject({ code: 'migration_order', migration: '9000_test_late' });
-      expect(await history(client)).toEqual(before);
+      expect(await historyOf(client)).toEqual(before);
       expect(await tables(client)).not.toContain('t_late');
     });
   });
@@ -175,7 +154,7 @@ describe('migrateCentral', () => {
   it('TC-R1-02-12 rolls back all files of the run when one fails, and shows no secret', async () => {
     await world.stateC();
     await withClient(async (client) => {
-      const before = await history(client);
+      const before = await historyOf(client);
       const dir = await testFolder('central', { ...PROBE, '9002_test_fail': 'select 1/0' });
       const error = await rejection(migrateCentral({ url: world.migratorUrl, migrationsDir: dir }));
       expect(error).toBeInstanceOf(MigrationError);
@@ -190,7 +169,7 @@ describe('migrateCentral', () => {
         expect(text).not.toContain('postgres://');
       }
       expect(await tables(client)).not.toContain('t_probe');
-      expect(await history(client)).toEqual(before);
+      expect(await historyOf(client)).toEqual(before);
 
       const fixed = await testFolder('central', PROBE);
       expect(await migrateCentral({ url: world.migratorUrl, migrationsDir: fixed })).toEqual({
@@ -212,7 +191,7 @@ describe('migrateCentral', () => {
     ]);
     expect([...a.applied, ...b.applied].sort()).toEqual(['9001_test_probe', '9003_test_probe2']);
     await withClient(async (client) => {
-      const rows = await history(client);
+      const rows = await historyOf(client);
       expect(rows.filter((r) => r.name === '9001_test_probe')).toHaveLength(1);
       expect(rows.filter((r) => r.name === '9003_test_probe2')).toHaveLength(1);
     });
@@ -238,7 +217,7 @@ describe('migrateCentral', () => {
     async (_label, text) => {
       await world.stateC();
       await withClient(async (client) => {
-        const before = await history(client);
+        const before = await historyOf(client);
         const dir = await testFolder('central', { '9003_test_tx': text });
         const error = await rejection(
           migrateCentral({ url: world.migratorUrl, migrationsDir: dir }),
@@ -248,7 +227,7 @@ describe('migrateCentral', () => {
           code: 'migration_not_transactional',
           migration: '9003_test_tx',
         });
-        expect(await history(client)).toEqual(before);
+        expect(await historyOf(client)).toEqual(before);
         const probe = await client.query<{ r: string | null }>(
           "select to_regclass('i_probe')::text as r",
         );
