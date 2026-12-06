@@ -42,4 +42,13 @@ describe('.env.example', () => {
     expect(typeof loadAuditJobsConfig(parsed).retentionDays).toBe('number');
     expect(loadConfig(parsed).trustProxyHops).toBe(0);
   });
+
+  it('TC-R1-03-80 (dev retention) the dev copies are kept 1 day; the production value is open', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    expect(parseEnv(text).AUDIT_RETENTION_DAYS).toBe('1');
+    // The comment before the setting names the open item of the design.
+    const lines = text.split('\n');
+    const at = lines.findIndex((line) => line.startsWith('AUDIT_RETENTION_DAYS='));
+    expect(lines[at - 1]).toMatch(/open item 3 of design §19/);
+  });
 });
