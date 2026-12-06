@@ -49,7 +49,9 @@ export async function addDriveColumn(
         trx,
       );
       // A key of extra_fields with the same name keeps its value in the new column (the key stays).
-      // A value that cannot be cast stops the transaction, and nothing changes.
+      // A value that cannot be cast stops the transaction, and nothing changes. The DateStyle is
+      // fixed, so the role or server default does not change how a date is read.
+      await sql`set local datestyle = 'ISO, YMD'`.execute(trx);
       await sql`update application set ${sql.id(name)} = (extra_fields ->> ${name}::text)::${COLUMN_TYPES[type]}
                  where extra_fields ? ${name}::text`.execute(trx);
       await sql`insert into drive_column (column_name, data_type) values (${name}, ${type})`.execute(
