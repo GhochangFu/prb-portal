@@ -5,7 +5,7 @@ import {
   migrateAllDrives,
   refreshFlatViews,
 } from '../src/index.js';
-import { driveDb, withAdmin, withLogin } from './support/clients.js';
+import { driveDb, withAdmin, withLogin, withMigratorDefault } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { insertDriveRows } from './support/registry-rows.js';
@@ -154,6 +154,28 @@ describe('addDriveColumn', () => {
         "select x_height_cm from v_application where application_no = 'A-0001'",
       );
       expect(view.rows).toEqual([{ x_height_cm: 'abc' }]);
+    });
+  });
+
+  it('TC-R1-02-67 the cast of a date key does not change with the DateStyle of the role', async () => {
+    await world.drives('drive_a');
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      await client.query(
+        "insert into application (application_no, name, extra_fields) values ('A-0001', 'Rahim Sk', '{\"x_birth_date\": \"05/08/2000\"}'::jsonb)",
+      );
+    });
+    await refreshFlatViews('drive_a', ['x_birth_date'], m());
+    const before = await columnsOf('drive_a');
+    // The cast reads dates as 'ISO, YMD', which refuses 05/08/2000 (22008). With the role
+    // DateStyle 'ISO, DMY' the value would be read as 2000-08-05, with 'ISO, MDY' as 2000-05-08.
+    const error = await withMigratorDefault(world, 'datestyle ISO, DMY', () =>
+      rejection(addDriveColumn('drive_a', 'x_birth_date', 'date', m())),
+    );
+    expect((error as { code?: unknown }).code).toBe('22008');
+    expect(await columnsOf('drive_a')).toEqual(before);
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      const record = await client.query('select column_name from drive_column');
+      expect(record.rows).toEqual([]);
     });
   });
 
