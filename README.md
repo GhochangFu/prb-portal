@@ -165,7 +165,7 @@ table gets an entry with a status:
   one table of the copy job), and a store that does not answer.
 
 Timeouts: a store call fails after 5 s without a connection or 120 s without an answer, and the
-server ends a job database session that stays idle in a transaction for 5 minutes.
+server ends a job database session that stays idle in a transaction for 15 minutes.
 
 At the end of the run, the job writes its info line, with a `failed` count. Then `audit-link` and
 `audit-daily-copy` fail with `AuditJobError` `tables_failed` when an entry is `failed`, so BullMQ
