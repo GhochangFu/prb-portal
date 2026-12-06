@@ -19,7 +19,7 @@ let world: World;
 beforeAll(async () => {
   if (!existsSync(cliJs)) {
     throw new Error(
-      'Build first: pnpm --filter @prb/db build (pnpm turbo run test --filter=@prb/db does it)',
+      'Build first: pnpm --filter @prb/db build (pnpm --filter @prb/db test does it)',
     );
   }
   world = await startWorld();

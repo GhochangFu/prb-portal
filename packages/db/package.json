@@ -21,8 +21,8 @@
     "migrate": "node --env-file-if-exists=../../.env dist/cli.js migrate",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage",
-    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
+    "test": "pnpm run build && vitest run --coverage",
+    "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
     "@prb/config": "workspace:*",
