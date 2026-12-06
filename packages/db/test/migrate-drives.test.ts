@@ -120,6 +120,28 @@ describe('migrateAllDrives', () => {
     expect(await schemaOf('drive_c')).toEqual(a);
   });
 
+  it('TC-R1-02-90 a ready drive without its database is reported as the failed drive', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', PROBE);
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('drop database prb_drive_drive_b with (force)');
+    });
+
+    const result = await migrateAllDrives(opts(dir));
+    expect(result).toEqual({
+      status: 'failed',
+      drives: [{ code: 'drive_a', applied: ['9201_test_add_probe'] }],
+      failedDrive: 'drive_b',
+      reason: 'migration_failed',
+      sqlState: '3D000',
+      migrated: ['drive_a'],
+      notStarted: ['drive_c'],
+      skipped: [],
+    });
+    expect(await hasColumn('drive_a', 'probe')).toBe(true);
+    expect(await hasColumn('drive_c', 'probe')).toBe(false);
+  });
+
   it('TC-R1-02-38 applies a new file to each drive, in the order of the drive code', async () => {
     await world.drives('drive_a', 'drive_b', 'drive_c');
     const dir = await testFolder('drive', PROBE);
