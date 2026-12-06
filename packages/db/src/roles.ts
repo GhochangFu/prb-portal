@@ -4,18 +4,11 @@
 import { ConfigError } from '@prb/config';
 import { type Kysely, sql } from 'kysely';
 import { openDatabase, parseConnectionUrl } from './connection.js';
+import { sqlStateOf } from './migration-runner.js';
 
 export interface RolePasswords {
   PRB_MIGRATOR_PASSWORD: string;
   PRB_APP_PASSWORD: string;
-}
-
-function sqlState(error: unknown): string {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = error.code;
-    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
-  }
-  return 'none';
 }
 
 export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords): Promise<void> {
@@ -95,13 +88,13 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
         );
       } catch (error) {
         // 42P04: a parallel call made it.
-        if (sqlState(error) !== '42P04') throw error;
+        if (sqlStateOf(error) !== '42P04') throw error;
       }
     }
     await sql`revoke all on database prb_central from public`.execute(db);
     await sql`grant connect on database prb_central to prb_app`.execute(db);
   } catch (error) {
-    failure = sqlState(error);
+    failure = sqlStateOf(error) ?? 'none';
   } finally {
     await db?.destroy();
   }
