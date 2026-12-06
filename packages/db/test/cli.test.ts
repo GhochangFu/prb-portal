@@ -5,10 +5,10 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrateAllDrives, runCli } from '../src/index.js';
-import { withAdmin, withLogin } from './support/clients.js';
+import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { recordIo } from './support/cli-io.js';
 import { testFolder } from './support/folders.js';
-import { failingDriveState } from './support/probe-drives.js';
+import { failingDriveState, PROBE } from './support/probe-drives.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -106,6 +106,25 @@ describe('command line tool', () => {
     expect(text).toContain('42P07');
     expect(text).toContain('not started: drive_c');
     expectNoSecret(text);
+  });
+
+  it('TC-R1-02-42 a failure of the last drive prints no empty not-started line', async () => {
+    await world.drives('drive_a', 'drive_b');
+    const dir = await testFolder('drive', PROBE);
+    await withAdmin(world, driveDb('drive_b'), async (client) => {
+      await client.query('set role prb_owner');
+      await client.query('alter table application add column probe text');
+    });
+
+    const io = recordIo();
+    const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
+    expect(await runCli(['migrate', '--drive-migrations', dir], env, io)).toBe(1);
+    expect(io.lines).toEqual([
+      'central: applied 0',
+      'drive drive_a: applied 1',
+      '  9201_test_add_probe',
+      'drive drive_b: failed at 9201_test_add_probe (migration_failed, SQLSTATE 42701): column "probe" of relation "application" already exists',
+    ]);
   });
 
   it('TC-R1-02-42 a bad setting names the variable and a bad command or argument ends with 1', async () => {
