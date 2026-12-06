@@ -17,7 +17,9 @@ allowBuilds:
   msgpackr-extract: false
   protobufjs: false
   ssh2: false
-# Security fixes for transitive dependencies (testcontainers > archiver > archiver-utils).
+# Security fixes for transitive dependencies (testcontainers > archiver > archiver-utils;
+# eslint > cross-spawn).
 overrides:
   'archiver-utils>glob': ^14.0.6
   'glob>minimatch': ^11.0.9
+  cross-spawn: ^7.1.1
