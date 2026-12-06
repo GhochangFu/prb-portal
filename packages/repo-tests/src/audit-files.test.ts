@@ -37,12 +37,12 @@ const OTHER_COLUMNS = [
 ];
 
 // The statements that change or remove the rows of an audit table (each table name starts with
-// audit_).
-const DELETE_AUDIT = /delete\s+from\s+audit_/i;
-const TRUNCATE_AUDIT = /truncate\s+(table\s+)?audit_/i;
-const UPDATE_AUDIT = /update\s+audit_/i;
+// audit_). The name can have ONLY before it, the schema public and quotes: "public"."audit_x".
+const DELETE_AUDIT = /delete\s+from\s+(only\s+)?("?public"?\s*\.\s*)?"?audit_/i;
+const TRUNCATE_AUDIT = /truncate\s+(table\s+)?(only\s+)?("?public"?\s*\.\s*)?"?audit_/i;
+const UPDATE_AUDIT = /update\s+(only\s+)?("?public"?\s*\.\s*)?"?audit_/i;
 // Each update of an audit table in a migration, with the table name.
-const UPDATE_AUDIT_ALL = /update\s+audit_\w*/gi;
+const UPDATE_AUDIT_ALL = /update\s+(only\s+)?("?public"?\s*\.\s*)?"?audit_\w*/gi;
 
 function listFiles(dir: string): string[] {
   const out: string[] = [];
