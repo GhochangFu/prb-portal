@@ -109,11 +109,18 @@ export async function createDriveDatabase(
         }
         throw error;
       }
-      await setDriveState(central, drive.code, 'ready', schemaVersion);
     } catch (error) {
       // A failed write of the state must not hide the cause.
       await setDriveState(central, drive.code, 'failed').catch(() => undefined);
       if (isUnavailable(error)) throw new DriveUnavailableError(drive.code);
+      throw error;
+    }
+    // Outside the drive try: an error of the central database is thrown as it is, never reported
+    // as an unavailable drive. The drive schema committed, and a retry completes it.
+    try {
+      await setDriveState(central, drive.code, 'ready', schemaVersion);
+    } catch (error) {
+      await setDriveState(central, drive.code, 'failed').catch(() => undefined);
       throw error;
     }
     return { code: drive.code, databaseName, state: 'ready', schemaVersion };
