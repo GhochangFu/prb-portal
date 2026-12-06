@@ -164,6 +164,8 @@ interface GuardRuns {
   noTime: (seq: number, prev: string, id: string) => Run; // a link with linked_at null
   noStatementGuard: Run; // the statement guard off (in the rolled-back transaction)
   remove: (id: string) => Run; // delete of one row
+  // A link with linked_at = now() + offset, or = the linked_at of the row before + offset.
+  linkAt: (seq: number, prev: string, id: string, base: 'now' | 'prev', offset: string) => Run;
 }
 const GUARD: Record<AuditTable, GuardRuns> = {
   audit_event: {
@@ -192,6 +194,16 @@ const GUARD: Record<AuditTable, GuardRuns> = {
       ),
     noStatementGuard: (c) => c.query('alter table audit_event disable trigger audit_guard_stmt'),
     remove: (id) => (c) => c.query('delete from audit_event where id = $1::bigint', [id]),
+    linkAt: (seq, prev, id, base, offset) => (c) =>
+      base === 'now'
+        ? c.query(
+            "update audit_event t set seq = $1::bigint, prev_hash = $2::text, linked_at = now() + $3::interval, hash = audit_row_hash('audit_event', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', now() + $3::interval)) where id = $4::bigint",
+            [seq, prev, offset, id],
+          )
+        : c.query(
+            "update audit_event t set seq = $1::bigint, prev_hash = $2::text, linked_at = (select p.linked_at from audit_event p where p.seq = $1::bigint - 1) + $3::interval, hash = audit_row_hash('audit_event', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', (select p.linked_at from audit_event p where p.seq = $1::bigint - 1) + $3::interval)) where id = $4::bigint",
+            [seq, prev, offset, id],
+          ),
   },
   audit_change: {
     link: (seq, prev, hash, id) => (c) =>
@@ -219,6 +231,16 @@ const GUARD: Record<AuditTable, GuardRuns> = {
       ),
     noStatementGuard: (c) => c.query('alter table audit_change disable trigger audit_guard_stmt'),
     remove: (id) => (c) => c.query('delete from audit_change where id = $1::bigint', [id]),
+    linkAt: (seq, prev, id, base, offset) => (c) =>
+      base === 'now'
+        ? c.query(
+            "update audit_change t set seq = $1::bigint, prev_hash = $2::text, linked_at = now() + $3::interval, hash = audit_row_hash('audit_change', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', now() + $3::interval)) where id = $4::bigint",
+            [seq, prev, offset, id],
+          )
+        : c.query(
+            "update audit_change t set seq = $1::bigint, prev_hash = $2::text, linked_at = (select p.linked_at from audit_change p where p.seq = $1::bigint - 1) + $3::interval, hash = audit_row_hash('audit_change', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', (select p.linked_at from audit_change p where p.seq = $1::bigint - 1) + $3::interval)) where id = $4::bigint",
+            [seq, prev, offset, id],
+          ),
   },
 };
 
@@ -502,5 +524,97 @@ describe('the link function of the audit tables (migration 0002)', () => {
       }
     });
     expect(await record()).toEqual(before);
+  });
+
+  // Finding C1 (a): a link with a linked_at far in the future would stop the daily copy of each
+  // later row. The guard accepts a linked_at from the linked_at of the row before up to 5 minutes
+  // after the clock of the database.
+  it('TC-R1-03-106 (linked_at) the guard refuses a linked_at in the future or before the row before', async () => {
+    await stateA();
+    // Each table: 1 linked row (the row before) and 1 unlinked row.
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 1);
+      expect(await link(table)).toBe(1);
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 1);
+    }
+    const before = await record();
+    const linkOn: Run = (c) => c.query("set local prb.audit_link = 'on'");
+    const utc: Run = (c) => c.query("set local timezone = 'UTC'");
+    const asOwner: Run = (c) => c.query('set local role prb_owner');
+
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const sql = GUARD[table];
+      const good = await nextLink(table);
+      const at = (base: 'now' | 'prev', offset: string): Run =>
+        sql.linkAt(good.seq, good.prev, good.id, base, offset);
+      // [label, statement, refused]
+      const cases: [string, Run, boolean][] = [
+        ['a linked_at 1 hour in the future', at('now', '1 hour'), true],
+        ['a linked_at 10 minutes in the future', at('now', '10 minutes'), true],
+        ['a linked_at 1 second before the row before', at('prev', '-1 second'), true],
+        ['a linked_at 1 day before the row before', at('prev', '-1 day'), true],
+        ['a linked_at 4 minutes in the future', at('now', '4 minutes'), false],
+        ['a linked_at equal to the row before', at('prev', '0 seconds'), false],
+      ];
+      await withLogin(world, MIGRATOR, DRIVE, async (migrator) => {
+        for (const [label, run, refused] of cases) {
+          const outcome = await attempt(migrator, run, [asOwner, linkOn, utc]);
+          expect(
+            { code: outcome.code, message: outcome.message },
+            `${table} prb_owner: ${label}`,
+          ).toEqual(
+            refused ? { code: '42501', message: REFUSED } : { code: 'none', message: undefined },
+          );
+        }
+      });
+    }
+    expect(await record()).toEqual(before);
+  });
+
+  // Finding C1 (a): when the linked_at of the last linked row is after the clock (a clock that
+  // moved back, or a change with the guard off), audit_link still links, and no linked_at goes
+  // back.
+  it('TC-R1-03-106 (clock back) audit_link links after a last linked_at in the future and never goes back', async () => {
+    await stateA();
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 1);
+      expect(await link(table)).toBe(1);
+      const n = await maxSeq(table);
+      await withAdmin(world, DRIVE, async (admin) => {
+        await admin.query('set session_replication_role = replica');
+        const changed =
+          table === 'audit_event'
+            ? await admin.query(
+                "update audit_event set linked_at = pg_catalog.clock_timestamp() + interval '2 minutes' where seq = $1",
+                [n],
+              )
+            : await admin.query(
+                "update audit_change set linked_at = pg_catalog.clock_timestamp() + interval '2 minutes' where seq = $1",
+                [n],
+              );
+        expect(changed.rowCount).toBe(1);
+      });
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 2);
+
+      expect(await link(table)).toBe(2);
+
+      const later = await withAdmin(world, DRIVE, async (admin) => {
+        const result =
+          table === 'audit_event'
+            ? await admin.query<{ seq: number; later: boolean }>(
+                'select t.seq::int as seq, t.linked_at >= (select p.linked_at from audit_event p where p.seq = $1) as later from audit_event t where t.seq > $1 order by t.seq',
+                [n],
+              )
+            : await admin.query<{ seq: number; later: boolean }>(
+                'select t.seq::int as seq, t.linked_at >= (select p.linked_at from audit_change p where p.seq = $1) as later from audit_change t where t.seq > $1 order by t.seq',
+                [n],
+              );
+        return result.rows;
+      });
+      expect(later, table).toEqual([
+        { seq: n + 1, later: true },
+        { seq: n + 2, later: true },
+      ]);
+    }
   });
 });
