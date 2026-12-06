@@ -833,10 +833,20 @@ describe('the queue audit of the worker', () => {
     };
     const setup_ = await setup({ store });
 
+    const failedJobs: (Job | undefined)[] = [];
     for (let i = 0; i < 2; i += 1) {
       const job = await setup_.queue.add(AUDIT_JOBS.dailyCopy, {});
       await expect(job.waitUntilFinished(setup_.events, JOB_TIMEOUT)).rejects.toThrow();
+      failedJobs.push(await setup_.queue.getJob(job.id ?? ''));
     }
+    // Cheap fix 1: failedReason and stacktrace of the job in Redis hold no message of the error.
+    const stored = failedJobs.flatMap((job) => [
+      job?.failedReason ?? '',
+      ...(job?.stacktrace ?? []),
+    ]);
+    expect(failedJobs.map((job) => job?.failedReason)).toEqual(['ECONNREFUSED', 'Error']);
+    expectNoSecret(stored);
+    for (const text of stored) expect(text).not.toContain('http://');
 
     const lines = await waitFor(() => {
       const found = failedLines(setup_.log);
