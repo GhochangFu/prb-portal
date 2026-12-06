@@ -1,10 +1,32 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { validateAuditContext, type AuditContext } from './context.js';
 
-// A JSON value as the text of a jsonb parameter (null for no value). A value that is not JSON (a
-// BigInt, a circular object) throws a TypeError.
+// True when the value is plain JSON: null, a boolean, a finite number, a string, an array or a
+// plain object (prototype Object.prototype or null) of such values. `path` holds the arrays and
+// objects above the value: a circular value is not JSON.
+function isPlainJson(value: unknown, path: Set<object>): boolean {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'object' || path.has(value)) return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  const isArray = Array.isArray(value);
+  if (!isArray && proto !== Object.prototype && proto !== null) return false;
+  path.add(value);
+  const items: unknown[] = isArray
+    ? Array.from(value as unknown[])
+    : Object.values(value as Record<string, unknown>);
+  const ok = items.every((item) => isPlainJson(item, path));
+  path.delete(value);
+  return ok;
+}
+
+// A JSON value as the text of a jsonb parameter (null for no value). A value that is not plain
+// JSON throws a TypeError: JSON.stringify would drop it (a function, undefined), change it (a Map
+// gives {}, NaN gives null, a Date gives a string) or fail (a BigInt, a circular object).
 function jsonText(value: unknown): string | null {
-  return value === undefined || value === null ? null : JSON.stringify(value);
+  if (value === undefined || value === null) return null;
+  if (!isPlainJson(value, new Set())) throw new TypeError('audit_value_not_json');
+  return JSON.stringify(value);
 }
 
 // An optional text of the context: '' is no value (SQL null), as in the trigger, which stores
