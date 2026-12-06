@@ -66,9 +66,11 @@ reason, migrated, notStarted, skipped }`;
 - **Not in this item.** The application index in the central database (§6.1) comes with R1-04, which
   extends it. The reporting database with `postgres_fdw` (§6.1) has no roadmap item (see the open
   points in the report to the lead). The personal logins of the SQL team and `pgaudit` come with R1-33.
-- **R1-01 dev stack.** `infra/dev/postgres/01-databases.sql` makes `prb_central` and `prb_drive_dev`
-  with no roles. After this item, the dev stack must make them with `bootstrapRoles`,
-  `migrateCentral` and `createDriveDatabase({ code: 'dev' })`. TC-R1-01-38 must still pass.
+- **R1-01 dev stack.** R1-01 made `prb_central` and `prb_drive_dev` with no roles, through
+  `infra/dev/postgres/01-databases.sql`. This item removes that file. After
+  `docker compose ... up`, 3 commands of the tool make the roles and the databases:
+  `cli bootstrap` (`bootstrapRoles`), `migrate` (`migrateCentral`) and `cli create-drive dev`
+  (`createDriveDatabase({ code: 'dev' })`). TC-R1-01-38 must still pass.
 - **Bengali text.** This item does not match names (R1-08). TC-R1-02-24 and TC-R1-02-63 check that
   the drive database and the flat view keep Bengali text and English spelling variants without
   change. TC-R1-02-19 and TC-R1-02-65 check that a drive code and a view column name in Bengali are
