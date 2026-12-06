@@ -15,3 +15,5 @@ export {
 export type { AuditRow, AuditTable } from './hash.js';
 export { checkAuditChain } from './chain-check.js';
 export type { ChainCheckOptions, ChainCheckResult, ChainReason } from './chain-check.js';
+export { runAuditLink } from './jobs/link.js';
+export type { AuditJobDeps, AuditLinkEntry, AuditLogger } from './jobs/link.js';
