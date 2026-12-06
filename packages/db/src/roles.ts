@@ -55,6 +55,22 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
       db,
     );
     await sql`grant prb_owner to prb_migrator`.execute(db);
+    // Least privilege (design §16): the only membership of a project role is prb_migrator in
+    // prb_owner. Any other membership (an earlier setup, a grant by hand) is removed, for each
+    // grantor. The names come from pg_auth_members and are quoted with %I.
+    await sql`do $$ declare m record; begin
+      for m in
+        select r.rolname as role, u.rolname as member, g.rolname as grantor
+          from pg_auth_members a
+          join pg_roles r on r.oid = a.roleid
+          join pg_roles u on u.oid = a.member
+          join pg_roles g on g.oid = a.grantor
+         where u.rolname in ('prb_owner', 'prb_read', 'prb_migrator', 'prb_app')
+           and not (u.rolname = 'prb_migrator' and r.rolname = 'prb_owner')
+      loop
+        execute format('revoke %I from %I granted by %I cascade', m.role, m.member, m.grantor);
+      end loop;
+    end $$`.execute(db);
 
     // ALTER ROLE takes no parameter: the passwords go in as parameters of set_config, then format
     // %L quotes them inside the server. The settings are local to the transaction. When ALTER ROLE
