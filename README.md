@@ -134,10 +134,13 @@ never shows a value.
    the claim and the final state. To see it, select the rows of `drive_database` where `state` is
    `creating`. There is no tool yet to repair or remove such a row. This is an open point for
    R1-10 and R1-32. Do not change the row by hand without the project owner.
-7. The PostgreSQL server settings `log_min_error_statement` and `log_parameter_max_length` can
-   write the bound parameter values of a failed statement to the server log. `cli bootstrap` sends
-   the 2 passwords as parameters. Keep parameter logging off on each server where `bootstrap`
-   runs.
+7. `cli bootstrap` sends the 2 passwords as bound parameters. PostgreSQL can write the parameter
+   values of a failed statement to the server log when `log_parameter_max_length_on_error` is
+   above 0 (with `log_min_error_statement`). On each server where `bootstrap` runs, keep
+   `log_parameter_max_length_on_error = 0`, set `log_parameter_max_length = 0`, and do not run
+   `auto_explain` with parameter logging (`auto_explain.log_parameter_max_length`). This is not
+   enough alone: an error inside `bootstrap` can still write statement context to the server log.
+   This is an open point. The code will close it.
 8. `cli bootstrap` needs a superuser-like login (it makes roles and databases). A managed
    PostgreSQL service can restrict role attributes. This is an open point: check it before the
    first deployment.
