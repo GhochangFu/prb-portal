@@ -1,25 +1,6 @@
 # Known vulnerabilities that the dependency scan ignores for a short time. Each entry needs a
 # reason and an end date. Remove the entry when the fix is installed.
 
-# cross-spawn 7.0.6 (from eslint, a development tool only). All 3 flaws affect Windows only.
-# The fixed version 7.1.1 was published on 2026-11-28 23:09 UTC, and the 7-day rule of
-# pnpm-workspace.yaml (minimumReleaseAge) refuses it until 2026-12-05 23:10 UTC. Then add the
-# override "cross-spawn": "^7.1.1" and remove these entries.
-[[IgnoredVulns]]
-id = "GHSA-ghv9-86vm-4v8m"
-effectiveUntil = 2026-12-12T00:00:00Z
-reason = "Windows only, development tool only; fix blocked by the 7-day release age rule until 2026-12-05"
-
-[[IgnoredVulns]]
-id = "GHSA-m6qr-m48x-3xhh"
-effectiveUntil = 2026-12-12T00:00:00Z
-reason = "Windows only, development tool only; fix blocked by the 7-day release age rule until 2026-12-05"
-
-[[IgnoredVulns]]
-id = "GHSA-w3gc-668g-rf8f"
-effectiveUntil = 2026-12-12T00:00:00Z
-reason = "Windows only, development tool only; fix blocked by the 7-day release age rule until 2026-12-05"
-
 # minimatch 11.0.9 (from eslint, a development tool only). The flaw needs a `__proto__` key in
 # the options of minimatch(); eslint gives fixed options, not user input. The fixed version
 # 11.0.10 was published on 2026-11-30 19:39 UTC, and the 7-day rule refuses it until
