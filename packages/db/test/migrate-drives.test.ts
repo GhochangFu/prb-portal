@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
-import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
+import {
+  driveDb,
+  historyOf,
+  withAdmin,
+  withLogin,
+  withMigratorDefault,
+} from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { failingDriveState, PROBE } from './support/probe-drives.js';
@@ -46,6 +52,21 @@ async function schemaVersion(code: string): Promise<string | null> {
     );
     return result.rows[0]?.schema_version ?? null;
   });
+}
+
+// Waits until a session of prb_migrator in the central database waits for a row lock.
+async function waitForLockWait(): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    const waiting = await withAdmin(world, 'postgres', async (client) => {
+      const result = await client.query(
+        "select 1 from pg_stat_activity where datname = 'prb_central' and usename = 'prb_migrator' and wait_event_type = 'Lock'",
+      );
+      return result.rows.length > 0;
+    });
+    if (waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('the runner did not wait for the row lock');
 }
 
 async function schemaOf(code: string): Promise<string> {
@@ -222,12 +243,7 @@ describe('migrateAllDrives', () => {
     await world.drives('drive_a', 'drive_b', 'drive_c');
     const dir = await testFolder('drive', PROBE);
     // A server or role default of repeatable read must not change the result of TC-R1-02-44.
-    await withAdmin(world, 'postgres', async (client) => {
-      await client.query(
-        "alter role prb_migrator set default_transaction_isolation = 'repeatable read'",
-      );
-    });
-    try {
+    await withMigratorDefault(world, 'repeatable read', async () => {
       const [x, y] = await Promise.all([migrateAllDrives(opts(dir)), migrateAllDrives(opts(dir))]);
       expect(x).toMatchObject({ status: 'ok' });
       expect(y).toMatchObject({ status: 'ok' });
@@ -238,11 +254,31 @@ describe('migrateAllDrives', () => {
           1,
         );
       }
-    } finally {
-      await withAdmin(world, 'postgres', async (client) => {
-        await client.query('alter role prb_migrator reset default_transaction_isolation');
+    });
+  });
+
+  it('TC-R1-02-44 the central version write waits for a writer of the same row under repeatable read', async () => {
+    await world.drives('drive_a');
+    const dir = await testFolder('drive', PROBE);
+    await withMigratorDefault(world, 'repeatable read', async () => {
+      await withAdmin(world, 'prb_central', async (holder) => {
+        // Another writer holds the row of drive_a until the runner waits for it.
+        await holder.query('begin');
+        await holder.query("update drive_database set host = host where drive_code = 'drive_a'");
+        const run = migrateAllDrives(opts(dir));
+        try {
+          await waitForLockWait();
+        } finally {
+          await holder.query('commit');
+        }
+        expect(await run).toEqual({
+          status: 'ok',
+          drives: [{ code: 'drive_a', applied: ['9201_test_add_probe'] }],
+          skipped: [],
+        });
       });
-    }
+    });
+    expect(await schemaVersion('drive_a')).toBe('9201_test_add_probe');
   });
 
   it('TC-R1-02-45 gives up after the lock timeout and does not block the application', async () => {

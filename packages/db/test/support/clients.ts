@@ -59,3 +59,30 @@ export async function historyOf(client: pg.Client): Promise<HistoryRow[]> {
   );
   return result.rows;
 }
+
+// A role default of prb_migrator that a server can have, for the time of fn. The queries are fixed
+// text. `reset all` restores the defaults also when fn fails.
+export type MigratorDefault = 'repeatable read' | 'datestyle ISO, DMY';
+
+export async function withMigratorDefault<T>(
+  world: World,
+  setting: MigratorDefault,
+  fn: () => Promise<T>,
+): Promise<T> {
+  await withAdmin(world, 'postgres', async (client) => {
+    if (setting === 'repeatable read') {
+      await client.query(
+        "alter role prb_migrator set default_transaction_isolation = 'repeatable read'",
+      );
+    } else {
+      await client.query("alter role prb_migrator set datestyle = 'ISO, DMY'");
+    }
+  });
+  try {
+    return await fn();
+  } finally {
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('alter role prb_migrator reset all');
+    });
+  }
+}
