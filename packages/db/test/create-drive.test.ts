@@ -226,6 +226,30 @@ describe('createDriveDatabase', () => {
     expect(registry.filter((row) => row.drive_code === 'drive_a')).toHaveLength(1);
   });
 
+  it('TC-R1-02-21 refuses an orphan drive database at each call and keeps its data', async () => {
+    // The database has the full schema, its history and old rows, but the registry has no row.
+    await world.drives('si26');
+    await withLogin(world, APP, 'prb_drive_si26', async (app) => {
+      await app.query("insert into application (application_no, name) values ('O-0001', 'Old')");
+    });
+    await withAdmin(world, 'prb_central', async (client) => {
+      await client.query("delete from drive_database where drive_code = 'si26'");
+    });
+    const before = await withAdmin(world, 'prb_drive_si26', historyOf);
+
+    for (let call = 0; call < 2; call += 1) {
+      const error = await rejection(createDriveDatabase({ code: 'si26' }, opts()));
+      expect(error).toMatchObject({ name: 'DriveExistsError', code: 'drive_exists' });
+      const registry = await registryRows();
+      expect(registry.filter((row) => row.drive_code === 'si26')).toEqual([]);
+    }
+    await withAdmin(world, 'prb_drive_si26', async (client) => {
+      const rows = await client.query('select application_no from application');
+      expect(rows.rows).toEqual([{ application_no: 'O-0001' }]);
+      expect(await historyOf(client)).toEqual(before);
+    });
+  });
+
   it('TC-R1-02-22 2 requests at the same time make 1 drive', async () => {
     await world.stateC();
     const results = await Promise.allSettled([
