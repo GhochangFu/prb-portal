@@ -32,6 +32,7 @@ function config(): WorkerConfig {
     centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
     redisUrl: redis.url,
     logLevel: 'error',
+    trustProxyHops: 0,
     audit: {
       s3: {
         bucket: 'prb-audit-test',

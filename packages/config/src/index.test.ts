@@ -32,6 +32,7 @@ describe('loadConfig', () => {
         centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
         redisUrl: 'redis://localhost:6379',
         logLevel: 'info',
+        trustProxyHops: 0,
       });
     },
   );
@@ -120,7 +121,21 @@ describe('loadConfig', () => {
       'nodeEnv',
       'port',
       'redisUrl',
+      'trustProxyHops',
     ]);
     expect(Object.values(config)).not.toContain('zzz-unused');
+  });
+
+  it('TC-R1-03-47 TRUST_PROXY_HOPS is 0 by default and refuses a bad value', () => {
+    expect(loadConfig(base).trustProxyHops).toBe(0);
+    expect(loadConfig({ ...base, TRUST_PROXY_HOPS: '1' }).trustProxyHops).toBe(1);
+    // The limits 0 and 10 are accepted. An empty value is an error, not the default.
+    expect(loadConfig({ ...base, TRUST_PROXY_HOPS: '0' }).trustProxyHops).toBe(0);
+    expect(loadConfig({ ...base, TRUST_PROXY_HOPS: '10' }).trustProxyHops).toBe(10);
+    for (const value of ['-1', '11', '1.5', 'abc', '']) {
+      expect(configError({ ...base, TRUST_PROXY_HOPS: value }).variables).toEqual([
+        'TRUST_PROXY_HOPS',
+      ]);
+    }
   });
 });

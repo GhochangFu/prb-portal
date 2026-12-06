@@ -56,6 +56,7 @@ describe('loadWorkerConfig', () => {
       centralDatabaseUrl: 'postgres://prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
       redisUrl: 'redis://localhost:6379',
       logLevel: 'info',
+      trustProxyHops: 0,
       audit: {
         s3: {
           bucket: 'prb-audit-test',
