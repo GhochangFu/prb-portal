@@ -2,7 +2,7 @@
 // This file writes nothing to stdout, stderr or a logger, and passwords reach PostgreSQL only as
 // parameters.
 import { ConfigError } from '@prb/config';
-import { sql } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import { openDatabase, parseConnectionUrl } from './connection.js';
 
 export interface RolePasswords {
@@ -25,8 +25,9 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
   if (empty.length > 0) throw new ConfigError(empty);
 
   let failure: string | undefined;
-  const db = openDatabase<unknown>(parseConnectionUrl(adminUrl), 1);
+  let db: Kysely<unknown> | undefined;
   try {
+    db = openDatabase<unknown>(parseConnectionUrl(adminUrl), 1);
     await sql`do $$ begin
       if not exists (select from pg_roles where rolname = 'prb_owner') then
         create role prb_owner nologin;
@@ -63,7 +64,9 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
     await sql`grant prb_owner to prb_migrator`.execute(db);
 
     // ALTER ROLE takes no parameter: the passwords go in as parameters of set_config, then format
-    // %L quotes them inside the server. The settings are local to the transaction.
+    // %L quotes them inside the server. The settings are local to the transaction. When ALTER ROLE
+    // fails (for example a password policy), the server log would name the statement with the
+    // password in its CONTEXT line: the handler raises a new error with the SQLSTATE only.
     await db.transaction().execute(async (trx) => {
       await sql`set local log_statement = 'none'`.execute(trx);
       await sql`set local log_min_duration_statement = -1`.execute(trx);
@@ -76,6 +79,8 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
       await sql`do $$ begin
         execute format('alter role prb_migrator password %L', current_setting('prb.migrator_password'));
         execute format('alter role prb_app password %L', current_setting('prb.app_password'));
+      exception when others then
+        raise exception using errcode = sqlstate, message = 'alter role failed';
       end $$`.execute(trx);
     });
 
@@ -97,7 +102,7 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
   } catch (error) {
     failure = sqlState(error);
   } finally {
-    await db.destroy();
+    await db?.destroy();
   }
   // The message of the driver can hold a statement or a value: do not copy it.
   if (failure !== undefined) throw new Error(`bootstrap_failed (SQLSTATE ${failure})`);
