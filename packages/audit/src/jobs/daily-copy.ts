@@ -6,13 +6,22 @@
 // the same time make 1 copy. A run that fails in the middle rolls back its audit_copy rows; the
 // next run finds the objects it put and checks that their bytes are equal.
 //
+// Before the copy of a table, its state is checked (finding C1): the highest audit_copy day must not
+// be after the last closed day, and the manifest of that day in the store (its oldest version) must
+// have the last_seq and the sha256 of its audit_copy row. prb_app can insert into audit_copy, so a
+// forged row must not stop the copy without a sign. A linked_at that a Date cannot hold is an
+// error too: it would end the rows of a day.
+//
 // A drive that is not ready is skipped. A table of a drive that does not answer gets an
-// 'unavailable' entry, and the drive gets 1 error line; the run goes on. The central database not
-// answering, any other database error and any storage error make the run fail. A log line holds
-// no URL, no key and no value of a row.
+// 'unavailable' entry, and the drive gets 1 error line; the run goes on. Each other error of a
+// table of a drive, and each AuditJobError of a table (also of prb_central), gives the table a
+// 'failed' entry and 1 error line (audit_table_failed), and the run goes on (finding I1); at its
+// end, after the info line, the run throws AuditJobError('tables_failed'), so BullMQ tries again
+// (the copy is idempotent). Any other error of the central database and any storage error make
+// the run fail at once. A log line holds no URL, no key and no value of a row.
 import { createHash } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { canonicalJson, JsonNumber } from '../canonical-json.js';
+import { canonicalJson, JsonNumber, parseLossless, type JsonValue } from '../canonical-json.js';
 import { isUnavailable } from '../connection.js';
 import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '../databases.js';
 import { addDays, endOfIstDay, istDay, objectKeys, retainUntil } from '../days.js';
@@ -21,13 +30,14 @@ import { auditLine, parseAuditLine, type AuditTable } from '../hash.js';
 import { readLinkedRows, type LinkedRow } from '../rows.js';
 import { isStorageError, storage, type AuditStore } from '../store.js';
 import { withAudit } from '../with-audit.js';
+import { logTableFailed } from './failures.js';
 import type { AuditJobDeps, AuditLogger } from './link.js';
 
 export interface AuditCopyEntry {
   database: string;
   table: AuditTable;
   day?: string; // 'YYYY-MM-DD'
-  status: 'copied' | 'already_copied' | 'skipped' | 'unavailable';
+  status: 'copied' | 'already_copied' | 'skipped' | 'unavailable' | 'failed';
 }
 
 export type AuditDailyCopyDeps = AuditJobDeps & { store: AuditStore; retentionDays: number };
@@ -51,31 +61,84 @@ async function lockTable(trx: Transaction<unknown>, table: AuditTable): Promise<
   }
 }
 
-// The highest copied day of the table and the highest last_seq of its copies (null for none).
+// The audit_copy row of the table with the highest day, and the highest last_seq of its copies.
+interface CopyState {
+  day: string; // the highest copied day
+  dayLastSeq: string | null; // last_seq of the row of that day
+  daySha256: string; // object_sha256 of the row of that day
+  lastSeq: string | null; // the highest last_seq of all rows of the table
+}
+
+// The state of the copies of the table, or undefined when the table has no copy.
 async function copied(
   trx: Transaction<unknown>,
   table: AuditTable,
-): Promise<{ day: string | null; lastSeq: string | null }> {
-  const result = await sql<{ day: string | null; last_seq: string | null }>`select
-      pg_catalog.to_char(max(day), 'YYYY-MM-DD') as day, max(last_seq)::text as last_seq
-    from public.audit_copy where table_name = ${table}`.execute(trx);
-  return { day: result.rows[0]?.day ?? null, lastSeq: result.rows[0]?.last_seq ?? null };
+): Promise<CopyState | undefined> {
+  const result = await sql<{
+    day: string;
+    day_last_seq: string | null;
+    day_sha256: string;
+    last_seq: string | null;
+  }>`select pg_catalog.to_char(c.day, 'YYYY-MM-DD') as day, c.last_seq::text as day_last_seq,
+      c.object_sha256 as day_sha256,
+      (select max(m.last_seq)::text from public.audit_copy m where m.table_name = ${table})
+        as last_seq
+    from public.audit_copy c where c.table_name = ${table}
+    order by c.day desc limit 1`.execute(trx);
+  const row = result.rows[0];
+  if (row === undefined) return undefined;
+  return {
+    day: row.day,
+    dayLastSeq: row.day_last_seq,
+    daySha256: row.day_sha256,
+    lastSeq: row.last_seq,
+  };
+}
+
+// True when the manifest has the lastSeq and the sha256 of the audit_copy row of its day.
+function manifestMatches(bytes: Uint8Array, state: CopyState): boolean {
+  let fields: JsonValue;
+  try {
+    fields = parseLossless(Buffer.from(bytes).toString('utf8'));
+  } catch {
+    return false;
+  }
+  if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return false;
+  if (fields instanceof JsonNumber) return false;
+  const { lastSeq, sha256 } = fields;
+  const seq = lastSeq instanceof JsonNumber ? lastSeq.source : lastSeq;
+  return seq === state.dayLastSeq && sha256 === state.daySha256;
+}
+
+// The checks of finding C1 (c) before the copy of a table. The manifest is read in its oldest
+// version, at the key of the day (never at the object_key of the row).
+async function checkCopyState(copy: TableCopy, state: CopyState): Promise<void> {
+  if (state.day > copy.last) throw new AuditJobError('copy_day_after_last');
+  const keys = objectKeys(copy.database, copy.table, state.day);
+  const manifest = await storage(() => copy.store.getOldest(keys.manifest));
+  if (manifest === undefined || !manifestMatches(manifest, state)) {
+    throw new AuditJobError('copy_manifest_mismatch');
+  }
 }
 
 interface ParsedRow {
   seq: string;
   line: string; // the auditLine
   hash: string | null;
-  linkedAt: number; // ms; NaN for a time that Date cannot hold
+  linkedAt: number; // ms
 }
 
-function parseRow(row: LinkedRow): ParsedRow {
+// A linked_at that a Date cannot hold (NaN: infinity, a year after 9999) is an error: the row
+// would end the rows of each day, and the copy would write days with 0 rows.
+function parseRow(row: LinkedRow, table: AuditTable): ParsedRow {
   const value = parseAuditLine(row.line);
+  const linkedAt = typeof value.linked_at === 'string' ? Date.parse(value.linked_at) : Number.NaN;
+  if (Number.isNaN(linkedAt)) throw new AuditJobError('linked_at_invalid');
   return {
     seq: row.seq,
-    line: auditLine(value),
+    line: auditLine(value, table),
     hash: typeof value.hash === 'string' ? value.hash : null,
-    linkedAt: typeof value.linked_at === 'string' ? Date.parse(value.linked_at) : Number.NaN,
+    linkedAt,
   };
 }
 
@@ -89,7 +152,7 @@ function rowReader(trx: Transaction<unknown>, table: AuditTable, afterSeq: bigin
     async peek(): Promise<ParsedRow | undefined> {
       if (index >= page.length && !done) {
         const rows = await readLinkedRows(trx, table, after, PAGE);
-        page = rows.map(parseRow);
+        page = rows.map((row) => parseRow(row, table));
         index = 0;
         done = rows.length < PAGE;
         const last = rows.at(-1);
@@ -127,17 +190,14 @@ async function copyTable(trx: Transaction<unknown>, copy: TableCopy): Promise<Au
   await lockTable(trx, table);
   // After the lock: in read committed, this read sees the copies of a run that held the lock.
   const state = await copied(trx, table);
-  const reader = rowReader(trx, table, state.lastSeq === null ? null : BigInt(state.lastSeq));
+  if (state !== undefined) await checkCopyState(copy, state);
+  const lastSeq = state?.lastSeq ?? null;
+  const reader = rowReader(trx, table, lastSeq === null ? null : BigInt(lastSeq));
   const entries: AuditCopyEntry[] = [];
   let from: string;
-  if (state.day !== null) {
-    // The last copied day (or `last`, when a later day is copied) gives already_copied.
-    entries.push({
-      database,
-      table,
-      day: state.day < last ? state.day : last,
-      status: 'already_copied',
-    });
+  if (state !== undefined) {
+    // The last copied day gives already_copied.
+    entries.push({ database, table, day: state.day, status: 'already_copied' });
     from = addDays(state.day, 1);
   } else {
     const first = await reader.peek();
@@ -209,15 +269,22 @@ async function copyDatabase(
         })),
       );
     } catch (error) {
-      if (ref.driveCode === null || isStorageError(error) || !isUnavailable(error)) throw error;
-      if (!logged) {
-        deps.logger.error(
-          { event: 'audit_database_unavailable', database: ref.database, drive: ref.driveCode },
-          'audit database unavailable',
-        );
-        logged = true;
+      // A storage error can have a network code: it is not a drive that does not answer.
+      if (isStorageError(error)) throw error;
+      if (ref.driveCode === null && !(error instanceof AuditJobError)) throw error;
+      if (ref.driveCode !== null && isUnavailable(error)) {
+        if (!logged) {
+          deps.logger.error(
+            { event: 'audit_database_unavailable', database: ref.database, drive: ref.driveCode },
+            'audit database unavailable',
+          );
+          logged = true;
+        }
+        entries.push({ database: ref.database, table, status: 'unavailable' });
+      } else {
+        logTableFailed(deps.logger, ref.database, table, error);
+        entries.push({ database: ref.database, table, status: 'failed' });
       }
-      entries.push({ database: ref.database, table, status: 'unavailable' });
     }
   }
   return entries;
@@ -285,8 +352,10 @@ export async function runAuditDailyCopy(
       alreadyCopied: count('already_copied'),
       skipped: count('skipped'),
       unavailable: count('unavailable'),
+      failed: count('failed'),
     },
     'audit daily copy run',
   );
+  if (count('failed') > 0) throw new AuditJobError('tables_failed');
   return { entries };
 }

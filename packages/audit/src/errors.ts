@@ -20,6 +20,13 @@ export class AuditError extends Error {
 export type AuditJobErrorCode =
   | 'bucket_not_write_once'
   | 'copy_object_differs'
+  // The highest audit_copy day of a table is after the last closed day.
+  | 'copy_day_after_last'
+  // The manifest of the highest audit_copy day of a table is not in the store, or its lastSeq or
+  // sha256 is not that of the audit_copy row.
+  | 'copy_manifest_mismatch'
+  // A linked row has a linked_at that a Date cannot hold (infinity, a year after 9999).
+  | 'linked_at_invalid'
   // A run in which at least 1 table failed (finding I1): thrown after the info line of the run.
   | 'tables_failed';
 
