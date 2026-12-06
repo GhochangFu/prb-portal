@@ -10,6 +10,7 @@ import {
   type DriveConnections,
 } from '../src/index.js';
 import { withAdmin, withUrl } from './support/clients.js';
+import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { dropPrbDatabases } from './support/sql.js';
 import { startSecondServer, type SecondServer } from './support/second-server.js';
@@ -94,6 +95,66 @@ describe('a drive on another server', () => {
     } finally {
       await c.destroyAll();
     }
+  });
+
+  // drive_big on S2 whose first creation failed in a migration: the row is 'failed' with the
+  // address of S2, and prb_drive_drive_big is on S2.
+  async function failedOnS2(): Promise<void> {
+    const dir = await testFolder('drive', { '9101_test_fail': 'select 1/0' });
+    const error = await rejection(
+      createDriveDatabase(
+        { code: 'drive_big', host: s2.host, port: s2.port },
+        { url: world.migratorUrl, migrationsDir: dir },
+      ),
+    );
+    expect(error).toMatchObject({ code: 'drive_migration_failed' });
+    expect(await registryRow('drive_big')).toEqual({
+      host: s2.host,
+      port: s2.port,
+      state: 'failed',
+    });
+  }
+
+  async function registryRow(code: string): Promise<unknown> {
+    return withAdmin(world, 'prb_central', async (client) => {
+      const result = await client.query<{ host: string; port: number; state: string }>(
+        'select host, port, state from drive_database where drive_code = $1',
+        [code],
+      );
+      return result.rows[0];
+    });
+  }
+
+  it('TC-R1-02-23 a retry with no server keeps the stored server', async () => {
+    await failedOnS2();
+
+    const created = await createDriveDatabase({ code: 'drive_big' }, { url: world.migratorUrl });
+    expect(created.state).toBe('ready');
+    expect(await registryRow('drive_big')).toEqual({
+      host: s2.host,
+      port: s2.port,
+      state: 'ready',
+    });
+    expect(await databasesOf(s2.adminUrl)).toContain('prb_drive_drive_big');
+    expect(await databasesOf(world.adminUrl)).not.toContain('prb_drive_drive_big');
+  });
+
+  it('TC-R1-02-23 a retry that names another server is refused', async () => {
+    await failedOnS2();
+
+    const error = await rejection(
+      createDriveDatabase(
+        { code: 'drive_big', host: world.host, port: world.port },
+        { url: world.migratorUrl },
+      ),
+    );
+    expect(error).toMatchObject({ name: 'DriveExistsError', code: 'drive_exists' });
+    expect(await registryRow('drive_big')).toEqual({
+      host: s2.host,
+      port: s2.port,
+      state: 'failed',
+    });
+    expect(await databasesOf(world.adminUrl)).not.toContain('prb_drive_drive_big');
   });
 
   it('TC-R1-02-33 a drive on a stopped server fails fast and does not stop another drive', async () => {
