@@ -102,6 +102,30 @@ describe('validateAuditContext', () => {
     expect(codeOf(ctx({ reason: 'a'.repeat(1000), orderNo: '9'.repeat(100) }))).toBeUndefined();
   });
 
+  it('TC-R1-03-36 (unit) the device is cut in code points; a surrogate pair is not split', () => {
+    const emoji = '\u{1F600}';
+    const cut = validateAuditContext(ctx({ device: emoji.repeat(513) })).device;
+    expect(Array.from(cut ?? '')).toHaveLength(512);
+    expect(cut).toBe(emoji.repeat(512));
+    const pair = 'a'.repeat(511) + emoji + 'x';
+    expect(validateAuditContext(ctx({ device: pair })).device).toBe('a'.repeat(511) + emoji);
+    expect(validateAuditContext(ctx({ device: emoji.repeat(512) })).device).toBe(emoji.repeat(512));
+  });
+
+  it('TC-R1-03-37 (unit) the action is counted in code points for non-BMP characters', () => {
+    const emoji = '\u{1F600}';
+    expect(codeOf(ctx({ action: emoji.repeat(100) }))).toBeUndefined();
+    expect(codeOf(ctx({ action: emoji.repeat(101) }))).toBe('invalid_action');
+  });
+
+  it('TC-R1-03-39 (unit) the reason and the order number are counted in code points for non-BMP characters', () => {
+    const emoji = '\u{1F600}';
+    expect(codeOf(ctx({ reason: emoji.repeat(1000) }))).toBeUndefined();
+    expect(codeOf(ctx({ reason: emoji.repeat(1001) }))).toBe('reason_too_long');
+    expect(codeOf(ctx({ orderNo: emoji.repeat(100) }))).toBeUndefined();
+    expect(codeOf(ctx({ orderNo: emoji.repeat(101) }))).toBe('order_no_too_long');
+  });
+
   it('TC-R1-03-38 (unit) with reasonRequired, no reason and no order number is refused', () => {
     const required = { reasonRequired: true } as const;
     expect(codeOf(ctx({ ...required }))).toBe('reason_required');
