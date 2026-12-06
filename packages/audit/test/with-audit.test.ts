@@ -14,7 +14,7 @@ import {
 } from '@prb/test-world';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AuditError, withAudit, type AuditContext } from '../src/index.js';
+import { AuditError, checkAuditChain, withAudit, type AuditContext } from '../src/index.js';
 
 const DRIVE = driveDb('drive_a');
 const ZERO_HASH = '0'.repeat(64);
@@ -887,5 +887,8 @@ describe('withAudit', () => {
     const rows = await changesAfter(from);
     expect(rows.map((r) => r.seq)).toEqual(Array.from({ length: 10 }, (_, i) => n + 6 + i));
     expect(rows.map((r) => (r.new_row as Row).application_no).sort()).toEqual(numbers);
+    expect(
+      (await checkAuditChain({ url: world.appUrl, database: DRIVE, table: 'audit_change' })).status,
+    ).toBe('ok');
   });
 });
