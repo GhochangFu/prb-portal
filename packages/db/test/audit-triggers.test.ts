@@ -352,6 +352,37 @@ describe('the data triggers', () => {
     }
   });
 
+  it('TC-R1-03-21 a DELETE is audited with the key and the old row', async () => {
+    await world.drives('drive_a');
+    await insertAsAdmin('A-0001');
+    const id = await withAdmin(world, DRIVE, async (admin) => {
+      const row = await admin.query<{ id: number }>(
+        "select id::int as id from application where application_no = 'A-0001'",
+      );
+      return row.rows[0]?.id;
+    });
+    const before = await maxChangeId(DRIVE);
+
+    await withLogin(world, APP, DRIVE, (app) =>
+      withTestActor(app, () =>
+        app.query("delete from application where application_no = 'A-0001'"),
+      ),
+    );
+
+    const rows = await changesAfter(DRIVE, before);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      table_name: 'application',
+      operation: 'DELETE',
+      row_key: { id },
+      old_row: { id, application_no: 'A-0001' },
+      new_row: null,
+      db_user: 'prb_app',
+      actor_id: 'test-actor',
+      actor_role: 'system',
+    });
+  });
+
   it('TC-R1-03-27 a TRUNCATE in a migration is audited and the older rows stay', async () => {
     await world.drives('drive_a', 'drive_b');
     await insertAsAdmin('A-0001', 'A-0002');
