@@ -96,9 +96,9 @@ create function audit_stamp() returns trigger
   language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  if TG_TABLE_NAME = 'audit_event' then
+  if TG_TABLE_NAME::text = 'audit_event' then
     new.id := pg_catalog.nextval('public.audit_event_id_seq');
-  elsif TG_TABLE_NAME = 'audit_change' then
+  elsif TG_TABLE_NAME::text = 'audit_change' then
     new.id := pg_catalog.nextval('public.audit_change_id_seq');
   else
     raise exception 'not_an_audit_table' using errcode = '22023';
@@ -178,10 +178,10 @@ begin
     raise exception 'audit_log_is_insert_only' using errcode = '42501';
   end if;
   -- One fixed statement for each table: the table name is never put into SQL text.
-  if TG_TABLE_NAME = 'audit_event' then
+  if TG_TABLE_NAME::text = 'audit_event' then
     select pg_catalog.max(e.seq) into v_max from audit_event e;
     select e.hash, e.linked_at into v_prev, v_prev_at from audit_event e where e.seq = new.seq - 1;
-  elsif TG_TABLE_NAME = 'audit_change' then
+  elsif TG_TABLE_NAME::text = 'audit_change' then
     select pg_catalog.max(c.seq) into v_max from audit_change c;
     select c.hash, c.linked_at into v_prev, v_prev_at from audit_change c
       where c.seq = new.seq - 1;
@@ -194,7 +194,7 @@ begin
   if not coalesce(new.seq = coalesce(v_max, 0) + 1 and new.prev_hash = v_prev
       and (v_prev_at is null or new.linked_at >= v_prev_at)
       and new.linked_at <= pg_catalog.clock_timestamp() + interval '5 minutes'
-      and new.hash = audit_row_hash(TG_TABLE_NAME, pg_catalog.to_jsonb(new)), false) then
+      and new.hash = audit_row_hash(TG_TABLE_NAME::text, pg_catalog.to_jsonb(new)), false) then
     raise exception 'audit_log_is_insert_only' using errcode = '42501';
   end if;
   return new;
@@ -412,7 +412,7 @@ begin
         'on public.%I for each row execute function public.audit_record_change(%s)',
         v_table.relname, v_args);
     elsif v_row.tgargs <> v_key and v_row.tgenabled in ('O', 'A')
-        and v_row.tgfoid = pg_catalog.to_regprocedure('public.audit_record_change()')
+        and v_row.tgfoid = pg_catalog.to_regprocedure('public.audit_record_change()')::oid
         and v_row.tgtype = 29 and v_row.no_qual and v_row.columns = 0 then
       execute pg_catalog.format('drop trigger audit_row on public.%I', v_table.relname);
       execute pg_catalog.format('create trigger audit_row after insert or update or delete '
