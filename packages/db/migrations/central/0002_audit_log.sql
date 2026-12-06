@@ -122,12 +122,69 @@ begin
   raise exception 'audit_log_is_insert_only' using errcode = '42501';
 end $$;
 
--- Each change or removal of one audit row is refused.
+-- The hash of an audit row (design 14.3): SHA-256 of the canonical text, the jsonb text of an
+-- object with the hash columns of the table only. The column list is fixed: a column that a later
+-- file adds is not a hash column, so the hashes of old rows stay correct. The caller makes p_row
+-- with to_jsonb in time zone UTC.
+create function audit_row_hash(p_table text, p_row jsonb) returns text
+  language plpgsql immutable set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_columns text[];
+  v_object jsonb;
+begin
+  if p_table = 'audit_event' then
+    v_columns := array['id', 'seq', 'prev_hash', 'linked_at', 'recorded_at', 'db_user', 'txid',
+      'request_id', 'actor_id', 'actor_role', 'ip', 'device', 'reason', 'order_no',
+      'action', 'object_type', 'object_id', 'old_value', 'new_value'];
+  elsif p_table = 'audit_change' then
+    v_columns := array['id', 'seq', 'prev_hash', 'linked_at', 'recorded_at', 'db_user', 'txid',
+      'request_id', 'actor_id', 'actor_role', 'ip', 'device', 'reason', 'order_no',
+      'table_name', 'operation', 'row_key', 'old_row', 'new_row'];
+  else
+    raise exception 'not_an_audit_table' using errcode = '22023';
+  end if;
+  select jsonb_object_agg(c.name, p_row -> c.name) into v_object from unnest(v_columns) as c(name);
+  return encode(sha256(convert_to(v_object::text, 'UTF8')), 'hex');
+end $$;
+
+-- Each removal of an audit row is refused. Each change is refused, except the link of one
+-- unlinked row (owner answer Q5): only the link columns change, seq is the next number,
+-- prev_hash is the hash of the row before, and hash is the hash of the new row. The setting
+-- prb.audit_link alone is not enough: each session can set it.
 create function audit_guard_row() returns trigger
   language plpgsql set search_path = public, pg_temp set timezone = 'UTC'
 as $$
+declare
+  v_max bigint;
+  v_prev text;
 begin
-  raise exception 'audit_log_is_insert_only' using errcode = '42501';
+  if TG_OP <> 'UPDATE' or current_setting('prb.audit_link', true) is distinct from 'on' then
+    raise exception 'audit_log_is_insert_only' using errcode = '42501';
+  end if;
+  if not coalesce(old.seq is null and new.seq is not null and new.linked_at is not null
+      and (to_jsonb(new) - array['seq', 'prev_hash', 'hash', 'linked_at'])::text
+        = (to_jsonb(old) - array['seq', 'prev_hash', 'hash', 'linked_at'])::text, false) then
+    raise exception 'audit_log_is_insert_only' using errcode = '42501';
+  end if;
+  -- One fixed statement for each table: the table name is never put into SQL text.
+  if TG_TABLE_NAME = 'audit_event' then
+    select max(e.seq) into v_max from audit_event e;
+    select e.hash into v_prev from audit_event e where e.seq = new.seq - 1;
+  elsif TG_TABLE_NAME = 'audit_change' then
+    select max(c.seq) into v_max from audit_change c;
+    select c.hash into v_prev from audit_change c where c.seq = new.seq - 1;
+  else
+    raise exception 'not_an_audit_table' using errcode = '22023';
+  end if;
+  if new.seq = 1 then
+    v_prev := repeat('0', 64);
+  end if;
+  if not coalesce(new.seq = coalesce(v_max, 0) + 1 and new.prev_hash = v_prev
+      and new.hash = audit_row_hash(TG_TABLE_NAME, to_jsonb(new)), false) then
+    raise exception 'audit_log_is_insert_only' using errcode = '42501';
+  end if;
+  return new;
 end $$;
 
 create trigger audit_stamp before insert on audit_event
@@ -144,6 +201,80 @@ create trigger audit_guard_row before update or delete on audit_change
 create trigger audit_guard_stmt before update or delete or truncate on audit_change
   for each statement execute function audit_guard_stmt();
 
+-- The link of the audit rows (design 14.3, owner answer Q5): each unlinked row of the table gets
+-- the next seq, the hash of the row before (prev_hash), its own hash and linked_at, in id order.
+-- The caller gives the table name only. Read committed only: after the lock, each statement must
+-- see the rows that the run before linked. One fixed statement for each table and one update for
+-- each row: the next row must see the row before it.
+create function audit_link(p_table text) returns bigint
+  language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
+as $$
+declare
+  v_now timestamptz;
+  v_seq bigint;
+  v_prev text;
+  v_hash text;
+  v_count bigint := 0;
+  v_event audit_event;
+  v_change audit_change;
+begin
+  if p_table is null or p_table not in ('audit_event', 'audit_change') then
+    raise exception 'not_an_audit_table' using errcode = '22023';
+  end if;
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'audit_link_needs_read_committed' using errcode = '25001';
+  end if;
+
+  if p_table = 'audit_event' then
+    perform pg_advisory_xact_lock(7263, 1);
+    v_now := clock_timestamp();
+    select e.seq, e.hash into v_seq, v_prev from audit_event e
+      where e.seq is not null order by e.seq desc limit 1;
+    v_seq := coalesce(v_seq, 0);
+    v_prev := coalesce(v_prev, repeat('0', 64));
+    perform set_config('prb.audit_link', 'on', true);
+    for v_event in select * from audit_event e where e.seq is null order by e.id loop
+      v_event.seq := v_seq + 1;
+      v_event.prev_hash := v_prev;
+      v_event.linked_at := v_now;
+      v_hash := audit_row_hash('audit_event', to_jsonb(v_event));
+      update audit_event set seq = v_event.seq, prev_hash = v_prev, hash = v_hash,
+        linked_at = v_now
+        where id = v_event.id and seq is null;
+      if found then
+        v_seq := v_event.seq;
+        v_prev := v_hash;
+        v_count := v_count + 1;
+      end if;
+    end loop;
+  else
+    perform pg_advisory_xact_lock(7263, 2);
+    v_now := clock_timestamp();
+    select c.seq, c.hash into v_seq, v_prev from audit_change c
+      where c.seq is not null order by c.seq desc limit 1;
+    v_seq := coalesce(v_seq, 0);
+    v_prev := coalesce(v_prev, repeat('0', 64));
+    perform set_config('prb.audit_link', 'on', true);
+    for v_change in select * from audit_change c where c.seq is null order by c.id loop
+      v_change.seq := v_seq + 1;
+      v_change.prev_hash := v_prev;
+      v_change.linked_at := v_now;
+      v_hash := audit_row_hash('audit_change', to_jsonb(v_change));
+      update audit_change set seq = v_change.seq, prev_hash = v_prev, hash = v_hash,
+        linked_at = v_now
+        where id = v_change.id and seq is null;
+      if found then
+        v_seq := v_change.seq;
+        v_prev := v_hash;
+        v_count := v_count + 1;
+      end if;
+    end loop;
+  end if;
+
+  perform set_config('prb.audit_link', 'off', true);
+  return v_count;
+end $$;
+
 -- prb_app can insert and read the audit log, and nothing else (owner answer Q1). prb_read and
 -- PUBLIC get no right (owner answer Q2).
 revoke all on audit_event, audit_change from public, prb_app, prb_read;
@@ -151,4 +282,7 @@ grant select, insert on audit_event, audit_change to prb_app;
 revoke all on function audit_stamp() from public;
 revoke all on function audit_guard_stmt() from public;
 revoke all on function audit_guard_row() from public;
+revoke all on function audit_row_hash(text, jsonb) from public;
+revoke all on function audit_link(text) from public;
+grant execute on function audit_link(text) to prb_app;
 -- audit:common:end
