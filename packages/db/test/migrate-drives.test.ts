@@ -334,4 +334,43 @@ describe('migrateAllDrives', () => {
       }
     });
   });
+
+  it('TC-R1-02-90 a central failure after a drive commit is thrown, not reported as that drive, and a rerun repairs the version', async () => {
+    await world.drives('drive_a', 'drive_b');
+    const dir = await testFolder('drive', PROBE);
+    const before = await schemaVersion('drive_a');
+    // The central write of the version fails with a connection error (SQLSTATE 08006).
+    await withAdmin(world, 'prb_central', async (client) => {
+      await client.query('set role prb_owner');
+      await client.query(
+        "create function x_fail() returns trigger language plpgsql as $$ begin raise exception 'central down' using errcode = '08006'; end $$",
+      );
+      await client.query(
+        'create trigger x_fail before update on drive_database for each row execute function x_fail()',
+      );
+    });
+
+    const error = await rejection(migrateAllDrives(opts(dir)));
+    expect(error).toBeInstanceOf(Error);
+    expect((error as { code?: unknown }).code).not.toBe('drive_unavailable');
+    expect(await hasColumn('drive_a', 'probe')).toBe(true);
+    expect(await driveHistory('drive_a')).toContain('9201_test_add_probe');
+    expect(await schemaVersion('drive_a')).toBe(before);
+
+    await withAdmin(world, 'prb_central', async (client) => {
+      await client.query('set role prb_owner');
+      await client.query('drop trigger x_fail on drive_database');
+    });
+    const again = await migrateAllDrives(opts(dir));
+    expect(again).toEqual({
+      status: 'ok',
+      drives: [
+        { code: 'drive_a', applied: [] },
+        { code: 'drive_b', applied: ['9201_test_add_probe'] },
+      ],
+      skipped: [],
+    });
+    expect(await schemaVersion('drive_a')).toBe('9201_test_add_probe');
+    expect(await schemaVersion('drive_b')).toBe('9201_test_add_probe');
+  });
 });
