@@ -27,7 +27,7 @@ async function columnsOf(
   return result.rows;
 }
 
-export async function rebuildFlatView(
+async function rebuildFlatView(
   trx: Transaction<unknown>,
   keys: readonly string[],
 ): Promise<void> {
@@ -50,7 +50,7 @@ export async function rebuildFlatView(
 }
 
 // The keys of the view: its columns that the table does not have, in column order.
-export async function readFlatViewKeys(trx: Transaction<unknown>): Promise<string[]> {
+async function readFlatViewKeys(trx: Transaction<unknown>): Promise<string[]> {
   const own = new Set((await columnsOf(trx, 'application')).map((row) => row.column_name));
   return (await columnsOf(trx, 'v_application'))
     .map((row) => row.column_name)
