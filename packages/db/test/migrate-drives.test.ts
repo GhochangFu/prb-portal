@@ -194,6 +194,33 @@ describe('migrateAllDrives', () => {
     }
   });
 
+  it('TC-R1-02-44 2 runners at the same time apply each file 1 time under repeatable read', async () => {
+    await world.drives('drive_a', 'drive_b', 'drive_c');
+    const dir = await testFolder('drive', PROBE);
+    // A server or role default of repeatable read must not change the result of TC-R1-02-44.
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query(
+        "alter role prb_migrator set default_transaction_isolation = 'repeatable read'",
+      );
+    });
+    try {
+      const [x, y] = await Promise.all([migrateAllDrives(opts(dir)), migrateAllDrives(opts(dir))]);
+      expect(x).toMatchObject({ status: 'ok' });
+      expect(y).toMatchObject({ status: 'ok' });
+      for (const code of ['drive_a', 'drive_b', 'drive_c']) {
+        const applied = [x, y].flatMap((r) => r.drives.filter((d) => d.code === code));
+        expect(applied.flatMap((d) => d.applied)).toEqual(['9201_test_add_probe']);
+        expect((await driveHistory(code)).filter((n) => n === '9201_test_add_probe')).toHaveLength(
+          1,
+        );
+      }
+    } finally {
+      await withAdmin(world, 'postgres', async (client) => {
+        await client.query('alter role prb_migrator reset default_transaction_isolation');
+      });
+    }
+  });
+
   it('TC-R1-02-45 gives up after the lock timeout and does not block the application', async () => {
     await world.drives('drive_a');
     await withAdmin(world, driveDb('drive_a'), async (client) => {
