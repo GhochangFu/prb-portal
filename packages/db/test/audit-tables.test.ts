@@ -65,6 +65,7 @@ type Statement = readonly [label: string, run: Run];
 interface Outcome {
   code: unknown;
   message: unknown;
+  constraint?: unknown; // the constraint or column that PostgreSQL names in the error
 }
 
 let world: World;
@@ -152,7 +153,17 @@ async function attempt(client: pg.Client, run: Run, setup: readonly Run[] = []):
       await run(client);
       return { code: 'none', message: undefined };
     } catch (error) {
-      return { code: codeOf(error), message: error instanceof Error ? error.message : undefined };
+      const fields = typeof error === 'object' && error !== null ? error : {};
+      return {
+        code: codeOf(error),
+        message: error instanceof Error ? error.message : undefined,
+        constraint:
+          'constraint' in fields && fields.constraint !== undefined
+            ? fields.constraint
+            : 'column' in fields
+              ? fields.column
+              : undefined,
+      };
     }
   } finally {
     await client.query('rollback');
@@ -624,6 +635,314 @@ describe('the audit tables accept INSERT only (migration 0002)', () => {
       });
       expect(row.age).toBeGreaterThanOrEqual(0);
       expect(row.age).toBeLessThan(5);
+    });
+  });
+
+  it('TC-R1-03-116 the audit tables refuse invalid values', async () => {
+    await stateWithRows();
+    const before = await allAuditRows(DATABASES);
+    // [label, statement, SQLSTATE, constraint or column]. One bad value in each statement.
+    type Bad = readonly [label: string, run: Run, code: string, name: string];
+    const asApp: Bad[] = [
+      [
+        'event actor_role',
+        (c) => c.query("insert into audit_event (actor_role, action) values ('root', 'a')"),
+        '23514',
+        'audit_event_actor_role_check',
+      ],
+      [
+        'event device 513',
+        (c) =>
+          c.query(
+            "insert into audit_event (actor_role, action, device) values ('system', 'a', repeat('x', 513))",
+          ),
+        '23514',
+        'audit_event_device_check',
+      ],
+      [
+        'event reason empty',
+        (c) =>
+          c.query(
+            "insert into audit_event (actor_role, action, reason) values ('system', 'a', '')",
+          ),
+        '23514',
+        'audit_event_reason_check',
+      ],
+      [
+        'event reason 1001',
+        (c) =>
+          c.query(
+            "insert into audit_event (actor_role, action, reason) values ('system', 'a', repeat('x', 1001))",
+          ),
+        '23514',
+        'audit_event_reason_check',
+      ],
+      [
+        'event order_no empty',
+        (c) =>
+          c.query(
+            "insert into audit_event (actor_role, action, order_no) values ('system', 'a', '')",
+          ),
+        '23514',
+        'audit_event_order_no_check',
+      ],
+      [
+        'event order_no 101',
+        (c) =>
+          c.query(
+            "insert into audit_event (actor_role, action, order_no) values ('system', 'a', repeat('x', 101))",
+          ),
+        '23514',
+        'audit_event_order_no_check',
+      ],
+      [
+        'event action empty',
+        (c) => c.query("insert into audit_event (actor_role, action) values ('system', '')"),
+        '23514',
+        'audit_event_action_check',
+      ],
+      [
+        'event action 101',
+        (c) =>
+          c.query(
+            "insert into audit_event (actor_role, action) values ('system', repeat('x', 101))",
+          ),
+        '23514',
+        'audit_event_action_check',
+      ],
+      [
+        'event actor_role null',
+        (c) => c.query("insert into audit_event (action) values ('a')"),
+        '23502',
+        'actor_role',
+      ],
+      [
+        'event action null',
+        (c) => c.query("insert into audit_event (actor_role) values ('system')"),
+        '23502',
+        'action',
+      ],
+      [
+        'change actor_role',
+        (c) =>
+          c.query(
+            "insert into audit_change (table_name, operation, actor_role) values ('t', 'INSERT', 'root')",
+          ),
+        '23514',
+        'audit_change_actor_role_check',
+      ],
+      [
+        'change device 513',
+        (c) =>
+          c.query(
+            "insert into audit_change (table_name, operation, device) values ('t', 'INSERT', repeat('x', 513))",
+          ),
+        '23514',
+        'audit_change_device_check',
+      ],
+      [
+        'change reason 1001',
+        (c) =>
+          c.query(
+            "insert into audit_change (table_name, operation, reason) values ('t', 'INSERT', repeat('x', 1001))",
+          ),
+        '23514',
+        'audit_change_reason_check',
+      ],
+      [
+        'change order_no 101',
+        (c) =>
+          c.query(
+            "insert into audit_change (table_name, operation, order_no) values ('t', 'INSERT', repeat('x', 101))",
+          ),
+        '23514',
+        'audit_change_order_no_check',
+      ],
+      [
+        'change operation',
+        (c) => c.query("insert into audit_change (table_name, operation) values ('t', 'MERGE')"),
+        '23514',
+        'audit_change_operation_check',
+      ],
+      [
+        'change operation lower case',
+        (c) => c.query("insert into audit_change (table_name, operation) values ('t', 'insert')"),
+        '23514',
+        'audit_change_operation_check',
+      ],
+      [
+        'change table_name null',
+        (c) => c.query("insert into audit_change (operation) values ('INSERT')"),
+        '23502',
+        'table_name',
+      ],
+      [
+        'change operation null',
+        (c) => c.query("insert into audit_change (table_name) values ('t')"),
+        '23502',
+        'operation',
+      ],
+    ];
+    // The limits count Unicode code points, not bytes (3 bytes for each Bengali letter).
+    const atLimit: Statement[] = [
+      [
+        'event at the limits',
+        (c) =>
+          c.query(
+            "insert into audit_event (actor_role, action, device, reason, order_no) values ('candidate', repeat('অ', 100), repeat('অ', 512), repeat('অ', 1000), repeat('অ', 100))",
+          ),
+      ],
+      [
+        'change at the limits',
+        (c) =>
+          c.query(
+            "insert into audit_change (table_name, operation, actor_role, device, reason, order_no) values ('t', 'TRUNCATE', 'vle_operator', repeat('অ', 512), repeat('অ', 1000), repeat('অ', 100))",
+          ),
+      ],
+    ];
+    // The link columns: prb_app cannot set them (the stamp clears them). As prb_owner, with the
+    // stamp off in the rolled-back transaction.
+    const asOwner: Run[] = [
+      (c) => c.query('set local role prb_owner'),
+      (c) => c.query('alter table audit_event disable trigger audit_stamp'),
+      (c) => c.query('alter table audit_change disable trigger audit_stamp'),
+    ];
+    const linkBad: Bad[] = [
+      [
+        'event prev_hash',
+        (c) =>
+          c.query(
+            "insert into audit_event (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, actor_role, action) values (100001, 100001, repeat('0', 63), repeat('a', 64), now(), now(), 'x', 1, 'system', 'a')",
+          ),
+        '23514',
+        'audit_event_prev_hash_check',
+      ],
+      [
+        'event hash',
+        (c) =>
+          c.query(
+            "insert into audit_event (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, actor_role, action) values (100001, 100001, repeat('0', 64), repeat('A', 64), now(), now(), 'x', 1, 'system', 'a')",
+          ),
+        '23514',
+        'audit_event_hash_check',
+      ],
+      [
+        'event link columns',
+        (c) =>
+          c.query(
+            "insert into audit_event (id, seq, recorded_at, db_user, txid, actor_role, action) values (100001, 100001, now(), 'x', 1, 'system', 'a')",
+          ),
+        '23514',
+        'audit_event_link_check',
+      ],
+      [
+        'change prev_hash',
+        (c) =>
+          c.query(
+            "insert into audit_change (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, table_name, operation) values (100001, 100001, repeat('g', 64), repeat('a', 64), now(), now(), 'x', 1, 't', 'INSERT')",
+          ),
+        '23514',
+        'audit_change_prev_hash_check',
+      ],
+      [
+        'change hash',
+        (c) =>
+          c.query(
+            "insert into audit_change (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, table_name, operation) values (100001, 100001, repeat('0', 64), repeat('a', 65), now(), now(), 'x', 1, 't', 'INSERT')",
+          ),
+        '23514',
+        'audit_change_hash_check',
+      ],
+      [
+        'change link columns',
+        (c) =>
+          c.query(
+            "insert into audit_change (id, prev_hash, hash, linked_at, recorded_at, db_user, txid, table_name, operation) values (100001, repeat('0', 64), repeat('a', 64), now(), now(), 'x', 1, 't', 'INSERT')",
+          ),
+        '23514',
+        'audit_change_link_check',
+      ],
+    ];
+    // The same rows with valid link values are accepted: each refusal above comes from one value.
+    const linkGood: Statement[] = [
+      [
+        'event linked row',
+        (c) =>
+          c.query(
+            "insert into audit_event (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, actor_role, action) values (100001, 100001, repeat('0', 64), repeat('a', 64), now(), now(), 'x', 1, 'system', 'a')",
+          ),
+      ],
+      [
+        'change linked row',
+        (c) =>
+          c.query(
+            "insert into audit_change (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, table_name, operation) values (100001, 100001, repeat('0', 64), repeat('a', 64), now(), now(), 'x', 1, 't', 'INSERT')",
+          ),
+      ],
+    ];
+
+    const expectBad = async (
+      client: pg.Client,
+      label: string,
+      list: readonly Bad[],
+      setup: readonly Run[] = [],
+    ): Promise<void> => {
+      for (const [name, run, code, constraint] of list) {
+        const outcome = await attempt(client, run, setup);
+        expect({ code: outcome.code, constraint: outcome.constraint }, `${label}: ${name}`).toEqual(
+          { code, constraint },
+        );
+      }
+    };
+    const expectAccepted = async (
+      client: pg.Client,
+      label: string,
+      list: readonly Statement[],
+      setup: readonly Run[] = [],
+    ): Promise<void> => {
+      for (const [name, run] of list) {
+        expect((await attempt(client, run, setup)).code, `${label}: ${name}`).toBe('none');
+      }
+    };
+
+    for (const database of DATABASES) {
+      await withLogin(world, APP, database, async (app) => {
+        await expectBad(app, `${database} prb_app`, asApp);
+        await expectAccepted(app, `${database} prb_app`, atLimit);
+      });
+      await withLogin(world, MIGRATOR, database, async (migrator) => {
+        await expectBad(migrator, `${database} prb_owner`, linkBad, asOwner);
+        await expectAccepted(migrator, `${database} prb_owner`, linkGood, asOwner);
+      });
+    }
+    expect(await allAuditRows(DATABASES)).toEqual(before);
+  });
+
+  it('TC-R1-03-117 the stamp refuses a table that is not an audit table', async () => {
+    await stateWithRows();
+    await withLogin(world, MIGRATOR, DRIVE, async (migrator) => {
+      const outcome = await attempt(
+        migrator,
+        (c) => c.query('insert into t_stamp (id) values (1)'),
+        [
+          (c) => c.query('set local role prb_owner'),
+          (c) =>
+            c.query(
+              'create table t_stamp (id bigint, seq bigint, prev_hash text, hash text, linked_at timestamptz, recorded_at timestamptz, db_user text, txid bigint)',
+            ),
+          (c) =>
+            c.query(
+              'create trigger audit_stamp before insert on t_stamp for each row execute function audit_stamp()',
+            ),
+        ],
+      );
+      expect(outcome).toMatchObject({ code: '22023', message: 'not_an_audit_table' });
+    });
+    await withAdmin(world, DRIVE, async (admin) => {
+      const table = await admin.query<{ found: boolean }>(
+        "select to_regclass('public.t_stamp') is not null as found",
+      );
+      expect(table.rows).toEqual([{ found: false }]);
     });
   });
 });
