@@ -16,7 +16,7 @@ const FORBIDDEN_FIRST_WORDS = new Set([
 const DOLLAR_TAG = /^\$([A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/;
 
 // The SQL text with each comment, literal and quoted name replaced by one space.
-export function stripSqlText(text: string): string {
+function stripSqlText(text: string): string {
   let out = '';
   let i = 0;
   while (i < text.length) {
