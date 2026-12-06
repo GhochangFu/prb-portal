@@ -1,5 +1,5 @@
 // Kysely table types of the central database.
-import type { ColumnType, Generated } from 'kysely';
+import type { ColumnType, Generated, GeneratedAlways } from 'kysely';
 
 export interface DriveDatabaseTable {
   drive_code: string;
@@ -25,7 +25,7 @@ export interface CentralDatabase {
 
 // Kysely table types of a drive database.
 export interface ApplicationTable {
-  id: Generated<string>;
+  id: GeneratedAlways<string>;
   application_no: string;
   name: string;
   // node-pg returns a date as a JavaScript Date.
