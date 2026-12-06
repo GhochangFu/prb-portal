@@ -351,6 +351,28 @@ describe('createDriveDatabase', () => {
     });
   });
 
+  it('TC-R1-02-23 a central failure of the ready write is thrown, not reported as the drive', async () => {
+    await world.stateC();
+    // Only the central write of 'ready' fails, with a connection error (SQLSTATE 08006).
+    await withAdmin(world, 'prb_central', async (client) => {
+      await client.query(
+        "create function block_ready() returns trigger language plpgsql as $$ begin if new.state = 'ready' then raise exception 'test: central down' using errcode = '08006'; end if; return new; end $$",
+      );
+      await client.query(
+        'create trigger block_ready before update on drive_database for each row execute function block_ready()',
+      );
+    });
+
+    const error = await rejection(createDriveDatabase({ code: 'drive_r' }, opts()));
+    expect(error).toBeInstanceOf(Error);
+    expect((error as { name?: unknown }).name).not.toBe('DriveUnavailableError');
+    expect((error as { code?: unknown }).code).toBe('08006');
+    const row = (await registryRows()).find((r) => r.drive_code === 'drive_r');
+    expect(row?.state).toBe('failed');
+    const history = await withAdmin(world, 'prb_drive_drive_r', historyOf);
+    expect(history.map((r) => r.name)).toEqual(driveFiles());
+  });
+
   it('TC-R1-02-23 a retry refuses a database with tables but no migration history', async () => {
     await world.stateC();
     await insertDriveRows(world, [['drive_g', 'failed']]);
