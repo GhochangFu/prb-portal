@@ -64,6 +64,28 @@ describe('bootstrapRoles', () => {
     }
   });
 
+  it('TC-R1-02-51 bootstrap removes every other role membership of the project roles', async () => {
+    await world.stateR();
+    const admin = await world.admin('postgres');
+    try {
+      // Memberships that an earlier setup or a person gave by hand.
+      await admin.query('grant prb_owner, pg_read_all_data to prb_app');
+      await admin.query('grant pg_read_all_data to prb_read, prb_migrator, prb_owner');
+
+      await bootstrapRoles(world.adminUrl, {
+        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
+        PRB_APP_PASSWORD: 'app-Test-Pw2',
+      });
+
+      const members = await admin.query<{ member: string; role: string }>(
+        "select m.rolname as member, r.rolname as role from pg_auth_members a join pg_roles m on m.oid = a.member join pg_roles r on r.oid = a.roleid where m.rolname like 'prb\\_%' order by 1, 2",
+      );
+      expect(members.rows).toEqual([{ member: 'prb_migrator', role: 'prb_owner' }]);
+    } finally {
+      await admin.end();
+    }
+  });
+
   it('TC-R1-02-02 runs again, changes the password, and shows no password', async () => {
     await world.stateR();
     const output: string[] = [];
