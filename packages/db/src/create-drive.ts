@@ -107,8 +107,8 @@ export async function createDriveDatabase(
       driveDb = openDatabase<unknown>({ ...server, database: databaseName }, 1);
       // A new drive must find an empty database. A retry (on the server of the row) may also find
       // the schema of an earlier try that committed before its 'ready' write failed:
-      // runMigrations checks that history and applies only the pending files. The check comes before the grants: a refused call does
-      // not change a database that was there before.
+      // runMigrations checks that history and applies only the pending files. The check comes
+      // before the grants: a refused call does not change a database that was there before.
       if ((await hasTable(driveDb)) && !(claim.kind === 'retry' && (await hasHistory(driveDb)))) {
         throw new DriveExistsError(drive.code);
       }
