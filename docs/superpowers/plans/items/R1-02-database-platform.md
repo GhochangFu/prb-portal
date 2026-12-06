@@ -2310,3 +2310,14 @@ the test-case file where a line says so.
 7. **Reporting database:** `ROADMAP.md` gets a new row R1-37 (owner decision 2) in this branch.
 8. **Other open points** (a row that stays `creating`, managed PostgreSQL, passwords in the server
    log): they go to R1-10 and R1-32, and the pull request lists them.
+
+### Owner decision after the second item gate (2026-12-06)
+
+The second item gate found a deviation from the TDD order of delivery.md §2. The commit `eb0bbaa`
+(feat) added 3 protections before their tests: the name check of the view columns
+(`VIEW_COLUMN_PATTERN`), the table `drive_column` and `revoke all on v_application from prb_app`.
+Their tests came in later commits: `1f8798b` (TC-R1-02-65), `0e377a7` (TC-R1-02-67) and `52d1b03`
+(TC-R1-02-71, TC-R1-02-74). All these tests pass. The test of the revoke fails when the revoke is
+removed (mutation check). Only a rewrite of the history can repair the order, and the rules forbid
+it. **The owner accepted this deviation on 2026-12-06.** It is not an open finding. The pull request
+names it.
