@@ -759,6 +759,70 @@ describe('withAudit', () => {
     expect(nulls).toEqual([{ old_value: true, new_value: true, object_type: true, device: true }]);
   });
 
+  it('TC-R1-03-36 an empty optional text of the context is SQL null in audit_event and audit_change', async () => {
+    const drive = await fresh();
+    const from = await mark();
+    const context = {
+      ...CTX1,
+      actorId: '',
+      objectType: '',
+      objectId: '',
+      device: '',
+      requestId: '',
+    };
+    await withAudit(drive, context, insertApp('A-0001'));
+    expect(await eventsAfter(from)).toMatchObject([
+      {
+        actor_id: null,
+        object_type: null,
+        object_id: null,
+        device: null,
+        request_id: null,
+        actor_role: 'candidate',
+        action: 'application.update',
+        ip: '203.0.113.7',
+      },
+    ]);
+    expect(await changesAfter(from)).toMatchObject([
+      { actor_id: null, device: null, request_id: null, new_row: { application_no: 'A-0001' } },
+    ]);
+  });
+
+  it('TC-R1-03-38 an empty reason and order number without reasonRequired are SQL null', async () => {
+    const drive = await fresh();
+    const from = await mark();
+    await withAudit(drive, { ...CTX1, reason: '', orderNo: '' }, insertApp('A-0001'));
+    expect(await application('A-0001')).toMatchObject({ application_no: 'A-0001' });
+    expect(await eventsAfter(from)).toMatchObject([{ reason: null, order_no: null }]);
+    expect(await changesAfter(from)).toMatchObject([{ reason: null, order_no: null }]);
+  });
+
+  it('TC-R1-03-38 reasonRequired with an empty reason and an order number is accepted', async () => {
+    const drive = await fresh();
+    const from = await mark();
+    const context = { ...CTX1, reasonRequired: true, reason: '', orderNo: 'PRB/2026/ORD-17' };
+    await withAudit(drive, context, insertApp('A-0001'));
+    expect(await application('A-0001')).toMatchObject({ application_no: 'A-0001' });
+    expect(await eventsAfter(from)).toMatchObject([{ reason: null, order_no: 'PRB/2026/ORD-17' }]);
+    expect(await changesAfter(from)).toMatchObject([{ reason: null, order_no: 'PRB/2026/ORD-17' }]);
+  });
+
+  it('TC-R1-03-38 an old or new value that is not JSON throws before fn is called', async () => {
+    const drive = await fresh();
+    const spy = vi.fn(insertApp('A-0001'));
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    const before = await counts();
+    for (const context of [
+      { ...CTX1, oldValue: 10n },
+      { ...CTX1, newValue: circular },
+    ]) {
+      expect(await rejection(withAudit(drive, context, spy))).toBeInstanceOf(TypeError);
+    }
+    expect(spy).not.toHaveBeenCalled();
+    expect(await counts()).toEqual(before);
+  });
+
   it('TC-R1-03-50 the first row of a new drive is linked with seq 1 and 64 times 0', async () => {
     await world.stateA('drive_n');
     const database = driveDb('drive_n');
