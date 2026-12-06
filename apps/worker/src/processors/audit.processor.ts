@@ -1,6 +1,8 @@
 // Jobs of the queue `audit`. The processor only calls the job functions of @prb/audit; the job
 // result is their return value. They get only the central database URL of the settings. An
-// unknown job fails with `unknown_job`.
+// unknown job fails with `unknown_job`. The error of a job function is thrown again as a clean
+// error (cheap fix 1): BullMQ keeps failedReason and stacktrace in Redis, and the message of the
+// error can hold a URL or a key.
 import {
   runAuditChainCheck,
   runAuditDailyCopy,
@@ -20,6 +22,25 @@ export interface AuditProcessorDeps {
   now?: (() => Date) | undefined; // the clock of the jobs; default: the real time
 }
 
+// An error with only the name and the string code of the error; its message is the code, else
+// the name. The worker logs the same name and code (audit_job_failed).
+class CleanJobError extends Error {
+  readonly code?: string;
+
+  constructor(name: string, code: string | undefined) {
+    super(code ?? name);
+    this.name = name;
+    if (code !== undefined) this.code = code;
+  }
+}
+
+function cleanError(error: unknown): CleanJobError {
+  const name = error instanceof Error ? error.name : typeof error;
+  const code: unknown =
+    typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+  return new CleanJobError(name, typeof code === 'string' ? code : undefined);
+}
+
 export function createAuditProcessor(deps: AuditProcessorDeps): (job: Job) => Promise<unknown> {
   const { config, logger, store, now } = deps;
   const base: AuditJobDeps = {
@@ -27,8 +48,8 @@ export function createAuditProcessor(deps: AuditProcessorDeps): (job: Job) => Pr
     logger,
     ...(now === undefined ? {} : { now }),
   };
-  return async (job) => {
-    switch (job.name) {
+  const run = (name: string): Promise<unknown> | undefined => {
+    switch (name) {
       case AUDIT_JOBS.link:
         return runAuditLink(base);
       case AUDIT_JOBS.chainCheck:
@@ -40,7 +61,16 @@ export function createAuditProcessor(deps: AuditProcessorDeps): (job: Job) => Pr
       case AUDIT_JOBS.dailyCopy:
         return runAuditDailyCopy({ ...base, store, retentionDays: config.audit.retentionDays });
       default:
-        throw new Error('unknown_job');
+        return undefined;
+    }
+  };
+  return async (job) => {
+    const running = run(job.name);
+    if (running === undefined) throw new Error('unknown_job');
+    try {
+      return await running;
+    } catch (error) {
+      throw cleanError(error);
     }
   };
 }
