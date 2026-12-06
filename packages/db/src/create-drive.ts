@@ -111,7 +111,8 @@ export async function createDriveDatabase(
       }
       await setDriveState(central, drive.code, 'ready', schemaVersion);
     } catch (error) {
-      await setDriveState(central, drive.code, 'failed');
+      // A failed write of the state must not hide the cause.
+      await setDriveState(central, drive.code, 'failed').catch(() => undefined);
       if (isUnavailable(error)) throw new DriveUnavailableError(drive.code);
       throw error;
     }
