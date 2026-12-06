@@ -113,7 +113,7 @@ end $$;
 -- the owner. Only the link function (setting prb.audit_link) can change rows, and the row guard
 -- then checks each row.
 create function audit_guard_stmt() returns trigger
-  language plpgsql
+  language plpgsql set search_path = pg_catalog, pg_temp
 as $$
 begin
   if TG_OP = 'UPDATE' and current_setting('prb.audit_link', true) = 'on' then
