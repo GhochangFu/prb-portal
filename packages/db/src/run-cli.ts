@@ -31,7 +31,13 @@ class UsageError extends Error {}
 function urlPassword(value: string | undefined): string[] {
   if (value === undefined || !URL.canParse(value)) return [];
   const { password } = new URL(value);
-  return password === '' ? [] : [password, decodeURIComponent(password)];
+  if (password === '') return [];
+  try {
+    return [password, decodeURIComponent(password)];
+  } catch {
+    // A bare % is not an escape: keep the raw password.
+    return [password];
+  }
 }
 
 function collectSecrets(env: NodeJS.ProcessEnv): string[] {
@@ -189,7 +195,7 @@ export async function runCli(
   env: NodeJS.ProcessEnv,
   io: CliIo,
 ): Promise<number> {
-  const secrets = collectSecrets(env);
+  let secrets: readonly string[] = [];
   const safe: CliIo = {
     out: (line) => {
       io.out(redact(line, secrets));
@@ -199,6 +205,7 @@ export async function runCli(
     },
   };
   try {
+    secrets = collectSecrets(env);
     return await dispatch(argv, env, safe);
   } catch (error) {
     if (error instanceof ConfigError || error instanceof DbPlatformError) {
