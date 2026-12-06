@@ -23,3 +23,4 @@ export {
   type DriveRegistryRow,
 } from './drive-connections.js';
 export { openDriveForSchemaChange, readFlatViewKeys, refreshFlatViews } from './flat-views.js';
+export { addDriveColumn } from './drive-column.js';
