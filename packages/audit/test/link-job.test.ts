@@ -110,14 +110,19 @@ function addUnlinked(database: string, changes: number, events: number): Promise
 
 // Rows of the registry, inserted as prb_migrator (as TC-R1-02-31). Each insert is an audited
 // change of drive_database: it adds 1 unlinked audit_change row to prb_central.
+// The server of a row is the test server, or the given host and port.
 async function registryRows(
-  rows: readonly (readonly [code: string, state: 'creating' | 'ready' | 'failed'])[],
+  rows: readonly (readonly [
+    code: string,
+    state: 'creating' | 'ready' | 'failed',
+    server?: { host: string; port: number },
+  ])[],
 ): Promise<void> {
   await withLogin(world, MIGRATOR, CENTRAL, async (client) => {
-    for (const [code, state] of rows) {
+    for (const [code, state, server] of rows) {
       await client.query(
         'insert into drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, $5)',
-        [code, world.host, world.port, driveDb(code), state],
+        [code, server?.host ?? world.host, server?.port ?? world.port, driveDb(code), state],
       );
     }
   });
@@ -334,9 +339,11 @@ describe('runAuditLink', () => {
       { code: 'drive_big', host: s2.host, port: s2.port },
       { url: world.migratorUrl },
     );
-    // Inserted after drive_big: the order of the list is not the order of insertion.
+    // Inserted after drive_big: the order of the list is not the order of insertion. zeta has a
+    // host and a port that no other row has.
+    const other = { host: 'db2.example', port: 6543 };
     await registryRows([
-      ['zeta', 'failed'],
+      ['zeta', 'failed', other],
       ['drive_ab', 'creating'],
     ]);
     const here = { host: world.host, port: world.port };
@@ -354,7 +361,7 @@ describe('runAuditLink', () => {
           port: s2.port,
           state: 'ready',
         },
-        { database: driveDb('zeta'), driveCode: 'zeta', ...here, state: 'failed' },
+        { database: driveDb('zeta'), driveCode: 'zeta', ...other, state: 'failed' },
       ]);
     } finally {
       await databases.close();
