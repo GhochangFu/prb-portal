@@ -2321,3 +2321,19 @@ Their tests came in later commits: `1f8798b` (TC-R1-02-65), `0e377a7` (TC-R1-02-
 removed (mutation check). Only a rewrite of the history can repair the order, and the rules forbid
 it. **The owner accepted this deviation on 2026-12-06.** It is not an open finding. The pull request
 names it.
+
+### Owner decision after the fourth item gate (2026-12-06)
+
+The fourth item gate found 2 more deviations from the TDD order in the history:
+
+- `2b0d2d3` (fix) changed the command line tool: it prints the usage text only for an error of the
+  argument parser. Its test came later in `b205fff`. A mutation check shows that this test fails
+  without the change.
+- `1b887a4` (fix) removed an indent and added a final newline in
+  `packages/db/migrations/drive/0001_standard_schema.sql`. It has no red test. It changes no
+  behaviour.
+
+**The owner accepted these 2 deviations on 2026-12-06.** The owner also accepted each other
+history-only deviation from the TDD order in a commit made before 2026-12-06 that a later gate
+finds. Such a finding is not an open finding. The plan and the pull request list each one. New work
+stays test-first.
