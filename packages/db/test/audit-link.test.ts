@@ -156,6 +156,8 @@ interface GuardRuns {
   linkedSame: Run; // a linked row (seq 1): set seq = seq
   linkedReason: Run; // a linked row: a new reason
   linkedRelink: Run; // a linked row: a new linked_at with its new hash
+  noTime: (seq: number, prev: string, id: string) => Run; // a link with linked_at null
+  noStatementGuard: Run; // the statement guard off (in the rolled-back transaction)
   remove: (id: string) => Run; // delete of one row
 }
 const GUARD: Record<AuditTable, GuardRuns> = {
@@ -178,6 +180,12 @@ const GUARD: Record<AuditTable, GuardRuns> = {
       c.query(
         "update audit_event t set linked_at = now(), hash = audit_row_hash('audit_event', to_jsonb(t) || jsonb_build_object('linked_at', now())) where seq = 1",
       ),
+    noTime: (seq, prev, id) => (c) =>
+      c.query(
+        "update audit_event t set seq = $1::bigint, prev_hash = $2::text, linked_at = null, hash = audit_row_hash('audit_event', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', null)) where id = $3::bigint",
+        [seq, prev, id],
+      ),
+    noStatementGuard: (c) => c.query('alter table audit_event disable trigger audit_guard_stmt'),
     remove: (id) => (c) => c.query('delete from audit_event where id = $1::bigint', [id]),
   },
   audit_change: {
@@ -199,20 +207,42 @@ const GUARD: Record<AuditTable, GuardRuns> = {
       c.query(
         "update audit_change t set linked_at = now(), hash = audit_row_hash('audit_change', to_jsonb(t) || jsonb_build_object('linked_at', now())) where seq = 1",
       ),
+    noTime: (seq, prev, id) => (c) =>
+      c.query(
+        "update audit_change t set seq = $1::bigint, prev_hash = $2::text, linked_at = null, hash = audit_row_hash('audit_change', to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', null)) where id = $3::bigint",
+        [seq, prev, id],
+      ),
+    noStatementGuard: (c) => c.query('alter table audit_change disable trigger audit_guard_stmt'),
     remove: (id) => (c) => c.query('delete from audit_change where id = $1::bigint', [id]),
   },
 };
 
-// The values of a correct link of the first unlinked row: the next seq, the hash of the last
-// linked row, and the id. Read as admin.
-async function nextLink(table: AuditTable): Promise<{ seq: number; prev: string; id: string }> {
+interface NextLink {
+  seq: number; // the next seq
+  prev: string; // the hash of the last linked row
+  id: string; // the first unlinked row
+  lastId: string; // the last linked row
+  lastPrev: string; // the prev_hash of the last linked row
+}
+
+// The values of a correct link of the first unlinked row, and of the last linked row. Read as
+// admin.
+async function nextLink(table: AuditTable): Promise<NextLink> {
   const n = await maxSeq(table);
   const rows = (await record())[table === 'audit_event' ? 'event' : 'change'].map(parse);
-  const unlinked = rows.filter((r) => r.seq === null);
   const last = rows.find((r) => r.seq === n);
-  const first = unlinked[0];
-  if (first === undefined || typeof last?.hash !== 'string') throw new Error('bad guard state');
-  return { seq: n + 1, prev: last.hash, id: String(first.id) };
+  const first = rows.find((r) => r.seq === null);
+  if (first === undefined || last === undefined) throw new Error('bad guard state');
+  if (typeof last.hash !== 'string' || typeof last.prev_hash !== 'string') {
+    throw new Error('bad guard state');
+  }
+  return {
+    seq: n + 1,
+    prev: last.hash,
+    id: String(first.id),
+    lastId: String(last.id),
+    lastPrev: last.prev_hash,
+  };
 }
 
 describe('the link function of the audit tables (migration 0002)', () => {
@@ -303,11 +333,21 @@ describe('the link function of the audit tables (migration 0002)', () => {
         ['(a) a correct link and a new reason', sql.linkAndReason(good.seq, good.prev, good.id)],
         ['(b) a wrong seq (one too high)', sql.link(good.seq + 1, good.prev, null, good.id)],
         ['(b) a wrong seq (an existing seq)', sql.link(good.seq - 1, good.prev, null, good.id)],
+        [
+          '(b) a wrong seq (an existing seq, with the prev_hash of that seq)',
+          sql.link(good.seq - 1, good.lastPrev, null, good.id),
+        ],
+        ['(b) a wrong seq (1 again)', sql.link(1, ZERO_HASH, null, good.id)],
         ['(c) a wrong prev_hash', sql.link(good.seq, 'f'.repeat(64), null, good.id)],
         ['(d) a wrong hash', sql.link(good.seq, good.prev, 'a'.repeat(64), good.id)],
         ['(e) a linked row: set seq = seq', sql.linkedSame],
         ['(e) a linked row: a new reason', sql.linkedReason],
         ['(e) a linked row: a new linked_at and hash', sql.linkedRelink],
+        [
+          '(e) the last linked row: a correct link to the next seq',
+          sql.link(good.seq, good.prev, null, good.lastId),
+        ],
+        ['(f) a link with linked_at null', sql.noTime(good.seq, good.prev, good.id)],
         ['delete of an unlinked row', sql.remove(good.id)],
       ];
       const correct = sql.link(good.seq, good.prev, null, good.id);
@@ -326,9 +366,15 @@ describe('the link function of the audit tables (migration 0002)', () => {
             `${table} prb_owner: ${label}`,
           ).toEqual({ code: '42501', message: REFUSED });
         }
-        // Without the link setting, the correct link is refused too.
+        // Without the link setting, the correct link is refused too: by the statement guard,
+        // and also by the row guard alone.
         const off = await attempt(migrator, correct, [asOwner, utc]);
         expect(off.code, `${table} prb_owner: correct link, setting off`).toBe('42501');
+        const rowOnly = await attempt(migrator, correct, [asOwner, utc, sql.noStatementGuard]);
+        expect(
+          { code: rowOnly.code, message: rowOnly.message },
+          `${table} prb_owner: correct link, setting off, no statement guard`,
+        ).toEqual({ code: '42501', message: REFUSED });
         // Each refusal above comes from its one wrong value: the correct link is accepted.
         const ok = await attempt(migrator, correct, [asOwner, linkOn, utc]);
         expect(
