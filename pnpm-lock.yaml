@@ -183,6 +183,40 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  packages/audit:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1179.0
+        version: 3.1179.0
+      '@prb/config':
+        specifier: workspace:*
+        version: link:../config
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg-connection-string:
+        specifier: ^2.14.1
+        version: 2.14.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@prb/db':
+        specifier: workspace:*
+        version: link:../db
+      '@prb/test-world':
+        specifier: workspace:*
+        version: link:../test-world
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+
   packages/config:
     dependencies:
       zod:
@@ -243,6 +277,25 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+
+  packages/test-world:
+    dependencies:
+      '@prb/db':
+        specifier: workspace:*
+        version: link:../db
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@testcontainers/postgresql':
+        specifier: ^12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/testing:
     dependencies:

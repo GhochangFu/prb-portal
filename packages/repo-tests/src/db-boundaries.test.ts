@@ -12,6 +12,19 @@ function sourceFiles(dir: string): string[] {
     .map((name) => join(root, name));
 }
 
+const FORBIDDEN_WORDS = [
+  'MIGRATION_DATABASE_URL',
+  'loadMigrationConfig',
+  'migrateCentral',
+  'migrateAllDrives',
+  'bootstrapRoles',
+  'createDriveDatabase',
+  'addDriveColumn',
+  'refreshFlatViews',
+  'runCli',
+  '@prb/db',
+];
+
 describe('database boundaries', () => {
   it('TC-R1-02-04 the API and the worker do not get the migration login', () => {
     const base = {
@@ -31,20 +44,12 @@ describe('database boundaries', () => {
 
     const files = [...sourceFiles('apps/api/src'), ...sourceFiles('apps/worker/src')];
     expect(files.length).toBeGreaterThan(10);
-    for (const file of files) {
+    // @prb/audit holds the audit log code of the API and the worker: it has the same limits.
+    const auditFiles = sourceFiles('packages/audit/src');
+    expect(auditFiles.length).toBeGreaterThan(0);
+    for (const file of [...files, ...auditFiles]) {
       const text = readFileSync(file, 'utf8');
-      for (const word of [
-        'MIGRATION_DATABASE_URL',
-        'loadMigrationConfig',
-        'migrateCentral',
-        'migrateAllDrives',
-        'bootstrapRoles',
-        'createDriveDatabase',
-        'addDriveColumn',
-        'refreshFlatViews',
-        'runCli',
-        '@prb/db',
-      ]) {
+      for (const word of FORBIDDEN_WORDS) {
         expect(text, `${file}: ${word}`).not.toContain(word);
       }
     }
