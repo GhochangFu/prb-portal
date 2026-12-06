@@ -629,8 +629,20 @@ async function within15s(
   }
 }
 
-function istToday(): string {
-  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+// The IST days of the linked_at of the linked rows of a table, from the database: the link uses the
+// database clock.
+async function linkDays(database: string, table: AuditTable): Promise<string[]> {
+  return withAdmin(world, database, async (admin) => {
+    const result =
+      table === 'audit_event'
+        ? await admin.query<{ day: string }>(
+            "select distinct to_char(linked_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day from audit_event where seq is not null order by 1",
+          )
+        : await admin.query<{ day: string }>(
+            "select distinct to_char(linked_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day from audit_change where seq is not null order by 1",
+          );
+    return result.rows.map((row) => row.day);
+  });
 }
 
 describe('runAuditDailyCopy', () => {
@@ -1270,15 +1282,18 @@ describe('runAuditDailyCopy', () => {
       }
     });
     await world.link(DRIVE_A);
-    const today = istToday();
-    const at = new Date(Date.parse(`${today}T01:00:00+05:30`) + 24 * 60 * 60 * 1000);
+    // The day of the copy is the IST day of the link (database time), not of the test clock.
+    const days = await linkDays(DRIVE_A, 'audit_change');
+    expect(days).toHaveLength(1);
+    const linkDay = days[0] ?? '';
+    const at = new Date(Date.parse(`${linkDay}T01:00:00+05:30`) + 24 * 60 * 60 * 1000);
 
     const { entries } = await run(store, at.toISOString());
 
     expect(entriesOf(entries, DRIVE_A, 'audit_change')).toEqual([
-      entry(DRIVE_A, 'audit_change', 'copied', today),
+      entry(DRIVE_A, 'audit_change', 'copied', linkDay),
     ]);
-    const keys = keysOf(DRIVE_A, 'audit_change', today);
+    const keys = keysOf(DRIVE_A, 'audit_change', linkDay);
     const bytes = await bytesOf(bucket, keys.data);
     for (const name of names) expect(bytes.includes(Buffer.from(name, 'utf8'))).toBe(true);
     const text = bytes.toString('utf8');
