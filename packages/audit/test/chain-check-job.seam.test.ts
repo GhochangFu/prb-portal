@@ -12,7 +12,7 @@ import {
   type AuditTable,
   type ChainCheckOptions,
 } from '../src/index.js';
-import { CENTRAL, DRIVE_A, resetAuditTables } from './support/audit-reset.js';
+import { CENTRAL, DRIVE_A, DRIVE_B, resetAuditTables } from './support/audit-reset.js';
 
 const seam = vi.hoisted(() => ({
   // `<database>/<table>` of each check that throws a connection error.
@@ -211,7 +211,7 @@ describe('runAuditChainCheck (seams)', () => {
         { event: 'audit_database_unavailable', database: DRIVE_A, drive: 'drive_a' },
       ]);
       expect(log.lines.filter((line) => line.level === 'info').map((line) => line.fields)).toEqual([
-        { event: 'audit_chain_check_run', ok: 4, broken: 1, unavailable: 1 },
+        { event: 'audit_chain_check_run', ok: 4, broken: 1, unavailable: 1, failed: 0 },
       ]);
       // The unavailable entry has its row too.
       const rows = await withAdmin(world, CENTRAL, async (admin) => {
@@ -275,19 +275,99 @@ describe('runAuditChainCheck (seams)', () => {
     expect(await checkRowCount()).toBe(0);
   });
 
+  it('TC-R1-03-64 (failed table) a plain error of one table gives a failed entry; the other tables are checked', async () => {
+    await world.stateA();
+    await resetAuditTables(world);
+    seam.failing = `${DRIVE_A}/audit_event`;
+    const log = recorder();
+    let entries: AuditChainCheckEntry[];
+    try {
+      ({ entries } = await start(log.logger));
+    } finally {
+      seam.failing = null;
+    }
+
+    expect(entries.map((entry) => [entry.database, entry.table, entry.status])).toEqual([
+      [CENTRAL, 'audit_event', 'ok'],
+      [CENTRAL, 'audit_change', 'ok'],
+      [DRIVE_A, 'audit_event', 'failed'],
+      [DRIVE_A, 'audit_change', 'ok'],
+      [DRIVE_B, 'audit_event', 'ok'],
+      [DRIVE_B, 'audit_change', 'ok'],
+    ]);
+    expect(entries[2]).toEqual({
+      database: DRIVE_A,
+      table: 'audit_event',
+      status: 'failed',
+      checkedRows: 0,
+      lastSeq: null,
+      ...EMPTY,
+    });
+    expect(log.lines).toEqual([
+      {
+        level: 'error',
+        fields: {
+          event: 'audit_table_failed',
+          database: DRIVE_A,
+          table: 'audit_event',
+          errorName: 'Error',
+          errorCode: '42883',
+        },
+      },
+      {
+        level: 'info',
+        fields: { event: 'audit_chain_check_run', ok: 5, broken: 0, unavailable: 0, failed: 1 },
+      },
+    ]);
+    // No row for the failed entry.
+    expect(await checkRowCount()).toBe(5);
+  });
+
   it('TC-R1-03-64 (close) an error of close() does not hide the error of the run', async () => {
     await world.stateA();
+    // The error of the run: the central database does not answer for the write of the results.
     // The checks are fakes (they open no pool), so only the pools of the run get the close error.
+    const url = new URL(world.appUrl);
+    url.hostname = '127.0.0.1';
+    url.port = String(await closedPort());
+    seam.brokenCentralUrl = url.toString();
     seam.fakeOk = true;
-    seam.failing = `${DRIVE_A}/audit_change`;
     seam.closeError = true;
     try {
       const error = await rejection(start(recorder().logger));
-      expect(error).toMatchObject({ code: '42883', message: 'test check error' });
+      expect(error).toMatchObject({ code: 'ECONNREFUSED' });
     } finally {
+      seam.brokenCentralUrl = null;
       seam.fakeOk = false;
-      seam.failing = null;
       seam.closeError = false;
     }
+    expect(await checkRowCount()).toBe(0);
+  });
+
+  // Cheap fix 3: after the rows are written, an error of close() must not make BullMQ try again
+  // (a retry would write the rows again).
+  it('TC-R1-03-64 (close after the write) an error of close() after the rows are written is logged, not thrown', async () => {
+    await world.stateA();
+    seam.fakeOk = true;
+    seam.closeError = true;
+    const log = recorder();
+    let entries: AuditChainCheckEntry[];
+    try {
+      ({ entries } = await start(log.logger));
+    } finally {
+      seam.fakeOk = false;
+      seam.closeError = false;
+    }
+
+    expect(entries.map((entry) => entry.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+    expect(await checkRowCount()).toBe(6);
+    // The name of the error only (it has no code): never its message.
+    expect(log.lines).toEqual([
+      { level: 'error', fields: { event: 'audit_close_failed', errorName: 'Error' } },
+      {
+        level: 'info',
+        fields: { event: 'audit_chain_check_run', ok: 6, broken: 0, unavailable: 0, failed: 0 },
+      },
+    ]);
   });
 });

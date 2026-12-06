@@ -17,6 +17,7 @@ import {
   type ObjectVersion,
 } from '@aws-sdk/client-s3';
 import {
+  CTX1,
   MIGRATOR,
   rejection,
   seedLinkedRows,
@@ -26,6 +27,7 @@ import {
   type AuditWorld,
 } from '@prb/test-world';
 import { startObjectStore, type StartedObjectStore } from '@prb/testing';
+import { sql } from 'kysely';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -36,6 +38,7 @@ import {
   parseAuditLine,
   runAuditChainCheck,
   runAuditDailyCopy,
+  withAudit,
   type AuditChainCheckEntry,
   type AuditLogger,
   type AuditStore,
@@ -116,14 +119,16 @@ interface Run {
   lines: LogLine[];
 }
 
-// The chain check run with the store.
-async function run(store: AuditStore): Promise<Run> {
+// The chain check run with the store, at a fixed time (default CLOCK, after the copy of D): the
+// results do not depend on the real date.
+async function run(store: AuditStore, at = CLOCK): Promise<Run> {
   const log = recorder();
   const result = await runAuditChainCheck({
     centralDatabaseUrl: world.appUrl,
     logger: log.logger,
     unlinkedMaxAgeMinutes: 60,
     store,
+    now: () => new Date(at),
   });
   return { entries: result.entries, lines: log.lines };
 }
@@ -620,6 +625,104 @@ const BAD_MANIFEST: readonly (readonly [string, (lines: string[]) => Buffer, num
 ];
 
 describe('runAuditChainCheck with the write-once copies', () => {
+  // Finding C1 (d): a linked row linked before 00:00 IST of the day before the check day, with a
+  // seq after the highest lastSeq of the manifests, has no copy in time.
+  it('TC-R1-03-61 (coverage) linked rows 2 days old without a copy are a copy mismatch at the first of them', async () => {
+    const { store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 5);
+
+    const { entries, lines } = await run(store, '2026-12-08T02:00:00+05:30');
+
+    expect(entries).toEqual(
+      expected(
+        {},
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 5,
+          lastSeq: 5,
+          firstBrokenSeq: 1,
+          reason: 'copy_mismatch',
+        }),
+      ),
+    );
+    expect(errors(lines)).toEqual([
+      {
+        event: 'audit_chain_broken',
+        database: DRIVE_A,
+        table: 'audit_change',
+        seq: 1,
+        reason: 'copy_mismatch',
+      },
+    ]);
+  });
+
+  it('TC-R1-03-61 (coverage) linked rows of yesterday without a copy are ok', async () => {
+    const { store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 5);
+
+    expect((await run(store, '2026-12-07T02:00:00+05:30')).entries).toEqual(
+      expected({ change: 5 }),
+    );
+  });
+
+  it('TC-R1-03-61 (coverage) only the rows after the highest lastSeq of the manifests count', async () => {
+    const { store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 3);
+    await copyDays(store);
+    await seedLinkedRows(
+      world,
+      DRIVE_A,
+      'audit_change',
+      [4, 5].map((seq) => ({
+        seq,
+        linkedAt: '2026-12-07T10:00:00+05:30',
+        values: seedValues('audit_change', seq),
+      })),
+      hashLine,
+    );
+
+    // The rows of D are copied; the rows of 2026-12-07 are from yesterday.
+    expect((await run(store, '2026-12-08T02:00:00+05:30')).entries).toEqual(
+      expected({ change: 5 }),
+    );
+    // A day later, the rows of 2026-12-07 have no copy in time.
+    expect((await run(store, '2026-12-09T02:00:00+05:30')).entries).toEqual(
+      expected(
+        {},
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 5,
+          lastSeq: 5,
+          firstBrokenSeq: 4,
+          reason: 'copy_mismatch',
+        }),
+      ),
+    );
+  });
+
+  it('TC-R1-03-61 (coverage) a forged audit_copy row does not hide rows without a copy', async () => {
+    const { store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 5);
+    // prb_app inserts a forged row of 2099-12-31: the daily copy of drive_a / audit_change fails.
+    await withAudit(world.appDb(DRIVE_A), CTX1, async (trx) => {
+      await sql`insert into audit_copy (table_name, day, row_count, object_key, object_sha256)
+        values ('audit_change', '2099-12-31', 0, 'forged', ${'0'.repeat(64)})`.execute(trx);
+    });
+    expect(await rejection(copyDays(store))).toMatchObject({ code: 'tables_failed' });
+
+    const { entries } = await run(store, '2026-12-08T02:00:00+05:30');
+
+    expect(entries).toEqual(
+      expected(
+        {},
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 5,
+          lastSeq: 5,
+          firstBrokenSeq: 1,
+          reason: 'copy_mismatch',
+        }),
+      ),
+    );
+  });
+
   it('TC-R1-03-61 a changed row whose later hashes are written again differs from the copy', async () => {
     const { store } = await fresh();
     await seed(DRIVE_A, 'audit_change', 20);

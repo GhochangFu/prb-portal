@@ -46,6 +46,7 @@ import {
 
 const DRIVE_BIG = driveDb('drive_big');
 const DRIVE_N = driveDb('drive_n');
+const DRIVE_AA = driveDb('drive_aa');
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
 const SECRETS = [APP_PASSWORD, MIGRATOR_PASSWORD, 'postgres://'];
 const BIG_ROWS = 20_000;
@@ -363,6 +364,7 @@ describe('runAuditChainCheck', () => {
       ok: 6,
       broken: 0,
       unavailable: 0,
+      failed: 0,
     });
     expectNoSecret(lines.map((line) => JSON.stringify(line)));
     await expectNoAppSession();
@@ -469,6 +471,7 @@ describe('runAuditChainCheck', () => {
         ok: 5,
         broken: 1,
         unavailable: 0,
+        failed: 0,
       });
       expect(await checkRows()).toEqual(entries.map(rowOf));
     },
@@ -687,6 +690,7 @@ describe('runAuditChainCheck', () => {
         ok: 6,
         broken: 0,
         unavailable: 2,
+        failed: 0,
       });
       expectNoSecret(first.lines.map((line) => JSON.stringify(line)));
       expect(await checkRows()).toEqual(first.entries.map(rowOf));
@@ -704,19 +708,53 @@ describe('runAuditChainCheck', () => {
     expect(errors(second.lines)).toEqual([]);
   });
 
-  it('TC-R1-03-64 (error) a drive error that is not unavailability makes the run fail', async () => {
+  it('TC-R1-03-64 (error) a drive error that is not unavailability gives failed entries, and the run goes on', async () => {
     await fresh();
-    // A ready drive whose database has no audit function: the check fails with 42883.
+    // A ready drive whose database has no audit function: the check fails with 42883. In "C"
+    // order drive_aa comes before drive_b.
     await withLogin(world, MIGRATOR, CENTRAL, async (client) => {
       await client.query(
         'insert into drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, $5)',
-        ['drive_x', world.host, world.port, driveDb('drive_x'), 'ready'],
+        ['drive_aa', world.host, world.port, DRIVE_AA, 'ready'],
       );
     });
     await withAdmin(world, 'postgres', async (client) => {
-      await client.query('create database prb_drive_drive_x owner prb_owner');
-      await client.query('grant connect on database prb_drive_drive_x to prb_app');
+      await client.query('create database prb_drive_drive_aa owner prb_owner');
+      await client.query('grant connect on database prb_drive_drive_aa to prb_app');
     });
+
+    // The run does not throw: a retry would write the rows of the other entries again.
+    const { entries, lines } = await run();
+
+    const failedEntries = TABLES.map((table) => ({
+      ...unavailable(DRIVE_AA, table),
+      status: 'failed' as const,
+    }));
+    expect(entries).toEqual([...seeded().slice(0, 4), ...failedEntries, ...seeded().slice(4)]);
+    // 1 error line for each failed table: the names and the codes, never the message.
+    expect(errors(lines).map((line) => line.fields)).toEqual(
+      TABLES.map((table) => ({
+        event: 'audit_table_failed',
+        database: DRIVE_AA,
+        table,
+        errorName: 'error',
+        errorCode: '42883',
+      })),
+    );
+    expect(infos(lines).map((line) => line.fields)).toEqual([
+      { event: 'audit_chain_check_run', ok: 6, broken: 0, unavailable: 0, failed: 2 },
+    ]);
+    // No audit_chain_check row for a failed entry.
+    expect(await checkRows()).toEqual(seeded().map(rowOf));
+    expectNoSecret(lines.map((line) => JSON.stringify(line)));
+    await expectNoAppSession();
+  });
+
+  it('TC-R1-03-64 (central error) a central error that is not unavailability makes the run throw at once', async () => {
+    await fresh();
+    await withAdmin(world, CENTRAL, (client) =>
+      client.query('revoke execute on function audit_trigger_problems() from prb_app'),
+    );
     const log = recorder();
 
     const error = await rejection(
@@ -727,10 +765,9 @@ describe('runAuditChainCheck', () => {
       }),
     );
 
-    expect(error).toMatchObject({ code: '42883' });
-    expect(infos(log.lines)).toEqual([]);
+    expect(error).toMatchObject({ code: '42501' });
+    expect(log.lines).toEqual([]);
     expect(await checkRows()).toEqual([]);
-    expectNoSecret([String(error), ...log.lines.map((line) => JSON.stringify(line))]);
     await expectNoAppSession();
   });
 
