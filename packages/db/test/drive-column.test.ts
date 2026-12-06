@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDriveColumn, DriveColumnError, migrateAllDrives } from '../src/index.js';
+import {
+  addDriveColumn,
+  DriveColumnError,
+  migrateAllDrives,
+  refreshFlatViews,
+} from '../src/index.js';
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
@@ -75,6 +80,36 @@ describe('addDriveColumn', () => {
       expect(record.rows).toEqual([
         { column_name: 'x_height_cm', data_type: 'integer', added_by: 'prb_migrator' },
       ]);
+    });
+  });
+
+  it('TC-R1-02-67 turns a view key into a typed column of the same name', async () => {
+    await world.drives('drive_a');
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      await client.query(
+        "insert into application (application_no, name, extra_fields) values ('A-0001', 'Rahim Sk', '{\"x_height_cm\": \"150\"}'::jsonb)",
+      );
+    });
+    await refreshFlatViews('drive_a', ['x_height_cm'], m());
+    await addDriveColumn('drive_a', 'x_height_cm', 'integer', m());
+    await withLogin(world, APP_LOGIN, driveDb('drive_a'), async (client) => {
+      await client.query(
+        "update application set x_height_cm = 170 where application_no = 'A-0001'",
+      );
+    });
+    await withAdmin(world, driveDb('drive_a'), async (client) => {
+      const view = await client.query<{ x_height_cm: number }>(
+        'select x_height_cm from v_application',
+      );
+      expect(view.rows).toEqual([{ x_height_cm: 170 }]);
+      const columns = await client.query<{ column_name: string }>(
+        "select column_name from information_schema.columns where table_name = 'v_application' and column_name = 'x_height_cm'",
+      );
+      expect(columns.rows).toHaveLength(1);
+      const record = await client.query<{ column_name: string }>(
+        'select column_name from drive_column',
+      );
+      expect(record.rows).toEqual([{ column_name: 'x_height_cm' }]);
     });
   });
 
