@@ -2,6 +2,11 @@
 import pg from 'pg';
 import type { World } from './world.js';
 
+// The name of the database of a drive code (fixed test codes only).
+export function driveDb(code: string): string {
+  return `prb_drive_${code}`;
+}
+
 export async function withAdmin<T>(
   world: World,
   database: string,
