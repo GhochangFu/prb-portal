@@ -228,4 +228,60 @@ describe('DriveConnections', () => {
       await c.destroyAll();
     }
   });
+  it('TC-R1-02-28 a drive instance supports savepoints in a controlled transaction', async () => {
+    await world.drives('drive_a');
+    const c = connect();
+    try {
+      const db = await c.get('drive_a');
+      const trx = await db.startTransaction().execute();
+      await trx.insertInto('application').values({ application_no: 'A-0001', name: 'A' }).execute();
+      const inner = await trx.savepoint('sp1').execute();
+      await inner
+        .insertInto('application')
+        .values({ application_no: 'A-0002', name: 'B' })
+        .execute();
+      await inner.rollbackToSavepoint('sp1').execute();
+      await inner.releaseSavepoint('sp1').execute();
+      await inner.commit().execute();
+      expect(await applicationNos(db)).toEqual(['A-0001']);
+    } finally {
+      await c.destroyAll();
+    }
+  });
+
+  it('TC-R1-02-28 an abort signal cancels a running query on a drive instance', async () => {
+    await world.drives('drive_a');
+    const c = connect();
+    try {
+      const db = await c.get('drive_a');
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(new Error('stop'));
+      }, 300);
+      const started = Date.now();
+      const error = await rejection(
+        sql`select pg_sleep(20)`.execute(db, {
+          signal: controller.signal,
+          inflightQueryAbortStrategy: 'cancel query',
+        }),
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe('stop');
+      expect(Date.now() - started).toBeLessThan(5000);
+      // The server stops the query: no pg_sleep stays active.
+      await withAdmin(world, 'postgres', async (client) => {
+        let active = 1;
+        for (let i = 0; i < 40 && active > 0; i += 1) {
+          const result = await client.query<{ n: number }>(
+            "select count(*)::int as n from pg_stat_activity where datname = 'prb_drive_drive_a' and state = 'active' and query like 'select pg_sleep%'",
+          );
+          active = result.rows[0]?.n ?? -1;
+          if (active > 0) await new Promise((r) => setTimeout(r, 100));
+        }
+        expect(active).toBe(0);
+      });
+    } finally {
+      await c.destroyAll();
+    }
+  });
 });
