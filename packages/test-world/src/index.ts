@@ -16,3 +16,4 @@ export { driveDb, withAdmin, withLogin, type Login } from './clients.js';
 export { rejection, sqlState } from './errors.js';
 export { testFolder, type FolderEdit } from './folders.js';
 export { startSecondServer, type SecondServer } from './second-server.js';
+export { seedLinkedRows, type AuditTable, type SeedRow } from './seed.js';
