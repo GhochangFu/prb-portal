@@ -145,6 +145,17 @@ export const DRIVE_BROKEN: BrokenState[] = [
     ],
     detail: 'audit_change: missing',
   },
+  // The same view with a trigger of another name: only the 2 base tables can have an extra trigger.
+  {
+    file: '9247_test_audit_view_other_trigger',
+    sql: 'alter table audit_change rename to audit_change_x; create function t_sink() returns trigger language plpgsql as $$ begin return null; end $$; create view audit_change as select * from audit_change_x; create trigger zz_sink instead of insert on audit_change for each row execute function t_sink();',
+    problems: [
+      { table_name: 'audit_change', problem: 'missing' },
+      { table_name: 'audit_change_x', problem: 'audit_row' },
+      { table_name: 'audit_change_x', problem: 'audit_truncate' },
+    ],
+    detail: 'audit_change: missing',
+  },
   {
     file: '9244_test_audit_unlogged',
     sql: 'alter table audit_change set unlogged;',
