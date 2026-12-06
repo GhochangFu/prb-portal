@@ -30,6 +30,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AuditJobError,
+  MAX_COPY_OBJECT_BYTES,
   auditLine,
   createS3AuditStore,
   parseAuditLine,
@@ -324,6 +325,79 @@ function manifestOf(lines: readonly string[], data = dataOf(lines)): Buffer {
   );
 }
 
+// The manifest with other values of some fields.
+function withFields(manifest: Buffer, fields: Row): Buffer {
+  return Buffer.from(
+    JSON.stringify({ ...(JSON.parse(manifest.toString('utf8')) as Row), ...fields }),
+    'utf8',
+  );
+}
+
+// The manifest with a field `note` that makes it exactly `size` bytes long.
+function ofSize(manifest: Buffer, size: number): Buffer {
+  const base = withFields(manifest, { note: '' }).length;
+  const sized = withFields(manifest, { note: 'x'.repeat(size - base) });
+  expect(sized.length).toBe(size);
+  return sized;
+}
+
+// A store that calls the real store, with some calls changed.
+function wrap(real: AuditStore, changes: Partial<AuditStore> = {}): AuditStore {
+  return {
+    assertWriteOnce: () => real.assertWriteOnce(),
+    put: (key, body, retainUntil) => real.put(key, body, retainUntil),
+    getOldest: (key) => real.getOldest(key),
+    getVersion: (key, versionId) => real.getVersion(key, versionId),
+    list: (prefix) => real.list(prefix),
+    listOldest: (prefix) => real.listOldest(prefix),
+    ...changes,
+  };
+}
+
+// A store that records the keys whose bytes it reads.
+function reading(real: AuditStore, read: string[], changes: Partial<AuditStore> = {}): AuditStore {
+  return wrap(real, {
+    getOldest: (key) => {
+      read.push(key);
+      return real.getOldest(key);
+    },
+    getVersion: (key, versionId) => {
+      read.push(key);
+      return real.getVersion(key, versionId);
+    },
+    ...changes,
+  });
+}
+
+// A DeleteObject without VersionId with the root keys: a delete marker. The versions stay.
+async function deleteMarker(bucket: string, key: string): Promise<void> {
+  const ids = async (): Promise<unknown[]> =>
+    (await versionsOf(bucket, key)).map((version) => version.VersionId);
+  const before = await ids();
+  expect(before.length).toBeGreaterThan(0);
+  const result = await root.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  expect(result.DeleteMarker).toBe(true);
+  expect(await ids()).toEqual(before);
+}
+
+// The copy of TC-R1-03-61: seq 1 to 20 of drive_a on D, copied, then row 10 changed and the hashes
+// of 10 to 20 written again.
+async function setup61(store: AuditStore): Promise<void> {
+  await seed(DRIVE_A, 'audit_change', 20);
+  await copyDays(store);
+  await world.guardOff(DRIVE_A, async (admin) => {
+    await changeNewRow(admin, 10);
+    await rehash(admin, 10, 20);
+  });
+}
+
+const BROKEN_61 = {
+  checkedRows: 20,
+  lastSeq: 20,
+  firstBrokenSeq: 10,
+  reason: 'copy_mismatch',
+} as const;
+
 interface CopyParts {
   data?: Buffer | null; // null: no data object
   manifest?: Buffer | null; // null: no manifest
@@ -492,11 +566,30 @@ const BAD_DATA: readonly (readonly [string, BadCopy])[] = [
     },
   ],
   [
-    'a line with a seq after the highest bigint',
+    'a rowCount that is not lastSeq - firstSeq + 1 (9 lines without seq 15, rowCount 9)',
     (lines) => {
-      const data = dataOf(
-        lines.map((line, i) => (i === 4 ? withSeq(line, '9223372036854775808') : line)),
-      );
+      const data = dataOf(lines.filter((_, i) => i !== 4));
+      return { data, manifest: withFields(manifestOf(lines, data), { rowCount: 9 }) };
+    },
+  ],
+  [
+    'a rowCount that is not lastSeq - firstSeq + 1 (11 lines with seq 15 2 times, rowCount 11)',
+    (lines) => {
+      const data = dataOf(lines.flatMap((line, i) => (i === 4 ? [line, line] : [line])));
+      return { data, manifest: withFields(manifestOf(lines, data), { rowCount: 11 }) };
+    },
+  ],
+  [
+    'a data object of 9 lines for a rowCount of 10',
+    (lines) => {
+      const data = dataOf(lines.filter((_, i) => i !== 4));
+      return { data, manifest: manifestOf(lines, data) };
+    },
+  ],
+  [
+    'a data object of 11 lines for a rowCount of 10',
+    (lines) => {
+      const data = dataOf(lines.flatMap((line, i) => (i === 4 ? [line, line] : [line])));
       return { data, manifest: manifestOf(lines, data) };
     },
   ],
@@ -901,24 +994,242 @@ describe('runAuditChainCheck with the write-once copies', () => {
     );
   });
 
+  it('TC-R1-03-68 (store) a key with a delete marker is listed with its oldest version', async () => {
+    const bucket = await newBucket();
+    const store = storeFor(bucket);
+    await store.put('k/a', Buffer.from('first', 'utf8'), RETAIN_UNTIL);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await store.put('k/a', Buffer.from('second!', 'utf8'), RETAIN_UNTIL);
+    await store.put('k/b', Buffer.from('b', 'utf8'), RETAIN_UNTIL);
+    await deleteMarker(bucket, 'k/a');
+    // A delete marker of a key with no version.
+    const marker = await root.send(new DeleteObjectCommand({ Bucket: bucket, Key: 'k/c' }));
+    expect(marker.DeleteMarker).toBe(true);
+    const firstId = (await versionsOf(bucket, 'k/a')).find((v) => v.Size === 5)?.VersionId;
+    const bId = (await versionsOf(bucket, 'k/b'))[0]?.VersionId;
+    expect(firstId).toBeTruthy();
+
+    expect(await store.list('k/')).toEqual(['k/a', 'k/b', 'k/c']);
+    expect(await store.listOldest('k/')).toEqual([
+      { key: 'k/a', oldest: { versionId: firstId, size: 5 } },
+      { key: 'k/b', oldest: { versionId: bId, size: 1 } },
+      { key: 'k/c', oldest: undefined },
+    ]);
+    expect(Buffer.from(await store.getVersion('k/a', firstId ?? '')).toString('utf8')).toBe(
+      'first',
+    );
+    expect(Buffer.from((await store.getOldest('k/a')) ?? []).toString('utf8')).toBe('first');
+    expect(await store.getOldest('k/c')).toBeUndefined();
+  });
+
+  it.each([
+    ['the manifest', 'manifest'],
+    ['the data object', 'data'],
+  ] as const)(
+    'TC-R1-03-61 (delete marker) a delete marker on %s of the day does not hide the copy',
+    async (_, part) => {
+      const { bucket, store } = await fresh();
+      await setup61(store);
+      await deleteMarker(bucket, keysOf(DRIVE_A, 'audit_change', D)[part]);
+
+      const { entries, lines } = await run(store);
+
+      expect(entries).toEqual(expected({ change: 20 }, broken(DRIVE_A, 'audit_change', BROKEN_61)));
+      expect(errors(lines)).toEqual([
+        {
+          event: 'audit_chain_broken',
+          database: DRIVE_A,
+          table: 'audit_change',
+          seq: 10,
+          reason: 'copy_mismatch',
+        },
+      ]);
+    },
+  );
+
+  it('TC-R1-03-61 (delete marker) a manifest key with only a delete marker is a copy mismatch', async () => {
+    const { bucket, store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 20);
+    await copyDays(store);
+    const key = keysOf(DRIVE_A, 'audit_change', '2026-12-04').manifest;
+    const marker = await root.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    expect(marker.DeleteMarker).toBe(true);
+
+    const { entries } = await run(store);
+
+    expect(entries).toEqual(
+      expected(
+        { change: 20 },
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 20,
+          lastSeq: 20,
+          firstBrokenSeq: null,
+          reason: 'copy_mismatch',
+        }),
+      ),
+    );
+  });
+
+  it('TC-R1-03-112 (delete marker) a delete marker on the last manifest does not hide its lastSeq', async () => {
+    const { bucket, store } = await fresh();
+    await seed(DRIVE_A, 'audit_change', 5);
+    await copyDays(store);
+    expect((await run(store)).entries).toEqual(expected({ change: 5 }));
+    await world.guardOff(DRIVE_A, async (admin) => {
+      await admin.query('delete from audit_change where seq in (4, 5)');
+      await admin.query("delete from audit_copy where day = '2026-12-06'");
+    });
+    await world.guardOff(CENTRAL, (admin) =>
+      admin.query("delete from audit_chain_check where database_name = 'prb_drive_drive_a'"),
+    );
+    await deleteMarker(bucket, keysOf(DRIVE_A, 'audit_change', D).manifest);
+
+    const { entries, lines } = await run(store);
+
+    expect(entries).toEqual(
+      expected(
+        { change: 5 },
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 3,
+          lastSeq: 3,
+          firstBrokenSeq: 4,
+          reason: 'missing_row',
+        }),
+      ),
+    );
+    expect(errors(lines)).toHaveLength(1);
+  });
+
+  it.each([
+    ['a day without 2 digits', '2026/12/6.manifest.json'],
+    ['a folder before the day', 'x/2026/12/06.manifest.json'],
+    ['a name that is not a day', 'copy.manifest.json'],
+  ])(
+    'TC-R1-03-61 (key) a manifest key with %s is a copy mismatch without a seq',
+    async (_, name) => {
+      const { store } = await fresh();
+      await seed(DRIVE_A, 'audit_change', 20);
+      const lines = await copyLines(DRIVE_A, 'audit_change');
+      await putCopy(store, 'audit_change', D_BEFORE, lines.slice(0, 10));
+      // A whole copy of seq 11 to 20, at a key that is not the key of a day.
+      const prefix = `audit/${DRIVE_A}/audit_change/`;
+      const dataName = name.replace('.manifest.json', '.ndjson');
+      await store.put(`${prefix}${dataName}`, dataOf(lines.slice(10)), RETAIN_UNTIL);
+      await store.put(`${prefix}${name}`, manifestOf(lines.slice(10)), RETAIN_UNTIL);
+
+      const { entries } = await run(store);
+
+      expect(entries).toEqual(
+        expected(
+          { change: 20 },
+          broken(DRIVE_A, 'audit_change', {
+            checkedRows: 20,
+            lastSeq: 20,
+            firstBrokenSeq: null,
+            reason: 'copy_mismatch',
+          }),
+        ),
+      );
+    },
+  );
+
+  it('TC-R1-03-61 (size) a manifest over 4096 bytes is a copy mismatch and is not read', async () => {
+    const { bucket } = await fresh();
+    const real = storeFor(bucket);
+    await seed(DRIVE_A, 'audit_event', 10);
+    await seed(DRIVE_A, 'audit_change', 10);
+    const events = await copyLines(DRIVE_A, 'audit_event');
+    const changes = await copyLines(DRIVE_A, 'audit_change');
+    await putCopy(real, 'audit_event', D, events, { manifest: ofSize(manifestOf(events), 4096) });
+    await putCopy(real, 'audit_change', D, changes, {
+      manifest: ofSize(manifestOf(changes), 4097),
+    });
+    const read: string[] = [];
+
+    const { entries } = await run(reading(real, read));
+
+    expect(entries).toEqual(
+      expected(
+        { event: 10, change: 10 },
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 10,
+          lastSeq: 10,
+          firstBrokenSeq: null,
+          reason: 'copy_mismatch',
+        }),
+      ),
+    );
+    expect(read).toContain(keysOf(DRIVE_A, 'audit_event', D).manifest);
+    expect(read).not.toContain(keysOf(DRIVE_A, 'audit_change', D).manifest);
+  });
+
+  it('TC-R1-03-61 (size) a data object over MAX_COPY_OBJECT_BYTES is a copy mismatch at its firstSeq and is not read', async () => {
+    const { bucket } = await fresh();
+    const real = storeFor(bucket);
+    await seed(DRIVE_A, 'audit_event', 10);
+    await seed(DRIVE_A, 'audit_change', 20);
+    const events = await copyLines(DRIVE_A, 'audit_event');
+    const changes = await copyLines(DRIVE_A, 'audit_change');
+    await putCopy(real, 'audit_event', D, events);
+    await putCopy(real, 'audit_change', D_BEFORE, changes.slice(0, 10));
+    await putCopy(real, 'audit_change', D, changes.slice(10));
+    // The listing gives the size of the limit to the data object of audit_event, and 1 byte more
+    // to the data object of D of audit_change. The real objects are small.
+    const sizes = new Map([
+      [keysOf(DRIVE_A, 'audit_event', D).data, MAX_COPY_OBJECT_BYTES],
+      [keysOf(DRIVE_A, 'audit_change', D).data, MAX_COPY_OBJECT_BYTES + 1],
+    ]);
+    const read: string[] = [];
+    const store = reading(real, read, {
+      listOldest: async (prefix) =>
+        (await real.listOldest(prefix)).map((entry) => {
+          const size = sizes.get(entry.key);
+          return size === undefined || entry.oldest === undefined
+            ? entry
+            : { key: entry.key, oldest: { ...entry.oldest, size } };
+        }),
+    });
+
+    const { entries } = await run(store);
+
+    expect(entries).toEqual(
+      expected(
+        { event: 10, change: 20 },
+        broken(DRIVE_A, 'audit_change', {
+          checkedRows: 20,
+          lastSeq: 20,
+          firstBrokenSeq: 11,
+          reason: 'copy_mismatch',
+        }),
+      ),
+    );
+    expect(read).toContain(keysOf(DRIVE_A, 'audit_event', D).data);
+    expect(read).not.toContain(keysOf(DRIVE_A, 'audit_change', D).data);
+    expect(MAX_COPY_OBJECT_BYTES).toBe(512 * 1024 * 1024);
+  });
+
   it('TC-R1-03-61 (stopped store) a store that stops during the check of a drive makes the run fail', async () => {
     const { bucket } = await fresh();
     await seed(DRIVE_A, 'audit_change', 5);
     const real = storeFor(bucket);
     await copyDays(real);
     let stopped = false;
-    const store: AuditStore = {
-      assertWriteOnce: () => real.assertWriteOnce(),
-      put: (key, body, retainUntil) => real.put(key, body, retainUntil),
-      getOldest: (key) => real.getOldest(key),
+    const stopAt = async (prefix: string): Promise<void> => {
+      if (prefix.includes(DRIVE_A) && !stopped) {
+        stopped = true;
+        await s3.stopServer();
+      }
+    };
+    const store = wrap(real, {
       list: async (prefix) => {
-        if (prefix.includes(DRIVE_A) && !stopped) {
-          stopped = true;
-          await s3.stopServer();
-        }
+        await stopAt(prefix);
         return real.list(prefix);
       },
-    };
+      listOldest: async (prefix) => {
+        await stopAt(prefix);
+        return real.listOldest(prefix);
+      },
+    });
     const log = recorder();
     let error: unknown;
     try {

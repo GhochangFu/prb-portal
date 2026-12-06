@@ -825,7 +825,9 @@ describe('runAuditDailyCopy', () => {
     const store: AuditStore = {
       assertWriteOnce: () => real.assertWriteOnce(),
       getOldest: (key) => real.getOldest(key),
+      getVersion: (key, versionId) => real.getVersion(key, versionId),
       list: (prefix) => real.list(prefix),
+      listOldest: (prefix) => real.listOldest(prefix),
       put: async (key, body, retainUntil) => {
         if (key === failing && !failed) {
           failed = true;
@@ -860,7 +862,9 @@ describe('runAuditDailyCopy', () => {
     let stopped = false;
     const store: AuditStore = {
       assertWriteOnce: () => real.assertWriteOnce(),
+      getVersion: (key, versionId) => real.getVersion(key, versionId),
       list: (prefix) => real.list(prefix),
+      listOldest: (prefix) => real.listOldest(prefix),
       put: (key, body, retainUntil) => real.put(key, body, retainUntil),
       getOldest: async (key) => {
         if (key.includes(DRIVE_A) && !stopped) {

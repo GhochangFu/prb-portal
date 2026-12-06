@@ -82,8 +82,16 @@ function memoryStore(): AuditStore {
       return Promise.resolve();
     },
     getOldest: (key) => Promise.resolve(objects.get(key)),
+    getVersion: (key) => Promise.resolve(objects.get(key) ?? new Uint8Array()),
     list: (prefix) =>
       Promise.resolve([...objects.keys()].filter((key) => key.startsWith(prefix)).sort()),
+    listOldest: (prefix) =>
+      Promise.resolve(
+        [...objects.entries()]
+          .filter(([key]) => key.startsWith(prefix))
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(([key, body]) => ({ key, oldest: { versionId: 'v1', size: body.length } })),
+      ),
   };
 }
 
