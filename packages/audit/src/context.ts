@@ -62,7 +62,12 @@ export function validateAuditContext(context: AuditContext): AuditContext {
   if (typeof orderNo === 'string' && length(orderNo) > ORDER_NO_MAX) {
     throw new AuditError('order_no_too_long');
   }
-  if (ip === null ? actorRole !== 'system' : typeof ip !== 'string' || isIP(ip) === 0) {
+  // A zone id (fe80::1%eth0) passes isIP, but PostgreSQL inet refuses it.
+  if (
+    ip === null
+      ? actorRole !== 'system'
+      : typeof ip !== 'string' || ip.includes('%') || isIP(ip) === 0
+  ) {
     throw new AuditError('invalid_ip');
   }
 
