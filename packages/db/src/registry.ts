@@ -1,6 +1,6 @@
 // Queries on the drive list (table drive_database of the central database). Values are
 // parameters of Kysely queries.
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { CentralDatabase } from './schema.js';
 
 export type DriveState = 'creating' | 'ready' | 'failed';
@@ -15,6 +15,16 @@ export interface DriveRegistryRow {
 
 export type DriveClaim = Omit<DriveRegistryRow, 'state'>;
 
+// Each write of a row runs in a read committed transaction, whatever the default of the server or
+// the role. Under repeatable read, a write that waited for another writer of the same row fails
+// with 40001. Under read committed it continues with the new row.
+async function readCommitted<T>(
+  db: Kysely<CentralDatabase>,
+  fn: (trx: Transaction<CentralDatabase>) => Promise<T>,
+): Promise<T> {
+  return db.transaction().setIsolationLevel('read committed').execute(fn);
+}
+
 // Takes over a row with state 'failed' ('retry'), or inserts the row with state 'creating'
 // ('new'). Returns undefined when the row is held by another request or the drive is already made.
 // The row lock of the update and the unique key make 2 requests at the same time safe: only 1 gets
@@ -23,37 +33,41 @@ export async function claimDrive(
   db: Kysely<CentralDatabase>,
   row: DriveClaim,
 ): Promise<'new' | 'retry' | undefined> {
-  const retried = await db
-    .updateTable('drive_database')
-    .set({ state: 'creating', host: row.host, port: row.port })
-    .where('drive_code', '=', row.driveCode)
-    .where('state', '=', 'failed')
-    .returning('drive_code')
-    .execute();
-  if (retried.length === 1) return 'retry';
-  const inserted = await db
-    .insertInto('drive_database')
-    .values({
-      drive_code: row.driveCode,
-      host: row.host,
-      port: row.port,
-      database_name: row.databaseName,
-      state: 'creating',
-    })
-    .onConflict((oc) => oc.column('drive_code').doNothing())
-    .returning('drive_code')
-    .execute();
-  return inserted.length === 1 ? 'new' : undefined;
+  return readCommitted(db, async (trx) => {
+    const retried = await trx
+      .updateTable('drive_database')
+      .set({ state: 'creating', host: row.host, port: row.port })
+      .where('drive_code', '=', row.driveCode)
+      .where('state', '=', 'failed')
+      .returning('drive_code')
+      .execute();
+    if (retried.length === 1) return 'retry';
+    const inserted = await trx
+      .insertInto('drive_database')
+      .values({
+        drive_code: row.driveCode,
+        host: row.host,
+        port: row.port,
+        database_name: row.databaseName,
+        state: 'creating',
+      })
+      .onConflict((oc) => oc.column('drive_code').doNothing())
+      .returning('drive_code')
+      .execute();
+    return inserted.length === 1 ? 'new' : undefined;
+  });
 }
 
 // Undoes a 'new' claim: deletes the row that the claim inserted. Only a row in state 'creating' is
 // deleted, so a row of another state is never lost.
 export async function releaseClaim(db: Kysely<CentralDatabase>, code: string): Promise<void> {
-  await db
-    .deleteFrom('drive_database')
-    .where('drive_code', '=', code)
-    .where('state', '=', 'creating')
-    .execute();
+  await readCommitted(db, (trx) =>
+    trx
+      .deleteFrom('drive_database')
+      .where('drive_code', '=', code)
+      .where('state', '=', 'creating')
+      .execute(),
+  );
 }
 
 export async function setDriveState(
@@ -62,11 +76,13 @@ export async function setDriveState(
   state: DriveState,
   schemaVersion?: string,
 ): Promise<void> {
-  await db
-    .updateTable('drive_database')
-    .set({ state, ...(schemaVersion === undefined ? {} : { schema_version: schemaVersion }) })
-    .where('drive_code', '=', code)
-    .execute();
+  await readCommitted(db, (trx) =>
+    trx
+      .updateTable('drive_database')
+      .set({ state, ...(schemaVersion === undefined ? {} : { schema_version: schemaVersion }) })
+      .where('drive_code', '=', code)
+      .execute(),
+  );
 }
 
 export async function setSchemaVersion(
@@ -74,11 +90,13 @@ export async function setSchemaVersion(
   code: string,
   name: string,
 ): Promise<void> {
-  await db
-    .updateTable('drive_database')
-    .set({ schema_version: name })
-    .where('drive_code', '=', code)
-    .execute();
+  await readCommitted(db, (trx) =>
+    trx
+      .updateTable('drive_database')
+      .set({ schema_version: name })
+      .where('drive_code', '=', code)
+      .execute(),
+  );
 }
 
 interface RegistryTableRow {
