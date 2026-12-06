@@ -169,6 +169,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../../packages/audit
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -178,10 +181,25 @@ importers:
       ioredis:
         specifier: ^6.1.0
         version: 6.1.0
+      pino:
+        specifier: ^10.4.0
+        version: 10.4.0
     devDependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1179.0
+        version: 3.1179.0
+      '@prb/test-world':
+        specifier: workspace:*
+        version: link:../../packages/test-world
       '@prb/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/audit:
     dependencies:

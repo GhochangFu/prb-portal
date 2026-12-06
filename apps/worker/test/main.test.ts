@@ -43,6 +43,11 @@ function base(redisUrl: string): Record<string, string> {
     CENTRAL_DATABASE_URL: 'postgres://prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
     REDIS_URL: redisUrl,
     LOG_LEVEL: 'info',
+    // Fake audit settings: main.js starts the audit schedule. Its first link job fails (no
+    // database answers); the worker goes on.
+    AUDIT_S3_BUCKET: 'prb-audit-test',
+    AUDIT_S3_ENDPOINT: 'http://127.0.0.1:9',
+    AUDIT_RETENTION_DAYS: '3650',
   };
 }
 
@@ -73,6 +78,7 @@ describe('worker main.js', () => {
       child = undefined;
       expect(goodExit).toEqual({ code: 0, signal: null });
       expect(Date.now() - stopped).toBeLessThan(10_000);
+      expect(good.output.stderr + good.output.stdout).not.toContain('S3cr3t-Pw9');
     } finally {
       child?.kill('SIGKILL');
       await events.close();
