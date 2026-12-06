@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootstrapRoles } from '../src/index.js';
+import { withUrl } from './support/clients.js';
 import { startConfiguredServer, type ConfiguredServer } from './support/configured-server.js';
 import { ROLE_ATTRIBUTES } from './support/roles.js';
 import { startWorld, type World } from './support/world.js';
@@ -119,7 +120,7 @@ describe('bootstrapRoles', () => {
   });
 });
 
-describe('bootstrapRoles on a server with a password policy', () => {
+describe('bootstrapRoles and the server log (passwordcheck server)', () => {
   let server: ConfiguredServer;
 
   beforeAll(async () => {
@@ -143,6 +144,32 @@ describe('bootstrapRoles on a server with a password policy', () => {
     expect((failure as Error).message).toBe('bootstrap_failed (SQLSTATE 22023)');
     const log = await server.logs();
     // The refusal is in the log, so the log is the right one.
+    expect(log).toContain('ERROR:');
+    for (const secret of Object.values(passwords)) expect(log).not.toContain(secret);
+  });
+
+  it('TC-R1-02-02 a cancelled ALTER ROLE (statement timeout) leaves no password in the log', async () => {
+    const passwords = { PRB_MIGRATOR_PASSWORD: 'mig-Hold-Pw7', PRB_APP_PASSWORD: 'app-Hold-Pw8' };
+    // Each new session of the admin login: a 1 s statement timeout, and a SCRAM hash that takes
+    // longer than that, so the timeout cancels ALTER ROLE ... PASSWORD (SQLSTATE 57014). The same
+    // cancel comes from a wait on a concurrent ALTER ROLE or from pg_cancel_backend.
+    await withUrl(server.adminUrl, async (admin) => {
+      await admin.query("alter role current_user set statement_timeout = '1s'");
+      await admin.query('alter role current_user set scram_iterations = 100000000');
+      try {
+        const failure = await bootstrapRoles(server.adminUrl, passwords).then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+
+        expect(failure).toBeInstanceOf(Error);
+        expect((failure as Error).message).toBe('bootstrap_failed (SQLSTATE 57014)');
+      } finally {
+        await admin.query('alter role current_user reset statement_timeout');
+        await admin.query('alter role current_user reset scram_iterations');
+      }
+    });
+    const log = await server.logs();
     expect(log).toContain('ERROR:');
     for (const secret of Object.values(passwords)) expect(log).not.toContain(secret);
   });
