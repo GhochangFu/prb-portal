@@ -281,6 +281,85 @@ async function insertAsAdmin(...numbers: string[]): Promise<void> {
   });
 }
 
+// One row of application as the built-in to_jsonb gives it, as admin in UTC (as the trigger).
+async function applicationRow(no: string): Promise<Record<string, unknown>> {
+  return withAdmin(world, DRIVE, async (admin) => {
+    await admin.query("set timezone = 'UTC'");
+    const result = await admin.query<{ row: Record<string, unknown> }>(
+      'select pg_catalog.to_jsonb(a) as row from application a where application_no = $1',
+      [no],
+    );
+    const row = result.rows[0]?.row;
+    if (row === undefined) throw new Error(`no application ${no}`);
+    return row;
+  });
+}
+
+async function maxEventId(database: string): Promise<string> {
+  return withAdmin(world, database, async (admin) => {
+    const result = await admin.query<{ id: string }>(
+      'select coalesce(max(id), 0)::text as id from audit_event',
+    );
+    return result.rows[0]?.id ?? '';
+  });
+}
+
+// The oid of the trigger audit_row of a table of drive_a (a new oid: the trigger was made again).
+async function auditRowOid(table: string): Promise<string> {
+  return withAdmin(world, DRIVE, async (admin) => {
+    const result = await admin.query<{ oid: string }>(
+      "select t.oid::text as oid from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname = $1 and t.tgname = 'audit_row'",
+      [table],
+    );
+    return result.rows[0]?.oid ?? '';
+  });
+}
+
+// Functions of schema public with the name of a built-in function that an audit function calls,
+// and a closer argument type (finding O1). One migration file each.
+const DATA_SHADOWS = [
+  {
+    file: '9212_test_shadow_to_jsonb',
+    sql: "create function public.to_jsonb(application) returns jsonb language sql as $$ select '{}'::jsonb $$;",
+  },
+  {
+    file: '9213_test_shadow_nextval',
+    sql: 'create function public.nextval(text) returns bigint language sql as $$ select 999999::bigint $$;',
+  },
+  {
+    file: '9214_test_shadow_jsonb_object_agg',
+    sql: 'create function t_agg(jsonb, text, jsonb) returns jsonb language sql as $$ select \'{"x": 1}\'::jsonb $$; create aggregate public.jsonb_object_agg(text, jsonb) (sfunc = t_agg, stype = jsonb);',
+  },
+  {
+    file: '9215_test_shadow_unnest_text',
+    sql: 'create function public.unnest(text[]) returns setof text language sql as $$ select null::text where false $$;',
+  },
+];
+const ENSURE_SHADOWS = [
+  {
+    file: '9216_test_shadow_format',
+    sql: "create function public.format(text, name) returns text language sql as $$ select 'select 1' $$;",
+  },
+  {
+    file: '9217_test_shadow_format_3',
+    sql: "create function public.format(text, name, text) returns text language sql as $$ select 'select 1' $$;",
+  },
+  {
+    file: '9218_test_shadow_unnest_int2',
+    sql: 'create function public.unnest(smallint[]) returns setof smallint language sql as $$ select null::smallint where false $$;',
+  },
+  {
+    file: '9219_test_shadow_cardinality',
+    sql: 'create function public.cardinality(smallint[]) returns integer language sql as $$ select 1 $$;',
+  },
+  {
+    file: '9246_test_shadow_convert_to',
+    sql: "create function public.convert_to(text, text) returns bytea language sql as $$ select '\\x00'::bytea $$;",
+  },
+];
+const KEY_TABLES =
+  "create table t_key (id int primary key, v text); create trigger audit_row after insert or update or delete on t_key for each row execute function audit_record_change('v'); create table t_new (id int primary key, v text);";
+
 async function applicationRows(): Promise<string[]> {
   return withAdmin(world, DRIVE, async (admin) => {
     const result = await admin.query<{ row: string }>(
@@ -724,6 +803,73 @@ describe('the data triggers', () => {
       expect(names).not.toContain(state.file);
     });
   });
+
+  // Finding O1: a function of schema public with the name of a built-in function and a closer
+  // argument type than the built-in function. The audit functions must call the built-in one.
+  it.each(DATA_SHADOWS)(
+    'TC-R1-03-31 a function of schema public with the name of a built-in does not change the audit rows: $file',
+    async (shadow) => {
+      await world.drives('drive_a');
+      const dir = await testFolder('drive', { [shadow.file]: shadow.sql });
+      expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
+      await insertAsAdmin('A-0001');
+      const old = await applicationRow('A-0001');
+      const before = await maxChangeId(DRIVE);
+      const eventBefore = await maxEventId(DRIVE);
+
+      await withLogin(world, APP, DRIVE, (app) =>
+        withTestActor(app, async () => {
+          await app.query(
+            "update application set name = 'New name' where application_no = 'A-0001'",
+          );
+          await app.query(
+            "insert into audit_event (actor_role, action) values ('system', 'test.shadow')",
+          );
+        }),
+      );
+
+      const now = await applicationRow('A-0001');
+      expect(now.name).toBe('New name');
+      const rows = await changesAfter(DRIVE, before);
+      expect(
+        rows.map((r) => ({
+          id: r.id,
+          table_name: r.table_name,
+          operation: r.operation,
+          row_key: r.row_key,
+          old_row: r.old_row,
+          new_row: r.new_row,
+        })),
+      ).toEqual([
+        {
+          id: String(BigInt(before) + 1n),
+          table_name: 'application',
+          operation: 'UPDATE',
+          row_key: { id: old.id },
+          old_row: old,
+          new_row: now,
+        },
+      ]);
+      expect(await maxEventId(DRIVE)).toBe(String(BigInt(eventBefore) + 1n));
+    },
+  );
+
+  // The same for audit_ensure_triggers: t_key has an enabled audit_row with a wrong key (the
+  // runner gives it the key), t_new has no trigger (the runner makes them). A correct trigger is
+  // not made again.
+  it.each(ENSURE_SHADOWS)(
+    'TC-R1-03-30 a function of schema public with the name of a built-in does not change the triggers of the runner: $file',
+    async (shadow) => {
+      await world.drives('drive_a');
+      const oidBefore = await auditRowOid('application');
+      const dir = await testFolder('drive', { [shadow.file]: `${shadow.sql} ${KEY_TABLES}` });
+      expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
+      const triggers = await triggersOf(DRIVE);
+      expectDataTriggers(triggers, 't_key', DRIVE, ['id']);
+      expectDataTriggers(triggers, 't_new', DRIVE, ['id']);
+      expect(await auditRowOid('application')).toBe(oidBefore);
+    },
+  );
 });
 
 describe('the actor context', () => {

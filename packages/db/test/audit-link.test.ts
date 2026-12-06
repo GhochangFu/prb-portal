@@ -3,8 +3,10 @@
 // literal and each value is a parameter. Each attempt runs in its own transaction (rolled back).
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migrateAllDrives } from '../src/index.js';
 import { attempt, type Run } from './support/attempt.js';
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
+import { testFolder } from './support/folders.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
 const APP = { user: 'prb_app', password: APP_PASSWORD };
@@ -56,15 +58,16 @@ interface Recorded {
   change: string[];
 }
 
-// All columns of all rows of both audit tables, read as admin in UTC (to_jsonb(t)::text).
+// All columns of all rows of both audit tables, read as admin in UTC (to_jsonb(t)::text). The
+// built-in to_jsonb: a test file can add a function to_jsonb to schema public.
 async function record(): Promise<Recorded> {
   return withAdmin(world, DRIVE, async (admin) => {
     await admin.query("set timezone = 'UTC'");
     const event = await admin.query<{ row: string }>(
-      'select to_jsonb(t)::text as row from audit_event t order by id',
+      'select pg_catalog.to_jsonb(t)::text as row from audit_event t order by id',
     );
     const change = await admin.query<{ row: string }>(
-      'select to_jsonb(t)::text as row from audit_change t order by id',
+      'select pg_catalog.to_jsonb(t)::text as row from audit_change t order by id',
     );
     return { event: event.rows.map((r) => r.row), change: change.rows.map((r) => r.row) };
   });
@@ -82,10 +85,10 @@ async function hashed(table: AuditTable): Promise<Hashed[]> {
     const result =
       table === 'audit_event'
         ? await admin.query<Hashed>(
-            "select to_jsonb(t)::text as row, audit_row_hash('audit_event', to_jsonb(t)) as expected from audit_event t order by id",
+            "select pg_catalog.to_jsonb(t)::text as row, audit_row_hash('audit_event', pg_catalog.to_jsonb(t)) as expected from audit_event t order by id",
           )
         : await admin.query<Hashed>(
-            "select to_jsonb(t)::text as row, audit_row_hash('audit_change', to_jsonb(t)) as expected from audit_change t order by id",
+            "select pg_catalog.to_jsonb(t)::text as row, audit_row_hash('audit_change', pg_catalog.to_jsonb(t)) as expected from audit_change t order by id",
           );
     return result.rows;
   });
@@ -143,6 +146,8 @@ async function maxSeq(table: AuditTable): Promise<number> {
 }
 
 const LINK_CHANGE: Run = (c) => c.query("select audit_link('audit_change')");
+const SHADOW_TO_JSONB =
+  "create function public.to_jsonb(audit_event) returns jsonb language sql as $$ select '{}'::jsonb $$; create function public.to_jsonb(audit_change) returns jsonb language sql as $$ select '{}'::jsonb $$;";
 const READ_COMMITTED = 'audit_link_needs_read_committed';
 
 // The statements of the guard cases, one fixed text for each audit table. `link` sets seq,
@@ -441,5 +446,61 @@ describe('the link function of the audit tables (migration 0002)', () => {
     });
     expect((await record()).event).toEqual(before.event);
     expectLinked(before.change, await hashed('audit_change'), n, 2);
+  });
+
+  // Finding O1: a function of schema public with the name of a built-in function and the row type
+  // as argument type is a closer match than pg_catalog.to_jsonb(anyelement).
+  it('TC-R1-03-106 a function to_jsonb of schema public changes neither the link nor the row guard', async () => {
+    await stateA();
+    const dir = await testFolder('drive', { '9212_test_shadow_to_jsonb': SHADOW_TO_JSONB });
+    expect(await migrateAllDrives({ url: world.migratorUrl, migrationsDir: dir })).toMatchObject({
+      status: 'ok',
+    });
+
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const n = await maxSeq(table);
+      await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 2);
+      const before = (await record())[table === 'audit_event' ? 'event' : 'change'];
+      const count = before.map(parse).filter((r) => r.seq === null).length;
+      expect(await link(table)).toBe(count);
+      expectLinked(before, await hashed(table), n, count);
+    }
+
+    // A link that also changes table_name: with the hash of '{}' (the result of the function of
+    // the test file), and with the hash of the changed row.
+    await insertRows(INSERT_CHANGE, 1);
+    const good = await nextLink('audit_change');
+    const before = await record();
+    const linkOn: Run = (c) => c.query("set local prb.audit_link = 'on'");
+    const utc: Run = (c) => c.query("set local timezone = 'UTC'");
+    const asOwner: Run = (c) => c.query('set local role prb_owner');
+    const forged: [string, Run][] = [
+      [
+        'the hash of {}',
+        (c) =>
+          c.query(
+            "update audit_change set seq = $1::bigint, prev_hash = $2::text, linked_at = now(), table_name = 'forged', hash = audit_row_hash('audit_change', '{}'::jsonb) where id = $3::bigint",
+            [good.seq, good.prev, good.id],
+          ),
+      ],
+      [
+        'the hash of the changed row',
+        (c) =>
+          c.query(
+            "update audit_change t set seq = $1::bigint, prev_hash = $2::text, linked_at = now(), table_name = 'forged', hash = audit_row_hash('audit_change', pg_catalog.to_jsonb(t) || jsonb_build_object('seq', $1::bigint, 'prev_hash', $2::text, 'linked_at', now(), 'table_name', 'forged')) where id = $3::bigint",
+            [good.seq, good.prev, good.id],
+          ),
+      ],
+    ];
+    await withLogin(world, MIGRATOR, DRIVE, async (migrator) => {
+      for (const [label, run] of forged) {
+        const outcome = await attempt(migrator, run, [asOwner, linkOn, utc]);
+        expect({ code: outcome.code, message: outcome.message }, label).toEqual({
+          code: '42501',
+          message: REFUSED,
+        });
+      }
+    });
+    expect(await record()).toEqual(before);
   });
 });
