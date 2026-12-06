@@ -245,14 +245,23 @@ async function nextLink(table: AuditTable): Promise<NextLink> {
   };
 }
 
+// State A of the test cases: drive_a with all files, then a link run, so that no audit row is
+// unlinked. The creation of a drive writes audit_change rows (the data triggers).
+async function stateA(): Promise<void> {
+  await world.drives('drive_a');
+  await link('audit_event');
+  await link('audit_change');
+}
+
 describe('the link function of the audit tables (migration 0002)', () => {
   it('TC-R1-03-106 audit_link changes only the link columns of unlinked rows', async () => {
-    await world.drives('drive_a');
+    await stateA();
+    const base = await maxSeq('audit_change');
     await insertRows(INSERT_EVENT, 2);
     await insertRows(INSERT_CHANGE, 2);
     expect(await link('audit_change')).toBe(2);
     const n = await maxSeq('audit_change');
-    expect(n).toBe(2);
+    expect(n).toBe(base + 2);
     await insertRows(INSERT_CHANGE, 3);
     const before = await record();
     expect(before.change.map(parse).filter((r) => r.seq === null)).toHaveLength(3);
@@ -312,7 +321,7 @@ describe('the link function of the audit tables (migration 0002)', () => {
   });
 
   it('TC-R1-03-106 guard refuses each other update of an audit row, also with the link setting on', async () => {
-    await world.drives('drive_a');
+    await stateA();
     for (const table of ['audit_event', 'audit_change'] as const) {
       await insertRows(table === 'audit_event' ? INSERT_EVENT : INSERT_CHANGE, 2);
       expect(await link(table)).toBe(2);
@@ -387,13 +396,14 @@ describe('the link function of the audit tables (migration 0002)', () => {
   });
 
   it('TC-R1-03-114 audit_link runs only in a read committed transaction', async () => {
-    await world.drives('drive_a');
+    await stateA();
+    const base = await maxSeq('audit_change');
     await insertRows(INSERT_EVENT, 1);
     await insertRows(INSERT_CHANGE, 1);
     expect(await link('audit_change')).toBe(1);
     await insertRows(INSERT_CHANGE, 2);
     const n = await maxSeq('audit_change');
-    expect(n).toBe(1);
+    expect(n).toBe(base + 1);
     const before = await record();
 
     await withLogin(world, APP, DRIVE, async (app) => {
