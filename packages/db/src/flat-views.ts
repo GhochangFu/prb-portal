@@ -59,7 +59,7 @@ export async function readFlatViewKeys(trx: Transaction<unknown>): Promise<strin
 
 // One closure for each run: the view depends on the table, so it is dropped before the files and
 // made again after them, with the keys that it had (less a key that is now a table column).
-export function driveHooks(): RunHooks {
+export function driveHooks(): Required<RunHooks> {
   let keys: string[] = [];
   return {
     before: async (trx) => {

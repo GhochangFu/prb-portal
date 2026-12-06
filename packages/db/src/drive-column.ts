@@ -2,7 +2,7 @@
 // table `application`, into the record `drive_column` and into the flat view, in one transaction.
 import { sql } from 'kysely';
 import { DriveColumnError } from './errors.js';
-import { openDriveForSchemaChange, readFlatViewKeys, rebuildFlatView } from './flat-views.js';
+import { driveHooks, openDriveForSchemaChange } from './flat-views.js';
 import { inSchemaChange } from './migration-runner.js';
 import { DRIVE_COLUMN_PATTERN } from './names.js';
 
@@ -41,16 +41,17 @@ export async function addDriveColumn(
         trx,
       );
       if (found.rows.length > 0) throw new DriveColumnError('drive_column_exists');
-      // The view depends on the table: keep its keys, drop it, change the table, make it again.
-      const keys = await readFlatViewKeys(trx);
-      await sql`drop view if exists v_application`.execute(trx);
+      // The view depends on the table: the hooks keep its keys, drop it and make it again (a key
+      // that is now a table column is left out).
+      const hooks = driveHooks();
+      await hooks.before(trx);
       await sql`alter table application add column ${sql.id(name)} ${COLUMN_TYPES[type]}`.execute(
         trx,
       );
       await sql`insert into drive_column (column_name, data_type) values (${name}, ${type})`.execute(
         trx,
       );
-      await rebuildFlatView(trx, keys);
+      await hooks.after(trx);
     });
   } finally {
     await opened.close();
