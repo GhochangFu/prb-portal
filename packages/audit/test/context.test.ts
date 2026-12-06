@@ -136,7 +136,7 @@ describe('validateAuditContext', () => {
 
   it('TC-R1-03-36 (unit) a device of 513 code points is cut to 512', () => {
     const result = validateAuditContext(ctx({ device: 'ক'.repeat(513) }));
-    expect([...(result.device ?? '')]).toHaveLength(512);
+    expect(Array.from(result.device ?? '')).toHaveLength(512);
     expect(result.device).toBe('ক'.repeat(512));
   });
 
@@ -157,6 +157,6 @@ describe('validateAuditContext', () => {
     const input = ctx({ device: 'ক'.repeat(513) });
     const result = validateAuditContext(input);
     expect(result).not.toBe(input);
-    expect([...(input.device ?? '')]).toHaveLength(513);
+    expect(Array.from(input.device ?? '')).toHaveLength(513);
   });
 });
