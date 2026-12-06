@@ -8,6 +8,8 @@ x-hardening: &hardening
     - no-new-privileges:true
 
 services:
+  # The roles and the databases come from @prb/db: pnpm --filter @prb/db cli bootstrap, then
+  # migrate, then cli create-drive dev.
   postgres:
     <<: *hardening
     image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
@@ -19,14 +21,13 @@ services:
       - '127.0.0.1:5432:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./postgres/01-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
     read_only: true
     tmpfs:
       - /var/run/postgresql
       - /tmp
     healthcheck:
       # Over TCP: during init, the image runs a temporary server on the Unix socket only.
-      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U prb -d prb_central']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U prb -d postgres']
       interval: 2s
       timeout: 3s
       retries: 30

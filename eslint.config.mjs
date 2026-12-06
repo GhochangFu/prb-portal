@@ -50,6 +50,12 @@ export default tseslint.config(
     },
   },
   {
+    // The migration runner runs the SQL text of a migration file of this repository (not input
+    // from a user). This is the only file without the rule. TC-R1-02-60 checks that.
+    files: ['packages/db/src/migration-sql.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
     // NestJS uses classes with decorators only, and empty module classes. NestJS declares its
     // option objects (for example NestApplicationOptions) as classes, not interfaces.
     files: ['apps/api/**/*.ts', 'apps/worker/**/*.ts'],

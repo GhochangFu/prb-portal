@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",
+    "@prb/db": "workspace:*",
     "@prb/testing": "workspace:*",
     "@swc/core": "^1.16.22",
     "@testcontainers/postgresql": "^12.2.2",

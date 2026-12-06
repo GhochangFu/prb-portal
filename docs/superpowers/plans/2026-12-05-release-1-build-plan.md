@@ -101,7 +101,7 @@ prb-portal/                      new repository, local path D:\UDProjects\PRBPro
   .claude/workflows/item-gate.js
   docs/                          spec, flow document, discovery, process, plans
   infra/dev/docker-compose.yml   postgres 16, redis 7, minio, mailpit
-  infra/dev/postgres/01-databases.sql   creates prb_central and prb_drive_dev
+  packages/db/                   @prb/db; after compose up: cli bootstrap, migrate, create-drive dev
   packages/config/               loadConfig(): typed, validated settings
   packages/testing/              startPostgres(), startRedis() for integration tests
   apps/api/                      NestJS, candidate and admin groups, /health
