@@ -67,6 +67,7 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
     // %L quotes them inside the server. The settings are local to the transaction. When ALTER ROLE
     // fails (for example a password policy), the server log would name the statement with the
     // password in its CONTEXT line: the handler raises a new error with the SQLSTATE only.
+    // `others` does not cover query_canceled (a statement timeout or a cancel): it is named too.
     await db.transaction().execute(async (trx) => {
       await sql`set local log_statement = 'none'`.execute(trx);
       await sql`set local log_min_duration_statement = -1`.execute(trx);
@@ -79,7 +80,7 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
       await sql`do $$ begin
         execute format('alter role prb_migrator password %L', current_setting('prb.migrator_password'));
         execute format('alter role prb_app password %L', current_setting('prb.app_password'));
-      exception when others then
+      exception when others or query_canceled then
         raise exception using errcode = sqlstate, message = 'alter role failed';
       end $$`.execute(trx);
     });

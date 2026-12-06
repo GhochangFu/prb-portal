@@ -144,14 +144,19 @@ never shows a value.
    R1-10 and R1-32. Do not change the row by hand without the project owner.
 7. `cli bootstrap` sends the 2 passwords as bound parameters of `set_config`; the server builds
    the `ALTER ROLE` statement. In that transaction it turns off `log_statement` and
-   `log_min_duration_statement`. When `ALTER ROLE` fails (for example a password policy such as
-   `passwordcheck`), the code raises a new error with the SQLSTATE only, so the server log shows
-   the `DO` text and no password. Server settings still matter: PostgreSQL can write the parameter
-   values of a failed statement to the server log when `log_parameter_max_length_on_error` is
-   above 0. On each server where `bootstrap` runs, keep `log_parameter_max_length_on_error = 0`,
-   set `log_parameter_max_length = 0`, and do not run `auto_explain` with parameter logging
+   `log_min_duration_statement`. When `ALTER ROLE` fails with an error or is cancelled (a password
+   policy such as `passwordcheck`, a `statement_timeout`, a wait on another `ALTER ROLE`,
+   `pg_cancel_backend`), the code raises a new error with the SQLSTATE only, so the server log
+   shows the `DO` text and no password. A session that ends during `ALTER ROLE`
+   (`pg_terminate_backend`, a server shutdown) cannot be caught: the server log can then show the
+   statement with the password. Do not stop the server or end sessions while `bootstrap` runs.
+   Server settings still matter: PostgreSQL can write the parameter values of a failed statement
+   to the server log when `log_parameter_max_length_on_error` is above 0. On each server where
+   `bootstrap` runs, keep `log_parameter_max_length_on_error = 0`, set
+   `log_parameter_max_length = 0`, and do not run `auto_explain` with parameter logging
    (`auto_explain.log_parameter_max_length`). The server gets each password in clear text (a
-   password extension sees it). A client-side SCRAM verifier is an open point (R1-32).
+   password extension sees it). A client-side SCRAM verifier, which closes these cases, is an
+   open point (R1-32).
 8. `cli bootstrap` needs a superuser-like login (it makes roles and databases). A managed
    PostgreSQL service can restrict role attributes. This is an open point: check it before the
    first deployment.
