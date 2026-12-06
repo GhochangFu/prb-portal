@@ -105,14 +105,16 @@ async function view61(): Promise<void> {
 }
 
 function codePoints(text: string): (number | undefined)[] {
-  return Array.from(text, (char) => char.codePointAt(0));
+  const points: (number | undefined)[] = [];
+  for (const char of text) points.push(char.codePointAt(0));
+  return points;
 }
 
 describe('flat views', () => {
   it('TC-R1-02-61 shows JSONB keys as normal columns', async () => {
     await view61();
     const rows = await withAdmin(world, driveDb('drive_a'), async (client) => {
-      const result = await client.query(
+      const result = await client.query<Record<string, string>>(
         "select application_no, name, father_occupation, prev_attempts from v_application where father_occupation = 'Farmer'",
       );
       return result.rows;

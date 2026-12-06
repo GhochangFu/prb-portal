@@ -22,3 +22,4 @@ export {
   type DriveConnectionsDeps,
   type DriveRegistryRow,
 } from './drive-connections.js';
+export { openDriveForSchemaChange, readFlatViewKeys, refreshFlatViews } from './flat-views.js';
