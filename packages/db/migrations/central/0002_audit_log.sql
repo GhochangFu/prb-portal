@@ -155,7 +155,9 @@ end $$;
 
 -- Each removal of an audit row is refused. Each change is refused, except the link of one
 -- unlinked row (owner answer Q5): only the link columns change, seq is the next number,
--- prev_hash is the hash of the row before, and hash is the hash of the new row. The setting
+-- prev_hash is the hash of the row before, and hash is the hash of the new row. linked_at is not
+-- before the linked_at of the row before, and not more than 5 minutes after the clock: a
+-- linked_at far in the future would stop the daily copy of each later row. The setting
 -- prb.audit_link alone is not enough: each session can set it.
 create function audit_guard_row() returns trigger
   language plpgsql set search_path = public, pg_temp set timezone = 'UTC'
@@ -163,6 +165,7 @@ as $$
 declare
   v_max bigint;
   v_prev text;
+  v_prev_at timestamptz;
 begin
   if TG_OP <> 'UPDATE'
       or pg_catalog.current_setting('prb.audit_link', true) is distinct from 'on' then
@@ -177,10 +180,11 @@ begin
   -- One fixed statement for each table: the table name is never put into SQL text.
   if TG_TABLE_NAME = 'audit_event' then
     select pg_catalog.max(e.seq) into v_max from audit_event e;
-    select e.hash into v_prev from audit_event e where e.seq = new.seq - 1;
+    select e.hash, e.linked_at into v_prev, v_prev_at from audit_event e where e.seq = new.seq - 1;
   elsif TG_TABLE_NAME = 'audit_change' then
     select pg_catalog.max(c.seq) into v_max from audit_change c;
-    select c.hash into v_prev from audit_change c where c.seq = new.seq - 1;
+    select c.hash, c.linked_at into v_prev, v_prev_at from audit_change c
+      where c.seq = new.seq - 1;
   else
     raise exception 'not_an_audit_table' using errcode = '22023';
   end if;
@@ -188,6 +192,8 @@ begin
     v_prev := pg_catalog.repeat('0', 64);
   end if;
   if not coalesce(new.seq = coalesce(v_max, 0) + 1 and new.prev_hash = v_prev
+      and (v_prev_at is null or new.linked_at >= v_prev_at)
+      and new.linked_at <= pg_catalog.clock_timestamp() + interval '5 minutes'
       and new.hash = audit_row_hash(TG_TABLE_NAME, pg_catalog.to_jsonb(new)), false) then
     raise exception 'audit_log_is_insert_only' using errcode = '42501';
   end if;
@@ -210,6 +216,8 @@ create trigger audit_guard_stmt before update or delete or truncate on audit_cha
 
 -- The link of the audit rows (design 14.3, owner answer Q5): each unlinked row of the table gets
 -- the next seq, the hash of the row before (prev_hash), its own hash and linked_at, in id order.
+-- linked_at is the clock, or the linked_at of the last linked row when that is later: a clock
+-- that moved back does not stop the link, and no linked_at goes back.
 -- The caller gives the table name only. Read committed only: after the lock, each statement must
 -- see the rows that the run before linked. One fixed statement for each table and one update for
 -- each row: the next row must see the row before it.
@@ -218,6 +226,7 @@ create function audit_link(p_table text) returns bigint
 as $$
 declare
   v_now timestamptz;
+  v_last timestamptz;
   v_seq bigint;
   v_prev text;
   v_hash text;
@@ -234,9 +243,9 @@ begin
 
   if p_table = 'audit_event' then
     perform pg_catalog.pg_advisory_xact_lock(7263, 1);
-    v_now := pg_catalog.clock_timestamp();
-    select e.seq, e.hash into v_seq, v_prev from audit_event e
+    select e.seq, e.hash, e.linked_at into v_seq, v_prev, v_last from audit_event e
       where e.seq is not null order by e.seq desc limit 1;
+    v_now := greatest(pg_catalog.clock_timestamp(), v_last);
     v_seq := coalesce(v_seq, 0);
     v_prev := coalesce(v_prev, pg_catalog.repeat('0', 64));
     perform pg_catalog.set_config('prb.audit_link', 'on', true);
@@ -256,9 +265,9 @@ begin
     end loop;
   else
     perform pg_catalog.pg_advisory_xact_lock(7263, 2);
-    v_now := pg_catalog.clock_timestamp();
-    select c.seq, c.hash into v_seq, v_prev from audit_change c
+    select c.seq, c.hash, c.linked_at into v_seq, v_prev, v_last from audit_change c
       where c.seq is not null order by c.seq desc limit 1;
+    v_now := greatest(pg_catalog.clock_timestamp(), v_last);
     v_seq := coalesce(v_seq, 0);
     v_prev := coalesce(v_prev, pg_catalog.repeat('0', 64));
     perform pg_catalog.set_config('prb.audit_link', 'on', true);
