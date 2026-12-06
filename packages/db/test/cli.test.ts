@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrateAllDrives, runCli } from '../src/index.js';
 import { withAdmin, withLogin } from './support/clients.js';
 import { recordIo } from './support/cli-io.js';
+import { testFolder } from './support/folders.js';
 import { failingDriveState } from './support/probe-drives.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
@@ -171,13 +172,48 @@ describe('command line tool', () => {
     expectNoSecret(r.stdout + r.stderr);
   });
 
-  it('TC-R1-02-42 a password in a message is replaced, an unexpected error shows no URL', async () => {
-    await world.stateC();
-    // A migration folder that does not exist: the message must not hold the password.
+  it('TC-R1-02-42 a password and a URL inside a PostgreSQL message are replaced with ***', async () => {
+    await world.drives('drive_a');
+    const dir = await testFolder('drive', {
+      '9301_test_leak': `do $$ begin raise exception 'leak ${MIGRATOR_PASSWORD} ${APP_PASSWORD} postgres://u:pw@h/d'; end $$`,
+    });
     const io = recordIo();
-    const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
-    expect(await runCli(['migrate', '--central-migrations', '/no/such/dir'], env, io)).toBe(1);
-    expectNoSecret(io.lines.join('\n'));
+    const env = { MIGRATION_DATABASE_URL: world.migratorUrl, PRB_APP_PASSWORD: APP_PASSWORD };
+    expect(await runCli(['migrate', '--drive-migrations', dir], env, io)).toBe(1);
+    const text = io.lines.join('\n');
+    expect(text).toContain('9301_test_leak');
+    expect(text).toContain('leak *** *** postgres://***');
+    expect(text).not.toContain(MIGRATOR_PASSWORD);
+    expect(text).not.toContain(APP_PASSWORD);
+    expect(text).not.toContain('u:pw@h');
+  });
+
+  it('TC-R1-02-42 a URL password with a bare percent sign gives exit code 1, never a throw', async () => {
+    await world.stateC();
+    const odd = 'postgres://u:ab%zz@h/d';
+    const good = { MIGRATION_DATABASE_URL: world.migratorUrl };
+
+    // An unused setting with an odd password does not stop the command.
+    const unused = recordIo();
+    expect(await runCli(['migrate'], { ...good, BOOTSTRAP_DATABASE_URL: odd }, unused)).toBe(0);
+
+    // A bad argument is still a message and exit code 1.
+    const badArg = recordIo();
+    expect(await runCli(['nope'], { BOOTSTRAP_DATABASE_URL: odd }, badArg)).toBe(1);
+    expect(badArg.lines.length).toBeGreaterThan(0);
+
+    // The odd URL is the setting of the command: exit code 1, and its password is not shown.
+    const used = recordIo();
+    expect(await runCli(['migrate'], { MIGRATION_DATABASE_URL: odd }, used)).toBe(1);
+    expect(used.lines.join('\n')).not.toContain('ab%zz');
+    const boot = recordIo();
+    const env = {
+      BOOTSTRAP_DATABASE_URL: odd,
+      PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
+      PRB_APP_PASSWORD: APP_PASSWORD,
+    };
+    expect(await runCli(['bootstrap'], env, boot)).toBe(1);
+    expect(boot.lines.join('\n')).not.toContain('ab%zz');
   });
 
   it('TC-R1-02-39 create-drive makes a drive database and migrate reports it', async () => {
