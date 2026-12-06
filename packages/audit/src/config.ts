@@ -29,7 +29,13 @@ const schema = z.object({
     .refine((value) => {
       if (!URL.canParse(value)) return false;
       const url = new URL(value);
-      return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+      // No user name or password in the URL: a key goes only in the key settings.
+      return (
+        (url.protocol === 'http:' || url.protocol === 'https:') &&
+        url.hostname !== '' &&
+        url.username === '' &&
+        url.password === ''
+      );
     })
     .optional(),
   AUDIT_S3_REGION: z

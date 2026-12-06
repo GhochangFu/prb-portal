@@ -120,7 +120,7 @@ after it is written. This section tells how it works and what an operator must d
 
 ### The tables
 
-Each database has 2 audit tables: `prb_central` and each drive database.
+`prb_central` and each drive database have 2 audit tables each.
 
 | Table          | Content                                                          | Who writes it                                  |
 | -------------- | ---------------------------------------------------------------- | ---------------------------------------------- |
@@ -145,11 +145,11 @@ commands of "Run locally").
 The worker runs the queue `audit`. Each job has 5 attempts. After a failure, BullMQ waits 1 minute
 before the second attempt, then 2, 4 and 8 minutes. Times use the zone `Asia/Kolkata`.
 
-| Job                 | When                                           | What it does                                                                                |
-| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `audit-link`        | Every `AUDIT_LINK_INTERVAL_SECONDS`            | Gives each new row its place in the hash chain (`seq`, `prev_hash`, `hash`, `linked_at`).   |
-| `audit-daily-copy`  | Every day at 01:00 (`0 1 * * *`, Asia/Kolkata) | Copies each closed day to the write-once bucket. Writes one `audit_copy` row for each copy. |
-| `audit-chain-check` | Every day at 02:00 (`0 2 * * *`, Asia/Kolkata) | Checks the chain and the copies. Writes one `audit_chain_check` row for each table.         |
+| Job                 | When                                           | What it does                                                                                                                |
+| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `audit-link`        | Every `AUDIT_LINK_INTERVAL_SECONDS`            | Gives each new row its place in the hash chain (`seq`, `prev_hash`, `hash`, `linked_at`).                                   |
+| `audit-daily-copy`  | Every day at 01:00 (`0 1 * * *`, Asia/Kolkata) | Copies each closed day to the write-once bucket. Writes one `audit_copy` row for each table and each closed day.            |
+| `audit-chain-check` | Every day at 02:00 (`0 2 * * *`, Asia/Kolkata) | Checks the chain and the copies. Writes one `audit_chain_check` row for each database and table entry (also `unavailable`). |
 
 The jobs are idempotent: a second run of the same job does no harm. Two workers make each job one
 time, because the job names are fixed.

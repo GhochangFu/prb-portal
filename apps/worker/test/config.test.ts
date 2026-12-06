@@ -104,7 +104,11 @@ describe('loadWorkerConfig', () => {
   });
 
   it('TC-R1-03-80 (endpoint user info) AUDIT_S3_ENDPOINT with a user name or password is refused without the secret', () => {
-    for (const bad of ['http://key:secret@localhost:9000', 'http://key@localhost:9000']) {
+    for (const bad of [
+      'http://key:secret@localhost:9000',
+      'http://key@localhost:9000',
+      'http://:secret@localhost:9000',
+    ]) {
       expect(variablesOf(env({ AUDIT_S3_ENDPOINT: bad })), bad).toEqual(['AUDIT_S3_ENDPOINT']);
       try {
         loadWorkerConfig(env({ AUDIT_S3_ENDPOINT: bad }));
