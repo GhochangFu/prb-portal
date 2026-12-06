@@ -1178,3 +1178,47 @@ describe('runAuditDailyCopy', () => {
     expect(await inObjects()).toEqual([day7.data]);
   });
 });
+
+describe('createS3AuditStore', () => {
+  it('TC-R1-03-72 (store) getOldest gives the oldest version of exactly the key; list gives the keys in byte order', async () => {
+    const bucket = await newBucket();
+    const store = storeFor(bucket);
+    const bytes = (text: string): Uint8Array => Buffer.from(text, 'utf8');
+    const text = (value: Uint8Array | undefined): string | undefined =>
+      value === undefined ? undefined : Buffer.from(value).toString('utf8');
+    // LastModified has 1 second steps in the test store.
+    const nextSecond = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 1100));
+
+    await store.assertWriteOnce();
+    expect(await store.getOldest('k/a')).toBeUndefined();
+    // An older object of a longer key: the prefix 'k/a' also lists it.
+    await store.put('k/a.manifest.json', bytes('manifest'), RETAIN_UNTIL);
+    await nextSecond();
+    await store.put('k/a', bytes('first'), RETAIN_UNTIL);
+    await nextSecond();
+    await store.put('k/a', bytes('second'), RETAIN_UNTIL);
+    // 2 versions, maybe with the same LastModified: the one listed last (the older) wins.
+    await store.put('k/t', bytes('one'), RETAIN_UNTIL);
+    await store.put('k/t', bytes('two'), RETAIN_UNTIL);
+    await store.put('k/～', bytes(''), RETAIN_UNTIL);
+    await store.put('k/😀', bytes(''), RETAIN_UNTIL);
+
+    expect(text(await store.getOldest('k/a'))).toBe('first');
+    expect(text(await store.getOldest('k/t'))).toBe('one');
+    expect(text(await store.getOldest('k/a.manifest.json'))).toBe('manifest');
+    expect(text(await store.getOldest('k/～'))).toBe('');
+    expect(await store.getOldest('k/')).toBeUndefined();
+    expect(await versionsOf(bucket, 'k/a')).toHaveLength(2);
+    // UTF-8 byte order: U+FF5E (EF BD 9E) before U+1F600 (F0 9F 98 80); UTF-16 order is the
+    // other way round.
+    expect(await store.list('k/')).toEqual(['k/a', 'k/a.manifest.json', 'k/t', 'k/～', 'k/😀']);
+    expect(await store.list('k/a')).toEqual(['k/a', 'k/a.manifest.json']);
+    expect(await store.list('x/')).toEqual([]);
+    for (const key of await store.list('k/')) {
+      expect(await retentionOf(bucket, key)).toEqual({
+        Mode: 'COMPLIANCE',
+        RetainUntilDate: RETAIN_UNTIL,
+      });
+    }
+  });
+});
