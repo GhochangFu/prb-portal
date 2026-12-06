@@ -272,6 +272,9 @@ describe('canonicalJson (the jsonb::text rules)', () => {
     expect(canonicalJson({ '\u{ffff}': 1, '\u{10000}': 2, abc: 3, 'ab\u{ffff}': 4 })).toBe(
       '{"abc": 3, "\u{ffff}": 1, "\u{10000}": 2, "ab\u{ffff}": 4}',
     );
+    // The same byte length (4), but UTF-16 order differs from byte order: 😀 is D83D DE00 in
+    // UTF-16 and F0 9F 98 80 in UTF-8; U+E000 then 'a' is E000 0061 and EE 80 80 61.
+    expect(canonicalJson({ '😀': 1, '\u{e000}a': 2 })).toBe('{"\u{e000}a": 2, "😀": 1}');
   });
 
   it('TC-R1-03-52 empty and nested objects and arrays', () => {

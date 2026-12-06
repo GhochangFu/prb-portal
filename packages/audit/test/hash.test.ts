@@ -243,6 +243,9 @@ describe('the hash of the database is auditHash', () => {
     const events = await readLinkedLines(drive, 'audit_event', 0, 1000);
     expect(events.map((line) => parseAuditLine(line).action)).toContain('application.update');
     expect(events).not.toEqual(lines);
+    expect(events.length).toBeGreaterThan(7);
+    expect(await readLinkedLines(drive, 'audit_event', 3, 4)).toEqual(events.slice(3, 7));
+    expect(await readLinkedLines(drive, 'audit_event', events.length, 10)).toEqual([]);
 
     const inTrx = await drive.transaction().execute(async (trx) => {
       expect(await zone(trx)).toBe(ZONE);
@@ -256,6 +259,48 @@ describe('the hash of the database is auditHash', () => {
     for (const line of inTrx.read) {
       const row = parseAuditLine(line);
       expect(auditHash(row)).toBe(row.hash);
+    }
+  });
+
+  it('TC-R1-03-51 readLinkedLines gives seq order when a late commit makes it differ from id order', async () => {
+    await fresh();
+    const drive = world.appDb(DRIVE, 3);
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let inserted = (): void => undefined;
+    const started = new Promise<void>((resolve) => {
+      inserted = resolve;
+    });
+    // The late transaction takes an id in each audit table first, and commits last.
+    const late = withAudit(drive, CTX1, async (trx) => {
+      await insertApp('A-0001')(trx);
+      await sql`insert into audit_event (actor_role, action) values (${'system'}, ${'test.late'})`.execute(
+        trx,
+      );
+      inserted();
+      await gate;
+    });
+    await started;
+    await withAudit(drive, CTX1, insertApp('A-0002'));
+    await world.link(DRIVE);
+    release();
+    await late;
+    await world.link(DRIVE);
+
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const rows = (await readLinkedLines(drive, table, 0, 1000)).map(parseAuditLine);
+      expect(
+        rows.map((r) => text(r.seq)),
+        table,
+      ).toEqual(rows.map((_, i) => String(i + 1)));
+      const ids = rows.map((r) => BigInt(text(r.id)));
+      expect(
+        ids.some((id, i) => i > 0 && id < (ids[i - 1] ?? 0n)),
+        `${table}: the seq order differs from the id order`,
+      ).toBe(true);
+      for (const row of rows) expect(auditHash(row), table).toBe(row.hash);
     }
   });
 
@@ -339,7 +384,7 @@ describe('the hash of the database is auditHash', () => {
 const SAMPLES = [
   String.raw`{"id": 1, "seq": 2, "txid": 3, "old_value": {"n": [100.50, 1e21, -0, -0.0, 0.1, 9007199254740993, 1.50E+1, 1e-7, 12.340e1, -1.0e-2, 0.0e-3, 123456789e-20, 5e+0, 0E-0, 0e131072, -1e-16383]}, "new_value": 9007199254740993}`,
   String.raw`{"id": 1, "old_value": {"s": "\u0001\u001f\u007f/\u2028\u2029\b\f\n\r\t\"\\ রহিম 😀 é \u00e9 \/"}, "new_value": ["\u0001", "", {}, [], [[]], {"a": {}}, null, true, false], "reason": "ভুল সংশোধন\n\t\"", "device": "Mozilla/5.0 \u007f"}`,
-  String.raw`{"old_value": {"😀": 1, "ক": 2, "é": 3, "ab": 4, "z": 5, "zz": 6, "abc": 7, "\uffff": 8, "\u0001": 9, "": 10, "__proto__": {"x": 1}, "ab\uffff": 11, "aé": 12, "😀a": 13}, "new_value": "text"}`,
+  String.raw`{"old_value": {"😀": 1, "ক": 2, "é": 3, "ab": 4, "z": 5, "zz": 6, "abc": 7, "\ue000a": 14, "\ue000": 15, "\uffff": 8, "\u0001": 9, "": 10, "__proto__": {"x": 1}, "ab\uffff": 11, "aé": 12, "😀a": 13}, "new_value": "text"}`,
   String.raw`{"id": 9223372036854775807, "seq": 1, "operation": "UPDATE", "table_name": "application", "row_key": {"id": 1}, "old_row": {"fee": 100.50, "extra_fields": {"n": 1e21, "m": [1.0, -0.5E-3]}}, "new_row": null, "linked_at": "2026-12-06T04:46:00.5+00:00", "recorded_at": "2026-12-06T04:45:30+00:00", "ip": "2001:db8::1/64"}`,
   String.raw`{}`,
   String.raw`{"operation": null}`,
