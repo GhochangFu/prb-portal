@@ -25,23 +25,27 @@ async function readCommitted<T>(
   return db.transaction().setIsolationLevel('read committed').execute(fn);
 }
 
+export type ClaimResult = { kind: 'new' } | { kind: 'retry'; host: string; port: number };
+
 // Takes over a row with state 'failed' ('retry'), or inserts the row with state 'creating'
-// ('new'). Returns undefined when the row is held by another request or the drive is already made.
+// ('new'). A retry keeps the server of the row and returns it: the drive database is there.
+// Returns undefined when the row is held by another request or the drive is already made.
 // The row lock of the update and the unique key make 2 requests at the same time safe: only 1 gets
 // the row.
 export async function claimDrive(
   db: Kysely<CentralDatabase>,
   row: DriveClaim,
-): Promise<'new' | 'retry' | undefined> {
+): Promise<ClaimResult | undefined> {
   return readCommitted(db, async (trx) => {
     const retried = await trx
       .updateTable('drive_database')
-      .set({ state: 'creating', host: row.host, port: row.port })
+      .set({ state: 'creating' })
       .where('drive_code', '=', row.driveCode)
       .where('state', '=', 'failed')
-      .returning('drive_code')
+      .returning(['host', 'port'])
       .execute();
-    if (retried.length === 1) return 'retry';
+    const stored = retried[0];
+    if (stored !== undefined) return { kind: 'retry', host: stored.host, port: stored.port };
     const inserted = await trx
       .insertInto('drive_database')
       .values({
@@ -54,7 +58,7 @@ export async function claimDrive(
       .onConflict((oc) => oc.column('drive_code').doNothing())
       .returning('drive_code')
       .execute();
-    return inserted.length === 1 ? 'new' : undefined;
+    return inserted.length === 1 ? { kind: 'new' } : undefined;
   });
 }
 

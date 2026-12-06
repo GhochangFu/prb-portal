@@ -64,21 +64,33 @@ export async function createDriveDatabase(
 
   const target = parseConnectionUrl(options.url);
   const central = openDatabase<CentralDatabase>(target, 1);
-  // The server of the drive. The user, the password and the TLS settings are the ones of the URL.
-  const host = drive.host ?? target.host;
-  const port = drive.port ?? target.port;
-  const server = { ...target, host, port };
   let serverDb: Kysely<unknown> | undefined;
   let driveDb: Kysely<unknown> | undefined;
   try {
     await assertMigrationLogin(central);
     const claim = await claimDrive(central, {
       driveCode: drive.code,
-      host,
-      port,
+      host: drive.host ?? target.host,
+      port: drive.port ?? target.port,
       databaseName,
     });
     if (claim === undefined) throw new DriveExistsError(drive.code);
+    // A retry keeps the server of the row: the database of the earlier try is there. A caller
+    // that names another server is refused before any connection to a drive server, and the row
+    // goes back to 'failed'.
+    if (
+      claim.kind === 'retry' &&
+      ((drive.host !== undefined && drive.host !== claim.host) ||
+        (drive.port !== undefined && drive.port !== claim.port))
+    ) {
+      await setDriveState(central, drive.code, 'failed');
+      throw new DriveExistsError(drive.code);
+    }
+    // The server of the drive. The user, the password and the TLS settings are the ones of the URL.
+    const server =
+      claim.kind === 'retry'
+        ? { ...target, host: claim.host, port: claim.port }
+        : { ...target, host: drive.host ?? target.host, port: drive.port ?? target.port };
 
     // Whether the database was there before this call. Undefined until the server answers.
     let existed: boolean | undefined;
@@ -93,11 +105,11 @@ export async function createDriveDatabase(
       }
 
       driveDb = openDatabase<unknown>({ ...server, database: databaseName }, 1);
-      // A new drive must find an empty database. A retry may also find the schema of an earlier
-      // try that committed before its 'ready' write failed: runMigrations checks that history and
-      // applies only the pending files. The check comes before the grants: a refused call does
+      // A new drive must find an empty database. A retry (on the server of the row) may also find
+      // the schema of an earlier try that committed before its 'ready' write failed:
+      // runMigrations checks that history and applies only the pending files. The check comes before the grants: a refused call does
       // not change a database that was there before.
-      if ((await hasTable(driveDb)) && !(claim === 'retry' && (await hasHistory(driveDb)))) {
+      if ((await hasTable(driveDb)) && !(claim.kind === 'retry' && (await hasHistory(driveDb)))) {
         throw new DriveExistsError(drive.code);
       }
       await sql`revoke all on database ${sql.id(databaseName)} from public`.execute(serverDb);
@@ -114,7 +126,7 @@ export async function createDriveDatabase(
         throw error;
       }
     } catch (error) {
-      if (claim === 'new' && existed !== false) {
+      if (claim.kind === 'new' && existed !== false) {
         // A new claim on a database that this call did not make (it was there before, or the
         // server did not answer): any error undoes the claim, and the state is never 'failed'.
         // Thus no later call takes over that database as a retry. If the undo fails, the row
