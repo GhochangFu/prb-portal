@@ -145,14 +145,34 @@ commands of "Run locally").
 The worker runs the queue `audit`. Each job has 5 attempts. After a failure, BullMQ waits 1 minute
 before the second attempt, then 2, 4 and 8 minutes. Times use the zone `Asia/Kolkata`.
 
-| Job                 | When                                           | What it does                                                                                                                |
-| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `audit-link`        | Every `AUDIT_LINK_INTERVAL_SECONDS`            | Gives each new row its place in the hash chain (`seq`, `prev_hash`, `hash`, `linked_at`).                                   |
-| `audit-daily-copy`  | Every day at 01:00 (`0 1 * * *`, Asia/Kolkata) | Copies each closed day to the write-once bucket. Writes one `audit_copy` row for each table and each closed day.            |
-| `audit-chain-check` | Every day at 02:00 (`0 2 * * *`, Asia/Kolkata) | Checks the chain and the copies. Writes one `audit_chain_check` row for each database and table entry (also `unavailable`). |
+| Job                 | When                                           | What it does                                                                                                                                  |
+| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit-link`        | Every `AUDIT_LINK_INTERVAL_SECONDS`            | Gives each new row its place in the hash chain (`seq`, `prev_hash`, `hash`, `linked_at`).                                                     |
+| `audit-daily-copy`  | Every day at 01:00 (`0 1 * * *`, Asia/Kolkata) | Copies each closed day to the write-once bucket. Writes one `audit_copy` row for each table and each closed day.                              |
+| `audit-chain-check` | Every day at 02:00 (`0 2 * * *`, Asia/Kolkata) | Checks the chain and the copies. Writes one `audit_chain_check` row for each database and table entry (also `unavailable`, but not `failed`). |
 
 The jobs are idempotent: a second run of the same job does no harm. Two workers make each job one
 time, because the job names are fixed.
+
+Each job works table by table: both audit tables of `prb_central`, then of each ready drive. A
+table gets an entry with a status:
+
+- A drive that does not answer gives `unavailable` entries and 1 `audit_database_unavailable`
+  line. The job goes on with the next database.
+- Any other error of one table gives that entry the status `failed` and 1 `audit_table_failed`
+  line. The job goes on with the next table and database.
+- These errors stop the whole run at once: an error of `prb_central` (except an `AuditJobError` of
+  one table of the copy job), and a store that does not answer.
+
+At the end of the run, the job writes its info line, with a `failed` count. Then `audit-link` and
+`audit-daily-copy` fail with `AuditJobError` `tables_failed` when an entry is `failed`, so BullMQ
+tries again and `audit_job_failed` shows the failure. `audit-chain-check` does not fail for a
+`failed` entry, because a retry would write the rows of the other entries again. It writes no
+`audit_chain_check` row for a `failed` entry.
+
+`audit_link` never sets a `linked_at` that is lower than that of the row before. The row guard
+refuses a link with a `linked_at` lower than that of the row before, or more than 5 minutes after
+the database clock.
 
 When the worker stops, it waits for the audit job that runs. If the container stops the process
 first, BullMQ runs the job again. This is safe.
@@ -161,6 +181,24 @@ The daily copy writes 2 objects for each table and each day, with Object Lock mo
 `audit/<database>/<table>/YYYY/MM/DD.ndjson` and `YYYY/MM/DD.manifest.json`. One table's copy of
 one day must be 512 MiB or less (`MAX_COPY_OBJECT_BYTES`). The chain check reports `copy_mismatch`
 for a bigger object.
+
+The copy job builds the data object of one table and one day in memory, as one text. A V8 string
+holds at most about 512 Mi characters (2^29 − 24 in Node.js 24). The copy cannot make a bigger day:
+that table fails on each run (a `failed` entry on a drive; on `prb_central`, the whole run fails).
+The copy is not written in parts. R1-35 must measure the size of the peak day of the audit tables
+and confirm that it is far under this limit.
+
+Before it copies a table, the copy job reads the `audit_copy` row with the highest day. The table
+fails (a `failed` entry) when that day is after the last closed day (`copy_day_after_last`), or
+when the manifest of that day in the store (its oldest version) is missing or has another
+`lastSeq` or `sha256` (`copy_manifest_mismatch`). A row with a `linked_at` that a date cannot hold
+fails with `linked_at_invalid`.
+
+With the store, the chain check also checks the coverage of the copies. A linked row whose
+`linked_at` is before 00:00 IST of the day before the check day must be in a copy. When such a row
+has a `seq` above the highest `lastSeq` of the manifests of the table, the check reports
+`copy_mismatch` at the lowest such `seq`. This finds a copy job that stopped: a forged
+`audit_copy` row, or a table that fails on each run.
 
 The hash text writes a number the way PostgreSQL `jsonb` does. For example, `1e21` becomes
 `1000000000000000000000`, and `-0` becomes `0`.
@@ -196,35 +234,54 @@ care.
 
 The worker writes JSON log lines. A line never holds a URL, a key or a value of a row.
 
-| Event                        | Level | Fields                                              | What it means and what to do                                                                                                                                                                                                 |
-| ---------------------------- | ----- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit_link_run`             | info  | `linked`, `skipped`, `unavailable`                  | The link job ended. No action.                                                                                                                                                                                               |
-| `audit_daily_copy_run`       | info  | `copied`, `alreadyCopied`, `skipped`, `unavailable` | The copy job ended. No action.                                                                                                                                                                                               |
-| `audit_chain_check_run`      | info  | `ok`, `broken`, `unavailable`                       | The check job ended. When `broken` is more than 0, look for `audit_chain_broken` or `audit_unlinked_too_old`.                                                                                                                |
-| `audit_database_unavailable` | error | `database`, `drive`                                 | A drive database did not answer. The job goes on with the other databases. Check the drive database and the network. The next run does the missing work.                                                                     |
-| `audit_store_check_failed`   | error | `reason`                                            | The store check failed, and the copy job stopped before any copy. `reason` is `bucket_not_write_once` or `store_error`. See "Errors".                                                                                        |
-| `audit_job_failed`           | error | `job`, `attempt`, `errorName`, `errorCode`          | An attempt of a job failed. There is no message, because a message can hold a URL. BullMQ tries again. When all 5 attempts fail, find the cause with `errorName` and `errorCode` (for example `ECONNREFUSED` or a SQLSTATE). |
-| `audit_chain_broken`         | error | `database`, `table`, `seq`, `reason`                | The chain or a copy does not match. Stop all changes to the records of that table. Tell the project owner. See "Reasons of a broken chain".                                                                                  |
-| `audit_unlinked_too_old`     | error | `database`, `table`, `id`                           | A row has no link for longer than `AUDIT_UNLINKED_MAX_AGE_MINUTES`. The link job does not run or does not work. Check the worker and the lines `audit_job_failed` and `audit_database_unavailable`.                          |
+| Event                        | Level | Fields                                                        | What it means and what to do                                                                                                                                                                                                                                                                      |
+| ---------------------------- | ----- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit_link_run`             | info  | `linked`, `skipped`, `unavailable`, `failed`                  | The link job ended. No action.                                                                                                                                                                                                                                                                    |
+| `audit_daily_copy_run`       | info  | `copied`, `alreadyCopied`, `skipped`, `unavailable`, `failed` | The copy job ended. No action.                                                                                                                                                                                                                                                                    |
+| `audit_chain_check_run`      | info  | `ok`, `broken`, `unavailable`, `failed`                       | The check job ended. When `broken` is more than 0, look for `audit_chain_broken` or `audit_unlinked_too_old`. When `failed` is more than 0, look for `audit_table_failed`.                                                                                                                        |
+| `audit_database_unavailable` | error | `database`, `drive`                                           | A drive database did not answer. The job goes on with the other databases. Check the drive database and the network. The next run does the missing work.                                                                                                                                          |
+| `audit_table_failed`         | error | `database`, `table`, `errorName`, `errorCode`                 | One table of one database failed with an error that is not "does not answer" (for example SQLSTATE `42883` on a drive without the audit migration, or an `AuditJobError` code of the copy). The job goes on with the other tables. Find the cause with `errorName` and `errorCode`. See "Errors". |
+| `audit_close_failed`         | error | `errorName`, `errorCode`                                      | The chain check wrote its rows, then the close of a database pool failed. The run does not fail, so the rows are not written again. No action, unless it comes back on each run.                                                                                                                  |
+| `audit_store_check_failed`   | error | `reason`                                                      | The store check failed, and the copy job stopped before any copy. `reason` is `bucket_not_write_once` or `store_error`. See "Errors".                                                                                                                                                             |
+| `audit_job_failed`           | error | `job`, `attempt`, `errorName`, `errorCode`                    | An attempt of a job failed. There is no message, because a message can hold a URL. BullMQ tries again. When all 5 attempts fail, find the cause with `errorName` and `errorCode` (for example `ECONNREFUSED` or a SQLSTATE).                                                                      |
+| `audit_chain_broken`         | error | `database`, `table`, `seq`, `reason`                          | The chain or a copy does not match. Stop all changes to the records of that table. Tell the project owner. See "Reasons of a broken chain".                                                                                                                                                       |
+| `audit_unlinked_too_old`     | error | `database`, `table`, `id`                                     | A row has no link for longer than `AUDIT_UNLINKED_MAX_AGE_MINUTES`. The link job does not run or does not work. Check the worker and the lines `audit_job_failed` and `audit_database_unavailable`.                                                                                               |
 
 For `audit_chain_broken`, the field `reason` is one of:
 
 - `hash_mismatch`: a row does not match its hash. A record was changed.
 - `prev_hash_mismatch`: a row does not point to the row before it.
 - `missing_row`: a row is missing in the chain, or a copy has a row that the table has not.
-- `copy_mismatch`: a write-once copy does not match the table, or a copy object is bigger than 512 MiB.
+- `copy_mismatch`: a write-once copy does not match the table, a copy object is bigger than 512 MiB,
+  or a row older than the day before the check day has no copy (the coverage rule).
 - `trigger_missing`: a data table has no correct audit trigger. The field `triggerTable` names it.
 
 ### Errors
 
-The audit jobs throw `AuditJobError` with one of these codes.
+The audit jobs throw `AuditJobError` with one of these codes. A code of one table gives that table
+a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; the run goes on.
 
 - `bucket_not_write_once`: the bucket has no Object Lock. The copy job writes nothing. Use a bucket
   with Object Lock. Then the next run works.
 - `copy_object_differs`: an object of the copy already exists in the store, and its bytes are not
-  the bytes that the job made. The copy job stops for that table until someone checks it. A person
-  must compare the object with the table and find out why they differ. Do not delete the object
-  (it cannot be deleted before its date). Tell the project owner.
+  the bytes that the job made. That table fails on each run; the other tables are copied. Anyone
+  with the worker's S3 key can cause it, with any object at the key of a later day. What to do:
+  1. Read the key from the store: `audit/<database>/<table>/YYYY/MM/DD.ndjson` (or
+     `.manifest.json`) of the first day after the last `audit_copy` day of the table.
+  2. Compare the object with the rows of the table of that IST day. Find out who wrote it and why
+     it differs (the store's access log).
+  3. Do not delete the object (it cannot be deleted before its date). Tell the project owner. Until
+     the cause is fixed, the copy of that table does not move on, and after 2 days the chain check
+     reports `copy_mismatch` for it.
+- `copy_day_after_last`: the highest `audit_copy` day of a table is after the last closed day (for
+  example a forged row). That table fails on each run. Tell the project owner.
+- `copy_manifest_mismatch`: the manifest of the highest `audit_copy` day of a table is missing in
+  the store, or its `lastSeq` or `sha256` is not that of the `audit_copy` row (for example a forged
+  row). That table fails on each run. Tell the project owner.
+- `linked_at_invalid`: a linked row has a `linked_at` that a date cannot hold (`infinity`, or a
+  year after 9999). A record was changed. Tell the project owner.
+- `tables_failed`: thrown by `audit-link` and `audit-daily-copy` at the end of a run with at least
+  1 `failed` entry, after the info line. Look for the `audit_table_failed` lines of the run.
 
 ### Dev stack
 
