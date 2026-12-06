@@ -2,6 +2,7 @@
 // audit_row_hash. The text is the jsonb::text of the hash columns of the row.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { Worker } from 'node:worker_threads';
 import { describe, expect, it } from 'vitest';
 import {
   AUDIT_CHANGE_COLUMNS,
@@ -154,6 +155,25 @@ describe('auditHash', () => {
     const noOperation = without(CHANGE_ROW, 'operation');
     expect(auditHash(noOperation)).not.toBe(auditHash({ ...noOperation, operation: null }));
     expect(auditHash({ ...EVENT_ROW, operation: 'INSERT' })).not.toBe(EXPECTED_EVENT);
+  });
+
+  // The caller that knows the table gives it: a later column named operation of audit_event does
+  // not make the row an audit_change row.
+  it('TC-R1-03-52 (explicit table) the given table chooses the hash columns, not the key operation', () => {
+    expect(auditHash({ ...EVENT_ROW, operation: 'INSERT' }, 'audit_event')).toBe(EXPECTED_EVENT);
+    expect(auditHash({ ...EVENT_ROW, operation: null }, 'audit_event')).toBe(EXPECTED_EVENT);
+    expect(auditHash(EVENT_ROW, 'audit_event')).toBe(EXPECTED_EVENT);
+    expect(auditHash(CHANGE_ROW, 'audit_change')).toBe(EXPECTED_CHANGE);
+    expect(auditHash(without(CHANGE_ROW, 'operation'), 'audit_change')).toBe(
+      auditHash({ ...CHANGE_ROW, operation: null }),
+    );
+    const line = JSON.parse(
+      auditLine({ ...EVENT_ROW, operation: 'INSERT', hash: 'h' }, 'audit_event'),
+    ) as Record<string, unknown>;
+    expect(Object.keys(line).sort()).toEqual([...AUDIT_EVENT_COLUMNS, 'hash'].sort());
+    expect(auditLine({ ...EVENT_ROW, operation: 'INSERT', hash: 'h' }, 'audit_event')).toBe(
+      auditLine({ ...EVENT_ROW, hash: 'h' }),
+    );
   });
 
   it('TC-R1-03-52 id, seq and txid as digits, safe integers, bigints and JSON numbers', () => {
@@ -376,6 +396,58 @@ describe('parseLossless and canonicalJson without recursion', () => {
     const row = { ...CHANGE_ROW, new_row: parseLossless(objects) };
     expect(auditHash(row)).toMatch(/^[0-9a-f]{64}$/);
     expect(auditHash(parseAuditLine(auditLine({ ...row, hash: 'x' })))).toBe(auditHash(row));
+  });
+
+  // A value that holds itself has no JSON text. The writer refuses it with a TypeError; a value
+  // that is used 2 times but does not hold itself is written. The cyclic values are written in a
+  // worker thread that the test stops after 10 s: a writer that does not stop must not stop the
+  // test run.
+  it('TC-R1-03-52 (cycle) a cyclic value is refused with a TypeError; a shared value is written', async () => {
+    const shared = { a: 1 };
+    expect(canonicalJson({ x: shared, y: [shared, shared] })).toBe(
+      '{"x": {"a": 1}, "y": [{"a": 1}, {"a": 1}]}',
+    );
+    const deep = parseLossless('{"a":'.repeat(20000) + '1' + '}'.repeat(20000));
+    expect(canonicalJson([deep, deep])).toHaveLength(2 * 20000 * 7 + 6);
+
+    const code = `
+      const { parentPort, workerData } = require('node:worker_threads');
+      import(workerData.url).then(({ canonicalJson }) => {
+        const array = [1];
+        array.push(array);
+        const object = { b: 1 };
+        object.inner = { list: [object] };
+        const results = [];
+        for (const value of [array, object]) {
+          try {
+            canonicalJson(value);
+            results.push('written');
+          } catch (error) {
+            results.push(error.name);
+          }
+        }
+        parentPort.postMessage(results);
+      });`;
+    const url = new URL('../src/canonical-json.ts', import.meta.url).href;
+    const worker = new Worker(code, { eval: true, workerData: { url } });
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const results = await Promise.race([
+        new Promise((resolve, reject) => {
+          worker.once('message', resolve);
+          worker.once('error', reject);
+        }),
+        new Promise((resolve) => {
+          timer = setTimeout(() => {
+            resolve('no result in 10 s');
+          }, 10_000);
+        }),
+      ]);
+      expect(results).toEqual(['TypeError', 'TypeError']);
+    } finally {
+      clearTimeout(timer);
+      await worker.terminate();
+    }
   });
 
   // These pass with the JSON.parse version too: they keep its results for the parser without

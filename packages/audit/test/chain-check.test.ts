@@ -930,6 +930,22 @@ describe('checkAuditChain: each step', () => {
     expect((await check('audit_change')).status).toBe('ok');
   });
 
+  // A later migration file can add a column to an audit table; it is not a hash column. A column
+  // named operation of audit_event must not make the check hash the rows as audit_change rows.
+  it('TC-R1-03-52 (explicit table) a later column operation of audit_event does not change the check', async () => {
+    const drive = await fresh();
+    await changes(drive, 3);
+    await withAdmin(world, DRIVE, (admin) =>
+      admin.query('alter table audit_event add column operation text'),
+    );
+    // 2 more audited changes (new application numbers), linked after the new column.
+    for (const no of ['B-0001', 'B-0002']) await withAudit(drive, CTX1, insertApp(no));
+    await world.link(DRIVE);
+
+    expect(await check('audit_event')).toEqual(ok(5, 5));
+    expect((await check('audit_change')).status).toBe('ok');
+  });
+
   it('TC-R1-03-91 (step 2) a wrong prev_hash with a correct own hash gives prev_hash_mismatch', async () => {
     const drive = await fresh();
     await changes(drive, 5);
