@@ -2,12 +2,13 @@ import { fileURLToPath } from 'node:url';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDriveDatabase, type DriveDatabase } from '../src/index.js';
+import { createDriveDatabase, migrateAllDrives, type DriveDatabase } from '../src/index.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { fileNames } from './support/migration-files.js';
+import { insertDriveRows } from './support/registry-rows.js';
 import { describeSchema } from './support/schema-description.js';
 
 const DRIVE_DIR = fileURLToPath(new URL('../migrations/drive/', import.meta.url));
@@ -268,6 +269,87 @@ describe('createDriveDatabase', () => {
     expect(created.state).toBe('ready');
     expect((await databaseNames()).filter((name) => name === 'prb_drive_drive_f')).toHaveLength(1);
     expect(await describeDrive('drive_f')).toBe(await describeDrive('drive_a'));
+  });
+
+  // The schema of the drive committed, but the write of 'ready' in the central database failed.
+  async function markFailed(code: string): Promise<void> {
+    await withAdmin(world, 'prb_central', async (client) => {
+      await client.query(
+        "update drive_database set state = 'failed', schema_version = null where drive_code = $1",
+        [code],
+      );
+    });
+  }
+
+  it('TC-R1-02-23 a retry completes a drive whose schema committed but whose ready write failed', async () => {
+    await world.drives('drive_a');
+    await withLogin(world, APP, 'prb_drive_drive_a', async (app) => {
+      await app.query("insert into application (application_no, name) values ('A-0001', 'Rahim')");
+    });
+    const before = await withAdmin(world, 'prb_drive_drive_a', historyOf);
+    await markFailed('drive_a');
+
+    const created = await createDriveDatabase({ code: 'drive_a' }, opts());
+    expect(created).toEqual({
+      code: 'drive_a',
+      databaseName: 'prb_drive_drive_a',
+      state: 'ready',
+      schemaVersion: driveFiles().at(-1),
+    });
+    const row = (await registryRows()).find((r) => r.drive_code === 'drive_a');
+    expect(row).toMatchObject({ state: 'ready', schema_version: driveFiles().at(-1) });
+    await withAdmin(world, 'prb_drive_drive_a', async (client) => {
+      const rows = await client.query('select application_no from application');
+      expect(rows.rows).toEqual([{ application_no: 'A-0001' }]);
+      expect(await historyOf(client)).toEqual(before);
+    });
+
+    expect(await migrateAllDrives(opts())).toEqual({
+      status: 'ok',
+      drives: [{ code: 'drive_a', applied: [] }],
+      skipped: [],
+    });
+  });
+
+  it('TC-R1-02-23 a retry applies only the pending files of a drive that has its history', async () => {
+    await world.drives('drive_a');
+    await markFailed('drive_a');
+    const dir = await testFolder('drive', {
+      '9102_test_retry': 'create table retry_probe (id int)',
+    });
+
+    const created = await createDriveDatabase(
+      { code: 'drive_a' },
+      { ...opts(), migrationsDir: dir },
+    );
+    expect(created).toMatchObject({ state: 'ready', schemaVersion: '9102_test_retry' });
+    const history = await withAdmin(world, 'prb_drive_drive_a', historyOf);
+    expect(history.map((r) => r.name)).toEqual([...driveFiles(), '9102_test_retry']);
+    const row = (await registryRows()).find((r) => r.drive_code === 'drive_a');
+    expect(row).toMatchObject({ state: 'ready', schema_version: '9102_test_retry' });
+  });
+
+  it('TC-R1-02-23 a retry refuses a database with tables but no migration history', async () => {
+    await world.stateC();
+    await insertDriveRows(world, [['drive_g', 'failed']]);
+    await withAdmin(world, 'postgres', async (client) => {
+      await client.query('create database prb_drive_drive_g owner prb_owner');
+    });
+    await withAdmin(world, 'prb_drive_drive_g', async (client) => {
+      await client.query('create table foreign_data (id int)');
+      await client.query('insert into foreign_data values (1)');
+    });
+
+    const error = await rejection(createDriveDatabase({ code: 'drive_g' }, opts()));
+    expect(error).toMatchObject({ name: 'DriveExistsError', code: 'drive_exists' });
+    await withAdmin(world, 'prb_drive_drive_g', async (client) => {
+      const tables = await client.query<{ tablename: string }>(
+        "select tablename from pg_tables where schemaname = 'public' order by 1",
+      );
+      expect(tables.rows).toEqual([{ tablename: 'foreign_data' }]);
+    });
+    const row = (await registryRows()).find((r) => r.drive_code === 'drive_g');
+    expect(row?.state).toBe('failed');
   });
 
   it('TC-R1-02-24 keeps Bengali text and spelling variants without change', async () => {
