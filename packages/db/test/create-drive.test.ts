@@ -1,8 +1,9 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type pg from 'pg';
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDriveDatabase } from '../src/index.js';
+import { createDriveDatabase, type DriveDatabase } from '../src/index.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
@@ -304,6 +305,34 @@ describe('createDriveDatabase', () => {
       );
       expect(count.rows).toEqual([{ n: 1 }]);
     });
+  });
+
+  it('TC-R1-02-16 the declared type of dob is the runtime type', async () => {
+    await world.drives('drive_a');
+    const pool = new pg.Pool({
+      connectionString: world.urlFor('prb_app', APP_PASSWORD, 'prb_drive_drive_a'),
+      max: 1,
+    });
+    const db = new Kysely<DriveDatabase>({ dialect: new PostgresDialect({ pool }) });
+    try {
+      await db
+        .insertInto('application')
+        .values({ application_no: 'D-0001', name: 'Rahim', dob: '2000-01-31' })
+        .execute();
+      const row = await db
+        .selectFrom('application')
+        .select(['dob', 'fee', 'id'])
+        .where('application_no', '=', 'D-0001')
+        .executeTakeFirstOrThrow();
+      // The type of `dob` is a Date or null: this line does not compile with `string`.
+      const dob: Date | null = row.dob;
+      expect(dob).toBeInstanceOf(Date);
+      expect(dob?.getFullYear()).toBe(2000);
+      expect(typeof row.id).toBe('string');
+      expect(row.fee).toBeNull();
+    } finally {
+      await db.destroy();
+    }
   });
 
   it('TC-R1-02-26 refuses the application login', async () => {
