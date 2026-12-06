@@ -333,7 +333,7 @@ describe('withAudit', () => {
     });
     const rows = await changesAfter({ event: 0, change: i });
     expect(rows).toHaveLength(3);
-    expect(rows.map((r) => (r.row_key as Row).id).sort()).toEqual(ids);
+    expect(rows.map((r) => (r.row_key as { id: number }).id).sort((a, b) => a - b)).toEqual(ids);
     expect(new Set(rows.map((r) => r.txid)).size).toBe(1);
     expect(rows.map((r) => r.seq)).toEqual([null, null, null]);
     for (const row of rows) expect(row).toMatchObject({ operation: 'UPDATE', ...CTX1_CHANGE });

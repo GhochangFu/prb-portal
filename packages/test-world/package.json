@@ -23,7 +23,6 @@
   },
   "dependencies": {
     "@prb/db": "workspace:*",
-    "@prb/testing": "workspace:*",
     "@testcontainers/postgresql": "^12.2.2",
     "kysely": "^0.29.9",
     "pg": "^8.23.1"

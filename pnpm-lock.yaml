@@ -283,9 +283,6 @@ importers:
       '@prb/db':
         specifier: workspace:*
         version: link:../db
-      '@prb/testing':
-        specifier: workspace:*
-        version: link:../testing
       '@testcontainers/postgresql':
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)

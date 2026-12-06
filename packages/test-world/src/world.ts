@@ -53,21 +53,49 @@ export interface AuditWorld {
   stop(): Promise<void>;
 }
 
-// Drops each database prb_* of the server; keeps the roles.
-async function dropPrbDatabases(adminUrl: string): Promise<void> {
+// A Kysely of the superuser URL for the time of fn.
+async function withAdminDb<T>(
+  adminUrl: string,
+  fn: (db: Kysely<unknown>) => Promise<T>,
+): Promise<T> {
   const pool = new pg.Pool({ connectionString: adminUrl, max: 1 });
   pool.on('error', () => undefined);
   const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
   try {
+    return await fn(db);
+  } finally {
+    await db.destroy();
+  }
+}
+
+// Drops each database prb_* of the server; keeps the roles.
+async function dropPrbDatabases(adminUrl: string): Promise<void> {
+  await withAdminDb(adminUrl, async (db) => {
     const names = await sql<{
       datname: string;
     }>`select datname from pg_database where datname like 'prb\_%'`.execute(db);
     for (const row of names.rows) {
       await sql`drop database ${sql.id(row.datname)} with (force)`.execute(db);
     }
-  } finally {
-    await db.destroy();
-  }
+  });
+}
+
+// Makes the login if the server does not have it (roles are server-wide). `create role` takes no
+// parameter: the name is quoted with sql.id, the fixed test password with sql.lit.
+async function ensureLogin(adminUrl: string, login: Login, readRole: boolean): Promise<void> {
+  await withAdminDb(adminUrl, async (db) => {
+    const found = await sql`select 1 from pg_roles where rolname = ${login.user}`.execute(db);
+    if (found.rows.length > 0) return;
+    if (readRole) {
+      await sql`create role ${sql.id(login.user)} login password ${sql.lit(login.password)} in role prb_read`.execute(
+        db,
+      );
+    } else {
+      await sql`create role ${sql.id(login.user)} login password ${sql.lit(login.password)}`.execute(
+        db,
+      );
+    }
+  });
 }
 
 export async function startAuditWorld(): Promise<AuditWorld> {
@@ -191,23 +219,15 @@ export async function startAuditWorld(): Promise<AuditWorld> {
         return fn(client);
       }),
     async sqlUser1() {
+      await ensureLogin(adminUrl, SQL_USER_1, true);
       await asAdmin('postgres', async (client) => {
-        const found = await client.query("select 1 from pg_roles where rolname = 'sql_user_1'");
-        if (found.rows.length === 0) {
-          await client.query(
-            "create role sql_user_1 login password 'sql-Test-Pw5' in role prb_read",
-          );
-        }
         await client.query('grant connect on database prb_central to sql_user_1');
         await client.query('grant connect on database prb_drive_drive_a to sql_user_1');
       });
     },
     async sqlWriter1() {
+      await ensureLogin(adminUrl, SQL_WRITER_1, false);
       await asAdmin('postgres', async (client) => {
-        const found = await client.query("select 1 from pg_roles where rolname = 'sql_writer_1'");
-        if (found.rows.length === 0) {
-          await client.query("create role sql_writer_1 login password 'sqlw-Test-Pw6'");
-        }
         await client.query('grant connect on database prb_drive_drive_a to sql_writer_1');
       });
       await asAdmin('prb_drive_drive_a', async (client) => {
