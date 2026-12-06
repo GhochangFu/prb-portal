@@ -36,6 +36,14 @@ const OTHER_COLUMNS = [
   'new_row',
 ];
 
+// The statements that change or remove the rows of an audit table (each table name starts with
+// audit_).
+const DELETE_AUDIT = /delete\s+from\s+audit_/i;
+const TRUNCATE_AUDIT = /truncate\s+(table\s+)?audit_/i;
+const UPDATE_AUDIT = /update\s+audit_/i;
+// Each update of an audit table in a migration, with the table name.
+const UPDATE_AUDIT_ALL = /update\s+audit_\w*/gi;
+
 function listFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -90,6 +98,40 @@ function functionBody(text: string, name: string): { start: number; end: number;
 }
 
 describe('the audit log in the source files', () => {
+  // Finding: the patterns must also find ONLY, the schema public and quoted names.
+  it('TC-R1-03-81 (patterns) the patterns find each form of a change of an audit table', () => {
+    const forms = (verb: string): string[] => [
+      `${verb} audit_change`,
+      `${verb} only audit_change`,
+      `${verb} public.audit_event`,
+      `${verb} public . audit_event`,
+      `${verb} "audit_change"`,
+      `${verb} "public"."audit_event"`,
+      `${verb} only public."audit_copy"`,
+      `${verb.toUpperCase()} ONLY "public"."audit_change"`,
+    ];
+    for (const text of forms('delete from')) expect(text).toMatch(DELETE_AUDIT);
+    for (const text of [...forms('truncate'), ...forms('truncate table')]) {
+      expect(text).toMatch(TRUNCATE_AUDIT);
+    }
+    for (const text of forms('update')) {
+      expect(text).toMatch(UPDATE_AUDIT);
+      expect([...text.matchAll(UPDATE_AUDIT_ALL)], text).toHaveLength(1);
+    }
+    // Not a change of an audit table.
+    for (const text of [
+      'insert into audit_change',
+      'update application',
+      'delete from application_audit',
+      'truncate application',
+      'select * from public.audit_event',
+    ]) {
+      expect(text).not.toMatch(DELETE_AUDIT);
+      expect(text).not.toMatch(TRUNCATE_AUDIT);
+      expect(text).not.toMatch(UPDATE_AUDIT);
+    }
+  });
+
   it('TC-R1-03-81 no code changes or deletes the audit log', () => {
     const files = sourceFiles();
     expect(files.length).toBeGreaterThan(20);
@@ -99,17 +141,17 @@ describe('the audit log in the source files', () => {
     for (const file of files) {
       const text = readFileSync(file, 'utf8').toLowerCase();
       const name = relative(repoRoot, file);
-      expect(text, name).not.toMatch(/delete\s+from\s+audit_/);
-      expect(text, name).not.toMatch(/truncate\s+(table\s+)?audit_/);
+      expect(text, name).not.toMatch(DELETE_AUDIT);
+      expect(text, name).not.toMatch(TRUNCATE_AUDIT);
       expect(text, name).not.toContain('deleteobject');
-      if (/update\s+audit_/.test(text)) updating.push(name);
+      if (UPDATE_AUDIT.test(text)) updating.push(name);
     }
     expect(updating.sort()).toEqual(MIGRATIONS);
 
     for (const migration of MIGRATIONS) {
       const text = readFileSync(join(repoRoot, migration), 'utf8');
       const { start, end } = functionBody(text, 'audit_link');
-      const matches = [...text.matchAll(/update\s+audit_\w*/gi)];
+      const matches = [...text.matchAll(UPDATE_AUDIT_ALL)];
       expect(
         matches.map((m) => m[0].toLowerCase().replace(/\s+/g, ' ')),
         migration,
