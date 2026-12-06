@@ -302,7 +302,7 @@ revoke all on function audit_row_hash(text, jsonb) from public;
 revoke all on function audit_link(text) from public;
 grant execute on function audit_link(text) to prb_app;
 
--- The record of each daily copy of an audit table to write-once storage (design 14.5).
+-- The record of each daily copy of an audit table to write-once storage (design 14.4).
 create table audit_copy (
   table_name    text        not null,
   day           date        not null,

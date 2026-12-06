@@ -302,7 +302,7 @@ revoke all on function audit_row_hash(text, jsonb) from public;
 revoke all on function audit_link(text) from public;
 grant execute on function audit_link(text) to prb_app;
 
--- The record of each daily copy of an audit table to write-once storage (design 14.5).
+-- The record of each daily copy of an audit table to write-once storage (design 14.4).
 create table audit_copy (
   table_name    text        not null,
   day           date        not null,
@@ -505,7 +505,7 @@ revoke all on function audit_trigger_problems() from public;
 grant execute on function audit_trigger_problems() to prb_app;
 -- audit:common:end
 
--- The result of each run of the chain check (design 14.4), for each database and audit table.
+-- The result of each run of the chain check (design 14.3), for each database and audit table.
 create table audit_chain_check (
   id               bigint      generated always as identity,
   database_name    text        not null,
