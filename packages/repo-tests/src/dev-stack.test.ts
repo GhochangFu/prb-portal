@@ -48,6 +48,19 @@ describe('dev stack', () => {
     compose('up', '--detach', '--wait', '--wait-timeout', '60');
     expect(Date.now() - started).toBeLessThan(65_000);
 
+    // The roles and the databases come from @prb/db, not from a file of the stack.
+    const run = (...args: string[]) => {
+      execFileSync('pnpm', ['--filter', '@prb/db', ...args], {
+        cwd: repoRoot,
+        env: { ...process.env, ...env },
+        stdio: 'inherit',
+      });
+    };
+    run('cli', 'bootstrap');
+    run('migrate');
+    run('cli', 'create-drive', 'dev');
+    run('migrate'); // a second run changes nothing and ends with exit code 0
+
     const client = new pg.Client({ connectionString: env.CENTRAL_DATABASE_URL });
     await client.connect();
     try {
@@ -59,6 +72,12 @@ describe('dev stack', () => {
       expect(dbs.rows.map((r) => r.datname)).toEqual(
         expect.arrayContaining(['prb_central', 'prb_drive_dev']),
       );
+      const user = await client.query<{ current_user: string }>('select current_user');
+      expect(user.rows[0]?.current_user).toBe('prb_app');
+      const drive = await client.query<{ state: string }>(
+        "select state from drive_database where drive_code = 'dev'",
+      );
+      expect(drive.rows[0]?.state).toBe('ready');
     } finally {
       await client.end();
     }
