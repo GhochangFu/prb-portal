@@ -13,6 +13,7 @@
     "test:dev-stack": "vitest run --config vitest.dev-stack.config.ts"
   },
   "devDependencies": {
+    "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/db": "workspace:*",
     "@prb/testing": "workspace:*",

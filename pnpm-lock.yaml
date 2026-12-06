@@ -280,6 +280,9 @@ importers:
 
   packages/repo-tests:
     devDependencies:
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../audit
       '@prb/config':
         specifier: workspace:*
         version: link:../config
