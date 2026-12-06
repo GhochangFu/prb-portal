@@ -89,11 +89,12 @@ interface TriggerRow {
   args: string[];
 }
 
-// The triggers (not internal) of each base table of schema public, read from pg_trigger.
+// The triggers (not internal) of each base table of schema public, read from pg_trigger. The
+// built-in cardinality: a test file can add a function cardinality to schema public.
 async function triggersOf(database: string): Promise<TriggerRow[]> {
   return withAdmin(world, database, async (admin) => {
     const result = await admin.query<Omit<TriggerRow, 'args'> & { args: string }>(
-      'select c.relname as "table", t.tgname as name, t.tgenabled::text as enabled, t.tgtype::int as type, (t.tgtype & 1) <> 0 as row, (t.tgtype & 2) <> 0 as before, (t.tgtype & 4) <> 0 as insert, (t.tgtype & 16) <> 0 as update, (t.tgtype & 8) <> 0 as delete, (t.tgtype & 32) <> 0 as truncate, t.tgfoid::regproc::text as fn, t.tgqual is not null as qual, cardinality(t.tgattr::int2[]) as columns, encode(t.tgargs, \'hex\') as args from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = \'public\' and c.relkind = \'r\' and not t.tgisinternal order by c.relname collate "C", t.tgname collate "C"',
+      'select c.relname as "table", t.tgname as name, t.tgenabled::text as enabled, t.tgtype::int as type, (t.tgtype & 1) <> 0 as row, (t.tgtype & 2) <> 0 as before, (t.tgtype & 4) <> 0 as insert, (t.tgtype & 16) <> 0 as update, (t.tgtype & 8) <> 0 as delete, (t.tgtype & 32) <> 0 as truncate, t.tgfoid::regproc::text as fn, t.tgqual is not null as qual, pg_catalog.cardinality(t.tgattr::int2[]) as columns, encode(t.tgargs, \'hex\') as args from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = \'public\' and c.relkind = \'r\' and not t.tgisinternal order by c.relname collate "C", t.tgname collate "C"',
     );
     // tgargs: each argument ends with a zero byte.
     return result.rows.map((r) => ({

@@ -27,10 +27,10 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
       from (select c.oid, c.relname,
               case when c.relname in ('audit_event', 'audit_change') then 'audit' else 'data' end
                 as kind,
-              (select coalesce(string_agg(convert_to(a.attname::text, 'UTF8') || decode('00', 'hex'),
-                  ''::bytea order by k.n), ''::bytea)
+              (select coalesce(pg_catalog.string_agg(pg_catalog.convert_to(a.attname::text, 'UTF8')
+                  || pg_catalog.decode('00', 'hex'), ''::bytea order by k.n), ''::bytea)
                  from pg_constraint p
-                 cross join lateral unnest(p.conkey) with ordinality as k(attnum, n)
+                 cross join lateral pg_catalog.unnest(p.conkey) with ordinality as k(attnum, n)
                  join pg_attribute a on a.attrelid = p.conrelid and a.attnum = k.attnum
                 where p.conrelid = c.oid and p.contype = 'p') as key_args
               from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -43,10 +43,20 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
         as e(kind, name, fn, type) on e.kind = t.kind
      where not exists (select 1 from pg_trigger g
         where g.tgrelid = t.oid and g.tgname = e.name
-          and g.tgfoid = to_regprocedure(e.fn) and g.tgtype = e.type
-          and g.tgqual is null and cardinality(g.tgattr::int2[]) = 0
+          and g.tgfoid = pg_catalog.to_regprocedure(e.fn) and g.tgtype = e.type
+          and g.tgqual is null and pg_catalog.cardinality(g.tgattr::int2[]) = 0
           and g.tgenabled in ('O', 'A')
           and g.tgargs = case when e.name = 'audit_row' then t.key_args else ''::bytea end)
+    union all
+    select v.name, 'missing'
+      from (values ('audit_event'), ('audit_change')) as v(name)
+     where not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relname::text = v.name and c.relkind = 'r')
+    union all
+    select c.relname::text, 'unlogged'
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and c.relkind = 'r' and c.relpersistence <> 'p'
     union all
     select n.nspname || '.' || c.relname, 'not_in_public'
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -57,14 +67,14 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
       from pg_trigger g join pg_class c on c.oid = g.tgrelid
       join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
-       and not g.tgisinternal
+       and c.relkind = 'r' and not g.tgisinternal
        and g.tgname not in ('audit_stamp', 'audit_guard_row', 'audit_guard_stmt')
     union all
     select c.relname::text, 'rule:' || w.rulename
       from pg_rewrite w join pg_class c on c.oid = w.ev_class
       join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
-       and w.rulename <> '_RETURN'
+       and c.relkind = 'r'
   ) as r
   order by r.table_name collate "C", r.problem collate "C"`.execute(db);
   await sql`select pg_catalog.set_config('search_path', ${saved.rows[0]?.path ?? ''}, true)`.execute(
