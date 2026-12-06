@@ -104,12 +104,25 @@ describe('loadWorkerConfig', () => {
 
   it('TC-R1-03-108 the link interval and the age of an unlinked row have a default and limits', () => {
     expect(loadWorkerConfig(env()).audit.linkIntervalSeconds).toBe(60);
+    // 3600 s is 60 minutes, the default age: the age must be more than the interval, so this
+    // test sets an age of 61 minutes for the interval 3600.
     for (const seconds of [10, 3600]) {
       expect(
-        loadWorkerConfig(env({ AUDIT_LINK_INTERVAL_SECONDS: String(seconds) })).audit
-          .linkIntervalSeconds,
+        loadWorkerConfig(
+          env({
+            AUDIT_LINK_INTERVAL_SECONDS: String(seconds),
+            AUDIT_UNLINKED_MAX_AGE_MINUTES: '61',
+          }),
+        ).audit.linkIntervalSeconds,
       ).toBe(seconds);
     }
+    expect(
+      loadWorkerConfig(env({ AUDIT_LINK_INTERVAL_SECONDS: '10' })).audit.linkIntervalSeconds,
+    ).toBe(10);
+    expect(variablesOf(env({ AUDIT_LINK_INTERVAL_SECONDS: '3600' }))).toEqual([
+      'AUDIT_LINK_INTERVAL_SECONDS',
+      'AUDIT_UNLINKED_MAX_AGE_MINUTES',
+    ]);
     for (const bad of ['9', '3601', '0', '1.5', 'abc', '']) {
       expect(variablesOf(env({ AUDIT_LINK_INTERVAL_SECONDS: bad })), bad).toEqual([
         'AUDIT_LINK_INTERVAL_SECONDS',

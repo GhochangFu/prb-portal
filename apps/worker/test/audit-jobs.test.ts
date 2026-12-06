@@ -13,6 +13,7 @@ import {
   CreateBucketCommand,
   GetObjectCommand,
   ListObjectVersionsCommand,
+  PutObjectCommand,
   S3Client,
   type ObjectVersion,
 } from '@aws-sdk/client-s3';
@@ -65,6 +66,8 @@ const D = '2026-12-06';
 const CLOCK = '2026-12-07T01:00:00+05:30';
 const ON_D = '2026-12-06T10:00:00+05:30';
 const JOB_TIMEOUT = 45_000;
+// After a restart, the S3 store can take about 20 to 35 s before the first copy completes.
+const RESTART_TIMEOUT = 90_000;
 // pino levels.
 const INFO = 30;
 const ERROR = 50;
@@ -137,7 +140,8 @@ async function setup(
   options: {
     bucket?: string;
     workers?: number;
-    schedule?: boolean;
+    // 'default': the worker option is not given (the default of the worker).
+    schedule?: boolean | 'default';
     now?: () => Date;
     store?: AuditStore;
     env?: Record<string, string>;
@@ -149,7 +153,7 @@ async function setup(
   const log = new LogCapture();
   const workerOptions: WorkerOptions = {
     prefix,
-    schedule: options.schedule ?? false,
+    ...(options.schedule === 'default' ? {} : { schedule: options.schedule ?? false }),
     logStream: log,
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.store === undefined ? {} : { store: options.store }),
@@ -405,7 +409,8 @@ describe('the queue audit of the worker', () => {
     await addUnlinked(DRIVE_B, 4, 1);
 
     // No AUDIT_LINK_INTERVAL_SECONDS: the default 60 s.
-    const { queue, log } = await setup({ schedule: true });
+    // The default of the worker: the schedulers are registered.
+    const { queue, log } = await setup({ schedule: 'default' });
 
     const schedulers = await queue.getJobSchedulers();
     expect(schedulers.find((s) => s.key === AUDIT_JOBS.link)).toMatchObject({
@@ -488,6 +493,38 @@ describe('the queue audit of the worker', () => {
     ]);
   });
 
+  it('TC-R1-03-56 (store) the job audit-chain-check compares with the copies in the store of the settings', async () => {
+    await world.stateA();
+    const bucket = await newBucket();
+    // A manifest key that is not the key of a day: a copy_mismatch of drive_a / audit_event, found
+    // only with the store.
+    await root.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: `audit/${DRIVE_A}/audit_event/other.manifest.json`,
+        Body: '{}',
+        ChecksumAlgorithm: 'SHA256',
+      }),
+    );
+    const setup_ = await setup({ bucket });
+
+    const { entries } = (await runJob(setup_, AUDIT_JOBS.chainCheck)) as {
+      entries: AuditChainCheckEntry[];
+    };
+
+    expect(
+      entries.map((entry) => [entry.database, entry.table, entry.status, entry.reason]),
+    ).toEqual(
+      DATABASES.flatMap((database) =>
+        TABLES.map((table) =>
+          database === DRIVE_A && table === 'audit_event'
+            ? [database, table, 'broken', 'copy_mismatch']
+            : [database, table, 'ok', null],
+        ),
+      ),
+    );
+  });
+
   it('TC-R1-03-66 two workers register each scheduler 1 time, and 2 chain checks at the same time both complete', async () => {
     await world.stateA();
     const bucket = await newBucket();
@@ -520,6 +557,24 @@ describe('the queue audit of the worker', () => {
     for (const result of results) expectAllOk(result);
     expect(setup_.log.text).not.toContain('40P01');
     expect(failedLines(setup_.log)).toEqual([]);
+  });
+
+  it('TC-R1-03-66 (concurrency) a worker runs 1 audit job at a time', async () => {
+    await world.stateA();
+    const { queue, events } = await setup();
+
+    const jobs = await Promise.all([
+      queue.add(AUDIT_JOBS.chainCheck, {}),
+      queue.add(AUDIT_JOBS.chainCheck, {}),
+    ]);
+    await Promise.all(jobs.map((job) => job.waitUntilFinished(events, JOB_TIMEOUT)));
+
+    const runs = await Promise.all(jobs.map((job) => queue.getJob(job.id ?? '')));
+    const times = runs
+      .map((job) => [job?.processedOn ?? Number.NaN, job?.finishedOn ?? Number.NaN] as const)
+      .sort((a, b) => a[0] - b[0]);
+    // The second job starts after the first job ends.
+    expect(times[1]?.[0]).toBeGreaterThanOrEqual(times[0]?.[1] ?? Number.POSITIVE_INFINITY);
   });
 
   it('TC-R1-03-73 two workers copy the same day one time', async () => {
@@ -598,7 +653,7 @@ describe('the queue audit of the worker', () => {
       stopped = false;
       await setup_.queue.resume();
 
-      expect(await job.waitUntilFinished(setup_.events, JOB_TIMEOUT)).toEqual({
+      expect(await job.waitUntilFinished(setup_.events, RESTART_TIMEOUT)).toEqual({
         entries: copiedOn(D),
       });
       expect(await copyRows(DRIVE_A)).toEqual([
@@ -610,7 +665,7 @@ describe('the queue audit of the worker', () => {
     } finally {
       if (stopped) await s3.startServer();
     }
-  });
+  }, 120_000);
 
   it('TC-R1-03-102 two workers link at the same time', async () => {
     await world.stateA();

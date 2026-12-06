@@ -25,3 +25,5 @@ export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
 export { MAX_COPY_OBJECT_BYTES, createS3AuditStore } from './store.js';
 export type { AuditS3Config, AuditStore, AuditStoreKey, AuditStoredVersion } from './store.js';
 export { endOfIstDay, istDay, objectKeys, retainUntil } from './days.js';
+export { loadAuditJobsConfig } from './config.js';
+export type { AuditJobsConfig } from './config.js';
