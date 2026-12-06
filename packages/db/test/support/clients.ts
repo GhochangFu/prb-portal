@@ -1,5 +1,5 @@
 // Opens a client for one test step and always ends it.
-import type pg from 'pg';
+import pg from 'pg';
 import type { World } from './world.js';
 
 export async function withAdmin<T>(
@@ -8,6 +8,18 @@ export async function withAdmin<T>(
   fn: (client: pg.Client) => Promise<T>,
 ): Promise<T> {
   const client = await world.admin(database);
+  try {
+    return await fn(client);
+  } finally {
+    await client.end();
+  }
+}
+
+// A client for any server, for example the second server of a test (a superuser URL).
+export async function withUrl<T>(url: string, fn: (client: pg.Client) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: url });
+  client.on('error', () => undefined);
+  await client.connect();
   try {
     return await fn(client);
   } finally {

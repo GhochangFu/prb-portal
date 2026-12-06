@@ -1,10 +1,9 @@
 // One PostgreSQL server for a test file. Roles are server-wide, so each test file starts its own
 // container (vitest.config.ts sets TEST_POSTGRES_URL to empty).
 import { startPostgres } from '@prb/testing';
-import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { bootstrapRoles, createDriveDatabase, migrateCentral } from '../../src/index.js';
-import { dropDatabase } from './sql.js';
+import { dropPrbDatabases } from './sql.js';
 
 export const MIGRATOR_PASSWORD = 'mig-Test-Pw1';
 export const APP_PASSWORD = 'app-Test-Pw2';
@@ -59,21 +58,7 @@ export async function startWorld(): Promise<World> {
     urlFor,
     admin: (database) => connect(urlFor(adminUser, adminPassword, database)),
     as: (user, password, database) => connect(urlFor(user, password, database)),
-    async reset() {
-      const pool = new pg.Pool({ connectionString: adminUrl, max: 1 });
-      pool.on('error', () => undefined);
-      const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
-      try {
-        const names = await sql<{
-          datname: string;
-        }>`select datname from pg_database where datname like 'prb\_%'`.execute(db);
-        for (const row of names.rows) {
-          await dropDatabase(db, row.datname);
-        }
-      } finally {
-        await db.destroy();
-      }
-    },
+    reset: () => dropPrbDatabases(adminUrl),
     async stateR() {
       await world.reset();
       await bootstrapRoles(adminUrl, {
