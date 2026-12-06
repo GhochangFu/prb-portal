@@ -17,7 +17,11 @@ export class AuditError extends Error {
   }
 }
 
-export type AuditJobErrorCode = 'bucket_not_write_once' | 'copy_object_differs';
+export type AuditJobErrorCode =
+  | 'bucket_not_write_once'
+  | 'copy_object_differs'
+  // A run in which at least 1 table failed (finding I1): thrown after the info line of the run.
+  | 'tables_failed';
 
 // An error of an audit job. The message is the code: it never holds a key, a URL or a value.
 export class AuditJobError extends Error {
