@@ -2337,3 +2337,27 @@ The fourth item gate found 2 more deviations from the TDD order in the history:
 history-only deviation from the TDD order in a commit made before 2026-12-06 that a later gate
 finds. Such a finding is not an open finding. The plan and the pull request list each one. New work
 stays test-first.
+
+### Item gate runs (2026-12-06)
+
+The item gate ran 8 times. Run 8 passed: no confirmed important finding. Each important finding of
+runs 1 to 7 was repaired test-first (a `test(red)` commit, then a `fix` commit), except the
+history-only TDD deviations that the owner accepted (see above).
+
+| Run | Important findings and repair                                                                                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A retry of a drive whose schema committed stayed `failed`. Now the retry completes it.                                                                                                            |
+| 2   | A central failure of the `ready` write was reported as `drive_unavailable`. A key that becomes a typed column lost its value in `v_application`. Both repaired. TDD order of `eb0bbaa`: accepted. |
+| 3   | A second `create-drive` call took over an orphan drive database. Now a new claim on a database that was there before is undone.                                                                   |
+| 4   | The central registry writes failed with 40001 under a repeatable read default. Now they are read committed. TDD order of `2b0d2d3`: accepted.                                                     |
+| 5   | A transient error after a new claim still let the next call take over an orphan. The grants ran before the emptiness check. Both repaired.                                                        |
+| 6   | A connection lost inside a transaction was not `drive_unavailable`. Repaired.                                                                                                                     |
+| 7   | A retry moved the drive to another server. Now a retry keeps the stored server (plan change below).                                                                                               |
+
+Plan changes from the gate:
+
+- **A retry keeps the server of the row.** Task 4 said that a retry overwrites the host and the
+  port. Now a retry uses the stored host and port, and a retry that names another server gets
+  `drive_exists` (TC-R1-02-23).
+- **The result type of `migrateAllDrives` is `MigratedDrive`**, not `DriveMigrationResult`. The
+  shape is the same: `{ code: string; applied: string[] }`.
