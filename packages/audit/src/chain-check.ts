@@ -8,8 +8,7 @@
 import { sql, type Kysely } from 'kysely';
 import { openAuditDatabases } from './databases.js';
 import { auditHash, parseAuditLine, type AuditRow, type AuditTable } from './hash.js';
-import { JsonNumber } from './canonical-json.js';
-import { readLinkedLines } from './rows.js';
+import { readLinkedRows } from './rows.js';
 
 export type ChainReason =
   | 'hash_mismatch'
@@ -39,9 +38,6 @@ export interface ChainCheckOptions {
 const PAGE_ROWS = 1000;
 const ZERO_HASH = '0'.repeat(64);
 const DEFAULT_MAX_AGE_MINUTES = 60;
-// The read starts below each possible seq: a row with seq 0 or less is not in the chain, and is a
-// problem of the first row.
-const BEFORE_FIRST_SEQ = Number.MIN_SAFE_INTEGER;
 
 interface Walk {
   checkedRows: number;
@@ -71,19 +67,15 @@ async function triggerProblem(db: Kysely<unknown>, table: AuditTable): Promise<s
   return problems.rows.find((row) => forTable(row.table_name))?.table_name;
 }
 
-function seqOf(row: AuditRow): bigint {
-  if (!(row.seq instanceof JsonNumber)) throw new TypeError('a linked row has no seq');
-  return BigInt(row.seq.source);
-}
-
-// The hash of the row, or null when auditHash refuses a value of the row (only a changed row has
-// such a value, for example a recorded_at of infinity).
-function hashOf(row: AuditRow): string | null {
+// The row of the line and its hash, or null when the line cannot be read or hashed. Only a changed
+// row gives null (for example a recorded_at of infinity gives a TypeError of auditHash). This is
+// code without the database: no error of the connection comes from here.
+function readRow(line: string): { row: AuditRow; hash: string } | null {
   try {
-    return auditHash(row);
-  } catch (error) {
-    if (error instanceof TypeError) return null;
-    throw error;
+    const row = parseAuditLine(line);
+    return { row, hash: auditHash(row) };
+  } catch {
+    return null;
   }
 }
 
@@ -94,27 +86,28 @@ async function walkChain(
   walk: Walk,
 ): Promise<Partial<ChainCheckResult> | undefined> {
   let prevHash = ZERO_HASH;
-  let afterSeq = BEFORE_FIRST_SEQ;
+  // The first page has no lower bound: a row with seq 0 or less (down to the lowest bigint) is not
+  // in the chain, and is a problem of the first row.
+  let afterSeq: bigint | null = null;
   for (;;) {
-    const lines = await readLinkedLines(db, table, afterSeq, PAGE_ROWS);
-    for (const line of lines) {
-      const row = parseAuditLine(line);
-      const seq = seqOf(row);
+    const rows = await readLinkedRows(db, table, afterSeq, PAGE_ROWS);
+    for (const linked of rows) {
+      const seq = BigInt(linked.seq);
       const expected = walk.lastSeq === null ? 1n : walk.lastSeq + 1n;
       if (seq !== expected) return { reason: 'missing_row', firstBrokenSeq: Number(expected) };
-      const hash = hashOf(row);
-      if (hash === null || row.hash !== hash) {
+      const read = readRow(linked.line);
+      if (read === null || read.row.hash !== read.hash) {
         return { reason: 'hash_mismatch', firstBrokenSeq: Number(seq) };
       }
-      if (row.prev_hash !== prevHash) {
+      if (read.row.prev_hash !== prevHash) {
         return { reason: 'prev_hash_mismatch', firstBrokenSeq: Number(seq) };
       }
-      prevHash = hash;
+      prevHash = read.hash;
       walk.lastSeq = seq;
       walk.checkedRows += 1;
     }
-    if (lines.length < PAGE_ROWS || walk.lastSeq === null) return undefined;
-    afterSeq = Number(walk.lastSeq);
+    if (rows.length < PAGE_ROWS) return undefined;
+    afterSeq = walk.lastSeq;
   }
 }
 
@@ -181,13 +174,19 @@ async function runSteps(
   return result(walk, { status: 'ok' });
 }
 
+// Each pool of the check is closed, also on an error. An error of the close does not hide the
+// error of the check.
 export async function checkAuditChain(options: ChainCheckOptions): Promise<ChainCheckResult> {
   const databases = openAuditDatabases(options.url);
+  let checked: ChainCheckResult;
   try {
     const ref = await databases.find(options.database);
     if (ref === undefined) throw new Error('unknown_audit_database');
-    return await runSteps(databases.central, databases.open(ref), options);
-  } finally {
-    await databases.close();
+    checked = await runSteps(databases.central, databases.open(ref), options);
+  } catch (error) {
+    await databases.close().catch(() => undefined);
+    throw error;
   }
+  await databases.close();
+  return checked;
 }

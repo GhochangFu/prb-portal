@@ -26,14 +26,184 @@ export class JsonNumber {
 export type JsonValue =
   null | boolean | string | number | JsonNumber | JsonValue[] | { [key: string]: JsonValue };
 
-// JSON.parse that keeps the source text of each number (reviver argument `context.source`).
+// The grammar of RFC 8259, as JSON.parse reads it. A number at a position of the text.
+const NUMBER_AT = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+const HEX4 = /^[0-9a-fA-F]{4}$/;
+const ESCAPES: ReadonlyMap<string, string> = new Map([
+  ['"', '"'],
+  ['\\', '\\'],
+  ['/', '/'],
+  ['b', '\b'],
+  ['f', '\f'],
+  ['n', '\n'],
+  ['r', '\r'],
+  ['t', '\t'],
+]);
+
+type JsonObject = { [key: string]: JsonValue };
+type Frame = { array: JsonValue[] } | { object: JsonObject; key: string };
+
+// An own property, as JSON.parse makes it: also for the key __proto__, and the last of duplicate
+// keys wins (in the place of the first).
+function setMember(object: JsonObject, key: string, value: JsonValue): void {
+  Object.defineProperty(object, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+// Reads a JSON text with an explicit stack (no recursion: a deep value cannot overflow the call
+// stack). The results are those of JSON.parse, but each number is a JsonNumber with its source
+// text. A text that JSON.parse refuses gives a SyntaxError.
+class Reader {
+  private readonly text: string;
+  private at = 0;
+
+  constructor(text: string) {
+    this.text = text;
+  }
+
+  fail(): never {
+    throw new SyntaxError(`not valid JSON at position ${String(this.at)}`);
+  }
+
+  space(): void {
+    for (;;) {
+      const char = this.text[this.at];
+      if (char !== ' ' && char !== '\t' && char !== '\n' && char !== '\r') return;
+      this.at += 1;
+    }
+  }
+
+  // Skips spaces, then returns the next character (undefined at the end).
+  peek(): string | undefined {
+    this.space();
+    return this.text[this.at];
+  }
+
+  take(char: string): boolean {
+    if (this.peek() !== char) return false;
+    this.at += 1;
+    return true;
+  }
+
+  end(): void {
+    if (this.peek() !== undefined) this.fail();
+  }
+
+  string(): string {
+    if (!this.take('"')) this.fail();
+    let out = '';
+    let start = this.at;
+    for (;;) {
+      const char = this.text[this.at];
+      if (char === undefined || char < ' ') this.fail();
+      if (char === '"') {
+        out += this.text.slice(start, this.at);
+        this.at += 1;
+        return out;
+      }
+      if (char === '\\') {
+        out += this.text.slice(start, this.at);
+        const escape = this.text[this.at + 1] ?? '';
+        if (escape === 'u') {
+          const hex = this.text.slice(this.at + 2, this.at + 6);
+          if (!HEX4.test(hex)) this.fail();
+          out += String.fromCharCode(parseInt(hex, 16));
+          this.at += 6;
+        } else {
+          const decoded = ESCAPES.get(escape);
+          if (decoded === undefined) this.fail();
+          out += decoded;
+          this.at += 2;
+        }
+        start = this.at;
+      } else {
+        this.at += 1;
+      }
+    }
+  }
+
+  // A string, a number, true, false or null.
+  scalar(): JsonValue {
+    const char = this.peek();
+    if (char === '"') return this.string();
+    for (const [word, value] of [
+      ['true', true],
+      ['false', false],
+      ['null', null],
+    ] as const) {
+      if (this.text.startsWith(word, this.at)) {
+        this.at += word.length;
+        return value;
+      }
+    }
+    NUMBER_AT.lastIndex = this.at;
+    const number = NUMBER_AT.exec(this.text);
+    if (number === null) this.fail();
+    this.at += number[0].length;
+    return new JsonNumber(number[0]);
+  }
+
+  // The key of a member and its colon.
+  key(): string {
+    const key = this.string();
+    if (!this.take(':')) this.fail();
+    return key;
+  }
+
+  value(): JsonValue {
+    const stack: Frame[] = [];
+    for (;;) {
+      // Read a value. An array or an object with members opens a frame.
+      let value: JsonValue;
+      if (this.take('[')) {
+        if (this.take(']')) value = [];
+        else {
+          stack.push({ array: [] });
+          continue;
+        }
+      } else if (this.take('{')) {
+        if (this.take('}')) value = {};
+        else {
+          stack.push({ object: {}, key: this.key() });
+          continue;
+        }
+      } else {
+        value = this.scalar();
+      }
+      // Put the value into its frame; close each frame that ends here.
+      for (;;) {
+        const frame = stack.at(-1);
+        if (frame === undefined) return value;
+        if ('array' in frame) {
+          frame.array.push(value);
+          if (this.take(',')) break;
+          if (!this.take(']')) this.fail();
+          value = frame.array;
+        } else {
+          setMember(frame.object, frame.key, value);
+          if (this.take(',')) {
+            frame.key = this.key();
+            break;
+          }
+          if (!this.take('}')) this.fail();
+          value = frame.object;
+        }
+        stack.pop();
+      }
+    }
+  }
+}
+
+// JSON.parse that keeps the source text of each number, without recursion.
 export function parseLossless(text: string): JsonValue {
-  const value: unknown = JSON.parse(
-    text,
-    (_key: string, parsed: unknown, context?: { source?: string }): unknown =>
-      typeof parsed === 'number' ? new JsonNumber(context?.source ?? '') : parsed,
-  );
-  return value as JsonValue;
+  const reader = new Reader(text);
+  const value = reader.value();
+  reader.end();
+  return value;
 }
 
 // The text that numeric_out writes for the number: no exponent, no sign for zero, and the
@@ -106,7 +276,8 @@ function isPlainObject(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-function valueText(value: unknown): string {
+// The text of a value that is not an array or an object.
+function scalarText(value: unknown): string {
   if (value === null) return 'null';
   if (value === true) return 'true';
   if (value === false) return 'false';
@@ -120,19 +291,53 @@ function valueText(value: unknown): string {
     return numberText(source);
   }
   if (value instanceof JsonNumber) return numberText(value.source);
-  if (Array.isArray(value)) {
-    const items: unknown[] = value;
-    return `[${items.map(valueText).join(', ')}]`;
-  }
-  if (typeof value === 'object' && isPlainObject(value)) {
-    const members = Object.entries(value).map(([key, member]) => ({
-      text: `${stringText(key)}: ${valueText(member)}`,
-      bytes: Buffer.from(key, 'utf8'),
-    }));
-    members.sort((a, b) => compareKeys(a.bytes, b.bytes));
-    return `{${members.map((member) => member.text).join(', ')}}`;
-  }
   throw new TypeError('not a JSON value');
+}
+
+// A step of the writer: a text to write, or a value to write.
+type Step = { text: string } | { value: unknown };
+
+// Writes with an explicit stack (no recursion: a deep value cannot overflow the call stack).
+function valueText(root: unknown): string {
+  const out: string[] = [];
+  const steps: Step[] = [{ value: root }];
+  for (let step = steps.pop(); step !== undefined; step = steps.pop()) {
+    if ('text' in step) {
+      out.push(step.text);
+      continue;
+    }
+    const { value } = step;
+    // The parts of an array or an object, in the order of the text.
+    const parts: Step[] = [];
+    if (Array.isArray(value)) {
+      const items: unknown[] = value;
+      parts.push({ text: '[' });
+      items.forEach((item, i) => {
+        if (i > 0) parts.push({ text: ', ' });
+        parts.push({ value: item });
+      });
+      parts.push({ text: ']' });
+    } else if (typeof value === 'object' && value !== null && !(value instanceof JsonNumber)) {
+      if (!isPlainObject(value)) throw new TypeError('not a JSON value');
+      const members = Object.entries(value as Record<string, unknown>).map(([key, member]) => ({
+        key: `${stringText(key)}: `,
+        member,
+        bytes: Buffer.from(key, 'utf8'),
+      }));
+      members.sort((a, b) => compareKeys(a.bytes, b.bytes));
+      parts.push({ text: '{' });
+      members.forEach((entry, i) => {
+        if (i > 0) parts.push({ text: ', ' });
+        parts.push({ text: entry.key }, { value: entry.member });
+      });
+      parts.push({ text: '}' });
+    } else {
+      out.push(scalarText(value));
+    }
+    // The stack gives the parts back in the reverse order.
+    for (let i = parts.length - 1; i >= 0; i -= 1) steps.push(parts[i] ?? { text: '' });
+  }
+  return out.join('');
 }
 
 // The jsonb::text of the value.
