@@ -4,6 +4,7 @@
 // error (cheap fix 1): BullMQ keeps failedReason and stacktrace in Redis, and the message of the
 // error can hold a URL or a key.
 import {
+  errorFields,
   runAuditChainCheck,
   runAuditDailyCopy,
   runAuditLink,
@@ -35,10 +36,8 @@ class CleanJobError extends Error {
 }
 
 function cleanError(error: unknown): CleanJobError {
-  const name = error instanceof Error ? error.name : typeof error;
-  const code: unknown =
-    typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-  return new CleanJobError(name, typeof code === 'string' ? code : undefined);
+  const { errorName, errorCode } = errorFields(error);
+  return new CleanJobError(errorName, errorCode);
 }
 
 export function createAuditProcessor(deps: AuditProcessorDeps): (job: Job) => Promise<unknown> {

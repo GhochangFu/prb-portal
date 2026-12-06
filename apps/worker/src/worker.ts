@@ -1,4 +1,4 @@
-import { createS3AuditStore, type AuditStore } from '@prb/audit';
+import { createS3AuditStore, errorFields, type AuditStore } from '@prb/audit';
 import { Queue, Worker, type JobSchedulerTemplateOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { DestinationStream, Logger } from 'pino';
@@ -56,15 +56,9 @@ async function schedule(queue: Queue, config: WorkerConfig): Promise<void> {
   );
 }
 
-// The fields of a failed job's error that can go to the log: its name, and its code when the code
-// is a string (for example ECONNREFUSED or a SQLSTATE). Never the message: it can hold a URL.
-function errorFields(error: Error): { errorName: string; errorCode?: string } {
-  const code: unknown = (error as { code?: unknown }).code;
-  return { errorName: error.name, ...(typeof code === 'string' ? { errorCode: code } : {}) };
-}
-
 // 1 error line for each failed attempt of an audit job, so that a job that fails (for example
-// because the store does not answer) is visible.
+// because the store does not answer) is visible. Only the name and the string code of the error
+// (errorFields of @prb/audit), never its message: it can hold a URL.
 function logFailures(worker: Worker, logger: Logger): void {
   worker.on('failed', (job, error) => {
     logger.error(

@@ -5,6 +5,9 @@
 import type { AuditTable } from '../hash.js';
 import type { AuditLogger } from './link.js';
 
+// The fields of an error that can go to a log line or to a job error: its name, and its code when
+// the code is a string (for example ECONNREFUSED or a SQLSTATE). Never the message: it can hold a
+// URL. The worker uses the same function.
 export function errorFields(error: unknown): { errorName: string; errorCode?: string } {
   const name = error instanceof Error ? error.name : typeof error;
   const code: unknown =

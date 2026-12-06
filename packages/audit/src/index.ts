@@ -21,6 +21,7 @@ export type { AuditJobDeps, AuditLinkEntry, AuditLogger } from './jobs/link.js';
 export { runAuditChainCheck } from './jobs/chain-check.js';
 export type { AuditChainCheckDeps, AuditChainCheckEntry } from './jobs/chain-check.js';
 export { runAuditDailyCopy } from './jobs/daily-copy.js';
+export { errorFields } from './jobs/failures.js';
 export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
 export { MAX_COPY_OBJECT_BYTES, createS3AuditStore } from './store.js';
 export type {
