@@ -32,23 +32,23 @@ console.
 
 ## Commands
 
-| Command                                         | Use                                                                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                  | Install the dependencies.                                                                               |
-| `pnpm build`                                    | Build all packages and apps.                                                                            |
-| `pnpm lint`                                     | ESLint.                                                                                                 |
-| `pnpm typecheck`                                | TypeScript checks.                                                                                      |
-| `pnpm test`                                     | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                         |
-| `pnpm format:check`                             | Check the formatting.                                                                                   |
-| `pnpm --filter @prb/db cli bootstrap`           | Make the 4 roles and `prb_central`. Needs a superuser URL.                                              |
-| `pnpm --filter @prb/db migrate`                 | Migrate the central database, then each drive database. Exit code 1 names the failed database and file. |
-| `pnpm --filter @prb/db cli create-drive <code>` | Make a drive database. `--host` and `--port` for another server.                                        |
-| `pnpm --filter portal test:e2e`                 | Browser test of the portal (after `pnpm build`). Also `console`.                                        |
-| `pnpm --filter @prb/repo-tests test:images`     | Checks of the 4 images (after `docker build`, see `IMAGES`).                                            |
-| `pnpm --filter @prb/repo-tests test:dev-stack`  | Starts the dev stack and checks it, then stops it.                                                      |
+| Command                                         | Use                                                                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                                  | Install the dependencies.                                                                                  |
+| `pnpm build`                                    | Build all packages and apps.                                                                               |
+| `pnpm lint`                                     | ESLint.                                                                                                    |
+| `pnpm typecheck`                                | TypeScript checks.                                                                                         |
+| `pnpm test`                                     | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
+| `pnpm format:check`                             | Check the formatting.                                                                                      |
+| `pnpm --filter @prb/db cli bootstrap`           | Make the 4 roles and `prb_central`. Needs a superuser URL.                                                 |
+| `pnpm --filter @prb/db migrate`                 | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
+| `pnpm --filter @prb/db cli create-drive <code>` | Make a drive database. `--host` and `--port` for another server.                                           |
+| `pnpm --filter portal test:e2e`                 | Browser test of the portal (after `pnpm build`). Also `console`.                                           |
+| `pnpm --filter @prb/repo-tests test:images`     | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
+| `pnpm --filter @prb/repo-tests test:dev-stack`  | Starts the dev stack and checks it, then stops it.                                                         |
 
 The 3 `@prb/db` commands need `pnpm build` first. When `migrate` fails on the central database,
-the output names the file and no drive. Run `cli bootstrap` on each server that holds a drive
+the output names no drive. Run `cli bootstrap` on each server that holds a drive
 database, before `create-drive --host` on that server (runbook 4).
 
 The integration tests use real PostgreSQL 16 and Redis 7. Without settings, they start containers
@@ -119,8 +119,9 @@ never shows a value.
    2026-12-06). Each migration run is one transaction and takes locks on the tables. If a lock
    does not come in 5 s, the tool stops with `lock_timeout` and changes nothing. Run it again in a
    quiet period.
-2. After a failure, `migrate` stops at the first failed drive. Its output names the drive, the
-   file and the SQLSTATE. Each drive before it is complete. The failed drive and each drive after
+2. After a failure, `migrate` stops at the first failed drive. Its output names the drive and the
+   SQLSTATE, and the file when the failure is in a file (a failure outside a file, for example a
+   dropped drive database, names no file). Each drive before it is complete. The failed drive and each drive after
    it have no change. Repair the cause, then run `migrate` again.
 3. Rules for a migration file:
    - The name is `NNNN_<words>.sql`. The tool compares whole file names in byte order: a new file
