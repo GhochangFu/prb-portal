@@ -43,6 +43,15 @@ async function hasTable(db: Kysely<unknown>): Promise<boolean> {
   return result.rows.length > 0;
 }
 
+async function hasHistory(db: Kysely<unknown>): Promise<boolean> {
+  const result = await sql<{
+    found: number;
+  }>`select 1 as found from pg_tables where schemaname = 'public' and tablename = 'schema_migration'`.execute(
+    db,
+  );
+  return result.rows.length > 0;
+}
+
 export async function createDriveDatabase(
   drive: NewDrive,
   options: MigrationOptions,
@@ -63,13 +72,13 @@ export async function createDriveDatabase(
   let driveDb: Kysely<unknown> | undefined;
   try {
     await assertMigrationLogin(central);
-    const claimed = await claimDrive(central, {
+    const claim = await claimDrive(central, {
       driveCode: drive.code,
       host,
       port,
       databaseName,
     });
-    if (!claimed) throw new DriveExistsError(drive.code);
+    if (claim === undefined) throw new DriveExistsError(drive.code);
 
     try {
       // Each drive server has its own prb_central: the database is made on that server.
@@ -83,8 +92,12 @@ export async function createDriveDatabase(
       await sql`grant connect on database ${sql.id(databaseName)} to prb_app`.execute(serverDb);
 
       driveDb = openDatabase<unknown>({ ...server, database: databaseName }, 1);
-      // A retry after a failure must find an empty database.
-      if (await hasTable(driveDb)) throw new DriveExistsError(drive.code);
+      // A new drive must find an empty database. A retry may also find the schema of an earlier
+      // try that committed before its 'ready' write failed: runMigrations checks that history and
+      // applies only the pending files.
+      if ((await hasTable(driveDb)) && !(claim === 'retry' && (await hasHistory(driveDb)))) {
+        throw new DriveExistsError(drive.code);
+      }
       try {
         await runMigrations(driveDb, files, driveHooks());
       } catch (error) {

@@ -15,11 +15,23 @@ export interface DriveRegistryRow {
 
 export type DriveClaim = Omit<DriveRegistryRow, 'state'>;
 
-// Inserts the row with state 'creating', or takes over a row with state 'failed'. Returns false
-// when the row is held by another request or the drive is already made. The unique key makes 2
-// requests at the same time safe: only 1 gets the row.
-export async function claimDrive(db: Kysely<CentralDatabase>, row: DriveClaim): Promise<boolean> {
-  const claimed = await db
+// Takes over a row with state 'failed' ('retry'), or inserts the row with state 'creating'
+// ('new'). Returns undefined when the row is held by another request or the drive is already made.
+// The row lock of the update and the unique key make 2 requests at the same time safe: only 1 gets
+// the row.
+export async function claimDrive(
+  db: Kysely<CentralDatabase>,
+  row: DriveClaim,
+): Promise<'new' | 'retry' | undefined> {
+  const retried = await db
+    .updateTable('drive_database')
+    .set({ state: 'creating', host: row.host, port: row.port })
+    .where('drive_code', '=', row.driveCode)
+    .where('state', '=', 'failed')
+    .returning('drive_code')
+    .execute();
+  if (retried.length === 1) return 'retry';
+  const inserted = await db
     .insertInto('drive_database')
     .values({
       drive_code: row.driveCode,
@@ -28,19 +40,10 @@ export async function claimDrive(db: Kysely<CentralDatabase>, row: DriveClaim): 
       database_name: row.databaseName,
       state: 'creating',
     })
-    .onConflict((oc) =>
-      oc
-        .column('drive_code')
-        .doUpdateSet((eb) => ({
-          state: 'creating',
-          host: eb.ref('excluded.host'),
-          port: eb.ref('excluded.port'),
-        }))
-        .where('drive_database.state', '=', 'failed'),
-    )
+    .onConflict((oc) => oc.column('drive_code').doNothing())
     .returning('drive_code')
     .execute();
-  return claimed.length === 1;
+  return inserted.length === 1 ? 'new' : undefined;
 }
 
 export async function setDriveState(
