@@ -44,19 +44,24 @@ export interface RunHooks {
   after?(trx: Transaction<unknown>): Promise<void>;
 }
 
-// Lock + role + lock timeout, then fn, in one transaction.
+// Lock + role + lock timeout, then fn, in one transaction. Read committed, whatever the default
+// of the server or the role: the select of the lock would take the snapshot of repeatable read
+// before the wait, and a waiting runner would read an old history.
 export async function inSchemaChange<T>(
   db: Kysely<unknown>,
   fn: (trx: Transaction<unknown>) => Promise<T>,
 ): Promise<T> {
   try {
-    return await db.transaction().execute(async (trx) => {
-      await sql`set local lock_timeout = '60s'`.execute(trx);
-      await sql`select pg_advisory_xact_lock(7262, 1)`.execute(trx);
-      await sql`set local role prb_owner`.execute(trx);
-      await sql`set local lock_timeout = '5s'`.execute(trx);
-      return fn(trx);
-    });
+    return await db
+      .transaction()
+      .setIsolationLevel('read committed')
+      .execute(async (trx) => {
+        await sql`set local lock_timeout = '60s'`.execute(trx);
+        await sql`select pg_advisory_xact_lock(7262, 1)`.execute(trx);
+        await sql`set local role prb_owner`.execute(trx);
+        await sql`set local lock_timeout = '5s'`.execute(trx);
+        return fn(trx);
+      });
   } catch (error) {
     if (error instanceof MigrationError) throw error;
     if (sqlStateOf(error) === '55P03') {
