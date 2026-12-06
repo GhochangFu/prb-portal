@@ -12,7 +12,7 @@ import type { MigrationOptions } from './migrate-central.js';
 import { DRIVE_MIGRATIONS_DIR, loadMigrationFiles } from './migration-files.js';
 import { assertMigrationLogin, runMigrations } from './migration-runner.js';
 import { driveDatabaseName } from './names.js';
-import { claimDrive, setDriveState } from './registry.js';
+import { claimDrive, releaseClaim, setDriveState } from './registry.js';
 import type { CentralDatabase } from './schema.js';
 
 export interface NewDrive {
@@ -110,6 +110,12 @@ export async function createDriveDatabase(
         throw error;
       }
     } catch (error) {
+      // A new claim found a database that is not empty: it was there before this call. The claim is
+      // undone and the state stays unset, so no later call can take over that database.
+      if (claim === 'new' && error instanceof DriveExistsError) {
+        await releaseClaim(central, drive.code);
+        throw error;
+      }
       // A failed write of the state must not hide the cause.
       await setDriveState(central, drive.code, 'failed').catch(() => undefined);
       if (isUnavailable(error)) throw new DriveUnavailableError(drive.code);

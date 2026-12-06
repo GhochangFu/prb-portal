@@ -46,6 +46,16 @@ export async function claimDrive(
   return inserted.length === 1 ? 'new' : undefined;
 }
 
+// Undoes a 'new' claim: deletes the row that the claim inserted. Only a row in state 'creating' is
+// deleted, so a row of another state is never lost.
+export async function releaseClaim(db: Kysely<CentralDatabase>, code: string): Promise<void> {
+  await db
+    .deleteFrom('drive_database')
+    .where('drive_code', '=', code)
+    .where('state', '=', 'creating')
+    .execute();
+}
+
 export async function setDriveState(
   db: Kysely<CentralDatabase>,
   code: string,
