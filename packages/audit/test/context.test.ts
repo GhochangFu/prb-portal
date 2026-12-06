@@ -157,12 +157,16 @@ describe('validateAuditContext', () => {
     expect(codeOf(ctx({ ip: null, actorRole: 'system' }))).toBeUndefined();
   });
 
-  it.each(['999.1.1.1', '', '1.2.3.4, 5.6.7.8', "1.2.3.4'); drop table audit_event; --"])(
-    'TC-R1-03-40 the address %j is refused',
-    (ip) => {
-      expect(codeOf(ctx({ ip }))).toBe('invalid_ip');
-    },
-  );
+  it.each([
+    '999.1.1.1',
+    '',
+    '1.2.3.4, 5.6.7.8',
+    "1.2.3.4'); drop table audit_event; --",
+    'fe80::1%eth0',
+    'fe80::1%1',
+  ])('TC-R1-03-40 the address %j is refused', (ip) => {
+    expect(codeOf(ctx({ ip }))).toBe('invalid_ip');
+  });
 
   it('TC-R1-03-40 ip null is refused with the role candidate', () => {
     expect(CTX1.actorRole).toBe('candidate');
