@@ -38,6 +38,12 @@ describe('database boundaries', () => {
         'loadMigrationConfig',
         'migrateCentral',
         'migrateAllDrives',
+        'bootstrapRoles',
+        'createDriveDatabase',
+        'addDriveColumn',
+        'refreshFlatViews',
+        'runCli',
+        '@prb/db',
       ]) {
         expect(text, `${file}: ${word}`).not.toContain(word);
       }
