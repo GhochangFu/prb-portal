@@ -4,6 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MigrationError } from './errors.js';
+import { MIGRATION_NAME_PATTERN } from './names.js';
 
 export interface MigrationFile {
   readonly name: string; // the file name without .sql
@@ -17,20 +18,18 @@ export const CENTRAL_MIGRATIONS_DIR = fileURLToPath(
 );
 export const DRIVE_MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/drive/', import.meta.url));
 
-const FILE_PATTERN = /^([0-9]{4}_[a-z0-9_]+)\.sql$/;
-
 export async function loadMigrationFiles(dir: string): Promise<MigrationFile[]> {
   const entries = await readdir(dir);
   const files: MigrationFile[] = [];
   for (const entry of entries) {
-    const match = FILE_PATTERN.exec(entry);
-    if (match?.[1] === undefined) {
+    const name = entry.endsWith('.sql') ? entry.slice(0, -'.sql'.length) : '';
+    if (!MIGRATION_NAME_PATTERN.test(name)) {
       // A wrong name must not be skipped without a message.
       throw new MigrationError('migration_failed', { migration: entry });
     }
     const bytes = await readFile(join(dir, entry));
     files.push({
-      name: match[1],
+      name,
       checksum: createHash('sha256').update(bytes).digest('hex'),
       sql: bytes.toString('utf8'),
     });
