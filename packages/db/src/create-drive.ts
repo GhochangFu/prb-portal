@@ -80,24 +80,28 @@ export async function createDriveDatabase(
     });
     if (claim === undefined) throw new DriveExistsError(drive.code);
 
+    // Whether the database was there before this call. Undefined until the server answers.
+    let existed: boolean | undefined;
     try {
       // Each drive server has its own prb_central: the database is made on that server.
       serverDb = openDatabase<unknown>({ ...server, database: 'prb_central' }, 1);
-      if (!(await databaseExists(serverDb, databaseName))) {
+      existed = await databaseExists(serverDb, databaseName);
+      if (!existed) {
         await sql`create database ${sql.id(databaseName)} owner prb_owner encoding 'UTF8' template template0`.execute(
           serverDb,
         );
       }
-      await sql`revoke all on database ${sql.id(databaseName)} from public`.execute(serverDb);
-      await sql`grant connect on database ${sql.id(databaseName)} to prb_app`.execute(serverDb);
 
       driveDb = openDatabase<unknown>({ ...server, database: databaseName }, 1);
       // A new drive must find an empty database. A retry may also find the schema of an earlier
       // try that committed before its 'ready' write failed: runMigrations checks that history and
-      // applies only the pending files.
+      // applies only the pending files. The check comes before the grants: a refused call does
+      // not change a database that was there before.
       if ((await hasTable(driveDb)) && !(claim === 'retry' && (await hasHistory(driveDb)))) {
         throw new DriveExistsError(drive.code);
       }
+      await sql`revoke all on database ${sql.id(databaseName)} from public`.execute(serverDb);
+      await sql`grant connect on database ${sql.id(databaseName)} to prb_app`.execute(serverDb);
       try {
         await runMigrations(driveDb, files, driveHooks());
       } catch (error) {
@@ -110,14 +114,16 @@ export async function createDriveDatabase(
         throw error;
       }
     } catch (error) {
-      // A new claim found a database that is not empty: it was there before this call. The claim is
-      // undone and the state stays unset, so no later call can take over that database.
-      if (claim === 'new' && error instanceof DriveExistsError) {
-        await releaseClaim(central, drive.code);
-        throw error;
+      if (claim === 'new' && existed !== false) {
+        // A new claim on a database that this call did not make (it was there before, or the
+        // server did not answer): any error undoes the claim, and the state is never 'failed'.
+        // Thus no later call takes over that database as a retry. If the undo fails, the row
+        // stays 'creating', which no call takes over either.
+        await releaseClaim(central, drive.code).catch(() => undefined);
+      } else {
+        // A failed write of the state must not hide the cause.
+        await setDriveState(central, drive.code, 'failed').catch(() => undefined);
       }
-      // A failed write of the state must not hide the cause.
-      await setDriveState(central, drive.code, 'failed').catch(() => undefined);
       if (isUnavailable(error)) throw new DriveUnavailableError(drive.code);
       throw error;
     }
