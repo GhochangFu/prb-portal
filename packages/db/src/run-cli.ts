@@ -107,7 +107,7 @@ async function runMigrate(
   line += ')';
   if (result.detail !== undefined) line += `: ${result.detail}`;
   io.err(line);
-  io.err(`not started: ${result.notStarted.join(', ')}`);
+  if (result.notStarted.length > 0) io.err(`not started: ${result.notStarted.join(', ')}`);
   return 1;
 }
 
@@ -212,8 +212,13 @@ export async function runCli(
       safe.err(error.message);
     } else if (error instanceof UsageError) {
       safe.err(`${error.message}. ${USAGE}`);
-    } else if (error instanceof TypeError && 'code' in error && typeof error.code === 'string') {
-      // parseArgs errors (ERR_PARSE_ARGS_*): the text names the option or the argument.
+    } else if (
+      error instanceof TypeError &&
+      'code' in error &&
+      typeof error.code === 'string' &&
+      error.code.startsWith('ERR_PARSE_ARGS_')
+    ) {
+      // parseArgs errors: the text names the option or the argument.
       safe.err(`${error.message}. ${USAGE}`);
     } else {
       safe.err(`unexpected error: ${error instanceof Error ? error.message : 'unknown'}`);
