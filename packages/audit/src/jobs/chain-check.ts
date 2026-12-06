@@ -123,8 +123,8 @@ async function checkDatabase(
   return entries;
 }
 
-// 1 row for each entry that is not failed, in 1 transaction with the context of the job. One fixed statement; each
-// value is a parameter.
+// 1 row for each entry that is not failed, in 1 transaction with the context of the job. One
+// fixed statement; each value is a parameter.
 async function writeResults(
   databases: AuditDatabases,
   entries: readonly AuditChainCheckEntry[],

@@ -170,6 +170,11 @@ tries again and `audit_job_failed` shows the failure. `audit-chain-check` does n
 `failed` entry, because a retry would write the rows of the other entries again. It writes no
 `audit_chain_check` row for a `failed` entry.
 
+A drive whose link fails each time (for example a drive without the migration 0002) makes each
+scheduled `audit-link` job fail with `tables_failed` and try again up to 5 times. With the default
+interval of 60 seconds, this gives about 5 `audit_job_failed` lines and 10 `audit_table_failed`
+lines each minute until the drive is repaired.
+
 `audit_link` never sets a `linked_at` that is lower than that of the row before. The row guard
 refuses a link with a `linked_at` lower than that of the row before, or more than 5 minutes after
 the database clock.
