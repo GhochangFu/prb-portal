@@ -11,7 +11,11 @@
 //   They are read before step 2: each row of a manifest was linked before the manifest was put, so
 //   step 2 reads it. The highest lastSeq of the manifests is also an expected last seq of step 3;
 // - after step 2, for each manifest with rows: the oldest version of its data object, and each line
-//   of it compared with the linked row of its seq.
+//   of it compared with the linked row of its seq;
+// - after step 2, the coverage of the copies: a linked row with linked_at before 00:00 IST of the
+//   day before the check day, and a seq above the highest lastSeq of the manifests (0 without a
+//   manifest), has no copy in time. It is a copy_mismatch at the lowest such seq. The check day is
+//   the IST day of `now` when it is given, else of the database time.
 // A problem of step 1 or 2 is the result. Else the problem with the lowest seq of step 3 and of the
 // copies is the result (a problem without a known seq after the others), then step 4.
 // The table name is never put into SQL text: each query has one fixed statement for each table.
@@ -19,7 +23,7 @@ import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import { JsonNumber, parseLossless } from './canonical-json.js';
 import { openAuditDatabases } from './databases.js';
-import { copyPrefix } from './days.js';
+import { addDays, copyPrefix, endOfIstDay, istDay } from './days.js';
 import { auditHash, parseAuditLine, type AuditRow, type AuditTable } from './hash.js';
 import { readLinkedRows } from './rows.js';
 import {
@@ -53,6 +57,7 @@ export interface ChainCheckOptions {
   table: AuditTable;
   unlinkedMaxAgeMinutes?: number; // default 60
   store?: AuditStore; // the write-once copies to compare with; none: no compare
+  now?: () => Date; // the time of the check day of the coverage rule; default: the database time
 }
 
 const PAGE_ROWS = 1000;
@@ -348,6 +353,40 @@ async function compareCopy(
   return lowest(problems);
 }
 
+// The start of the coverage: 00:00 IST of the day before the check day. A row linked before it
+// must have a copy.
+async function coverageStart(db: Kysely<unknown>, now: (() => Date) | undefined): Promise<Date> {
+  let at: Date;
+  if (now === undefined) {
+    const found = await sql<{
+      ms: number;
+    }>`select extract(epoch from pg_catalog.now())::float8 * 1000 as ms`.execute(db);
+    at = new Date(found.rows[0]?.ms ?? Number.NaN);
+  } else {
+    at = now();
+  }
+  return endOfIstDay(addDays(istDay(at), -2));
+}
+
+// The lowest seq of the linked rows with a seq above `after` and linked_at before `before`.
+async function uncopiedSeq(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  after: bigint,
+  before: Date,
+): Promise<bigint | undefined> {
+  const found =
+    table === 'audit_event'
+      ? await sql<{ seq: string | null }>`select min(t.seq)::text as seq from public.audit_event t
+          where t.seq > ${after.toString()}::bigint
+            and t.linked_at < ${before.toISOString()}::timestamptz`.execute(db)
+      : await sql<{ seq: string | null }>`select min(t.seq)::text as seq from public.audit_change t
+          where t.seq > ${after.toString()}::bigint
+            and t.linked_at < ${before.toISOString()}::timestamptz`.execute(db);
+  const seq = found.rows[0]?.seq ?? null;
+  return seq === null ? undefined : BigInt(seq);
+}
+
 // Step 4. The lowest id of the unlinked rows whose recorded_at is older than the database time
 // minus the limit.
 async function oldUnlinkedId(
@@ -400,6 +439,9 @@ async function runSteps(
       const problem = await compareCopy(db, store, table, manifest);
       if (problem !== undefined) problems.push(problem);
     }
+    const before = await coverageStart(db, options.now);
+    const uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
+    if (uncopied !== undefined) problems.push({ reason: 'copy_mismatch', seq: uncopied });
   }
   const first = lowest(problems);
   if (first !== undefined) {

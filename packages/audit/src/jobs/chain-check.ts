@@ -1,10 +1,13 @@
 // The chain check job (design 14.3): checkAuditChain for both audit tables of prb_central and of
 // each ready drive, with the write-once copies of the store when the job has one. A drive that is
 // not ready has no entry. A table of a drive that does not answer gets an 'unavailable' entry, and
-// the drive gets 1 error log line; the run goes on. Any other error, a storage error and an error
-// of the central database make the run fail: BullMQ tries again. Then
-// 1 audit_chain_check row for each entry, all in 1 withAudit on the central database, and 1 info
-// line. A log line holds no value of a row and no URL.
+// the drive gets 1 error log line; the run goes on. Any other error of a table of a drive gives
+// that entry the status 'failed' and 1 audit_table_failed line; the run goes on (finding I1). A
+// storage error and an error of the central database make the run fail: BullMQ tries again. Then
+// 1 audit_chain_check row for each entry that is not failed, all in 1 withAudit on the central
+// database, and 1 info line. The run does not throw for a failed entry, and not for an error of
+// the close after the rows are written: a retry would write the rows again. A log line holds no
+// value of a row and no URL.
 import { sql } from 'kysely';
 import { checkAuditChain, type ChainCheckResult } from '../chain-check.js';
 import { isUnavailable } from '../connection.js';
@@ -12,12 +15,13 @@ import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '
 import type { AuditTable } from '../hash.js';
 import { isStorageError, type AuditStore } from '../store.js';
 import { withAudit } from '../with-audit.js';
+import { errorFields, logTableFailed } from './failures.js';
 import type { AuditJobDeps, AuditLogger } from './link.js';
 
 export interface AuditChainCheckEntry extends Omit<ChainCheckResult, 'status'> {
   database: string;
   table: AuditTable;
-  status: 'ok' | 'broken' | 'unavailable';
+  status: 'ok' | 'broken' | 'unavailable' | 'failed';
 }
 
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
@@ -34,11 +38,15 @@ const CHECK_CONTEXT = {
   ip: null,
 } as const;
 
-function unavailableEntry(database: string, table: AuditTable): AuditChainCheckEntry {
+function emptyEntry(
+  database: string,
+  table: AuditTable,
+  status: 'unavailable' | 'failed',
+): AuditChainCheckEntry {
   return {
     database,
     table,
-    status: 'unavailable',
+    status,
     checkedRows: 0,
     lastSeq: null,
     firstBrokenSeq: null,
@@ -76,7 +84,7 @@ function logBroken(logger: AuditLogger, entry: AuditChainCheckEntry): void {
 async function checkDatabase(
   url: string,
   ref: AuditDatabaseRef,
-  options: { logger: AuditLogger; unlinkedMaxAgeMinutes: number; store?: AuditStore },
+  options: AuditChainCheckDeps,
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
   let logged = false;
@@ -89,19 +97,25 @@ async function checkDatabase(
         table,
         unlinkedMaxAgeMinutes: options.unlinkedMaxAgeMinutes,
         ...(options.store === undefined ? {} : { store: options.store }),
+        ...(options.now === undefined ? {} : { now: options.now }),
       });
       entry = { ...result, database: ref.database, table };
     } catch (error) {
       // A storage error can have a network code: it is not a drive that does not answer.
-      if (ref.driveCode === null || isStorageError(error) || !isUnavailable(error)) throw error;
-      if (!logged) {
-        options.logger.error(
-          { event: 'audit_database_unavailable', database: ref.database, drive: ref.driveCode },
-          'audit database unavailable',
-        );
-        logged = true;
+      if (ref.driveCode === null || isStorageError(error)) throw error;
+      if (isUnavailable(error)) {
+        if (!logged) {
+          options.logger.error(
+            { event: 'audit_database_unavailable', database: ref.database, drive: ref.driveCode },
+            'audit database unavailable',
+          );
+          logged = true;
+        }
+        entry = emptyEntry(ref.database, table, 'unavailable');
+      } else {
+        logTableFailed(options.logger, ref.database, table, error);
+        entry = emptyEntry(ref.database, table, 'failed');
       }
-      entry = unavailableEntry(ref.database, table);
     }
     if (entry.status === 'broken') logBroken(options.logger, entry);
     entries.push(entry);
@@ -109,7 +123,7 @@ async function checkDatabase(
   return entries;
 }
 
-// 1 row for each entry, in 1 transaction with the context of the job. One fixed statement; each
+// 1 row for each entry that is not failed, in 1 transaction with the context of the job. One fixed statement; each
 // value is a parameter.
 async function writeResults(
   databases: AuditDatabases,
@@ -117,6 +131,7 @@ async function writeResults(
 ): Promise<void> {
   await withAudit(databases.central, CHECK_CONTEXT, async (trx) => {
     for (const entry of entries) {
+      if (entry.status === 'failed') continue;
       await sql`insert into public.audit_chain_check (database_name, table_name, status,
           checked_rows, last_seq, first_broken_seq, reason)
         values (${entry.database}, ${entry.table}, ${entry.status}, ${entry.checkedRows},
@@ -139,7 +154,8 @@ async function checkAll(
 }
 
 // Each pool of the run is closed, also on an error. An error of the close does not hide the error
-// of the run.
+// of the run. After the rows are written, an error of the close is logged (name and code only),
+// not thrown.
 export async function runAuditChainCheck(
   deps: AuditChainCheckDeps,
 ): Promise<{ entries: AuditChainCheckEntry[] }> {
@@ -151,7 +167,11 @@ export async function runAuditChainCheck(
     await databases.close().catch(() => undefined);
     throw error;
   }
-  await databases.close();
+  try {
+    await databases.close();
+  } catch (error) {
+    deps.logger.error({ event: 'audit_close_failed', ...errorFields(error) }, 'audit close failed');
+  }
   const count = (status: AuditChainCheckEntry['status']): number =>
     entries.filter((entry) => entry.status === status).length;
   deps.logger.info(
@@ -160,6 +180,7 @@ export async function runAuditChainCheck(
       ok: count('ok'),
       broken: count('broken'),
       unavailable: count('unavailable'),
+      failed: count('failed'),
     },
     'audit chain check run',
   );
