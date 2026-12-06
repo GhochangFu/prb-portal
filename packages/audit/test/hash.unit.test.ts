@@ -13,7 +13,7 @@ import {
   parseAuditLine,
   parseLossless,
   type AuditRow,
-  type JsonInput,
+  type JsonValue,
 } from '../src/index.js';
 import { CHANGE_ROW, EVENT_ROW } from './fixed-rows.js';
 
@@ -118,7 +118,7 @@ describe('auditHash', () => {
     (table, row, expected) => {
       const columns = table === 'audit_event' ? AUDIT_EVENT_COLUMNS : AUDIT_CHANGE_COLUMNS;
       expect(columns).toHaveLength(19);
-      const seen = new Set([expected]);
+      const seen = new Set<string>([expected]);
       for (const column of columns) {
         expect(CHANGED[column], column).toBeDefined();
         expect(CHANGED[column], column).not.toEqual(row[column]);
@@ -232,7 +232,7 @@ describe('auditLine and parseAuditLine', () => {
         '1'.repeat(64) +
         '", "actor_role": "candidate", "request_id": "req-0001", "object_type": "application", "recorded_at": "2026-12-06T04:45:30.123456+00:00"}',
     );
-    const columns = without(parseAuditLine(line), 'hash') as JsonInput;
+    const columns = without(parseAuditLine(line), 'hash') as JsonValue;
     expect(sha256(canonicalJson(columns))).toBe(hash);
   });
 
@@ -246,7 +246,7 @@ describe('auditLine and parseAuditLine', () => {
     }
     const back = parseAuditLine('{"id": 9007199254740993, "old_value": {"fee": 100.50}}');
     expect(back.id).toEqual(new JsonNumber('9007199254740993'));
-    expect(canonicalJson(back.old_value as JsonInput)).toBe('{"fee": 100.50}');
+    expect(canonicalJson(back.old_value as JsonValue)).toBe('{"fee": 100.50}');
   });
 
   it('TC-R1-03-52 a line that is not a JSON object is refused', () => {

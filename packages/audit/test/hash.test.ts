@@ -15,6 +15,7 @@ import {
   type Login,
 } from '@prb/test-world';
 import { sql, type Kysely, type Transaction } from 'kysely';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   JsonNumber,
@@ -231,7 +232,7 @@ describe('the hash of the database is auditHash', () => {
   it('TC-R1-03-51 readLinkedLines reads after a seq, up to a limit, also in a transaction of the caller', async () => {
     await fresh();
     const drive = world.appDb(DRIVE, 1);
-    for (let i = 1; i <= 3; i += 1) {
+    for (let i = 1; i <= 8; i += 1) {
       await withAudit(drive, CTX1, insertApp(`A-${String(i).padStart(4, '0')}`));
     }
     await world.link(DRIVE);
@@ -272,15 +273,26 @@ describe('the hash of the database is auditHash', () => {
     const u = unlinked[0] ?? {};
     const id = text(u.id);
 
-    const statements: [string, unknown[]][] = [
+    // The 5 statements of the test case. Each SQL text is a literal (no dynamic SQL).
+    const statements = (client: pg.Client): [string, () => Promise<unknown>][] => [
       [
-        'update audit_change set seq = $1, prev_hash = $2, hash = $3, linked_at = now() where id = $4',
-        [n + 1, h, 'a'.repeat(64), id],
+        '(1) update of the link columns',
+        () =>
+          client.query(
+            'update audit_change set seq = $1, prev_hash = $2, hash = $3, linked_at = now() where id = $4',
+            [n + 1, h, 'a'.repeat(64), id],
+          ),
       ],
-      ["update audit_change set new_row = '{}' where id = $1", [id]],
-      ['update audit_change set seq = $1 where id = $2', [n + 1, id]],
-      ['delete from audit_change where id = $1', [id]],
-      ['truncate audit_change', []],
+      [
+        '(2) update of new_row',
+        () => client.query("update audit_change set new_row = '{}' where id = $1", [id]),
+      ],
+      [
+        '(3) update of seq',
+        () => client.query('update audit_change set seq = $1 where id = $2', [n + 1, id]),
+      ],
+      ['(4) delete', () => client.query('delete from audit_change where id = $1', [id])],
+      ['(5) truncate', () => client.query('truncate audit_change')],
     ];
     const logins: [string, Login, boolean][] = [
       ['prb_app', APP, false],
@@ -292,8 +304,8 @@ describe('the hash of the database is auditHash', () => {
       await withLogin(world, login, DRIVE, async (client) => {
         if (owner) await client.query('set role prb_owner');
         // Each statement alone: its own transaction.
-        for (const [statement, values] of statements) {
-          const error = (await rejection(client.query(statement, values))) as {
+        for (const [statement, run] of statements(client)) {
+          const error = (await rejection(run())) as {
             code?: string;
             message?: string;
           };
