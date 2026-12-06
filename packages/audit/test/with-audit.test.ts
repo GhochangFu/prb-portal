@@ -700,6 +700,65 @@ describe('withAudit', () => {
     }
   });
 
+  it('TC-R1-03-43 no setting stays after a call that sets all 7 values', async () => {
+    const drive = await fresh();
+    await withAudit(drive, CTX1, insertApp('A-0001'));
+    const one = world.appDb(DRIVE, 1);
+    const context = { ...CTX1, reason: 'Correction by board order', orderNo: 'PRB/2026/ORD-17' };
+    const inside = await withAudit(one, context, async (trx) => {
+      await sql`update application set caste = ${'SC'} where application_no = ${'A-0001'}`.execute(
+        trx,
+      );
+      const result = await sql<Row>`select pg_backend_pid() as pid,
+        current_setting('prb.reason', true) as reason,
+        current_setting('prb.order_no', true) as order_no`.execute(trx);
+      return result.rows[0];
+    });
+    expect(inside).toMatchObject({ reason: context.reason, order_no: context.orderNo });
+
+    const settings = await sql<Row>`select pg_backend_pid() as pid,
+      current_setting('prb.actor_id', true) as actor_id,
+      current_setting('prb.actor_role', true) as actor_role,
+      current_setting('prb.ip', true) as ip,
+      current_setting('prb.device', true) as device,
+      current_setting('prb.request_id', true) as request_id,
+      current_setting('prb.reason', true) as reason,
+      current_setting('prb.order_no', true) as order_no`.execute(one);
+    const row = settings.rows[0] ?? {};
+    expect(row.pid).toBe(inside?.pid);
+    for (const name of [
+      'actor_id',
+      'actor_role',
+      'ip',
+      'device',
+      'request_id',
+      'reason',
+      'order_no',
+    ]) {
+      expect(['', null], name).toContain(row[name]);
+    }
+  });
+
+  it('TC-R1-03-36 a context without oldValue and newValue gives SQL null, not a JSON null', async () => {
+    const drive = await fresh();
+    const from = await mark();
+    const context: AuditContext = {
+      actorId: 'staff-7',
+      actorRole: 'prb_user',
+      action: 'application.view',
+      ip: '198.51.100.4',
+    };
+    await withAudit(drive, context, () => Promise.resolve());
+    const nulls = await withAdmin(world, DRIVE, async (admin) => {
+      const result = await admin.query<Row>(
+        'select old_value is null as old_value, new_value is null as new_value, object_type is null as object_type, device is null as device from audit_event where id > $1',
+        [from.event],
+      );
+      return result.rows;
+    });
+    expect(nulls).toEqual([{ old_value: true, new_value: true, object_type: true, device: true }]);
+  });
+
   it('TC-R1-03-50 the first row of a new drive is linked with seq 1 and 64 times 0', async () => {
     await world.stateA('drive_n');
     const database = driveDb('drive_n');
