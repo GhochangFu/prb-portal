@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootstrapRoles } from '../src/index.js';
+import { startConfiguredServer, type ConfiguredServer } from './support/configured-server.js';
 import { ROLE_ATTRIBUTES } from './support/roles.js';
 import { startWorld, type World } from './support/world.js';
 
@@ -115,5 +116,34 @@ describe('bootstrapRoles', () => {
     for (const secret of ['mig-Test-Pw1', 'app-Test-Pw2', 'app-Test-Pw3']) {
       expect(text).not.toContain(secret);
     }
+  });
+});
+
+describe('bootstrapRoles on a server with a password policy', () => {
+  let server: ConfiguredServer;
+
+  beforeAll(async () => {
+    // passwordcheck refuses a password shorter than 8 characters inside ALTER ROLE.
+    server = await startConfiguredServer({ shared_preload_libraries: 'passwordcheck' });
+  });
+
+  afterAll(async () => {
+    await server.stop();
+  });
+
+  it('TC-R1-02-02 a refused password reaches neither the error nor the server log', async () => {
+    const passwords = { PRB_MIGRATOR_PASSWORD: 'mig-Pw1', PRB_APP_PASSWORD: 'app-Test-Pw2' };
+
+    const failure = await bootstrapRoles(server.adminUrl, passwords).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe('bootstrap_failed (SQLSTATE 22023)');
+    const log = await server.logs();
+    // The refusal is in the log, so the log is the right one.
+    expect(log).toContain('ERROR:');
+    for (const secret of Object.values(passwords)) expect(log).not.toContain(secret);
   });
 });
