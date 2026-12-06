@@ -225,6 +225,19 @@ describe('the audit context of a request', () => {
     expect(CLIENT_IPS).toContain(events[0]?.ip);
   });
 
+  it('TC-R1-03-47 (f) with TRUST_PROXY_HOPS 1, an IPv6 address that the proxy added is used', async () => {
+    const { server } = await app({ guard: TestSessionGuard, trustProxyHops: 1 });
+    const before = await counts();
+    const res = await request(server)
+      .post('/test/audit')
+      .set('X-Forwarded-For', '198.51.100.5, 2001:db8::9')
+      .send({ name: 'Rahim Sk' });
+    expect(res.status).toBe(201);
+    const events = await newRows('audit_event', before.audit_event);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.ip).toBe('2001:db8::9');
+  });
+
   it('TC-R1-03-48 a caller without login gets 401 and changes nothing', async () => {
     const { server } = await app();
     const before = await counts();
