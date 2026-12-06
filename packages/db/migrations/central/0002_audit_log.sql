@@ -285,4 +285,155 @@ revoke all on function audit_guard_row() from public;
 revoke all on function audit_row_hash(text, jsonb) from public;
 revoke all on function audit_link(text) from public;
 grant execute on function audit_link(text) to prb_app;
+
+-- The record of each daily copy of an audit table to write-once storage (design 14.5).
+create table audit_copy (
+  table_name    text        not null,
+  day           date        not null,
+  first_seq     bigint,
+  last_seq      bigint,
+  row_count     bigint      not null,
+  last_hash     text,
+  object_key    text        not null,
+  object_sha256 text        not null,
+  copied_at     timestamptz not null default now(),
+  constraint audit_copy_pkey primary key (table_name, day),
+  constraint audit_copy_table_name_check check (table_name in ('audit_event', 'audit_change')),
+  constraint audit_copy_row_count_check check (row_count >= 0),
+  constraint audit_copy_object_sha256_check check (object_sha256 ~ '^[0-9a-f]{64}$')
+);
+grant select, insert on audit_copy to prb_app;
+
+-- The trigger function of each data table (design 14.2): 1 audit_change row for each row change
+-- and for each TRUNCATE. The arguments are the primary key columns (row_key). The actor columns
+-- come from the settings of the transaction (prb.*) only for the application login: each other
+-- login (a person with SQL, the migration login) is recorded by its database user only, so it
+-- cannot write an actor that it is not. A change by prb_app without an actor role is refused.
+-- Security definer: the trigger must also work for a login with no right on audit_change.
+create function audit_record_change() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
+  set extra_float_digits = 1
+as $$
+declare
+  v_actor_id text;
+  v_actor_role text;
+  v_ip inet;
+  v_device text;
+  v_request_id text;
+  v_reason text;
+  v_order_no text;
+  v_old jsonb;
+  v_new jsonb;
+  v_key jsonb;
+begin
+  if session_user = 'prb_app' then
+    v_actor_role := nullif(current_setting('prb.actor_role', true), '');
+    if v_actor_role is null then
+      raise exception 'audit_context_missing' using errcode = '42501';
+    end if;
+    v_actor_id := nullif(current_setting('prb.actor_id', true), '');
+    v_ip := nullif(current_setting('prb.ip', true), '')::inet;
+    v_device := nullif(current_setting('prb.device', true), '');
+    v_request_id := nullif(current_setting('prb.request_id', true), '');
+    v_reason := nullif(current_setting('prb.reason', true), '');
+    v_order_no := nullif(current_setting('prb.order_no', true), '');
+  end if;
+  if TG_OP in ('UPDATE', 'DELETE') then
+    v_old := to_jsonb(old);
+  end if;
+  if TG_OP in ('INSERT', 'UPDATE') then
+    v_new := to_jsonb(new);
+  end if;
+  -- No key for a TRUNCATE, and none for a table without a primary key (no argument).
+  select jsonb_object_agg(k.name, coalesce(v_new, v_old) -> k.name) into v_key
+    from unnest(TG_ARGV) as k(name)
+   where TG_OP <> 'TRUNCATE';
+  insert into audit_change (request_id, actor_id, actor_role, ip, device, reason, order_no,
+      table_name, operation, row_key, old_row, new_row)
+    values (v_request_id, v_actor_id, v_actor_role, v_ip, v_device, v_reason, v_order_no,
+      TG_TABLE_NAME, TG_OP, v_key, v_old, v_new);
+  return null;
+end $$;
+
+-- Gives each base table of schema public, except the audit tables, the triggers audit_row and
+-- audit_truncate if it does not have them. The arguments of audit_row are the primary key columns
+-- in key order. The table and column names come from the catalog only. A trigger that is there
+-- but disabled is not enabled: audit_trigger_problems reports it. The migration runner calls this
+-- function after each file (owner only).
+create function audit_ensure_triggers() returns void
+  language plpgsql set search_path = public, pg_temp
+as $$
+declare
+  v_table record;
+  v_args text;
+begin
+  for v_table in
+    select c.oid, c.relname from pg_catalog.pg_class c
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r'
+       and c.relname not in ('audit_event', 'audit_change')
+     order by c.relname
+  loop
+    select coalesce(string_agg(format('%I', a.attname), ', ' order by k.n), '') into v_args
+      from pg_catalog.pg_constraint p
+      cross join lateral unnest(p.conkey) with ordinality as k(attnum, n)
+      join pg_catalog.pg_attribute a on a.attrelid = p.conrelid and a.attnum = k.attnum
+     where p.conrelid = v_table.oid and p.contype = 'p';
+    if not exists (select 1 from pg_catalog.pg_trigger t
+        where t.tgrelid = v_table.oid and t.tgname = 'audit_row') then
+      execute format('create trigger audit_row after insert or update or delete on public.%I '
+        'for each row execute function public.audit_record_change(%s)', v_table.relname, v_args);
+    end if;
+    if not exists (select 1 from pg_catalog.pg_trigger t
+        where t.tgrelid = v_table.oid and t.tgname = 'audit_truncate') then
+      execute format('create trigger audit_truncate after truncate on public.%I '
+        'for each statement execute function public.audit_record_change()', v_table.relname);
+    end if;
+  end loop;
+end $$;
+
+-- One row for each missing or disabled trigger of the audit log: a data table without an enabled
+-- audit_row or audit_truncate, an audit table without an enabled audit_stamp, audit_guard_row or
+-- audit_guard_stmt. problem is the name of the trigger. No row: the audit log is complete.
+create function audit_trigger_problems() returns table (table_name text, problem text)
+  language sql stable set search_path = pg_catalog, pg_temp
+as $$
+  select c.relname::text, w.name
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join lateral unnest(case when c.relname in ('audit_event', 'audit_change')
+      then array['audit_stamp', 'audit_guard_row', 'audit_guard_stmt']
+      else array['audit_row', 'audit_truncate'] end) as w(name)
+   where n.nspname = 'public' and c.relkind = 'r'
+     and not exists (select 1 from pg_trigger t
+       where t.tgrelid = c.oid and t.tgname = w.name and t.tgenabled in ('O', 'A'))
+   order by 1, 2
+$$;
+
+revoke all on function audit_record_change() from public;
+revoke all on function audit_ensure_triggers() from public;
+revoke all on function audit_trigger_problems() from public;
+grant execute on function audit_trigger_problems() to prb_app;
 -- audit:common:end
+
+-- The result of each run of the chain check (design 14.4), for each database and audit table.
+create table audit_chain_check (
+  id               bigint      generated always as identity,
+  database_name    text        not null,
+  table_name       text        not null,
+  checked_at       timestamptz not null default now(),
+  status           text        not null,
+  checked_rows     bigint,
+  last_seq         bigint,
+  first_broken_seq bigint,
+  reason           text,
+  constraint audit_chain_check_pkey primary key (id),
+  constraint audit_chain_check_status_check check (status in ('ok', 'broken', 'unavailable')),
+  constraint audit_chain_check_reason_check check (reason in ('hash_mismatch',
+    'prev_hash_mismatch', 'missing_row', 'copy_mismatch', 'trigger_missing',
+    'unlinked_row_too_old'))
+);
+grant select, insert on audit_chain_check to prb_app;
+
+-- Each data table of this database gets its audit triggers. This statement stays last.
+select audit_ensure_triggers();

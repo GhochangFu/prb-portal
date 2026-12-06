@@ -18,9 +18,83 @@ export interface SchemaMigrationTable {
   applied_at: ColumnType<Date, never, never>;
 }
 
+// The audit tables (migration 0002) accept INSERT only. The database sets the id, the stamps
+// (recorded_at, db_user, txid) and the link columns (seq, prev_hash, hash, linked_at): an insert
+// cannot give them, and no column can be updated. bigint columns are strings (node-pg).
+type Stamp<T> = ColumnType<T, never, never>;
+type InsertOnly<T> = ColumnType<T, T | undefined, never>;
+// A jsonb value: the object of a row (to_jsonb) or null.
+type JsonObject = Record<string, unknown>;
+
+interface AuditCommonColumns {
+  id: Stamp<string>;
+  seq: Stamp<string | null>;
+  prev_hash: Stamp<string | null>;
+  hash: Stamp<string | null>;
+  linked_at: Stamp<Date | null>;
+  recorded_at: Stamp<Date>;
+  db_user: Stamp<string>;
+  txid: Stamp<string>;
+  request_id: InsertOnly<string | null>;
+  actor_id: InsertOnly<string | null>;
+  ip: InsertOnly<string | null>;
+  device: InsertOnly<string | null>;
+  reason: InsertOnly<string | null>;
+  order_no: InsertOnly<string | null>;
+}
+
+export interface AuditEventTable extends AuditCommonColumns {
+  actor_role: ColumnType<string, string, never>;
+  action: ColumnType<string, string, never>;
+  object_type: InsertOnly<string | null>;
+  object_id: InsertOnly<string | null>;
+  old_value: InsertOnly<unknown>;
+  new_value: InsertOnly<unknown>;
+}
+
+export interface AuditChangeTable extends AuditCommonColumns {
+  actor_role: InsertOnly<string | null>;
+  table_name: ColumnType<string, string, never>;
+  operation: ColumnType<'INSERT' | 'UPDATE' | 'DELETE' | 'TRUNCATE', string, never>;
+  row_key: InsertOnly<JsonObject | null>;
+  old_row: InsertOnly<JsonObject | null>;
+  new_row: InsertOnly<JsonObject | null>;
+}
+
+// One row for each daily copy of an audit table to write-once storage.
+export interface AuditCopyTable {
+  table_name: ColumnType<'audit_event' | 'audit_change', 'audit_event' | 'audit_change', never>;
+  // node-pg returns a date as a JavaScript Date.
+  day: ColumnType<Date, Date | string, never>;
+  first_seq: ColumnType<string | null, string | number | bigint | null | undefined, never>;
+  last_seq: ColumnType<string | null, string | number | bigint | null | undefined, never>;
+  row_count: ColumnType<string, string | number | bigint, never>;
+  last_hash: InsertOnly<string | null>;
+  object_key: ColumnType<string, string, never>;
+  object_sha256: ColumnType<string, string, never>;
+  copied_at: ColumnType<Date, Date | string | undefined, never>;
+}
+
+// One row for each run of the chain check on one audit table (central database only).
+export interface AuditChainCheckTable {
+  id: Stamp<string>;
+  database_name: ColumnType<string, string, never>;
+  table_name: ColumnType<string, string, never>;
+  checked_at: ColumnType<Date, Date | string | undefined, never>;
+  status: ColumnType<'ok' | 'broken' | 'unavailable', 'ok' | 'broken' | 'unavailable', never>;
+  checked_rows: ColumnType<string | null, string | number | bigint | null | undefined, never>;
+  last_seq: ColumnType<string | null, string | number | bigint | null | undefined, never>;
+  first_broken_seq: ColumnType<string | null, string | number | bigint | null | undefined, never>;
+  reason: InsertOnly<string | null>;
+}
+
 export interface CentralDatabase {
   drive_database: DriveDatabaseTable;
   schema_migration: SchemaMigrationTable;
+  audit_event: AuditEventTable;
+  audit_change: AuditChangeTable;
+  audit_copy: AuditCopyTable;
+  audit_chain_check: AuditChainCheckTable;
 }
 
 // Kysely table types of a drive database.
@@ -61,4 +135,7 @@ export interface DriveDatabase {
   application: ApplicationTable;
   drive_column: DriveColumnTable;
   schema_migration: SchemaMigrationTable;
+  audit_event: AuditEventTable;
+  audit_change: AuditChangeTable;
+  audit_copy: AuditCopyTable;
 }

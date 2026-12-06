@@ -19,7 +19,8 @@ export type DbErrorCode =
   | 'invalid_view_column'
   | 'view_column_conflict'
   | 'invalid_drive_column'
-  | 'drive_column_exists';
+  | 'drive_column_exists'
+  | 'audit_trigger_disabled';
 
 export type MigrationErrorCode = Extract<
   DbErrorCode,
@@ -30,6 +31,7 @@ export type MigrationErrorCode = Extract<
   | 'migration_failed'
   | 'migration_not_transactional'
   | 'lock_timeout'
+  | 'audit_trigger_disabled'
 >;
 
 export class DbPlatformError extends Error {

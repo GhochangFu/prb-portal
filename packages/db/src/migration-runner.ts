@@ -1,5 +1,6 @@
 // Runs migration files in one transaction, with a history table, checksums and one lock.
 import { sql, type Kysely, type Transaction } from 'kysely';
+import { ensureAuditTriggers } from './audit-triggers.js';
 import { MigrationError } from './errors.js';
 import type { MigrationFile } from './migration-files.js';
 import { controlsTransaction } from './migration-scan.js';
@@ -131,10 +132,13 @@ export async function runMigrations(
     for (const file of pending) {
       try {
         await executeMigrationSql(trx, file);
+        // Each new data table gets its audit triggers; a file that turns one off fails.
+        await ensureAuditTriggers(trx, file.name);
         await sql`insert into schema_migration (name, checksum) values (${file.name}, ${file.checksum})`.execute(
           trx,
         );
       } catch (error) {
+        if (error instanceof MigrationError) throw error;
         const sqlState = sqlStateOf(error);
         const detail = messageOf(error);
         throw new MigrationError(sqlState === '55P03' ? 'lock_timeout' : 'migration_failed', {
