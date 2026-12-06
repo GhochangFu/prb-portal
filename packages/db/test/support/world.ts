@@ -3,7 +3,7 @@
 import { startPostgres } from '@prb/testing';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
-import { bootstrapRoles } from '../../src/index.js';
+import { bootstrapRoles, migrateCentral } from '../../src/index.js';
 import { dropDatabase } from './sql.js';
 
 export const MIGRATOR_PASSWORD = 'mig-Test-Pw1';
@@ -20,6 +20,7 @@ export interface World {
   as(user: string, password: string, database: string): Promise<pg.Client>;
   reset(): Promise<void>; // drop each database prb_*; keep the roles
   stateR(): Promise<void>; // reset() + bootstrapRoles with the 2 test passwords
+  stateC(): Promise<void>; // stateR() + migrateCentral with the migration login
   stop(): Promise<void>;
 }
 
@@ -78,6 +79,10 @@ export async function startWorld(): Promise<World> {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
       });
+    },
+    async stateC() {
+      await world.stateR();
+      await migrateCentral({ url: world.migratorUrl });
     },
     stop: () => service.stop(),
   };
