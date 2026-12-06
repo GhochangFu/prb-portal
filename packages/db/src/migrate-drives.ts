@@ -6,7 +6,7 @@ import { MigrationError, type MigrationErrorCode } from './errors.js';
 import { driveHooks } from './flat-views.js';
 import type { MigrationOptions } from './migrate-central.js';
 import { DRIVE_MIGRATIONS_DIR, loadMigrationFiles } from './migration-files.js';
-import { assertMigrationLogin, runMigrations } from './migration-runner.js';
+import { assertMigrationLogin, runMigrations, sqlStateOf } from './migration-runner.js';
 import { listDrives, setSchemaVersion } from './registry.js';
 import type { CentralDatabase } from './schema.js';
 
@@ -58,21 +58,28 @@ export async function migrateAllDrives(options: MigrationOptions): Promise<Migra
         await assertMigrationLogin(driveDb);
         ({ applied } = await runMigrations(driveDb, files, driveHooks()));
       } catch (error) {
-        const reason: DriveFailureReason | undefined =
+        // Any other error of this drive (for example a dropped database, 3D000) is a failure of
+        // this drive too. Only its SQLSTATE is kept: its message can hold a statement.
+        const reason: DriveFailureReason =
           error instanceof MigrationError
             ? error.code
             : isUnavailable(error)
               ? 'drive_unavailable'
-              : undefined;
-        if (reason === undefined) throw error;
+              : 'migration_failed';
         const fields = error instanceof MigrationError ? error : undefined;
+        const sqlState =
+          fields === undefined
+            ? reason === 'migration_failed'
+              ? sqlStateOf(error)
+              : undefined
+            : fields.sqlState;
         return {
           status: 'failed',
           drives,
           failedDrive: row.driveCode,
           reason,
           ...(fields?.migration === undefined ? {} : { migration: fields.migration }),
-          ...(fields?.sqlState === undefined ? {} : { sqlState: fields.sqlState }),
+          ...(sqlState === undefined ? {} : { sqlState }),
           ...(fields?.detail === undefined ? {} : { detail: fields.detail }),
           migrated: drives.map((d) => d.code),
           notStarted: ready.slice(index + 1).map((r) => r.driveCode),

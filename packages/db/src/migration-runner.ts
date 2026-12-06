@@ -7,7 +7,7 @@ import { executeMigrationSql } from './migration-sql.js';
 
 const LOGIN_REFUSED = new Set(['28P01', '28000', '42501']);
 
-function sqlStateOf(error: unknown): string | undefined {
+export function sqlStateOf(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'code' in error) {
     const code = error.code;
     if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
