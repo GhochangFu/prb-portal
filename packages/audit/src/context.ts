@@ -42,6 +42,12 @@ function hasContent(text: string | null | undefined): boolean {
   return typeof text === 'string' && text.trim() !== '';
 }
 
+// True when the value is an IP address that PostgreSQL inet accepts. A zone id (fe80::1%eth0)
+// passes isIP, but inet refuses it. The API uses the same check (a 400, not a 500).
+export function isAuditIp(value: unknown): boolean {
+  return typeof value === 'string' && !value.includes('%') && isIP(value) !== 0;
+}
+
 // Checks the actor context before the transaction of withAudit starts. Returns a copy with
 // `device` cut to 512 code points. Throws AuditError. It does not use the database.
 export function validateAuditContext(context: AuditContext): AuditContext {
@@ -62,12 +68,7 @@ export function validateAuditContext(context: AuditContext): AuditContext {
   if (typeof orderNo === 'string' && length(orderNo) > ORDER_NO_MAX) {
     throw new AuditError('order_no_too_long');
   }
-  // A zone id (fe80::1%eth0) passes isIP, but PostgreSQL inet refuses it.
-  if (
-    ip === null
-      ? actorRole !== 'system'
-      : typeof ip !== 'string' || ip.includes('%') || isIP(ip) === 0
-  ) {
+  if (ip === null ? actorRole !== 'system' : !isAuditIp(ip)) {
     throw new AuditError('invalid_ip');
   }
 

@@ -1,6 +1,6 @@
 export { AuditError, AuditJobError } from './errors.js';
 export type { AuditErrorCode, AuditJobErrorCode } from './errors.js';
-export { ACTOR_ROLES, validateAuditContext } from './context.js';
+export { ACTOR_ROLES, isAuditIp, validateAuditContext } from './context.js';
 export type { ActorRole, AuditContext } from './context.js';
 export { withAudit } from './with-audit.js';
 export type { WithAuditOptions } from './with-audit.js';
