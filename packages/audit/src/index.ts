@@ -13,3 +13,5 @@ export {
   parseAuditLine,
 } from './hash.js';
 export type { AuditRow, AuditTable } from './hash.js';
+export { checkAuditChain } from './chain-check.js';
+export type { ChainCheckOptions, ChainCheckResult, ChainReason } from './chain-check.js';
