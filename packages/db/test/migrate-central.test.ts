@@ -91,9 +91,7 @@ describe('migrateCentral', () => {
       }
       expect(await tables(client)).toContain('drive_database');
       const owners = await client.query<{ relname: string; owner: string }>(
-        `select c.relname, pg_get_userbyid(c.relowner) as owner
-           from pg_class c join pg_namespace n on n.oid = c.relnamespace
-          where n.nspname = 'public' and c.relkind in ('r','v','S')`,
+        "select c.relname, pg_get_userbyid(c.relowner) as owner from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r','v','S')",
       );
       expect(owners.rows.length).toBeGreaterThanOrEqual(1);
       for (const row of owners.rows) {
@@ -119,7 +117,7 @@ describe('migrateCentral', () => {
       const result = await migrateCentral({ url: world.migratorUrl, migrationsDir: dir });
       expect(result).toEqual({ applied: ['9001_test_probe'] });
       const owner = await client.query<{ owner: string }>(
-        `select pg_get_userbyid(relowner) as owner from pg_class where relname = 't_probe'`,
+        "select pg_get_userbyid(relowner) as owner from pg_class where relname = 't_probe'",
       );
       expect(owner.rows).toEqual([{ owner: 'prb_owner' }]);
       const after = await history(client);

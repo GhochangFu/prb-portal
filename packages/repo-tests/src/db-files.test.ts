@@ -52,7 +52,7 @@ describe('db package files', () => {
           rules?: Record<string, unknown>;
         };
         const rule = config.rules?.['no-restricted-syntax'];
-        const severity = Array.isArray(rule) ? rule[0] : rule;
+        const severity: unknown = Array.isArray(rule) ? (rule[0] as unknown) : rule;
         if (severity !== 2 && severity !== 'error') exempt.push(relative(repoRoot, file));
       }
       expect(exempt).toEqual(['packages/db/src/migration-sql.ts']);
