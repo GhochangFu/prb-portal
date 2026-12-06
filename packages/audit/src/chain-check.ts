@@ -5,7 +5,9 @@
 // 3. the highest last seq of audit_chain_check (central database) for this database and table;
 // 4. an unlinked row that is older than the limit.
 // With a store (the write-once copies of design 14.4), also these steps:
-// - the manifests of the table (the oldest version of each *.manifest.json key; never audit_copy).
+// - the manifests of the table (the oldest version of each *.manifest.json key, also of a key with
+//   a delete marker; never audit_copy). A manifest key that is not the key of a day, or a manifest
+//   over 4096 bytes, is a copy_mismatch without a seq.
 //   They are read before step 2: each row of a manifest was linked before the manifest was put, so
 //   step 2 reads it. The highest lastSeq of the manifests is also an expected last seq of step 3;
 // - after step 2, for each manifest with rows: the oldest version of its data object, and each line
@@ -20,7 +22,12 @@ import { openAuditDatabases } from './databases.js';
 import { copyPrefix } from './days.js';
 import { auditHash, parseAuditLine, type AuditRow, type AuditTable } from './hash.js';
 import { readLinkedRows } from './rows.js';
-import { storage, type AuditStore } from './store.js';
+import {
+  MAX_COPY_OBJECT_BYTES,
+  storage,
+  type AuditStore,
+  type AuditStoredVersion,
+} from './store.js';
 
 export type ChainReason =
   | 'hash_mismatch'
@@ -52,6 +59,9 @@ const PAGE_ROWS = 1000;
 const ZERO_HASH = '0'.repeat(64);
 const DEFAULT_MAX_AGE_MINUTES = 60;
 const MANIFEST_SUFFIX = '.manifest.json';
+// The key of a manifest after the prefix: the day YYYY/MM/DD.
+const MANIFEST_NAME = /^[0-9]{4}\/[0-9]{2}\/[0-9]{2}\.manifest\.json$/;
+const MAX_MANIFEST_BYTES = 4096;
 const DATA_SUFFIX = '.ndjson';
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const INTEGER = /^-?[0-9]+$/;
@@ -162,12 +172,14 @@ function lowest(problems: readonly Problem[]): Problem | undefined {
   return found;
 }
 
-// A manifest with rows: its data object holds the lines of seq firstSeq to lastSeq.
+// A manifest with rows: its data object holds rowCount lines, of seq firstSeq to lastSeq.
 interface Manifest {
   key: string;
   firstSeq: bigint;
   lastSeq: bigint;
+  rowCount: bigint;
   sha256: string;
+  data: AuditStoredVersion | undefined; // the oldest version of the data object
 }
 
 interface Manifests {
@@ -209,8 +221,12 @@ function jsonObject(text: string): Record<string, unknown> | undefined {
 
 // Reads one manifest: the manifest written by the daily copy ({ firstSeq, lastSeq, rowCount,
 // lastHash, sha256 }), with rows or without. Else a problem at its firstSeq, if that is known.
-function readManifest(key: string, bytes: Uint8Array | undefined): Manifest | 'empty' | Problem {
-  const text = bytes === undefined ? undefined : decode(bytes);
+function readManifest(
+  key: string,
+  bytes: Uint8Array,
+  data: AuditStoredVersion | undefined,
+): Manifest | 'empty' | Problem {
+  const text = decode(bytes);
   const fields = text === undefined ? undefined : jsonObject(text);
   const firstSeq = seqOf(fields?.firstSeq);
   const lastSeq = seqOf(fields?.lastSeq);
@@ -221,24 +237,37 @@ function readManifest(key: string, bytes: Uint8Array | undefined): Manifest | 'e
     if (isZero && fields?.firstSeq === null && fields.lastSeq === null) return 'empty';
     const count = seqOf(rowCount);
     if (firstSeq !== undefined && lastSeq !== undefined && count !== undefined) {
-      if (firstSeq <= lastSeq) return { key, firstSeq, lastSeq, sha256 };
+      if (count === lastSeq - firstSeq + 1n) {
+        return { key, firstSeq, lastSeq, rowCount: count, sha256, data };
+      }
     }
   }
   return { reason: 'copy_mismatch', seq: firstSeq ?? null };
 }
 
-// The manifests of the copies of the table, each read in its oldest version. A data object
-// without a manifest is not read: the next daily copy puts its manifest.
+// The manifests of the copies of the table, each read in its oldest version, from 1 listing of
+// the versions: a delete marker does not hide a key. A data object without a manifest is not read:
+// the next daily copy puts its manifest. A manifest at a key that is not the key of a day, with no
+// version, or over MAX_MANIFEST_BYTES is not read: it is a problem without a seq.
 async function readManifests(
   store: AuditStore,
   database: string,
   table: AuditTable,
 ): Promise<Manifests> {
   const manifests: Manifests = { withRows: [], lastSeq: null, problems: [] };
-  const keys = await storage(() => store.list(copyPrefix(database, table)));
-  for (const key of keys) {
+  const prefix = copyPrefix(database, table);
+  const keys = await storage(() => store.listOldest(prefix));
+  const versions = new Map(keys.map((entry) => [entry.key, entry.oldest]));
+  for (const { key, oldest } of keys) {
     if (!key.endsWith(MANIFEST_SUFFIX)) continue;
-    const read = readManifest(key, await storage(() => store.getOldest(key)));
+    const named = key.startsWith(prefix) && MANIFEST_NAME.test(key.slice(prefix.length));
+    if (!named || oldest === undefined || oldest.size > MAX_MANIFEST_BYTES) {
+      manifests.problems.push({ reason: 'copy_mismatch', seq: null });
+      continue;
+    }
+    const bytes = await storage(() => store.getVersion(key, oldest.versionId));
+    const dataKey = `${key.slice(0, -MANIFEST_SUFFIX.length)}${DATA_SUFFIX}`;
+    const read = readManifest(key, bytes, versions.get(dataKey));
     if (read === 'empty') continue;
     if ('reason' in read) {
       manifests.problems.push(read);
@@ -252,12 +281,13 @@ async function readManifests(
   return manifests;
 }
 
-// The seq and the hash of each line of a data object, or null when a line cannot be read or has
-// a seq outside the manifest.
+// The seq and the hash of each line of a data object, or null when the number of lines is not
+// rowCount, or a line cannot be read or has a seq outside the manifest.
 function readLines(bytes: Uint8Array, manifest: Manifest): { seq: bigint; hash: unknown }[] | null {
   const text = decode(bytes);
   if (text === undefined) return null;
   const lines = (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n');
+  if (BigInt(lines.length) !== manifest.rowCount) return null;
   const read: { seq: bigint; hash: unknown }[] = [];
   for (const line of lines) {
     const fields = jsonObject(line);
@@ -284,8 +314,9 @@ async function rowHashes(
 }
 
 // Compares the data object of one manifest with the linked rows. The problem with the lowest seq,
-// or undefined. A data object that is missing, that has other bytes than the manifest, or a line
-// that cannot be read is a copy_mismatch at the firstSeq of the manifest.
+// or undefined. A data object that is missing, over MAX_COPY_OBJECT_BYTES (not read), with other
+// bytes than the manifest, with another number of lines than rowCount, or with a line that cannot
+// be read is a copy_mismatch at the firstSeq of the manifest.
 async function compareCopy(
   db: Kysely<unknown>,
   store: AuditStore,
@@ -293,9 +324,10 @@ async function compareCopy(
   manifest: Manifest,
 ): Promise<Problem | undefined> {
   const atFirst: Problem = { reason: 'copy_mismatch', seq: manifest.firstSeq };
+  const { data } = manifest;
+  if (data === undefined || data.size > MAX_COPY_OBJECT_BYTES) return atFirst;
   const dataKey = `${manifest.key.slice(0, -MANIFEST_SUFFIX.length)}${DATA_SUFFIX}`;
-  const bytes = await storage(() => store.getOldest(dataKey));
-  if (bytes === undefined) return atFirst;
+  const bytes = await storage(() => store.getVersion(dataKey, data.versionId));
   if (createHash('sha256').update(bytes).digest('hex') !== manifest.sha256) return atFirst;
   const lines = readLines(bytes, manifest);
   if (lines === null) return atFirst;

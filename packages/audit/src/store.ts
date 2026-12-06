@@ -6,7 +6,6 @@ import {
   GetObjectCommand,
   GetObjectLockConfigurationCommand,
   ListObjectVersionsCommand,
-  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
   type ObjectVersion,
@@ -22,6 +21,22 @@ export interface AuditS3Config {
   secretAccessKey: string | undefined;
 }
 
+// The largest copy object that the chain check reads: a larger data object is a copy_mismatch.
+// The daily copy does not check it (a day of more than 512 MiB is not expected).
+export const MAX_COPY_OBJECT_BYTES = 512 * 1024 * 1024;
+
+// The oldest version of a key: its id and its size in bytes.
+export interface AuditStoredVersion {
+  versionId: string;
+  size: number;
+}
+
+// A key of the store. oldest is undefined when the key has only delete markers.
+export interface AuditStoreKey {
+  key: string;
+  oldest: AuditStoredVersion | undefined;
+}
+
 export interface AuditStore {
   // Throws AuditJobError('bucket_not_write_once') when the bucket has no Object Lock.
   assertWriteOnce(): Promise<void>;
@@ -29,8 +44,13 @@ export interface AuditStore {
   put(key: string, body: Uint8Array, retainUntil: Date): Promise<void>;
   // The bytes of the oldest version of the key, or undefined when the key has no version.
   getOldest(key: string): Promise<Uint8Array | undefined>;
-  // The keys with the prefix, in byte order.
+  // The bytes of the version of the key.
+  getVersion(key: string, versionId: string): Promise<Uint8Array>;
+  // The keys with the prefix that have a version or a delete marker, in byte order. A delete
+  // marker does not hide a key.
   list(prefix: string): Promise<string[]>;
+  // The same keys, each with its oldest version, from 1 listing of the versions.
+  listOldest(prefix: string): Promise<AuditStoreKey[]>;
 }
 
 // The errors of the store calls of the jobs. A storage error can have a network code (for example
@@ -66,6 +86,54 @@ export function createS3AuditStore(config: AuditS3Config): AuditStore {
   });
   const Bucket = config.bucket;
 
+  async function getVersion(key: string, versionId: string): Promise<Uint8Array> {
+    const result = await client.send(
+      new GetObjectCommand({ Bucket, Key: key, VersionId: versionId }),
+    );
+    return (await result.Body?.transformToByteArray()) ?? new Uint8Array();
+  }
+
+  // The keys of the versions and of the delete markers with the prefix. For each key, the lowest
+  // LastModified wins; on a tie, the version listed last (S3 lists the newest first).
+  async function listOldest(prefix: string): Promise<AuditStoreKey[]> {
+    const oldest = new Map<string, ObjectVersion | undefined>();
+    let keyMarker: string | undefined;
+    let versionIdMarker: string | undefined;
+    for (;;) {
+      const page = await client.send(
+        new ListObjectVersionsCommand({
+          Bucket,
+          Prefix: prefix,
+          KeyMarker: keyMarker,
+          VersionIdMarker: versionIdMarker,
+        }),
+      );
+      for (const version of page.Versions ?? []) {
+        if (version.Key === undefined) continue;
+        const found = oldest.get(version.Key);
+        if (found === undefined || lastModified(version) <= lastModified(found)) {
+          oldest.set(version.Key, version);
+        }
+      }
+      for (const marker of page.DeleteMarkers ?? []) {
+        if (marker.Key !== undefined && !oldest.has(marker.Key)) oldest.set(marker.Key, undefined);
+      }
+      keyMarker = page.NextKeyMarker;
+      versionIdMarker = page.NextVersionIdMarker;
+      if (page.IsTruncated !== true || keyMarker === undefined) break;
+    }
+    return [...oldest.entries()]
+      .sort(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+      .map(([key, version]) => ({
+        key,
+        // A version without a size is taken as too large: it is not read.
+        oldest:
+          version?.VersionId === undefined
+            ? undefined
+            : { versionId: version.VersionId, size: version.Size ?? Number.POSITIVE_INFINITY },
+      }));
+  }
+
   return {
     async assertWriteOnce() {
       let enabled: string | undefined;
@@ -95,51 +163,18 @@ export function createS3AuditStore(config: AuditS3Config): AuditStore {
     },
 
     async getOldest(key) {
-      // The prefix also matches longer keys: only the versions of this key count. The lowest
-      // LastModified wins; on a tie, the version listed last (S3 lists the newest first).
-      let oldest: ObjectVersion | undefined;
-      let keyMarker: string | undefined;
-      let versionIdMarker: string | undefined;
-      for (;;) {
-        const page = await client.send(
-          new ListObjectVersionsCommand({
-            Bucket,
-            Prefix: key,
-            KeyMarker: keyMarker,
-            VersionIdMarker: versionIdMarker,
-          }),
-        );
-        for (const version of page.Versions ?? []) {
-          if (version.Key !== key) continue;
-          if (oldest === undefined || lastModified(version) <= lastModified(oldest)) {
-            oldest = version;
-          }
-        }
-        keyMarker = page.NextKeyMarker;
-        versionIdMarker = page.NextVersionIdMarker;
-        if (page.IsTruncated !== true || keyMarker === undefined) break;
-      }
-      if (oldest === undefined) return undefined;
-      const result = await client.send(
-        new GetObjectCommand({ Bucket, Key: key, VersionId: oldest.VersionId }),
-      );
-      return (await result.Body?.transformToByteArray()) ?? new Uint8Array();
+      // The prefix also matches longer keys: only the versions of this key count.
+      const found = (await listOldest(key)).find((entry) => entry.key === key);
+      if (found?.oldest === undefined) return undefined;
+      return getVersion(key, found.oldest.versionId);
     },
 
+    getVersion,
+
     async list(prefix) {
-      const keys: string[] = [];
-      let token: string | undefined;
-      for (;;) {
-        const page = await client.send(
-          new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken: token }),
-        );
-        for (const object of page.Contents ?? []) {
-          if (object.Key !== undefined) keys.push(object.Key);
-        }
-        token = page.NextContinuationToken;
-        if (page.IsTruncated !== true || token === undefined) break;
-      }
-      return keys.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+      return (await listOldest(prefix)).map((entry) => entry.key);
     },
+
+    listOldest,
   };
 }

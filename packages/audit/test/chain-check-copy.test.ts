@@ -930,10 +930,12 @@ describe('runAuditChainCheck with the write-once copies', () => {
     const { store } = await fresh();
     await seed(DRIVE_A, 'audit_change', 20);
     const lines = await copyLines(DRIVE_A, 'audit_change');
-    // The data object holds seq 11 to 20; its manifest says seq 11 to 25.
-    const manifest = JSON.parse(manifestOf(lines.slice(10)).toString('utf8')) as Row;
+    // D_BEFORE: a whole copy of seq 1 to 20. D: a manifest of seq 23 to 25 with no data object (a
+    // copy_mismatch at 23); its lastSeq 25 is a missing row at 21, the lower seq.
+    await putCopy(store, 'audit_change', D_BEFORE, lines);
     await putCopy(store, 'audit_change', D, lines.slice(10), {
-      manifest: Buffer.from(JSON.stringify({ ...manifest, lastSeq: 25, rowCount: 15 }), 'utf8'),
+      data: null,
+      manifest: withFields(manifestOf(lines.slice(10)), { firstSeq: 23, lastSeq: 25, rowCount: 3 }),
     });
 
     const { entries } = await run(store);

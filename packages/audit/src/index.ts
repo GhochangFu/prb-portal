@@ -22,6 +22,6 @@ export { runAuditChainCheck } from './jobs/chain-check.js';
 export type { AuditChainCheckDeps, AuditChainCheckEntry } from './jobs/chain-check.js';
 export { runAuditDailyCopy } from './jobs/daily-copy.js';
 export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
-export { createS3AuditStore } from './store.js';
-export type { AuditS3Config, AuditStore } from './store.js';
+export { MAX_COPY_OBJECT_BYTES, createS3AuditStore } from './store.js';
+export type { AuditS3Config, AuditStore, AuditStoreKey, AuditStoredVersion } from './store.js';
 export { endOfIstDay, istDay, objectKeys, retainUntil } from './days.js';
