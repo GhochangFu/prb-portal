@@ -1,0 +1,125 @@
+// Migration texts that break the audit triggers (TC-R1-03-31). Each text is one test migration
+// file. `problems` are the rows of the trigger check right after the text; `detail` is the detail
+// of the runner error (MigrationError 'audit_trigger_disabled').
+export interface Problem {
+  table_name: string;
+  problem: string;
+}
+
+export interface BrokenState {
+  file: string; // the migration file name without .sql
+  sql: string;
+  problems: Problem[];
+  detail: string;
+}
+
+const APPLICATION_ROW: Problem[] = [{ table_name: 'application', problem: 'audit_row' }];
+const APPLICATION_TRUNCATE: Problem[] = [{ table_name: 'application', problem: 'audit_truncate' }];
+const DRIVE_DATABASE_ROW: Problem[] = [{ table_name: 'drive_database', problem: 'audit_row' }];
+const NOT_IN_PUBLIC: Problem[] = [{ table_name: 's.t', problem: 'not_in_public' }];
+const NO_ENSURE = 'public.audit_ensure_triggers() is missing';
+
+// Drive database: table application, primary key id.
+export const DRIVE_BROKEN: BrokenState[] = [
+  {
+    file: '9220_test_row_insert_only',
+    sql: "drop trigger audit_row on application; create trigger audit_row after insert on application for each row execute function audit_record_change('id');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9221_test_row_when_false',
+    sql: "drop trigger audit_row on application; create trigger audit_row after insert or update or delete on application for each row when (false) execute function audit_record_change('id');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9222_test_row_update_of',
+    sql: "drop trigger audit_row on application; create trigger audit_row after insert or update of name or delete on application for each row execute function audit_record_change('id');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9223_test_row_other_function',
+    sql: "create function t_noop() returns trigger language plpgsql as $$ begin return null; end $$; drop trigger audit_row on application; create trigger audit_row after insert or update or delete on application for each row execute function t_noop('id');",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9224_test_row_wrong_key_disabled',
+    sql: "drop trigger audit_row on application; create trigger audit_row after insert or update or delete on application for each row execute function audit_record_change('application_no'); alter table application disable trigger audit_row;",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9225_test_truncate_before',
+    sql: 'drop trigger audit_truncate on application; create trigger audit_truncate before truncate on application for each statement execute function audit_record_change();',
+    problems: APPLICATION_TRUNCATE,
+    detail: 'application: audit_truncate',
+  },
+  {
+    file: '9226_test_truncate_other_function',
+    sql: 'create function t_noop() returns trigger language plpgsql as $$ begin return null; end $$; drop trigger audit_truncate on application; create trigger audit_truncate after truncate on application for each statement execute function t_noop();',
+    problems: APPLICATION_TRUNCATE,
+    detail: 'application: audit_truncate',
+  },
+  {
+    file: '9227_test_drop_ensure',
+    sql: 'drop function audit_ensure_triggers(); alter table application disable trigger audit_row;',
+    problems: APPLICATION_ROW,
+    detail: NO_ENSURE,
+  },
+  {
+    file: '9228_test_fake_problems',
+    sql: "create or replace function audit_trigger_problems() returns table (table_name text, problem text) language sql set search_path = pg_catalog, pg_temp as $$ select 'x'::text, 'y'::text where false $$; alter table application disable trigger audit_row;",
+    problems: APPLICATION_ROW,
+    detail: 'application: audit_row',
+  },
+  {
+    file: '9229_test_other_schema',
+    sql: 'create schema s; create table s.t (id int primary key);',
+    problems: NOT_IN_PUBLIC,
+    detail: 's.t: not_in_public',
+  },
+];
+
+// The file of DRIVE_BROKEN that replaces the check function of the database: the database
+// function gives no row after it, only the runner query does.
+export const REPLACES_CHECK = '9228_test_fake_problems';
+
+// An enabled audit_row whose only fault is the key: the check reports it, and the runner makes it
+// again with the key of the table (as after a key change).
+export const WRONG_KEY: BrokenState = {
+  file: '9230_test_row_wrong_key',
+  sql: "drop trigger audit_row on application; create trigger audit_row after insert or update or delete on application for each row execute function audit_record_change('application_no');",
+  problems: APPLICATION_ROW,
+  detail: '',
+};
+
+// Central database: table drive_database, primary key drive_code.
+export const CENTRAL_BROKEN: BrokenState[] = [
+  {
+    file: '9020_test_row_insert_only',
+    sql: "drop trigger audit_row on drive_database; create trigger audit_row after insert on drive_database for each row execute function audit_record_change('drive_code');",
+    problems: DRIVE_DATABASE_ROW,
+    detail: 'drive_database: audit_row',
+  },
+  {
+    file: '9027_test_drop_ensure',
+    sql: 'drop function audit_ensure_triggers(); alter table drive_database disable trigger audit_row;',
+    problems: DRIVE_DATABASE_ROW,
+    detail: NO_ENSURE,
+  },
+  {
+    file: '9028_test_fake_problems',
+    sql: "create or replace function audit_trigger_problems() returns table (table_name text, problem text) language sql set search_path = pg_catalog, pg_temp as $$ select 'x'::text, 'y'::text where false $$; alter table drive_database disable trigger audit_row;",
+    problems: DRIVE_DATABASE_ROW,
+    detail: 'drive_database: audit_row',
+  },
+  {
+    file: '9029_test_other_schema',
+    sql: 'create schema s; create table s.t (id int primary key);',
+    problems: NOT_IN_PUBLIC,
+    detail: 's.t: not_in_public',
+  },
+];

@@ -14,6 +14,7 @@ import {
 import type { CentralDatabase } from '../src/schema.js';
 import { withTestActor } from './support/actor.js';
 import { attempt } from './support/attempt.js';
+import { CENTRAL_BROKEN, DRIVE_BROKEN, WRONG_KEY } from './support/broken-triggers.js';
 import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
@@ -75,6 +76,7 @@ interface TriggerRow {
   table: string;
   name: string;
   enabled: string;
+  type: number; // tgtype
   row: boolean;
   before: boolean;
   insert: boolean;
@@ -82,15 +84,25 @@ interface TriggerRow {
   delete: boolean;
   truncate: boolean;
   fn: string;
+  qual: boolean; // a WHEN condition
+  columns: number; // the columns of UPDATE OF
+  args: string[];
 }
 
 // The triggers (not internal) of each base table of schema public, read from pg_trigger.
 async function triggersOf(database: string): Promise<TriggerRow[]> {
   return withAdmin(world, database, async (admin) => {
-    const result = await admin.query<TriggerRow>(
-      'select c.relname as "table", t.tgname as name, t.tgenabled::text as enabled, (t.tgtype & 1) <> 0 as row, (t.tgtype & 2) <> 0 as before, (t.tgtype & 4) <> 0 as insert, (t.tgtype & 16) <> 0 as update, (t.tgtype & 8) <> 0 as delete, (t.tgtype & 32) <> 0 as truncate, t.tgfoid::regproc::text as fn from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = \'public\' and c.relkind = \'r\' and not t.tgisinternal order by c.relname collate "C", t.tgname collate "C"',
+    const result = await admin.query<Omit<TriggerRow, 'args'> & { args: string }>(
+      'select c.relname as "table", t.tgname as name, t.tgenabled::text as enabled, t.tgtype::int as type, (t.tgtype & 1) <> 0 as row, (t.tgtype & 2) <> 0 as before, (t.tgtype & 4) <> 0 as insert, (t.tgtype & 16) <> 0 as update, (t.tgtype & 8) <> 0 as delete, (t.tgtype & 32) <> 0 as truncate, t.tgfoid::regproc::text as fn, t.tgqual is not null as qual, cardinality(t.tgattr::int2[]) as columns, encode(t.tgargs, \'hex\') as args from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = \'public\' and c.relkind = \'r\' and not t.tgisinternal order by c.relname collate "C", t.tgname collate "C"',
     );
-    return result.rows;
+    // tgargs: each argument ends with a zero byte.
+    return result.rows.map((r) => ({
+      ...r,
+      args: Buffer.from(r.args, 'hex')
+        .toString('utf8')
+        .split('\0')
+        .filter((a) => a !== ''),
+    }));
   });
 }
 
@@ -106,6 +118,7 @@ async function baseTables(database: string): Promise<string[]> {
 const ROW_TRIGGER = {
   name: 'audit_row',
   enabled: 'O',
+  type: 29,
   row: true,
   before: false,
   insert: true,
@@ -113,10 +126,13 @@ const ROW_TRIGGER = {
   delete: true,
   truncate: false,
   fn: 'audit_record_change',
+  qual: false,
+  columns: 0,
 };
 const TRUNCATE_TRIGGER = {
   name: 'audit_truncate',
   enabled: 'O',
+  type: 32,
   row: false,
   before: false,
   insert: false,
@@ -124,17 +140,48 @@ const TRUNCATE_TRIGGER = {
   delete: false,
   truncate: true,
   fn: 'audit_record_change',
+  qual: false,
+  columns: 0,
+  args: [],
 };
 
-// The table has exactly the 2 enabled data triggers.
-function expectDataTriggers(triggers: TriggerRow[], table: string, label: string): void {
+// The primary key columns of each data table, in key order (the arguments of audit_row).
+const KEYS: Record<string, string[]> = {
+  application: ['id'],
+  drive_column: ['column_name'],
+  schema_migration: ['name'],
+  audit_copy: ['table_name', 'day'],
+  audit_chain_check: ['id'],
+  drive_database: ['drive_code'],
+};
+
+// The table has exactly the 2 enabled data triggers; audit_row has the key columns as arguments.
+function expectDataTriggers(
+  triggers: TriggerRow[],
+  table: string,
+  label: string,
+  key: string[] = KEYS[table] ?? [],
+): void {
   expect(
     triggers.filter((t) => t.table === table),
     `${label} ${table}`,
   ).toEqual([
-    { table, ...ROW_TRIGGER },
+    { table, ...ROW_TRIGGER, args: key },
     { table, ...TRUNCATE_TRIGGER },
   ]);
+}
+
+// The 3 triggers of an audit table: [name, enabled, tgtype, function, arguments].
+const AUDIT_TABLE_TRIGGERS = [
+  ['audit_guard_row', 'O', 27, 'audit_guard_row', []],
+  ['audit_guard_stmt', 'O', 58, 'audit_guard_stmt', []],
+  ['audit_stamp', 'O', 7, 'audit_stamp', []],
+];
+
+function auditTableTriggers(triggers: TriggerRow[], table: string): unknown[] {
+  return triggers
+    .filter((t) => t.table === table)
+    .map((t) => [t.name, t.enabled, t.type, t.fn, t.args]);
 }
 
 interface ChangeRow {
@@ -288,14 +335,9 @@ describe('the data triggers', () => {
       const triggers = await triggersOf(database);
       for (const table of tables.data) expectDataTriggers(triggers, table, database);
       for (const table of ['audit_event', 'audit_change']) {
-        expect(
-          triggers.filter((t) => t.table === table).map((t) => [t.name, t.enabled]),
-          `${database} ${table}`,
-        ).toEqual([
-          ['audit_guard_row', 'O'],
-          ['audit_guard_stmt', 'O'],
-          ['audit_stamp', 'O'],
-        ]);
+        expect(auditTableTriggers(triggers, table), `${database} ${table}`).toEqual(
+          AUDIT_TABLE_TRIGGERS,
+        );
       }
       expect(await baseTables(database), database).toEqual(tables.all);
       await withLogin(world, APP, database, async (app) => {
@@ -535,6 +577,7 @@ describe('the data triggers', () => {
       failedDrive: 'drive_a',
       reason: 'audit_trigger_disabled',
       migration: '9208_test_disable',
+      detail: 'application: audit_row, application: audit_truncate',
     });
 
     const centralDir = await testFolder('central', {
@@ -542,7 +585,11 @@ describe('the data triggers', () => {
     });
     const error = await rejection(migrateCentral(opts(centralDir)));
     expect(error).toBeInstanceOf(MigrationError);
-    expect(error).toMatchObject({ code: 'audit_trigger_disabled', migration: '9008_test_disable' });
+    expect(error).toMatchObject({
+      code: 'audit_trigger_disabled',
+      migration: '9008_test_disable',
+      detail: 'drive_database: audit_row, drive_database: audit_truncate',
+    });
 
     for (const [database, table] of [
       [DRIVE, 'application'],
@@ -566,6 +613,7 @@ describe('the data triggers', () => {
       failedDrive: 'drive_a',
       reason: 'audit_trigger_disabled',
       migration: '9209_test_disable_stamp',
+      detail: 'audit_event: audit_stamp',
     });
     const centralDir = await testFolder('central', {
       '9009_test_disable_guard': 'alter table audit_change disable trigger audit_guard_row',
@@ -573,21 +621,101 @@ describe('the data triggers', () => {
     expect(await rejection(migrateCentral(opts(centralDir)))).toMatchObject({
       code: 'audit_trigger_disabled',
       migration: '9009_test_disable_guard',
+      detail: 'audit_change: audit_guard_row',
     });
 
     for (const database of [DRIVE, CENTRAL]) {
       const triggers = await triggersOf(database);
       for (const table of ['audit_event', 'audit_change']) {
-        expect(
-          triggers.filter((t) => t.table === table).map((t) => [t.name, t.enabled]),
-          `${database} ${table}`,
-        ).toEqual([
-          ['audit_guard_row', 'O'],
-          ['audit_guard_stmt', 'O'],
-          ['audit_stamp', 'O'],
-        ]);
+        expect(auditTableTriggers(triggers, table), `${database} ${table}`).toEqual(
+          AUDIT_TABLE_TRIGGERS,
+        );
       }
     }
+  });
+
+  it('TC-R1-03-30 a table and a key column with quoted names get the triggers and the row_key', async () => {
+    await world.drives('drive_a');
+    const dir = await testFolder('drive', {
+      '9211_test_quoted_names':
+        'create table "T new" ("Key" int generated always as identity primary key, v text); grant select, insert on "T new" to prb_app;',
+    });
+    expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
+    expectDataTriggers(await triggersOf(DRIVE), 'T new', DRIVE, ['Key']);
+
+    const before = await maxChangeId(DRIVE);
+    await withLogin(world, APP, DRIVE, (app) =>
+      withTestActor(app, () => app.query('insert into "T new" (v) values (\'x\')')),
+    );
+    expect(await changesAfter(DRIVE, before)).toMatchObject([
+      {
+        table_name: 'T new',
+        operation: 'INSERT',
+        row_key: { Key: 1 },
+        new_row: { Key: 1, v: 'x' },
+      },
+    ]);
+  });
+
+  it('TC-R1-03-31 a primary key added later gives audit_row the new key', async () => {
+    await world.drives('drive_a');
+    const dir = await testFolder('drive', {
+      '9206_test_new_table': NEW_TABLE,
+      '9210_test_add_key': 'alter table t_new add primary key (id)',
+    });
+    expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
+    expectDataTriggers(await triggersOf(DRIVE), 't_new', DRIVE, ['id']);
+
+    const before = await maxChangeId(DRIVE);
+    await withLogin(world, APP, DRIVE, (app) =>
+      withTestActor(app, () => app.query("insert into t_new (v) values ('x')")),
+    );
+    expect(await changesAfter(DRIVE, before)).toMatchObject([
+      { table_name: 't_new', operation: 'INSERT', row_key: { id: 1 } },
+    ]);
+  });
+
+  it('TC-R1-03-31 an enabled audit_row whose only fault is the key is made again with the key', async () => {
+    await world.drives('drive_a');
+    const dir = await testFolder('drive', { [WRONG_KEY.file]: WRONG_KEY.sql });
+    expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
+    expectDataTriggers(await triggersOf(DRIVE), 'application', DRIVE);
+  });
+
+  // Each case starts from its own state: a file that does not fail must not change the next case.
+  describe('TC-R1-03-31 a migration that breaks an audit trigger fails', () => {
+    it.each(DRIVE_BROKEN)('TC-R1-03-31 drive file $file', async (state) => {
+      await world.drives('drive_a', 'drive_b');
+      const dir = await testFolder('drive', { [state.file]: state.sql });
+      expect(await migrateAllDrives(opts(dir))).toMatchObject({
+        status: 'failed',
+        failedDrive: 'drive_a',
+        reason: 'audit_trigger_disabled',
+        migration: state.file,
+        detail: state.detail,
+        notStarted: ['drive_b'],
+      });
+      const triggers = await triggersOf(DRIVE);
+      expectDataTriggers(triggers, 'application', DRIVE);
+      expect(auditTableTriggers(triggers, 'audit_change')).toEqual(AUDIT_TABLE_TRIGGERS);
+      const names = (await withAdmin(world, DRIVE, historyOf)).map((r) => r.name);
+      expect(names).not.toContain(state.file);
+    });
+
+    it.each(CENTRAL_BROKEN)('TC-R1-03-31 central file $file', async (state) => {
+      await world.stateC();
+      const dir = await testFolder('central', { [state.file]: state.sql });
+      const error = await rejection(migrateCentral(opts(dir)));
+      expect(error).toBeInstanceOf(MigrationError);
+      expect(error).toMatchObject({
+        code: 'audit_trigger_disabled',
+        migration: state.file,
+        detail: state.detail,
+      });
+      expectDataTriggers(await triggersOf(CENTRAL), 'drive_database', CENTRAL);
+      const names = (await withAdmin(world, CENTRAL, historyOf)).map((r) => r.name);
+      expect(names).not.toContain(state.file);
+    });
   });
 });
 
