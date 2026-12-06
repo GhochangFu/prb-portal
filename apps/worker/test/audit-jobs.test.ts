@@ -559,6 +559,27 @@ describe('the queue audit of the worker', () => {
     expect(failedLines(setup_.log)).toEqual([]);
   });
 
+  // Finding G2: audit-link runs each 60 s. Without a limit, Redis keeps each finished job for ever.
+  it('TC-R1-03-66 (finished jobs) the jobs of each scheduler keep only the last 1000 completed and 5000 failed jobs', async () => {
+    await world.stateA();
+    const { queue } = await setup({ schedule: true });
+
+    const schedulers = await queue.getJobSchedulers();
+    expect(schedulers.map((s) => s.key).sort()).toEqual([
+      'audit-chain-check',
+      'audit-daily-copy',
+      'audit-link',
+    ]);
+    for (const scheduler of schedulers) {
+      expect(scheduler.template?.opts, scheduler.key).toEqual({
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: { count: 1000 },
+        removeOnFail: { count: 5000 },
+      });
+    }
+  });
+
   it('TC-R1-03-66 (concurrency) a worker runs 1 audit job at a time', async () => {
     await world.stateA();
     const { queue, events } = await setup();
