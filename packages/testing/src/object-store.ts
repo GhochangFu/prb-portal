@@ -88,6 +88,8 @@ export async function startObjectStore(): Promise<StartedObjectStore> {
       'server',
       '-dir=/data',
       '-ip.bind=0.0.0.0',
+      // Each bucket gets about 7 volumes; the default limit of 10 volumes allows only 4 buckets.
+      '-volume.max=1000',
       '-s3',
       `-s3.port=${String(CONTAINER_PORT)}`,
       `-s3.config=${IDENTITY_FILE}`,

@@ -16,3 +16,16 @@ export class AuditError extends Error {
     this.code = code;
   }
 }
+
+export type AuditJobErrorCode = 'bucket_not_write_once' | 'copy_object_differs';
+
+// An error of an audit job. The message is the code: it never holds a key, a URL or a value.
+export class AuditJobError extends Error {
+  readonly code: AuditJobErrorCode;
+
+  constructor(code: AuditJobErrorCode) {
+    super(code);
+    this.name = 'AuditJobError';
+    this.code = code;
+  }
+}
