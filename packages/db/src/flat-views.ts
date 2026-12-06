@@ -11,6 +11,20 @@ import type { CentralDatabase } from './schema.js';
 
 interface ColumnRow {
   column_name: string;
+  is_generated: string; // 'ALWAYS' for a stored generated column, else 'NEVER'
+}
+
+// The one place that reads the columns of the table and of the view, in column order. The keys of
+// the view are worked out from it, so the view and the keys must see the table the same way.
+async function columnsOf(
+  trx: Transaction<unknown>,
+  table: 'application' | 'v_application',
+): Promise<ColumnRow[]> {
+  const result = await sql<ColumnRow>`
+    select column_name, is_generated from information_schema.columns
+     where table_schema = 'public' and table_name = ${table}
+     order by ordinal_position`.execute(trx);
+  return result.rows;
 }
 
 export async function rebuildFlatView(
@@ -22,12 +36,9 @@ export async function rebuildFlatView(
     if (!VIEW_COLUMN_PATTERN.test(key)) throw new FlatViewError('invalid_view_column');
   }
   await sql`drop view if exists v_application`.execute(trx);
-  const columns = await sql<ColumnRow>`
-    select column_name from information_schema.columns
-     where table_schema = 'public' and table_name = 'application'
-     order by ordinal_position`.execute(trx);
+  const columns = await columnsOf(trx, 'application');
   const parts = [
-    ...columns.rows
+    ...columns
       .filter((row) => row.column_name !== 'extra_fields')
       .map((row) => sql.id(row.column_name)),
     ...keys.map((key) => sql`(extra_fields ->> ${sql.lit(key)}) as ${sql.id(key)}`),
@@ -38,22 +49,12 @@ export async function rebuildFlatView(
   await sql`grant select on v_application to prb_app, prb_read`.execute(trx);
 }
 
-async function tableColumnNames(trx: Transaction<unknown>): Promise<string[]> {
-  const result = await sql<ColumnRow>`
-    select column_name from information_schema.columns
-     where table_schema = 'public' and table_name = 'application'
-     order by ordinal_position`.execute(trx);
-  return result.rows.map((row) => row.column_name);
-}
-
 // The keys of the view: its columns that the table does not have, in column order.
 export async function readFlatViewKeys(trx: Transaction<unknown>): Promise<string[]> {
-  const result = await sql<ColumnRow>`
-    select column_name from information_schema.columns
-     where table_schema = 'public' and table_name = 'v_application'
-     order by ordinal_position`.execute(trx);
-  const own = new Set(await tableColumnNames(trx));
-  return result.rows.map((row) => row.column_name).filter((name) => !own.has(name));
+  const own = new Set((await columnsOf(trx, 'application')).map((row) => row.column_name));
+  return (await columnsOf(trx, 'v_application'))
+    .map((row) => row.column_name)
+    .filter((name) => !own.has(name));
 }
 
 // One closure for each run: the view depends on the table, so it is dropped before the files and
@@ -66,7 +67,7 @@ export function driveHooks(): RunHooks {
       await sql`drop view if exists v_application`.execute(trx);
     },
     after: async (trx) => {
-      const own = new Set(await tableColumnNames(trx));
+      const own = new Set((await columnsOf(trx, 'application')).map((row) => row.column_name));
       await rebuildFlatView(
         trx,
         keys.filter((key) => !own.has(key)),
@@ -125,13 +126,8 @@ export async function refreshFlatViews(
   const opened = await openDriveForSchemaChange(code, options.url);
   try {
     await inSchemaChange(opened.drive, async (trx) => {
-      const table = await sql<{
-        column_name: string;
-        is_generated: string;
-      }>`
-        select column_name, is_generated from information_schema.columns
-         where table_schema = 'public' and table_name = 'application'`.execute(trx);
-      const generated = new Map(table.rows.map((row) => [row.column_name, row.is_generated]));
+      const table = await columnsOf(trx, 'application');
+      const generated = new Map(table.map((row) => [row.column_name, row.is_generated]));
       const wanted: string[] = [];
       for (const key of keys) {
         const kind = generated.get(key);
