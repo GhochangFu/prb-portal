@@ -1,11 +1,13 @@
 import swc from 'unplugin-swc';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // SWC emits the decorator metadata that NestJS needs for dependency injection.
 export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
     include: ['test/**/*.test.ts'],
+    // The timing tests run in a second run of their own (vitest.timing.config.ts).
+    exclude: [...configDefaults.exclude, 'test/timing/**'],
     globalSetup: ['test/global-setup.ts'],
     testTimeout: 60_000,
     hookTimeout: 120_000,
