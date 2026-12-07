@@ -50,7 +50,8 @@ describe('parseSummaryPayload', () => {
     expect(result.currentStage).toBeNull();
   });
 
-  const { version: _version, ...withoutVersion } = payload();
+  const withoutVersion = payload();
+  delete withoutVersion.version;
   it.each([
     ['no key version', withoutVersion],
     ['an extra key name', { ...payload(), name: 'Rahim Sk' }],
