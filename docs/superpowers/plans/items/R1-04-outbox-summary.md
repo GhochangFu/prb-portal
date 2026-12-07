@@ -1790,7 +1790,7 @@ No other decision of the design is changed. Rule 1, rule 3, rule 4 and rule 5 ar
 | O3  | Q3: what happens to the processed outbox rows.                                                                                                                                                                                                 | No clean-up. The table grows by 1 row for each change of a summary value.                                                                                                       |
 | O4  | Q4: the audit volume of the derived tables (about 3 audit rows for each change of an application, and the statistics rows each minute). Lead agent ruling 3: each data table gets the R1-03 triggers.                                          | All 4 tables have the triggers. The jobs write only the rows that change. 1 `audit_event` row for each batch.                                                                   |
 | O5  | Q5: see D1.                                                                                                                                                                                                                                    | No column.                                                                                                                                                                      |
-| O6  | Q6: see D2.                                                                                                                                                                                                                                    | No delete.                                                                                                                                                                      |
+| O6  | Q6: see D2.                                                                                                                                                                                                                                    | L6: a delete writes an outbox row with `deleted` true. No job deletes a summary row.                                                                                            |
 | O7  | Q7: a drive database restored from a backup has lower versions than the summary.                                                                                                                                                               | The rebuild never lowers a version (`newer`). No "replace" mode.                                                                                                                |
 | O8  | Q8: the statistic dimensions.                                                                                                                                                                                                                  | `caste`, `gender`, `district`, `post`, `state`, for each `stage`. No payment state.                                                                                             |
 | O9  | Q9: rights of `prb_read`. Also new: the flat view `v_application` shows each column of `application`, so `prb_read` now sees `candidate_id`, `state`, `stage`, `district`, `summary_version` and `changed_at` of each drive it can connect to. | No right for `prb_read` on the 4 tables. The view is not changed (R1-02 behaviour).                                                                                             |
@@ -1948,3 +1948,36 @@ extra equality, the run took about 7 s (Task 8). The `is not distinct from` cond
 with a deadlock (`40P01`) or a transient `23505`. The entry of that drive is then `failed`, no
 outbox row is marked, and the next run repairs it. The guard of L2 reads the own row without a
 lock: a copy that commits in that gap leaves a false row until the next repair.
+
+**L6. A delete of an application writes an outbox row, and the summary row is marked (replaces
+the proposal of D2).** The item gate (run 2) found that a delete wrote no outbox row. This breaks
+§6.4 rule 2 ("A change in a drive database writes an 'outbox' row"), and the rebuild could not
+make the summary again (rule 5). `prb_app` can delete an application (TC-R1-02-54, TC-R1-03-03),
+so the delete stays allowed. The rule now:
+
+- The outbox payload has a 9th key `deleted` (a JSON boolean). The check of the payload lists 9
+  keys. An insert and an update give `deleted` false.
+- A new trigger `summary_outbox_delete` (after delete, for each row, the same function
+  `summary_outbox_write()`) writes 1 outbox row. Its version is `summary_version + 1`. The payload
+  has the old values, `candidate_id` null, `changed_at` the time of the delete (UTC) and `deleted`
+  true.
+- `candidate_summary` gets the column `deleted` (boolean, not null, default false) and the check
+  `candidate_summary_deleted_check` (`not deleted or candidate_id is null`). `prb_app` gets no new
+  right: it has no `DELETE` on `candidate_summary`.
+- The copy writes a delete payload with the same version-guarded upsert as each other payload.
+  When the summary row is missing, it inserts the row (a tombstone that keeps the version). The
+  upsert writes `deleted`, and the repair of an equal version (L3) also compares `deleted`. A
+  later payload with a higher version sets `deleted` back.
+- After the batches of a drive, the rebuild marks the orphan rows: a summary row of the drive with
+  `deleted` false and no application in the drive database. It sets `deleted` true and
+  `candidate_id` null, and keeps the version. The update has the condition `version = <the version
+that the rebuild read>`, so a copy at the same time wins. It works in batches of
+  `SUMMARY_BATCH_SIZE`, with the actor `summary-rebuild` and 1 `audit_event` row for each batch
+  that marks a row. The result of a drive and the `info` line get the count `deleted`.
+- A summary row with `deleted` true is not an application of the candidate. The readers (R1-23,
+  R1-08) must not show it.
+- The statistics do not change: they read the drive database (TC-R1-04-43).
+
+The test cases are TC-R1-04-72 to TC-R1-04-76. The R1-03 tests TC-R1-03-21 and TC-R1-03-24 (a
+DELETE) now also see the `audit_change` row `summary_outbox` `INSERT`. The owner can still decide
+against L6. Question Q6 (O6) stays an open point.
