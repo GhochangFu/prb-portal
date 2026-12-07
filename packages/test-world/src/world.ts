@@ -1,6 +1,7 @@
 // One PostgreSQL server for a test file, with the states of the R1-03 test cases. A copy of the
 // support of packages/db/test/support on the public functions of @prb/db (plan change P3). Roles
 // are server-wide, so each test file starts its own container.
+import { randomBytes } from 'node:crypto';
 import { bootstrapRoles, createDriveDatabase, migrateCentral } from '@prb/db';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { Kysely, PostgresDialect, sql } from 'kysely';
@@ -8,13 +9,19 @@ import pg from 'pg';
 import type { Login } from './clients.js';
 import { testFolder } from './folders.js';
 
-export const MIGRATOR_PASSWORD = 'mig-Test-Pw1';
-export const APP_PASSWORD = 'app-Test-Pw2';
+// The passwords are made at run time for each test process (no password text in the repository;
+// CI runs gitleaks on each commit).
+function testPassword(label: string): string {
+  return `${label}-${randomBytes(12).toString('hex')}`;
+}
+
+export const MIGRATOR_PASSWORD = testPassword('mig');
+export const APP_PASSWORD = testPassword('app');
 export const APP: Login = { user: 'prb_app', password: APP_PASSWORD };
 export const MIGRATOR: Login = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 // The logins of the test-case file.
-export const SQL_USER_1: Login = { user: 'sql_user_1', password: 'sql-Test-Pw5' };
-export const SQL_WRITER_1: Login = { user: 'sql_writer_1', password: 'sqlw-Test-Pw6' };
+export const SQL_USER_1: Login = { user: 'sql_user_1', password: testPassword('sql') };
+export const SQL_WRITER_1: Login = { user: 'sql_writer_1', password: testPassword('sqlw') };
 
 const IMAGE = 'postgres:16-alpine';
 
@@ -81,7 +88,7 @@ async function dropPrbDatabases(adminUrl: string): Promise<void> {
 }
 
 // Makes the login if the server does not have it (roles are server-wide). `create role` takes no
-// parameter: the name is quoted with sql.id, the fixed test password with sql.lit.
+// parameter: the name is quoted with sql.id, the test password with sql.lit.
 async function ensureLogin(adminUrl: string, login: Login, readRole: boolean): Promise<void> {
   await withAdminDb(adminUrl, async (db) => {
     const found = await sql`select 1 from pg_roles where rolname = ${login.user}`.execute(db);

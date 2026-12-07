@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { APP_PASSWORD, startWorld, type World } from './support/world.js';
+import { createLogin } from './support/sql.js';
+import { APP_PASSWORD, PROBE, startWorld, type World } from './support/world.js';
 import { withTestActor } from './support/actor.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection, sqlState } from './support/errors.js';
@@ -173,11 +174,11 @@ describe('privileges', () => {
 
   it('TC-R1-02-58 a login without grants cannot connect', async () => {
     await withAdmin(world, 'postgres', async (admin) => {
-      await admin.query("create role prb_probe login password 'probe-Test-Pw4'");
+      await createLogin(admin, PROBE);
     });
     try {
       for (const database of [DRIVE, 'prb_central']) {
-        const error = await rejection(world.as('prb_probe', 'probe-Test-Pw4', database));
+        const error = await rejection(world.as(PROBE.user, PROBE.password, database));
         expect(error).toMatchObject({ code: '42501' });
       }
     } finally {

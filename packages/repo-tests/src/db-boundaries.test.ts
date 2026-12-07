@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig } from '@prb/config';
+import { testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -35,12 +36,13 @@ describe('database boundaries', () => {
       REDIS_URL: 'redis://localhost:6379',
       LOG_LEVEL: 'info',
     };
+    const secret = testPassword('mig');
     const config = loadConfig({
       ...base,
-      MIGRATION_DATABASE_URL: 'postgres://prb_migrator:mig-Test-Pw1@localhost:5432/prb_central',
+      MIGRATION_DATABASE_URL: `postgres://prb_migrator:${secret}@localhost:5432/prb_central`,
     });
-    for (const value of Object.values(config)) expect(String(value)).not.toContain('mig-Test-Pw1');
-    expect(JSON.stringify(config)).not.toContain('mig-Test-Pw1');
+    for (const value of Object.values(config)) expect(String(value)).not.toContain(secret);
+    expect(JSON.stringify(config)).not.toContain(secret);
 
     const files = [...sourceFiles('apps/api/src'), ...sourceFiles('apps/worker/src')];
     expect(files.length).toBeGreaterThan(10);

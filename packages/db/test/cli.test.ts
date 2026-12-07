@@ -331,7 +331,7 @@ describe('command line tool', () => {
       expectNoSecret(missing.lines.join('\n'));
     }
     const badUrl = recordIo();
-    const badEnv = { ...env, BOOTSTRAP_DATABASE_URL: 'not a url with app-Test-Pw2' };
+    const badEnv = { ...env, BOOTSTRAP_DATABASE_URL: `not a url with ${APP_PASSWORD}` };
     expect(await runCli(['bootstrap'], badEnv, badUrl)).toBe(1);
     expect(badUrl.lines.join('\n')).toContain('BOOTSTRAP_DATABASE_URL');
     expectNoSecret(badUrl.lines.join('\n'));

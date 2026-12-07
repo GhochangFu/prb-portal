@@ -1,10 +1,15 @@
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { randomBytes } from 'node:crypto';
+import { testPassword } from '@prb/testing';
 import { bootstrapRoles } from '../src/index.js';
 import { withUrl } from './support/clients.js';
 import { startConfiguredServer, type ConfiguredServer } from './support/configured-server.js';
 import { ROLE_ATTRIBUTES } from './support/roles.js';
-import { startWorld, type World } from './support/world.js';
+import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+
+// A second app password, made at run time as the others (no password text in the repository).
+const NEW_APP_PASSWORD = testPassword('app-new');
 
 async function roleRows(admin: pg.Client): Promise<unknown[]> {
   const result = await admin.query(
@@ -39,8 +44,8 @@ describe('bootstrapRoles', () => {
       expect(before.rows).toEqual([]);
 
       await bootstrapRoles(world.adminUrl, {
-        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
-        PRB_APP_PASSWORD: 'app-Test-Pw2',
+        PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
+        PRB_APP_PASSWORD: APP_PASSWORD,
       });
 
       expect(await roleRows(admin)).toEqual(ROLE_ATTRIBUTES);
@@ -52,7 +57,7 @@ describe('bootstrapRoles', () => {
         "select pg_get_userbyid(datdba) as owner, pg_encoding_to_char(encoding) as enc from pg_database where datname = 'prb_central'",
       );
       expect(db.rows).toEqual([{ owner: 'prb_owner', enc: 'UTF8' }]);
-      const app = await world.as('prb_app', 'app-Test-Pw2', 'prb_central');
+      const app = await world.as('prb_app', APP_PASSWORD, 'prb_central');
       try {
         const who = await app.query('select current_user as u');
         expect(who.rows).toEqual([{ u: 'prb_app' }]);
@@ -73,8 +78,8 @@ describe('bootstrapRoles', () => {
       await admin.query('grant pg_read_all_data to prb_read, prb_migrator, prb_owner');
 
       await bootstrapRoles(world.adminUrl, {
-        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
-        PRB_APP_PASSWORD: 'app-Test-Pw2',
+        PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
+        PRB_APP_PASSWORD: APP_PASSWORD,
       });
 
       const members = await admin.query<{ member: string; role: string }>(
@@ -106,14 +111,14 @@ describe('bootstrapRoles', () => {
 
     await expect(
       bootstrapRoles(world.adminUrl, {
-        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
-        PRB_APP_PASSWORD: 'app-Test-Pw2',
+        PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
+        PRB_APP_PASSWORD: APP_PASSWORD,
       }),
     ).resolves.toBeUndefined();
     await expect(
       bootstrapRoles(world.adminUrl, {
-        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
-        PRB_APP_PASSWORD: 'app-Test-Pw3',
+        PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
+        PRB_APP_PASSWORD: NEW_APP_PASSWORD,
       }),
     ).resolves.toBeUndefined();
     vi.restoreAllMocks();
@@ -124,19 +129,19 @@ describe('bootstrapRoles', () => {
     } finally {
       await admin.end();
     }
-    const app = await world.as('prb_app', 'app-Test-Pw3', 'prb_central');
+    const app = await world.as('prb_app', NEW_APP_PASSWORD, 'prb_central');
     try {
       const who = await app.query('select current_user as u');
       expect(who.rows).toEqual([{ u: 'prb_app' }]);
     } finally {
       await app.end();
     }
-    await expect(world.as('prb_app', 'app-Test-Pw2', 'prb_central')).rejects.toMatchObject({
+    await expect(world.as('prb_app', APP_PASSWORD, 'prb_central')).rejects.toMatchObject({
       code: '28P01',
     });
 
     const text = output.join('\n');
-    for (const secret of ['mig-Test-Pw1', 'app-Test-Pw2', 'app-Test-Pw3']) {
+    for (const secret of [MIGRATOR_PASSWORD, APP_PASSWORD, NEW_APP_PASSWORD]) {
       expect(text).not.toContain(secret);
     }
   });
@@ -155,7 +160,10 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
   });
 
   it('TC-R1-02-02 a refused password reaches neither the error nor the server log', async () => {
-    const passwords = { PRB_MIGRATOR_PASSWORD: 'mig-Pw1', PRB_APP_PASSWORD: 'app-Test-Pw2' };
+    const passwords = {
+      PRB_MIGRATOR_PASSWORD: randomBytes(2).toString('hex') /* too short for passwordcheck */,
+      PRB_APP_PASSWORD: APP_PASSWORD,
+    };
 
     const failure = await bootstrapRoles(server.adminUrl, passwords).then(
       () => undefined,
@@ -171,7 +179,10 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
   });
 
   it('TC-R1-02-02 a cancelled ALTER ROLE (statement timeout) leaves no password in the log', async () => {
-    const passwords = { PRB_MIGRATOR_PASSWORD: 'mig-Hold-Pw7', PRB_APP_PASSWORD: 'app-Hold-Pw8' };
+    const passwords = {
+      PRB_MIGRATOR_PASSWORD: testPassword('mig-hold'),
+      PRB_APP_PASSWORD: testPassword('app-hold'),
+    };
     // Each new session of the admin login: a 1 s statement timeout, and a SCRAM hash that takes
     // longer than that, so the timeout cancels ALTER ROLE ... PASSWORD (SQLSTATE 57014). The same
     // cancel comes from a wait on a concurrent ALTER ROLE or from pg_cancel_backend.

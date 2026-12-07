@@ -18,11 +18,18 @@ import { CENTRAL_BROKEN, DRIVE_BROKEN, WRONG_KEY } from './support/broken-trigge
 import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
-import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import { createLogin } from './support/sql.js';
+import {
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  SQL_WRITER_1,
+  startWorld,
+  type World,
+} from './support/world.js';
 
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
-const WRITER = { user: 'sql_writer_1', password: 'sqlw-Test-Pw6' };
+const WRITER = SQL_WRITER_1;
 const CENTRAL = 'prb_central';
 const DRIVE = driveDb('drive_a');
 const MISSING = 'audit_context_missing';
@@ -381,7 +388,7 @@ async function ensureWriter(): Promise<void> {
   await withAdmin(world, 'postgres', async (admin) => {
     const found = await admin.query("select 1 from pg_roles where rolname = 'sql_writer_1'");
     if (found.rows.length === 0) {
-      await admin.query("create role sql_writer_1 login password 'sqlw-Test-Pw6'");
+      await createLogin(admin, WRITER);
     }
     await admin.query('grant connect on database prb_drive_drive_a to sql_writer_1');
   });

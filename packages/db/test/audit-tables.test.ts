@@ -12,12 +12,19 @@ import { attempt, codeOf, type Run } from './support/attempt.js';
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
-import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import { createLogin } from './support/sql.js';
+import {
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  PROBE,
+  SQL_USER_1,
+  startWorld,
+  type World,
+} from './support/world.js';
 
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
-const SQL_USER = { user: 'sql_user_1', password: 'sql-Test-Pw5' };
-const PROBE = { user: 'prb_probe', password: 'probe-Test-Pw4' };
+const SQL_USER = SQL_USER_1;
 const DRIVE = driveDb('drive_a');
 const DATABASES = ['prb_central', DRIVE];
 const AUDIT_TABLES = ['audit_event', 'audit_change'];
@@ -167,10 +174,10 @@ async function ensureLogins(): Promise<void> {
     );
     const names = found.rows.map((r) => r.rolname);
     if (!names.includes('sql_user_1')) {
-      await admin.query("create role sql_user_1 login password 'sql-Test-Pw5' in role prb_read");
+      await createLogin(admin, SQL_USER, 'prb_read');
     }
     if (!names.includes('prb_probe')) {
-      await admin.query("create role prb_probe login password 'probe-Test-Pw4'");
+      await createLogin(admin, PROBE);
     }
     await admin.query('grant connect on database prb_central to sql_user_1, prb_probe');
     await admin.query('grant connect on database prb_drive_drive_a to sql_user_1, prb_probe');

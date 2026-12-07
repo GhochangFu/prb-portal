@@ -1,10 +1,11 @@
 // A real S3 store with Object Lock for integration tests (SeaweedFS, the image of
 // infra/dev/docker-compose.yml). The host port is fixed, so the endpoint is the same after
-// stopServer() and startServer() (as startSecondServer of @prb/db). The keys are fake test values.
+// stopServer() and startServer() (as startSecondServer of @prb/db). The keys are made at run time.
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 import { GenericContainer, Wait } from 'testcontainers';
+import { testPassword } from './secrets.js';
 
 const run = promisify(execFile);
 
@@ -24,8 +25,9 @@ export interface StartedObjectStore {
   stop(): Promise<void>; // remove the container
 }
 
-const ROOT_KEYS = { accessKeyId: 's3-Test-Root1', secretAccessKey: 's3-Test-RootKey1' };
-const WORKER_KEYS = { accessKeyId: 's3-Test-Work1', secretAccessKey: 's3-Test-Key7' };
+// Made at run time for each test process; the store and the tests read them from here.
+const ROOT_KEYS = { accessKeyId: 's3-test-root', secretAccessKey: testPassword('s3-root') };
+const WORKER_KEYS = { accessKeyId: 's3-test-worker', secretAccessKey: testPassword('s3-worker') };
 
 // SeaweedFS names the fields accessKey and secretKey in its identity file.
 function credential(keys: { accessKeyId: string; secretAccessKey: string }) {

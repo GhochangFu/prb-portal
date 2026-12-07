@@ -1,4 +1,5 @@
 import { bootstrapRoles } from '@prb/db';
+import { testPassword } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 import request from 'supertest';
@@ -9,14 +10,15 @@ import { LogCapture, testConfig } from './helpers.js';
 describe('the API does not migrate', () => {
   it('TC-R1-02-50 the API runs no migration when it starts', async () => {
     const pgContainer = await new PostgreSqlContainer('postgres:16-alpine').start();
+    const appPassword = testPassword('app');
     try {
       await bootstrapRoles(pgContainer.getConnectionUri(), {
-        PRB_MIGRATOR_PASSWORD: 'mig-Test-Pw1',
-        PRB_APP_PASSWORD: 'app-Test-Pw2',
+        PRB_MIGRATOR_PASSWORD: testPassword('mig'),
+        PRB_APP_PASSWORD: appPassword,
       });
       const appUrl = new URL(pgContainer.getConnectionUri());
       appUrl.username = 'prb_app';
-      appUrl.password = 'app-Test-Pw2';
+      appUrl.password = appPassword;
       appUrl.pathname = '/prb_central';
 
       const app = await createApp(
