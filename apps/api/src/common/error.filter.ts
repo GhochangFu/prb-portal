@@ -14,6 +14,23 @@ const CODES: Record<number, string> = {
   429: 'too_many_requests',
 };
 
+// The codes of the API that are not 1 fixed code for each status.
+export type ApiErrorCode = 'too_many_requests';
+
+// An HttpException with a fixed code of the API. The filter writes this code for a status below
+// 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
+// never a text of a caller.
+export class CodedHttpException extends HttpException {
+  readonly code: ApiErrorCode;
+  readonly retryAfterSeconds: number | undefined;
+
+  constructor(status: number, code: ApiErrorCode, options: { retryAfterSeconds?: number } = {}) {
+    super(code, status);
+    this.code = code;
+    this.retryAfterSeconds = options.retryAfterSeconds;
+  }
+}
+
 interface ErrorBody {
   error: string;
   requestId: string;
@@ -40,7 +57,12 @@ export class SafeErrorFilter implements ExceptionFilter {
       this.logger.error({ err: exception, requestId }, 'unhandled error');
       status = 500;
     }
-    const error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
+    let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
+    if (status < 500 && exception instanceof CodedHttpException) {
+      error = exception.code;
+      const seconds = exception.retryAfterSeconds;
+      if (seconds !== undefined) res.setHeader('Retry-After', String(Math.ceil(seconds)));
+    }
     const body: ErrorBody = { error, requestId };
     res.status(status).json(body);
   }

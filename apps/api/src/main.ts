@@ -1,10 +1,11 @@
-import { ConfigError, loadConfig } from '@prb/config';
+import { ConfigError } from '@prb/config';
 import { createApp } from './app.factory.js';
+import { loadApiConfig } from './config.js';
 
 async function main(): Promise<void> {
   let config;
   try {
-    config = loadConfig(process.env);
+    config = loadApiConfig(process.env);
   } catch (e) {
     if (e instanceof ConfigError) {
       // The message names the variables only, never a value.

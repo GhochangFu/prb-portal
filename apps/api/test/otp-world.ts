@@ -248,7 +248,7 @@ export function useOtpApiWorld(options: { postgres?: boolean } = {}): () => OtpA
     };
 
     const w: OtpApiWorld = {
-      env: notifyTestEnv(),
+      env: { ...notifyTestEnv() },
       own: ownRedis,
       redis: client,
       queue,
@@ -285,6 +285,9 @@ export function useOtpApiWorld(options: { postgres?: boolean } = {}): () => OtpA
         );
         await app.init();
         closers.unshift(() => app.close());
+        // Each BullMQ Queue writes the meta hash of the queue after its start. A Redis dump of a
+        // test is made after it.
+        await until(async () => (await client.exists(`${prefix}:notification:meta`)) === 1);
         const server = app.getHttpServer() as Server;
         return {
           app,
