@@ -2007,6 +2007,143 @@ specSections: ['§5.2', '§16', '§18', '§14', '§15'] }`. Repair each confirme
 
 ---
 
+## Owner decisions of 2026-12-07 and Tasks 13 to 19
+
+The project owner gave decisions on the open points in the review of PR #19 (2026-12-07). The
+test-case file has the changed and the new test cases (section "Owner decisions of 2026-12-07").
+Tasks 13 to 19 apply them on the same branch. Each task has its `test(red)` commit before its code
+commit. After Task 19, the item gate runs again.
+
+| Point | Owner decision                                                                                                                                        | Task   |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| O1    | A container `apps/otp` (NestJS) serves the 2 OTP routes. `apps/api` has no OTP route. All logic stays in `@prb/notify`. Dev stack, CI matrix, health. | 17, 18 |
+| O2    | The worker sends all messages. `apps/otp` checks, writes the Redis state and adds the job.                                                            | 17     |
+| O4    | Accepted: an OTP request and verify write log lines only.                                                                                             | —      |
+| O5    | A message writes only its `notification_log` row: no `audit_event` and no `audit_change`. The table stays append-only.                                | 13     |
+| O6    | The Board registers the DLT entity, header and templates (English and Bengali). The fake values stay. `OTP_TTL_SECONDS` stays `300`.                  | —      |
+| O7    | An explicit setting (default off) lets a non-development system use the fake SMS and the memory email senders. A warn line at each start.             | 15     |
+| O12   | `OTP_IP_LIMIT` default `120`, `OTP_VERIFY_IP_LIMIT` default `240` (10 minutes).                                                                       | 14     |
+| O15   | Outside development and test, the worker refuses an email connection without TLS (`smtps:`, or STARTTLS with `requireTLS`).                           | 16     |
+| Other | O8, O9, O10, O11, O13, O14, O16 and the timing note for R1-06: accepted as proposed.                                                                  | —      |
+
+### Lead changes L7 to L11
+
+- **L7 (shared HTTP parts).** The logger (with the redaction), the NestJS logger bridge and the
+  error filter (`SafeErrorFilter`, `CodedHttpException`) move from `apps/api/src/common` to a new
+  package `@prb/http` (`packages/http`). `apps/api` and `apps/otp` both use it. A copy in each app
+  would let the 2 redaction rules become different. `createLogger` gets the fields of its `base`
+  from the caller (`{ group }` for the API, `{ service: 'otp' }` for `apps/otp`).
+- **L8 (dev stack).** The compose file has only the services (PostgreSQL, Redis, S3, Mailpit). No
+  app is in it: the dev-stack test starts the API with `pnpm --filter api dev`. `apps/otp` is added
+  in the same way (`pnpm --filter otp dev`, health check `GET /health`). This is an open point for
+  the owner: a compose service for the apps is a different change.
+- **L9 (the audit exception).** The trigger check reads only the catalog, so that a migration file
+  cannot switch it off. The exception for `notification_log` is a fixed name in the 2 fixed texts
+  (`audit-triggers.ts` and the function `audit_trigger_problems()`), and in
+  `audit_ensure_triggers()`. It is only for the trigger `audit_row`: `audit_truncate` stays
+  required. A trigger `audit_row` on `notification_log` is a problem `audit_row_not_allowed`. The
+  file `0004_notification_log.sql` (not on `main`) replaces the 2 functions.
+- **L10 (`OTP_PORT`).** `apps/otp` reads its port from `OTP_PORT`, not from `PORT`: in development,
+  1 `.env` file serves the API and `apps/otp` on 2 ports.
+- **L11 (SMTP URL).** nodemailer reads options from the query of the URL, and these options win
+  over the options of the code (for example `?ignoreTLS=true`). Thus `SMTP_URL` with a query is
+  refused in each `NODE_ENV`. An error with the nodemailer code `ETLS` is a permanent error
+  `smtp_tls_required` (a server without TLS does not change in a retry).
+
+### Task 13: O5 — `notification_log` without row audit
+
+Test cases: TC-R1-05-57, -61, -62, -68 (and -58, -63 stay green).
+
+- [ ] Red: change the tests of TC-R1-05-57, -61, -62 (`packages/db/test/notification-log.test.ts`,
+      `packages/notify/test/worker.test.ts`, `apps/worker/test`, and the API delivery tests). Add
+      TC-R1-05-68 in `packages/db/test`. Commit `test(red): TC-R1-05-57 -61 -62 -68 no row audit for notification_log`.
+- [ ] Code: in `0004_notification_log.sql`, `create or replace` the functions
+      `audit_ensure_triggers()` and `audit_trigger_problems()` of `0002` with the exception of L9
+      (the same body, plus: no `audit_row` is made for `notification_log`; no problem `audit_row` for
+      it; a problem `audit_row_not_allowed` when it has one). The same change in the fixed text of
+      `packages/db/src/audit-triggers.ts` (central and drive use it; the name does not exist in a
+      drive). Keep the rights: `prb_app` has `SELECT` and `INSERT` only.
+- [ ] Code: `createNotificationLogStore` inserts without `withAudit` (1 statement, no audit
+      context). The duplicate rule (SQLSTATE `23505` on `notification_log_job_id_key` gives `false`)
+      stays. Update the file comments.
+
+### Task 14: O12 — IP limit defaults
+
+Test cases: TC-R1-05-01, -30, -31, -33, -90.
+
+- [ ] Red: change the tests (the numbers of the test cases). Commit `test(red): TC-R1-05-01 -30 -31 -33 -90 IP limits 120 and 240`.
+- [ ] Code: in `packages/notify/src/config.ts`, the defaults `OTP_IP_LIMIT` `120` and
+      `OTP_VERIFY_IP_LIMIT` `240`. Update the README table of settings.
+
+### Task 15: O7 — the setting `NOTIFY_ALLOW_FAKE_SENDERS`
+
+Test cases: TC-R1-05-04, -69, -70.
+
+- [ ] Red: tests of TC-R1-05-69 (`packages/notify/test/config.test.ts`) and TC-R1-05-70
+      (`apps/worker/test`). Commit `test(red): TC-R1-05-69 -70 staging setting for the fake senders`.
+- [ ] Code: `NOTIFY_ALLOW_FAKE_SENDERS` in the worker schema: exactly `true` or `false`, default
+      `false`. `NotifyConfig.allowFakeSenders`. Outside development and test, `fake` and `memory` load
+      only when it is `true`. `loadOtpConfig` does not read it. When it is `true`, the worker writes 1
+      line `warn` `notification_fake_senders_enabled` with `smsAdapter` and `emailAdapter` at each
+      start of the notification worker. `.env.example`: `NOTIFY_ALLOW_FAKE_SENDERS=false`. README.
+
+### Task 16: O15 — TLS for the email connection
+
+Test cases: TC-R1-05-71, -72 (and -53, -54 stay green in `test`).
+
+- [ ] Red: TC-R1-05-71 (config and the transport options) and TC-R1-05-72 (Mailpit without TLS).
+      Commit `test(red): TC-R1-05-71 -72 SMTP needs TLS outside development and test`.
+- [ ] Code: `NotifyConfig.smtpRequireTls` = `NODE_ENV` is not `development` and not `test`.
+      `SMTP_URL` with a query (or a fragment) is refused (L11). `createSmtpEmailAdapter({ url,
+requireTls })`: with `requireTls`, the transport has `requireTLS: true`, `ignoreTLS: false`,
+      `tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2' }`. `createAdapters` gives the setting.
+      The nodemailer code `ETLS` gives `PermanentSendError('smtp_tls_required')`. The processor writes
+      this code as `error_code` (no retry). README.
+
+### Task 17: L7 and O1 — `@prb/http` and `apps/otp`
+
+Test cases: TC-R1-05-79, -73, -74, -75, -76, -66, and the OTP route tests that move from
+`apps/api/test` to `apps/otp/test` (TC-R1-05-11 to -38, -45, -55, -63 to -67, -90, -91 where they
+use the routes).
+
+- [ ] Red 1: the tests of `@prb/http` (TC-R1-05-79). Commit `test(red): TC-R1-05-79 shared HTTP parts`.
+- [ ] Code 1: `packages/http` with `createLogger`, `createHttpLogger`, `LOGGER`, `PinoNestLogger`,
+      `SafeErrorFilter`, `CodedHttpException`. `apps/api` imports them. No change of behavior: all API
+      tests stay green.
+- [ ] Red 2: move the OTP route tests to `apps/otp/test` (same IDs, same checks, the app of
+      `apps/otp`), with the timing config. Add TC-R1-05-73, -74, -75, -76 and the new TC-R1-05-66.
+      Commit `test(red): TC-R1-05-66 -73 -74 -75 -76 OTP routes in apps/otp`.
+- [ ] Code 2: `apps/otp` (NestJS, ESM, the same build, lint and test setup as `apps/api`):
+      `main.ts`, `config.ts` (`loadOtpAppConfig`: `NODE_ENV`, `OTP_PORT`, `REDIS_URL`, `LOG_LEVEL`,
+      `TRUST_PROXY_HOPS` and `loadOtpConfig`; 1 `ConfigError` with all names), `app.factory.ts`
+      (helmet, the validation pipe, `trust proxy`, the HTTP logger, `SafeErrorFilter`, shutdown hooks),
+      the health route (Redis only; 2 s limit; `{ status, service: 'otp', checks: { redis } }`), and the
+      OTP module (moved from `apps/api/src/otp`; `clientIpOf` uses `node:net` `isIP`, not
+      `@prb/audit`). Remove `apps/api/src/otp`, the OTP part of `apps/api/src/config.ts` and
+      `app.factory.ts`, the dependency `@prb/notify`, and `CodedHttpException` codes that the API no
+      longer uses stay in `@prb/http`. Add `notify-boundaries` checks of TC-R1-05-76.
+
+### Task 18: O1 — image, CI and dev stack
+
+Test cases: TC-R1-05-77, -78.
+
+- [ ] Red: `packages/repo-tests`: `images-otp.test.ts` (TC-R1-05-77; runs when `IMAGES` has
+      `otp`), the CI workflow test (matrix has `otp`), the `.env.example` test (`OTP_PORT`), and the
+      dev-stack test (starts `apps/otp`). Remove the OTP keys from `images-api.test.ts`. Commit
+      `test(red): TC-R1-05-77 -78 otp image, CI and dev stack`.
+- [ ] Code: `apps/otp/Dockerfile` (the same as `apps/api/Dockerfile`, filter `otp`), the CI
+      matrix `[api, otp, worker, portal, console]`, the job `dev-stack` builds `otp...`,
+      `.env.example` `OTP_PORT=3100`, `.dockerignore` rules if needed, `turbo.json` if needed.
+
+### Task 19: Documents and the gate
+
+- [ ] README (section "OTP and notifications": the new app, the new settings, the TLS rule, the
+      audit rule), `ROADMAP.md` (R1-05 stays `review`), the PR body (the owner decisions, L7 to L11,
+      the open points that stay).
+- [ ] `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, Semgrep, gitleaks.
+- [ ] Run the item gate (`itemId` `R1-05`, base = the merge base with `main`, specSections
+      `["§5.2","§16","§18"]`). Repair each important finding.
+
 ## Plan changes
 
 These points are different from the notes of the test-case file, or add a value that the file
