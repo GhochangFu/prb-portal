@@ -310,15 +310,15 @@ describe('delivery of an OTP', () => {
     w.at(3600);
     expectAccepted(await app.post(REQUEST, sms('9876500002'), '198.51.100.2'));
 
-    // The steps of TC-R1-05-30 (from 198.51.100.3).
+    // The steps of TC-R1-05-30 (from 198.51.100.3; 120 requests, owner decision O12).
     w.at(0);
-    for (let n = 9876510000; n < 9876510030; n += 1) {
+    for (let n = 9876510000; n < 9876510120; n += 1) {
       expectAccepted(await app.post(REQUEST, sms(String(n)), '198.51.100.3'));
     }
-    expectLimited(await app.post(REQUEST, sms('9876510030'), '198.51.100.3'), 600);
-    expectAccepted(await app.post(REQUEST, sms('9876510031'), '198.51.100.4'));
+    expectLimited(await app.post(REQUEST, sms('9876510120'), '198.51.100.3'), 600);
+    expectAccepted(await app.post(REQUEST, sms('9876510121'), '198.51.100.4'));
     w.at(600);
-    expectAccepted(await app.post(REQUEST, sms('9876510032'), '198.51.100.3'));
+    expectAccepted(await app.post(REQUEST, sms('9876510122'), '198.51.100.3'));
     await w.idle();
 
     const keys = await w.keys('otp:*');

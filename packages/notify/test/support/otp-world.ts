@@ -46,6 +46,9 @@ export interface OtpWorld {
   at(seconds: number): void;
   // A new service on the same Redis, queue and clock, with another directory.
   serviceWith(directory: RecipientDirectory): OtpService;
+  // New settings (S0 with the changes), with a new notifier and a new service on the same Redis,
+  // queue and clock, with the directory D.
+  configure(changes: Record<string, string>): void;
   // The decrypted payloads of all jobs of the queue.
   payloads(): Promise<JobPayload[]>;
   // All keys of Redis that match the pattern.
@@ -74,7 +77,6 @@ export function useOtpWorld(): () => OtpWorld {
     if (own === undefined || admin === undefined) throw new Error('no Redis');
     await admin.flushall();
     const env = notifyTestEnv();
-    const config = loadOtpConfig({ NODE_ENV: 'test', ...env });
     const redis = new Redis(own.url);
     const queue = new Queue(NOTIFICATION_QUEUE, {
       connection: { url: own.url },
@@ -86,17 +88,19 @@ export function useOtpWorld(): () => OtpWorld {
     );
     let current = T0;
     const now = () => new Date(current);
-    const notifier = createNotifier({
-      queue,
-      jobKey: config.notifyJobKey,
-      attempts: config.attempts,
-      backoffMs: config.backoffMs,
-      now,
-    });
-    const serviceWith = (directory: RecipientDirectory) =>
-      createOtpService({ redis, config, notifier, directory, now });
+    let config = loadOtpConfig({ NODE_ENV: 'test', ...env });
+    const serviceWith = (directory: RecipientDirectory) => {
+      const notifier = createNotifier({
+        queue,
+        jobKey: config.notifyJobKey,
+        attempts: config.attempts,
+        backoffMs: config.backoffMs,
+        now,
+      });
+      return createOtpService({ redis, config, notifier, directory, now });
+    };
     const client = admin;
-    world = {
+    const w: OtpWorld = {
       env,
       config,
       redis,
@@ -106,6 +110,11 @@ export function useOtpWorld(): () => OtpWorld {
         current = T0 + seconds * 1000;
       },
       serviceWith,
+      configure(changes) {
+        config = loadOtpConfig({ NODE_ENV: 'test', ...env, ...changes });
+        w.config = config;
+        w.service = serviceWith(directoryD());
+      },
       async payloads() {
         const jobs = await queue.getJobs();
         return jobs.map((job) => decryptJobPayload(config.notifyJobKey, String(job.id), job.data));
@@ -115,6 +124,7 @@ export function useOtpWorld(): () => OtpWorld {
       },
       dump: () => dumpRedis(client),
     };
+    world = w;
   });
 
   afterEach(async () => {

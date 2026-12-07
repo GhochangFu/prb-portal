@@ -38,18 +38,18 @@ describe('Review Focus 5', () => {
     await w.idle();
     expect(w.fs.sent.map((message) => message.to)).toEqual(Array(5).fill('+919876500001'));
 
-    // Part 2: many requests from 1 IP address for 30 mobile numbers.
+    // Part 2: many requests from 1 IP address for 120 mobile numbers (owner decision O12).
     w.at(0);
-    for (let n = 9876550000; n < 9876550030; n += 1) {
+    for (let n = 9876550000; n < 9876550120; n += 1) {
       expectAccepted(await app.post(REQUEST, sms(String(n)), IPA));
     }
-    expectLimited(await app.post(REQUEST, sms('9876550030'), IPA), 600);
-    expectAccepted(await app.post(REQUEST, sms('9876550030'), IPB));
+    expectLimited(await app.post(REQUEST, sms('9876550120'), IPA), 600);
+    expectAccepted(await app.post(REQUEST, sms('9876550120'), IPB));
     await w.idle();
 
     // Part 3: a new IP window.
     w.at(600);
-    expectAccepted(await app.post(REQUEST, sms('9876550031'), IPA));
+    expectAccepted(await app.post(REQUEST, sms('9876550121'), IPA));
   });
 
   // The pairs (known, unknown) of each channel. The first pair of each list is the pair of the

@@ -324,44 +324,45 @@ describe('the OTP service on Redis', () => {
     expect(await request()).toEqual(ACCEPTED);
   });
 
-  it('TC-R1-05-30 (service) 30 requests for each IP address, and a refused request changes nothing', async () => {
+  // Owner decision O12: the default of OTP_IP_LIMIT is 120 and of OTP_VERIFY_IP_LIMIT 240.
+  it('TC-R1-05-30 (service) 120 requests for each IP address, and a refused request changes nothing', async () => {
     const w = world();
-    for (const recipient of numbers(9876510000, 30)) {
+    for (const recipient of numbers(9876510000, 120)) {
       expect(await request({ recipient })).toEqual(ACCEPTED);
     }
     const before = await w.dump();
-    expect(await request({ recipient: '9876510030' })).toEqual({
+    expect(await request({ recipient: '9876510120' })).toEqual({
       status: 'limited',
       retryAfterSeconds: 600,
     });
     expect(await w.dump()).toBe(before);
 
-    expect(await request({ recipient: '9876510031', ip: IPB })).toEqual(ACCEPTED);
+    expect(await request({ recipient: '9876510121', ip: IPB })).toEqual(ACCEPTED);
     w.at(599);
-    expect(await request({ recipient: '9876510032' })).toEqual({
+    expect(await request({ recipient: '9876510122' })).toEqual({
       status: 'limited',
       retryAfterSeconds: 1,
     });
     w.at(600);
-    expect(await request({ recipient: '9876510032' })).toEqual(ACCEPTED);
-    expect(await request({ recipient: '9876510030', ip: IPB })).toEqual(ACCEPTED);
-    expect(await recipientCounter('9876510030', 600)).toBe('1');
+    expect(await request({ recipient: '9876510122' })).toEqual(ACCEPTED);
+    expect(await request({ recipient: '9876510120', ip: IPB })).toEqual(ACCEPTED);
+    expect(await recipientCounter('9876510120', 600)).toBe('1');
   });
 
-  it('TC-R1-05-33 (service) 60 verifies for each IP address', async () => {
-    const all = numbers(9876520000, 13);
+  it('TC-R1-05-33 (service) 240 verifies for each IP address', async () => {
+    const all = numbers(9876520000, 49);
     for (const recipient of all) {
       nextCode(482913);
       expect(await request({ recipient, ip: IPB })).toEqual(ACCEPTED);
     }
-    for (const recipient of all.slice(0, 12)) {
+    for (const recipient of all.slice(0, 48)) {
       for (const code of ['000001', '000002', '000003', '000004', '000005']) {
         expect(await verify(code, { recipient })).toEqual(NOT_VERIFIED);
       }
     }
-    const last = { recipient: '9876520012' };
+    const last = { recipient: '9876520048' };
     expect(await verify('482913', last)).toEqual({ status: 'limited', retryAfterSeconds: 600 });
-    expect((await state('9876520012')).tries).toBe('0');
+    expect((await state('9876520048')).tries).toBe('0');
     expectVerified(await verify('482913', { ...last, ip: IPB }));
   });
 
@@ -374,8 +375,10 @@ describe('the OTP service on Redis', () => {
     expect(await ipCounter('req', IPA)).toBe('1');
   });
 
+  // The test case has the IP limit 30 (before owner decision O12): the test sets it.
   it('TC-R1-05-36 (service) 40 requests at the same time do not pass the IP limit', async () => {
     const w = world();
+    w.configure({ OTP_IP_LIMIT: '30' });
     const all = numbers(9876530000, 40);
     const results = await Promise.all(all.map((recipient) => request({ recipient })));
     expect(results.filter((result) => result.status === 'accepted')).toHaveLength(30);

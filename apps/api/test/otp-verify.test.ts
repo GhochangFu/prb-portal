@@ -192,21 +192,22 @@ describe('POST /candidate/v1/otp/verify', () => {
     },
   );
 
+  // Owner decision O12: the default of OTP_VERIFY_IP_LIMIT is 240.
   it('TC-R1-05-33 the verify limit for each IP address', async () => {
     const w = world();
     const app = await w.candidate();
-    const mobiles = Array.from({ length: 13 }, (_, i) => String(9876520000 + i));
+    const mobiles = Array.from({ length: 49 }, (_, i) => String(9876520000 + i));
     for (const mobile of mobiles) expectAccepted(await app.post(REQUEST, sms(mobile), IPB));
     const codes = new Map<string, string>();
     for (const mobile of mobiles) codes.set(mobile, w.codeOf(await w.jobOf(mobile)));
 
-    for (const mobile of mobiles.slice(0, 12)) {
+    for (const mobile of mobiles.slice(0, 48)) {
       const wrong = ['000001', '000002', '000003', '000004', '000005', '000006']
         .filter((c) => c !== codes.get(mobile))
         .slice(0, 5);
       for (const c of wrong) expectInvalid(await app.post(VERIFY, verifyBody(mobile, c), IPA));
     }
-    const last = '9876520012';
+    const last = '9876520048';
     const right = verifyBody(last, codes.get(last));
     expectLimited(await app.post(VERIFY, right, IPA), 600);
     expect(await triesOf(w, last)).toBe('0');
