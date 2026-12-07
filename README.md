@@ -446,7 +446,10 @@ changed.
 The rebuild makes the summary rows again from the drive databases. Use it when:
 
 - a summary row is wrong or missing, or
-- a drive database was repaired (for example restored from a backup), or
+- a summary row has no application in the drive database (an orphan row, see below).
+
+After a restore of a drive database from a backup, the rebuild does not repair the summary rows
+that have a higher version than the drive (see Q7). They stay until the owner decides.
 
 The rebuild reads the applications of each ready drive in batches of `SUMMARY_BATCH_SIZE`, in the
 order of the application ID. It writes by the rules of the copy. It also calculates the
