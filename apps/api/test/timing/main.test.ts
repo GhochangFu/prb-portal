@@ -1,3 +1,5 @@
+// The test measures how long the process takes to stop, so it runs in the timing run, alone,
+// after the parallel run of all packages (TC-R1-01-51).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { testPassword } from '@prb/testing';
@@ -5,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 // Made at run time (no password text in the repository).
 const DB_PASSWORD = testPassword('app');
-const mainJs = fileURLToPath(new URL('../dist/main.js', import.meta.url));
+const mainJs = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
 
 describe('main.js', () => {
   it('TC-R1-01-29 stops with exit code 1 on a bad setting and does not show a secret', async () => {

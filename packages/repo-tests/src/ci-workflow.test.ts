@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from './paths.js';
@@ -88,5 +88,34 @@ describe('the timing tests in CI', () => {
     expect(otp.scripts['test:ci']).not.toContain('vitest.timing.config.ts');
     expect(otp.scripts['test:timing:ci']).toContain('vitest.timing.config.ts');
     expect(otp.scripts['test:timing:ci']).toContain('reports/junit-timing.xml');
+  });
+});
+
+describe('the entry file tests in CI', () => {
+  it('TC-R1-01-51 the entry file tests of api, worker and otp run alone, after all other tests', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run?.trim() ?? '');
+    const all = runs.indexOf('pnpm test:ci');
+    expect(all).toBeGreaterThanOrEqual(0);
+    const entryTests: Record<string, string> = {
+      api: 'test/timing/main.test.ts',
+      worker: 'test/timing/main.test.ts',
+      otp: 'test/timing/main.test.ts',
+    };
+    for (const [app, file] of Object.entries(entryTests)) {
+      // The parallel run loads the runner: the start of a process can then take more than 10 s.
+      expect(runs.indexOf(`pnpm --filter ${app} test:timing:ci`)).toBeGreaterThan(all);
+      const pkg = JSON.parse(readFileSync(`${repoRoot}apps/${app}/package.json`, 'utf8')) as {
+        scripts: Record<string, string>;
+      };
+      expect(pkg.scripts['test:ci']).not.toContain('vitest.timing.config.ts');
+      expect(pkg.scripts['test:timing:ci']).toContain('vitest.timing.config.ts');
+      expect(pkg.scripts['test:timing:ci']).toContain('reports/junit-timing.xml');
+      expect(pkg.scripts.test).toContain('vitest.timing.config.ts');
+      const config = readFileSync(`${repoRoot}apps/${app}/vitest.config.ts`, 'utf8');
+      expect(config).toContain("'test/timing/**'");
+      expect(existsSync(`${repoRoot}apps/${app}/${file}`)).toBe(true);
+      expect(existsSync(`${repoRoot}apps/${app}/test/main.test.ts`)).toBe(false);
+    }
   });
 });

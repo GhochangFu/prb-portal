@@ -9,8 +9,9 @@
     "start": "node dist/main.js",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage",
-    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
+    "test": "vitest run --coverage && vitest run --config vitest.timing.config.ts",
+    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
+    "test:timing:ci": "vitest run --config vitest.timing.config.ts --reporter=default --reporter=junit --outputFile.junit=reports/junit-timing.xml"
   },
   "dependencies": {
     "@prb/audit": "workspace:*",

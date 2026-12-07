@@ -28,12 +28,23 @@ R1-39, R1-40 and R1-41 come from design revision 3 (the external review of 2026-
 
 ## M1 Identity
 
-| ID    | Item                                                                                                                                                                                                                                              | Design         | Depends      | State    | Plan                                                                | PR  |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------ | -------- | ------------------------------------------------------------------- | --- |
-| R1-05 | OTP and notification service: cryptographic OTP, Redis limits, SMS and email adapters (fake first), DLT template IDs, queue                                                                                                                       | §5.2, §16, §18 | R1-01        | `review` | [item plan](docs/superpowers/plans/items/R1-05-otp-notification.md) |     |
-| R1-06 | Candidate accounts: registration with mobile and email OTP, Argon2id login, sessions, password reset, change of mobile or email with 2 OTPs, optional encrypted Aadhaar, bot check (CAPTCHA after a limit) on registration and on the OTP request | §7, §16, §16.1 | R1-03, R1-05 | `todo`   |                                                                     |     |
-| R1-07 | Staff accounts: roles, permissions, scope, authenticator 2FA, admin group guard                                                                                                                                                                   | §10, §16       | R1-03        | `todo`   |                                                                     |     |
-| R1-08 | Duplicate check: name, date of birth and father's name with tolerance (Bengali and English), queue, link decision                                                                                                                                 | §7             | R1-06, R1-07 | `todo`   |                                                                     |     |
+| ID    | Item                                                                                                                                                                                                                                              | Design         | Depends      | State  | Plan                                                                | PR                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------ | ------ | ------------------------------------------------------------------- | ------------------------------------------------------- |
+| R1-05 | OTP and notification service: cryptographic OTP, Redis limits, SMS and email adapters (fake first), DLT template IDs, queue                                                                                                                       | §5.2, §16, §18 | R1-01        | `done` | [item plan](docs/superpowers/plans/items/R1-05-otp-notification.md) | [#19](https://github.com/GhochangFu/prb-portal/pull/19) |
+| R1-06 | Candidate accounts: registration with mobile and email OTP, Argon2id login, sessions, password reset, change of mobile or email with 2 OTPs, optional encrypted Aadhaar, bot check (CAPTCHA after a limit) on registration and on the OTP request | §7, §16, §16.1 | R1-03, R1-05 | `todo` |                                                                     |                                                         |
+| R1-07 | Staff accounts: roles, permissions, scope, authenticator 2FA, admin group guard                                                                                                                                                                   | §10, §16       | R1-03        | `todo` |                                                                     |                                                         |
+| R1-08 | Duplicate check: name, date of birth and father's name with tolerance (Bengali and English), queue, link decision                                                                                                                                 | §7             | R1-06, R1-07 | `todo` |                                                                     |                                                         |
+
+R1-05 follow-ups (owner answers of 2026-12-07 in the review of #19):
+
+- A failed enqueue after the Redis script keeps the state and the resend wait (up to 60 s). Repair it
+  in a later change of the request rule, with its own tests.
+- A search column (keyed hash of the mobile number or e-mail) for `notification_log` comes with the
+  helpdesk item. It needs a design decision, because of the R1-04 rule "no hash in a new column".
+- R1-39 moves the queues to their own Redis. The OTP state stays on a Redis with `noeviction`.
+- The apps stay out of the dev compose file; they run with pnpm in development.
+- The real SMS and e-mail providers and the DLT values (the Board has them in the legacy system) come
+  in a later item. Until then a staging system can use `NOTIFY_ALLOW_FAKE_SENDERS=true`.
 
 ## M2 Drive configuration and rules
 
