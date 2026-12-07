@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Mockup p14 for the owner. Form step 5 of 5: pay the fee. The fee has 2 parts and the candidate selects the payment gateway, as in the legacy form. The gateways are not chosen yet (design §19 item 1)."
+      content="Mockup p14 for the owner. Form step 5 of 5: pay the fee. The fee has 2 parts and the candidate selects the payment gateway, as in the legacy form. This sample drive has the drive switch Offer bank challan on (owner answer 8), so the bank challan is a third choice. When the switch is off, only the gateways show. The gateways are not chosen yet (design §19 item 1)."
     />
     <title>Payment – Apply for Constable – WBPRB</title>
     <link rel="stylesheet" href="assets/fonts.css" />
@@ -206,7 +206,9 @@
                 <div class="ux-group">
                   <fieldset class="rb-fieldset ux-m0">
                     <legend class="rb-legend">
-                      Select payment gateway<span class="rb-req" aria-hidden="true">*</span>
+                      Select payment gateway or bank challan<span class="rb-req" aria-hidden="true"
+                        >*</span
+                      >
                     </legend>
                     <div class="rb-choices ux-choices-w">
                       <label class="rb-choice rb-choice-card"
@@ -221,11 +223,20 @@
                           ><small>Debit card, credit card, UPI or net banking</small></span
                         ></label
                       >
+                      <label class="rb-choice rb-choice-card"
+                        ><input type="radio" name="pg" /><span class="rb-choice-text"
+                          >Bank challan<small
+                            >Print the challan and pay at a branch of the bank. We confirm the
+                            payment in 2 working days</small
+                          ></span
+                        ></label
+                      >
                     </div>
                   </fieldset>
                   <p class="ux-measure rb-small ux-gap-top">
-                    You go to the payment page of the bank. Do not close the browser until you come
-                    back to this portal. We do not refund the fee.
+                    For a gateway, you go to the payment page of the bank. Do not close the browser
+                    until you come back to this portal. Before you pay, read the
+                    <a href="#">Refund and cancellation policy</a>.
                   </p>
                 </div>
               </div>

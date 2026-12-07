@@ -296,6 +296,7 @@
               </div>
               <div class="ux-group">
                 <h3 class="ux-h3 ux-h3-first">Other details</h3>
+                <p class="rb-hint">The Board sets these questions for each recruitment.</p>
                 <div class="ux-grid-2">
                   <div class="rb-field">
                     <label class="rb-label" for="lang"
@@ -311,13 +312,16 @@
                   <div class="rb-field">
                     <label class="rb-label" for="rel"
                       >Religion<span class="rb-req" aria-hidden="true">*</span></label
-                    ><select class="rb-select" id="rel" required>
+                    ><select class="rb-select" id="rel" required aria-describedby="rel-h">
                       <option value="">Select religion</option>
                       <option selected>Hinduism</option>
                       <option>Islam</option>
                       <option>Christianity</option>
                       <option>Other</option>
                     </select>
+                    <p class="rb-hint" id="rel-h">
+                      The Board asks this only when a rule of the recruitment needs it.
+                    </p>
                   </div>
                 </div>
                 <fieldset class="rb-fieldset ux-m0">

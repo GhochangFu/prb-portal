@@ -69,7 +69,7 @@ Eligibility check that fails one hard rule: the candidate is told which rule and
 
 ## p11: Communication and other details – Apply for Constable
 
-Form step 2 of 5 after Save and continue: error summary and the errors under the fields. The 5 steps have the names and the order of the 5 tabs of the legacy form.
+Form step 2 of 5 after Save and continue: error summary and the errors under the fields. The 5 steps have the names and the order of the 5 tabs of the legacy form. The fields of Other details come from the drive configuration (design §11.1 item 4). This sample drive asks the religion and the criminal case question.
 
 <img src="p11-form-address-desktop.png" alt="p11 Communication and other details – Apply for Constable, desktop" width="640"> <img src="p11-form-address-mobile.png" alt="p11 Communication and other details – Apply for Constable, phone" width="195">
 
@@ -87,7 +87,7 @@ Form step 4 of 5: the preview, the preview checklist and the declaration with th
 
 ## p14: Payment – Apply for Constable
 
-Form step 5 of 5: pay the fee. The fee has 2 parts and the candidate selects the payment gateway, as in the legacy form. The gateways are not chosen yet (design §19 item 1).
+Form step 5 of 5: pay the fee. The fee has 2 parts and the candidate selects the payment gateway, as in the legacy form. This sample drive has the drive switch Offer bank challan on (owner answer 8), so the bank challan is a third choice. When the switch is off, only the gateways show. The gateways are not chosen yet (design §19 item 1).
 
 <img src="p14-pay-desktop.png" alt="p14 Payment – Apply for Constable, desktop" width="640"> <img src="p14-pay-mobile.png" alt="p14 Payment – Apply for Constable, phone" width="195">
 
