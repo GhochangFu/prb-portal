@@ -30,6 +30,8 @@ describe('Review Focus 5', () => {
       w.at(seconds);
       expectAccepted(await app.post(REQUEST, sms('9876500001'), `198.51.100.${String(i + 1)}`));
     }
+    // W sends the 5 messages before the clock moves: at T0+300 the first OTP is expired.
+    await w.idle();
     w.at(300);
     const mobileLimited = await app.post(REQUEST, sms('9876500001'), '198.51.100.6');
     expectLimited(mobileLimited, 3300);
