@@ -486,6 +486,22 @@ DLT values in English and Bengali; the fake values stay until then) changes no t
 | TC-R1-05-78 | Owner decision O1 (dev stack, CI and health checks as the other apps) | unit and dev-stack | The repository files. For the dev-stack part: Docker with Compose.                                                                                                             | Read `.github/workflows/ci.yml` and `.env.example`. Run the dev-stack test of TC-R1-01-38.                                                                                                                                                                                                                                                                                                                                                                                                                  | The matrix of the job `build` has `otp`. The job `dev-stack` builds `otp`. `.env.example` has `OTP_PORT`, `NOTIFY_ALLOW_FAKE_SENDERS=false`, and no other new value. In the dev-stack test, `O` starts with the values of `.env.example` and `GET /health` gives `200` with `redis` `up`.                                                                                                                                                                                                                                                 |
 | TC-R1-05-79 | Lead change L7 (the shared HTTP parts); §16 "no secret in the log"    | unit               | The package `@prb/http`.                                                                                                                                                       | Call `createLogger` with a `base` of `{ service: 'otp' }` and log an object with the keys `password`, `otpCode`, `token` and `slotPeriod`. Send a `CodedHttpException` with code `too_many_requests` and `Retry-After` `60`, and an `Error`, through `SafeErrorFilter`.                                                                                                                                                                                                                                     | The log line has `service` `otp`, the 3 sensitive keys as `[Redacted]` and `slotPeriod` unchanged. The coded exception gives its status, the header `Retry-After` `60` and the body `{ error: 'too_many_requests', requestId }`. The `Error` gives `500` with `{ error: 'internal_error', requestId }` and no message or stack.                                                                                                                                                                                                           |
 
+### Changes found in the build of Tasks 13 to 16
+
+- **O12.** TC-R1-05-32, TC-R1-05-36 and TC-R1-05-67 need the old IP limit to keep their steps
+  short. Their tests set `OTP_IP_LIMIT=30` explicitly; the steps and the expected results stay.
+  TC-R1-05-39 uses the steps of TC-R1-05-30, so it now makes 120 requests.
+- **O5.** TC-R1-05-64 expects no new `audit_event` row for a message (before: 1 row). TC-R1-03-21
+  (the triggers of all central tables) expects only `audit_truncate` on `notification_log`.
+- **L9.** TC-R1-05-58 (the boundary scan): `packages/db/src/audit-triggers.ts` holds the fixed name
+  `notification_log` (the trigger check). It is the only file outside `packages/notify/src` that
+  can name the table, and it only compares catalog names: it never reads the table.
+- **O7, O15.** TC-R1-05-01, TC-R1-05-26 and the worker settings test (TC-R1-03-80) expect the new
+  keys `allowFakeSenders` and `smtpRequireTls`. TC-R1-05-71 (a) and (b) also set
+  `NOTIFY_ALLOW_FAKE_SENDERS=true`, because `S0` has the fake SMS adapter. A permanent send error
+  keeps the `error_code` `permanent_send_error` (TC-R1-05-49, -62); only the TLS refusal writes
+  `smtp_tls_required` (TC-R1-05-72).
+
 ## Test cases for other items
 
 These test cases come from §5.2, §7, §16 and §18 but do not belong to R1-05. They have no `TC-R1-05`
