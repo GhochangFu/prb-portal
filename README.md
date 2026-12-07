@@ -149,11 +149,61 @@ exception is the function `audit_link`, which sets the 4 link columns of a new r
 Each write to a data table as `prb_app` must run inside `withAudit(db, context, fn)`. The function
 sets the actor context for the transaction, runs `fn`, and writes one `audit_event` row in the same
 transaction. When `prb_app` changes a data table without this context, the trigger refuses the
-change. Do not set the `prb.*` settings by hand.
+change. In the code, do not set the `prb.*` settings by hand. The only exception is an approved
+manual delete (see below).
 
 The migration `0002_audit_log.sql` changed during the item. A dev database that was made on this
 branch before the merge must be made again (`docker compose ... down --volumes`, then the
 commands of "Run locally").
+
+### Approved manual delete
+
+Each `DELETE` and each `TRUNCATE` on a data table needs the actor context in the same transaction
+(trigger `audit_delete_guard`, item R1-42). This rule is for each login: `prb_app`, `prb_migrator`,
+a superuser and a person with SQL. Without the context, the database refuses the statement with
+SQLSTATE `42501` and the message `audit_delete_context_missing`. The data tables are all tables of
+schema `public` except `audit_event` and `audit_change`, in `prb_central` and in each drive
+database. The audit tables stay `INSERT` only, also with the context.
+
+The rule for the context:
+
+- `prb.actor_role` must have a value, for each login.
+- For a login other than `prb_app`, `prb.reason` must also have a value. `prb.actor_id` must have a
+  value when `prb.actor_role` is not `system`.
+- A value of only spaces is no value.
+
+Do a manual delete only when it is approved. Use your own staff ID as the actor, and write the
+approval (for example the order number) in the reason. Set the 3 values with `is_local` `true`
+(the third argument of `set_config`), in the transaction of the delete. A value with `is_local`
+`true` stops at the end of the transaction. Example for 1 application of a drive database:
+
+```sql
+begin;
+select set_config('prb.actor_id', 'adm-0007', true),
+       set_config('prb.actor_role', 'super_admin', true),
+       set_config('prb.reason', 'Duplicate application, order PRB/2026/17', true);
+delete from application where application_no = 'A-0001';
+commit;
+```
+
+`audit_change` then has 1 `DELETE` row with `db_user` (the real login), `actor_id`,
+`actor_role` and `reason`. Before `commit`, examine the count of deleted rows. If it is not
+correct, use `rollback`.
+
+Limits:
+
+- A setting with `is_local` `false`, and a default of `alter role ... set` or
+  `alter database ... set`, also count. Do not use them for the `prb.*` settings.
+- The actor of a manual delete is the value that you set. The database cannot check it. `db_user`
+  shows the real login.
+- A superuser or the table owner can switch the trigger off (for example
+  `session_replication_role = replica` or `alter table ... disable trigger`). Then the database
+  refuses nothing and records nothing. The trigger check of the migration runner and of
+  `audit_trigger_problems()` finds a disabled trigger.
+- A migration file that deletes or truncates rows must set the context in the file (the role
+  `system` and a reason).
+- A `DELETE` on `notification_log` writes no `audit_change` row (the table has no `audit_row`).
+  Only a `TRUNCATE` of it is recorded.
 
 ### The jobs
 
