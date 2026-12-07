@@ -129,7 +129,8 @@ describe('the queue notification', () => {
       expect(disabled).toHaveLength(1);
       expect(disabled[0]).toMatchObject({ level: 40, event: 'notification_worker_disabled' });
 
-      // A job of the queue `notification` (added by the service of the API) stays waiting.
+      // A job of the queue `notification` (added by the service of the API) stays waiting. An OTP
+      // job has a priority, so BullMQ keeps it in the waiting list `prioritized`.
       const result = await w.service.requestOtp({
         purpose: 'registration',
         channel: 'sms',
@@ -137,7 +138,7 @@ describe('the queue notification', () => {
         ip: IPA,
       });
       expect(result.status).toBe('accepted');
-      const [job] = await w.queue.getJobs(['waiting']);
+      const [job] = await w.queue.getJobs(['prioritized']);
       expect(job).toBeDefined();
 
       // A job of the queue `system` runs.
@@ -146,9 +147,12 @@ describe('the queue notification', () => {
       expect(await ping.waitUntilFinished(events, 10_000)).toEqual({ pong: true });
 
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      expect(await job?.getState()).toBe('waiting');
-      expect(await w.queue.getJobCounts('wait', 'active', 'completed', 'failed')).toEqual({
-        wait: 1,
+      expect(await job?.getState()).toBe('prioritized');
+      expect(
+        await w.queue.getJobCounts('wait', 'prioritized', 'active', 'completed', 'failed'),
+      ).toEqual({
+        wait: 0,
+        prioritized: 1,
         active: 0,
         completed: 0,
         failed: 0,

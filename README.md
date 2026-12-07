@@ -574,7 +574,8 @@ strict: a body with another key, a missing key or a bad value gives `400` `bad_r
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
 environment (R1-32, R1-33). Never put a real key in a file. The API uses the 2 keys, the 10
 `OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
-uses all settings.
+uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
+[Adapters](#adapters)).
 
 | Variable                       | Values                                                                                              |
 | ------------------------------ | --------------------------------------------------------------------------------------------------- |
@@ -593,8 +594,8 @@ uses all settings.
 | `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                              |
 | `NOTIFY_BACKOFF_MS`            | 100 to 60000. Default 2000. First wait before a retry (exponential).                                |
 | `NOTIFY_CONCURRENCY`           | 1 to 100. Default 20. Jobs at the same time in 1 worker. Worker only.                               |
-| `SMS_ADAPTER`                  | `fake`. Worker only.                                                                                |
-| `EMAIL_ADAPTER`                | `memory` or `smtp`. Worker only.                                                                    |
+| `SMS_ADAPTER`                  | `fake`. Worker only. Not set together with `EMAIL_ADAPTER`: no notification worker.                 |
+| `EMAIL_ADAPTER`                | `memory` or `smtp`. Worker only. Not set together with `SMS_ADAPTER`: no notification worker.       |
 | `SMTP_URL`                     | `smtp://` or `smtps://` URL with a host. Required with `EMAIL_ADAPTER=smtp`. Worker only.           |
 | `EMAIL_FROM`                   | Required. The sender address of the emails. Worker only.                                            |
 | `SMS_DLT_ENTITY_ID`            | Required. 19 digits. The DLT entity ID. Worker only.                                                |
@@ -661,8 +662,13 @@ again. BullMQ keeps the last 1000 completed and the last 5000 failed jobs.
 | `email` | `smtp`   | `smtp`   | An SMTP server (`SMTP_URL`). A `smtp://` URL does not force TLS.                         |
 
 With a `NODE_ENV` that is not `development` or `test`, the worker refuses `fake` and `memory`.
-There is no real SMS adapter yet (the provider is not chosen), so a production worker cannot
-start before a later item adds one.
+There is no real SMS adapter yet (the provider is not chosen). Thus a production worker sets
+neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty) until a later item adds one. Then the
+worker starts without the notification worker and reads no other notify setting (the 2 keys are
+not necessary). The audit and summary jobs run. At the start, the worker writes 1 log line
+`notification_worker_disabled` (`warn`). The jobs of the queue `notification` wait until a worker
+with adapters starts. When only 1 of the 2 adapter settings is set, the start stops and the
+message names the other.
 
 ### The table `notification_log`
 

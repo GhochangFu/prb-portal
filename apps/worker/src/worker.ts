@@ -124,6 +124,55 @@ function logFailures(worker: Worker, logger: Logger, kind: 'audit' | 'summary'):
   });
 }
 
+// The notification worker (design 18): the adapters of the options or of the settings. It writes
+// its own log lines (no logFailures): the processor logs each failure with its code. Without the
+// notify settings (no adapter setting), it starts no worker and writes 1 warn line: the jobs of
+// the queue `notification` then wait.
+async function startNotification(
+  config: WorkerConfig,
+  options: WorkerOptions,
+  context: {
+    connection: Redis;
+    prefix: { prefix?: string };
+    logger: Logger;
+    templates: TemplateRegistry;
+  },
+): Promise<{ close(): Promise<void> }> {
+  if (config.notify === null) {
+    context.logger.warn(
+      { event: 'notification_worker_disabled' },
+      'notification worker disabled: SMS_ADAPTER and EMAIL_ADAPTER are not set',
+    );
+    return { close: () => Promise.resolve() };
+  }
+  const adapters = createAdapters(config.notify);
+  try {
+    const worker = await startNotificationWorker({
+      connection: context.connection,
+      ...context.prefix,
+      centralDatabaseUrl: config.centralDatabaseUrl,
+      config: config.notify,
+      logger: context.logger,
+      sms: options.smsAdapter ?? adapters.sms,
+      email: options.emailAdapter ?? adapters.email,
+      templates: context.templates,
+      ...(options.now === undefined ? {} : { now: options.now }),
+    });
+    return {
+      close: async () => {
+        try {
+          await worker.close();
+        } finally {
+          adapters.close();
+        }
+      },
+    };
+  } catch (error) {
+    adapters.close();
+    throw error;
+  }
+}
+
 export async function startWorker(
   config: WorkerConfig,
   options: WorkerOptions = {},
@@ -188,27 +237,18 @@ export async function startWorker(
     await schedule(queue, linkQueue, config);
     await scheduleSummary(copyQueue, statisticsQueue, config);
   }
-  // The notification worker (design 18): the adapters of the options or of the settings. It
-  // writes its own log lines (no logFailures): the processor logs each failure with its code.
-  const adapters = createAdapters(config.notify);
   const close = async (): Promise<void> => {
     await Promise.all(workers.map((worker) => worker.close()));
     await Promise.all(queues.map((q) => q.close()));
-    adapters.close();
     await connection.quit();
   };
   let notification: { close(): Promise<void> };
   try {
-    notification = await startNotificationWorker({
+    notification = await startNotification(config, options, {
       connection,
-      ...prefix,
-      centralDatabaseUrl: config.centralDatabaseUrl,
-      config: config.notify,
+      prefix,
       logger,
-      sms: options.smsAdapter ?? adapters.sms,
-      email: options.emailAdapter ?? adapters.email,
       templates,
-      ...(options.now === undefined ? {} : { now: options.now }),
     });
   } catch (error) {
     await close();
