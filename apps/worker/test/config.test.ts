@@ -124,6 +124,47 @@ describe('loadWorkerConfig', () => {
     ).toBe('http://localhost:9000');
   });
 
+  it('TC-R1-03-80 (endpoint http only in development and test) a plain http endpoint is refused in production and without a known NODE_ENV', () => {
+    const http = 'http://store:8333';
+    const https = 'https://s3.ap-south-1.amazonaws.com';
+    // production, or a missing or other NODE_ENV (fail closed): http is refused.
+    expect(variablesOf(env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http }))).toEqual([
+      'AUDIT_S3_ENDPOINT',
+    ]);
+    expect(variablesOf(env({ NODE_ENV: undefined, AUDIT_S3_ENDPOINT: http }))).toEqual([
+      'NODE_ENV',
+      'AUDIT_S3_ENDPOINT',
+    ]);
+    expect(variablesOf(env({ NODE_ENV: 'staging', AUDIT_S3_ENDPOINT: http }))).toEqual([
+      'NODE_ENV',
+      'AUDIT_S3_ENDPOINT',
+    ]);
+    // With another bad audit setting, both are named.
+    expect(
+      variablesOf(
+        env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http, AUDIT_RETENTION_DAYS: '0' }),
+      ),
+    ).toEqual(['AUDIT_S3_ENDPOINT', 'AUDIT_RETENTION_DAYS']);
+    // https and "not set" (AWS) work in each environment; http in development and test.
+    for (const nodeEnv of ['production', 'development', 'test']) {
+      expect(
+        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: https })).audit.s3.endpoint,
+        nodeEnv,
+      ).toBe(https);
+      expect(
+        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: undefined })).audit.s3
+          .endpoint,
+        nodeEnv,
+      ).toBeUndefined();
+    }
+    for (const nodeEnv of ['development', 'test']) {
+      expect(
+        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: http })).audit.s3.endpoint,
+        nodeEnv,
+      ).toBe(http);
+    }
+  });
+
   it('TC-R1-03-108 the link interval and the age of an unlinked row have a default and limits', () => {
     expect(loadWorkerConfig(env()).audit.linkIntervalSeconds).toBe(60);
     // 3600 s is 60 minutes, the default age: the age must be more than the interval, so this
