@@ -176,6 +176,19 @@ describe('the OTP service on Redis', () => {
     ]);
   });
 
+  it('TC-R1-05-18 (decoy cannot verify) no code verifies the state of an unknown recipient', async () => {
+    const unknown: Partial<Target> = { purpose: 'password_reset', recipient: '9876500003' };
+    nextCode(482913);
+    expect(await request(unknown)).toEqual(ACCEPTED);
+    const decoy = await state('9876500003', 'password_reset');
+    expect(Object.keys(decoy).sort()).toEqual(['expiresAt', 'hash', 'tries']);
+    expect(/^[0-9a-f]{64}$/.test(decoy.hash ?? '')).toBe(true);
+
+    expect(await verify('482913', unknown)).toEqual(NOT_VERIFIED);
+    expect((await state('9876500003', 'password_reset')).tries).toBe('1');
+    expect(await world().payloads()).toEqual([]);
+  });
+
   it('TC-R1-05-18 (empty directory) a password reset is accepted and sends no message', async () => {
     const w = world();
     const service = w.serviceWith(createEmptyRecipientDirectory());
