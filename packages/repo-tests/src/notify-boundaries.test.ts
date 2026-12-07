@@ -39,6 +39,11 @@ function text(file: string): string {
   return readFileSync(join(repoRoot, file), 'utf8');
 }
 
+// Lead change L9 (owner decision O5): the trigger check of the migration runner names the table
+// for its exception of the row audit. It reads only the catalog (pg_class, pg_trigger), never the
+// rows of the table.
+const TRIGGER_CHECK = 'packages/db/src/audit-triggers.ts';
+
 describe('the users of the table notification_log', () => {
   it('TC-R1-05-58 (boundary) only packages/notify/src uses notification_log', () => {
     const files = sourceFiles();
@@ -46,7 +51,22 @@ describe('the users of the table notification_log', () => {
     const outside = files.filter(
       (file) => !file.startsWith(NOTIFY_SOURCE) && text(file).includes(TABLE),
     );
-    expect(outside).toEqual([]);
+    expect(outside).toEqual([TRIGGER_CHECK]);
+    const check = text(TRIGGER_CHECK).toLowerCase();
+    for (const use of [
+      `from ${TABLE}`,
+      `from public.${TABLE}`,
+      `into ${TABLE}`,
+      `into public.${TABLE}`,
+      `update ${TABLE}`,
+      `join ${TABLE}`,
+    ]) {
+      expect(check.includes(use), use).toBe(false);
+    }
+    // Each line with the name is a comment or a compare with the catalog name (relname).
+    for (const line of check.split('\n').filter((l) => l.includes(TABLE))) {
+      expect(line.trimStart().startsWith('//') || line.includes('relname'), line).toBe(true);
+    }
     const notify = files.filter((file) => file.startsWith(NOTIFY_SOURCE));
     expect(notify.filter((file) => text(file).includes(TABLE)).length).toBeGreaterThanOrEqual(1);
     const forbidden = notify.flatMap((file) =>
