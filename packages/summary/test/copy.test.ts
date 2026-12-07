@@ -1088,7 +1088,7 @@ describe('runSummaryCopy', () => {
 
     expect(entryOf(first.result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
     expect((await sw.summaryRows()).filter((r) => r.application_no === 'A-0009')).toEqual([
-      expect.objectContaining({ candidate_id: null, version: 1 }),
+      expect.objectContaining({ application_id: 7, candidate_id: null, version: 1 }),
     ]);
     expect(await countOf(DRIVE_A, 'unprocessed')).toBe(0);
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
@@ -1113,6 +1113,33 @@ describe('runSummaryCopy', () => {
         new_version: 2,
       }),
     ]);
+  });
+
+  // Lead ruling of the item gate R1-04 (finding 1): a payload without a candidate is written only
+  // when its version is higher (or equal with other values), as each other payload.
+  it('TC-R1-04-36 (old payload without a candidate) a copy of it again writes nothing', async () => {
+    await sw.stateB1();
+    await insertApplications(sw.change, DRIVE_A, [application('A-0009', null)]);
+    await run();
+    await setCandidate(DRIVE_A, 'A-0009', 'cand-0009');
+    await run();
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 7)).toMatchObject({ candidate_id: 'cand-0009', version: 2 });
+    const changes = await summaryChanges();
+    await world.guardOff(DRIVE_A, async (admin) => {
+      await admin.query(
+        'update summary_outbox set processed_at = null where application_id = 7 and version = 1',
+      );
+    });
+    expect(await countOf(DRIVE_A, 'unprocessed')).toBe(1);
+
+    const { result } = await run();
+
+    expect(entryOf(result, 'drive_a')).toEqual(copied('drive_a', 1, 0));
+    expect(await sw.summaryRows()).toEqual(rows);
+    expect(await summaryChanges()).toEqual(changes);
+    expect(await countOf(DRIVE_A, 'unprocessed')).toBe(0);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
   });
 
   it('TC-R1-04-37 the candidate of an application changes', async () => {
