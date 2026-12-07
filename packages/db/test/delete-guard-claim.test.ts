@@ -2,6 +2,7 @@
 // the test helpers (they set the context).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
+import { RELEASE_CLAIM_REASON } from '../src/registry.js';
 import { withTestActor } from './support/actor.js';
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
@@ -123,6 +124,39 @@ describe('R1-42 a delete in a migration file', () => {
       }),
     ]);
   });
+
+  it('TC-R1-42-69 the context of a migration file does not carry to the next file of the run', async () => {
+    await world.drives('drive_a', 'drive_b');
+    await insertApplications('A-0001', 'A-0002');
+    const before = await lastChangeId(DRIVE_A);
+    const result = await migrateAllDrives({
+      url: world.migratorUrl,
+      migrationsDir: await testFolder('drive', {
+        '9256_test_delete_context':
+          "select set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'migration 9256 cleanup', true); delete from application where application_no = 'A-0001'",
+        '9257_test_delete_no_context': "delete from application where application_no = 'A-0002'",
+      }),
+    });
+    expect(result).toMatchObject({
+      status: 'failed',
+      failedDrive: 'drive_a',
+      migration: '9257_test_delete_no_context',
+      reason: 'migration_failed',
+      sqlState: '42501',
+    });
+    // The run is 1 transaction: both files roll back.
+    const history = await historyNames(DRIVE_A);
+    expect(history).not.toContain('9256_test_delete_context');
+    expect(history).not.toContain('9257_test_delete_no_context');
+    const left = await withAdmin(world, DRIVE_A, async (c) => {
+      const r = await c.query<{ no: string }>(
+        'select application_no as no from application order by application_no',
+      );
+      return r.rows.map((row) => row.no);
+    });
+    expect(left).toEqual(['A-0001', 'A-0002']);
+    expect(await changesAfter(DRIVE_A, before)).toEqual([]);
+  });
 });
 
 describe('R1-42 releaseClaim and the test helpers', () => {
@@ -159,7 +193,7 @@ describe('R1-42 releaseClaim and the test helpers', () => {
         actor_role: 'system',
         actor_id: null,
       });
-      expect(rows[1]?.reason).not.toBeNull();
+      expect(rows[1]?.reason).toBe(RELEASE_CLAIM_REASON);
       const left = await withAdmin(world, CENTRAL, async (c) =>
         c.query("select 1 from drive_database where drive_code = 'si26'"),
       );
