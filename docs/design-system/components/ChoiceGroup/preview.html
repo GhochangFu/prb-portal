@@ -1,0 +1,27 @@
+<!-- @dsCard group="Forms" height=470 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChoiceGroup — preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Bengali:wght@400;700&display=swap">
+<style>html,body{margin:0;background:var(--canvas)} body{padding:var(--space-6)} </style>
+</head>
+<body class="rb-root">
+<fieldset class="rb-fieldset"><legend class="rb-legend">Gender<span class="rb-req" aria-hidden="true">*</span></legend>
+<div class="rb-choices rb-choices-inline">
+<label class="rb-choice"><input type="radio" name="g" required><span>Male</span></label>
+<label class="rb-choice"><input type="radio" name="g" checked><span>Female</span></label>
+<label class="rb-choice"><input type="radio" name="g" required><span>Transgender</span></label></div></fieldset>
+<fieldset class="rb-fieldset"><legend class="rb-legend">Category<span class="rb-req" aria-hidden="true">*</span></legend>
+<p class="rb-hint" style="margin:0">Choose the category on your certificate issued by the Government of West Bengal.</p>
+<div class="rb-choices" style="max-width:520px">
+<label class="rb-choice rb-choice-card"><input type="radio" name="c" required><span class="rb-choice-text">General (Unreserved)</span></label>
+<label class="rb-choice rb-choice-card"><input type="radio" name="c" checked><span class="rb-choice-text">OBC-A<small>You will upload your OBC-A certificate in step 4</small></span></label>
+<label class="rb-choice rb-choice-card"><input type="radio" name="c" required><span class="rb-choice-text">Scheduled Caste (SC)</span></label></div></fieldset>
+<fieldset class="rb-fieldset"><legend class="rb-legend">Special categories <span class="rb-optional">(optional)</span></legend>
+<div class="rb-choices"><label class="rb-choice"><input type="checkbox" checked><span>I am an ex-serviceman</span></label>
+<label class="rb-choice"><input type="checkbox"><span>I am a Home Guard volunteer of West Bengal</span></label></div></fieldset>
+</body>
+</html>

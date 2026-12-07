@@ -1,0 +1,29 @@
+<!-- @dsCard group="Forms" height=560 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FormSection — preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Bengali:wght@400;700&display=swap">
+<style>html,body{margin:0;background:var(--canvas)} body{padding:var(--space-6)} </style>
+</head>
+<body class="rb-root">
+<section class="rb-section" aria-labelledby="s2" style="max-width:var(--form-max);margin:0">
+  <div class="rb-section-head"><h2 id="s2">Address</h2><p>Where the Board will send letters and where you live permanently.</p></div>
+  <hr class="rb-stitch">
+  <p class="rb-hint" style="margin:0 0 var(--space-6)">Fields marked <span class="rb-req" aria-hidden="true">*</span><span class="rb-sr">with a star</span> are required.</p>
+  <div class="rb-subsection" style="margin-top:0"><h3>Permanent address</h3>
+    <div class="rb-field"><label class="rb-label" for="a1">House, street and locality<span class="rb-req" aria-hidden="true">*</span></label><input class="rb-input" id="a1" required value="12/3 Station Road, Ushagram" autocomplete="address-line1"></div>
+    <div class="rb-row">
+      <div class="rb-field" style="width:var(--field-w-md)"><label class="rb-label" for="a2">District<span class="rb-req" aria-hidden="true">*</span></label><select class="rb-select" id="a2" required><option>Paschim Bardhaman</option></select></div>
+      <div class="rb-field"><label class="rb-label" for="a3">PIN code<span class="rb-req" aria-hidden="true">*</span></label><input class="rb-input" id="a3" required inputmode="numeric" autocomplete="postal-code" value="713303" style="width:var(--field-w-sm)"></div>
+    </div>
+  </div>
+  <fieldset class="rb-fieldset" style="margin-top:var(--space-6)"><legend class="rb-legend">Is your address for communication the same?</legend>
+  <div class="rb-choices rb-choices-inline"><label class="rb-choice"><input type="radio" name="same" checked><span>Yes</span></label><label class="rb-choice"><input type="radio" name="same"><span>No</span></label></div></fieldset>
+  <div class="rb-actions"><button class="rb-btn rb-btn-primary" type="button">Save and continue</button><button class="rb-btn rb-btn-secondary" type="button">Back</button><button class="rb-btn rb-btn-tertiary" type="button">Save as draft</button></div>
+  <p class="rb-form-status" role="status">Draft saved at 5:42 pm</p>
+</section>
+</body>
+</html>

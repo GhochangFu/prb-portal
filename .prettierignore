@@ -7,3 +7,6 @@ coverage/
 dist/
 .turbo/
 **/next-env.d.ts
+.claude/skills/
+docs/design-system/
+.impeccable/

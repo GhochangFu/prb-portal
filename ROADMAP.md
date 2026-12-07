@@ -31,17 +31,44 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M2 Drive configuration and rules
 
-| ID    | Item                                                                                                                                     | Design            | Depends      | State  | Plan | PR  |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
-| R1-09 | Rule engine package: form definition schema, library of parts, eligibility, age, fee, "show field if", same result in browser and server | §8.1, §8.2        | R1-01        | `todo` |      |     |
-| R1-10 | Drive configuration as versioned file, test candidates, drive creation, the 2024 drives (ExamID 31 to 34) as acceptance tests            | §8.3, §8.4, §11.4 | R1-02, R1-09 | `todo` |      |     |
-| R1-11 | Seat matrix entry and checks                                                                                                             | §8.5              | R1-10        | `todo` |      |     |
+| ID    | Item                                                                                                                                                                                                                                                 | Design            | Depends      | State  | Plan | PR  |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
+| R1-09 | Rule engine package: form definition schema, library of parts, eligibility, age, fee, "show field if", same result in browser and server                                                                                                             | §8.1, §8.2        | R1-01        | `todo` |      |     |
+| R1-10 | Drive configuration as versioned file, test candidates, drive creation, the 2024 drives (ExamID 31 to 34) as acceptance tests                                                                                                                        | §8.3, §8.4, §11.4 | R1-02, R1-09 | `todo` |      |     |
+| R1-11 | Seat matrix entry and checks                                                                                                                                                                                                                         | §8.5              | R1-10        | `todo` |      |     |
+| R1-38 | UI foundation: UX design from the design system "WBPRB Candidate Portal" (candidate flow, admin layout, languages, mobile first, accessibility, GIGW check), mockups for owner approval, shared UI component package for the portal and console apps | §11.1, §11.2, §20 | R1-01        | `todo` |      |     |
+
+R1-38 needs no back-end item, so it can run at the same time as M1 and M2. The screens of R1-06,
+M3, M5, M6 and R1-30 use its components.
+For the UX design and the mockups of R1-38, use the skills or plugins taste
+(`design-taste-frontend`), hallmark and `impeccable` (owner decision 2026-12-07).
+
+R1-38 uses the design system "WBPRB Candidate Portal" (owner decision 2026-12-07) as the reference for
+the UI and the UX: [claude.ai artifact](https://claude.ai/artifact/9Xgr6SrZPPM6pX6tGMofAW), version
+`1796646482-d308`. It is private to the owner. It holds:
+
+- the visual language: a Swiss grid with one Kantha detail, the running stitch, for progress and
+  completion;
+- the tokens (`tokens.json`): colour, type, spacing and radii, with Light, Dark and High contrast
+  (GIGW) themes;
+- the type: Public Sans, with Noto Sans Bengali and Noto Sans Devanagari, and JetBrains Mono for
+  numbers that a candidate copies;
+- 23 components as HTML and CSS recipes (`components/bundle.css`, an `rb-*` class for each);
+- the rules for voice and content, the application form and accessibility (WCAG 2.1 AA, GIGW);
+- the logo of the Board (`assets/Logos/wbprb-logo.png`).
+
+A copy of the design system is in [docs/design-system](docs/design-system/), so that cloud sessions
+can read it. R1-38 makes the component package from it. Where the design system and the design
+document do not agree, the owner decisions in
+[OWNER-DECISIONS.md](docs/design-system/OWNER-DECISIONS.md) apply: e-mail with OTP is required,
+the languages are English and Bengali, there is no "Withdraw application", the fonts are hosted
+with the apps, and the admin console uses the same tokens.
 
 ## M3 Candidate application
 
 | ID    | Item                                                                                                  | Design            | Depends      | State  | Plan | PR  |
 | ----- | ----------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
-| R1-12 | Profile in the central database, with district, subdivision and police station masters                | §6.2, §7          | R1-06        | `todo` |      |     |
+| R1-12 | Profile in the central database, with district, subdivision and police station masters                | §6.2, §7          | R1-06, R1-38 | `todo` |      |     |
 | R1-13 | Drive list with eligibility before the start                                                          | §11.1             | R1-10, R1-12 | `todo` |      |     |
 | R1-14 | Application draft in the drive database, form from the configuration, checks on each save             | §6.2, §8          | R1-13        | `todo` |      |     |
 | R1-15 | Photo, signature and documents: browser crop, signed upload, check after upload, print copy           | §12.1             | R1-14        | `todo` |      |     |
@@ -66,13 +93,13 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M6 Admin console
 
-| ID    | Item                                                             | Design    | Depends      | State  | Plan | PR  |
-| ----- | ---------------------------------------------------------------- | --------- | ------------ | ------ | ---- | --- |
-| R1-24 | Admin console shell and live dashboard from the drive statistics | §11.2     | R1-04, R1-07 | `todo` |      |     |
-| R1-25 | Helpdesk search, read only                                       | §11.2     | R1-24        | `todo` |      |     |
-| R1-26 | Duplicate-check queue screen                                     | §7, §11.2 | R1-08, R1-24 | `todo` |      |     |
-| R1-27 | Reconciliation screen                                            | §13       | R1-20, R1-24 | `todo` |      |     |
-| R1-28 | Audit log view and export                                        | §14       | R1-03, R1-24 | `todo` |      |     |
+| ID    | Item                                                             | Design    | Depends             | State  | Plan | PR  |
+| ----- | ---------------------------------------------------------------- | --------- | ------------------- | ------ | ---- | --- |
+| R1-24 | Admin console shell and live dashboard from the drive statistics | §11.2     | R1-04, R1-07, R1-38 | `todo` |      |     |
+| R1-25 | Helpdesk search, read only                                       | §11.2     | R1-24               | `todo` |      |     |
+| R1-26 | Duplicate-check queue screen                                     | §7, §11.2 | R1-08, R1-24        | `todo` |      |     |
+| R1-27 | Reconciliation screen                                            | §13       | R1-20, R1-24        | `todo` |      |     |
+| R1-28 | Audit log view and export                                        | §14       | R1-03, R1-24        | `todo` |      |     |
 
 ## M7 Configuration publish and editors
 

@@ -1,0 +1,41 @@
+# Design system: source and owner decisions
+
+This folder is a copy of the design system "WBPRB Candidate Portal". The source is a claude.ai
+Design System artifact that is private to the owner
+(<https://claude.ai/artifact/9Xgr6SrZPPM6pX6tGMofAW>), version `1796646482-d308`, copied on
+2026-12-07. The files are not changed. The copy is here so that cloud sessions can read it.
+
+Roadmap item R1-38 uses this design system for the UI and the UX of the candidate portal.
+
+## Owner decisions that override the design system (2026-12-07)
+
+Where the design system and the design document
+(`docs/superpowers/specs/2026-12-05-prb-portal-design.md`) do not agree, the owner decided as
+follows. These decisions win over the text of `README.md`, `Application-form.md` and
+`Accessibility.md` in this folder.
+
+1. **E-mail at registration is required.** Registration verifies the mobile number and the e-mail
+   address, each with an OTP (design §7, roadmap R1-06). The text "e-mail (optional)" does not
+   apply.
+2. **The languages are English and Bengali.** Release 1 has no Hindi. Do not build the Hindi
+   option of the language switch, `body-hi` or the Devanagari font. Hindi can come in a later
+   release.
+3. **There is no "Withdraw application".** The design has no withdraw and no delete of an
+   application. After submission, the application is locked. Do not build the withdraw modal.
+4. **The fonts are hosted with the apps.** Do not load fonts from Google Fonts or any other
+   third party. Ship the font files (Public Sans, Noto Sans Bengali, JetBrains Mono) with the
+   portal and the console, with their licenses.
+5. **The admin console uses the same tokens.** The design system covers the candidate portal
+   only. R1-38 makes the layout of the admin console from the same tokens and components.
+
+## Not in this copy
+
+- `assets/Logos/wbprb-logo.png`: the artifact does not serve the image file. The logo README says
+  that it is the file published at `prb.wb.gov.in/assets/images/logo.png`. R1-38 gets the logo
+  from the owner or the Board, and adds it here.
+
+## Tool checks
+
+Prettier and Semgrep leave out this folder (`.prettierignore`, `.semgrepignore`), because the
+files are a copy and the previews link to Google Fonts. The product code must not copy those
+links (decision 4).
