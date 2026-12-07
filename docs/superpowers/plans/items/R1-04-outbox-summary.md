@@ -1980,4 +1980,12 @@ that the rebuild read>`, so a copy at the same time wins. It works in batches of
 
 The test cases are TC-R1-04-72 to TC-R1-04-76. The R1-03 tests TC-R1-03-21 and TC-R1-03-24 (a
 DELETE) now also see the `audit_change` row `summary_outbox` `INSERT`. The owner can still decide
-against L6. Question Q6 (O6) stays an open point.
+against L6.
+
+Q6 answer (2026-12-07): the design has no delete feature for an application. `prb_app` has no
+`DELETE` on `application` (drive migration `0004`): the drive database refuses each delete by the
+application login (`42501`, TC-R1-02-54, TC-R1-03-03). The L6 path stays as it is for a delete by a
+privileged login (for example `prb_migrator`, member of `prb_owner`). The tests of a delete
+(TC-R1-03-21, TC-R1-03-24, TC-R1-04-43, TC-R1-04-72 to TC-R1-04-75) delete as `prb_migrator`. Then
+`audit_change` has `db_user` `prb_migrator` and no actor: the trigger takes the actor context only
+for `prb_app`.

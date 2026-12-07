@@ -132,9 +132,15 @@ describe('default rights of prb_app (migration 0002)', () => {
       applied: ['0002_audit_log', '0003_outbox_summary'],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });
+    // The drive file 0004: R1-04 Q6 answer (2026-12-07), no DELETE for prb_app.
     expect(result).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: ['0002_audit_log', '0003_outbox_summary'] }],
+      drives: [
+        {
+          code: 'drive_a',
+          applied: ['0002_audit_log', '0003_outbox_summary', '0004_no_application_delete'],
+        },
+      ],
     });
 
     // The rows of 0001 and the data rows have the same values as before.

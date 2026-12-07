@@ -388,7 +388,8 @@ async function uncopiedSeq(
 }
 
 // Step 4. The lowest id of the unlinked rows whose recorded_at is older than the database time
-// minus the limit.
+// minus the limit. The order is by the bigint column t.id: `order by id` would take the output
+// column (text), and '10' comes before '9'.
 async function oldUnlinkedId(
   db: Kysely<unknown>,
   table: AuditTable,
@@ -396,14 +397,14 @@ async function oldUnlinkedId(
 ): Promise<string | undefined> {
   const found =
     table === 'audit_event'
-      ? await sql<{ id: string }>`select id::text as id from public.audit_event
-          where seq is null
-            and recorded_at < pg_catalog.now() - ${minutes}::float8 * interval '1 minute'
-          order by id limit 1`.execute(db)
-      : await sql<{ id: string }>`select id::text as id from public.audit_change
-          where seq is null
-            and recorded_at < pg_catalog.now() - ${minutes}::float8 * interval '1 minute'
-          order by id limit 1`.execute(db);
+      ? await sql<{ id: string }>`select t.id::text as id from public.audit_event t
+          where t.seq is null
+            and t.recorded_at < pg_catalog.now() - ${minutes}::float8 * interval '1 minute'
+          order by t.id limit 1`.execute(db)
+      : await sql<{ id: string }>`select t.id::text as id from public.audit_change t
+          where t.seq is null
+            and t.recorded_at < pg_catalog.now() - ${minutes}::float8 * interval '1 minute'
+          order by t.id limit 1`.execute(db);
   return found.rows[0]?.id;
 }
 

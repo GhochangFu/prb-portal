@@ -566,8 +566,10 @@ describe('runDriveStatistics', () => {
 
     it('TC-R1-04-43 the last application of a group goes', async () => {
       await after39();
+      // As a privileged login: prb_app has no DELETE on application (R1-04 Q6 answer
+      // (2026-12-07), drive migration 0004).
       for (const applicationNo of ['B-0001', 'B-0002']) {
-        await sw.change(DRIVE_B, applicationNo, async (trx) => {
+        await sw.privilegedChange(DRIVE_B, applicationNo, async (trx) => {
           await sql`delete from application where application_no = ${applicationNo}`.execute(trx);
         });
       }

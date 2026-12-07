@@ -4,6 +4,7 @@ import {
   CTX_C,
   F1,
   F2,
+  MIGRATOR,
   driveDb,
   insertApplications,
   startAuditWorld,
@@ -11,7 +12,8 @@ import {
   type AuditedChange,
   type AuditWorld,
 } from '@prb/test-world';
-import type { Kysely } from 'kysely';
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
 import { runSummaryCopy } from '../../src/index.js';
 
 export interface LogLine {
@@ -84,6 +86,10 @@ export interface SummaryWorld {
   world: AuditWorld;
   // An audited change as prb_app: withAudit with CTX_C and objectId = the application_no.
   change: AuditedChange;
+  // The same as prb_migrator (member of prb_owner), on its own connection. prb_app has no DELETE
+  // on application (R1-04 Q6 answer (2026-12-07), drive migration 0004): a delete needs this
+  // login. The audit_event row has the actor of CTX_C; audit_change records the database user.
+  privilegedChange: AuditedChange;
   stateB(): Promise<void>; // world.stateA()
   // stateB (with the more drives), F1 in drive_a, F2 in drive_b, 1 copy run, then the link.
   stateB1(...moreDrives: string[]): Promise<void>;
@@ -118,6 +124,20 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
   const change: AuditedChange = (database, objectId, fn) =>
     withAudit(appDb(database), { ...CTX_C, objectId }, fn);
 
+  const privilegedChange: AuditedChange = async (database, objectId, fn) => {
+    const pool = new pg.Pool({
+      connectionString: world.urlFor(MIGRATOR.user, MIGRATOR.password, database),
+      max: 1,
+    });
+    pool.on('error', () => undefined);
+    const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+    try {
+      await withAudit(db, { ...CTX_C, objectId }, fn);
+    } finally {
+      await db.destroy();
+    }
+  };
+
   const stateB = async (...moreDrives: string[]): Promise<void> => {
     pools.clear();
     await world.stateA(...moreDrives);
@@ -126,6 +146,7 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
   return {
     world,
     change,
+    privilegedChange,
     stateB: () => stateB(),
     async stateB1(...moreDrives) {
       await stateB(...moreDrives);
