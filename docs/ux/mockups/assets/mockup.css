@@ -564,11 +564,6 @@ html[lang='bn'] .rb-pagehead h1 {
   border-radius: var(--radius-sm);
   padding: 0 var(--space-1);
 }
-/* The logo slot sits on the white logo plate in every theme, as the logo will. */
-.rb-logo-plate .rb-emblem-slot {
-  color: var(--brand-deep);
-  border-color: var(--brand-deep);
-}
 /* OTP digits take the danger border in the error state, as other inputs do. */
 .rb-otp input[aria-invalid='true'] {
   border-color: var(--danger);

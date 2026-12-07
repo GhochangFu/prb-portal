@@ -4,8 +4,7 @@ Each mockup in 2 sizes: desktop (1280 px wide) and phone (390 px wide). The imag
 8-bit PNG. p21 shows one screen height, because the modal covers the screen. To see the mockups in a
 browser, read [../README.md](../README.md) §12.
 
-The figures and the names are sample data. The dashed circle "Logo" holds the place of the logo of
-the Board (open point 1). A dashed box such as "number from the Board" holds the place of a fact that
+The figures and the names are sample data. A dashed box such as "number from the Board" holds the place of a fact that
 the Board must give.
 
 ## p01: Home

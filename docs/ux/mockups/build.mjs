@@ -123,7 +123,6 @@ const T = {
     signIn: 'Sign in',
     register: 'Register',
     regNo: 'Reg. no.',
-    logo: 'Logo',
     footAbout: 'West Bengal Police Recruitment Board',
     footAddress:
       'Araksha Bhaban (5th floor), 6th Cross Road, Block DJ, Sector II, Salt Lake City, Kolkata 700091',
@@ -176,7 +175,6 @@ const T = {
     signIn: 'সাইন ইন',
     register: 'নিবন্ধন',
     regNo: 'নিবন্ধন নং',
-    logo: 'লোগো',
     footAbout: 'পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ',
     footAddress: 'আরক্ষা ভবন (পাঁচতলা), ৬ষ্ঠ ক্রস রোড, ব্লক ডিজে, সেক্টর ২, সল্টলেক সিটি, কলকাতা ৭০০০৯১',
     footLinks: 'সাহায্য ও যোগাযোগ',
@@ -244,11 +242,11 @@ function utilityBar(t, page) {
 }
 
 function brand(t, page) {
-  // The logo file is not in the repository (open point). The dashed slot of the design system
-  // (rb-emblem-slot) holds its place.
+  // The logo of the Board, on the white logo plate in every theme. Its alt text is empty, because
+  // the name beside it is the text of the link (PortalShell README).
   const sub = page.lang === 'en' ? T.bn.board : T.en.board;
   const subLang = page.lang === 'en' ? 'bn' : 'en';
-  return `<a class="rb-brand" href="p01-home.html"><span class="rb-logo-plate"><span class="rb-emblem-slot" role="img" aria-label="${t.logo}">${t.logo}</span></span>
+  return `<a class="rb-brand" href="p01-home.html"><span class="rb-logo-plate"><img class="rb-logo" src="../../design-system/assets/Logos/wbprb-logo.png" alt="" width="51" height="48"></span>
     <span><span class="rb-brand-name">${t.board}</span><span class="rb-brand-name-bn ux-sub" lang="${subLang}">${sub}</span>${page.app === 'console' ? '<span class="cx-appname">Admin console</span>' : ''}</span></a>`;
 }
 

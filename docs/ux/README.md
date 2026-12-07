@@ -50,8 +50,9 @@ Phase A does not draw these screens. They use the same shell and the same compon
      submission (p13, p17).
    - The fonts are self-hosted (§9). The mockups load no file from a third party.
    - The admin console uses the same tokens and components (c01 to c03).
-3. The logo of the Board is not in the repository. The mockups show the dashed slot of the design
-   system (`rb-emblem-slot`) with the word "Logo". See open point 1.
+3. The logo of the Board is `docs/design-system/assets/Logos/wbprb-logo.png` (200 × 188 px PNG).
+   The owner gave the file in the session ("Added the Logo."). The mockups show it on the white
+   logo plate at 48 px in the header and at 40 px on the acknowledgement slip. See open point 1.
 
 ## 3. How the 3 design skills were used
 
@@ -283,7 +284,7 @@ required star on the photo and the certificate; "Replace" in place of "Crop or r
 shorter police-station placeholder; the e-mail address does not break on phones; the stage badge
 goes under the title on phones; a danger border on wrong OTP digits; the countdown is not in the
 mono font; a gap after the badges on c03; a footer on c01; Bengali digits in file sizes; the logo
-slot on the white logo plate in every theme; p21 captured at screen height; the last date on p09;
+on the white logo plate in every theme; p21 captured at screen height; the last date on p09;
 the deadline notice above the pay action on p14; the eligibility results as words with an icon, not
 status badges; the sample data agree (the candidate registered in October 2025, and applies for
 Lady Constable in 2026); screenshots of the open phone menu and display settings.
@@ -324,25 +325,25 @@ be inline SVG from `lucide-static` 0.460.0, as the design system says.
 
 ## 13. Open points for the owner
 
-| No. | Open point                                                                                                                                                                                                    | Who decides  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 1   | **Logo.** The file `wbprb-logo.png` is not in the repository. We need the logo from the Board, best as SVG or as a PNG of 800 px or more, and the permission to use it. Until then, the dashed slot stays.    | Owner, Board |
-| 2   | The Bengali name of the Board in the header: "পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ" (from the design system). Confirm it.                                                                                                 | Board        |
-| 3   | The Bengali text of the mockups is a first draft. A Bengali reader of the Board must check it before Phase B copies it.                                                                                       | Board        |
-| 4   | Bengali pages: Bengali digits for dates and money, Latin characters for identifiers. Confirm.                                                                                                                 | Owner, Board |
-| 5   | Dark theme: the design system has it, but uses it only if the Board wants it. The mockups have Light and High contrast only.                                                                                  | Owner, Board |
-| 6   | Registration fields: only mobile number, e-mail address and password, then the profile. Does registration also ask the name and the date of birth (for the duplicate check, R1-08)? R1-06 decides.            | Owner        |
-| 7   | OTP and password values on the screens (code valid 10 minutes, 4 tries, 10 characters) are examples. R1-05 and R1-06 set them.                                                                                | R1-05, R1-06 |
-| 8   | Payment: the choice "online or bank challan" on p14. Does each drive switch the challan on or off? The gateway is open item 1 of the design.                                                                  | Owner, Board |
-| 9   | The admin console in English only.                                                                                                                                                                            | Owner        |
-| 10  | The address of the Board in the footer comes from the design system. The helpline numbers are not on the mockups. Confirm both.                                                                               | Board        |
-| 11  | Two rules of the design system go against the hallmark skill: the en dash in the page title ("Address – Apply for Constable – WBPRB") and identifiers in capital letters. The mockups keep the design system. | Owner        |
-| 12  | GIGW: §14 lists the items of the user interface. The Board's compliance team must check the list against the official GIGW 3.0 text before the audit.                                                         | Board        |
-| 13  | "Results" in the navigation: release 1 has no result pages (design §11). Keep the item for the notices of results, or hide it in release 1?                                                                   | Owner        |
-| 14  | Language in the URL (`/bn/...`) for the Bengali pages (§8).                                                                                                                                                   | Owner        |
-| 15  | Bank challan on p14: design §8.7 puts offline challans in the older drives. Does a new drive offer a challan at all? (See also point 8.)                                                                      | Owner        |
-| 16  | Categories: the mockups show General, OBC-A, OBC-B, SC and ST. Confirm the list and the fee of each category for each drive.                                                                                  | Board        |
-| 17  | The words "Meets the rule" and "Does not meet the rule" in the eligibility check are not status badges. Confirm the words.                                                                                    | Owner        |
+| No. | Open point                                                                                                                                                                                                             | Who decides  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1   | **Logo.** The owner added `wbprb-logo.png` (200 × 188 px). It is good for the screen up to 96 px. For print (admit card PDF) and larger uses, we need an SVG or a PNG of 800 px or more, and the permission to use it. | Owner, Board |
+| 2   | The Bengali name of the Board in the header: "পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ" (from the design system). Confirm it.                                                                                                          | Board        |
+| 3   | The Bengali text of the mockups is a first draft. A Bengali reader of the Board must check it before Phase B copies it.                                                                                                | Board        |
+| 4   | Bengali pages: Bengali digits for dates and money, Latin characters for identifiers. Confirm.                                                                                                                          | Owner, Board |
+| 5   | Dark theme: the design system has it, but uses it only if the Board wants it. The mockups have Light and High contrast only.                                                                                           | Owner, Board |
+| 6   | Registration fields: only mobile number, e-mail address and password, then the profile. Does registration also ask the name and the date of birth (for the duplicate check, R1-08)? R1-06 decides.                     | Owner        |
+| 7   | OTP and password values on the screens (code valid 10 minutes, 4 tries, 10 characters) are examples. R1-05 and R1-06 set them.                                                                                         | R1-05, R1-06 |
+| 8   | Payment: the choice "online or bank challan" on p14. Does each drive switch the challan on or off? The gateway is open item 1 of the design.                                                                           | Owner, Board |
+| 9   | The admin console in English only.                                                                                                                                                                                     | Owner        |
+| 10  | The address of the Board in the footer comes from the design system. The helpline numbers are not on the mockups. Confirm both.                                                                                        | Board        |
+| 11  | Two rules of the design system go against the hallmark skill: the en dash in the page title ("Address – Apply for Constable – WBPRB") and identifiers in capital letters. The mockups keep the design system.          | Owner        |
+| 12  | GIGW: §14 lists the items of the user interface. The Board's compliance team must check the list against the official GIGW 3.0 text before the audit.                                                                  | Board        |
+| 13  | "Results" in the navigation: release 1 has no result pages (design §11). Keep the item for the notices of results, or hide it in release 1?                                                                            | Owner        |
+| 14  | Language in the URL (`/bn/...`) for the Bengali pages (§8).                                                                                                                                                            | Owner        |
+| 15  | Bank challan on p14: design §8.7 puts offline challans in the older drives. Does a new drive offer a challan at all? (See also point 8.)                                                                               | Owner        |
+| 16  | Categories: the mockups show General, OBC-A, OBC-B, SC and ST. Confirm the list and the fee of each category for each drive.                                                                                           | Board        |
+| 17  | The words "Meets the rule" and "Does not meet the rule" in the eligibility check are not status badges. Confirm the words.                                                                                             | Owner        |
 
 ## 14. GIGW check (items of the user interface)
 
@@ -351,7 +352,7 @@ the main headings of GIGW 3.0. It is not the official checklist (open point 12).
 
 | GIGW item                                                         | In the mockups                                            | Next step                        |
 | ----------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------- |
-| Identity of the government body (logo, name)                      | Name in English and Bengali; logo slot                    | Logo (open point 1)              |
+| Identity of the government body (logo, name)                      | Logo; name in English and Bengali                         | Large logo for print (point 1)   |
 | Content owner and "last updated" date on each page                | Footer                                                    | Phase B: date from the content   |
 | Bilingual content                                                 | English and Bengali, switch on each page                  | Bengali review (open point 3)    |
 | Skip to main content                                              | First focusable element                                   | —                                |
