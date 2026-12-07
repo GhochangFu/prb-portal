@@ -399,7 +399,7 @@ objectId, reason: 'test setup' }, fn)`.
       `git commit -m "test(red): TC-R1-42-01 to -14, -22 to -26, -28, -34, -35, -42, -44 to -46, -51 to -59, -62, -68; R1-03 lists"`.
 - [ ] **Step 3: Write the 2 migration files** with the parts (a), (c) and (d) of "The SQL of the 2
       files", in an `-- audit:common:begin` / `-- audit:common:end` block, then `select
-    audit_ensure_triggers();`. Copy the bodies of (c) and (d) from central `0004` character by
+audit_ensure_triggers();`. Copy the bodies of (c) and (d) from central `0004` character by
       character and add only the block and the line of this plan.
 - [ ] **Step 4: Change the runner.**
   - `audit-triggers.ts`: add the same `values` line to the query text, at the same position, with
@@ -415,9 +415,9 @@ objectId, reason: 'test setup' }, fn)`.
     ``await sql`select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', ${RELEASE_CLAIM_REASON}, true)`.execute(trx);``
 - [ ] **Step 5: Run** the 4 commands of Step 2, then `pnpm --filter @prb/notify test`,
       `pnpm --filter @prb/test-world test`, `pnpm --filter api test` and `pnpm --filter worker
-    test`. Expected: PASS. Find each other place that fails with
+test`. Expected: PASS. Find each other place that fails with
       `audit_delete_context_missing`: `rg -n -i "delete from|truncate " packages/*/test
-    packages/*/src apps/*/test apps/*/src`. A test statement that deletes or truncates a data
+packages/*/src apps/*/test apps/*/src`. A test statement that deletes or truncates a data
       row as `prb_migrator` or as the superuser, outside `guardOff`, gets `ctxT`. Do not change an
       assertion to make such a test pass. A test that fails only because it lists the migrations,
       the schema version, the triggers or the functions gets `0005_audit_delete_guard`,
@@ -505,7 +505,7 @@ cleanup`.
       character.
 - [ ] **Step 4: Run** the 4 commands again, then `pnpm --filter @prb/notify test`,
       `pnpm --filter @prb/test-world test`, `pnpm --filter api test` and `pnpm --filter worker
-    test`. Expected: PASS, with no skipped test (TC-R1-42-63). An existing test that fails only
+test`. Expected: PASS, with no skipped test (TC-R1-42-63). An existing test that fails only
       because a privileged `DELETE` or `TRUNCATE` row now has actor values gets the new values;
       name it in the commit message.
 - [ ] **Step 5: Commit.** `git commit -m "feat(db): a DELETE or TRUNCATE row of audit_change records the person for each login"`
@@ -615,6 +615,14 @@ them.
   same as `guardOff`). TC-14 step 1 is in `packages/audit/test/delete-guard.test.ts`, step 2 in
   `packages/summary/test/delete-guard.test.ts` (an extra stale group, as `drive_statistic` of a
   real run). TC-29 and TC-30 do not need the code of Task 2; TC-30 moves to Task 1.
+
+- **P9. Repairs of the item gate (lead agent).** (a) The runner sets the 7 `prb.*` settings to
+  `''` before each file, because the run is 1 transaction and a context of one file stayed set for
+  the next file (TC-R1-42-69). (b) `RELEASE_CLAIM_REASON` is exported from `registry.ts` with the
+  planned text, and TC-R1-42-61 checks it. (c) `guardRequired` of `ensureAuditTriggers` is a
+  required parameter. (d) The README limits name a dropped trigger and a changed function body.
+  The README heading stays `### Approved manual delete` (TC-R1-42-64 reads it). (e) The refusal
+  tests check that no `audit_change` row and no `audit_event` row is written (result `E`).
 
 ## Open points for the owner
 

@@ -197,11 +197,13 @@ Limits:
 - The actor of a manual delete is the value that you set. The database cannot check it. `db_user`
   shows the real login.
 - A superuser or the table owner can switch the trigger off (for example
-  `session_replication_role = replica` or `alter table ... disable trigger`). Then the database
-  refuses nothing and records nothing. The trigger check of the migration runner and of
-  `audit_trigger_problems()` finds a disabled trigger.
+  `session_replication_role = replica` or `alter table ... disable trigger`), drop the trigger, or
+  change the body of `audit_require_context()`. Then the database refuses nothing and records
+  nothing. The trigger check of the migration runner and of `audit_trigger_problems()` finds a
+  disabled, dropped or changed trigger. It does not find a changed function body.
 - A migration file that deletes or truncates rows must set the context in the file (the role
-  `system` and a reason).
+  `system` and a reason). The runner clears the context before each file, so the context of one
+  file does not apply to the next file.
 - A `DELETE` on `notification_log` writes no `audit_change` row (the table has no `audit_row`).
   Only a `TRUNCATE` of it is recorded.
 
