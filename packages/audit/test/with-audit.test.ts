@@ -342,11 +342,13 @@ describe('withAudit', () => {
     });
 
     // R1-04 Q6 answer (2026-12-07): prb_app has no DELETE on application. The delete is by
-    // prb_migrator: the trigger records it by its database user only (no actor columns).
+    // prb_migrator. R1-42: the DELETE row has the actor of the context; the outbox INSERT has none.
     it('TC-R1-03-24 a DELETE is in audit_change with the old row', async () => {
       const from = await mark();
+      // R1-42 (migration 0005): a privileged delete needs a reason (trigger audit_delete_guard).
+      const reason = 'Duplicate row, order PRB/2026/17';
       await asMigrator(DRIVE, (migrator) =>
-        withAudit(migrator, { ...CTX1, action: 'application.delete' }, async (trx) => {
+        withAudit(migrator, { ...CTX1, action: 'application.delete', reason }, async (trx) => {
           await sql`delete from application where application_no = ${'A-0001'}`.execute(trx);
         }),
       );
@@ -369,7 +371,14 @@ describe('withAudit', () => {
       expect(all[1]).toMatchObject({ ...byMigrator, txid: all[0]?.txid });
       const rows = await changesAfter(from, DRIVE, 'application');
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ operation: 'DELETE', new_row: null, ...byMigrator });
+      // R1-42: the DELETE row has the person of the transaction; the outbox INSERT has none.
+      expect(rows[0]).toMatchObject({
+        operation: 'DELETE',
+        new_row: null,
+        ...CTX1_CHANGE,
+        db_user: 'prb_migrator',
+        reason,
+      });
       expect(rows[0]?.old_row).toEqual(afterUpdate);
       expect((rows[0]?.old_row as Row).payment_state).toBe('paid');
       const events = await eventsAfter(from);

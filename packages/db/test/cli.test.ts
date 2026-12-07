@@ -237,7 +237,7 @@ describe('command line tool', () => {
     expect(await runCli(['migrate', '--drive-migrations', dir], env, io)).toBe(1);
     const text = io.lines.join('\n');
     expect(text).toContain(
-      'drive drive_a: failed at 9208_test_disable (audit_trigger_disabled): application: audit_row, application: audit_truncate',
+      'drive drive_a: failed at 9208_test_disable (audit_trigger_disabled): application: audit_delete_guard, application: audit_row, application: audit_truncate',
     );
 
     // A name from the catalog goes through the same redaction as a PostgreSQL message.

@@ -7,6 +7,9 @@ import { MigrationError } from './errors.js';
 
 // The file that makes the audit log. From this file on, each file is checked.
 export const AUDIT_MIGRATION = '0002_audit_log';
+// The file that makes the trigger audit_delete_guard (R1-42). From this file on, the check
+// requires the guard on each data table. A file before it does not need the guard.
+export const DELETE_GUARD_MIGRATION = '0005_audit_delete_guard';
 
 export interface TriggerProblem {
   table_name: string;
@@ -14,7 +17,9 @@ export interface TriggerProblem {
 }
 
 // The trigger check (finding I2): one fixed text, the same as the body of audit_trigger_problems()
-// of central migration 0004 (0002 of a drive, which has no table notification_log). It reads only
+// of migration 0005 (central and drive; a drive has no table notification_log). R1-42: the trigger
+// audit_delete_guard (before delete or truncate, for each statement) is required on each data
+// table; its problem name is audit_delete_guard. It reads only
 // the catalog, so a migration file cannot switch it off by a change of a function. It runs with
 // search_path pg_catalog, pg_temp: a file cannot put its own objects in front of the catalog.
 // Call it in a transaction; the search_path is restored after it.
@@ -42,6 +47,7 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
              where n.nspname = 'public' and c.relkind = 'r') as t
       join (values ('data', 'audit_row', 'public.audit_record_change()', 29),
           ('data', 'audit_truncate', 'public.audit_record_change()', 32),
+          ('data', 'audit_delete_guard', 'public.audit_require_context()', 42),
           ('audit', 'audit_stamp', 'public.audit_stamp()', 7),
           ('audit', 'audit_guard_row', 'public.audit_guard_row()', 27),
           ('audit', 'audit_guard_stmt', 'public.audit_guard_stmt()', 58))
@@ -98,10 +104,14 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
 // `required`: the audit part is there, or comes with this file (AUDIT_MIGRATION is in the history
 // at the start of the run, or is this file or a file before it in the run). Then a missing
 // audit_ensure_triggers() is a failure too: a file must not drop the check with the function.
+// `guardRequired`: the same for DELETE_GUARD_MIGRATION. Before it, the problem audit_delete_guard
+// of a data table is not a failure (the query text stays the same as the function body). The
+// problem of a trigger audit_delete_guard on an audit table is always a failure.
 export async function ensureAuditTriggers(
   trx: Transaction<unknown>,
   migration: string,
   required: boolean,
+  guardRequired: boolean,
 ): Promise<void> {
   if (!required) return;
   const found = await sql<{
@@ -116,7 +126,10 @@ export async function ensureAuditTriggers(
     });
   }
   await sql`select public.audit_ensure_triggers()`.execute(trx);
-  const problems = await auditTriggerProblems(trx);
+  const audit = new Set(['audit_event', 'audit_change']);
+  const problems = (await auditTriggerProblems(trx)).filter(
+    (p) => guardRequired || p.problem !== 'audit_delete_guard' || audit.has(p.table_name),
+  );
   if (problems.length > 0) {
     // The names come from the catalog. The CLI redacts each line as for a PostgreSQL message.
     const detail = problems.map((p) => `${p.table_name}: ${p.problem}`).join(', ');

@@ -70,6 +70,8 @@ const AUDIT_FUNCTIONS = [
   'audit_guard_stmt()',
   'audit_link(text)',
   'audit_record_change()',
+  // R1-42 (migration 0005): the function of the trigger audit_delete_guard.
+  'audit_require_context()',
   'audit_row_hash(text,jsonb)',
   'audit_stamp()',
   'audit_trigger_problems()',

@@ -104,6 +104,9 @@ export interface SummaryWorld {
   summaryMismatches(code: string): Promise<number>;
 }
 
+// The reason of each change by the migration login in the tests (R1-42).
+export const PRIVILEGED_REASON = 'test: privileged change';
+
 const SILENT: AuditLogger = {
   info: () => undefined,
   error: () => undefined,
@@ -132,7 +135,8 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
     pool.on('error', () => undefined);
     const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
     try {
-      await withAudit(db, { ...CTX_C, objectId }, fn);
+      // R1-42: a privileged delete needs a reason (trigger audit_delete_guard).
+      await withAudit(db, { ...CTX_C, objectId, reason: PRIVILEGED_REASON }, fn);
     } finally {
       await db.destroy();
     }

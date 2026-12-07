@@ -137,6 +137,22 @@ const ROW_TRIGGER = {
   qual: false,
   columns: 0,
 };
+// R1-42 (migration 0005): before delete or truncate, for each statement.
+const GUARD_TRIGGER = {
+  name: 'audit_delete_guard',
+  enabled: 'O',
+  type: 42,
+  row: false,
+  before: true,
+  insert: false,
+  update: false,
+  delete: true,
+  truncate: true,
+  fn: 'audit_require_context',
+  qual: false,
+  columns: 0,
+  args: [],
+};
 const TRUNCATE_TRIGGER = {
   name: 'audit_truncate',
   enabled: 'O',
@@ -221,8 +237,8 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
   ],
 };
 
-// The table has exactly the 2 enabled data triggers and its other triggers; audit_row has the key
-// columns as arguments.
+// The table has exactly the 3 enabled data triggers (R1-42: also audit_delete_guard) and its other
+// triggers; audit_row has the key columns as arguments.
 // Owner decision O5 (R1-05): a message writes only its notification_log row. This table has
 // audit_truncate and no audit_row (lead change L9).
 const NO_ROW_AUDIT = new Set(['notification_log']);
@@ -237,6 +253,7 @@ function expectDataTriggers(
     triggers.filter((t) => t.table === table),
     `${label} ${table}`,
   ).toEqual([
+    { table, ...GUARD_TRIGGER },
     ...(NO_ROW_AUDIT.has(table) ? [] : [{ table, ...ROW_TRIGGER, args: key }]),
     { table, ...TRUNCATE_TRIGGER },
     ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
@@ -286,7 +303,7 @@ async function maxChangeId(database: string): Promise<string> {
 async function changesAfter(database: string, after: string): Promise<ChangeRow[]> {
   return withAdmin(world, database, async (admin) => {
     const result = await admin.query<ChangeRow>(
-      'select id::text as id, table_name, operation, row_key, old_row, new_row, db_user, actor_id, actor_role, ip, device, request_id, reason, order_no from audit_change where id > $1::bigint order by id',
+      'select id::text as id, table_name, operation, row_key, old_row, new_row, db_user, actor_id, actor_role, ip, device, request_id, reason, order_no from audit_change where audit_change.id > $1::bigint order by audit_change.id',
       [after],
     );
     return result.rows;
@@ -577,8 +594,8 @@ describe('the data triggers', () => {
     const before = await maxChangeId(DRIVE);
 
     // R1-04 Q6 answer (2026-12-07): prb_app has no DELETE on application (drive migration 0004).
-    // A privileged login deletes, with the test actor set. The trigger records a login other than
-    // prb_app by its database user only.
+    // A privileged login deletes, with the test actor set. From R1-42 (migration 0005) the trigger
+    // also records the person of a DELETE by a login other than prb_app.
     await withLogin(world, MIGRATOR, DRIVE, (migrator) =>
       withTestActor(migrator, () =>
         migrator.query("delete from application where application_no = 'A-0001'"),
@@ -599,8 +616,9 @@ describe('the data triggers', () => {
       old_row: { id, application_no: 'A-0001' },
       new_row: null,
       db_user: 'prb_migrator',
-      actor_id: null,
-      actor_role: null,
+      actor_id: 'test-actor',
+      actor_role: 'system',
+      reason: 'test setup',
     });
   });
 
@@ -609,7 +627,11 @@ describe('the data triggers', () => {
     await insertAsAdmin('A-0001', 'A-0002');
     const before = await maxChangeId(DRIVE);
 
-    const dir = await testFolder('drive', { '9207_test_truncate': 'truncate application' });
+    // R1-42: a migration file sets the audit context before it truncates a data table.
+    const dir = await testFolder('drive', {
+      '9207_test_truncate':
+        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application",
+    });
     expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
 
     expect(await applicationRows()).toEqual([]);
@@ -622,6 +644,9 @@ describe('the data triggers', () => {
         row_key: null,
         old_row: null,
         new_row: null,
+        actor_id: null,
+        actor_role: 'system',
+        reason: 'test: empty the table',
       }),
     ]);
     await withAdmin(world, DRIVE, async (admin) => {
@@ -756,7 +781,8 @@ describe('the data triggers', () => {
       failedDrive: 'drive_a',
       reason: 'audit_trigger_disabled',
       migration: '9208_test_disable',
-      detail: 'application: audit_row, application: audit_truncate',
+      detail:
+        'application: audit_delete_guard, application: audit_row, application: audit_truncate',
     });
 
     const centralDir = await testFolder('central', {

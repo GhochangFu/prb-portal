@@ -2,7 +2,7 @@
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { inTestActor } from './support/actor.js';
+import { inTestActor, withTestActor } from './support/actor.js';
 import { historyOf, withAdmin } from './support/clients.js';
 import { sqlState } from './support/errors.js';
 import { startWorld, type World } from './support/world.js';
@@ -205,10 +205,13 @@ describe('the central summary tables', () => {
           .split('\0')
           .filter((a) => a !== '');
       expect(triggers.rows.map((r) => [r.table, r.name, r.enabled, args(r.args)])).toEqual([
+        ['candidate_summary', 'audit_delete_guard', 'O', []],
         ['candidate_summary', 'audit_row', 'O', ['drive_code', 'application_id']],
         ['candidate_summary', 'audit_truncate', 'O', []],
+        ['drive_statistic', 'audit_delete_guard', 'O', []],
         ['drive_statistic', 'audit_row', 'O', ['id']],
         ['drive_statistic', 'audit_truncate', 'O', []],
+        ['drive_statistic_run', 'audit_delete_guard', 'O', []],
         ['drive_statistic_run', 'audit_row', 'O', ['drive_code']],
         ['drive_statistic_run', 'audit_truncate', 'O', []],
       ]);
@@ -263,8 +266,11 @@ describe('the central summary tables', () => {
           trx,
         ),
       );
+      // R1-42: the superuser deletes with the test actor (trigger audit_delete_guard).
       await withClient(async (client) => {
-        await client.query("delete from drive_statistic where drive_code = 'drive_b'");
+        await withTestActor(client, () =>
+          client.query("delete from drive_statistic where drive_code = 'drive_b'"),
+        );
       });
       const statements: [string, (trx: Transaction<unknown>) => Promise<unknown>][] = [
         ['delete from candidate_summary', (trx) => sql`delete from candidate_summary`.execute(trx)],

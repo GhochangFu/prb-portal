@@ -246,6 +246,7 @@ describe('the drive summary_outbox and the new application columns', () => {
           triggers.rows.map((r) => [r.name, r.enabled, args(r.args)]),
           code,
         ).toEqual([
+          ['audit_delete_guard', 'O', []],
           ['audit_row', 'O', ['id']],
           ['audit_truncate', 'O', []],
         ]);
