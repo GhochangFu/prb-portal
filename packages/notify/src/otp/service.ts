@@ -57,6 +57,8 @@ interface OtpCommands {
 const CODE_PATTERN = /^[0-9]{6}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const TOKEN_BYTES = 32;
+// The length of an OTP hash. A decoy hash has the same length.
+const HASH_BYTES = 32;
 // The extra life of a key after the end of its value. Only for the clean-up of Redis.
 const CLEAN_UP_SECONDS = 60;
 const MS = 1000;
@@ -134,19 +136,23 @@ export function createOtpService(deps: {
     async requestOtp(input) {
       const target = checkTarget(input);
       const ipKey = ipLimitKey(input.ip);
-      // Only a password reset needs an account. For an unknown recipient, the service writes the
-      // same state (a decoy) and gives the same answer, but sends no message.
+      // Only a password reset needs an account. For an unknown recipient, the service writes a
+      // state of the same form (a decoy) and gives the same answer, but sends no message. The hash
+      // of a decoy is a random value, not the hash of a code: no code can verify it.
       const send =
         target.purpose === 'password_reset'
           ? await directory.hasAccount({ channel: target.channel, recipient: target.recipient })
           : true;
+      // Also for a decoy: the work of the 2 cases stays the same.
       const code = generateOtpCode();
       const time = now();
       const nowMs = time.getTime();
       const expiresAt = nowMs + config.otpTtlSeconds * MS;
       const recipientWindow = windowNumber(time, config.recipientWindowSeconds);
       const ipWindow = windowNumber(time, config.ipWindowSeconds);
-      const hash = otpHash(hmacKey, { ...target, code }).toString('hex');
+      const hash = send
+        ? otpHash(hmacKey, { ...target, code }).toString('hex')
+        : randomBytes(HASH_BYTES).toString('hex');
       const result = resultList(
         await commands.otpRequest(
           otpStateKey(target.purpose, target.recipientHash),
