@@ -22,12 +22,12 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M1 Identity
 
-| ID    | Item                                                                                                                                                                    | Design         | Depends      | State  | Plan | PR  |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------ | ------ | ---- | --- |
-| R1-05 | OTP and notification service: cryptographic OTP, Redis limits, SMS and email adapters (fake first), DLT template IDs, queue                                             | §5.2, §16, §18 | R1-01        | `todo` |      |     |
-| R1-06 | Candidate accounts: registration with mobile and email OTP, Argon2id login, sessions, password reset, change of mobile or email with 2 OTPs, optional encrypted Aadhaar | §7, §16        | R1-03, R1-05 | `todo` |      |     |
-| R1-07 | Staff accounts: roles, permissions, scope, authenticator 2FA, admin group guard                                                                                         | §10, §16       | R1-03        | `todo` |      |     |
-| R1-08 | Duplicate check: name, date of birth and father's name with tolerance (Bengali and English), queue, link decision                                                       | §7             | R1-06, R1-07 | `todo` |      |     |
+| ID    | Item                                                                                                                                                                    | Design         | Depends      | State      | Plan                                                                | PR  |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------ | ---------- | ------------------------------------------------------------------- | --- |
+| R1-05 | OTP and notification service: cryptographic OTP, Redis limits, SMS and email adapters (fake first), DLT template IDs, queue                                             | §5.2, §16, §18 | R1-01        | `building` | [item plan](docs/superpowers/plans/items/R1-05-otp-notification.md) |     |
+| R1-06 | Candidate accounts: registration with mobile and email OTP, Argon2id login, sessions, password reset, change of mobile or email with 2 OTPs, optional encrypted Aadhaar | §7, §16        | R1-03, R1-05 | `todo`     |                                                                     |     |
+| R1-07 | Staff accounts: roles, permissions, scope, authenticator 2FA, admin group guard                                                                                         | §10, §16       | R1-03        | `todo`     |                                                                     |     |
+| R1-08 | Duplicate check: name, date of birth and father's name with tolerance (Bengali and English), queue, link decision                                                       | §7             | R1-06, R1-07 | `todo`     |                                                                     |     |
 
 ## M2 Drive configuration and rules
 
