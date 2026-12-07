@@ -1,6 +1,6 @@
 // The parts of the OTP routes: 1 Redis client, the queue `notification`, the notifier and the OTP
-// service of @prb/notify (design 5.2, 18). The API changes only Redis and adds encrypted jobs. It
-// never calls a send adapter: the worker sends.
+// service of @prb/notify (design 5.2, 18). The OTP service changes only Redis and adds encrypted
+// jobs. It never calls a send adapter: the worker sends (owner decision O2).
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import {
   TEMPLATES,

@@ -9,8 +9,8 @@
     "start": "node dist/main.js",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage && vitest run --config vitest.timing.config.ts",
-    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml && vitest run --config vitest.timing.config.ts --reporter=default --reporter=junit --outputFile.junit=reports/junit-timing.xml"
+    "test": "vitest run --coverage",
+    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -19,7 +19,6 @@
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/http": "workspace:*",
-    "@prb/notify": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
@@ -40,7 +39,6 @@
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
-    "bullmq": "^6.7.10",
     "kysely": "^0.29.9",
     "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0"

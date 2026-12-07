@@ -1,7 +1,7 @@
-// The public OTP routes of the candidate group (design 5.2, 7, 16). A person who registers or
-// resets a password has no session, so the routes are public (open point O8). Their checks on the
-// server are the strict body, the 2 public purposes and the limits in Redis. No log line has the
-// body, the code or the full recipient.
+// The public OTP routes of the OTP service (design 5.2, 7, 16; owner decision O1). A person who
+// registers or resets a password has no session, so the routes are public (open point O8). Their
+// checks on the server are the strict body, the 2 public purposes and the limits in Redis. No log
+// line has the body, the code or the full recipient.
 import {
   BadRequestException,
   Body,
@@ -12,12 +12,10 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
-import { errorFields } from '@prb/audit';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { NotifyError, maskRecipient, normalizeRecipient } from '@prb/notify';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
-import { Public } from '../common/public.decorator.js';
 import { clientIpOf } from './client-ip.js';
 import { OtpRequestDto, OtpVerifyDto } from './otp.dto.js';
 import { OtpRuntimeService } from './otp.runtime.js';
@@ -33,6 +31,15 @@ export interface OtpVerified {
   verificationToken: string;
 }
 
+// The fields of an error for a log line: its name, and its code when the code is a string (for
+// example ECONNREFUSED). Never the message: it can hold a URL.
+function errorFields(error: unknown): { errorName: string; errorCode?: string } {
+  const name = error instanceof Error ? error.name : typeof error;
+  const code: unknown =
+    typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+  return { errorName: name, ...(typeof code === 'string' ? { errorCode: code } : {}) };
+}
+
 function requestIdOf(req: Request): string | null {
   const id: unknown = (req as Request & { id?: unknown }).id;
   return typeof id === 'string' ? id : null;
@@ -45,7 +52,6 @@ export class OtpController {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  @Public()
   @Post('request')
   @HttpCode(202)
   async request(@Body() body: OtpRequestDto, @Req() req: Request): Promise<OtpAccepted> {
@@ -85,7 +91,6 @@ export class OtpController {
     };
   }
 
-  @Public()
   @Post('verify')
   @HttpCode(200)
   async verify(@Body() body: OtpVerifyDto, @Req() req: Request): Promise<OtpVerified> {

@@ -1,0 +1,19 @@
+import { type DynamicModule, Module, type Type } from '@nestjs/common';
+import { HealthController } from './health/health.controller.js';
+import { HealthService } from './health/health.service.js';
+import { OtpModule } from './otp/otp.module.js';
+import { REDIS_URL } from './tokens.js';
+
+// The OTP service has 3 routes: the health check and the 2 OTP routes (owner decision O1). All
+// routes are public: a person who registers or resets a password has no session (open point O8).
+@Module({})
+export class AppModule {
+  static forRedis(redisUrl: string, extraModules: Type[] = []): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [OtpModule, ...extraModules],
+      controllers: [HealthController],
+      providers: [{ provide: REDIS_URL, useValue: redisUrl }, HealthService],
+    };
+  }
+}

@@ -8,22 +8,17 @@ import {
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ConfigError } from '@prb/config';
 import { createHttpLogger, createLogger, LOGGER, PinoNestLogger, SafeErrorFilter } from '@prb/http';
 import helmet from 'helmet';
 import type { DestinationStream, Logger } from 'pino';
 import { AppModule } from './app.module.js';
 import type { ApiConfig } from './config.js';
-import type { OtpAppOptions, OtpRuntime } from './otp/otp.runtime.js';
-import { OTP_RUNTIME } from './tokens.js';
 
 export interface CreateAppOptions {
   // Extra modules for this app only (tests).
   modules?: Type[];
   // Where the log lines go. Default: standard output.
   logStream?: DestinationStream;
-  // The clock, the directory, the templates and the queue prefix of the OTP routes (tests).
-  otp?: OtpAppOptions;
 }
 
 function loggerModule(logger: Logger): Type {
@@ -33,38 +28,15 @@ function loggerModule(logger: Logger): Type {
   return LoggerModule;
 }
 
-// The settings of the OTP module. Only the candidate group gets this module.
-function otpRuntimeModule(runtime: OtpRuntime): Type {
-  @Global()
-  @Module({ providers: [{ provide: OTP_RUNTIME, useValue: runtime }], exports: [OTP_RUNTIME] })
-  class OtpRuntimeModule {}
-  return OtpRuntimeModule;
-}
-
-// The modules that the group needs from the settings. The candidate group has the OTP routes:
-// it does not start without the OTP settings.
-function settingsModules(config: ApiConfig, options: CreateAppOptions): Type[] {
-  if (config.apiGroup !== 'candidate') return [];
-  if (config.otp === undefined) throw new ConfigError(['OTP_HMAC_KEY', 'NOTIFY_JOB_KEY']);
-  return [
-    otpRuntimeModule({ config: config.otp, redisUrl: config.redisUrl, options: options.otp ?? {} }),
-  ];
-}
-
 export async function createApp(
   config: ApiConfig,
   options: CreateAppOptions = {},
 ): Promise<NestExpressApplication> {
-  const groupModules = settingsModules(config, options);
   const logger = createLogger(
     { logLevel: config.logLevel, base: { group: config.apiGroup } },
     options.logStream,
   );
-  const root = AppModule.forGroup(config, [
-    loggerModule(logger),
-    ...groupModules,
-    ...(options.modules ?? []),
-  ]);
+  const root = AppModule.forGroup(config, [loggerModule(logger), ...(options.modules ?? [])]);
   const nestOptions: NestApplicationOptions = {
     logger: new PinoNestLogger(logger),
     abortOnError: false,

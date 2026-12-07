@@ -67,9 +67,6 @@ importers:
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
-      '@prb/notify':
-        specifier: workspace:*
-        version: link:../../packages/notify
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -125,9 +122,6 @@ importers:
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
-      bullmq:
-        specifier: ^6.7.10
-        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
