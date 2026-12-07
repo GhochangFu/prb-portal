@@ -21,8 +21,9 @@ chain and copies the log each day to write-once storage.
 - **`@prb/audit` (new package `packages/audit`).** The code that the API and the worker use:
   `withAudit`, `auditHash`, `checkAuditChain`, the 3 job functions and the S3 store. Its source does
   not import `@prb/db` (lead agent ruling 2). It connects with `pg` and Kysely as `prb_app`.
-- **Worker (`apps/worker`).** The BullMQ queue `audit` with the repeatable jobs `audit-link`,
-  `audit-chain-check` and `audit-daily-copy`. Each job calls one job function of `@prb/audit`.
+- **Worker (`apps/worker`).** 2 BullMQ queues (plan change P11): the queue `audit-link` with the
+  repeatable job `audit-link`, and the queue `audit` with the repeatable jobs `audit-chain-check`
+  and `audit-daily-copy`. Each job calls one job function of `@prb/audit`.
 - **API (`apps/api`).** The setting `TRUST_PROXY_HOPS` and the function that makes the audit context
   of a request from the session user (never from the browser).
 
@@ -1529,7 +1530,7 @@ audit_change to prb_owner`, change `new_row` of `seq` 10, enable both → `broke
 
 ---
 
-### Task 14: The worker: settings, queue `audit`, the 3 repeatable jobs
+### Task 14: The worker: settings, queues `audit` and `audit-link`, the 3 repeatable jobs
 
 **Files:**
 
@@ -1588,8 +1589,12 @@ export function createAuditProcessor(deps: {...}): (job: Job) => Promise<unknown
 The repeatable jobs have fixed scheduler IDs (the job names), so 2 workers make each of them 1
 time. `audit-link`: each `linkIntervalSeconds * 1000` ms. `audit-daily-copy`: `0 1 * * *`,
 `Asia/Kolkata`. `audit-chain-check`: `0 2 * * *`, `Asia/Kolkata`. The jobs of the schedulers have
-`attempts: 5` and an exponential backoff of 60 000 ms. The queue `audit` has concurrency 1 for
-each worker. The logger is pino with `base: { service: 'worker' }` and the level of the config.
+`attempts: 5` and an exponential backoff of 60 000 ms, and keep the last 1000 completed and 5000
+failed jobs. `audit-link` is on its own queue `audit-link`; `audit-daily-copy` and
+`audit-chain-check` are on the queue `audit` (plan change P11). Each queue has concurrency 1 for
+each worker. A job name on the wrong queue fails with `unknown_job`. At start, the worker removes
+a scheduler `audit-link` of the queue `audit` (from an older worker), so that the link does not
+run 2 times. The logger is pino with `base: { service: 'worker' }` and the level of the config.
 The job result is the return value of the job function. The worker gives only
 `config.centralDatabaseUrl` to the job functions.
 
@@ -1609,7 +1614,7 @@ The job result is the return value of the job function. The worker gives only
     new BullMQ prefix for each test, `LogCapture` as the log stream):
     - `TC-R1-03-107 the worker registers audit-link each 60000 ms and runs it`: the setup of
       Task 10 (first test), no `AUDIT_LINK_INTERVAL_SECONDS`. Start the worker. The job schedulers
-      of the queue `audit` have `audit-link` with `every` `60000`. Add 1 `audit-link` job and wait
+      of the queue `audit-link` have `audit-link` with `every` `60000`. Add 1 `audit-link` job and wait
       (`waitUntilFinished`). Its result has the entries of Task 10. 1 `info` log line.
     - `TC-R1-03-56 the job audit-chain-check of the queue audit completes`: state `A` with audit
       rows. Add the job. It completes; each entry is `ok`; `audit_chain_check` has 1 new row for
@@ -1905,6 +1910,15 @@ again. After the merge the file never changes.
 **P10. Cost of the chain check.** Each run reads and hashes all linked rows and all copies. This
 finds a change of an old record (§14.3), but the time grows with the log. The plan does not limit
 it. R1-35 (load test) must measure it with the row counts of §15.
+
+**P11. The link job has its own queue (item gate run 3, finding G4).** With 1 queue `audit` and
+concurrency 1, a worker that runs a chain check or a daily copy takes no `audit-link` job until
+that run ends. A run longer than `AUDIT_UNLINKED_MAX_AGE_MINUTES` then makes the chain check report
+`unlinked_row_too_old` for rows that only wait for the link. So `audit-link` is on the queue
+`audit-link` with its own worker (concurrency 1), and the queue `audit` keeps `audit-daily-copy`
+and `audit-chain-check` (concurrency 1). The advisory locks still keep 2 runs of 1 job from
+overlapping. Tests: TC-R1-03-66 (link queue, stale scheduler) and TC-R1-03-107 (the scheduler on
+the queue `audit-link`, wrong queue).
 
 ### Design conflicts
 
