@@ -46,19 +46,21 @@ describe('POST /candidate/v1/otp/request without Redis', () => {
     }
 
     await w.own.startServer();
+    // Each try uses a new number. A try in the first moments after the restart can write the
+    // Redis state and then fail to add its job (the queue connection is not ready yet): its
+    // number then has a resend wait, and a second try for it gives 429.
     const end = Date.now() + 15_000;
-    let res = await app.post(REQUEST, {
-      purpose: 'registration',
-      channel: 'sms',
-      recipient: '9876500003',
-    });
-    while (res.status === 500 && Date.now() < end) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      res = await app.post(REQUEST, {
+    let next = 0;
+    const tryRequest = () =>
+      app.post(REQUEST, {
         purpose: 'registration',
         channel: 'sms',
-        recipient: '9876500003',
+        recipient: `98765100${String(next++).padStart(2, '0')}`,
       });
+    let res = await tryRequest();
+    while (res.status === 500 && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      res = await tryRequest();
     }
     expect(res.status).toBe(202);
     expect(res.text).toBe(ACC);
