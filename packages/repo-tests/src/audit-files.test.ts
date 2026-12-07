@@ -189,3 +189,43 @@ describe('the audit log in the source files', () => {
     expect(commonPart(central ?? '')).toBe(commonPart(drive ?? ''));
   });
 });
+
+// R1-42: the files 0005_audit_delete_guard (central and drive).
+const GUARD_MIGRATIONS = [
+  'packages/db/migrations/central/0005_audit_delete_guard.sql',
+  'packages/db/migrations/drive/0005_audit_delete_guard.sql',
+];
+
+// The body of a function of a 0005 file: the text between the first 2 `$$` after its
+// `create function` or `create or replace function` line.
+function anyFunctionBody(text: string, name: string): string {
+  const match = new RegExp(`create (or replace )?function ${name}\\(`, 'i').exec(text);
+  expect(match, name).not.toBeNull();
+  const start = text.indexOf('$$', match?.index ?? 0) + 2;
+  const end = text.indexOf('$$', start);
+  expect(start, name).toBeGreaterThan(1);
+  expect(end, name).toBeGreaterThan(start);
+  return text.slice(start, end);
+}
+
+function oneSpace(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+describe('the delete guard in the source files (R1-42)', () => {
+
+  it('TC-R1-42-68 the 0005 files have the same audit text, and the runner query is the function body', () => {
+    for (const migration of GUARD_MIGRATIONS)
+      expect(existsSync(join(repoRoot, migration))).toBe(true);
+    const [central, drive] = GUARD_MIGRATIONS.map((m) => readFileSync(join(repoRoot, m), 'utf8'));
+    expect(commonPart(central ?? '')).toBe(commonPart(drive ?? ''));
+    const fn = anyFunctionBody(commonPart(central ?? ''), 'audit_trigger_problems');
+    const runner = readFileSync(join(repoRoot, 'packages/db/src/audit-triggers.ts'), 'utf8');
+    const head = 'const result = await sql<TriggerProblem>`';
+    const start = runner.indexOf(head);
+    expect(start).toBeGreaterThan(0);
+    const query = runner.slice(start + head.length, runner.indexOf('`', start + head.length));
+    expect(oneSpace(query)).toBe(oneSpace(fn));
+    expect(query).toContain("('data', 'audit_delete_guard', 'public.audit_require_context()', 42)");
+  });
+});

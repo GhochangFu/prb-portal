@@ -129,7 +129,12 @@ describe('default rights of prb_app (migration 0002)', () => {
     const beforeDrive = await record(driveDb('drive_a'), true);
 
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0002_audit_log', '0003_outbox_summary', '0004_notification_log'],
+      applied: [
+        '0002_audit_log',
+        '0003_outbox_summary',
+        '0004_notification_log',
+        '0005_audit_delete_guard',
+      ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });
     // The drive file 0004: R1-04 Q6 answer (2026-12-07), no DELETE for prb_app.
@@ -138,7 +143,12 @@ describe('default rights of prb_app (migration 0002)', () => {
       drives: [
         {
           code: 'drive_a',
-          applied: ['0002_audit_log', '0003_outbox_summary', '0004_no_application_delete'],
+          applied: [
+            '0002_audit_log',
+            '0003_outbox_summary',
+            '0004_no_application_delete',
+            '0005_audit_delete_guard',
+          ],
         },
       ],
     });

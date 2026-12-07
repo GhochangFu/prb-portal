@@ -38,6 +38,7 @@ const DISABLE_ALL: BrokenState = {
   file: '9231_test_disable_all',
   sql: 'alter table application disable trigger all; alter table audit_event disable trigger audit_stamp;',
   problems: [
+    { table_name: 'application', problem: 'audit_delete_guard' },
     { table_name: 'application', problem: 'audit_row' },
     { table_name: 'application', problem: 'audit_truncate' },
     { table_name: 'audit_event', problem: 'audit_stamp' },
@@ -57,6 +58,7 @@ const FOREIGN_KEY_TO_AUDIT: BrokenState = {
   file: '9242_test_foreign_key_to_audit',
   sql: 'create table t_ref (change_id bigint references audit_change (id));',
   problems: [
+    { table_name: 't_ref', problem: 'audit_delete_guard' },
     { table_name: 't_ref', problem: 'audit_row' },
     { table_name: 't_ref', problem: 'audit_truncate' },
   ],

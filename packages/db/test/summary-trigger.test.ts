@@ -4,7 +4,7 @@ import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { DriveDatabase } from '../src/schema.js';
-import { inCandidateActor } from './support/actor.js';
+import { inCandidateActor, inTestActor } from './support/actor.js';
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection, sqlState } from './support/errors.js';
 import { describeSchema } from './support/schema-description.js';
@@ -260,7 +260,7 @@ async function maxChangeId(code = 'drive_a'): Promise<number> {
 async function changesAfter(from: number, code = 'drive_a'): Promise<Row[]> {
   return rowsOf(code, (c) =>
     c.query<Row>(
-      "select id::int as id, txid::text as txid, table_name, operation, db_user, actor_id, request_id, new_row ->> 'id' as row_id from audit_change where id > $1 order by id",
+      "select id::int as id, txid::text as txid, table_name, operation, db_user, actor_id, actor_role, request_id, new_row ->> 'id' as row_id from audit_change where id > $1 order by id",
       [from],
     ),
   );
@@ -335,6 +335,7 @@ describe('the version trigger and the outbox trigger', () => {
         triggers.map((t) => [t.name, t.enabled]),
         code,
       ).toEqual([
+        ['audit_delete_guard', 'O'],
         ['audit_row', 'O'],
         ['audit_truncate', 'O'],
         ['summary_outbox', 'O'],
@@ -864,7 +865,8 @@ describe('the version trigger and the outbox trigger', () => {
     const count = await outboxCount();
     const from = await maxChangeId();
 
-    const started = await inCandidateActor(db, async (trx) => {
+    // R1-42: a privileged delete needs a reason (trigger audit_delete_guard): the test actor.
+    const started = await inTestActor(db, async (trx) => {
       const now = await sql<{ now: string }>`select now()::text as now`.execute(trx);
       await trx.deleteFrom('application').where('application_no', '=', 'A-0003').execute();
       return now.rows[0]?.now ?? '';
@@ -908,18 +910,27 @@ describe('the version trigger and the outbox trigger', () => {
     await world.drives('drive_a', 'drive_b');
     const central = await triggersOf('prb_central');
     for (const table of ['candidate_summary', 'drive_statistic', 'drive_statistic_run']) {
-      expect(namesOn(central, table), table).toEqual(['audit_row', 'audit_truncate']);
+      expect(namesOn(central, table), table).toEqual([
+        'audit_delete_guard',
+        'audit_row',
+        'audit_truncate',
+      ]);
     }
     for (const code of ['drive_a', 'drive_b']) {
       const triggers = await triggersOf(driveDb(code));
       expect(namesOn(triggers, 'application'), code).toEqual([
+        'audit_delete_guard',
         'audit_row',
         'audit_truncate',
         'summary_outbox',
         'summary_outbox_delete',
         'summary_version',
       ]);
-      expect(namesOn(triggers, 'summary_outbox'), code).toEqual(['audit_row', 'audit_truncate']);
+      expect(namesOn(triggers, 'summary_outbox'), code).toEqual([
+        'audit_delete_guard',
+        'audit_row',
+        'audit_truncate',
+      ]);
 
       const tables = await rowsOf(code, (c) =>
         c.query<{ name: string }>(

@@ -1,19 +1,21 @@
 // The actor context of a test write as prb_app. The audit trigger refuses a change by prb_app
 // without it (audit_context_missing). @prb/db cannot use withAudit (plan change P2): these helpers
-// make the same set_config calls, for the transaction only.
+// make the same set_config calls, for the transaction only. R1-42: the test actor also has a
+// reason, so that a privileged login (prb_migrator, the superuser) can delete or truncate with it
+// (trigger audit_delete_guard).
 import { sql, type Kysely, type QueryExecutorProvider, type Transaction } from 'kysely';
 import type pg from 'pg';
 
 // Sets the test actor in the open transaction of the client.
 export async function setTestActor(client: pg.Client): Promise<void> {
   await client.query(
-    "select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true)",
+    "select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'test setup', true)",
   );
 }
 
 // Sets the test actor in an open Kysely transaction (also a controlled transaction).
 export async function setTestActorIn(trx: QueryExecutorProvider): Promise<void> {
-  await sql`select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true)`.execute(
+  await sql`select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'test setup', true)`.execute(
     trx,
   );
 }

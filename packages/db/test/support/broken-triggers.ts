@@ -140,6 +140,7 @@ export const DRIVE_BROKEN: BrokenState[] = [
     sql: 'alter table audit_change rename to audit_change_x; create function t_sink() returns trigger language plpgsql as $$ begin return null; end $$; create view audit_change as select * from audit_change_x; create trigger audit_stamp instead of insert on audit_change for each row execute function t_sink();',
     problems: [
       { table_name: 'audit_change', problem: 'missing' },
+      { table_name: 'audit_change_x', problem: 'audit_delete_guard' },
       { table_name: 'audit_change_x', problem: 'audit_row' },
       { table_name: 'audit_change_x', problem: 'audit_truncate' },
     ],
@@ -151,6 +152,7 @@ export const DRIVE_BROKEN: BrokenState[] = [
     sql: 'alter table audit_change rename to audit_change_x; create function t_sink() returns trigger language plpgsql as $$ begin return null; end $$; create view audit_change as select * from audit_change_x; create trigger zz_sink instead of insert on audit_change for each row execute function t_sink();',
     problems: [
       { table_name: 'audit_change', problem: 'missing' },
+      { table_name: 'audit_change_x', problem: 'audit_delete_guard' },
       { table_name: 'audit_change_x', problem: 'audit_row' },
       { table_name: 'audit_change_x', problem: 'audit_truncate' },
     ],
@@ -167,6 +169,7 @@ export const DRIVE_BROKEN: BrokenState[] = [
     sql: 'alter table audit_event rename to audit_event_x;',
     problems: [
       { table_name: 'audit_event', problem: 'missing' },
+      { table_name: 'audit_event_x', problem: 'audit_delete_guard' },
       { table_name: 'audit_event_x', problem: 'audit_row' },
       { table_name: 'audit_event_x', problem: 'audit_truncate' },
     ],

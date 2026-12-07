@@ -212,7 +212,10 @@ describe('the central table notification_log', () => {
         'select table_name, problem from audit_trigger_problems()',
       );
       expect(problems.rows).toEqual([]);
-      expect(await triggersOf(client)).toEqual([['audit_truncate', 'O', []]]);
+      expect(await triggersOf(client)).toEqual([
+        ['audit_delete_guard', 'O', []],
+        ['audit_truncate', 'O', []],
+      ]);
     });
   });
 
@@ -229,10 +232,13 @@ describe('the central table notification_log', () => {
     // (a) All files. The insert of prb_app without an audit context works and writes no
     // audit_change row.
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0004_notification_log'],
+      applied: ['0004_notification_log', '0005_audit_delete_guard'],
     });
     await withClient(async (client) => {
-      expect(await triggersOf(client)).toEqual([['audit_truncate', 'O', []]]);
+      expect(await triggersOf(client)).toEqual([
+        ['audit_delete_guard', 'O', []],
+        ['audit_truncate', 'O', []],
+      ]);
     });
     const changes = (): Promise<number> =>
       withClient(async (client) => {
@@ -259,7 +265,10 @@ describe('the central table notification_log', () => {
       await client.query('set local role prb_owner');
       await client.query('select audit_ensure_triggers()');
       await client.query('commit');
-      expect(await triggersOf(client)).toEqual([['audit_truncate', 'O', []]]);
+      expect(await triggersOf(client)).toEqual([
+        ['audit_delete_guard', 'O', []],
+        ['audit_truncate', 'O', []],
+      ]);
     });
 
     // (c), (d) and (e): each state in a transaction that is rolled back. The runner query and the

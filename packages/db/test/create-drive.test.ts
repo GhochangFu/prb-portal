@@ -78,7 +78,9 @@ async function orphan(code: string): Promise<void> {
     );
   });
   await withAdmin(world, 'prb_central', async (client) => {
-    await client.query('delete from drive_database where drive_code = $1', [code]);
+    await withTestActor(client, () =>
+      client.query('delete from drive_database where drive_code = $1', [code]),
+    );
   });
 }
 
