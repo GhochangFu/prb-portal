@@ -51,6 +51,7 @@ const COLUMNS: [string, string, string, boolean][] = [
   ['candidate_summary', 'current_stage', 'text', true],
   ['candidate_summary', 'changed_at', 'timestamp with time zone', false],
   ['candidate_summary', 'version', 'bigint', false],
+  ['candidate_summary', 'deleted', 'boolean', false],
   ['candidate_summary', 'copied_at', 'timestamp with time zone', false],
   ['drive_statistic', 'id', 'bigint', false],
   ['drive_statistic', 'drive_code', 'text', false],
@@ -116,6 +117,7 @@ describe('the central summary tables', () => {
       expect(Object.fromEntries(constraints.rows.map((r) => [r.name, r.definition]))).toEqual({
         candidate_summary_candidate_drive_key:
           'UNIQUE (candidate_id, drive_code) DEFERRABLE INITIALLY DEFERRED',
+        candidate_summary_deleted_check: 'CHECK (((NOT deleted) OR (candidate_id IS NULL)))',
         candidate_summary_drive_code_fkey:
           'FOREIGN KEY (drive_code) REFERENCES drive_database(drive_code)',
         candidate_summary_pkey: 'PRIMARY KEY (drive_code, application_id)',
@@ -313,6 +315,32 @@ describe('the central summary tables', () => {
         );
       expect(await run(() => summary('drive_a', 0))).toBe('23514'); // (e)
       expect(await run(() => summary('drive_zz', 1))).toBe('23503'); // (f)
+      // Item plan L6: a deleted row has no candidate. The default of deleted is false.
+      expect(
+        await run(() =>
+          client.query(
+            "insert into candidate_summary (drive_code, application_id, candidate_id, application_no, version, changed_at, deleted) values ('drive_a', 1, 'cand-1', 'A-1', 1, now(), true)",
+          ),
+        ),
+      ).toBe('23514');
+      await client.query('begin');
+      try {
+        await client.query(
+          "insert into candidate_summary (drive_code, application_id, candidate_id, application_no, version, changed_at, deleted) values ('drive_a', 1, null, 'A-1', 1, now(), true)",
+        );
+        await client.query(
+          "insert into candidate_summary (drive_code, application_id, candidate_id, application_no, version, changed_at) values ('drive_a', 2, 'cand-2', 'A-2', 1, now())",
+        );
+        const found = await client.query<{ id: string; deleted: boolean }>(
+          'select application_id::text as id, deleted from candidate_summary order by application_id',
+        );
+        expect(found.rows).toEqual([
+          { id: '1', deleted: true },
+          { id: '2', deleted: false },
+        ]);
+      } finally {
+        await client.query('rollback');
+      }
       expect(
         await run(() =>
           client.query(

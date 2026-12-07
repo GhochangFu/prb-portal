@@ -53,6 +53,7 @@ function payload(applicationId: number, version: number): Record<string, unknown
     current_stage: 'application',
     changed_at: '2026-12-06T04:45:30+00:00',
     version,
+    deleted: false,
   };
 }
 
@@ -371,12 +372,18 @@ describe('the drive summary_outbox and the new application columns', () => {
     await withDrive('drive_a', async (client) => {
       const withoutVersion = payload(1, 1);
       delete withoutVersion.version;
+      // Item plan L6: the key deleted is the 9th key, a JSON boolean.
+      const withoutDeleted = payload(1, 1);
+      delete withoutDeleted.deleted;
       const cases: [string, number, number, unknown][] = [
         ['(a) version 0', 1, 0, payload(1, 0)],
         ['(b) payload is an array', 1, 1, []],
         ['(c) payload without the key version', 1, 1, withoutVersion],
         ['(d) payload with the extra key name', 1, 1, { ...payload(1, 1), name: 'x' }],
         ['payload is a scalar', 1, 1, 1],
+        ['(L6) payload without the key deleted', 1, 1, withoutDeleted],
+        ['(L6) deleted is a text', 1, 1, { ...payload(1, 1), deleted: 'true' }],
+        ['(L6) deleted is null', 1, 1, { ...payload(1, 1), deleted: null }],
         ['the version of the payload differs', 1, 2, payload(1, 1)],
         ['the application_id of the payload differs', 2, 1, payload(1, 1)],
       ];

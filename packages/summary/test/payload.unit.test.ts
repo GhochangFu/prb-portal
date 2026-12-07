@@ -12,6 +12,7 @@ function payload(): Record<string, unknown> {
     current_stage: 'application',
     changed_at: '2026-12-07T04:30:00.123456+00:00',
     version: 1,
+    deleted: false,
   };
 }
 
@@ -34,6 +35,14 @@ describe('parseSummaryPayload', () => {
     expect(result.changedAt).toBeInstanceOf(Date);
     expect(result.changedAt.toISOString()).toBe('2026-12-07T04:30:00.123Z');
     expect(result.changedAtText).toBe('2026-12-07T04:30:00.123456+00:00');
+    expect(result.deleted).toBe(false);
+  });
+
+  // Item plan L6: the payload of a delete.
+  it('TC-R1-04-71 a payload with deleted true gives deleted true', () => {
+    const result = parseSummaryPayload({ ...payload(), candidate_id: null, deleted: true });
+    expect(result.deleted).toBe(true);
+    expect(result.candidateId).toBeNull();
   });
 
   it('TC-R1-04-71 null candidate_id, application_state, payment_state, current_stage are accepted', () => {
@@ -52,8 +61,13 @@ describe('parseSummaryPayload', () => {
 
   const withoutVersion = payload();
   delete withoutVersion.version;
+  const withoutDeleted = payload();
+  delete withoutDeleted.deleted;
   it.each([
     ['no key version', withoutVersion],
+    ['no key deleted', withoutDeleted],
+    ['deleted as text', { ...payload(), deleted: 'false' }],
+    ['deleted null', { ...payload(), deleted: null }],
     ['an extra key name', { ...payload(), name: 'Rahim Sk' }],
     ['version 0', { ...payload(), version: 0 }],
     ['version -1', { ...payload(), version: -1 }],

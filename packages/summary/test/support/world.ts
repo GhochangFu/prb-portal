@@ -68,6 +68,7 @@ export interface SummaryRow {
   current_stage: string | null;
   changed_at: string;
   version: number;
+  deleted: boolean; // item plan L6
   copied_at: string;
 }
 
@@ -89,10 +90,11 @@ export interface SummaryWorld {
   summaryRows(): Promise<SummaryRow[]>; // in the order drive_code, application_id
   outboxRows(database: string): Promise<OutboxRow[]>; // in the order of id
   // The count of rows that differ between the summary of the drive and its drive rows: a summary
-  // row with no drive row, a drive row with a summary_version higher than 0 and no summary row,
-  // or a pair that is not equal. Each payload, also one without a candidate, writes a summary row
-  // (lead ruling of the item gate R1-04, finding 1): only a drive row with summary_version 0 can
-  // have no summary row.
+  // row with no drive row that is not marked deleted (deleted true and candidate_id null, item
+  // plan L6), a drive row with a summary_version higher than 0 and no summary row, or a pair that
+  // is not equal (deleted must be false). Each payload, also one without a candidate, writes a
+  // summary row (lead ruling of the item gate R1-04, finding 1): only a drive row with
+  // summary_version 0 can have no summary row.
   summaryMismatches(code: string): Promise<number>;
 }
 
@@ -135,7 +137,7 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
     summaryRows: () =>
       withAdmin(world, 'prb_central', async (client) => {
         const found = await client.query<SummaryRow>(
-          'select drive_code, application_id::int as application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at::text as changed_at, version::int as version, copied_at::text as copied_at from candidate_summary order by drive_code collate "C", application_id',
+          'select drive_code, application_id::int as application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at::text as changed_at, version::int as version, deleted, copied_at::text as copied_at from candidate_summary order by drive_code collate "C", application_id',
         );
         return found.rows;
       }),
@@ -157,7 +159,7 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
       });
       return withAdmin(world, 'prb_central', async (client) => {
         const found = await client.query<{ n: number }>(
-          'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint) on s.application_id = d.id where d.id is null or (s.application_id is null and d.summary_version > 0) or (s.application_id is not null and (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version))',
+          'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint) on s.application_id = d.id where (d.id is null and not (s.deleted and s.candidate_id is null)) or (s.application_id is null and d.summary_version > 0) or (s.application_id is not null and d.id is not null and (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version, s.deleted) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version, false))',
           [code, JSON.stringify(driveRows)],
         );
         return found.rows[0]?.n ?? -1;

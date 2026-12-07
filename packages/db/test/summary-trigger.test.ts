@@ -119,6 +119,7 @@ const PAYLOAD_KEYS = [
   'candidate_id',
   'changed_at',
   'current_stage',
+  'deleted',
   'payment_state',
   'version',
 ];
@@ -263,6 +264,7 @@ function payloadOf(no: string, id: number, version: number, change: Row = {}): R
     current_stage: 'application',
     changed_at: expect.any(String),
     version,
+    deleted: false,
     ...change,
   };
 }
@@ -322,11 +324,20 @@ describe('the version trigger and the outbox trigger', () => {
         ['audit_row', 'O'],
         ['audit_truncate', 'O'],
         ['summary_outbox', 'O'],
+        ['summary_outbox_delete', 'O'],
         ['summary_version', 'O'],
       ]);
-      // tgtype: 1 row, 2 before, 4 insert, 16 update.
+      // tgtype: 1 row, 2 before, 4 insert, 8 delete, 16 update.
       expect(triggers.find((t) => t.name === 'summary_version')?.type, code).toBe(23);
       expect(triggers.find((t) => t.name === 'summary_outbox')?.type, code).toBe(21);
+      // Item plan L6: the delete trigger, with the same function.
+      expect(triggers.find((t) => t.name === 'summary_outbox_delete')?.type, code).toBe(9);
+      const functionOf = await rowsOf(code, (c) =>
+        c.query<{ fn: string }>(
+          "select t.tgfoid::regproc::text as fn from pg_trigger t where t.tgrelid = 'application'::regclass and t.tgname = 'summary_outbox_delete'",
+        ),
+      );
+      expect(functionOf, code).toEqual([{ fn: 'summary_outbox_write' }]);
 
       const functions = await rowsOf(code, (c) =>
         c.query<{
@@ -831,6 +842,52 @@ describe('the version trigger and the outbox trigger', () => {
     expect((await outbox('drive_a', 'A-0012')).map((r) => r.version)).toEqual([1]);
   });
 
+  // Item plan L6: a delete is a change of the drive database (§6.4 rule 2).
+  it('TC-R1-04-72 a delete writes 1 outbox row with deleted true, and both are audited', async () => {
+    const db = await stateB1();
+    expect((await summaryOf('A-0003'))?.summary_version).toBe('1');
+    const count = await outboxCount();
+    const from = await maxChangeId();
+
+    const started = await inCandidateActor(db, async (trx) => {
+      const now = await sql<{ now: string }>`select now()::text as now`.execute(trx);
+      await trx.deleteFrom('application').where('application_no', '=', 'A-0003').execute();
+      return now.rows[0]?.now ?? '';
+    });
+
+    const rows = await outbox('drive_a');
+    expect(rows).toHaveLength(count + 1);
+    const row = rows.at(-1);
+    expect(row).toMatchObject({ application_id: 3, version: 2, processed_at: null });
+    const payload = row?.payload ?? {};
+    expect(Object.keys(payload).sort()).toEqual(PAYLOAD_KEYS);
+    expect(payload).toEqual(payloadOf('A-0003', 3, 2, { candidate_id: null, deleted: true }));
+    // changed_at is the time of the delete transaction, as UTC text.
+    expect(String(payload.changed_at)).toMatch(/\+00:00$/);
+    const same = await rowsOf('drive_a', (c) =>
+      c.query<{ same: boolean }>('select $1::timestamptz = $2::timestamptz as same', [
+        payload.changed_at,
+        started,
+      ]),
+    );
+    expect(same).toEqual([{ same: true }]);
+
+    const changes = await changesAfter(from);
+    expect(changes.map((c) => [c.table_name, c.operation])).toEqual([
+      ['application', 'DELETE'],
+      ['summary_outbox', 'INSERT'],
+    ]);
+    expect(changes[1]?.row_id).toBe(String(row?.id));
+    for (const change of changes) {
+      expect(change).toMatchObject({
+        txid: changes[0]?.txid,
+        db_user: 'prb_app',
+        actor_id: 'cand-0001',
+        request_id: 'req-0001',
+      });
+    }
+  });
+
   it('TC-R1-04-48 no trigger keeps a counter', async () => {
     await world.drives('drive_a', 'drive_b');
     const central = await triggersOf('prb_central');
@@ -843,6 +900,7 @@ describe('the version trigger and the outbox trigger', () => {
         'audit_row',
         'audit_truncate',
         'summary_outbox',
+        'summary_outbox_delete',
         'summary_version',
       ]);
       expect(namesOn(triggers, 'summary_outbox'), code).toEqual(['audit_row', 'audit_truncate']);

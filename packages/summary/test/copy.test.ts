@@ -65,6 +65,7 @@ const SUMMARY_COLUMNS = [
   'current_stage',
   'changed_at',
   'version',
+  'deleted',
   'copied_at',
 ];
 const PAYLOAD_KEYS = [
@@ -76,6 +77,7 @@ const PAYLOAD_KEYS = [
   'current_stage',
   'changed_at',
   'version',
+  'deleted',
 ];
 
 let sw: SummaryWorld;
@@ -158,6 +160,13 @@ function setPayment(database: string, applicationNo: string, value: string): Pro
   });
 }
 
+// An audited delete of an application (item plan L6).
+function deleteApplication(database: string, applicationNo: string): Promise<void> {
+  return sw.change(database, applicationNo, async (trx) => {
+    await sql`delete from application where application_no = ${applicationNo}`.execute(trx);
+  });
+}
+
 function setCandidate(database: string, applicationNo: string, value: string): Promise<void> {
   return sw.change(database, applicationNo, async (trx) => {
     await sql`update application set candidate_id = ${value}
@@ -173,6 +182,8 @@ interface SummaryChange {
   new_version: number | null;
   old_candidate: string | null;
   new_candidate: string | null;
+  old_deleted: boolean | null;
+  new_deleted: boolean | null;
   db_user: string;
   actor_id: string | null;
   actor_role: string | null;
@@ -182,7 +193,7 @@ interface SummaryChange {
 function summaryChanges(): Promise<SummaryChange[]> {
   return withAdmin(world, CENTRAL, async (client) => {
     const found = await client.query<SummaryChange>(
-      "select operation, coalesce(new_row, old_row)->>'drive_code' as drive_code, (coalesce(new_row, old_row)->>'application_id')::int as application_id, (old_row->>'version')::int as old_version, (new_row->>'version')::int as new_version, old_row->>'candidate_id' as old_candidate, new_row->>'candidate_id' as new_candidate, db_user, actor_id, actor_role from audit_change where table_name = 'candidate_summary' order by id",
+      "select operation, coalesce(new_row, old_row)->>'drive_code' as drive_code, (coalesce(new_row, old_row)->>'application_id')::int as application_id, (old_row->>'version')::int as old_version, (new_row->>'version')::int as new_version, old_row->>'candidate_id' as old_candidate, new_row->>'candidate_id' as new_candidate, (old_row->>'deleted')::boolean as old_deleted, (new_row->>'deleted')::boolean as new_deleted, db_user, actor_id, actor_role from audit_change where table_name = 'candidate_summary' order by id",
     );
     return found.rows;
   });
@@ -1523,6 +1534,122 @@ describe('runSummaryCopy', () => {
       old_version: 1,
       new_version: 21,
     });
+  });
+
+  // Item plan L6: a delete payload is a normal payload. The summary row stays, marked deleted.
+  it('TC-R1-04-73 the copy of a delete marks the summary row; an older payload after it is ignored', async () => {
+    await sw.stateB1();
+    const before = await sw.summaryRows();
+    expect(rowOf(before, 'drive_a', 3)).toMatchObject({
+      candidate_id: 'cand-0003',
+      version: 1,
+      deleted: false,
+    });
+    const changes = await summaryChanges();
+    await deleteApplication(DRIVE_A, 'A-0003');
+
+    const first = await run();
+
+    expect(entryOf(first.result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
+    expect(levelOf(first.lines, 'error')).toEqual([]);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 3)).toEqual({
+      ...rowOf(before, 'drive_a', 3),
+      candidate_id: null,
+      version: 2,
+      deleted: true,
+      changed_at: expect.any(String),
+      copied_at: expect.any(String),
+    });
+    expect(rows.filter((r) => r.application_id !== 3 || r.drive_code !== 'drive_a')).toEqual(
+      before.filter((r) => r.application_id !== 3 || r.drive_code !== 'drive_a'),
+    );
+    expect((await summaryChanges()).slice(changes.length)).toEqual([
+      expect.objectContaining({
+        operation: 'UPDATE',
+        drive_code: 'drive_a',
+        application_id: 3,
+        old_candidate: 'cand-0003',
+        new_candidate: null,
+        old_version: 1,
+        new_version: 2,
+        old_deleted: false,
+        new_deleted: true,
+        db_user: 'prb_app',
+        actor_id: 'summary-copy',
+      }),
+    ]);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    const afterDelete = await summaryChanges();
+
+    // The older payload of A-0003 (version 1) comes again.
+    await world.guardOff(DRIVE_A, async (admin) => {
+      await admin.query(
+        'update summary_outbox set processed_at = null where application_id = 3 and version = 1',
+      );
+    });
+    const second = await run();
+
+    expect(entryOf(second.result, 'drive_a')).toEqual(copied('drive_a', 1, 0));
+    expect(await sw.summaryRows()).toEqual(rows);
+    expect(await summaryChanges()).toEqual(afterDelete);
+    expect(await countOf(DRIVE_A, 'unprocessed')).toBe(0);
+  });
+
+  it('TC-R1-04-74 the delete of an application with no summary row inserts a marked row', async () => {
+    await sw.stateB1();
+    const changes = await summaryChanges();
+    await insertApplications(sw.change, DRIVE_A, [application('A-0009', 'cand-0009')]);
+    await deleteApplication(DRIVE_A, 'A-0009');
+
+    const { result, lines } = await run();
+
+    expect(entryOf(result, 'drive_a')).toEqual(copied('drive_a', 2, 1));
+    expect(levelOf(lines, 'error')).toEqual([]);
+    expect(rowOf(await sw.summaryRows(), 'drive_a', 7)).toMatchObject({
+      application_no: 'A-0009',
+      candidate_id: null,
+      version: 2,
+      deleted: true,
+    });
+    expect((await summaryChanges()).slice(changes.length)).toEqual([
+      expect.objectContaining({
+        operation: 'INSERT',
+        drive_code: 'drive_a',
+        application_id: 7,
+        new_candidate: null,
+        new_version: 2,
+        new_deleted: true,
+        actor_id: 'summary-copy',
+      }),
+    ]);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+  });
+
+  it('TC-R1-04-75 the candidate of a deleted application gets a new application in the same drive', async () => {
+    await sw.stateB1();
+    await deleteApplication(DRIVE_A, 'A-0001');
+    await insertApplications(sw.change, DRIVE_A, [application('A-0009', 'cand-0001')]);
+
+    const { result, lines } = await run();
+
+    expect(entryOf(result, 'drive_a')).toEqual(copied('drive_a', 2, 2));
+    expect(levelOf(lines, 'error')).toEqual([]);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 1)).toMatchObject({
+      application_no: 'A-0001',
+      candidate_id: null,
+      version: 2,
+      deleted: true,
+    });
+    expect(rowOf(rows, 'drive_a', 7)).toMatchObject({
+      application_no: 'A-0009',
+      candidate_id: 'cand-0001',
+      version: 1,
+      deleted: false,
+    });
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect(await versionDowns()).toBe(0);
   });
 
   it('TC-R1-04-69 (copy) no personal value in the logs, the results and the summary columns', async () => {

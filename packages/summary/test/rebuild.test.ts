@@ -65,7 +65,9 @@ afterAll(async () => {
   await world.stop();
 });
 
-type Counts = Omit<SummaryRebuildEntry, 'drive' | 'status'>;
+// The counts of a batch (the new_value of its audit_event row). The entry of a drive also has
+// the count deleted (item plan L6).
+type Counts = Omit<SummaryRebuildEntry, 'drive' | 'status' | 'deleted'>;
 
 interface Result {
   entries: SummaryRebuildEntry[];
@@ -113,12 +115,12 @@ function counts(
   return { read, written, unchanged, newer, skipped };
 }
 
-function rebuilt(drive: string, c: Counts): SummaryRebuildEntry {
-  return { drive, status: 'rebuilt', ...c };
+function rebuilt(drive: string, c: Counts, deleted = 0): SummaryRebuildEntry {
+  return { drive, status: 'rebuilt', ...c, deleted };
 }
 
 function zero(drive: string, status: SummaryRebuildEntry['status']): SummaryRebuildEntry {
-  return { drive, status, ...counts(0, 0, 0, 0, 0) };
+  return { drive, status, ...counts(0, 0, 0, 0, 0), deleted: 0 };
 }
 
 function copied(drive: string, processed: number, written: number): SummaryCopyEntry {
@@ -499,6 +501,7 @@ describe('runSummaryRebuild', () => {
       unchanged: 0,
       newer: 0,
       skipped: 0,
+      deleted: 0,
       drivesSkipped: 0,
       drivesUnavailable: 0,
       drivesFailed: 0,
@@ -1182,6 +1185,65 @@ describe('runSummaryRebuild', () => {
       expect(after[DRIVE_A]).toEqual(before[DRIVE_A]);
       expect(after[DRIVE_B]).toEqual(before[DRIVE_B]);
     }
+  });
+
+  // Item plan L6: a summary row whose application is gone (deleted with the triggers off, so no
+  // outbox row) is marked deleted by the rebuild. The version stays.
+  it('TC-R1-04-76 the rebuild marks a summary row that has no application', async () => {
+    await sw.stateB1();
+    const driveBefore = await auditCounts(world);
+    await world.guardOff(DRIVE_A, async (admin) => {
+      await admin.query("delete from application where application_no = 'A-0003'");
+    });
+    expect(await auditCounts(world)).toEqual(driveBefore);
+    const rowsBefore = await sw.summaryRows();
+    const changes = await summaryChanges();
+    const eventsBefore = await events(CENTRAL, ACTION);
+
+    const first = await rebuild({ driveCode: 'drive_a' });
+
+    expect(first.result.entries).toEqual([rebuilt('drive_a', counts(5, 0, 5, 0, 0), 1)]);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 3)).toEqual({
+      ...rowOf(rowsBefore, 'drive_a', 3),
+      candidate_id: null,
+      deleted: true,
+      copied_at: expect.any(String),
+    });
+    const others = (list: SummaryRow[]): SummaryRow[] =>
+      list.filter((r) => !(r.drive_code === 'drive_a' && r.application_id === 3));
+    expect(others(rows)).toEqual(others(rowsBefore));
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    const added = (await summaryChanges()).slice(changes.length);
+    expect(added.map(changeOf)).toEqual([
+      ['UPDATE', 3, 'cand-0003', null, 1, 1, 'summary-rebuild'],
+    ]);
+    expect(added[0]).toMatchObject({
+      drive_code: 'drive_a',
+      db_user: 'prb_app',
+      actor_role: 'system',
+      old_row: { deleted: false },
+      new_row: { deleted: true },
+    });
+    expect((await events(CENTRAL, ACTION)).slice(eventsBefore.length)).toEqual([
+      rebuildEvent('drive_a', counts(5, 0, 5, 0, 0)),
+      { ...rebuildEvent('drive_a', counts(0, 0, 0, 0, 0)), new_value: { deleted: 1 } },
+    ]);
+    const info = levelOf(first.lines, 'info');
+    expect(info[0]?.fields).toMatchObject({ event: 'summary_rebuild_run', deleted: 1 });
+    expect(levelOf(first.lines, 'error')).toEqual([]);
+    const marked = await summaryChanges();
+    const markedEvents = await events(CENTRAL, ACTION);
+
+    const second = await rebuild({ driveCode: 'drive_a' });
+
+    expect(second.result.entries).toEqual([rebuilt('drive_a', counts(5, 0, 5, 0, 0), 0)]);
+    expect(await sw.summaryRows()).toEqual(rows);
+    expect(await summaryChanges()).toEqual(marked);
+    expect((await events(CENTRAL, ACTION)).slice(markedEvents.length)).toEqual([
+      rebuildEvent('drive_a', counts(5, 0, 5, 0, 0)),
+    ]);
+    expect(levelOf(second.lines, 'info')[0]?.fields).toMatchObject({ deleted: 0 });
   });
 
   describe('TC-R1-04-60 the batch boundary', () => {

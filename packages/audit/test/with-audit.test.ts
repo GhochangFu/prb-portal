@@ -316,7 +316,14 @@ describe('withAudit', () => {
       await withAudit(drive, { ...CTX1, action: 'application.delete' }, async (trx) => {
         await sql`delete from application where application_no = ${'A-0001'}`.execute(trx);
       });
-      const rows = await changesAfter(from);
+      // R1-04 item plan L6: the delete also writes 1 outbox row, with the same actor.
+      const all = await changesAfter(from);
+      expect(all.map((r) => [r.table_name, r.operation])).toEqual([
+        ['application', 'DELETE'],
+        ['summary_outbox', 'INSERT'],
+      ]);
+      expect(all[1]).toMatchObject(CTX1_CHANGE);
+      const rows = await changesAfter(from, DRIVE, 'application');
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ operation: 'DELETE', new_row: null, ...CTX1_CHANGE });
       expect(rows[0]?.old_row).toEqual(afterUpdate);

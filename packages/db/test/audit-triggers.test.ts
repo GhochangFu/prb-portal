@@ -186,6 +186,22 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       columns: 0,
       args: [],
     },
+    // R1-04 item plan L6: a delete writes an outbox row too.
+    {
+      name: 'summary_outbox_delete',
+      enabled: 'O',
+      type: 9,
+      row: true,
+      before: false,
+      insert: false,
+      update: false,
+      delete: true,
+      truncate: false,
+      fn: 'summary_outbox_write',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
     {
       name: 'summary_version',
       enabled: 'O',
@@ -559,8 +575,13 @@ describe('the data triggers', () => {
       ),
     );
 
+    // R1-04 item plan L6: the delete also writes 1 outbox row, audited in the same transaction.
     const rows = await changesAfter(DRIVE, before);
-    expect(rows).toHaveLength(1);
+    expect(rows.map((r) => [r.table_name, r.operation])).toEqual([
+      ['application', 'DELETE'],
+      ['summary_outbox', 'INSERT'],
+    ]);
+    expect(rows[1]).toMatchObject({ db_user: 'prb_app', actor_id: 'test-actor' });
     expect(rows[0]).toMatchObject({
       table_name: 'application',
       operation: 'DELETE',
