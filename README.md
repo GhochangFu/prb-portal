@@ -21,6 +21,7 @@ console.
 | Path                  | Content                                                                                               |
 | --------------------- | ----------------------------------------------------------------------------------------------------- |
 | `apps/api`            | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                     |
+| `apps/otp`            | NestJS OTP service: the 2 OTP routes (request and verify). Redis only; no database.                   |
 | `apps/worker`         | BullMQ worker for the queue jobs.                                                                     |
 | `apps/portal`         | Next.js candidate portal.                                                                             |
 | `apps/console`        | Next.js admin console.                                                                                |
@@ -28,6 +29,7 @@ console.
 | `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool. |
 | `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                               |
 | `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).          |
+| `packages/http`       | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.           |
 | `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                              |
 | `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                         |
 | `infra/dev`           | Local development stack (Docker Compose).                                                             |
@@ -91,6 +93,15 @@ and `TEST_REDIS_URL` (the CI does this).
    ```
 
    Expected: `{"status":"ok","group":"candidate","checks":{"postgres":"up","redis":"up"}}`.
+
+   Start the OTP service (port `OTP_PORT`) and check it:
+
+   ```sh
+   pnpm --filter otp dev
+   curl -s localhost:3100/health
+   ```
+
+   Expected: `{"status":"ok","service":"otp","checks":{"redis":"up"}}`.
 
 5. Stop the stack: `docker compose -f infra/dev/docker-compose.yml down`.
 
@@ -542,8 +553,9 @@ the job say.
 ## OTP and notifications
 
 A person asks for a one-time password (OTP) by SMS or email and then verifies it. The code is in
-`packages/notify` (`@prb/notify`). The candidate group of the API has the 2 routes. It changes only
-Redis and adds a job to the queue `notification`. The worker sends the message and writes 1 row of
+`packages/notify` (`@prb/notify`). The OTP service `apps/otp` (its own container, owner decision
+O1) has the 2 routes. It changes only Redis and adds a job to the queue `notification`: it never
+sends (owner decision O2). The API (`apps/api`) has no OTP route. The worker sends the message and writes 1 row of
 `notification_log` for each message. This section tells how it works and what an operator must
 do.
 
@@ -572,13 +584,16 @@ strict: a body with another key, a missing key or a bad value gives `400` `bad_r
 ### Settings
 
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
-environment (R1-32, R1-33). Never put a real key in a file. The API uses the 2 keys, the 10
+environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
+`NODE_ENV`, `REDIS_URL`, `LOG_LEVEL` and `TRUST_PROXY_HOPS`; it reads no database setting. It uses
+the 2 keys, the 10
 `OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
 [Adapters](#adapters)).
 
 | Variable                       | Values                                                                                                                               |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `OTP_PORT`                     | Required for the OTP service. 1 to 65535. Its HTTP port (`3100` in development). OTP service only.                                   |
 | `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens.                                  |
 | `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                  |
 | `OTP_TTL_SECONDS`              | 60 to 900. Default 300. Life of a code.                                                                                              |
@@ -628,7 +643,7 @@ token: `<recipient hash>` and `<token hash>` are HMAC-SHA256 values with `OTP_HM
 | `otp:token:<token hash>`                       | Hash with `binding` (purpose and recipient hash) and `expiresAt` of a verification token. |
 
 - The IP limit key of an IPv4 address is the address. Of an IPv6 address, it is the `/64` network
-  (`2001:db8:1:2::/64`). The API reads the address of the caller with `TRUST_PROXY_HOPS`.
+  (`2001:db8:1:2::/64`). The OTP service reads the address of the caller with `TRUST_PROXY_HOPS`.
 - The try that reaches `OTP_MAX_TRIES` removes the state. A right code on that try still verifies.
 - Each key has a TTL for the clean-up only: the life of its value plus 60 s. A decision never uses
   a TTL.
@@ -637,9 +652,9 @@ token: `<recipient hash>` and `<token hash>` are HMAC-SHA256 values with `OTP_HM
 
 ### The queue and the retry rule
 
-The API adds 1 job `send` to the queue `notification` for each accepted request. The job data is
+The OTP service adds 1 job `send` to the queue `notification` for each accepted request. The job data is
 `{ v: 1, enc }`: the payload is encrypted with `NOTIFY_JOB_KEY` (AES-256-GCM, bound to the job ID).
-Only the API and the worker can read it. An OTP job has the priority 1, another message 10.
+Only the OTP service and the worker can read it. An OTP job has the priority 1, another message 10.
 
 | Result of a send                                                                                                                                                                      | What the worker does                                                                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -674,7 +689,7 @@ With a `NODE_ENV` that is not `development` or `test`, the worker refuses `fake`
 Owner decision O7: `NOTIFY_ALLOW_FAKE_SENDERS=true` allows them, for example on a staging system
 or for a load test. Then the worker writes 1 log line `notification_fake_senders_enabled` (`warn`,
 with `smsAdapter` and `emailAdapter`) at each start of the notification worker: no real message
-goes out. The value must be exactly `true` or `false`; another value stops the start. The API
+goes out. The value must be exactly `true` or `false`; another value stops the start. The OTP service
 does not read this setting.
 There is no real SMS adapter yet (the provider is not chosen). Thus a production worker sets
 neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty) until a later item adds one. Then the
@@ -698,7 +713,8 @@ column holds a text, a code or a full recipient.
   and no `audit_change` row. The table has the audit trigger `audit_truncate` and no trigger
   `audit_row`. This exception is a fixed name in the trigger check: a trigger `audit_row` on the
   table is the problem `audit_row_not_allowed`.
-- An OTP request and a verify write no table. The API writes log lines only.
+- An OTP request and a verify write no table. The OTP service writes log lines only (owner
+  decision O4).
 
 ### Log events
 
@@ -707,10 +723,10 @@ error.
 
 | Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                              |
 | ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | API. A request. Many `limited` lines from 1 `ip` can be an attack.                                                        |
-| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | API. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                                |
-| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The request gave `500` (for example Redis does not answer). Check Redis.                                             |
-| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The verify gave `500`. Check Redis.                                                                                  |
+| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | OTP service. A request. Many `limited` lines from 1 `ip` can be an attack.                                                |
+| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | OTP service. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                        |
+| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The request gave `500` (for example Redis does not answer). Check Redis.                                     |
+| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The verify gave `500`. Check Redis.                                                                          |
 | `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                   |
 | `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                    |
 | `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                      |
@@ -721,10 +737,12 @@ error.
 ### DLT values
 
 The SMS templates are in `packages/notify/src/templates.ts`: `otp_registration_sms`,
-`otp_password_reset_sms` and `otp_contact_change_sms`, with the header `WBPRBT`. The API and the
+`otp_password_reset_sms` and `otp_contact_change_sms`, with the header `WBPRBT`. The OTP service and the
 worker refuse to start when an SMS template has no valid DLT template ID (19 digits) or header.
-The entity ID, the header, the template IDs and the texts are **fake**. Put the real values in the
-registry after the DLT registration. The texts say "5 minutes": keep `OTP_TTL_SECONDS` at 300 until the texts change.
+The entity ID, the header, the template IDs and the texts are **fake**. The Board registers the
+DLT entity, the header and the templates with its SMS provider, in English and Bengali (owner
+decision O6). Put the real values in the registry after the DLT registration. Do not copy a value
+or a secret of the legacy system into the repository. The texts say "5 minutes": keep `OTP_TTL_SECONDS` at 300 until the texts change.
 
 ### Dev emails (Mailpit)
 
