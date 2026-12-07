@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { notifyTestEnv, startRedis, testPassword, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { QUEUES } from '../src/queues.js';
+import { QUEUES } from '../../src/queues.js';
 
 // Made at run time (no password text in the repository).
 const DB_PASSWORD = testPassword('app');
-const mainJs = fileURLToPath(new URL('../dist/main.js', import.meta.url));
+const mainJs = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
 
 let redis: StartedService;
 

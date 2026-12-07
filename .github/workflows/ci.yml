@@ -122,6 +122,10 @@ jobs:
       # The timing tests (TC-R1-05-55 peak, TC-R1-05-91 timing) measure answer times. They run
       # alone, after the parallel run of all packages, so that other tests do not load the runner.
       - run: pnpm --filter otp test:timing:ci
+      # The tests of main.js (TC-R1-01-29, TC-R1-01-48, TC-R1-05-73 (d)) measure the time until the
+      # process stops. They run alone too (R1-42 CI repair).
+      - run: pnpm --filter api test:timing:ci
+      - run: pnpm --filter worker test:timing:ci
       - name: e2e (Playwright)
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
