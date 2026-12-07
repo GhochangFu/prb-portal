@@ -3,15 +3,15 @@
 // or test.
 import type { EmailAdapter, EmailMessage, SendResult, SmsAdapter, SmsMessage } from './types.js';
 
-// The adapter keeps at most this count of sent messages (the last ones).
-const SENT_MAX = 10_000;
+// The adapter keeps at most this count of sent messages and of call times (the last ones).
+const KEPT_MAX = 10_000;
 
 export interface FakeControls<M> {
   // The successful calls. At most the last 10,000.
   readonly sent: M[];
   // All calls, also the calls that threw.
   readonly calls: number;
-  // Date.now() of each call.
+  // Date.now() of each call. At most the last 10,000.
   readonly callTimes: number[];
   // The next count calls throw the error of the function. Infinity: each call.
   failNext(count: number, error: () => Error): void;
@@ -42,13 +42,14 @@ function createMemoryAdapter<M extends object>(
     send(message: M): Promise<SendResult> {
       calls += 1;
       callTimes.push(Date.now());
+      if (callTimes.length > KEPT_MAX) callTimes.splice(0, callTimes.length - KEPT_MAX);
       if (failures > 0 && failure !== null) {
         failures -= 1;
         return Promise.reject(failure());
       }
       successes += 1;
       sent.push({ ...message });
-      if (sent.length > SENT_MAX) sent.splice(0, sent.length - SENT_MAX);
+      if (sent.length > KEPT_MAX) sent.splice(0, sent.length - KEPT_MAX);
       return Promise.resolve({ providerMessageId: `${idPrefix}-${String(successes)}` });
     },
   };
