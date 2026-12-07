@@ -42,6 +42,10 @@ function withValue(
   return Object.fromEntries(value === undefined ? entries : [...entries, [name, value]]);
 }
 
+function valuesOf(object: object): unknown[] {
+  return Object.values(object);
+}
+
 // A text of n characters, made at run time (base64url of random bytes).
 function randomText(length: number): string {
   return randomBytes(48).toString('base64url').slice(0, length);
@@ -318,7 +322,7 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
       const notify = loadNotifyConfig(values);
       expect(Object.keys(otp).sort()).toEqual(OTP_CONFIG_KEYS);
       expect(Object.keys(notify).sort()).toEqual(NOTIFY_CONFIG_KEYS);
-      for (const value of [...Object.values(otp), ...Object.values(notify)]) {
+      for (const value of [...valuesOf(otp), ...valuesOf(notify)]) {
         expect(['000000', '666666', '123456', 'true']).not.toContain(value);
       }
     },

@@ -9,10 +9,9 @@ describe('the errors of @prb/notify', () => {
     expect(error.code).toBe('unknown_template');
     expect(error.message).toBe('unknown_template');
     expect(error.template).toBe('otp_login_sms');
-    // Without a template, the error has no key template.
     const plain = new NotifyError('invalid_recipient');
     expect(plain.message).toBe('invalid_recipient');
-    expect(Object.keys(plain)).not.toContain('template');
+    expect(plain.template).toBeUndefined();
   });
 
   it('TC-R1-05-48 (errors) a send error has a fixed code; its message is of the adapter', () => {

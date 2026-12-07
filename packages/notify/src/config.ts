@@ -1,0 +1,162 @@
+// The settings of the OTP and notification code (design 16, 18). A bad setting gives a ConfigError
+// that names the variables in the order of the schema, never a value: a value can be a key. No
+// setting chooses or fixes a code, and no setting changes the length of a code.
+import { ConfigError } from '@prb/config';
+import { z } from 'zod';
+
+// The settings that the API uses: the request, the verify and the jobs that it adds.
+export interface OtpConfig {
+  otpTtlSeconds: number;
+  otpMaxTries: number;
+  resendCooldownSeconds: number;
+  recipientLimit: number;
+  recipientWindowSeconds: number;
+  ipLimit: number;
+  ipWindowSeconds: number;
+  verifyIpLimit: number;
+  verifyIpWindowSeconds: number;
+  verificationTtlSeconds: number;
+  attempts: number;
+  backoffMs: number;
+  otpHmacKey: string;
+  notifyJobKey: Buffer; // 32 bytes
+}
+
+// The settings of the worker: all settings.
+export interface NotifyConfig extends OtpConfig {
+  concurrency: number;
+  smsAdapter: 'fake';
+  emailAdapter: 'memory' | 'smtp';
+  smtpUrl?: string;
+  emailFrom: string;
+  smsDltEntityId: string;
+}
+
+// A whole number from min to max (at most 5 digits). No value gives the default.
+function wholeNumber(min: number, max: number, fallback: number) {
+  return z
+    .string()
+    .regex(/^[0-9]{1,5}$/)
+    .refine((value) => Number(value) >= min && Number(value) <= max)
+    .optional()
+    .transform((value) => (value === undefined ? fallback : Number(value)));
+}
+
+function urlWithScheme(schemes: readonly string[]) {
+  return z.string().refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return schemes.includes(url.protocol) && url.hostname !== '';
+  });
+}
+
+const ASCII_SPACE = ' \t\n\v\f\r';
+const EMAIL_PATTERN = /^[a-z0-9._%+'-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
+
+// The normal form of an email address, or null when the address is not valid. Only ASCII
+// letters change to lower case.
+function normalEmail(value: string): string | null {
+  let start = 0;
+  let end = value.length;
+  while (start < end && ASCII_SPACE.includes(value.charAt(start))) start += 1;
+  while (end > start && ASCII_SPACE.includes(value.charAt(end - 1))) end -= 1;
+  const normal = value.slice(start, end).replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  if (normal.length > 254 || !EMAIL_PATTERN.test(normal)) return null;
+  const labels = normal.slice(normal.indexOf('@') + 1).split('.');
+  if (labels.some((label) => label.startsWith('-') || label.endsWith('-'))) return null;
+  return normal;
+}
+
+const otpSchema = z.object({
+  OTP_TTL_SECONDS: wholeNumber(60, 900, 300),
+  OTP_MAX_TRIES: wholeNumber(1, 10, 5),
+  OTP_RESEND_COOLDOWN_SECONDS: wholeNumber(30, 600, 60),
+  OTP_RECIPIENT_LIMIT: wholeNumber(1, 100, 5),
+  OTP_RECIPIENT_WINDOW_SECONDS: wholeNumber(600, 86400, 3600),
+  OTP_IP_LIMIT: wholeNumber(1, 10000, 30),
+  OTP_IP_WINDOW_SECONDS: wholeNumber(60, 86400, 600),
+  OTP_VERIFY_IP_LIMIT: wholeNumber(1, 10000, 60),
+  OTP_VERIFY_IP_WINDOW_SECONDS: wholeNumber(60, 86400, 600),
+  OTP_VERIFICATION_TTL_SECONDS: wholeNumber(60, 1800, 600),
+  NOTIFY_ATTEMPTS: wholeNumber(1, 10, 4),
+  NOTIFY_BACKOFF_MS: wholeNumber(100, 60000, 2000),
+  // The key of the keyed hashes: 32 characters or more.
+  OTP_HMAC_KEY: z.string().min(32),
+  // The key of the job encryption: standard base64 of exactly 32 bytes.
+  NOTIFY_JOB_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]{43}=$/)
+    .transform((value) => Buffer.from(value, 'base64')),
+});
+
+const notifySchema = otpSchema.extend({
+  NOTIFY_CONCURRENCY: wholeNumber(1, 100, 20),
+  SMS_ADAPTER: z.enum(['fake']),
+  EMAIL_ADAPTER: z.enum(['memory', 'smtp']),
+  SMTP_URL: urlWithScheme(['smtp:', 'smtps:']).optional(),
+  EMAIL_FROM: z
+    .string()
+    .refine((value) => normalEmail(value) !== null)
+    .transform((value) => normalEmail(value) ?? value),
+  SMS_DLT_ENTITY_ID: z.string().regex(/^[0-9]{19}$/),
+});
+
+// The names of the bad variables, in the order of the schema.
+function configError(names: string[], bad: Set<string>): ConfigError {
+  return new ConfigError(names.filter((name) => bad.has(name)));
+}
+
+// Only the paths of the issues: an issue can hold the received value.
+function badVariables(issues: readonly { path: readonly PropertyKey[] }[]): Set<string> {
+  return new Set(issues.map((issue) => String(issue.path[0])));
+}
+
+function otpValues(s: z.output<typeof otpSchema>): OtpConfig {
+  return {
+    otpTtlSeconds: s.OTP_TTL_SECONDS,
+    otpMaxTries: s.OTP_MAX_TRIES,
+    resendCooldownSeconds: s.OTP_RESEND_COOLDOWN_SECONDS,
+    recipientLimit: s.OTP_RECIPIENT_LIMIT,
+    recipientWindowSeconds: s.OTP_RECIPIENT_WINDOW_SECONDS,
+    ipLimit: s.OTP_IP_LIMIT,
+    ipWindowSeconds: s.OTP_IP_WINDOW_SECONDS,
+    verifyIpLimit: s.OTP_VERIFY_IP_LIMIT,
+    verifyIpWindowSeconds: s.OTP_VERIFY_IP_WINDOW_SECONDS,
+    verificationTtlSeconds: s.OTP_VERIFICATION_TTL_SECONDS,
+    attempts: s.NOTIFY_ATTEMPTS,
+    backoffMs: s.NOTIFY_BACKOFF_MS,
+    otpHmacKey: s.OTP_HMAC_KEY,
+    notifyJobKey: s.NOTIFY_JOB_KEY,
+  };
+}
+
+// The API: the 12 numeric settings that it uses and the 2 keys. It reads no adapter setting.
+export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
+  const result = otpSchema.safeParse(env);
+  if (!result.success) {
+    throw configError(Object.keys(otpSchema.shape), badVariables(result.error.issues));
+  }
+  return otpValues(result.data);
+}
+
+// The worker: all settings. A NODE_ENV that is not development or test refuses the fake SMS
+// adapter and the memory email adapter: they never send a real message.
+export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
+  const result = notifySchema.safeParse(env);
+  const bad = result.success ? new Set<string>() : badVariables(result.error.issues);
+  const fakeAllowed = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+  if (!fakeAllowed && env.SMS_ADAPTER === 'fake') bad.add('SMS_ADAPTER');
+  if (!fakeAllowed && env.EMAIL_ADAPTER === 'memory') bad.add('EMAIL_ADAPTER');
+  if (env.EMAIL_ADAPTER === 'smtp' && env.SMTP_URL === undefined) bad.add('SMTP_URL');
+  if (!result.success || bad.size > 0) throw configError(Object.keys(notifySchema.shape), bad);
+  const s = result.data;
+  return {
+    ...otpValues(s),
+    concurrency: s.NOTIFY_CONCURRENCY,
+    smsAdapter: s.SMS_ADAPTER,
+    emailAdapter: s.EMAIL_ADAPTER,
+    ...(s.EMAIL_ADAPTER === 'smtp' && s.SMTP_URL !== undefined ? { smtpUrl: s.SMTP_URL } : {}),
+    emailFrom: s.EMAIL_FROM,
+    smsDltEntityId: s.SMS_DLT_ENTITY_ID,
+  };
+}
