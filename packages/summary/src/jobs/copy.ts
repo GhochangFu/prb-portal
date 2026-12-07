@@ -13,7 +13,12 @@ import {
 import type { Transaction } from 'kysely';
 import { batchSizeOf, forEachDrive, onCentral, type SummaryJobDeps } from '../drives.js';
 import { parseSummaryPayload, type SummaryPayload } from '../payload.js';
-import { markOutboxRows, readOutboxBatch, upsertSummaryRows } from '../tables.js';
+import {
+  markOutboxRows,
+  readOutboxBatch,
+  releaseSummaryRows,
+  upsertSummaryRows,
+} from '../tables.js';
 
 const JOB = 'summary-copy';
 
@@ -44,8 +49,8 @@ function context(action: string, drive: string): AuditContext {
   };
 }
 
-// For each application, the payload with the highest version. A payload without a candidate has
-// no summary row.
+// For each application, the payload with the highest version (also a payload without a
+// candidate: it removes the candidate from the summary row).
 function latestPayloads(payloads: readonly SummaryPayload[]): SummaryPayload[] {
   const latest = new Map<number, SummaryPayload>();
   for (const payload of payloads) {
@@ -54,7 +59,23 @@ function latestPayloads(payloads: readonly SummaryPayload[]): SummaryPayload[] {
       latest.set(payload.applicationId, payload);
     }
   }
-  return [...latest.values()].filter((payload) => payload.candidateId !== null);
+  return [...latest.values()];
+}
+
+// In the central transaction: first the payloads without a candidate (they release their
+// candidates), then the upsert of the others. The deferred unique check of (candidate_id,
+// drive_code) runs at the commit. Returns the count of the rows that were inserted or updated.
+async function writeSummary(
+  central: Transaction<unknown>,
+  drive: string,
+  payloads: readonly SummaryPayload[],
+): Promise<number> {
+  const released = payloads.filter((payload) => payload.candidateId === null);
+  const candidates = payloads.filter((payload) => payload.candidateId !== null);
+  const updated = released.length === 0 ? 0 : await releaseSummaryRows(central, drive, released);
+  const upserted =
+    candidates.length === 0 ? 0 : await upsertSummaryRows(central, drive, candidates);
+  return updated + upserted;
 }
 
 // 1 batch in the drive transaction `trx`. Throws EmptyBatch when no row is unprocessed.
@@ -74,8 +95,7 @@ async function copyBatch(
     withAudit(
       databases.central,
       context('summary.copy', drive),
-      (central) =>
-        payloads.length === 0 ? Promise.resolve(0) : upsertSummaryRows(central, drive, payloads),
+      (central) => writeSummary(central, drive, payloads),
       {
         isolationLevel: 'read committed',
         newValue: (count) => ({ processed, written: count, ignored: processed - count }),

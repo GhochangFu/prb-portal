@@ -5,7 +5,8 @@
 create table candidate_summary (
   drive_code        text        not null,
   application_id    bigint      not null,
-  candidate_id      text        not null,
+  -- Null: the application no longer has a candidate. The unique key below allows many nulls.
+  candidate_id      text,
   application_no    text        not null,
   application_state text,
   payment_state     text,
