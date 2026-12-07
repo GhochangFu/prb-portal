@@ -16,7 +16,7 @@ import {
   decryptJobPayload,
   openNotificationQueue,
 } from '@prb/notify';
-import type { JobPayload, Notifier, OtpService, TemplateRegistry } from '@prb/notify';
+import type { JobPayload, Notifier, NotifyConfig, OtpService, TemplateRegistry } from '@prb/notify';
 import { startAuditWorld, withAdmin } from '@prb/test-world';
 import type { AuditWorld } from '@prb/test-world';
 import { notifyTestEnv, startOwnRedis } from '@prb/testing';
@@ -96,6 +96,13 @@ async function lastLogId(audit: AuditWorld): Promise<string> {
   });
 }
 
+// The notify settings of a worker setting. The world always sets the 2 adapters, so they are not
+// null.
+function notifyOf(config: WorkerConfig): NotifyConfig {
+  if (config.notify === null) throw new Error('the notify world needs the adapter settings');
+  return config.notify;
+}
+
 // Registers the hooks of the test file. The returned function gives the world of the running test.
 export function useNotifyWorld(): () => NotifyWorld {
   let own: OwnRedis | undefined;
@@ -156,17 +163,18 @@ export function useNotifyWorld(): () => NotifyWorld {
         ...changes,
       };
       const config = loadWorkerConfig(env);
+      const notify = notifyOf(config);
       const notifier = createNotifier({
         queue,
-        jobKey: config.notify.notifyJobKey,
-        attempts: config.notify.attempts,
-        backoffMs: config.notify.backoffMs,
+        jobKey: notify.notifyJobKey,
+        attempts: notify.attempts,
+        backoffMs: notify.backoffMs,
         templates: templates ?? TEMPLATES,
         now,
       });
       const service = createOtpService({
         redis,
-        config: config.notify,
+        config: notify,
         notifier,
         directory: createEmptyRecipientDirectory(),
         now,
@@ -218,7 +226,7 @@ export function useNotifyWorld(): () => NotifyWorld {
         }),
       async payloads() {
         const jobs = await queue.getJobs();
-        const key = w.config.notify.notifyJobKey;
+        const key = notifyOf(w.config).notifyJobKey;
         const result = new Map<string, JobPayload>();
         for (const job of jobs) {
           if (job.id !== undefined) result.set(job.id, decryptJobPayload(key, job.id, job.data));

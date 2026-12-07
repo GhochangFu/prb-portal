@@ -12,9 +12,10 @@ const DB_PASSWORD = testPassword('app');
 // The settings of @prb/notify (R1-05), with keys made at run time.
 const NOTIFY = notifyTestEnv();
 // With a NODE_ENV that is not development or test, the notify settings refuse the fake SMS adapter
-// and the memory email adapter (R1-05, TC-R1-05-04 (e)). No other adapter exists yet (open point
-// O7), so a worker setting with such a NODE_ENV also names these 2 variables.
+// and the memory email adapter (R1-05, TC-R1-05-04 (e)).
 const FAKE_ADAPTERS = ['SMS_ADAPTER', 'EMAIL_ADAPTER'];
+// No adapter setting: the worker starts without the notification worker (lead change L6).
+const NO_ADAPTERS = { SMS_ADAPTER: undefined, EMAIL_ADAPTER: undefined };
 
 // The valid worker environment of TC-R1-03-80.
 function env(changes: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
@@ -161,51 +162,54 @@ describe('loadWorkerConfig', () => {
   it('TC-R1-03-80 (endpoint http only in development and test) a plain http endpoint is refused in production and without a known NODE_ENV', () => {
     const http = 'http://store:8333';
     const https = 'https://s3.ap-south-1.amazonaws.com';
+    // The worker environment without the 2 adapter settings: the notification worker is off
+    // (lead change L6), so the notify settings name no variable.
+    const noAdapters = (changes: Record<string, string | undefined>) =>
+      env({ ...NO_ADAPTERS, ...changes });
     // production, or a missing or other NODE_ENV (fail closed): http is refused.
-    expect(variablesOf(env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http }))).toEqual([
+    expect(variablesOf(noAdapters({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http }))).toEqual([
       'AUDIT_S3_ENDPOINT',
-      ...FAKE_ADAPTERS,
     ]);
-    expect(variablesOf(env({ NODE_ENV: undefined, AUDIT_S3_ENDPOINT: http }))).toEqual([
+    expect(variablesOf(noAdapters({ NODE_ENV: undefined, AUDIT_S3_ENDPOINT: http }))).toEqual([
       'NODE_ENV',
       'AUDIT_S3_ENDPOINT',
-      ...FAKE_ADAPTERS,
     ]);
-    expect(variablesOf(env({ NODE_ENV: 'staging', AUDIT_S3_ENDPOINT: http }))).toEqual([
+    expect(variablesOf(noAdapters({ NODE_ENV: 'staging', AUDIT_S3_ENDPOINT: http }))).toEqual([
       'NODE_ENV',
       'AUDIT_S3_ENDPOINT',
-      ...FAKE_ADAPTERS,
     ]);
     // With another bad audit setting, both are named.
     expect(
       variablesOf(
-        env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http, AUDIT_RETENTION_DAYS: '0' }),
+        noAdapters({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http, AUDIT_RETENTION_DAYS: '0' }),
       ),
-    ).toEqual(['AUDIT_S3_ENDPOINT', 'AUDIT_RETENTION_DAYS', ...FAKE_ADAPTERS]);
-    // https and "not set" (AWS) work in each environment; http in development and test. In
-    // production the worker settings refuse only the fake adapters: the endpoint is not named.
-    for (const endpoint of [https, undefined]) {
+    ).toEqual(['AUDIT_S3_ENDPOINT', 'AUDIT_RETENTION_DAYS']);
+    // https and "not set" (AWS) work in each environment; http in development and test.
+    for (const nodeEnv of ['production', 'development', 'test']) {
       expect(
-        variablesOf(env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: endpoint })),
-        String(endpoint),
-      ).toEqual(FAKE_ADAPTERS);
-    }
-    for (const nodeEnv of ['development', 'test']) {
-      expect(
-        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: https })).audit.s3.endpoint,
+        loadWorkerConfig(noAdapters({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: https })).audit.s3
+          .endpoint,
         nodeEnv,
       ).toBe(https);
       expect(
-        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: undefined })).audit.s3
+        loadWorkerConfig(noAdapters({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: undefined })).audit.s3
           .endpoint,
         nodeEnv,
       ).toBeUndefined();
     }
     for (const nodeEnv of ['development', 'test']) {
       expect(
-        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: http })).audit.s3.endpoint,
+        loadWorkerConfig(noAdapters({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: http })).audit.s3
+          .endpoint,
         nodeEnv,
       ).toBe(http);
+    }
+    // In production the fake adapters stay refused: the endpoint is not named.
+    for (const endpoint of [https, undefined]) {
+      expect(
+        variablesOf(env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: endpoint })),
+        String(endpoint),
+      ).toEqual(FAKE_ADAPTERS);
     }
   });
 
@@ -363,5 +367,72 @@ describe('loadWorkerConfig', () => {
       'OTP_HMAC_KEY',
       'NOTIFY_JOB_KEY',
     ]);
+  });
+  it('TC-R1-05-04 (worker without adapters) no adapter setting gives notify null and reads no other notify setting', () => {
+    const https = 'https://s3.ap-south-1.amazonaws.com';
+    // Not set, or set to the empty text: both mean "no adapter".
+    for (const adapters of [NO_ADAPTERS, { SMS_ADAPTER: '', EMAIL_ADAPTER: '' }]) {
+      for (const nodeEnv of ['production', 'development', 'test']) {
+        const config = loadWorkerConfig(
+          env({ ...adapters, NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: https }),
+        );
+        expect(config.notify, nodeEnv).toBeNull();
+        expect(config.audit.s3.endpoint).toBe(https);
+      }
+    }
+    // The other notify settings are not read: no key is necessary, and a bad value is not named.
+    const unread = loadWorkerConfig(
+      env({
+        ...NO_ADAPTERS,
+        NODE_ENV: 'production',
+        AUDIT_S3_ENDPOINT: https,
+        OTP_HMAC_KEY: undefined,
+        NOTIFY_JOB_KEY: undefined,
+        EMAIL_FROM: undefined,
+        SMS_DLT_ENTITY_ID: undefined,
+        OTP_TTL_SECONDS: 'abc',
+        NOTIFY_CONCURRENCY: '0',
+        SMTP_URL: 'http://127.0.0.1:1025',
+      }),
+    );
+    expect(unread.notify).toBeNull();
+    // A bad setting of the other parts is still named.
+    expect(variablesOf(env({ ...NO_ADAPTERS, AUDIT_RETENTION_DAYS: '0' }))).toEqual([
+      'AUDIT_RETENTION_DAYS',
+    ]);
+  });
+
+  it('TC-R1-05-04 (worker without adapters) only 1 adapter setting names the other, and the fake adapters stay refused outside development and test', () => {
+    const smtp = { EMAIL_ADAPTER: 'smtp', SMTP_URL: 'smtp://127.0.0.1:1025' };
+    // Only 1 of the 2: the ConfigError names the other.
+    for (const missing of [undefined, '']) {
+      expect(variablesOf(env({ EMAIL_ADAPTER: missing })), String(missing)).toEqual([
+        'EMAIL_ADAPTER',
+      ]);
+      expect(variablesOf(env({ SMS_ADAPTER: missing })), String(missing)).toEqual(['SMS_ADAPTER']);
+      expect(variablesOf(env({ ...smtp, SMS_ADAPTER: missing })), String(missing)).toEqual([
+        'SMS_ADAPTER',
+      ]);
+    }
+    // Only 1 of the 2, and no keys: all missing variables are named.
+    expect(
+      variablesOf(
+        env({ EMAIL_ADAPTER: undefined, OTP_HMAC_KEY: undefined, NOTIFY_JOB_KEY: undefined }),
+      ),
+    ).toEqual(['OTP_HMAC_KEY', 'NOTIFY_JOB_KEY', 'EMAIL_ADAPTER']);
+    // A set fake or memory adapter is refused with a NODE_ENV that is not development or test.
+    expect(variablesOf(env({ NODE_ENV: 'production' }))).toEqual(FAKE_ADAPTERS);
+    expect(variablesOf(env({ NODE_ENV: 'staging' }))).toEqual(['NODE_ENV', ...FAKE_ADAPTERS]);
+    expect(variablesOf(env({ NODE_ENV: 'production', ...smtp }))).toEqual(['SMS_ADAPTER']);
+    expect(
+      variablesOf(env({ NODE_ENV: 'production', SMS_ADAPTER: undefined, EMAIL_ADAPTER: 'memory' })),
+    ).toEqual(['SMS_ADAPTER', 'EMAIL_ADAPTER']);
+    // Both set (development and test): the notify settings, as before.
+    const both = loadWorkerConfig(env({ ...smtp }));
+    expect(both.notify).toMatchObject({
+      smsAdapter: 'fake',
+      emailAdapter: 'smtp',
+      smtpUrl: 'smtp://127.0.0.1:1025',
+    });
   });
 });

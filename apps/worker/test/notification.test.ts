@@ -3,9 +3,10 @@
 // notification code is tested in packages/notify/test; these tests run it through startWorker.
 import { NotifyError, TEMPLATES, TransientSendError, generateOtpCode } from '@prb/notify';
 import type { SmsTemplate, TemplateRegistry } from '@prb/notify';
-import { Queue } from 'bullmq';
+import { Queue, QueueEvents } from 'bullmq';
 import { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
+import { loadWorkerConfig } from '../src/config.js';
 import { QUEUES } from '../src/queues.js';
 import { startWorker } from '../src/worker.js';
 import { IPA, T0, useNotifyWorld } from './notify-world.js';
@@ -109,5 +110,57 @@ describe('the queue notification', () => {
     expect(new Set(rows.map((row) => row.job_id)).size).toBe(50);
     expect(rows.every((row) => row.status === 'sent')).toBe(true);
     expect((await w.queue.getJobCounts('failed')).failed).toBe(0);
+  });
+  it('TC-R1-05-47 (no notification worker) a worker without adapter settings starts no notification worker, and the other workers run', async () => {
+    const w = world();
+    // No adapter setting (the empty text is "not set"): lead change L6.
+    const config = loadWorkerConfig({ ...w.env, SMS_ADAPTER: '', EMAIL_ADAPTER: '' });
+    expect(config.notify).toBeNull();
+    const worker = await startWorker(config, w.workerOptions());
+    const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+    const system = new Queue(QUEUES.system, { connection, prefix: w.prefix });
+    const events = new QueueEvents(QUEUES.system, {
+      connection: { url: config.redisUrl },
+      prefix: w.prefix,
+    });
+    try {
+      // 1 warn line at the start (pino level 40).
+      const disabled = w.events('notification_worker_disabled');
+      expect(disabled).toHaveLength(1);
+      expect(disabled[0]).toMatchObject({ level: 40, event: 'notification_worker_disabled' });
+
+      // A job of the queue `notification` (added by the service of the API) stays waiting.
+      const result = await w.service.requestOtp({
+        purpose: 'registration',
+        channel: 'sms',
+        recipient: '9876500001',
+        ip: IPA,
+      });
+      expect(result.status).toBe('accepted');
+      const [job] = await w.queue.getJobs(['waiting']);
+      expect(job).toBeDefined();
+
+      // A job of the queue `system` runs.
+      await events.waitUntilReady();
+      const ping = await system.add('system.ping', {});
+      expect(await ping.waitUntilFinished(events, 10_000)).toEqual({ pong: true });
+
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(await job?.getState()).toBe('waiting');
+      expect(await w.queue.getJobCounts('wait', 'active', 'completed', 'failed')).toEqual({
+        wait: 1,
+        active: 0,
+        completed: 0,
+        failed: 0,
+      });
+      expect(w.fs.calls).toBe(0);
+      expect(await w.logRows()).toHaveLength(0);
+      expect(w.events('notification_worker_disabled')).toHaveLength(1);
+    } finally {
+      await worker.close();
+      await events.close();
+      await system.close();
+      await connection.quit();
+    }
   });
 });
