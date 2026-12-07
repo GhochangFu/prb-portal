@@ -64,13 +64,14 @@ describe('the fake adapters', () => {
     expect(email.sent[0]).not.toBe(EMAIL);
   });
 
-  it('TC-R1-05-55 (support) a fake adapter keeps only the last 10,000 messages', async () => {
+  it('TC-R1-05-55 (support) a fake adapter keeps only the last 10,000 messages and call times', async () => {
     const fake = createFakeSmsAdapter();
     for (let i = 1; i <= 10_005; i += 1) {
       await fake.send(sms(`+91${String(9876500000 + i)}`));
     }
     expect(fake.calls).toBe(10_005);
     expect(fake.sent).toHaveLength(10_000);
+    expect(fake.callTimes).toHaveLength(10_000);
     expect(fake.sent[0]?.to).toBe('+919876500006');
     expect(fake.sent[9_999]?.to).toBe('+919876510005');
     expect(await fake.send(sms('+919876500001'))).toStrictEqual({
