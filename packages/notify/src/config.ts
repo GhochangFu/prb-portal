@@ -3,6 +3,7 @@
 // setting chooses or fixes a code, and no setting changes the length of a code.
 import { ConfigError } from '@prb/config';
 import { z } from 'zod';
+import { normalEmail } from './recipient.js';
 
 // The settings that the API uses: the request, the verify and the jobs that it adds.
 export interface OtpConfig {
@@ -48,23 +49,6 @@ function urlWithScheme(schemes: readonly string[]) {
     const url = new URL(value);
     return schemes.includes(url.protocol) && url.hostname !== '';
   });
-}
-
-const ASCII_SPACE = ' \t\n\v\f\r';
-const EMAIL_PATTERN = /^[a-z0-9._%+'-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
-
-// The normal form of an email address, or null when the address is not valid. Only ASCII
-// letters change to lower case.
-function normalEmail(value: string): string | null {
-  let start = 0;
-  let end = value.length;
-  while (start < end && ASCII_SPACE.includes(value.charAt(start))) start += 1;
-  while (end > start && ASCII_SPACE.includes(value.charAt(end - 1))) end -= 1;
-  const normal = value.slice(start, end).replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  if (normal.length > 254 || !EMAIL_PATTERN.test(normal)) return null;
-  const labels = normal.slice(normal.indexOf('@') + 1).split('.');
-  if (labels.some((label) => label.startsWith('-') || label.endsWith('-'))) return null;
-  return normal;
 }
 
 const otpSchema = z.object({
