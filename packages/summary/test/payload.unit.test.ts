@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { parseSummaryPayload } from '../src/payload.js';
+import { SummaryError } from '../src/errors.js';
+
+function payload(): Record<string, unknown> {
+  return {
+    application_id: 1,
+    application_no: 'A-0001',
+    candidate_id: 'cand-0001',
+    application_state: 'draft',
+    payment_state: 'unpaid',
+    current_stage: 'application',
+    changed_at: '2026-12-07T04:30:00.123456+00:00',
+    version: 1,
+  };
+}
+
+function failure(value: unknown): unknown {
+  try {
+    parseSummaryPayload(value);
+  } catch (e) {
+    return e;
+  }
+  throw new Error('parseSummaryPayload did not throw');
+}
+
+describe('parseSummaryPayload', () => {
+  it('TC-R1-04-71 a valid payload gives the typed object', () => {
+    const result = parseSummaryPayload(payload());
+    expect(result.version).toBe(1);
+    expect(result.applicationId).toBe(1);
+    expect(result.applicationNo).toBe('A-0001');
+    expect(result.candidateId).toBe('cand-0001');
+    expect(result.changedAt).toBeInstanceOf(Date);
+    expect(result.changedAt.toISOString()).toBe('2026-12-07T04:30:00.123Z');
+    expect(result.changedAtText).toBe('2026-12-07T04:30:00.123456+00:00');
+  });
+
+  it('TC-R1-04-71 null candidate_id, application_state, payment_state, current_stage are accepted', () => {
+    const result = parseSummaryPayload({
+      ...payload(),
+      candidate_id: null,
+      application_state: null,
+      payment_state: null,
+      current_stage: null,
+    });
+    expect(result.candidateId).toBeNull();
+    expect(result.applicationState).toBeNull();
+    expect(result.paymentState).toBeNull();
+    expect(result.currentStage).toBeNull();
+  });
+
+  const { version: _version, ...withoutVersion } = payload();
+  it.each([
+    ['no key version', withoutVersion],
+    ['an extra key name', { ...payload(), name: 'Rahim Sk' }],
+    ['version 0', { ...payload(), version: 0 }],
+    ['version -1', { ...payload(), version: -1 }],
+    ['version 1.5', { ...payload(), version: 1.5 }],
+    ['version as text', { ...payload(), version: '3' }],
+    ['application_id null', { ...payload(), application_id: null }],
+    ['candidate_id empty', { ...payload(), candidate_id: '' }],
+    ['changed_at not a date', { ...payload(), changed_at: 'not-a-date' }],
+    ['an array', []],
+    ['null', null],
+    ['a string', 'x'],
+  ])('TC-R1-04-71 a bad payload throws invalid_summary_payload: %s', (_name, value) => {
+    const error = failure(value);
+    expect(error).toBeInstanceOf(SummaryError);
+    expect((error as SummaryError).code).toBe('invalid_summary_payload');
+    const text = `${(error as SummaryError).message} ${String(error)}`;
+    for (const secret of ['Rahim Sk', 'A-0001', 'cand-0001', 'not-a-date']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+});
