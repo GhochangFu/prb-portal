@@ -502,6 +502,16 @@ DLT values in English and Bengali; the fake values stay until then) changes no t
   keeps the `error_code` `permanent_send_error` (TC-R1-05-49, -62); only the TLS refusal writes
   `smtp_tls_required` (TC-R1-05-72).
 
+### Changes found in the build of Tasks 17 and 18
+
+- **O1.** The tests of `apps/otp` cannot import `apps/api`. Thus TC-R1-05-66 has 2 parts: the OTP
+  service part (`apps/otp/test/otp-routes.test.ts`) and "TC-R1-05-66 (API)" for the 2 groups of
+  the API (`apps/api/test/no-otp.test.ts`, with TC-R1-05-75).
+- **O1.** The OTP route tests that moved to `apps/otp/test` have the label "(OTP service)" in
+  place of "(API)". Their IDs and checks stay. TC-R1-05-03 (OTP service) uses `loadOtpAppConfig`.
+  Its step "start the app with no OTP settings" is removed: the settings type of `apps/otp`
+  always has the OTP settings, and `loadOtpAppConfig` refuses a missing key (TC-R1-05-73).
+
 ## Test cases for other items
 
 These test cases come from §5.2, §7, §16 and §18 but do not belong to R1-05. They have no `TC-R1-05`
