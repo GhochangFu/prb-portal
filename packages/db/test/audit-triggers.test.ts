@@ -164,6 +164,7 @@ const KEYS: Record<string, string[]> = {
   candidate_summary: ['drive_code', 'application_id'],
   drive_statistic: ['id'],
   drive_statistic_run: ['drive_code'],
+  notification_log: ['id'],
   summary_outbox: ['id'],
 };
 
@@ -222,6 +223,10 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
 
 // The table has exactly the 2 enabled data triggers and its other triggers; audit_row has the key
 // columns as arguments.
+// Owner decision O5 (R1-05): a message writes only its notification_log row. This table has
+// audit_truncate and no audit_row (lead change L9).
+const NO_ROW_AUDIT = new Set(['notification_log']);
+
 function expectDataTriggers(
   triggers: TriggerRow[],
   table: string,
@@ -232,7 +237,7 @@ function expectDataTriggers(
     triggers.filter((t) => t.table === table),
     `${label} ${table}`,
   ).toEqual([
-    { table, ...ROW_TRIGGER, args: key },
+    ...(NO_ROW_AUDIT.has(table) ? [] : [{ table, ...ROW_TRIGGER, args: key }]),
     { table, ...TRUNCATE_TRIGGER },
     ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
   ]);
@@ -469,6 +474,7 @@ describe('the data triggers', () => {
           'candidate_summary',
           'drive_statistic',
           'drive_statistic_run',
+          'notification_log',
         ],
         all: [
           'audit_chain_check',
@@ -479,6 +485,7 @@ describe('the data triggers', () => {
           'drive_database',
           'drive_statistic',
           'drive_statistic_run',
+          'notification_log',
           'schema_migration',
         ],
       },

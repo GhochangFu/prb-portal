@@ -34,6 +34,7 @@ describe('api image', () => {
     ['candidate', 'admin', 3202],
   ] as const)('TC-R1-01-37 group %s serves its routes only', async (group, other, port) => {
     const name = `prb-api-test-${group}`;
+    // The API reads no OTP setting: the OTP routes are in the image otp (owner decision O1).
     execFileSync('docker', [
       'run',
       '--detach',

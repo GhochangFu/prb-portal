@@ -81,6 +81,7 @@ describe('the support of the test world', () => {
       '0001_platform',
       '0002_audit_log',
       '0003_outbox_summary',
+      '0004_notification_log',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

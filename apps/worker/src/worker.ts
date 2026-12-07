@@ -1,4 +1,13 @@
 import { createS3AuditStore, errorFields, type AuditStore } from '@prb/audit';
+import {
+  TEMPLATES,
+  createAdapters,
+  startNotificationWorker,
+  validateTemplates,
+  type EmailAdapter,
+  type SmsAdapter,
+  type TemplateRegistry,
+} from '@prb/notify';
 import type { SummaryHooks } from '@prb/summary';
 import { Queue, Worker, type JobSchedulerTemplateOptions } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -19,12 +28,18 @@ export interface WorkerOptions {
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
-  // The clock of the audit jobs. Default: the real time.
+  // The clock of the audit jobs and of the notification worker. Default: the real time.
   now?: () => Date;
   // The write-once store of the audit jobs. Default: the S3 store of the settings.
   store?: AuditStore;
   // Test option: the hooks of the summary jobs.
   summaryHooks?: SummaryHooks;
+  // Test options: the send adapters of the notification worker. Default: the adapters of the
+  // settings (createAdapters of @prb/notify).
+  smsAdapter?: SmsAdapter;
+  emailAdapter?: EmailAdapter;
+  // Test option: the template registry. Default: TEMPLATES of @prb/notify.
+  templates?: TemplateRegistry;
 }
 
 export interface RunningWorker {
@@ -109,10 +124,75 @@ function logFailures(worker: Worker, logger: Logger, kind: 'audit' | 'summary'):
   });
 }
 
+// The notification worker (design 18): the adapters of the options or of the settings. It writes
+// its own log lines (no logFailures): the processor logs each failure with its code. Without the
+// notify settings (no adapter setting), it starts no worker and writes 1 warn line: the jobs of
+// the queue `notification` then wait.
+async function startNotification(
+  config: WorkerConfig,
+  options: WorkerOptions,
+  context: {
+    connection: Redis;
+    prefix: { prefix?: string };
+    logger: Logger;
+    templates: TemplateRegistry;
+  },
+): Promise<{ close(): Promise<void> }> {
+  if (config.notify === null) {
+    context.logger.warn(
+      { event: 'notification_worker_disabled' },
+      'notification worker disabled: SMS_ADAPTER and EMAIL_ADAPTER are not set',
+    );
+    return { close: () => Promise.resolve() };
+  }
+  // Owner decision O7: the fake and memory senders on a system that is not development or test.
+  // 1 warn line at each start, so that the operator sees that no real message goes out.
+  if (config.notify.allowFakeSenders) {
+    context.logger.warn(
+      {
+        event: 'notification_fake_senders_enabled',
+        smsAdapter: config.notify.smsAdapter,
+        emailAdapter: config.notify.emailAdapter,
+      },
+      'notification_fake_senders_enabled',
+    );
+  }
+  const adapters = createAdapters(config.notify);
+  try {
+    const worker = await startNotificationWorker({
+      connection: context.connection,
+      ...context.prefix,
+      centralDatabaseUrl: config.centralDatabaseUrl,
+      config: config.notify,
+      logger: context.logger,
+      sms: options.smsAdapter ?? adapters.sms,
+      email: options.emailAdapter ?? adapters.email,
+      templates: context.templates,
+      ...(options.now === undefined ? {} : { now: options.now }),
+    });
+    return {
+      close: async () => {
+        try {
+          await worker.close();
+        } finally {
+          adapters.close();
+        }
+      },
+    };
+  } catch (error) {
+    adapters.close();
+    throw error;
+  }
+}
+
 export async function startWorker(
   config: WorkerConfig,
   options: WorkerOptions = {},
 ): Promise<RunningWorker> {
+  // A bad template (for example an SMS template without a DLT template ID) stops the start before
+  // a connection or a worker is made.
+  const templates = options.templates ?? TEMPLATES;
+  validateTemplates(templates);
   const logger = createWorkerLogger(config, options.logStream);
   // BullMQ needs maxRetriesPerRequest: null for its blocking commands.
   const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
@@ -169,12 +249,33 @@ export async function startWorker(
     await schedule(queue, linkQueue, config);
     await scheduleSummary(copyQueue, statisticsQueue, config);
   }
+  const close = async (): Promise<void> => {
+    await Promise.all(workers.map((worker) => worker.close()));
+    await Promise.all(queues.map((q) => q.close()));
+    await connection.quit();
+  };
+  let notification: { close(): Promise<void> };
+  try {
+    notification = await startNotification(config, options, {
+      connection,
+      prefix,
+      logger,
+      templates,
+    });
+  } catch (error) {
+    await close();
+    throw error;
+  }
   await Promise.all(workers.map((worker) => worker.waitUntilReady()));
   return {
+    // The rest closes also when the close of the notification worker fails. The error goes to
+    // the caller.
     close: async () => {
-      await Promise.all(workers.map((worker) => worker.close()));
-      await Promise.all(queues.map((q) => q.close()));
-      await connection.quit();
+      try {
+        await notification.close();
+      } finally {
+        await close();
+      }
     },
   };
 }

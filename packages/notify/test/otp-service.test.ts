@@ -1,0 +1,446 @@
+// The OTP service on Redis (design 5.2, 16): the atomic request script, the tries, the expiry, the
+// one-time tokens and the decoy for an unknown recipient of a password reset.
+import { randomInt, timingSafeEqual } from 'node:crypto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  NotifyError,
+  createEmptyRecipientDirectory,
+  otpIpCounterKey,
+  otpRecipientCounterKey,
+  otpStateKey,
+  recipientHash,
+  windowNumber,
+} from '../src/index.js';
+import type { OtpRequestResult, OtpTarget, OtpVerifyResult, Purpose } from '../src/index.js';
+import { IPA, IPB, T0, useOtpWorld } from './support/otp-world.js';
+
+vi.mock('node:crypto', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:crypto')>();
+  return {
+    ...real,
+    randomInt: vi.fn(real.randomInt),
+    timingSafeEqual: vi.fn(real.timingSafeEqual),
+  };
+});
+
+const world = useOtpWorld();
+
+const ACCEPTED = { status: 'accepted', expiresInSeconds: 300, resendAfterSeconds: 60 };
+const NOT_VERIFIED = { verified: false };
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+type Target = OtpTarget & { ip: string };
+
+function target(change: Partial<Target> = {}): Target {
+  return {
+    purpose: 'registration',
+    channel: 'sms',
+    recipient: '9876500001',
+    ip: IPA,
+    ...change,
+  };
+}
+
+// The next code of generateOtpCode.
+function nextCode(code: number): void {
+  vi.mocked(randomInt).mockReturnValueOnce(code as never);
+}
+
+function request(change: Partial<Target> = {}): Promise<OtpRequestResult> {
+  return world().service.requestOtp(target(change));
+}
+
+function verify(code: string, change: Partial<Target> = {}): Promise<OtpVerifyResult> {
+  return world().service.verifyOtp({ ...target(change), code });
+}
+
+// The token of a verify that must be right.
+async function token(code: string, change: Partial<Target> = {}): Promise<string> {
+  const result = await verify(code, change);
+  if (!('verified' in result) || !result.verified) throw new Error('the verify is not right');
+  return result.verificationToken;
+}
+
+function hashOf(channel: 'sms' | 'email', recipient: string): string {
+  return recipientHash(world().env.OTP_HMAC_KEY, channel, recipient);
+}
+
+function stateKey(purpose: Purpose, channel: 'sms' | 'email', recipient: string): string {
+  return otpStateKey(purpose, hashOf(channel, recipient));
+}
+
+function state(
+  recipient = '9876500001',
+  purpose: Purpose = 'registration',
+  channel: 'sms' | 'email' = 'sms',
+): Promise<Record<string, string>> {
+  return world().redis.hgetall(stateKey(purpose, channel, recipient));
+}
+
+function recipientCounter(recipient: string, seconds = 0): Promise<string | null> {
+  const window = windowNumber(new Date(T0 + seconds * 1000), 3600);
+  return world().redis.get(otpRecipientCounterKey(hashOf('sms', recipient), window));
+}
+
+function ipCounter(kind: 'req' | 'verify', ip: string, seconds = 0): Promise<string | null> {
+  const window = windowNumber(new Date(T0 + seconds * 1000), 600);
+  return world().redis.get(otpIpCounterKey(kind, ip, window));
+}
+
+// The 10-digit numbers from first to first + count - 1.
+function numbers(first: number, count: number): string[] {
+  return Array.from({ length: count }, (_, index) => String(first + index));
+}
+
+// A right verify: exactly the keys verified (true) and verificationToken (43 characters).
+function expectVerified(result: OtpVerifyResult): void {
+  expect(Object.keys(result)).toEqual(['verified', 'verificationToken']);
+  const token = 'verificationToken' in result ? result.verificationToken : '';
+  expect(TOKEN.test(token)).toBe(true);
+  expect('verified' in result && result.verified).toBe(true);
+}
+
+beforeEach(() => {
+  vi.mocked(randomInt).mockClear();
+  vi.mocked(timingSafeEqual).mockClear();
+});
+
+describe('the OTP service on Redis', () => {
+  it('TC-R1-05-10 (service) Redis holds no code, recipient or key after a request', async () => {
+    const w = world();
+    nextCode(482913);
+    expect(await request({ recipient: '+91 98765 00001' })).toEqual(ACCEPTED);
+    const secrets = ['482913', '9876500001', '919876500001', w.env.OTP_HMAC_KEY];
+    secrets.push(w.env.NOTIFY_JOB_KEY);
+
+    const first = await w.dump();
+    for (const secret of secrets) expect(first.includes(secret)).toBe(false);
+    expect(Object.keys(await state()).sort()).toEqual(['expiresAt', 'hash', 'tries']);
+    const jobs = await w.queue.getJobs();
+    expect(jobs).toHaveLength(1);
+    expect(Object.keys(jobs[0]?.data as object)).toEqual(['v', 'enc']);
+
+    const verificationToken = await token('482913');
+    const last = await w.dump();
+    for (const secret of [...secrets, verificationToken]) expect(last.includes(secret)).toBe(false);
+    expect(await w.keys('otp:state:*')).toEqual([]);
+  });
+
+  it('TC-R1-05-16 a new code replaces the old code', async () => {
+    nextCode(482913);
+    nextCode(105267);
+    expect(await request()).toEqual(ACCEPTED);
+    world().at(60);
+    expect(await request()).toEqual(ACCEPTED);
+
+    expect(await verify('482913')).toEqual(NOT_VERIFIED);
+    expect((await state()).tries).toBe('1');
+    expectVerified(await verify('105267'));
+    expect(await world().keys('otp:state:*')).toEqual([]);
+  });
+
+  it('TC-R1-05-18 (service) the result does not show whether an account exists', async () => {
+    const w = world();
+    const results = [
+      await request({ recipient: '9876500001' }),
+      await request({ recipient: '9876500002' }),
+      await request({ purpose: 'password_reset', recipient: '9876500003' }),
+      await request({
+        purpose: 'password_reset',
+        channel: 'email',
+        recipient: 'known@example.test',
+      }),
+      await request({ purpose: 'contact_change', recipient: '9876500004' }),
+    ];
+    for (const result of results) expect(result).toEqual(ACCEPTED);
+
+    const states = await w.keys('otp:state:*');
+    expect(states).toHaveLength(5);
+    for (const key of states) {
+      expect(Object.keys(await w.redis.hgetall(key)).sort()).toEqual([
+        'expiresAt',
+        'hash',
+        'tries',
+      ]);
+    }
+    expect(await state('9876500003', 'password_reset')).not.toEqual({});
+
+    const sent = (await w.payloads())
+      .map((payload) => `${payload.recipient} ${payload.templateCode}`)
+      .sort();
+    expect(sent).toEqual([
+      '9876500001 otp_registration_sms',
+      '9876500002 otp_registration_sms',
+      '9876500004 otp_contact_change_sms',
+      'known@example.test otp_password_reset_email',
+    ]);
+  });
+
+  it('TC-R1-05-18 (decoy cannot verify) no code verifies the state of an unknown recipient', async () => {
+    const unknown: Partial<Target> = { purpose: 'password_reset', recipient: '9876500003' };
+    nextCode(482913);
+    expect(await request(unknown)).toEqual(ACCEPTED);
+    const decoy = await state('9876500003', 'password_reset');
+    expect(Object.keys(decoy).sort()).toEqual(['expiresAt', 'hash', 'tries']);
+    expect(/^[0-9a-f]{64}$/.test(decoy.hash ?? '')).toBe(true);
+
+    expect(await verify('482913', unknown)).toEqual(NOT_VERIFIED);
+    expect((await state('9876500003', 'password_reset')).tries).toBe('1');
+    expect(await world().payloads()).toEqual([]);
+  });
+
+  it('TC-R1-05-18 (empty directory) a password reset is accepted and sends no message', async () => {
+    const w = world();
+    const service = w.serviceWith(createEmptyRecipientDirectory());
+    const reset = await service.requestOtp(target({ purpose: 'password_reset' }));
+    const registration = await service.requestOtp(target({ recipient: '9876500002' }));
+
+    expect(reset).toEqual(ACCEPTED);
+    expect(registration).toEqual(ACCEPTED);
+    expect(await state('9876500001', 'password_reset')).not.toEqual({});
+    expect((await w.payloads()).map((payload) => payload.recipient)).toEqual(['9876500002']);
+  });
+
+  it('TC-R1-05-22 the 5th try can verify and the 6th cannot', async () => {
+    nextCode(482913);
+    nextCode(105267);
+    await request();
+    for (const code of ['000001', '000002', '000003', '000004']) {
+      expect(await verify(code)).toEqual(NOT_VERIFIED);
+    }
+    expectVerified(await verify('482913'));
+
+    const other = { recipient: '9876500003' };
+    await request(other);
+    for (const code of ['000001', '000002', '000003', '000004', '000005']) {
+      expect(await verify(code, other)).toEqual(NOT_VERIFIED);
+    }
+    expect(await world().keys('otp:state:*')).toEqual([]);
+    expect(await verify('105267', other)).toEqual(NOT_VERIFIED);
+  });
+
+  it('TC-R1-05-23 an OTP expires at its last moment', async () => {
+    const w = world();
+    nextCode(482913);
+    nextCode(105267);
+    await request();
+    w.at(299.999);
+    expectVerified(await verify('482913'));
+
+    const other = { recipient: '9876500003' };
+    w.at(0);
+    await request(other);
+    w.at(300);
+    expect(await verify('105267', other)).toEqual(NOT_VERIFIED);
+    expect(await state('9876500003')).toEqual({});
+  });
+
+  it('TC-R1-05-24 a code is valid only for its purpose, channel and recipient', async () => {
+    nextCode(482913);
+    nextCode(105267);
+    const old: Partial<Target> = { purpose: 'contact_change', recipient: '9876500001' };
+    const changed: Partial<Target> = { purpose: 'contact_change', recipient: '9876500003' };
+    expect(await request(old)).toEqual(ACCEPTED);
+    expect(await request(changed)).toEqual(ACCEPTED);
+
+    expect(await verify('482913', changed)).toEqual(NOT_VERIFIED);
+    expect(await verify('482913', { purpose: 'registration' })).toEqual(NOT_VERIFIED);
+    expect(
+      await verify('482913', {
+        purpose: 'contact_change',
+        channel: 'email',
+        recipient: 'known@example.test',
+      }),
+    ).toEqual(NOT_VERIFIED);
+
+    const first = await token('482913', old);
+    const second = await token('105267', changed);
+    expect(first).not.toBe(second);
+  });
+
+  it('TC-R1-05-27 a token is valid 1 time and only for its binding', async () => {
+    const w = world();
+    const targets: Target[] = [
+      target(),
+      target({ recipient: '9876500003' }),
+      target({ channel: 'email', recipient: 'known@example.test' }),
+      target({ recipient: '9876500004' }),
+    ];
+    const tokens: string[] = [];
+    for (const [index, item] of targets.entries()) {
+      nextCode(482913 + index);
+      await w.service.requestOtp(item);
+      tokens.push(await token(String(482913 + index), item));
+    }
+    const [t1 = '', t2 = '', t3 = '', t4 = ''] = tokens;
+    const [b1, b2, b3, b4] = targets as [Target, Target, Target, Target];
+    const consume = (item: Target, text: string) =>
+      w.service.consumeVerification({ ...item, token: text });
+
+    expect(await consume(b1, t1)).toBe(true);
+    expect(await consume(b1, t1)).toBe(false);
+    expect(await consume(b1, t2)).toBe(false);
+    expect(await consume(b2, t2)).toBe(false);
+    w.at(600);
+    expect(await consume(b3, t3)).toBe(false);
+    w.at(0);
+    const parallel = await Promise.all([consume(b4, t4), consume(b4, t4)]);
+    expect(parallel.filter(Boolean)).toHaveLength(1);
+
+    const dump = await w.dump();
+    for (const text of tokens) expect(dump.includes(text)).toBe(false);
+  });
+
+  it('TC-R1-05-28 (service) the cooldown is for all purposes of 1 recipient', async () => {
+    const w = world();
+    expect(await request()).toEqual(ACCEPTED);
+    w.at(59);
+    expect(await request()).toEqual({ status: 'limited', retryAfterSeconds: 1 });
+    w.at(60);
+    expect(await request()).toEqual(ACCEPTED);
+    w.at(70);
+    expect(await request({ purpose: 'password_reset' })).toEqual({
+      status: 'limited',
+      retryAfterSeconds: 50,
+    });
+    expect(await request({ channel: 'email', recipient: 'known@example.test' })).toEqual(ACCEPTED);
+  });
+
+  it('TC-R1-05-29 (service) 5 sends for each recipient in 1 window', async () => {
+    const w = world();
+    for (let index = 0; index < 5; index += 1) {
+      w.at(index * 60);
+      const result = await request({
+        ip: index % 2 === 0 ? IPA : IPB,
+        purpose: index % 2 === 0 ? 'registration' : 'password_reset',
+      });
+      expect(result).toEqual(ACCEPTED);
+    }
+    w.at(300);
+    expect(await request()).toEqual({ status: 'limited', retryAfterSeconds: 3300 });
+    w.at(3599);
+    expect(await request()).toEqual({ status: 'limited', retryAfterSeconds: 1 });
+    w.at(3600);
+    expect(await request()).toEqual(ACCEPTED);
+  });
+
+  // Owner decision O12: the default of OTP_IP_LIMIT is 120 and of OTP_VERIFY_IP_LIMIT 240.
+  it('TC-R1-05-30 (service) 120 requests for each IP address, and a refused request changes nothing', async () => {
+    const w = world();
+    for (const recipient of numbers(9876510000, 120)) {
+      expect(await request({ recipient })).toEqual(ACCEPTED);
+    }
+    const before = await w.dump();
+    expect(await request({ recipient: '9876510120' })).toEqual({
+      status: 'limited',
+      retryAfterSeconds: 600,
+    });
+    expect(await w.dump()).toBe(before);
+
+    expect(await request({ recipient: '9876510121', ip: IPB })).toEqual(ACCEPTED);
+    w.at(599);
+    expect(await request({ recipient: '9876510122' })).toEqual({
+      status: 'limited',
+      retryAfterSeconds: 1,
+    });
+    w.at(600);
+    expect(await request({ recipient: '9876510122' })).toEqual(ACCEPTED);
+    expect(await request({ recipient: '9876510120', ip: IPB })).toEqual(ACCEPTED);
+    expect(await recipientCounter('9876510120', 600)).toBe('1');
+  });
+
+  it('TC-R1-05-33 (service) 240 verifies for each IP address', async () => {
+    const all = numbers(9876520000, 49);
+    for (const recipient of all) {
+      nextCode(482913);
+      expect(await request({ recipient, ip: IPB })).toEqual(ACCEPTED);
+    }
+    for (const recipient of all.slice(0, 48)) {
+      for (const code of ['000001', '000002', '000003', '000004', '000005']) {
+        expect(await verify(code, { recipient })).toEqual(NOT_VERIFIED);
+      }
+    }
+    const last = { recipient: '9876520048' };
+    expect(await verify('482913', last)).toEqual({ status: 'limited', retryAfterSeconds: 600 });
+    expect((await state('9876520048')).tries).toBe('0');
+    expectVerified(await verify('482913', { ...last, ip: IPB }));
+  });
+
+  it('TC-R1-05-35 (service) 20 requests at the same time give 1 OTP', async () => {
+    const results = await Promise.all(Array.from({ length: 20 }, () => request()));
+    expect(results.filter((result) => result.status === 'accepted')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'limited')).toHaveLength(19);
+    expect(await world().queue.getJobs()).toHaveLength(1);
+    expect(await recipientCounter('9876500001')).toBe('1');
+    expect(await ipCounter('req', IPA)).toBe('1');
+  });
+
+  // The test case has the IP limit 30 (before owner decision O12): the test sets it.
+  it('TC-R1-05-36 (service) 40 requests at the same time do not pass the IP limit', async () => {
+    const w = world();
+    w.configure({ OTP_IP_LIMIT: '30' });
+    const all = numbers(9876530000, 40);
+    const results = await Promise.all(all.map((recipient) => request({ recipient })));
+    expect(results.filter((result) => result.status === 'accepted')).toHaveLength(30);
+    expect(await w.keys('otp:state:*')).toHaveLength(30);
+    expect(await w.queue.getJobs()).toHaveLength(30);
+    expect(await ipCounter('req', IPA)).toBe('30');
+    const refused = all.filter((_, index) => results[index]?.status === 'limited');
+    expect(refused).toHaveLength(10);
+    for (const recipient of refused) expect(await recipientCounter(recipient)).toBeNull();
+  });
+
+  it('TC-R1-05-37 (service) 10 right verifies at the same time give 1 token', async () => {
+    nextCode(482913);
+    await request();
+    const results = await Promise.all(Array.from({ length: 10 }, () => verify('482913')));
+    const right = results.filter((result) => 'verified' in result && result.verified);
+    expect(right).toHaveLength(1);
+    expect(results.filter((result) => 'verified' in result && !result.verified)).toHaveLength(9);
+    expect(await world().keys('otp:token:*')).toHaveLength(1);
+    expect(await world().keys('otp:state:*')).toEqual([]);
+  });
+
+  it('TC-R1-05-38 20 wrong verifies at the same time use 5 tries', async () => {
+    nextCode(482913);
+    await request();
+    vi.mocked(timingSafeEqual).mockClear();
+    const codes = numbers(1, 20).map((code) => code.padStart(6, '0'));
+    const results = await Promise.all(codes.map((code) => verify(code)));
+    for (const result of results) expect(result).toEqual(NOT_VERIFIED);
+    expect(vi.mocked(timingSafeEqual).mock.calls.length).toBeLessThanOrEqual(5);
+    expect(await world().keys('otp:state:*')).toEqual([]);
+    expect(await verify('482913')).toEqual(NOT_VERIFIED);
+  });
+
+  it('TC-R1-05-14 (service) a bad input throws NotifyError before a Redis command', async () => {
+    const w = world();
+    const before = await w.dump();
+    const bad: [string, () => Promise<unknown>][] = [
+      ['invalid_purpose', () => request({ purpose: 'login' as Purpose })],
+      ['invalid_channel', () => request({ channel: 'whatsapp' as 'sms' })],
+      ['invalid_recipient', () => request({ recipient: '5876500001' })],
+      ['invalid_ip', () => request({ ip: 'fe80::1%eth0' })],
+      ['invalid_purpose', () => verify('482913', { purpose: 'login' as Purpose })],
+      ['invalid_recipient', () => verify('482913', { recipient: 'known@' })],
+      ['invalid_code', () => verify('48291')],
+      ['invalid_code', () => verify('৪৮২৯১৩')],
+      ['invalid_ip', () => verify('482913', { ip: 'not an address' })],
+      [
+        'invalid_channel',
+        () => w.service.consumeVerification({ ...target({ channel: 'fax' as 'sms' }), token: '' }),
+      ],
+    ];
+    for (const [code, call] of bad) {
+      const error: unknown = await call().then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      expect(error).toBeInstanceOf(NotifyError);
+      expect((error as NotifyError).code).toBe(code);
+    }
+    const shortToken = await w.service.consumeVerification({ ...target(), token: 'abc' });
+    expect(shortToken).toBe(false);
+    expect(await w.dump()).toBe(before);
+  });
+});

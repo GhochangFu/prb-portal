@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EMAIL_TEMPLATES,
+  NotifyError,
+  SMS_TEMPLATES,
+  TEMPLATES,
+  createFakeSmsAdapter,
+  createTemplateRenderer,
+  validateTemplates,
+} from '../src/index.js';
+import type { SmsTemplate, TemplateRegistry } from '../src/index.js';
+
+const ENTITY_ID = '1001000000000000001';
+const VAR = '{#var#}';
+
+// The error of a call that must throw.
+function thrown(call: () => unknown): unknown {
+  try {
+    call();
+  } catch (e) {
+    return e;
+  }
+  throw new Error('the call did not throw');
+}
+
+// Expect a NotifyError with the code and, when given, the template code.
+function expectNotifyError(call: () => unknown, code: string, template?: string): void {
+  const error = thrown(call);
+  expect(error).toBeInstanceOf(NotifyError);
+  expect((error as NotifyError).code).toBe(code);
+  if (template !== undefined) expect((error as NotifyError).template).toBe(template);
+}
+
+type Loose = Record<string, unknown>;
+
+// A copy of the registry of the repository. The change applies to the SMS template of the code.
+// The extra SMS templates come after the copies.
+function registryWith(
+  code: string,
+  change: (template: Loose) => void,
+  extra: Loose[] = [],
+): TemplateRegistry {
+  const sms = TEMPLATES.sms.map((template) => {
+    const copy: Loose = { ...template };
+    if (template.code === code) change(copy);
+    return copy;
+  });
+  return {
+    sms: [...sms, ...extra] as unknown as SmsTemplate[],
+    email: TEMPLATES.email.map((template) => ({ ...template })),
+  };
+}
+
+function smsTemplate(code: string): SmsTemplate {
+  const template = TEMPLATES.sms.find((item) => item.code === code);
+  if (template === undefined) throw new Error(`no SMS template ${code}`);
+  return template;
+}
+
+// The values of the variables of a rendered SMS text, or null when the text does not match the
+// pattern of the template: each fixed part in order, each {#var#} as 1 to 30 characters with no
+// line break, no { and no }. Only string functions, no RegExp of a variable.
+function variableValues(template: string, text: string): string[] | null {
+  const parts = template.split(VAR);
+  const first = parts[0] ?? '';
+  const last = parts[parts.length - 1] ?? '';
+  if (!text.startsWith(first) || !text.endsWith(last)) return null;
+  const values: string[] = [];
+  let position = first.length;
+  for (let i = 1; i < parts.length; i += 1) {
+    const part = parts[i] ?? '';
+    const end =
+      i === parts.length - 1 ? text.length - part.length : text.indexOf(part, position + 1);
+    if (end < position + 1) return null;
+    values.push(text.slice(position, end));
+    position = end + part.length;
+  }
+  if (position !== text.length) return null;
+  const valid = values.every(
+    (value) =>
+      value.length <= 30 &&
+      !value.includes('\n') &&
+      !value.includes('\r') &&
+      !value.includes('{') &&
+      !value.includes('}'),
+  );
+  return valid ? values : null;
+}
+
+const SMS_TEXTS: Record<string, string> = {
+  otp_registration_sms:
+    '{#var#} is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+  otp_password_reset_sms:
+    '{#var#} is your OTP for WBPRB password reset. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+  otp_contact_change_sms:
+    '{#var#} is your OTP for a change of your WBPRB contact details. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+};
+const SMS_IDS: Record<string, string> = {
+  otp_registration_sms: '1007000000000000011',
+  otp_password_reset_sms: '1007000000000000012',
+  otp_contact_change_sms: '1007000000000000013',
+};
+const EMAIL_SUBJECTS: Record<string, string> = {
+  otp_registration_email: 'WBPRB: your OTP for registration',
+  otp_password_reset_email: 'WBPRB: your OTP for password reset',
+  otp_contact_change_email: 'WBPRB: your OTP for a change of contact details',
+};
+
+const BN_TEXT = 'আপনার পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ OTP হল {#var#}। এটি ৫ মিনিট বৈধ।';
+const BN_RENDERED = 'আপনার পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ OTP হল 482913। এটি ৫ মিনিট বৈধ।';
+
+describe('the template registry', () => {
+  it('TC-R1-05-06 a template that does not meet the DLT rules is refused', () => {
+    // (a) The registry of the repository.
+    expect(() => {
+      validateTemplates(TEMPLATES);
+    }).not.toThrow();
+
+    const code = 'otp_registration_sms';
+    // (b), (c), (d): no DLT template ID.
+    const noId: ((template: Loose) => void)[] = [
+      (template) => {
+        delete template.dltTemplateId;
+      },
+      (template) => {
+        template.dltTemplateId = '';
+      },
+      (template) => {
+        template.dltTemplateId = null;
+      },
+    ];
+    for (const change of noId) {
+      expectNotifyError(
+        () => {
+          validateTemplates(registryWith(code, change));
+        },
+        'template_without_dlt_id',
+        code,
+      );
+    }
+
+    // (e), (f), (g): not 19 digits.
+    for (const id of ['100700000000000001', '10070000000000000011', '1007-00000000000001']) {
+      expectNotifyError(
+        () => {
+          validateTemplates(
+            registryWith(code, (template) => {
+              template.dltTemplateId = id;
+            }),
+          );
+        },
+        'invalid_dlt_template_id',
+        code,
+      );
+    }
+
+    // (h), (i): the header is not 6 capital letters.
+    for (const header of ['WBPRB', 'wbprbt']) {
+      expectNotifyError(
+        () => {
+          validateTemplates(
+            registryWith(code, (template) => {
+              template.header = header;
+            }),
+          );
+        },
+        'invalid_dlt_header',
+        code,
+      );
+    }
+
+    // (j): a second template with the same code and another DLT ID.
+    expectNotifyError(
+      () => {
+        validateTemplates(
+          registryWith(code, () => undefined, [
+            { ...smsTemplate(code), dltTemplateId: '1007000000000000098' },
+          ]),
+        );
+      },
+      'duplicate_template',
+      code,
+    );
+
+    // (k): 2 SMS templates with the same DLT ID.
+    expectNotifyError(() => {
+      validateTemplates(
+        registryWith('otp_password_reset_sms', (template) => {
+          template.dltTemplateId = SMS_IDS[code];
+        }),
+      );
+    }, 'duplicate_dlt_template_id');
+
+    // (l): a text with 2 {#var#} and the variable list ['code'].
+    expectNotifyError(
+      () => {
+        validateTemplates(
+          registryWith(code, (template) => {
+            template.text = `${VAR} and ${VAR} is your OTP. - WBPRB`;
+          }),
+        );
+      },
+      'template_variable_mismatch',
+      code,
+    );
+  });
+
+  it('TC-R1-05-40 renderSms fills only the variable', () => {
+    const renderer = createTemplateRenderer({ entityId: ENTITY_ID });
+    expect(renderer.renderSms('otp_registration_sms', { code: '482913' })).toStrictEqual({
+      text: '482913 is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+      dltTemplateId: '1007000000000000011',
+      header: 'WBPRBT',
+      entityId: '1001000000000000001',
+      unicode: false,
+    });
+  });
+
+  it('TC-R1-05-43 a Bengali template keeps its bytes', async () => {
+    const registry: TemplateRegistry = {
+      sms: [
+        ...TEMPLATES.sms,
+        {
+          code: 'test_bn_sms',
+          channel: 'sms',
+          dltTemplateId: '1007000000000000099',
+          header: 'WBPRBT',
+          text: BN_TEXT,
+          variables: ['code'],
+        },
+      ],
+      email: TEMPLATES.email,
+    };
+    const renderer = createTemplateRenderer({ registry, entityId: ENTITY_ID });
+    const message = renderer.renderSms('test_bn_sms', { code: '482913' });
+
+    expect(message.text).toBe(BN_RENDERED);
+    const expected = Buffer.from(BN_TEXT.split(VAR).join('482913'), 'utf8');
+    expect(Buffer.from(message.text, 'utf8').equals(expected)).toBe(true);
+    expect(message.text).not.toContain('?');
+    expect(message.unicode).toBe(true);
+
+    const fake = createFakeSmsAdapter();
+    const result = await fake.send({ to: '+919876500001', ...message });
+    expect(result).toStrictEqual({ providerMessageId: 'fake-sms-1' });
+    expect(fake.sent).toHaveLength(1);
+    expect(Buffer.from(fake.sent[0]?.text ?? '', 'utf8').equals(expected)).toBe(true);
+  });
+
+  it('TC-R1-05-44 each SMS template meets the DLT rules', () => {
+    const renderer = createTemplateRenderer({ entityId: ENTITY_ID });
+    expect(SMS_TEMPLATES.map((template) => template.code).sort()).toStrictEqual(
+      Object.keys(SMS_TEXTS).sort(),
+    );
+    for (const template of SMS_TEMPLATES) {
+      expect(/^[0-9]{19}$/.test(template.dltTemplateId), template.code).toBe(true);
+      expect(template.dltTemplateId).toBe(SMS_IDS[template.code]);
+      expect(template.header).toBe('WBPRBT');
+      expect(template.text.split(VAR).length - 1).toBe(template.variables.length);
+      expect(template.text).toBe(SMS_TEXTS[template.code]);
+
+      for (const value of ['7', 'a'.repeat(30)]) {
+        const variables = Object.fromEntries(template.variables.map((name) => [name, value]));
+        const message = renderer.renderSms(template.code, variables);
+        const values = variableValues(template.text, message.text);
+        expect(values, `${template.code} ${String(value.length)}`).toStrictEqual(
+          template.variables.map(() => value),
+        );
+        expect(message.dltTemplateId).toBe(template.dltTemplateId);
+        expect(message.header).toBe('WBPRBT');
+        expect(message.entityId).toBe(ENTITY_ID);
+        expect(message.unicode).toBe(false);
+      }
+    }
+
+    expect(EMAIL_TEMPLATES.map((template) => template.code).sort()).toStrictEqual(
+      Object.keys(EMAIL_SUBJECTS).sort(),
+    );
+    for (const template of EMAIL_TEMPLATES) {
+      expect(Object.keys(template)).not.toContain('dltTemplateId');
+      expect(Object.keys(template)).not.toContain('header');
+      expect(Object.keys(template)).not.toContain('entityId');
+      expect(template.subject).toBe(EMAIL_SUBJECTS[template.code]);
+      // The body is the SMS text of the same purpose, with {{code}} and without ' - WBPRB'.
+      const smsCode = template.code.slice(0, -'_email'.length) + '_sms';
+      const smsText = SMS_TEXTS[smsCode] ?? '';
+      expect(template.text).toBe(smsText.split(VAR).join('{{code}}').split(' - WBPRB').join(''));
+      const rendered = renderer.renderEmail(template.code, { code: '482913' });
+      expect(rendered).toStrictEqual({
+        subject: template.subject,
+        text: template.text.split('{{code}}').join('482913'),
+      });
+    }
+    expect(TEMPLATES).toStrictEqual({ sms: SMS_TEMPLATES, email: EMAIL_TEMPLATES });
+  });
+});

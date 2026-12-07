@@ -11,6 +11,7 @@ interface Step {
 interface Job {
   permissions?: Record<string, string>;
   services?: Record<string, { image: string }>;
+  strategy?: { matrix?: { app?: string[] } };
   steps?: Step[];
 }
 interface Workflow {
@@ -52,5 +53,40 @@ describe('.github/workflows/ci.yml', () => {
     }
     const services = Object.values(wf.jobs.test?.services ?? {}).map((s) => s.image.split('@')[0]);
     expect(services).toEqual(expect.arrayContaining(['postgres:16-alpine', 'redis:7-alpine']));
+  });
+
+  it('TC-R1-05-78 the build job makes the otp image, and the dev-stack job builds otp', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    expect(wf.jobs.build?.strategy?.matrix?.app).toEqual([
+      'api',
+      'otp',
+      'worker',
+      'portal',
+      'console',
+    ]);
+    const runs = (wf.jobs['dev-stack']?.steps ?? []).map((step) => step.run ?? '');
+    const build = runs.find((run) => run.includes('turbo run build')) ?? '';
+    expect(build.split(' ')).toEqual(
+      expect.arrayContaining(['--filter=api...', '--filter=otp...']),
+    );
+    expect(runs).toContain('pnpm --filter @prb/repo-tests test:dev-stack');
+  });
+});
+
+describe('the timing tests in CI', () => {
+  it('TC-R1-05-55 (CI) the timing tests of apps/otp run alone, after all other tests', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run ?? '');
+    const all = runs.findIndex((run) => run.trim() === 'pnpm test:ci');
+    const timing = runs.findIndex((run) => run.trim() === 'pnpm --filter otp test:timing:ci');
+    expect(all).toBeGreaterThanOrEqual(0);
+    expect(timing).toBeGreaterThan(all);
+    // The parallel run of all packages must not hold the timing run: other tests load the runner.
+    const otp = JSON.parse(readFileSync(`${repoRoot}apps/otp/package.json`, 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(otp.scripts['test:ci']).not.toContain('vitest.timing.config.ts');
+    expect(otp.scripts['test:timing:ci']).toContain('vitest.timing.config.ts');
+    expect(otp.scripts['test:timing:ci']).toContain('reports/junit-timing.xml');
   });
 });

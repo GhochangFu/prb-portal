@@ -119,6 +119,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:ci
+      # The timing tests (TC-R1-05-55 peak, TC-R1-05-91 timing) measure answer times. They run
+      # alone, after the parallel run of all packages, so that other tests do not load the runner.
+      - run: pnpm --filter otp test:timing:ci
       - name: e2e (Playwright)
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
@@ -156,7 +159,8 @@ jobs:
       - name: OSV-Scanner (all dependencies; ignores in osv-scanner.toml)
         run: docker run --rm -v "$PWD:/src:ro" -w /src ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde scan source --lockfile pnpm-lock.yaml
 
-  # The local development stack starts and the API is healthy with it (TC-R1-01-38).
+  # The local development stack starts, and the API and the OTP service are healthy with it
+  # (TC-R1-01-38, TC-R1-05-78).
   dev-stack:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -170,7 +174,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm turbo run build --filter=api... --filter=@prb/db... --filter=@prb/repo-tests...
+      - run: pnpm turbo run build --filter=api... --filter=otp... --filter=@prb/db... --filter=@prb/repo-tests...
       - run: pnpm --filter @prb/repo-tests test:dev-stack
 
   # One image for each app. The image is tested before the push. Only a push to main pushes the
@@ -184,7 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [api, worker, portal, console]
+        app: [api, otp, worker, portal, console]
     env:
       APP: ${{ matrix.app }}
       IMAGE_REPO: ghcr.io/ghochangfu/prb-portal
@@ -207,7 +211,7 @@ jobs:
           printf 'SECRET_PROBE=probe-value-1\n' > apps/$APP/.env.production
           docker build -f "apps/$APP/Dockerfile" -t "$IMAGE_REPO-$APP:$IMAGE_TAG" .
           rm .env apps/$APP/.env apps/$APP/.env.production
-      - name: image tests (TC-R1-01-36, TC-R1-01-37)
+      - name: image tests (TC-R1-01-36, TC-R1-01-37, TC-R1-05-77)
         run: |
           pnpm turbo run build --filter=@prb/repo-tests...
           IMAGES="$APP" pnpm --filter @prb/repo-tests test:images

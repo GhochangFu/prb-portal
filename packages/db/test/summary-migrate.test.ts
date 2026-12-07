@@ -90,7 +90,7 @@ describe('migration 0003 on the databases of R1-03', () => {
     };
 
     const central = await migrateCentral({ url: world.migratorUrl });
-    expect(central.applied).toEqual(['0003_outbox_summary']);
+    expect(central.applied).toEqual(['0003_outbox_summary', '0004_notification_log']);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     // The drive also gets the file 0004 (R1-04 Q6 answer (2026-12-07): no DELETE for prb_app).
     expect(drives).toEqual({
@@ -130,9 +130,11 @@ describe('migration 0003 on the databases of R1-03', () => {
       central: await migrationRows('prb_central'),
       drive: await migrationRows(DRIVE),
     };
-    expect(historyAfter.central.filter((r) => r.name !== '0003_outbox_summary')).toEqual(
-      historyBefore.central,
-    );
+    expect(
+      historyAfter.central.filter(
+        (r) => r.name !== '0003_outbox_summary' && r.name !== '0004_notification_log',
+      ),
+    ).toEqual(historyBefore.central);
     expect(
       historyAfter.drive.filter(
         (r) => r.name !== '0003_outbox_summary' && r.name !== '0004_no_application_delete',

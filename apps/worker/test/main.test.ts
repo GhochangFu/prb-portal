@@ -2,7 +2,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { startRedis, testPassword, type StartedService } from '@prb/testing';
+import { notifyTestEnv, startRedis, testPassword, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { QUEUES } from '../src/queues.js';
@@ -50,6 +50,8 @@ function base(redisUrl: string): Record<string, string> {
     AUDIT_S3_BUCKET: 'prb-audit-test',
     AUDIT_S3_ENDPOINT: 'http://127.0.0.1:9',
     AUDIT_RETENTION_DAYS: '3650',
+    // The notify settings (R1-05): the fake SMS adapter and the memory email adapter.
+    ...notifyTestEnv(),
   };
 }
 

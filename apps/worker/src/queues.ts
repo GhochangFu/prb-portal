@@ -1,6 +1,9 @@
+import { NOTIFICATION_QUEUE } from '@prb/notify';
+
 // The names of the BullMQ queues. Later items add their queues here. The link job has its own
 // queue: a long chain check or daily copy of the queue `audit` must not stop the link. Each
-// summary job has its own queue too: a long rebuild must not stop the copy or the statistics.
+// summary job has its own queue too: a long rebuild must not stop the copy or the statistics. The
+// queue `notification` has the name of @prb/notify: the API adds its jobs (plan change P8).
 export const QUEUES = {
   system: 'system',
   audit: 'audit',
@@ -8,6 +11,7 @@ export const QUEUES = {
   summaryCopy: 'summary-copy',
   driveStatistics: 'drive-statistics',
   summaryRebuild: 'summary-rebuild',
+  notification: NOTIFICATION_QUEUE,
 } as const;
 
 // The audit jobs: audit-link on the queue `audit-link`, the other 2 on the queue `audit`. Each

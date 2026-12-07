@@ -8,13 +8,11 @@ import {
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { AppConfig } from '@prb/config';
+import { createHttpLogger, createLogger, LOGGER, PinoNestLogger, SafeErrorFilter } from '@prb/http';
 import helmet from 'helmet';
 import type { DestinationStream, Logger } from 'pino';
 import { AppModule } from './app.module.js';
-import { SafeErrorFilter } from './common/error.filter.js';
-import { createHttpLogger, createLogger, LOGGER } from './common/logger.js';
-import { PinoNestLogger } from './common/nest-logger.js';
+import type { ApiConfig } from './config.js';
 
 export interface CreateAppOptions {
   // Extra modules for this app only (tests).
@@ -31,10 +29,13 @@ function loggerModule(logger: Logger): Type {
 }
 
 export async function createApp(
-  config: AppConfig,
+  config: ApiConfig,
   options: CreateAppOptions = {},
 ): Promise<NestExpressApplication> {
-  const logger = createLogger(config, options.logStream);
+  const logger = createLogger(
+    { logLevel: config.logLevel, base: { group: config.apiGroup } },
+    options.logStream,
+  );
   const root = AppModule.forGroup(config, [loggerModule(logger), ...(options.modules ?? [])]);
   const nestOptions: NestApplicationOptions = {
     logger: new PinoNestLogger(logger),
