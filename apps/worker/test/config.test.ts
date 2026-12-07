@@ -104,6 +104,7 @@ describe('loadWorkerConfig', () => {
         emailFrom: 'no-reply@prb.example.test',
         smsDltEntityId: '1001000000000000001',
         allowFakeSenders: false,
+        smtpRequireTls: false,
       },
     });
     for (const days of [1, 3650, 36500]) {

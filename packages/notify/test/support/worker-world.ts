@@ -22,6 +22,7 @@ import {
   startNotificationWorker,
 } from '../../src/index.js';
 import type {
+  EmailAdapter,
   NotificationJob,
   NotificationLogStore,
   NotificationResult,
@@ -79,6 +80,7 @@ export interface AuditCounts {
 export interface WorkerChanges {
   now?: () => Date; // the clock of the worker; default the clock of the service
   templates?: TemplateRegistry;
+  email?: EmailAdapter; // the email adapter of W; default FE
 }
 
 export interface WorkerWorld {
@@ -205,7 +207,7 @@ export function useWorkerWorld(): () => WorkerWorld {
           config: w.config,
           logger: log,
           sms: fs,
-          email: fe,
+          email: changes.email ?? fe,
           now: changes.now ?? now,
           ...(changes.templates === undefined ? {} : { templates: changes.templates }),
         });

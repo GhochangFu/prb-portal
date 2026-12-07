@@ -27,4 +27,13 @@ describe('the errors of @prb/notify', () => {
     expect(permanent.code).toBe('permanent_send_error');
     expect(new PermanentSendError().message).toBe('');
   });
+
+  // Owner decision O15 (lead change L11): a server without TLS is a permanent error with its own
+  // code.
+  it('TC-R1-05-72 (errors) a permanent send error can have the code smtp_tls_required', () => {
+    const error = new PermanentSendError('smtp_tls_required', 'smtp_tls_required');
+    expect(error).toBeInstanceOf(PermanentSendError);
+    expect(error.code).toBe('smtp_tls_required');
+    expect(error.message).toBe('smtp_tls_required');
+  });
 });

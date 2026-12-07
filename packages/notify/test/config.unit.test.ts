@@ -98,6 +98,7 @@ const NOTIFY_CONFIG_KEYS = [
   'emailFrom',
   'smsAdapter',
   'smsDltEntityId',
+  'smtpRequireTls',
 ].sort();
 
 describe('loadNotifyConfig and loadOtpConfig', () => {
@@ -124,6 +125,7 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
       emailFrom: 'no-reply@prb.example.test',
       smsDltEntityId: '1001000000000000001',
       allowFakeSenders: false,
+      smtpRequireTls: false,
     });
     expect(config.notifyJobKey.equals(Buffer.from(values.NOTIFY_JOB_KEY ?? '', 'base64'))).toBe(
       true,

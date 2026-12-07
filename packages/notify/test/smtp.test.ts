@@ -40,8 +40,8 @@ afterAll(async () => {
   await mailpit.stop();
 });
 
-function adapter(url: string): ReturnType<typeof createSmtpEmailAdapter> {
-  const smtp = createSmtpEmailAdapter({ url });
+function adapter(url: string, requireTls = false): ReturnType<typeof createSmtpEmailAdapter> {
+  const smtp = createSmtpEmailAdapter({ url, requireTls });
   closers.push(() => {
     smtp.close();
   });
@@ -49,10 +49,10 @@ function adapter(url: string): ReturnType<typeof createSmtpEmailAdapter> {
 }
 
 // The rejection of a send that must fail.
-async function sendError(url: string): Promise<Error> {
+async function sendError(url: string, requireTls = false): Promise<Error> {
   let error: unknown;
   try {
-    await adapter(url).send(MESSAGE);
+    await adapter(url, requireTls).send(MESSAGE);
   } catch (e) {
     error = e;
   }
@@ -155,6 +155,19 @@ describe('createSmtpEmailAdapter', () => {
       expectNoDetail(error, ['provider said', '482913', new URL(url).port]);
     },
   );
+
+  // Owner decision O15 (lead change L11): Mailpit has no TLS. With requireTls the adapter does
+  // not send in clear text, and the error is permanent: a retry does not change the server.
+  it('TC-R1-05-72 (adapter) a server without TLS gives the permanent error smtp_tls_required', async () => {
+    const before = (await mailpitMessages(mailpit.apiUrl)).length;
+    const error = await sendError(mailpit.smtpUrl, true);
+    expect(error).toBeInstanceOf(PermanentSendError);
+    expect((error as PermanentSendError).code).toBe('smtp_tls_required');
+    expect(error.message).toBe('smtp_tls_required');
+    const url = new URL(mailpit.smtpUrl);
+    expectNoDetail(error, [mailpit.smtpUrl, url.host, url.port, '482913']);
+    expect(await mailpitMessages(mailpit.apiUrl)).toHaveLength(before);
+  });
 });
 
 describe('createAdapters', () => {
