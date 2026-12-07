@@ -1,0 +1,13 @@
+# gitleaks configuration: the default rules, and an allowlist of files that hold no secrets.
+# Each entry needs a reason. Findings in the git history of other files go in .gitleaksignore.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Files that hold no secrets"
+paths = [
+  # Photo credits of the copied hallmark skill (.claude/skills/SOURCES.md). The rule
+  # generic-api-key reads photographer user names (for example "author":"Clairecato321") as keys.
+  '''^\.claude/skills/hallmark/scripts/photos\.json$''',
+]
