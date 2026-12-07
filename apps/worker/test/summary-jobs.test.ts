@@ -589,6 +589,16 @@ describe('the summary queues of the worker', () => {
     expect(rows).toHaveLength(300);
     expect(await summaryMismatches('drive_a')).toBe(0);
     expect(await summaryMismatches('drive_b')).toBe(0);
+    // The audit_change rows of candidate_summary (read as admin): exactly 300 INSERT rows, and
+    // each UPDATE row has a higher new version than its old version.
+    const audit = await withAdmin(world, CENTRAL, async (admin) => {
+      const found = await admin.query<{ inserts: number; updates: number; up: number }>(
+        "select (count(*) filter (where operation = 'INSERT'))::int as inserts, (count(*) filter (where operation = 'UPDATE'))::int as updates, (count(*) filter (where operation = 'UPDATE' and (new_row->>'version')::bigint > (old_row->>'version')::bigint))::int as up from audit_change where table_name = 'candidate_summary'",
+      );
+      return found.rows[0];
+    });
+    expect(audit?.inserts).toBe(300);
+    expect(audit?.up).toBe(audit?.updates);
     expect(failedLines(setup_.log)).toEqual([]);
   }, 300_000);
 
