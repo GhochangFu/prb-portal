@@ -39,6 +39,7 @@ import {
   SummaryError,
   SummaryJobError,
   runSummaryCopy,
+  runSummaryRebuild,
   type SummaryCopyEntry,
   type SummaryJobDeps,
 } from '../src/index.js';
@@ -346,6 +347,12 @@ function moveCandidates(moves: readonly (readonly [string, string | null])[]): P
         where application_no = ${applicationNo}`.execute(trx);
     }
   });
+}
+
+function entryOf2<E extends { drive: string }>(entries: readonly E[], drive: string): E {
+  const entry = entries.find((e) => e.drive === drive);
+  if (entry === undefined) throw new Error(`no entry for ${drive}`);
+  return entry;
 }
 
 function rowOf(rows: SummaryRow[], code: string, applicationId: number): SummaryRow | undefined {
@@ -1111,6 +1118,119 @@ describe('runSummaryCopy', () => {
     expect(rowOf(rows, 'drive_a', 5)).toMatchObject({ candidate_id: 'cand-0003', version: 2 });
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
     expect(await versionDowns()).toBe(0);
+  });
+
+  it('TC-R1-04-37 (candidate moved, lost release) the copy clears the candidate of the other row', async () => {
+    await sw.stateB1();
+    // 1 audited change: A-0002 loses cand-0002 (and gets payment_state paid), A-0001 gets it.
+    await sw.change(DRIVE_A, 'A-0002', async (trx) => {
+      await sql`update application set candidate_id = null, payment_state = 'paid'
+        where application_no = 'A-0002'`.execute(trx);
+      await sql`update application set candidate_id = 'cand-0002'
+        where application_no = 'A-0001'`.execute(trx);
+    });
+    // The release is lost: the outbox row of A-0002 is marked as admin, with the triggers on.
+    const marked = await withAdmin(world, DRIVE_A, async (admin) => {
+      await admin.query(
+        'update summary_outbox set processed_at = clock_timestamp() where application_id = 2 and processed_at is null',
+      );
+      const found = await admin.query<{ n: number }>(
+        "select count(*)::int as n from audit_change where table_name = 'summary_outbox' and operation = 'UPDATE' and db_user <> 'prb_app' and (new_row->>'application_id')::int = 2",
+      );
+      return found.rows[0]?.n;
+    });
+    expect(marked).toBe(1);
+    const changes = await summaryChanges();
+
+    const { result } = await run();
+
+    expect(result.entries).toEqual([copied('drive_a', 1, 1), copied('drive_b', 0, 0)]);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 1)).toMatchObject({ candidate_id: 'cand-0002', version: 2 });
+    // The clear keeps the version and the other values of A-0002.
+    expect(rowOf(rows, 'drive_a', 2)).toMatchObject({
+      candidate_id: null,
+      payment_state: 'pending',
+      version: 1,
+    });
+    const added = (await summaryChanges()).slice(changes.length);
+    expect(
+      added.map((c) => [
+        c.operation,
+        c.application_id,
+        c.old_candidate,
+        c.new_candidate,
+        c.old_version,
+        c.new_version,
+        c.actor_id,
+      ]),
+    ).toEqual([
+      ['UPDATE', 2, 'cand-0002', null, 1, 1, 'summary-copy'],
+      ['UPDATE', 1, 'cand-0001', 'cand-0002', 1, 2, 'summary-copy'],
+    ]);
+    expect((await events(CENTRAL, 'summary.copy')).at(-1)?.new_value).toEqual({
+      processed: 1,
+      written: 1,
+      ignored: 0,
+    });
+
+    // The rebuild repairs the other values of A-0002.
+    const rebuilt = await runSummaryRebuild({
+      centralDatabaseUrl: world.appUrl,
+      logger: recordingLogger().logger,
+    });
+
+    expect(entryOf2(rebuilt.entries, 'drive_a')).toMatchObject({ written: 1, unchanged: 5 });
+    expect(rowOf(await sw.summaryRows(), 'drive_a', 2)).toMatchObject({
+      candidate_id: null,
+      payment_state: 'paid',
+      version: 2,
+    });
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+  });
+
+  it('TC-R1-04-37 (candidate moved, old outbox row) the copy after a rebuild ends equal to the drive', async () => {
+    await stateBF();
+    // cand-0001 moves from A-0001 to the new A-0007 in 1 change. The rebuild then writes the
+    // summary before the copy: the outbox rows are still unprocessed, and A-0001 (no candidate)
+    // gets no summary row.
+    await sw.change(DRIVE_A, 'A-0001', async (trx) => {
+      await sql`update application set candidate_id = null
+        where application_no = 'A-0001'`.execute(trx);
+      await sql`insert into application (application_no, name, candidate_id, state, stage)
+        values ('A-0007', 'Test A-0007', 'cand-0001', 'submitted', 'application')`.execute(trx);
+    });
+    await runSummaryRebuild({ centralDatabaseUrl: world.appUrl, logger: recordingLogger().logger });
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    const changes = await summaryChanges();
+
+    // Batch size 1: each old payload is 1 batch. The old payload of A-0001 (cand-0001, version 1)
+    // inserts its row and clears A-0007, the release of A-0001 (version 2) removes the candidate,
+    // and the payload of A-0007 (version 1) repairs A-0007 (same version, other candidate).
+    const { result } = await run({ batchSize: 1 });
+
+    expect(entryOf(result, 'drive_a')).toEqual(copied('drive_a', 8, 3));
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    const added = (await summaryChanges()).slice(changes.length);
+    expect(
+      added.map((c) => [
+        c.operation,
+        c.application_id,
+        c.old_candidate,
+        c.new_candidate,
+        c.old_version,
+        c.new_version,
+      ]),
+    ).toEqual([
+      ['UPDATE', 7, 'cand-0001', null, 1, 1],
+      ['INSERT', 1, null, 'cand-0001', null, 1],
+      ['UPDATE', 1, 'cand-0001', null, 1, 2],
+      ['UPDATE', 7, null, 'cand-0001', 1, 1],
+    ]);
+    // A second run changes nothing.
+    const second = await run();
+    expect(entryOf(second.result, 'drive_a')).toEqual(copied('drive_a', 0, 0));
+    expect(await summaryChanges()).toHaveLength(changes.length + 4);
   });
 
   it('TC-R1-04-37 (move) the new candidate first, then the release, in 2 runs at the same time', async () => {

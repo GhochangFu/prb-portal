@@ -245,6 +245,45 @@ function rebuildEvent(drive: string, c: Counts): EventRow {
   };
 }
 
+// [operation, application_id, old candidate, new candidate, old version, new version, actor].
+function changeOf(c: SummaryChange): unknown[] {
+  return [
+    c.operation,
+    c.application_id,
+    c.old_row?.candidate_id,
+    c.new_row?.candidate_id,
+    c.old_row?.version,
+    c.new_row?.version,
+    c.actor_id,
+  ];
+}
+
+// In 1 audited change of drive_a: A-0002 loses cand-0002 (and gets payment_state paid), and
+// A-0001 gets cand-0002. Then the outbox row of A-0002 is marked as admin, with the triggers on:
+// the release of the copy is lost. The summary row of A-0002 still has cand-0002.
+async function moveLostRelease(): Promise<void> {
+  await sw.change(DRIVE_A, 'A-0002', async (trx) => {
+    await sql`update application set candidate_id = null, payment_state = 'paid'
+      where application_no = 'A-0002'`.execute(trx);
+    await sql`update application set candidate_id = 'cand-0002'
+      where application_no = 'A-0001'`.execute(trx);
+  });
+  const marked = await withAdmin(world, DRIVE_A, async (admin) => {
+    await admin.query(
+      'update summary_outbox set processed_at = clock_timestamp() where application_id = 2 and processed_at is null',
+    );
+    const found = await admin.query<{ n: number }>(
+      "select count(*)::int as n from audit_change where table_name = 'summary_outbox' and operation = 'UPDATE' and db_user <> 'prb_app' and (new_row->>'application_id')::int = 2",
+    );
+    return found.rows[0]?.n;
+  });
+  expect(marked).toBe(1);
+  expect(rowOf(await sw.summaryRows(), 'drive_a', 2)).toMatchObject({
+    candidate_id: 'cand-0002',
+    version: 1,
+  });
+}
+
 // The count of audit_change rows of candidate_summary whose version goes down.
 function versionDowns(): Promise<number> {
   return withAdmin(world, CENTRAL, async (client) => {
@@ -738,6 +777,102 @@ describe('runSummaryRebuild', () => {
     // The only new summary change is the copy of version 2.
     const rebuiltChanges = (await summaryChanges()).filter((c) => c.actor_id === 'summary-rebuild');
     expect(rebuiltChanges).toEqual([]);
+  });
+
+  it('TC-R1-04-55 (candidate moved, lost release) the rebuild clears the candidate of the other row', async () => {
+    await sw.stateB1();
+    await moveLostRelease();
+    const changes = await summaryChanges();
+
+    const { result } = await rebuild({ driveCode: 'drive_a' }, { batchSize: 1 });
+
+    expect(result.entries).toEqual([rebuilt('drive_a', counts(6, 2, 4, 0, 0))]);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 1)).toMatchObject({ candidate_id: 'cand-0002', version: 2 });
+    expect(rowOf(rows, 'drive_a', 2)).toMatchObject({
+      candidate_id: null,
+      payment_state: 'paid',
+      version: 2,
+    });
+    // The clear of application 2 (the version stays), the upsert of application 1, then the
+    // release of application 2 in the next batch.
+    const added = (await summaryChanges()).slice(changes.length);
+    expect(added.map(changeOf)).toEqual([
+      ['UPDATE', 2, 'cand-0002', null, 1, 1, 'summary-rebuild'],
+      ['UPDATE', 1, 'cand-0001', 'cand-0002', 1, 2, 'summary-rebuild'],
+      ['UPDATE', 2, null, null, 1, 2, 'summary-rebuild'],
+    ]);
+    expect((await events(CENTRAL, ACTION)).map((e) => e.new_value)).toEqual([
+      counts(1, 1, 0, 0, 0),
+      counts(1, 1, 0, 0, 0),
+      ...Array.from({ length: 4 }, () => counts(1, 0, 1, 0, 0)),
+    ]);
+  });
+
+  it('TC-R1-04-55 (candidate swap) a swap of 2 candidates in 2 batches', async () => {
+    await sw.stateB1();
+    await sw.change(DRIVE_A, 'A-0001', async (trx) => {
+      await sql`update application set candidate_id = null
+        where application_no = 'A-0001'`.execute(trx);
+      await sql`update application set candidate_id = 'cand-0001'
+        where application_no = 'A-0002'`.execute(trx);
+      await sql`update application set candidate_id = 'cand-0002'
+        where application_no = 'A-0001'`.execute(trx);
+    });
+    const changes = await summaryChanges();
+
+    const { result } = await rebuild({ driveCode: 'drive_a' }, { batchSize: 1 });
+
+    expect(result.entries).toEqual([rebuilt('drive_a', counts(6, 2, 4, 0, 0))]);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    const added = (await summaryChanges()).slice(changes.length);
+    expect(added.map(changeOf)).toEqual([
+      ['UPDATE', 2, 'cand-0002', null, 1, 1, 'summary-rebuild'],
+      ['UPDATE', 1, 'cand-0001', 'cand-0002', 1, 3, 'summary-rebuild'],
+      ['UPDATE', 2, null, 'cand-0001', 1, 2, 'summary-rebuild'],
+    ]);
+  });
+
+  it('TC-R1-04-55 (candidate moved, stale read) an old drive row does not clear a newer candidate', async () => {
+    await sw.stateB1();
+    const read = signal();
+    const go = signal();
+    let calls = 0;
+    const started = start(
+      { driveCode: 'drive_a' },
+      {
+        batchSize: 1,
+        hooks: {
+          async afterDriveRead() {
+            calls += 1;
+            if (calls > 1) return;
+            read.release();
+            await go.promise;
+          },
+        },
+      },
+    );
+    // The rebuild has read A-0001 with cand-0001 (version 1). Then cand-0001 moves to A-0007, and
+    // the copy writes the change.
+    await read.promise;
+    await sw.change(DRIVE_A, 'A-0001', async (trx) => {
+      await sql`update application set candidate_id = null
+        where application_no = 'A-0001'`.execute(trx);
+    });
+    await insertApplications(sw.change, DRIVE_A, [application('A-0007', 'cand-0001')]);
+    expect((await copy()).entries).toEqual([copied('drive_a', 2, 2), copied('drive_b', 0, 0)]);
+    const changes = await summaryChanges();
+    go.release();
+
+    const result = await started.done;
+
+    expect(result.entries).toEqual([rebuilt('drive_a', counts(7, 0, 6, 1, 0))]);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect(rowOf(await sw.summaryRows(), 'drive_a', 7)).toMatchObject({
+      candidate_id: 'cand-0001',
+    });
+    expect(await summaryChanges()).toEqual(changes);
   });
 
   it('TC-R1-04-56 rebuild, copy and updates at the same time', async () => {
