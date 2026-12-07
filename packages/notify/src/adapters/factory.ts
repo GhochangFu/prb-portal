@@ -16,7 +16,7 @@ export function createAdapters(config: NotifyConfig): {
   }
   // loadNotifyConfig refuses smtp without SMTP_URL. A settings object made in another way too.
   if (config.smtpUrl === undefined) throw new ConfigError(['SMTP_URL']);
-  const email = createSmtpEmailAdapter({ url: config.smtpUrl });
+  const email = createSmtpEmailAdapter({ url: config.smtpUrl, requireTls: config.smtpRequireTls });
   return {
     sms,
     email,

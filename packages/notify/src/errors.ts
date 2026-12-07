@@ -42,13 +42,19 @@ export class TransientSendError extends Error {
   }
 }
 
-// An adapter error that a later try cannot correct (for example, a refused address). The job
-// stops. The message is of the adapter: never log it.
-export class PermanentSendError extends Error {
-  readonly code = 'permanent_send_error';
+// The codes of a permanent send error. smtp_tls_required: the email server has no TLS, and the
+// settings require it (owner decision O15).
+export type PermanentSendCode = 'permanent_send_error' | 'smtp_tls_required';
 
-  constructor(message?: string) {
+// An adapter error that a later try cannot correct (for example, a refused address). The job
+// stops, and the code goes to the error_code of its notification_log row. The message is of the
+// adapter: never log it.
+export class PermanentSendError extends Error {
+  readonly code: PermanentSendCode;
+
+  constructor(message?: string, code: PermanentSendCode = 'permanent_send_error') {
     super(message);
     this.name = 'PermanentSendError';
+    this.code = code;
   }
 }

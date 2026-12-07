@@ -162,7 +162,7 @@ describe('createSmtpEmailAdapter', () => {
     const before = (await mailpitMessages(mailpit.apiUrl)).length;
     const error = await sendError(mailpit.smtpUrl, true);
     expect(error).toBeInstanceOf(PermanentSendError);
-    expect((error as PermanentSendError).code).toBe('smtp_tls_required');
+    expect(error).toMatchObject({ code: 'smtp_tls_required' });
     expect(error.message).toBe('smtp_tls_required');
     const url = new URL(mailpit.smtpUrl);
     expectNoDetail(error, [mailpit.smtpUrl, url.host, url.port, '482913']);
