@@ -43,6 +43,18 @@ async function history(database: string): Promise<string[]> {
 }
 
 describe('the support of the test world', () => {
+  it('TC-R1-03-51 (world support) containerDatabase is the database the container was made with', async () => {
+    // The health check of the container (pg_isready) connects to this database.
+    const admin = await world.admin(world.containerDatabase);
+    try {
+      const result = await admin.query<{ db: string }>('select current_database() as db');
+      expect(result.rows[0]?.db).toBe(world.containerDatabase);
+    } finally {
+      await admin.end();
+    }
+    expect(world.containerDatabase).not.toMatch(/^(postgres|prb_)/);
+  });
+
   it('TC-R1-03-51 (world support) state U has only the files 0001', async () => {
     await world.stateU();
     expect(await history(CENTRAL)).toEqual(['0001_platform']);

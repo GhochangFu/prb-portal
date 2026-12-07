@@ -32,6 +32,8 @@ export interface PsqlResult {
 
 export interface AuditWorld {
   adminUrl: string; // superuser, database postgres
+  // The database the container was made with. Its health check (pg_isready) connects to it.
+  containerDatabase: string;
   host: string;
   port: number;
   migratorUrl: string; // prb_migrator on prb_central
@@ -169,6 +171,7 @@ export async function startAuditWorld(): Promise<AuditWorld> {
 
   const world: AuditWorld = {
     adminUrl,
+    containerDatabase: container.getDatabase(),
     host: base.hostname,
     port: Number(base.port),
     migratorUrl,
