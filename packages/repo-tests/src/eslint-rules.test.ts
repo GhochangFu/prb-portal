@@ -1,10 +1,20 @@
 import { ESLint } from 'eslint';
+import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
+// The rule is a syntax rule: it needs no type information. So the samples are linted with the
+// root config but without the TypeScript program (disableTypeChecked), and with one ESLint
+// object for all samples. A typed lint builds the program of the whole package for the fixture
+// file, which took most of the time of this test, and more when CI runs other tests at the same
+// time (48 s in CI, over the 30 s limit). The full typed lint of the repository is the job lint.
+const eslint = new ESLint({
+  cwd: repoRoot,
+  overrideConfig: { files: ['**/*.ts'], ...tseslint.configs.disableTypeChecked },
+});
+
 async function lintSample(code: string) {
-  const eslint = new ESLint({ cwd: repoRoot });
-  // A path inside the repository, so that the root config and the TypeScript project apply.
+  // A path inside the repository, so that the root config applies.
   const [result] = await eslint.lintText(code, {
     filePath: `${repoRoot}packages/repo-tests/src/lint-fixture.ts`,
   });
