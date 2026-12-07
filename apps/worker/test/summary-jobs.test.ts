@@ -182,43 +182,40 @@ async function waitFor<T>(
 
 // --- the databases
 
-const SET_CONTEXT =
-  "select pg_catalog.set_config('prb.actor_id', $1, true), pg_catalog.set_config('prb.actor_role', $2, true), pg_catalog.set_config('prb.ip', $3, true), pg_catalog.set_config('prb.device', '', true), pg_catalog.set_config('prb.request_id', $4, true), pg_catalog.set_config('prb.reason', '', true), pg_catalog.set_config('prb.order_no', '', true)";
-const AUDIT_EVENT =
-  'insert into public.audit_event (actor_id, actor_role, action, object_type, object_id, ip, request_id) values ($1, $2, $3, $4, $5, $6::inet, $7)';
-
 type Client = Awaited<ReturnType<AuditWorld['as']>>;
 
 // 1 audited change as prb_app, as withAudit of @prb/audit makes it with the context CTX_C and
-// objectId = the application_no.
+// objectId = the application_no. `change` runs the statement of the change.
 async function audited(
   client: Client,
   applicationNo: string,
-  statement: string,
-  values: unknown[],
+  change: () => Promise<unknown>,
 ): Promise<void> {
   await client.query('begin');
   try {
-    await client.query(SET_CONTEXT, [CTX_C.actorId, CTX_C.actorRole, CTX_C.ip, CTX_C.requestId]);
-    await client.query(statement, values);
-    await client.query(AUDIT_EVENT, [
-      CTX_C.actorId,
-      CTX_C.actorRole,
-      CTX_C.action,
-      CTX_C.objectType,
-      applicationNo,
-      CTX_C.ip,
-      CTX_C.requestId,
-    ]);
+    await client.query(
+      "select pg_catalog.set_config('prb.actor_id', $1, true), pg_catalog.set_config('prb.actor_role', $2, true), pg_catalog.set_config('prb.ip', $3, true), pg_catalog.set_config('prb.device', '', true), pg_catalog.set_config('prb.request_id', $4, true), pg_catalog.set_config('prb.reason', '', true), pg_catalog.set_config('prb.order_no', '', true)",
+      [CTX_C.actorId, CTX_C.actorRole, CTX_C.ip, CTX_C.requestId],
+    );
+    await change();
+    await client.query(
+      'insert into public.audit_event (actor_id, actor_role, action, object_type, object_id, ip, request_id) values ($1, $2, $3, $4, $5, $6::inet, $7)',
+      [
+        CTX_C.actorId,
+        CTX_C.actorRole,
+        CTX_C.action,
+        CTX_C.objectType,
+        applicationNo,
+        CTX_C.ip,
+        CTX_C.requestId,
+      ],
+    );
     await client.query('commit');
   } catch (error) {
     await client.query('rollback');
     throw error;
   }
 }
-
-const INSERT =
-  'insert into application (application_no, name, candidate_id, state, stage, payment_state, caste, gender, district, post) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)';
 
 // 1 audited insert for each row, in order.
 async function insertApplications(
@@ -227,31 +224,39 @@ async function insertApplications(
 ): Promise<void> {
   await withLogin(world, APP, database, async (client) => {
     for (const r of rows) {
-      await audited(client, r.applicationNo, INSERT, [
-        r.applicationNo,
-        `Test ${r.applicationNo}`,
-        r.candidateId,
-        r.state,
-        r.stage,
-        r.paymentState,
-        r.caste,
-        r.gender,
-        r.district,
-        r.post,
-      ]);
+      await audited(client, r.applicationNo, () =>
+        client.query(
+          'insert into application (application_no, name, candidate_id, state, stage, payment_state, caste, gender, district, post) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+          [
+            r.applicationNo,
+            `Test ${r.applicationNo}`,
+            r.candidateId,
+            r.state,
+            r.stage,
+            r.paymentState,
+            r.caste,
+            r.gender,
+            r.district,
+            r.post,
+          ],
+        ),
+      );
     }
   });
 }
 
-async function setPayment(database: string, applicationNo: string, value: string): Promise<void> {
-  await withLogin(world, APP, database, (client) =>
-    audited(
-      client,
+// An audited update of payment_state of the application.
+function updatePayment(client: Client, applicationNo: string, value: string): Promise<void> {
+  return audited(client, applicationNo, () =>
+    client.query('update application set payment_state = $1 where application_no = $2', [
+      value,
       applicationNo,
-      'update application set payment_state = $1 where application_no = $2',
-      [value, applicationNo],
-    ),
+    ]),
   );
+}
+
+async function setPayment(database: string, applicationNo: string, value: string): Promise<void> {
+  await withLogin(world, APP, database, (client) => updatePayment(client, applicationNo, value));
 }
 
 // Audited inserts `<prefix>-<n>` / `cand-<n>` for n from `from`, `count` times, in 10 lanes, each
@@ -270,19 +275,14 @@ async function manyApplications(
         for (let i = lane; i < count; i += 10) {
           const n = String(from + i);
           const applicationNo = `${prefix}-${n}`;
-          await audited(
-            client,
-            applicationNo,
-            "insert into application (application_no, name, candidate_id, state, stage) values ($1, $2, $3, 'submitted', 'application')",
-            [applicationNo, `Test ${applicationNo}`, `cand-${n}`],
+          await audited(client, applicationNo, () =>
+            client.query(
+              "insert into application (application_no, name, candidate_id, state, stage) values ($1, $2, $3, 'submitted', 'application')",
+              [applicationNo, `Test ${applicationNo}`, `cand-${n}`],
+            ),
           );
           for (let u = 1; u <= updates; u += 1) {
-            await audited(
-              client,
-              applicationNo,
-              'update application set payment_state = $1 where application_no = $2',
-              [`p${String(u)}`, applicationNo],
-            );
+            await updatePayment(client, applicationNo, `p${String(u)}`);
           }
         }
       }),
@@ -614,18 +614,21 @@ describe('the summary queues of the worker', () => {
       const found = failedLines(setup_.log);
       return found.length > 0 ? found : undefined;
     }, 'summary_job_failed');
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toEqual({
-      level: 50,
-      time: expect.any(Number) as unknown,
-      service: 'worker',
-      event: 'summary_job_failed',
-      job: COPY,
-      attempt: 1,
-      errorName: 'SummaryJobError',
-      errorCode: 'drives_failed',
-      msg: 'summary job failed',
-    });
+    // The time of a line changes.
+    const fields = (line: LogLine): LogLine =>
+      Object.fromEntries(Object.entries(line).filter(([key]) => key !== 'time'));
+    expect(lines.map(fields)).toEqual([
+      {
+        level: 50,
+        service: 'worker',
+        event: 'summary_job_failed',
+        job: COPY,
+        attempt: 1,
+        errorName: 'SummaryJobError',
+        errorCode: 'drives_failed',
+        msg: 'summary job failed',
+      },
+    ]);
   });
 
   it('TC-R1-04-49 (worker) 2 workers calculate at the same time', async () => {
@@ -701,7 +704,7 @@ describe('the summary queues of the worker', () => {
     } finally {
       gate.release();
     }
-    const result = await rebuild.waitUntilFinished(setup_.events[REBUILD], JOB_TIMEOUT);
+    const result: unknown = await rebuild.waitUntilFinished(setup_.events[REBUILD], JOB_TIMEOUT);
     expect(entriesOf(result).map((e) => e.drive)).toEqual(['drive_a', 'drive_b']);
     // The rebuild does not take back the newer version of the copy.
     expect(await summaryRowOf('A-0002')).toMatchObject({ payment_state: 'paid', version: 2 });
@@ -805,7 +808,10 @@ describe('the summary queues of the worker', () => {
       'invalid_job_data',
     ]);
 
-    const stored = [...wrong, ...others].flatMap((job) => [job.failedReason, ...job.stacktrace]);
+    const stored = [...wrong, ...others].flatMap((job) => [
+      job.failedReason,
+      ...(job.stacktrace ?? []),
+    ]);
     for (const text of stored) {
       for (const secret of ['postgres://', APP_PASSWORD, world.host]) {
         expect(text).not.toContain(secret);

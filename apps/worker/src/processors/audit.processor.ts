@@ -4,7 +4,6 @@
 // error (cheap fix 1): BullMQ keeps failedReason and stacktrace in Redis, and the message of the
 // error can hold a URL or a key.
 import {
-  errorFields,
   runAuditChainCheck,
   runAuditDailyCopy,
   runAuditLink,
@@ -15,29 +14,13 @@ import {
 import type { Job } from 'bullmq';
 import type { WorkerConfig } from '../config.js';
 import { AUDIT_JOBS } from '../queues.js';
+import { cleanError } from './clean-error.js';
 
 export interface AuditProcessorDeps {
   config: WorkerConfig;
   logger: AuditLogger;
   store: AuditStore;
   now?: (() => Date) | undefined; // the clock of the jobs; default: the real time
-}
-
-// An error with only the name and the string code of the error; its message is the code, else
-// the name. The worker logs the same name and code (audit_job_failed).
-class CleanJobError extends Error {
-  readonly code?: string;
-
-  constructor(name: string, code: string | undefined) {
-    super(code ?? name);
-    this.name = name;
-    if (code !== undefined) this.code = code;
-  }
-}
-
-function cleanError(error: unknown): CleanJobError {
-  const { errorName, errorCode } = errorFields(error);
-  return new CleanJobError(errorName, errorCode);
 }
 
 // `jobs`: the names of the jobs of the queue of this processor.
