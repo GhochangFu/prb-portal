@@ -1,8 +1,9 @@
 // The world of the OTP route tests: an own Redis for each test file (FLUSHALL before each test),
 // a PostgreSQL in state A for a test file that needs it, the settings S0 with new keys, a fake
-// clock at T0, the directory D, candidate apps on that Redis with a new BullMQ prefix for each
-// test, and the notification worker W of @prb/notify with the fake adapters FS and FE (item plan
-// P2, P3, P6).
+// clock at T0, the directory D, apps of the OTP service O (apps/otp, owner decision O1) on that
+// Redis with a new BullMQ prefix for each test, and the notification worker W of @prb/notify with
+// the fake adapters FS and FE (item plan P2, P3, P6). O itself uses no PostgreSQL: only W and the
+// checks of the test use it.
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
@@ -33,9 +34,9 @@ import type { NotifyTestEnv, OwnRedis } from '@prb/testing';
 import type { Job, Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, inject } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { createApp } from '../src/app.factory.js';
-import type { ApiConfig } from '../src/config.js';
+import type { OtpAppConfig } from '../src/config.js';
 import { LogCapture, testConfig, UUID_V4 } from './helpers.js';
 
 export const T0 = Date.parse('2026-12-07T10:00:00.000Z');
@@ -133,10 +134,10 @@ export interface AppChanges {
   env?: Record<string, string>; // changes of S0 for this app
   trustProxyHops?: number; // default 1: X-Forwarded-For of the test is the client address
   templates?: TemplateRegistry;
-  logLevel?: ApiConfig['logLevel']; // default info
-  // Settings of loadApiConfig. The app uses their nodeEnv, logLevel and otp, with the URLs of the
-  // test. env is then not used.
-  settings?: ApiConfig;
+  logLevel?: OtpAppConfig['logLevel']; // default info
+  // Settings of loadOtpAppConfig. The app uses their nodeEnv, logLevel and otp, with the Redis of
+  // the test. env is then not used.
+  settings?: OtpAppConfig;
 }
 
 export interface CandidateApp {
@@ -163,7 +164,8 @@ export interface OtpApiWorld {
   now(): Date;
   // Changes S0 for the next apps and for W.
   configure(changes: Record<string, string>): void;
-  // A candidate app of createApp on the Redis of the test, with the clock, D and the prefix.
+  // An app of the OTP service (createApp of apps/otp) on the Redis of the test, with the clock, D
+  // and the prefix.
   candidate(changes?: AppChanges): Promise<CandidateApp>;
   // Starts W: startNotificationWorker on the same Redis and prefix with FS and FE.
   startW(): Promise<void>;
@@ -263,7 +265,6 @@ export function useOtpApiWorld(
     const fs = createFakeSmsAdapter();
     const fe = createMemoryEmailAdapter();
     const workerLog = logRecorder();
-    const postgresUrl = audit?.appUrl ?? inject('postgresUrl');
 
     const needPostgres = (): AuditWorld => {
       if (audit === undefined) throw new Error('this test file has no PostgreSQL world');
@@ -294,7 +295,7 @@ export function useOtpApiWorld(
         const logs = new LogCapture();
         const app = await createApp(
           {
-            ...testConfig('candidate', { postgresUrl, redisUrl: ownRedis.url }),
+            ...testConfig(ownRedis.url),
             ...(settings === undefined
               ? {}
               : { nodeEnv: settings.nodeEnv, logLevel: settings.logLevel }),

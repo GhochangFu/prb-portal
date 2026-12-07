@@ -1,5 +1,5 @@
-// The request route of the candidate group: the start checks of the templates, the strict body,
-// and the job that the API adds to the queue (R1-05).
+// The request route of the OTP service: the start checks of the templates, the strict body, and
+// the job that the OTP service adds to the queue (R1-05, owner decisions O1 and O2).
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { NotifyError, TEMPLATES } from '@prb/notify';
@@ -58,7 +58,7 @@ const BAD_BODIES: [string, unknown][] = [
 ];
 
 describe('POST /candidate/v1/otp/request', () => {
-  it('TC-R1-05-06 (API) the candidate group does not start with a template without a DLT ID', async () => {
+  it('TC-R1-05-06 (OTP service) the OTP service does not start with a template without a DLT ID', async () => {
     const w = world();
     const rejected = await w.candidate({ templates: registryWithoutDltId() }).then(
       () => undefined,
@@ -98,7 +98,7 @@ describe('POST /candidate/v1/otp/request', () => {
     expectAccepted(await app.post(REQUEST, { ...SMS, recipient: twenty }));
   });
 
-  it('TC-R1-05-45 the API only adds an encrypted job', async () => {
+  it('TC-R1-05-45 the OTP service only adds an encrypted job', async () => {
     const w = world();
     const app = await w.candidate();
     const before = await w.auditCounts();
@@ -140,7 +140,7 @@ describe('POST /candidate/v1/otp/request', () => {
       queuedAt: '2026-12-07T10:00:00.000Z',
     });
 
-    // The API has no adapter and no worker.
+    // The OTP service has no adapter and no worker (owner decision O2).
     const src = fileURLToPath(new URL('../src/', import.meta.url));
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((file) =>
       file.endsWith('.ts'),

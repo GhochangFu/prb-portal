@@ -44,7 +44,7 @@ async function requestAll(app: CandidateApp, mobiles: string[], ip: string): Pro
 }
 
 describe('limits of POST /candidate/v1/otp/request', () => {
-  it('TC-R1-05-28 (API) the resend cooldown is for all purposes of 1 recipient', async () => {
+  it('TC-R1-05-28 (OTP service) the resend cooldown is for all purposes of 1 recipient', async () => {
     const w = world();
     const app = await w.candidate();
     expectAccepted(await app.post(REQUEST, sms('9876500001')));
@@ -63,7 +63,7 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     );
   });
 
-  it('TC-R1-05-29 (API) 5 requests for 1 mobile number in the window, then 429 until the window ends', async () => {
+  it('TC-R1-05-29 (OTP service) 5 requests for 1 mobile number in the window, then 429 until the window ends', async () => {
     const w = world();
     const app = await w.candidate();
     for (const [i, seconds] of [0, 60, 120, 180, 240].entries()) {
@@ -81,7 +81,7 @@ describe('limits of POST /candidate/v1/otp/request', () => {
   });
 
   // Owner decision O12: the default of OTP_IP_LIMIT is 120.
-  it('TC-R1-05-30 (API) 120 requests from 1 IP address in the window; a refused request counts nothing', async () => {
+  it('TC-R1-05-30 (OTP service) 120 requests from 1 IP address in the window; a refused request counts nothing', async () => {
     const w = world();
     const app = await w.candidate();
     await requestAll(app, numbers(9876510000, 120), IPA);
@@ -95,7 +95,7 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     expect(await recipientCounter(w, '9876510120')).toBe('1');
   });
 
-  it('TC-R1-05-31 (API) the IPv6 addresses of 1 /64 share 1 limit', async () => {
+  it('TC-R1-05-31 (OTP service) the IPv6 addresses of 1 /64 share 1 limit', async () => {
     const w = world();
     const app = await w.candidate();
     await requestAll(app, numbers(9876520000, 120), '2001:db8:1:2::10');
@@ -103,7 +103,7 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     expectAccepted(await app.post(REQUEST, sms('9876520121'), '2001:db8:1:3::10'));
   });
 
-  it('TC-R1-05-31 (API) an IPv4-mapped IPv6 address and its IPv4 address share 1 limit', async () => {
+  it('TC-R1-05-31 (OTP service) an IPv4-mapped IPv6 address and its IPv4 address share 1 limit', async () => {
     const w = world();
     const app = await w.candidate();
     await requestAll(app, numbers(9876520200, 120), '::ffff:203.0.113.7');
@@ -141,7 +141,7 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     expect(exists).toBe(true);
   });
 
-  it('TC-R1-05-35 (API) 20 requests at the same time for 1 recipient give 1 OTP', async () => {
+  it('TC-R1-05-35 (OTP service) 20 requests at the same time for 1 recipient give 1 OTP', async () => {
     const w = world();
     const app = await w.candidate();
     const answers = await Promise.all(
@@ -155,7 +155,7 @@ describe('limits of POST /candidate/v1/otp/request', () => {
   });
 
   // The test case has the IP limit 30 (before owner decision O12): the test sets it.
-  it('TC-R1-05-36 (API) 40 requests at the same time from 1 IP address give 30 OTPs', async () => {
+  it('TC-R1-05-36 (OTP service) 40 requests at the same time from 1 IP address give 30 OTPs', async () => {
     const w = world();
     w.configure({ OTP_IP_LIMIT: '30' });
     const app = await w.candidate();

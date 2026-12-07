@@ -75,3 +75,62 @@ describe('the users of the table notification_log', () => {
     expect(forbidden).toEqual([]);
   });
 });
+
+// The .ts files (not .test.ts) of 1 folder of the repository, relative to the repository root.
+function filesOf(dir: string): string[] {
+  const root = join(repoRoot, dir);
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+    .map((file) => `${dir}/${file.split('\\').join('/')}`);
+}
+
+// The parts of @prb/notify that send a message or read a sent job. Only the worker uses them.
+const SEND_PARTS = [
+  'createAdapters',
+  'createFakeSmsAdapter',
+  'createMemoryEmailAdapter',
+  'createSmtpEmailAdapter',
+  'startNotificationWorker',
+  'createNotificationProcessor',
+  'createNotificationLogStore',
+  'decryptJobPayload',
+];
+
+describe('the OTP service and the worker', () => {
+  it('TC-R1-05-76 the OTP service only adds jobs, the worker sends, and the API has no OTP code', () => {
+    const otp = filesOf('apps/otp/src');
+    const api = filesOf('apps/api/src');
+    const worker = filesOf('apps/worker/src');
+    expect(otp.length).toBeGreaterThanOrEqual(5);
+    expect(otp.filter((file) => text(file).includes('@prb/notify')).length).toBeGreaterThan(0);
+
+    const sendUses = otp.flatMap((file) =>
+      SEND_PARTS.filter((name) => text(file).includes(name)).map((name) => `${file}: ${name}`),
+    );
+    expect(sendUses).toEqual([]);
+
+    const pkg = JSON.parse(text('apps/otp/package.json')) as Record<
+      string,
+      Record<string, string> | undefined
+    >;
+    for (const field of ['dependencies', 'devDependencies', 'peerDependencies']) {
+      const names = Object.keys(pkg[field] ?? {});
+      for (const name of ['nodemailer', 'pg', '@prb/db', '@prb/audit']) {
+        expect(names, `${field}: ${name}`).not.toContain(name);
+      }
+    }
+
+    // Only apps/worker starts the notification worker and makes the adapters.
+    for (const name of ['startNotificationWorker(', 'createAdapters(']) {
+      const users = [...otp, ...api, ...worker].filter((file) => text(file).includes(name));
+      expect(users.length, name).toBeGreaterThan(0);
+      expect(
+        users.filter((file) => !file.startsWith('apps/worker/src/')),
+        name,
+      ).toEqual([]);
+    }
+
+    expect(api.length).toBeGreaterThan(5);
+    expect(api.filter((file) => text(file).includes('@prb/notify'))).toEqual([]);
+  });
+});

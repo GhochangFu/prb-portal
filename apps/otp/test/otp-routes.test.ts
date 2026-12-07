@@ -1,11 +1,11 @@
-// The route list of the 2 groups and the values of the caller that the OTP routes do not trust
-// (R1-05; design 16; legacy problems 2, 5 and 8).
+// The route list of the OTP service and the values of the caller that the OTP routes do not trust
+// (R1-05; owner decision O1; design 16; legacy problems 2, 5 and 8). The route lists of the 2
+// groups of apps/api are in apps/api/test/no-otp.test.ts.
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { describe, expect, inject, it } from 'vitest';
-import { createApp } from '../src/app.factory.js';
-import { LogCapture, UUID_V4, testConfig } from './helpers.js';
+import { describe, expect, it } from 'vitest';
+import { UUID_V4 } from './helpers.js';
 import {
   REQUEST,
   VERIFY,
@@ -45,60 +45,50 @@ function routesOf(app: INestApplication): string[] {
 }
 
 describe('the OTP routes', () => {
-  it('TC-R1-05-66 no route shows an OTP, a message or a log row, and the admin group has no OTP route', async () => {
+  // Owner decision O1: O has exactly 3 routes. The 8 requests go to O.
+  it('TC-R1-05-66 the OTP service has 3 routes, and no route shows an OTP, a message or a log row', async () => {
     const w = world();
     await w.startW();
-    const candidate = await w.candidate();
-    const admin = await createApp(
-      testConfig('admin', { postgresUrl: inject('postgresUrl'), redisUrl: w.own.url }),
-      { logStream: new LogCapture() },
+    const otp = await w.candidate();
+    expect(routesOf(otp.app)).toEqual([
+      'GET /health',
+      'POST /candidate/v1/otp/request',
+      'POST /candidate/v1/otp/verify',
+    ]);
+
+    // 1 OTP state in Redis, 1 message in FS and 1 in FE.
+    expectAccepted(await otp.post(REQUEST, sms('9876500001')));
+    expectAccepted(
+      await otp.post(REQUEST, {
+        purpose: 'registration',
+        channel: 'email',
+        recipient: 'known@example.test',
+      }),
     );
-    await admin.init();
-    try {
-      expect(routesOf(candidate.app)).toEqual([
-        'GET /candidate/v1/meta',
-        'GET /health',
-        'POST /candidate/v1/otp/request',
-        'POST /candidate/v1/otp/verify',
-      ]);
-      expect(routesOf(admin)).toEqual(['GET /admin/v1/meta', 'GET /health']);
+    await w.idle();
+    expect(w.fs.sent).toHaveLength(1);
+    expect(w.fe.sent).toHaveLength(1);
+    expect(await w.keys('otp:state:*')).toHaveLength(2);
+    const code = w.codeOf(await w.jobOf('9876500001'));
+    const server: Server = otp.server;
+    const body = { ...sms('9876500001'), code };
 
-      // 1 OTP state in Redis, 1 message in FS and 1 in FE.
-      expectAccepted(await candidate.post(REQUEST, sms('9876500001')));
-      expectAccepted(
-        await candidate.post(REQUEST, {
-          purpose: 'registration',
-          channel: 'email',
-          recipient: 'known@example.test',
-        }),
-      );
-      await w.idle();
-      expect(w.fs.sent).toHaveLength(1);
-      expect(w.fe.sent).toHaveLength(1);
-      expect(await w.keys('otp:state:*')).toHaveLength(2);
-      const code = w.codeOf(await w.jobOf('9876500001'));
-      const adminServer = admin.getHttpServer() as Server;
-      const body = { ...sms('9876500001'), code };
-
-      const answers = [
-        await request(adminServer).post('/admin/v1/otp/request').send(sms('9876500001')),
-        await request(adminServer).post('/admin/v1/otp/verify').send(body),
-        await request(candidate.server).get('/candidate/v1/otp/request'),
-        await request(candidate.server).get('/candidate/v1/otp'),
-        await request(candidate.server).get('/candidate/v1/otp/messages'),
-        await request(candidate.server).get('/candidate/v1/notifications'),
-        await request(adminServer).get('/admin/v1/notifications'),
-        await request(adminServer).get('/admin/v1/otp'),
-      ];
-      for (const res of answers) {
-        expect([401, 404]).toContain(res.status);
-        expect(Object.keys(res.body as object)).toEqual(['error', 'requestId']);
-        for (const text of [code, '98765', 'known@', ' is your OTP']) {
-          expect(res.text).not.toContain(text);
-        }
+    const answers = [
+      await request(server).post('/admin/v1/otp/request').send(sms('9876500001')),
+      await request(server).post('/admin/v1/otp/verify').send(body),
+      await request(server).get('/candidate/v1/otp/request'),
+      await request(server).get('/candidate/v1/otp'),
+      await request(server).get('/candidate/v1/otp/messages'),
+      await request(server).get('/candidate/v1/notifications'),
+      await request(server).get('/admin/v1/notifications'),
+      await request(server).get('/admin/v1/otp'),
+    ];
+    for (const res of answers) {
+      expect([401, 404]).toContain(res.status);
+      expect(Object.keys(res.body as object)).toEqual(['error', 'requestId']);
+      for (const text of [code, '98765', 'known@', ' is your OTP']) {
+        expect(res.text).not.toContain(text);
       }
-    } finally {
-      await admin.close();
     }
   });
 

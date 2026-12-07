@@ -2,11 +2,10 @@
 // verify limit for each IP address and no fixed code. "The code" is variables.code of the job of
 // the queue (item plan P6). The wrong codes are literals; freshOtp() asks again when the real code
 // is equal to one of them.
-import { describe, expect, inject, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type request from 'supertest';
 import { loadOtpConfig } from '@prb/notify';
-import { testPassword } from '@prb/testing';
-import { loadApiConfig } from '../src/config.js';
+import { loadOtpAppConfig } from '../src/config.js';
 import {
   IPA,
   IPB,
@@ -167,10 +166,8 @@ describe('POST /candidate/v1/otp/verify', () => {
       const w = world();
       const env = {
         NODE_ENV: nodeEnv,
-        API_GROUP: 'candidate',
-        PORT: '3000',
-        CENTRAL_DATABASE_URL: `postgres://prb_app:${testPassword('app')}@localhost:5432/prb_central`,
-        REDIS_URL: inject('redisUrl'),
+        OTP_PORT: '3100',
+        REDIS_URL: w.own.url,
         LOG_LEVEL: 'info',
         ...w.env,
         OTP_FIXED_CODE: '000000',
@@ -179,8 +176,8 @@ describe('POST /candidate/v1/otp/verify', () => {
         MASTER_OTP: '000000',
         OTP_TEST_CODE: '123456',
       };
-      const settings = loadApiConfig(env);
-      expect(Object.keys(settings.otp ?? {}).sort()).toEqual(OTP_CONFIG_KEYS);
+      const settings = loadOtpAppConfig(env);
+      expect(Object.keys(settings.otp).sort()).toEqual(OTP_CONFIG_KEYS);
       expect(Object.keys(loadOtpConfig(env)).sort()).toEqual(OTP_CONFIG_KEYS);
       const app = await w.candidate({ settings });
       const { mobile, code } = await w.freshOtp(app, ['000000', '666666', '123456', '111111']);

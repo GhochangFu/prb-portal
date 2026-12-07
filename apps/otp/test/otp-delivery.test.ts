@@ -84,7 +84,7 @@ interface JoinedLine {
   fields: Record<string, unknown>;
 }
 
-// The API log (JSON lines of pino) and the worker log (the recorder of W) as 1 list, and their
+// The log of O (JSON lines of pino) and the worker log (the recorder of W) as 1 list, and their
 // text.
 function joinedLog(w: OtpApiWorld, app: CandidateApp): { lines: JoinedLine[]; text: string } {
   const apiLines = app.logs.lines.map((line) => JSON.parse(line) as Record<string, unknown>);
@@ -173,7 +173,7 @@ describe('delivery of an OTP', () => {
     });
   });
 
-  it('TC-R1-05-60 (API) the log row of an SMS that the route asked for', async () => {
+  it('TC-R1-05-60 (OTP service) the log row of an SMS that the route asked for', async () => {
     const w = world();
     await w.startW();
     const app = await w.candidate();
@@ -213,7 +213,7 @@ describe('delivery of an OTP', () => {
   });
 
   // Owner decision O5: a message writes only its notification_log row.
-  it('TC-R1-05-61 (API) the send writes only its log row, with no audit row', async () => {
+  it('TC-R1-05-61 (OTP service) the send writes only its log row, with no audit row', async () => {
     const w = world();
     await w.startW();
     const app = await w.candidate();

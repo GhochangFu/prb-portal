@@ -1,5 +1,5 @@
 // The OTP peak of design 5.2: 2,601 OTP rows in 1 minute. "A spike must not slow the application
-// form." This file runs in the timing run of apps/api (vitest.timing.config.ts, 1 file at a time).
+// form." This file runs in the timing run of apps/otp (vitest.timing.config.ts, 1 file at a time).
 import { describe, expect, it } from 'vitest';
 import { REQUEST, useOtpApiWorld } from '../otp-world.js';
 import { atEvenRate, listen, percentile, stats, timedPost } from './timing.js';

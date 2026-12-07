@@ -70,6 +70,8 @@ describe('the OTP source', () => {
     expect(notifyFiles.length).toBeGreaterThanOrEqual(1);
     const codeFiles = [
       ...notifyFiles,
+      // Owner decision O1: the OTP routes are in apps/otp.
+      ...sourceFiles('apps/otp/src'),
       ...sourceFiles('apps/api/src'),
       ...sourceFiles('apps/worker/src'),
     ];

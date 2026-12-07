@@ -44,7 +44,12 @@ describe('database boundaries', () => {
     for (const value of Object.values(config)) expect(String(value)).not.toContain(secret);
     expect(JSON.stringify(config)).not.toContain(secret);
 
-    const files = [...sourceFiles('apps/api/src'), ...sourceFiles('apps/worker/src')];
+    // The OTP service (owner decision O1) has the same limits.
+    const files = [
+      ...sourceFiles('apps/api/src'),
+      ...sourceFiles('apps/otp/src'),
+      ...sourceFiles('apps/worker/src'),
+    ];
     expect(files.length).toBeGreaterThan(10);
     // @prb/audit holds the audit log code of the API and the worker: it has the same limits.
     const auditFiles = sourceFiles('packages/audit/src');

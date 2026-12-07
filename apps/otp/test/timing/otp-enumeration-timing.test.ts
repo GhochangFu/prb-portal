@@ -1,6 +1,6 @@
 // Review Focus 5 of the build plan for R1-05, test `no account enumeration`, step (6): the answer
 // time of a password reset does not show whether an account exists. This file runs in the timing
-// run of apps/api (vitest.timing.config.ts, 1 file at a time).
+// run of apps/otp (vitest.timing.config.ts, 1 file at a time).
 import { describe, expect, it } from 'vitest';
 import { ACC, IPA, REQUEST, VERIFY, useOtpApiWorld } from '../otp-world.js';
 import { listen, median, percentile, shuffled, stats, timedPost } from './timing.js';

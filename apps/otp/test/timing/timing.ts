@@ -1,5 +1,5 @@
-// Helpers of the timing tests (TC-R1-05-55, TC-R1-05-91): a candidate app on a real port, a POST
-// with its answer time, and the median and the percentiles of the times.
+// Helpers of the timing tests (TC-R1-05-55, TC-R1-05-91): an app of the OTP service on a real
+// port, a POST with its answer time, and the median and the percentiles of the times.
 import { randomInt } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import type { CandidateApp } from '../otp-world.js';
