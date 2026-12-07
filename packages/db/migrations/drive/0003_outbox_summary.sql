@@ -1,0 +1,33 @@
+-- R1-04, drive part 1: the summary columns of application and the table summary_outbox.
+alter table application
+  add column candidate_id    text,
+  add column state           text,
+  add column stage           text,
+  add column district        text,
+  add column summary_version bigint      not null default 0,
+  add column changed_at      timestamptz not null default now(),
+  add constraint application_candidate_id_key unique (candidate_id),
+  add constraint application_candidate_id_check check (candidate_id <> '');
+create table summary_outbox (
+  id             bigint      generated always as identity,
+  application_id bigint      not null,
+  version        bigint      not null,
+  payload        jsonb       not null,
+  created_at     timestamptz not null default now(),
+  processed_at   timestamptz,
+  constraint summary_outbox_pkey primary key (id),
+  constraint summary_outbox_version_check check (version >= 1),
+  constraint summary_outbox_payload_check check (
+    case when jsonb_typeof(payload) = 'object' then
+      payload ?& array['application_id', 'application_no', 'candidate_id', 'application_state',
+        'payment_state', 'current_stage', 'changed_at', 'version']
+      and payload - array['application_id', 'application_no', 'candidate_id', 'application_state',
+        'payment_state', 'current_stage', 'changed_at', 'version'] = '{}'::jsonb
+      and payload -> 'version' = to_jsonb(version)
+      and payload -> 'application_id' = to_jsonb(application_id)
+    else false end)
+);
+create index summary_outbox_unprocessed_idx on summary_outbox (id) where processed_at is null;
+revoke all on summary_outbox from public, prb_app, prb_read;
+grant select on summary_outbox to prb_app;
+grant update (processed_at) on summary_outbox to prb_app;
