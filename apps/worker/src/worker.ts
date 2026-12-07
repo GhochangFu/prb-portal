@@ -1,18 +1,21 @@
 import { createS3AuditStore, errorFields, type AuditStore } from '@prb/audit';
+import type { SummaryHooks } from '@prb/summary';
 import { Queue, Worker, type JobSchedulerTemplateOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { DestinationStream, Logger } from 'pino';
 import type { WorkerConfig } from './config.js';
 import { createWorkerLogger } from './logger.js';
 import { createAuditProcessor } from './processors/audit.processor.js';
+import { createSummaryProcessor } from './processors/summary.processor.js';
 import { processSystemJob } from './processors/system.processor.js';
-import { AUDIT_JOBS, QUEUES } from './queues.js';
+import { AUDIT_JOBS, QUEUES, SUMMARY_JOBS } from './queues.js';
 
 export interface WorkerOptions {
   // The BullMQ key prefix. Default: `bull`.
   prefix?: string;
   // Default true: register the 3 audit job schedulers (audit-link on the queue `audit-link`, the
-  // other 2 on the queue `audit`).
+  // other 2 on the queue `audit`) and the 2 summary job schedulers (summary-copy and
+  // drive-statistics, each on its queue).
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
@@ -20,6 +23,8 @@ export interface WorkerOptions {
   now?: () => Date;
   // The write-once store of the audit jobs. Default: the S3 store of the settings.
   store?: AuditStore;
+  // Test option: the hooks of the summary jobs.
+  summaryHooks?: SummaryHooks;
 }
 
 export interface RunningWorker {
@@ -57,19 +62,49 @@ async function schedule(queue: Queue, linkQueue: Queue, config: WorkerConfig): P
   );
 }
 
-// 1 error line for each failed attempt of an audit job (of both audit workers), so that a job that
-// fails (for example because the store does not answer) is visible. Only the name and the string
-// code of the error (errorFields of @prb/audit), never its message: it can hold a URL.
-function logFailures(worker: Worker, logger: Logger): void {
+// The jobs of a summary scheduler: 1 attempt, because the next run of the scheduler is the retry
+// (each 5 s for the copy, each minute for the statistics). Redis keeps the same counts of finished
+// jobs as for the audit jobs.
+const SUMMARY_TEMPLATE_OPTIONS: JobSchedulerTemplateOptions = {
+  attempts: 1,
+  removeOnComplete: { count: 1000 },
+  removeOnFail: { count: 5000 },
+};
+
+// The scheduler IDs are fixed (the job names), as for the audit jobs. summary-rebuild gets no
+// scheduler: it runs on demand only.
+async function scheduleSummary(
+  copyQueue: Queue,
+  statisticsQueue: Queue,
+  config: WorkerConfig,
+): Promise<void> {
+  const template = (name: string) => ({ name, opts: SUMMARY_TEMPLATE_OPTIONS });
+  await copyQueue.upsertJobScheduler(
+    SUMMARY_JOBS.copy,
+    { every: config.summary.copyIntervalSeconds * 1000 },
+    template(SUMMARY_JOBS.copy),
+  );
+  await statisticsQueue.upsertJobScheduler(
+    SUMMARY_JOBS.statistics,
+    { every: 60_000 },
+    template(SUMMARY_JOBS.statistics),
+  );
+}
+
+// 1 error line for each failed attempt of a job of the worker (`event`: audit_job_failed or
+// summary_job_failed), so that a job that fails (for example because the store does not answer)
+// is visible. Only the name and the string code of the error (errorFields of @prb/audit), never
+// its message: it can hold a URL.
+function logFailures(worker: Worker, logger: Logger, kind: 'audit' | 'summary'): void {
   worker.on('failed', (job, error) => {
     logger.error(
       {
-        event: 'audit_job_failed',
+        event: `${kind}_job_failed`,
         job: job?.name ?? null,
         attempt: job?.attemptsMade ?? null,
         ...errorFields(error),
       },
-      'audit job failed',
+      `${kind} job failed`,
     );
   });
 }
@@ -101,19 +136,44 @@ export async function startWorker(
     concurrency: 1,
     ...prefix,
   });
-  logFailures(audit, logger);
-  logFailures(link, logger);
+  logFailures(audit, logger, 'audit');
+  logFailures(link, logger, 'audit');
+  // 3 summary workers, each 1 job at a time and each on its own queue, so that a long rebuild does
+  // not stop the copy or the statistics.
+  const summaryDeps = { config, logger, hooks: options.summaryHooks };
+  const summaryWorker = (queue: string, job: string): Worker => {
+    const worker = new Worker(queue, createSummaryProcessor(summaryDeps, [job]), {
+      connection,
+      concurrency: 1,
+      ...prefix,
+    });
+    logFailures(worker, logger, 'summary');
+    return worker;
+  };
+  const summary = [
+    summaryWorker(QUEUES.summaryCopy, SUMMARY_JOBS.copy),
+    summaryWorker(QUEUES.driveStatistics, SUMMARY_JOBS.statistics),
+    summaryWorker(QUEUES.summaryRebuild, SUMMARY_JOBS.rebuild),
+  ];
+  const workers = [system, audit, link, ...summary];
   const queue = new Queue(QUEUES.audit, { connection, ...prefix });
   const linkQueue = new Queue(QUEUES.auditLink, { connection, ...prefix });
+  const copyQueue = new Queue(QUEUES.summaryCopy, { connection, ...prefix });
+  const statisticsQueue = new Queue(QUEUES.driveStatistics, { connection, ...prefix });
+  // The queue summary-rebuild needs no Queue object here: it has no scheduler.
+  const queues = [queue, linkQueue, copyQueue, statisticsQueue];
   // An older worker version had the scheduler audit-link on the queue `audit`: remove it, so that
   // the link does not run twice.
   await queue.removeJobScheduler(AUDIT_JOBS.link);
-  if (options.schedule ?? true) await schedule(queue, linkQueue, config);
-  await Promise.all([system.waitUntilReady(), audit.waitUntilReady(), link.waitUntilReady()]);
+  if (options.schedule ?? true) {
+    await schedule(queue, linkQueue, config);
+    await scheduleSummary(copyQueue, statisticsQueue, config);
+  }
+  await Promise.all(workers.map((worker) => worker.waitUntilReady()));
   return {
     close: async () => {
-      await Promise.all([system.close(), audit.close(), link.close()]);
-      await Promise.all([queue.close(), linkQueue.close()]);
+      await Promise.all(workers.map((worker) => worker.close()));
+      await Promise.all(queues.map((q) => q.close()));
       await connection.quit();
     },
   };

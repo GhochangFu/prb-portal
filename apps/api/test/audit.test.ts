@@ -71,6 +71,7 @@ interface AuditRow {
   ip: string | null;
   device: string | null;
   request_id: string | null;
+  table_name?: string; // audit_change only
 }
 
 // The rows of the audit table after the counts `before` (the ids grow).
@@ -83,7 +84,7 @@ function newRows(table: 'audit_event' | 'audit_change', before: number): Promise
             [before],
           )
         : await client.query<AuditRow>(
-            'select actor_id, actor_role, host(ip) as ip, device, request_id from audit_change order by id offset $1',
+            'select actor_id, actor_role, host(ip) as ip, device, request_id, table_name from audit_change order by id offset $1',
             [before],
           );
     return result.rows;
@@ -121,8 +122,11 @@ describe('the audit context of a request', () => {
       request_id: requestId,
     });
     expect(CLIENT_IPS).toContain(event?.ip);
-    // The data trigger reads the same context.
-    const changes = await newRows('audit_change', before.audit_change);
+    // The data trigger reads the same context. R1-04: the insert of an application also gives a
+    // row of summary_outbox; the row of application only.
+    const changes = (await newRows('audit_change', before.audit_change)).filter(
+      (row) => row.table_name === 'application',
+    );
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({
       actor_id: 'staff-1',

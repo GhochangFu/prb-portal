@@ -1,6 +1,14 @@
 // The names of the BullMQ queues. Later items add their queues here. The link job has its own
-// queue: a long chain check or daily copy of the queue `audit` must not stop the link.
-export const QUEUES = { system: 'system', audit: 'audit', auditLink: 'audit-link' } as const;
+// queue: a long chain check or daily copy of the queue `audit` must not stop the link. Each
+// summary job has its own queue too: a long rebuild must not stop the copy or the statistics.
+export const QUEUES = {
+  system: 'system',
+  audit: 'audit',
+  auditLink: 'audit-link',
+  summaryCopy: 'summary-copy',
+  driveStatistics: 'drive-statistics',
+  summaryRebuild: 'summary-rebuild',
+} as const;
 
 // The audit jobs: audit-link on the queue `audit-link`, the other 2 on the queue `audit`. Each
 // name is also the ID of its job scheduler.
@@ -8,4 +16,12 @@ export const AUDIT_JOBS = {
   link: 'audit-link',
   chainCheck: 'audit-chain-check',
   dailyCopy: 'audit-daily-copy',
+} as const;
+
+// The summary jobs, each on the queue with the same name. The names of summary-copy and
+// drive-statistics are also the IDs of their job schedulers. summary-rebuild runs on demand only.
+export const SUMMARY_JOBS = {
+  copy: 'summary-copy',
+  statistics: 'drive-statistics',
+  rebuild: 'summary-rebuild',
 } as const;

@@ -122,6 +122,13 @@ export interface ApplicationTable {
     Record<string, unknown> | undefined,
     Record<string, unknown>
   >;
+  // R1-04: the summary values. A trigger sets summary_version and changed_at.
+  candidate_id: string | null;
+  state: string | null;
+  stage: string | null;
+  district: string | null;
+  summary_version: ColumnType<string, never, never>;
+  changed_at: ColumnType<Date, never, never>;
 }
 
 export interface DriveColumnTable {

@@ -436,7 +436,14 @@ describe('the audit queues of the worker', () => {
     // The default of the worker: the schedulers are registered.
     const { queue, linkQueue, log } = await setup({ schedule: 'default' });
 
-    expect(QUEUES).toEqual({ system: 'system', audit: 'audit', auditLink: LINK_QUEUE });
+    expect(QUEUES).toEqual({
+      system: 'system',
+      audit: 'audit',
+      auditLink: LINK_QUEUE,
+      summaryCopy: 'summary-copy',
+      driveStatistics: 'drive-statistics',
+      summaryRebuild: 'summary-rebuild',
+    });
     const schedulers = await linkQueue.getJobSchedulers();
     expect(schedulers).toHaveLength(1);
     expect(schedulers[0]).toMatchObject({
@@ -458,7 +465,8 @@ describe('the audit queues of the worker', () => {
         ...skipped(driveDb('drive_f1')),
       ],
     });
-    const infos = linesAt(log, INFO);
+    // The default schedule also starts the summary jobs (R1-04): only the lines of the audit jobs.
+    const infos = linesAt(log, INFO).filter((line) => String(line.event).startsWith('audit_'));
     expect(infos).toHaveLength(1);
     expect(infos[0]).toMatchObject({ service: 'worker', event: 'audit_link_run', linked: 14 });
     expect(linesAt(log, ERROR)).toEqual([]);

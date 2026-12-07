@@ -161,9 +161,67 @@ const KEYS: Record<string, string[]> = {
   audit_copy: ['table_name', 'day'],
   audit_chain_check: ['id'],
   drive_database: ['drive_code'],
+  candidate_summary: ['drive_code', 'application_id'],
+  drive_statistic: ['id'],
+  drive_statistic_run: ['drive_code'],
+  summary_outbox: ['id'],
 };
 
-// The table has exactly the 2 enabled data triggers; audit_row has the key columns as arguments.
+// The triggers of a data table that are not audit triggers (R1-04: the version trigger and the
+// outbox trigger of application), in name order after the audit triggers.
+const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
+  application: [
+    {
+      name: 'summary_outbox',
+      enabled: 'O',
+      type: 21,
+      row: true,
+      before: false,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'summary_outbox_write',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+    // R1-04 item plan L6: a delete writes an outbox row too.
+    {
+      name: 'summary_outbox_delete',
+      enabled: 'O',
+      type: 9,
+      row: true,
+      before: false,
+      insert: false,
+      update: false,
+      delete: true,
+      truncate: false,
+      fn: 'summary_outbox_write',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+    {
+      name: 'summary_version',
+      enabled: 'O',
+      type: 23,
+      row: true,
+      before: true,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'summary_version_set',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
+};
+
+// The table has exactly the 2 enabled data triggers and its other triggers; audit_row has the key
+// columns as arguments.
 function expectDataTriggers(
   triggers: TriggerRow[],
   table: string,
@@ -176,6 +234,7 @@ function expectDataTriggers(
   ).toEqual([
     { table, ...ROW_TRIGGER, args: key },
     { table, ...TRUNCATE_TRIGGER },
+    ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
   ]);
 }
 
@@ -402,18 +461,29 @@ describe('the data triggers', () => {
     await world.drives('drive_a', 'drive_b');
     const expected: Record<string, { data: string[]; all: string[] }> = {
       [CENTRAL]: {
-        data: ['drive_database', 'schema_migration', 'audit_copy', 'audit_chain_check'],
+        data: [
+          'drive_database',
+          'schema_migration',
+          'audit_copy',
+          'audit_chain_check',
+          'candidate_summary',
+          'drive_statistic',
+          'drive_statistic_run',
+        ],
         all: [
           'audit_chain_check',
           'audit_change',
           'audit_copy',
           'audit_event',
+          'candidate_summary',
           'drive_database',
+          'drive_statistic',
+          'drive_statistic_run',
           'schema_migration',
         ],
       },
       [DRIVE]: {
-        data: ['application', 'drive_column', 'schema_migration', 'audit_copy'],
+        data: ['application', 'drive_column', 'schema_migration', 'audit_copy', 'summary_outbox'],
         all: [
           'application',
           'audit_change',
@@ -421,6 +491,7 @@ describe('the data triggers', () => {
           'audit_event',
           'drive_column',
           'schema_migration',
+          'summary_outbox',
         ],
       },
     };
@@ -504,8 +575,13 @@ describe('the data triggers', () => {
       ),
     );
 
+    // R1-04 item plan L6: the delete also writes 1 outbox row, audited in the same transaction.
     const rows = await changesAfter(DRIVE, before);
-    expect(rows).toHaveLength(1);
+    expect(rows.map((r) => [r.table_name, r.operation])).toEqual([
+      ['application', 'DELETE'],
+      ['summary_outbox', 'INSERT'],
+    ]);
+    expect(rows[1]).toMatchObject({ db_user: 'prb_app', actor_id: 'test-actor' });
     expect(rows[0]).toMatchObject({
       table_name: 'application',
       operation: 'DELETE',
@@ -674,7 +750,8 @@ describe('the data triggers', () => {
     });
 
     const centralDir = await testFolder('central', {
-      '9008_test_disable': 'alter table drive_database disable trigger all',
+      '9008_test_disable':
+        'alter table drive_database disable trigger audit_row; alter table drive_database disable trigger audit_truncate',
     });
     const error = await rejection(migrateCentral(opts(centralDir)));
     expect(error).toBeInstanceOf(MigrationError);

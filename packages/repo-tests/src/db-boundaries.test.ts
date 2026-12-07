@@ -49,7 +49,10 @@ describe('database boundaries', () => {
     // @prb/audit holds the audit log code of the API and the worker: it has the same limits.
     const auditFiles = sourceFiles('packages/audit/src');
     expect(auditFiles.length).toBeGreaterThan(0);
-    for (const file of [...files, ...auditFiles]) {
+    // @prb/summary copies the outbox to the summary: it has the same limits.
+    const summaryFiles = sourceFiles('packages/summary/src');
+    expect(summaryFiles.length).toBeGreaterThan(0);
+    for (const file of [...files, ...auditFiles, ...summaryFiles]) {
       const text = readFileSync(file, 'utf8');
       for (const word of FORBIDDEN_WORDS) {
         expect(text, `${file}: ${word}`).not.toContain(word);

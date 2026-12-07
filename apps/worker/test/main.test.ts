@@ -45,8 +45,8 @@ function base(redisUrl: string): Record<string, string> {
     CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
     REDIS_URL: redisUrl,
     LOG_LEVEL: 'info',
-    // Fake audit settings: main.js starts the audit schedule. Its first link job fails (no
-    // database answers); the worker goes on.
+    // Fake audit settings: main.js starts the audit and summary schedules. Their first jobs fail
+    // (no database answers); the worker goes on.
     AUDIT_S3_BUCKET: 'prb-audit-test',
     AUDIT_S3_ENDPOINT: 'http://127.0.0.1:9',
     AUDIT_RETENTION_DAYS: '3650',

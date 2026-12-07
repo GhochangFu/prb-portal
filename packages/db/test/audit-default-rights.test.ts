@@ -129,12 +129,12 @@ describe('default rights of prb_app (migration 0002)', () => {
     const beforeDrive = await record(driveDb('drive_a'), true);
 
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0002_audit_log'],
+      applied: ['0002_audit_log', '0003_outbox_summary'],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });
     expect(result).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: ['0002_audit_log'] }],
+      drives: [{ code: 'drive_a', applied: ['0002_audit_log', '0003_outbox_summary'] }],
     });
 
     // The rows of 0001 and the data rows have the same values as before.
@@ -142,7 +142,13 @@ describe('default rights of prb_app (migration 0002)', () => {
       const a = after as { history: { name: string }[]; application: unknown[] };
       const b = before as { history: unknown[]; application: unknown[] };
       expect(a.history.filter((row) => row.name.startsWith('0001_'))).toEqual(b.history);
-      expect(a.application).toEqual(b.application);
+      // The 6 columns of 0003 are new: each old row has the same values in the old columns.
+      const NEW = ['candidate_id', 'state', 'stage', 'district', 'summary_version', 'changed_at'];
+      const oldColumns = (rows: unknown[]): unknown[] =>
+        rows.map((row) =>
+          Object.fromEntries(Object.entries(row as object).filter(([name]) => !NEW.includes(name))),
+        );
+      expect(oldColumns(a.application)).toEqual(oldColumns(b.application));
     };
     keepOld(await record('prb_central', false), beforeCentral);
     keepOld(await record(driveDb('drive_a'), true), beforeDrive);

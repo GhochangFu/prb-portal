@@ -180,6 +180,12 @@ function bySeq(all: AuditRow[]): AuditRow[] {
   return all.filter((row) => row.seq !== null).sort((a, b) => num(a.seq) - num(b.seq));
 }
 
+// R1-04: an insert of an application and an update of a summary column also give a row of
+// summary_outbox. The rows of application only.
+function ofApplication(all: AuditRow[]): AuditRow[] {
+  return all.filter((row) => row.table_name === 'application');
+}
+
 function newRow(row: AuditRow | undefined): Row {
   return (row?.new_row ?? {}) as Row;
 }
@@ -314,7 +320,15 @@ describe('checkAuditChain: the test cases', () => {
     );
     expect(updated.rowCount).toBe(1);
 
-    const added = after(await rows('audit_change'), start.maxId);
+    const all = after(await rows('audit_change'), start.maxId);
+    // R1-04: the outbox trigger writes a row of summary_outbox in the same transaction.
+    expect(all).toHaveLength(2);
+    expect(all[1]).toMatchObject({
+      table_name: 'summary_outbox',
+      operation: 'INSERT',
+      db_user: 'sql_writer_1',
+    });
+    const added = ofApplication(all);
     expect(added).toHaveLength(1);
     const row = added[0] ?? {};
     expect(row).toMatchObject({
@@ -417,7 +431,7 @@ describe('checkAuditChain: the test cases', () => {
       }
     });
 
-    const added = after(await rows('audit_change'), start.change.maxId);
+    const added = ofApplication(after(await rows('audit_change'), start.change.maxId));
     expect(added).toHaveLength(4);
     const codePoints = (value: unknown): number[] =>
       Array.from(String(value)).map((c) => c.codePointAt(0) ?? -1);
@@ -450,7 +464,7 @@ describe('checkAuditChain: the test cases', () => {
     expect(results.filter((r) => r.status === 'rejected')).toEqual([]);
     await world.link(DRIVE);
 
-    const added = bySeq(after(await rows('audit_change'), start.maxId));
+    const added = ofApplication(bySeq(after(await rows('audit_change'), start.maxId)));
     expect(added).toHaveLength(2);
     const [earlier, later] = added;
     expect(later?.operation).toBe('UPDATE');
@@ -575,7 +589,10 @@ describe('checkAuditChain: the test cases', () => {
       const all = await rows(table);
       const mark = table === 'audit_event' ? start.event : start.change;
       const added = after(all, mark.maxId);
-      expect(added, table).toHaveLength(1000);
+      // R1-04: each insert of an application gives 2 audit_change rows (application and
+      // summary_outbox), and both are in the chain.
+      const count = table === 'audit_event' ? 1000 : 2000;
+      expect(added, table).toHaveLength(count);
       expect(
         all.filter((row) => row.seq === null),
         table,
@@ -583,7 +600,7 @@ describe('checkAuditChain: the test cases', () => {
       expect(
         added.map((row) => num(row.seq)).sort((a, b) => a - b),
         table,
-      ).toEqual(Array.from({ length: 1000 }, (_, i) => mark.maxSeq + 1 + i));
+      ).toEqual(Array.from({ length: count }, (_, i) => mark.maxSeq + 1 + i));
       expect(new Set(all.map((row) => row.prev_hash)).size, table).toBe(all.length);
       expectWholeChain(all);
     }
@@ -645,9 +662,17 @@ describe('checkAuditChain: the test cases', () => {
     await withAudit(drive, CTX1, insertApp('A-0050'));
 
     const before: Record<string, AuditRow> = {};
+    let outbox: AuditRow = {};
     for (const table of TABLES) {
       const added = after(await rows(table), start[table].maxId);
-      expect(added, table).toHaveLength(1);
+      // R1-04: the insert of an application gives 2 audit_change rows: application, then
+      // summary_outbox.
+      expect(added, table).toHaveLength(table === 'audit_event' ? 1 : 2);
+      if (table === 'audit_change') {
+        expect(added.map((r) => r.table_name)).toEqual(['application', 'summary_outbox']);
+        outbox = added[1] ?? {};
+        expect(outbox).toMatchObject({ seq: null, prev_hash: null, hash: null, linked_at: null });
+      }
       const row = added[0] ?? {};
       expect(num(row.id), table).toBeGreaterThan(start[table].maxId);
       expect(row, table).toMatchObject({ seq: null, prev_hash: null, hash: null, linked_at: null });
@@ -667,6 +692,9 @@ describe('checkAuditChain: the test cases', () => {
       expect(micros(row.linked_at), table).toBeGreaterThanOrEqual(micros(row.recorded_at));
       expect(without(row, LINK_COLUMNS), table).toEqual(without(old, LINK_COLUMNS));
     }
+    const linkedOutbox =
+      (await rows('audit_change')).find((r) => text(r.id) === text(outbox.id)) ?? {};
+    expect(num(linkedOutbox.seq)).toBe(start.audit_change.maxSeq + 2);
   });
 
   it('TC-R1-03-101 the link takes the id order; a second run changes nothing', async () => {
@@ -695,13 +723,15 @@ describe('checkAuditChain: the test cases', () => {
       const result = await app.query<{ n: number }>("select audit_link('audit_change')::int as n");
       return result.rows[0]?.n;
     });
-    expect(linked).toBe(2);
+    // R1-04: each insert of an application gives 2 audit_change rows (application and
+    // summary_outbox), and both are in the chain.
+    expect(linked).toBe(4);
     const all = await rows('audit_change');
     const rowA = all.find((row) => newRow(row).application_no === 'A-0061') ?? {};
     const rowB = all.find((row) => newRow(row).application_no === 'A-0062') ?? {};
     expect(num(rowA.id)).toBeLessThan(num(rowB.id));
     expect(num(rowA.seq)).toBe(n + 1);
-    expect(num(rowB.seq)).toBe(n + 2);
+    expect(num(rowB.seq)).toBe(n + 3);
     expect(rowA.linked_at).toBe(rowB.linked_at);
 
     await world.link(DRIVE);
@@ -723,7 +753,9 @@ describe('checkAuditChain: the test cases', () => {
         trx,
       );
     });
-    expect(after(await rows('audit_change'), maxId)).toHaveLength(1000);
+    // R1-04: each insert of an application gives 2 audit_change rows (application and
+    // summary_outbox), and both are in the chain.
+    expect(after(await rows('audit_change'), maxId)).toHaveLength(2000);
 
     const clients = [
       await world.as(APP.user, APP.password, DRIVE),
@@ -742,7 +774,7 @@ describe('checkAuditChain: the test cases', () => {
     } finally {
       await Promise.all(clients.map((client) => client.end()));
     }
-    expect(counts.reduce((a, b) => a + b, 0)).toBe(1000);
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(2000);
 
     const all = await rows('audit_change');
     expect(all.filter((row) => row.seq === null)).toEqual([]);
@@ -750,7 +782,7 @@ describe('checkAuditChain: the test cases', () => {
       after(all, maxId)
         .map((row) => num(row.seq))
         .sort((a, b) => a - b),
-    ).toEqual(Array.from({ length: 1000 }, (_, i) => n + 1 + i));
+    ).toEqual(Array.from({ length: 2000 }, (_, i) => n + 1 + i));
     expectWholeChain(all);
     expect((await check('audit_change')).status).toBe('ok');
   });
@@ -791,8 +823,13 @@ describe('checkAuditChain: the test cases', () => {
     await world.link(DRIVE);
     all = await rows('audit_change');
     const rowA = all.find((row) => newRow(row).application_no === 'A-0040') ?? {};
-    expect(num(rowA.seq)).toBe(n + 2);
-    expect(rowA.prev_hash).toBe(rowB.hash);
+    // R1-04: the row with seq n + 2 is the summary_outbox row of A-0041 (each insert of an
+    // application gives 2 audit_change rows, and both are in the chain).
+    const outboxB = all.find((row) => row.seq !== null && num(row.seq) === n + 2) ?? {};
+    expect(outboxB.table_name).toBe('summary_outbox');
+    expect(text(outboxB.txid)).toBe(text(rowB.txid));
+    expect(num(rowA.seq)).toBe(n + 3);
+    expect(rowA.prev_hash).toBe(outboxB.hash);
     expect(all.filter((row) => row.seq === null)).toEqual([]);
     expectWholeChain(all);
     expect((await check('audit_change')).status).toBe('ok');
@@ -807,7 +844,14 @@ describe('checkAuditChain: the test cases', () => {
       audit_event: await rows('audit_event'),
       audit_change: await rows('audit_change'),
     };
-    expect(after(before.audit_change, maxId).map((row) => row.seq)).toEqual([null, null]);
+    // R1-04: each insert of an application gives 2 audit_change rows (application and
+    // summary_outbox), and both are in the chain.
+    expect(after(before.audit_change, maxId).map((row) => row.seq)).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
 
     await withLogin(world, APP, DRIVE, async (app) => {
       for (const level of ['repeatable read', 'serializable'] as const) {
@@ -833,12 +877,14 @@ describe('checkAuditChain: the test cases', () => {
       await app.query('commit');
       return result.rows[0]?.n;
     });
-    expect(linked).toBe(2);
+    expect(linked).toBe(4);
     expect(after(await rows('audit_change'), maxId).map((row) => num(row.seq))).toEqual([
       n + 1,
       n + 2,
+      n + 3,
+      n + 4,
     ]);
-    expect(await check('audit_change')).toEqual(ok(n + 2, n + 2));
+    expect(await check('audit_change')).toEqual(ok(n + 4, n + 4));
   });
 });
 
@@ -1027,7 +1073,9 @@ describe('checkAuditChain: each step', () => {
     await world.link(DRIVE);
 
     const lines = await readLinkedLines(world.appDb(DRIVE), 'audit_change', start.maxSeq, 10);
-    expect(lines).toHaveLength(2);
+    // The update of extra_fields, then the insert of A-0003. R1-04: the insert also gives the row
+    // of summary_outbox, in the chain.
+    expect(lines).toHaveLength(3);
     const row = parseAuditLine(lines[0] ?? '');
     expect(row.db_user).toBe('sql_writer_1');
     expect(auditHash(row)).toBe(row.hash);

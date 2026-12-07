@@ -77,8 +77,16 @@ describe('the support of the test world', () => {
 
   it('TC-R1-03-51 (world support) state A has all files; link() without a database links each one', async () => {
     await world.stateA();
-    expect(await history(CENTRAL)).toEqual(['0001_platform', '0002_audit_log']);
-    expect(await history(DRIVE)).toEqual(['0001_standard_schema', '0002_audit_log']);
+    expect(await history(CENTRAL)).toEqual([
+      '0001_platform',
+      '0002_audit_log',
+      '0003_outbox_summary',
+    ]);
+    expect(await history(DRIVE)).toEqual([
+      '0001_standard_schema',
+      '0002_audit_log',
+      '0003_outbox_summary',
+    ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,
       'prb_central.audit_change': 0,
@@ -153,6 +161,7 @@ describe('the support of the test world', () => {
     expect((await readdir(all)).sort()).toEqual([
       '0001_standard_schema.sql',
       '0002_audit_log.sql',
+      '0003_outbox_summary.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);
