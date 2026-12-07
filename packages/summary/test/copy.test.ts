@@ -681,8 +681,8 @@ describe('runSummaryCopy', () => {
           c.new_version,
         ]),
     ).toEqual([
-      ['UPDATE', 1, 'cand-0001', 'cand-0007', 1, 2],
       ['INSERT', 7, null, null, null, 2],
+      ['UPDATE', 1, 'cand-0001', 'cand-0007', 1, 2],
     ]);
     expect(await versionDowns()).toBe(0);
     expect(await countOf(DRIVE_A, 'unprocessed')).toBe(0);

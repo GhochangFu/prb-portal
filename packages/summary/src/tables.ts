@@ -52,6 +52,11 @@ function valuesOf(payload: SummaryPayload): SummaryValues {
   };
 }
 
+// Each row goes through this upsert, also a row without a candidate (candidate_id null): when
+// the application has no summary row, the upsert inserts 1 with candidate_id null. Thus the
+// version of a release is always kept, and an older row with a candidate cannot be written after
+// it.
+//
 // When a summary row changes (the copy and the rebuild): when the version is higher, or when the
 // version is equal and 1 or more values differ. The drive trigger gives a new version for each
 // change of the summary values, so 1 version has 1 set of values: an equal version with other
@@ -101,59 +106,10 @@ export function upsertSummaryRows(
   return upsertSummaryValues(trx, driveCode, payloads.map(valuesOf));
 }
 
-// The rows without a candidate: the application no longer has a candidate. Updates only an
-// existing summary row of the application, by the rule of the upsert: candidate_id becomes null
-// and the other values are those of the row. It inserts no row (an application that never had a
-// candidate has no summary row). The rows are locked in the order of application_id, as in the
-// upsert. Returns the count of the updated rows.
-export async function releaseSummaryValues(
-  trx: Transaction<unknown>,
-  driveCode: string,
-  values: readonly SummaryValues[],
-): Promise<number> {
-  const rows = JSON.stringify(values);
-  const result = await sql<{ application_id: string }>`update public.candidate_summary as s
-    set candidate_id = null, application_no = r.application_no,
-      application_state = r.application_state, payment_state = r.payment_state,
-      current_stage = r.current_stage, changed_at = r.changed_at, version = r.version,
-      copied_at = pg_catalog.now()
-    from (select t.application_id, p.application_no, p.application_state, p.payment_state,
-          p.current_stage, p.changed_at, p.version
-        from public.candidate_summary t
-        join pg_catalog.jsonb_to_recordset(${rows}::jsonb) as p(application_id bigint,
-          application_no text, application_state text, payment_state text, current_stage text,
-          changed_at timestamptz, version bigint)
-          on t.application_id = p.application_id
-        where t.drive_code = ${driveCode}
-          and (t.version < p.version
-            or (t.version = p.version and (t.candidate_id, t.application_no, t.application_state,
-              t.payment_state, t.current_stage, t.changed_at) is distinct from (null::text,
-              p.application_no, p.application_state, p.payment_state, p.current_stage,
-              p.changed_at)))
-        order by t.application_id
-        for update of t) as r
-    where s.drive_code = ${driveCode} and s.application_id = r.application_id
-      and (s.version < r.version
-        or (s.version = r.version and (s.candidate_id, s.application_no, s.application_state,
-          s.payment_state, s.current_stage, s.changed_at) is distinct from (null::text,
-          r.application_no, r.application_state, r.payment_state, r.current_stage,
-          r.changed_at)))
-    returning s.application_id`.execute(trx);
-  return result.rows.length;
-}
-
-// The release of the copy.
-export function releaseSummaryRows(
-  trx: Transaction<unknown>,
-  driveCode: string,
-  payloads: readonly SummaryPayload[],
-): Promise<number> {
-  return releaseSummaryValues(trx, driveCode, payloads.map(valuesOf));
-}
-
 // Before the upsert of the rows with a candidate (the copy and the rebuild), in the same
-// transaction. A candidate can move to an other application of the drive, and the release of the
-// old application can be lost (its outbox row is marked, or the rebuild has not read it yet).
+// transaction. The rows without a candidate are upserted first. A candidate can move to an other
+// application of the drive, and the release of the old application can be lost (its outbox row
+// is marked, or the rebuild has not read it yet).
 // Then the summary row of the old application still holds the candidate, and the upsert would
 // break the unique key (candidate_id, drive_code) at the commit, on each run. This statement
 // clears the candidate of the OTHER summary rows of the drive that hold a candidate of the rows:
@@ -162,7 +118,9 @@ export function releaseSummaryRows(
 //
 // A row clears only if the upsert can write it: no summary row of its own application has a
 // higher version. An old row (an old payload, or a drive row read before a newer copy) does not
-// take the candidate from the application that holds it now. The rows are locked in the order of
+// take the candidate from the application that holds it now. Each release keeps its version in a
+// summary row (the upsert inserts a row when there is none), so this check also works after a
+// release of an application that had no summary row. The rows are locked in the order of
 // application_id. Returns the count of the cleared rows.
 export async function clearMovedCandidates(
   trx: Transaction<unknown>,
@@ -228,22 +186,19 @@ export async function readApplicationBatch(
 }
 
 // For the sent rows of a rebuild batch, after the writes: the count of the rows whose summary row
-// has a higher version (newer), and the count of the rows without a candidate that have no
-// summary row (missing). 1 statement: both counts come from 1 snapshot.
-export async function compareSummaryValues(
+// has a higher version (newer).
+export async function countNewerSummaryRows(
   trx: Transaction<unknown>,
   driveCode: string,
   values: readonly SummaryValues[],
-): Promise<{ newer: number; missing: number }> {
+): Promise<number> {
   const rows = JSON.stringify(values);
-  const result = await sql<{ newer: number; missing: number }>`select
-      count(*) filter (where s.version > r.version)::int as newer,
-      count(*) filter (where s.application_id is null and r.candidate_id is null)::int as missing
-    from pg_catalog.jsonb_to_recordset(${rows}::jsonb) as r(application_id bigint,
-      candidate_id text, version bigint)
-    left join public.candidate_summary s
-      on s.drive_code = ${driveCode} and s.application_id = r.application_id`.execute(trx);
-  return result.rows[0] ?? { newer: 0, missing: 0 };
+  const result = await sql<{ newer: number }>`select count(*)::int as newer
+    from pg_catalog.jsonb_to_recordset(${rows}::jsonb) as r(application_id bigint, version bigint)
+    join public.candidate_summary s
+      on s.drive_code = ${driveCode} and s.application_id = r.application_id
+    where s.version > r.version`.execute(trx);
+  return result.rows[0]?.newer ?? 0;
 }
 
 // Marks the outbox rows of the batch as processed.

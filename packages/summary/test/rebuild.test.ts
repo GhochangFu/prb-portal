@@ -675,7 +675,7 @@ describe('runSummaryRebuild', () => {
       ]),
     ).toEqual([
       ['UPDATE', 3, 'cand-0003', null, 'summary-rebuild'],
-      ['INSERT', 9, undefined, null, 'summary-rebuild'],
+      ['INSERT', 7, undefined, null, 'summary-rebuild'],
     ]);
     expect(await events(CENTRAL, ACTION)).toEqual([rebuildEvent('drive_a', counts(7, 2, 5, 0, 0))]);
   });

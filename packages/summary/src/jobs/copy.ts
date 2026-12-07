@@ -18,7 +18,6 @@ import {
   clearMovedPayloads,
   markOutboxRows,
   readOutboxBatch,
-  releaseSummaryRows,
   upsertSummaryRows,
 } from '../tables.js';
 
@@ -64,12 +63,13 @@ function latestPayloads(payloads: readonly SummaryPayload[]): SummaryPayload[] {
   return [...latest.values()];
 }
 
-// In the central transaction: first the payloads without a candidate (they release their
-// candidates), then the clear of the moved candidates (an other summary row that still holds a
-// candidate of the batch loses it), then the upsert of the others. The deferred unique check of
-// (candidate_id, drive_code) runs at the commit. Returns the count of the rows that were inserted
-// or updated. The cleared rows are not in it: they are other applications, and their
-// audit_change rows show them.
+// In the central transaction, with 1 upsert for all payloads: first the upsert of the payloads
+// without a candidate (they release their candidates; an application without a summary row gets
+// 1 with candidate_id null, so the version of the release is kept), then the clear of the moved
+// candidates (an other summary row that still holds a candidate of the batch loses it), then the
+// upsert of the others. The deferred unique check of (candidate_id, drive_code) runs at the
+// commit. Returns the count of the rows that were inserted or updated. The cleared rows are not
+// in it: they are other applications, and their audit_change rows show them.
 async function writeSummary(
   central: Transaction<unknown>,
   drive: string,
@@ -77,7 +77,7 @@ async function writeSummary(
 ): Promise<number> {
   const released = payloads.filter((payload) => payload.candidateId === null);
   const candidates = payloads.filter((payload) => payload.candidateId !== null);
-  const updated = released.length === 0 ? 0 : await releaseSummaryRows(central, drive, released);
+  const updated = released.length === 0 ? 0 : await upsertSummaryRows(central, drive, released);
   if (candidates.length > 0) await clearMovedPayloads(central, drive, candidates);
   const upserted =
     candidates.length === 0 ? 0 : await upsertSummaryRows(central, drive, candidates);

@@ -383,9 +383,9 @@ The copy of one batch works in this order:
 1. A drive transaction reads the oldest unprocessed outbox rows (up to the batch size) and locks
    them. A second run skips the locked rows.
 2. For each application, the payload with the highest version is used.
-3. A central transaction writes the summary rows. It first updates the rows of the payloads with
-   no candidate. Then it clears each candidate that moved to an other application. Then it
-   inserts or updates the rows of the payloads with a candidate.
+3. A central transaction writes the summary rows. It first inserts or updates the rows of the
+   payloads with no candidate. Then it clears each candidate that moved to an other application.
+   Then it inserts or updates the rows of the payloads with a candidate.
 4. The drive transaction marks the outbox rows as processed.
 
 The rules of the write:
@@ -393,8 +393,10 @@ The rules of the write:
 - A summary row changes only when the version is higher. It also changes when the version is
   equal and a value differs. This is a repair.
 - A lower version never replaces a higher version.
-- `candidate_id` of a summary row can be null. A payload with no candidate only updates an
-  existing summary row (its `candidate_id` becomes null). It never inserts a row.
+- `candidate_id` of a summary row can be null. A payload with no candidate is written by the
+  same rules as each other payload. When the application has no summary row, the copy inserts a
+  row with `candidate_id` null. Thus the version of a release is always kept, and an older
+  payload with a candidate cannot be written after it.
 - The key `(candidate_id, drive_code)` is unique. When a candidate moves to an other application
   of the drive, the copy first sets `candidate_id` of the old summary row to null. The version
   and the other values of that row stay. A later copy or rebuild of that application repairs its
@@ -437,7 +439,9 @@ The rebuild reads the applications of each ready drive in batches of `SUMMARY_BA
 order of the application ID. It writes by the rules of the copy. It also calculates the
 statistics of the drive after the last batch, so one rebuild repairs both. The result of a drive
 has these counts: `read`, `written`, `unchanged`, `newer` (the summary row has a higher version:
-no write), and `skipped` (the application has version 0, or has no candidate and no summary row).
+no write), and `skipped` (the application has version 0: it was not changed after the migration
+0003). An application with no candidate is not skipped: it gets a summary row with `candidate_id`
+null.
 
 What the rebuild does not do:
 
