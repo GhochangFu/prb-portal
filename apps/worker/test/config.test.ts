@@ -1,13 +1,20 @@
 // The settings of the worker (loadWorkerConfig): the settings of all services, the audit
-// settings and the summary settings. A bad setting gives a ConfigError that names the variables, never a value.
+// settings, the summary settings and the notify settings. A bad setting gives a ConfigError that
+// names the variables, never a value.
 import { ConfigError } from '@prb/config';
-import { testPassword } from '@prb/testing';
+import { notifyTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadWorkerConfig } from '../src/config.js';
 
 // Made at run time (no secret text in the repository).
 const SECRET = testPassword('s3');
 const DB_PASSWORD = testPassword('app');
+// The settings of @prb/notify (R1-05), with keys made at run time.
+const NOTIFY = notifyTestEnv();
+// With a NODE_ENV that is not development or test, the notify settings refuse the fake SMS adapter
+// and the memory email adapter (R1-05, TC-R1-05-04 (e)). No other adapter exists yet (open point
+// O7), so a worker setting with such a NODE_ENV also names these 2 variables.
+const FAKE_ADAPTERS = ['SMS_ADAPTER', 'EMAIL_ADAPTER'];
 
 // The valid worker environment of TC-R1-03-80.
 function env(changes: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
@@ -22,6 +29,7 @@ function env(changes: Record<string, string | undefined> = {}): NodeJS.ProcessEn
     AUDIT_S3_ACCESS_KEY_ID: 's3-test-id',
     AUDIT_S3_SECRET_ACCESS_KEY: SECRET,
     AUDIT_RETENTION_DAYS: '3650',
+    ...NOTIFY,
     ...changes,
   };
   // A change to undefined removes the variable.
@@ -73,6 +81,28 @@ describe('loadWorkerConfig', () => {
         unlinkedMaxAgeMinutes: 60,
       },
       summary: { copyIntervalSeconds: 5, batchSize: 1000 },
+      // The values of TC-R1-05-01.
+      notify: {
+        otpTtlSeconds: 300,
+        otpMaxTries: 5,
+        resendCooldownSeconds: 60,
+        recipientLimit: 5,
+        recipientWindowSeconds: 3600,
+        ipLimit: 30,
+        ipWindowSeconds: 600,
+        verifyIpLimit: 60,
+        verifyIpWindowSeconds: 600,
+        verificationTtlSeconds: 600,
+        attempts: 4,
+        backoffMs: 2000,
+        otpHmacKey: NOTIFY.OTP_HMAC_KEY,
+        notifyJobKey: Buffer.from(NOTIFY.NOTIFY_JOB_KEY, 'base64'),
+        concurrency: 20,
+        smsAdapter: 'fake',
+        emailAdapter: 'memory',
+        emailFrom: 'no-reply@prb.example.test',
+        smsDltEntityId: '1001000000000000001',
+      },
     });
     for (const days of [1, 3650, 36500]) {
       expect(
@@ -134,23 +164,33 @@ describe('loadWorkerConfig', () => {
     // production, or a missing or other NODE_ENV (fail closed): http is refused.
     expect(variablesOf(env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http }))).toEqual([
       'AUDIT_S3_ENDPOINT',
+      ...FAKE_ADAPTERS,
     ]);
     expect(variablesOf(env({ NODE_ENV: undefined, AUDIT_S3_ENDPOINT: http }))).toEqual([
       'NODE_ENV',
       'AUDIT_S3_ENDPOINT',
+      ...FAKE_ADAPTERS,
     ]);
     expect(variablesOf(env({ NODE_ENV: 'staging', AUDIT_S3_ENDPOINT: http }))).toEqual([
       'NODE_ENV',
       'AUDIT_S3_ENDPOINT',
+      ...FAKE_ADAPTERS,
     ]);
     // With another bad audit setting, both are named.
     expect(
       variablesOf(
         env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http, AUDIT_RETENTION_DAYS: '0' }),
       ),
-    ).toEqual(['AUDIT_S3_ENDPOINT', 'AUDIT_RETENTION_DAYS']);
-    // https and "not set" (AWS) work in each environment; http in development and test.
-    for (const nodeEnv of ['production', 'development', 'test']) {
+    ).toEqual(['AUDIT_S3_ENDPOINT', 'AUDIT_RETENTION_DAYS', ...FAKE_ADAPTERS]);
+    // https and "not set" (AWS) work in each environment; http in development and test. In
+    // production the worker settings refuse only the fake adapters: the endpoint is not named.
+    for (const endpoint of [https, undefined]) {
+      expect(
+        variablesOf(env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: endpoint })),
+        String(endpoint),
+      ).toEqual(FAKE_ADAPTERS);
+    }
+    for (const nodeEnv of ['development', 'test']) {
       expect(
         loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: https })).audit.s3.endpoint,
         nodeEnv,
@@ -296,6 +336,32 @@ describe('loadWorkerConfig', () => {
     expect(variablesOf(env({ AUDIT_RETENTION_DAYS: '0', SUMMARY_BATCH_SIZE: '0' }))).toEqual([
       'AUDIT_RETENTION_DAYS',
       'SUMMARY_BATCH_SIZE',
+    ]);
+  });
+
+  it('TC-R1-05-03 (worker) the worker needs the 2 keys', () => {
+    // 31 characters: 1 character too short. Made at run time.
+    const shortKey = testPassword('otp-hmac').slice(0, 31);
+    expect(shortKey).toHaveLength(31);
+    const texts = (error: ConfigError) => [
+      error.message,
+      String(error),
+      JSON.stringify(error),
+      error.stack ?? '',
+      ...error.variables,
+    ];
+
+    const error = configError(env({ OTP_HMAC_KEY: shortKey }));
+    expect(error.variables).toContain('OTP_HMAC_KEY');
+    for (const text of texts(error)) expect(text).not.toContain(shortKey);
+
+    const both = configError(env({ OTP_HMAC_KEY: shortKey, REDIS_URL: 'http://localhost:6379' }));
+    expect(both.variables).toEqual(['REDIS_URL', 'OTP_HMAC_KEY']);
+    for (const text of texts(both)) expect(text).not.toContain(shortKey);
+
+    expect(variablesOf(env({ OTP_HMAC_KEY: undefined, NOTIFY_JOB_KEY: undefined }))).toEqual([
+      'OTP_HMAC_KEY',
+      'NOTIFY_JOB_KEY',
     ]);
   });
 });

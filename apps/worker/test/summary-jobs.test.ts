@@ -23,7 +23,7 @@ import {
   type AuditWorld,
   type SummaryApplication,
 } from '@prb/test-world';
-import { startRedis, type StartedService } from '@prb/testing';
+import { notifyTestEnv, startRedis, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -82,6 +82,7 @@ function workerEnv(changes: Record<string, string> = {}): NodeJS.ProcessEnv {
     AUDIT_S3_BUCKET: 'prb-audit-test',
     AUDIT_S3_ENDPOINT: 'http://127.0.0.1:9',
     AUDIT_RETENTION_DAYS: '3650',
+    ...notifyTestEnv(),
     ...changes,
   };
 }

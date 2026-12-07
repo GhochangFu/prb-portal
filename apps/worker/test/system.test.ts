@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { startRedis, type StartedService } from '@prb/testing';
+import { loadNotifyConfig } from '@prb/notify';
+import { notifyTestEnv, startRedis, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents } from 'bullmq';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -46,6 +47,7 @@ function config(): WorkerConfig {
       unlinkedMaxAgeMinutes: 60,
     },
     summary: { copyIntervalSeconds: 5, batchSize: 1000 },
+    notify: loadNotifyConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
   };
 }
 

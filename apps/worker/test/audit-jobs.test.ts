@@ -42,6 +42,7 @@ import {
   type AuditWorld,
 } from '@prb/test-world';
 import {
+  notifyTestEnv,
   startObjectStore,
   startRedis,
   type StartedObjectStore,
@@ -131,6 +132,7 @@ function workerEnv(bucket: string, changes: Record<string, string> = {}): NodeJS
     AUDIT_S3_ACCESS_KEY_ID: s3.workerKeys.accessKeyId,
     AUDIT_S3_SECRET_ACCESS_KEY: s3.workerKeys.secretAccessKey,
     AUDIT_RETENTION_DAYS: '3650',
+    ...notifyTestEnv(),
     ...changes,
   };
 }
