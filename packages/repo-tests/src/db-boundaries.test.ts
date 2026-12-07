@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig } from '@prb/config';
+import { testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -12,6 +13,19 @@ function sourceFiles(dir: string): string[] {
     .map((name) => join(root, name));
 }
 
+const FORBIDDEN_WORDS = [
+  'MIGRATION_DATABASE_URL',
+  'loadMigrationConfig',
+  'migrateCentral',
+  'migrateAllDrives',
+  'bootstrapRoles',
+  'createDriveDatabase',
+  'addDriveColumn',
+  'refreshFlatViews',
+  'runCli',
+  '@prb/db',
+];
+
 describe('database boundaries', () => {
   it('TC-R1-02-04 the API and the worker do not get the migration login', () => {
     const base = {
@@ -22,29 +36,22 @@ describe('database boundaries', () => {
       REDIS_URL: 'redis://localhost:6379',
       LOG_LEVEL: 'info',
     };
+    const secret = testPassword('mig');
     const config = loadConfig({
       ...base,
-      MIGRATION_DATABASE_URL: 'postgres://prb_migrator:mig-Test-Pw1@localhost:5432/prb_central',
+      MIGRATION_DATABASE_URL: `postgres://prb_migrator:${secret}@localhost:5432/prb_central`,
     });
-    for (const value of Object.values(config)) expect(String(value)).not.toContain('mig-Test-Pw1');
-    expect(JSON.stringify(config)).not.toContain('mig-Test-Pw1');
+    for (const value of Object.values(config)) expect(String(value)).not.toContain(secret);
+    expect(JSON.stringify(config)).not.toContain(secret);
 
     const files = [...sourceFiles('apps/api/src'), ...sourceFiles('apps/worker/src')];
     expect(files.length).toBeGreaterThan(10);
-    for (const file of files) {
+    // @prb/audit holds the audit log code of the API and the worker: it has the same limits.
+    const auditFiles = sourceFiles('packages/audit/src');
+    expect(auditFiles.length).toBeGreaterThan(0);
+    for (const file of [...files, ...auditFiles]) {
       const text = readFileSync(file, 'utf8');
-      for (const word of [
-        'MIGRATION_DATABASE_URL',
-        'loadMigrationConfig',
-        'migrateCentral',
-        'migrateAllDrives',
-        'bootstrapRoles',
-        'createDriveDatabase',
-        'addDriveColumn',
-        'refreshFlatViews',
-        'runCli',
-        '@prb/db',
-      ]) {
+      for (const word of FORBIDDEN_WORDS) {
         expect(text, `${file}: ${word}`).not.toContain(word);
       }
     }

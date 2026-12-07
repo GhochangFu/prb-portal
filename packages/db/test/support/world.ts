@@ -1,12 +1,16 @@
 // One PostgreSQL server for a test file. Roles are server-wide, so each test file starts its own
 // container (vitest.config.ts sets TEST_POSTGRES_URL to empty).
-import { startPostgres } from '@prb/testing';
+import { startPostgres, testPassword } from '@prb/testing';
 import pg from 'pg';
 import { bootstrapRoles, createDriveDatabase, migrateCentral } from '../../src/index.js';
 import { dropPrbDatabases } from './sql.js';
 
-export const MIGRATOR_PASSWORD = 'mig-Test-Pw1';
-export const APP_PASSWORD = 'app-Test-Pw2';
+// Made at run time for each test process (no password text in the repository).
+export const MIGRATOR_PASSWORD = testPassword('mig');
+export const APP_PASSWORD = testPassword('app');
+export const SQL_USER_1 = { user: 'sql_user_1', password: testPassword('sql') };
+export const SQL_WRITER_1 = { user: 'sql_writer_1', password: testPassword('sqlw') };
+export const PROBE = { user: 'prb_probe', password: testPassword('probe') };
 
 export interface World {
   adminUrl: string; // superuser, database postgres

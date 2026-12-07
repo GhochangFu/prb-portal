@@ -9,7 +9,8 @@ import {
   withLogin,
   withMigratorDefault,
 } from './support/clients.js';
-import { rejection } from './support/errors.js';
+import { setTestActor } from './support/actor.js';
+import { rejection, sqlState } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { failingDriveState, PROBE } from './support/probe-drives.js';
 import { insertDriveRows } from './support/registry-rows.js';
@@ -324,6 +325,7 @@ describe('migrateAllDrives', () => {
       driveDb('drive_a'),
       async (app) => {
         await app.query('begin');
+        await setTestActor(app);
         await app.query(
           "update application set payment_state = payment_state where application_no = 'A-0001'",
         );
@@ -396,7 +398,7 @@ describe('migrateAllDrives', () => {
     expect(await hasColumn('drive_b', 'probe')).toBe(false);
   });
 
-  it('TC-R1-02-57 prb_app gets data changes only on a table that a later file adds', async () => {
+  it('TC-R1-02-57 prb_app gets no right on a table that a later file adds (R1-03 owner rule 1)', async () => {
     await world.drives('drive_a');
     const dir = await testFolder('drive', {
       '9204_test_new_table': 'create table t_new (id int generated always as identity, v text)',
@@ -408,12 +410,7 @@ describe('migrateAllDrives', () => {
       { user: 'prb_app', password: APP_PASSWORD },
       driveDb('drive_a'),
       async (app) => {
-        const inserted = await app.query<{ id: number }>(
-          "insert into t_new (v) values ('x') returning id",
-        );
-        expect(inserted.rows).toEqual([{ id: 1 }]);
-        const rows = await app.query<{ id: number; v: string }>('select id, v from t_new');
-        expect(rows.rows).toEqual([{ id: 1, v: 'x' }]);
+        expect(await sqlState(app.query("insert into t_new (v) values ('x')"))).toBe('42501');
       },
     );
     await withAdmin(world, driveDb('drive_a'), async (client) => {
@@ -424,10 +421,15 @@ describe('migrateAllDrives', () => {
         );
         return result.rows[0]?.ok === true;
       };
-      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
-        expect(await has('prb_app', p)).toBe(true);
-      }
-      for (const p of ['TRUNCATE', 'REFERENCES', 'TRIGGER']) {
+      for (const p of [
+        'SELECT',
+        'INSERT',
+        'UPDATE',
+        'DELETE',
+        'TRUNCATE',
+        'REFERENCES',
+        'TRIGGER',
+      ]) {
         expect(await has('prb_app', p)).toBe(false);
       }
       for (const p of [

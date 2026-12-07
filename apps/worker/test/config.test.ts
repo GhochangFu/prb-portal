@@ -1,0 +1,251 @@
+// The settings of the worker (loadWorkerConfig): the settings of all services and the audit
+// settings. A bad setting gives a ConfigError that names the variables, never a value.
+import { ConfigError } from '@prb/config';
+import { testPassword } from '@prb/testing';
+import { describe, expect, it } from 'vitest';
+import { loadWorkerConfig } from '../src/config.js';
+
+// Made at run time (no secret text in the repository).
+const SECRET = testPassword('s3');
+const DB_PASSWORD = testPassword('app');
+
+// The valid worker environment of TC-R1-03-80.
+function env(changes: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
+  const all: Record<string, string | undefined> = {
+    NODE_ENV: 'test',
+    API_GROUP: 'candidate',
+    PORT: '3000',
+    CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
+    REDIS_URL: 'redis://localhost:6379',
+    LOG_LEVEL: 'info',
+    AUDIT_S3_BUCKET: 'prb-audit-test',
+    AUDIT_S3_ACCESS_KEY_ID: 's3-test-id',
+    AUDIT_S3_SECRET_ACCESS_KEY: SECRET,
+    AUDIT_RETENTION_DAYS: '3650',
+    ...changes,
+  };
+  // A change to undefined removes the variable.
+  return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));
+}
+
+// The error of a load that must fail. Its texts never hold the secret key or the database password.
+function configError(environment: NodeJS.ProcessEnv): ConfigError {
+  let error: unknown;
+  try {
+    loadWorkerConfig(environment);
+  } catch (e) {
+    error = e;
+  }
+  expect(error).toBeInstanceOf(ConfigError);
+  const configErrorOf = error as ConfigError;
+  for (const text of [configErrorOf.message, String(error), JSON.stringify(error)]) {
+    expect(text).not.toContain(SECRET);
+    expect(text).not.toContain(DB_PASSWORD);
+  }
+  return configErrorOf;
+}
+
+function variablesOf(environment: NodeJS.ProcessEnv): string[] {
+  return configError(environment).variables;
+}
+
+describe('loadWorkerConfig', () => {
+  it('TC-R1-03-80 the retention days are a whole number from 1 to 36500, and the bucket is not empty', () => {
+    const config = loadWorkerConfig(env());
+    expect(config).toEqual({
+      nodeEnv: 'test',
+      apiGroup: 'candidate',
+      port: 3000,
+      centralDatabaseUrl: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
+      redisUrl: 'redis://localhost:6379',
+      logLevel: 'info',
+      trustProxyHops: 0,
+      audit: {
+        s3: {
+          bucket: 'prb-audit-test',
+          endpoint: undefined,
+          region: 'ap-south-1',
+          accessKeyId: 's3-test-id',
+          secretAccessKey: SECRET,
+        },
+        retentionDays: 3650,
+        linkIntervalSeconds: 60,
+        unlinkedMaxAgeMinutes: 60,
+      },
+    });
+    for (const days of [1, 3650, 36500]) {
+      expect(
+        loadWorkerConfig(env({ AUDIT_RETENTION_DAYS: String(days) })).audit.retentionDays,
+      ).toBe(days);
+    }
+    for (const bad of ['0', '-1', '36501', '3.5', 'abc', '', undefined]) {
+      expect(variablesOf(env({ AUDIT_RETENTION_DAYS: bad })), String(bad)).toEqual([
+        'AUDIT_RETENTION_DAYS',
+      ]);
+    }
+    expect(variablesOf(env({ AUDIT_S3_BUCKET: '' }))).toEqual(['AUDIT_S3_BUCKET']);
+    expect(variablesOf(env({ AUDIT_S3_BUCKET: undefined }))).toEqual(['AUDIT_S3_BUCKET']);
+  });
+
+  it('TC-R1-03-80 (all variables) a bad setting of all services and a bad audit setting are named together', () => {
+    expect(
+      variablesOf(env({ REDIS_URL: 'http://localhost:6379', AUDIT_RETENTION_DAYS: '0' })),
+    ).toEqual(['REDIS_URL', 'AUDIT_RETENTION_DAYS']);
+  });
+
+  it('TC-R1-03-80 (endpoint) AUDIT_S3_ENDPOINT is optional, and must be an http or https URL', () => {
+    expect(
+      loadWorkerConfig(env({ AUDIT_S3_ENDPOINT: 'http://localhost:8333' })).audit.s3.endpoint,
+    ).toBe('http://localhost:8333');
+    expect(
+      loadWorkerConfig(env({ AUDIT_S3_ENDPOINT: 'https://s3.ap-south-1.amazonaws.com' })).audit.s3
+        .endpoint,
+    ).toBe('https://s3.ap-south-1.amazonaws.com');
+    for (const bad of ['localhost:8333', 'not a url', '', 'ftp://localhost:8333', 'http://']) {
+      expect(variablesOf(env({ AUDIT_S3_ENDPOINT: bad })), bad).toEqual(['AUDIT_S3_ENDPOINT']);
+    }
+  });
+
+  it('TC-R1-03-80 (endpoint user info) AUDIT_S3_ENDPOINT with a user name or password is refused without the secret', () => {
+    for (const bad of [
+      'http://key:secret@localhost:9000',
+      'http://key@localhost:9000',
+      'http://:secret@localhost:9000',
+    ]) {
+      expect(variablesOf(env({ AUDIT_S3_ENDPOINT: bad })), bad).toEqual(['AUDIT_S3_ENDPOINT']);
+      try {
+        loadWorkerConfig(env({ AUDIT_S3_ENDPOINT: bad }));
+        expect.unreachable();
+      } catch (error) {
+        expect((error as Error).message).not.toContain('secret');
+        expect(String(error)).not.toContain('secret');
+        expect(JSON.stringify(error)).not.toContain('secret');
+      }
+    }
+    expect(
+      loadWorkerConfig(env({ AUDIT_S3_ENDPOINT: 'http://localhost:9000' })).audit.s3.endpoint,
+    ).toBe('http://localhost:9000');
+  });
+
+  it('TC-R1-03-80 (endpoint http only in development and test) a plain http endpoint is refused in production and without a known NODE_ENV', () => {
+    const http = 'http://store:8333';
+    const https = 'https://s3.ap-south-1.amazonaws.com';
+    // production, or a missing or other NODE_ENV (fail closed): http is refused.
+    expect(variablesOf(env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http }))).toEqual([
+      'AUDIT_S3_ENDPOINT',
+    ]);
+    expect(variablesOf(env({ NODE_ENV: undefined, AUDIT_S3_ENDPOINT: http }))).toEqual([
+      'NODE_ENV',
+      'AUDIT_S3_ENDPOINT',
+    ]);
+    expect(variablesOf(env({ NODE_ENV: 'staging', AUDIT_S3_ENDPOINT: http }))).toEqual([
+      'NODE_ENV',
+      'AUDIT_S3_ENDPOINT',
+    ]);
+    // With another bad audit setting, both are named.
+    expect(
+      variablesOf(
+        env({ NODE_ENV: 'production', AUDIT_S3_ENDPOINT: http, AUDIT_RETENTION_DAYS: '0' }),
+      ),
+    ).toEqual(['AUDIT_S3_ENDPOINT', 'AUDIT_RETENTION_DAYS']);
+    // https and "not set" (AWS) work in each environment; http in development and test.
+    for (const nodeEnv of ['production', 'development', 'test']) {
+      expect(
+        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: https })).audit.s3.endpoint,
+        nodeEnv,
+      ).toBe(https);
+      expect(
+        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: undefined })).audit.s3
+          .endpoint,
+        nodeEnv,
+      ).toBeUndefined();
+    }
+    for (const nodeEnv of ['development', 'test']) {
+      expect(
+        loadWorkerConfig(env({ NODE_ENV: nodeEnv, AUDIT_S3_ENDPOINT: http })).audit.s3.endpoint,
+        nodeEnv,
+      ).toBe(http);
+    }
+  });
+
+  it('TC-R1-03-108 the link interval and the age of an unlinked row have a default and limits', () => {
+    expect(loadWorkerConfig(env()).audit.linkIntervalSeconds).toBe(60);
+    // 3600 s is 60 minutes, the default age: the age must be more than the interval, so this
+    // test sets an age of 61 minutes for the interval 3600.
+    for (const seconds of [10, 3600]) {
+      expect(
+        loadWorkerConfig(
+          env({
+            AUDIT_LINK_INTERVAL_SECONDS: String(seconds),
+            AUDIT_UNLINKED_MAX_AGE_MINUTES: '61',
+          }),
+        ).audit.linkIntervalSeconds,
+      ).toBe(seconds);
+    }
+    expect(
+      loadWorkerConfig(env({ AUDIT_LINK_INTERVAL_SECONDS: '10' })).audit.linkIntervalSeconds,
+    ).toBe(10);
+    expect(variablesOf(env({ AUDIT_LINK_INTERVAL_SECONDS: '3600' }))).toEqual([
+      'AUDIT_LINK_INTERVAL_SECONDS',
+      'AUDIT_UNLINKED_MAX_AGE_MINUTES',
+    ]);
+    for (const bad of ['9', '3601', '0', '1.5', 'abc', '']) {
+      expect(variablesOf(env({ AUDIT_LINK_INTERVAL_SECONDS: bad })), bad).toEqual([
+        'AUDIT_LINK_INTERVAL_SECONDS',
+      ]);
+    }
+
+    expect(loadWorkerConfig(env()).audit.unlinkedMaxAgeMinutes).toBe(60);
+    for (const minutes of [5, 10080]) {
+      expect(
+        loadWorkerConfig(env({ AUDIT_UNLINKED_MAX_AGE_MINUTES: String(minutes) })).audit
+          .unlinkedMaxAgeMinutes,
+      ).toBe(minutes);
+    }
+    for (const bad of ['4', '10081', 'abc', '']) {
+      expect(variablesOf(env({ AUDIT_UNLINKED_MAX_AGE_MINUTES: bad })), bad).toEqual([
+        'AUDIT_UNLINKED_MAX_AGE_MINUTES',
+      ]);
+    }
+
+    // The age in seconds must be more than the interval.
+    expect(
+      variablesOf(
+        env({ AUDIT_LINK_INTERVAL_SECONDS: '600', AUDIT_UNLINKED_MAX_AGE_MINUTES: '10' }),
+      ),
+    ).toEqual(['AUDIT_LINK_INTERVAL_SECONDS', 'AUDIT_UNLINKED_MAX_AGE_MINUTES']);
+    const config = loadWorkerConfig(
+      env({ AUDIT_LINK_INTERVAL_SECONDS: '600', AUDIT_UNLINKED_MAX_AGE_MINUTES: '11' }),
+    );
+    expect(config.audit.linkIntervalSeconds).toBe(600);
+    expect(config.audit.unlinkedMaxAgeMinutes).toBe(11);
+  });
+
+  it('TC-R1-03-115 the region has a default, and the 2 S3 keys are both set or both not set', () => {
+    const none = env({ AUDIT_S3_ACCESS_KEY_ID: undefined, AUDIT_S3_SECRET_ACCESS_KEY: undefined });
+    const config = loadWorkerConfig(none);
+    expect(config.audit.s3.region).toBe('ap-south-1');
+    expect(config.audit.s3.accessKeyId).toBeUndefined();
+    expect(config.audit.s3.secretAccessKey).toBeUndefined();
+
+    // (a) and (b)
+    expect(loadWorkerConfig({ ...none, AUDIT_S3_REGION: 'ap-south-2' }).audit.s3.region).toBe(
+      'ap-south-2',
+    );
+    expect(variablesOf({ ...none, AUDIT_S3_REGION: '' })).toEqual(['AUDIT_S3_REGION']);
+
+    // (c) and (d): only 1 key.
+    const bothKeys = ['AUDIT_S3_ACCESS_KEY_ID', 'AUDIT_S3_SECRET_ACCESS_KEY'];
+    expect(variablesOf({ ...none, AUDIT_S3_ACCESS_KEY_ID: 's3-test-id' })).toEqual(bothKeys);
+    expect(variablesOf({ ...none, AUDIT_S3_SECRET_ACCESS_KEY: SECRET })).toEqual(bothKeys);
+
+    // (e)
+    const both = loadWorkerConfig({
+      ...none,
+      AUDIT_S3_ACCESS_KEY_ID: 's3-test-id',
+      AUDIT_S3_SECRET_ACCESS_KEY: SECRET,
+    });
+    expect(both.audit.s3.accessKeyId).toBe('s3-test-id');
+    expect(both.audit.s3.secretAccessKey).toBe(SECRET);
+  });
+});

@@ -1,0 +1,113 @@
+// The data triggers of the audit log (design 14.2). The runner calls ensureAuditTriggers after
+// each migration file: each new data table gets its triggers, and a file that leaves an audit
+// trigger missing, changed or disabled fails. The SQL functions are in migration 0002.
+import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
+import { MigrationError } from './errors.js';
+
+// The file that makes the audit log. From this file on, each file is checked.
+export const AUDIT_MIGRATION = '0002_audit_log';
+
+export interface TriggerProblem {
+  table_name: string;
+  problem: string;
+}
+
+// The trigger check (finding I2): one fixed text, the same as the body of audit_trigger_problems()
+// in migration 0002. It reads only the catalog, so a migration file cannot switch it off by a
+// change of a function. It runs with search_path pg_catalog, pg_temp: a file cannot put its own
+// objects in front of the catalog. Call it in a transaction; the search_path is restored after it.
+export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<TriggerProblem[]> {
+  const saved = await sql<{
+    path: string;
+  }>`select pg_catalog.current_setting('search_path') as path`.execute(db);
+  await sql`select pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true)`.execute(db);
+  const result = await sql<TriggerProblem>`
+  select r.table_name, r.problem from (
+    select t.relname::text as table_name, e.name::text as problem
+      from (select c.oid, c.relname,
+              case when c.relname in ('audit_event', 'audit_change') then 'audit' else 'data' end
+                as kind,
+              (select coalesce(pg_catalog.string_agg(pg_catalog.convert_to(a.attname::text, 'UTF8')
+                  || pg_catalog.decode('00', 'hex'), ''::bytea order by k.n), ''::bytea)
+                 from pg_constraint p
+                 cross join lateral pg_catalog.unnest(p.conkey) with ordinality as k(attnum, n)
+                 join pg_attribute a on a.attrelid = p.conrelid and a.attnum = k.attnum
+                where p.conrelid = c.oid and p.contype = 'p') as key_args
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public' and c.relkind = 'r') as t
+      join (values ('data', 'audit_row', 'public.audit_record_change()', 29),
+          ('data', 'audit_truncate', 'public.audit_record_change()', 32),
+          ('audit', 'audit_stamp', 'public.audit_stamp()', 7),
+          ('audit', 'audit_guard_row', 'public.audit_guard_row()', 27),
+          ('audit', 'audit_guard_stmt', 'public.audit_guard_stmt()', 58))
+        as e(kind, name, fn, type) on e.kind = t.kind
+     where not exists (select 1 from pg_trigger g
+        where g.tgrelid = t.oid and g.tgname = e.name
+          and g.tgfoid = pg_catalog.to_regprocedure(e.fn) and g.tgtype = e.type
+          and g.tgqual is null and pg_catalog.cardinality(g.tgattr::int2[]) = 0
+          and g.tgenabled in ('O', 'A')
+          and g.tgargs = case when e.name = 'audit_row' then t.key_args else ''::bytea end)
+    union all
+    select v.name, 'missing'
+      from (values ('audit_event'), ('audit_change')) as v(name)
+     where not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relname::text = v.name and c.relkind = 'r')
+    union all
+    select c.relname::text, 'unlogged'
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and c.relkind = 'r' and c.relpersistence <> 'p'
+    union all
+    select n.nspname || '.' || c.relname, 'not_in_public'
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where c.relkind in ('r', 'p') and n.nspname <> 'public'
+       and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+    union all
+    select c.relname::text, g.tgname::text
+      from pg_trigger g join pg_class c on c.oid = g.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and c.relkind = 'r' and not g.tgisinternal
+       and g.tgname not in ('audit_stamp', 'audit_guard_row', 'audit_guard_stmt')
+    union all
+    select c.relname::text, 'rule:' || w.rulename
+      from pg_rewrite w join pg_class c on c.oid = w.ev_class
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and c.relkind = 'r'
+  ) as r
+  order by r.table_name collate "C", r.problem collate "C"`.execute(db);
+  await sql`select pg_catalog.set_config('search_path', ${saved.rows[0]?.path ?? ''}, true)`.execute(
+    db,
+  );
+  return result.rows;
+}
+
+// `required`: the audit part is there, or comes with this file (AUDIT_MIGRATION is in the history
+// at the start of the run, or is this file or a file before it in the run). Then a missing
+// audit_ensure_triggers() is a failure too: a file must not drop the check with the function.
+export async function ensureAuditTriggers(
+  trx: Transaction<unknown>,
+  migration: string,
+  required: boolean,
+): Promise<void> {
+  if (!required) return;
+  const found = await sql<{
+    present: boolean;
+  }>`select pg_catalog.to_regprocedure('public.audit_ensure_triggers()') is not null as present`.execute(
+    trx,
+  );
+  if (found.rows[0]?.present !== true) {
+    throw new MigrationError('audit_trigger_disabled', {
+      migration,
+      detail: 'public.audit_ensure_triggers() is missing',
+    });
+  }
+  await sql`select public.audit_ensure_triggers()`.execute(trx);
+  const problems = await auditTriggerProblems(trx);
+  if (problems.length > 0) {
+    // The names come from the catalog. The CLI redacts each line as for a PostgreSQL message.
+    const detail = problems.map((p) => `${p.table_name}: ${p.problem}`).join(', ');
+    throw new MigrationError('audit_trigger_disabled', { migration, detail });
+  }
+}

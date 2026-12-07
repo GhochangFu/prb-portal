@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 
+// Made at run time (no password text in the repository).
+const DB_PASSWORD = testPassword('app');
 const mainJs = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 
 describe('main.js', () => {
@@ -12,7 +15,7 @@ describe('main.js', () => {
         NODE_ENV: 'test',
         API_GROUP: 'public',
         PORT: '39123',
-        CENTRAL_DATABASE_URL: 'postgres://prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+        CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
         REDIS_URL: 'redis://localhost:6379',
         LOG_LEVEL: 'info',
       },
@@ -27,6 +30,6 @@ describe('main.js', () => {
     expect(code).toBe(1);
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(stderr).toContain('API_GROUP');
-    expect(stderr + stdout).not.toContain('S3cr3t-Pw9');
+    expect(stderr + stdout).not.toContain(DB_PASSWORD);
   });
 });

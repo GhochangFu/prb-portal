@@ -14,6 +14,7 @@ export function testConfig(
     centralDatabaseUrl: urls.postgresUrl,
     redisUrl: urls.redisUrl,
     logLevel: 'info',
+    trustProxyHops: 0,
   };
 }
 

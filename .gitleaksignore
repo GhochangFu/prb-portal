@@ -1,0 +1,7 @@
+# Findings of gitleaks that stay in the git history. gitleaks scans each commit, and pushed
+# history is never rewritten, so a removed literal is still found in the commit that added it.
+#
+# eb638c2 (R1-03): a fake password of a throwaway test login (prb_probe) in a Testcontainers
+# database; it was never a real secret. The test files now make their passwords at run time
+# (testPassword of @prb/testing).
+eb638c294585a2c1dd828f6a170944781aa468c5:packages/db/test/audit-tables.test.ts:generic-api-key:19

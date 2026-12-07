@@ -11,6 +11,8 @@ export interface AppConfig {
   centralDatabaseUrl: string;
   redisUrl: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug';
+  // The number of reverse proxies in front of the API whose X-Forwarded-For is trusted (0 to 10).
+  trustProxyHops: number;
 }
 
 export class ConfigError extends Error {
@@ -42,6 +44,12 @@ const schema = z.object({
   CENTRAL_DATABASE_URL: urlWithScheme(['postgres:', 'postgresql:']),
   REDIS_URL: urlWithScheme(['redis:', 'rediss:']),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug']),
+  // A whole number from 0 to 10. The default is 0 (no proxy: X-Forwarded-For is not used).
+  TRUST_PROXY_HOPS: z
+    .string()
+    .regex(/^[0-9]{1,2}$/)
+    .refine((value) => Number(value) <= 10)
+    .optional(),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -59,5 +67,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     centralDatabaseUrl: s.CENTRAL_DATABASE_URL,
     redisUrl: s.REDIS_URL,
     logLevel: s.LOG_LEVEL,
+    trustProxyHops: s.TRUST_PROXY_HOPS === undefined ? 0 : Number(s.TRUST_PROXY_HOPS),
   };
 }

@@ -227,6 +227,30 @@ describe('command line tool', () => {
     expect(text).not.toContain('u:pw@h');
   });
 
+  it('TC-R1-03-31 migrate names the audit trigger problems of the failed drive, with no secret', async () => {
+    await world.drives('drive_a');
+    const dir = await testFolder('drive', {
+      '9208_test_disable': 'alter table application disable trigger all',
+    });
+    const io = recordIo();
+    const env = { MIGRATION_DATABASE_URL: world.migratorUrl, PRB_APP_PASSWORD: APP_PASSWORD };
+    expect(await runCli(['migrate', '--drive-migrations', dir], env, io)).toBe(1);
+    const text = io.lines.join('\n');
+    expect(text).toContain(
+      'drive drive_a: failed at 9208_test_disable (audit_trigger_disabled): application: audit_row, application: audit_truncate',
+    );
+
+    // A name from the catalog goes through the same redaction as a PostgreSQL message.
+    const leak = await testFolder('drive', {
+      '9302_test_leak_name': `create schema s; create table s."t ${MIGRATOR_PASSWORD}" (id int);`,
+    });
+    const leakIo = recordIo();
+    expect(await runCli(['migrate', '--drive-migrations', leak], env, leakIo)).toBe(1);
+    const leakText = leakIo.lines.join('\n');
+    expect(leakText).toContain('(audit_trigger_disabled): s.t ***: not_in_public');
+    expect(leakText).not.toContain(MIGRATOR_PASSWORD);
+  });
+
   it('TC-R1-02-42 a URL password with a bare percent sign gives exit code 1, never a throw', async () => {
     await world.stateC();
     const odd = 'postgres://u:ab%zz@h/d';
@@ -307,7 +331,7 @@ describe('command line tool', () => {
       expectNoSecret(missing.lines.join('\n'));
     }
     const badUrl = recordIo();
-    const badEnv = { ...env, BOOTSTRAP_DATABASE_URL: 'not a url with app-Test-Pw2' };
+    const badEnv = { ...env, BOOTSTRAP_DATABASE_URL: `not a url with ${APP_PASSWORD}` };
     expect(await runCli(['bootstrap'], badEnv, badUrl)).toBe(1);
     expect(badUrl.lines.join('\n')).toContain('BOOTSTRAP_DATABASE_URL');
     expectNoSecret(badUrl.lines.join('\n'));

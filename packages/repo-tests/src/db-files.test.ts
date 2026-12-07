@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ESLint } from 'eslint';
+import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -41,7 +42,14 @@ describe('db package files', () => {
         expect(readFileSync(file, 'utf8'), file).not.toContain('eslint-disable');
       }
 
-      const eslint = new ESLint({ cwd: repoRoot });
+      // Only the SQL rule, a syntax rule: no TypeScript program is built. A typed lint of all
+      // of packages/db took minutes in CI and slowed the other tests of this package; the full
+      // typed lint of the repository is the job lint.
+      const eslint = new ESLint({
+        cwd: repoRoot,
+        overrideConfig: { files: ['**/*.ts'], ...tseslint.configs.disableTypeChecked },
+        ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-syntax',
+      });
       const results = await eslint.lintFiles(['packages/db/src', 'packages/db/test']);
       expect(results.length).toBeGreaterThan(5);
       expect(results.reduce((sum, r) => sum + r.errorCount, 0)).toBe(0);

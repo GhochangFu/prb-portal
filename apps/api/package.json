@@ -16,6 +16,7 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",
     "@prb/db": "workspace:*",
+    "@prb/test-world": "workspace:*",
     "@prb/testing": "workspace:*",
     "@swc/core": "^1.16.22",
     "@testcontainers/postgresql": "^12.2.2",
@@ -37,6 +39,7 @@
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "kysely": "^0.29.9",
     "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0"
   }

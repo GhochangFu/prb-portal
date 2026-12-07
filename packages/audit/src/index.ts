@@ -1,0 +1,36 @@
+export { AuditError, AuditJobError } from './errors.js';
+export type { AuditErrorCode, AuditJobErrorCode } from './errors.js';
+export { ACTOR_ROLES, isAuditIp, validateAuditContext } from './context.js';
+export type { ActorRole, AuditContext } from './context.js';
+export { withAudit } from './with-audit.js';
+export type { WithAuditOptions } from './with-audit.js';
+export { JsonNumber, canonicalJson, parseLossless } from './canonical-json.js';
+export type { JsonValue } from './canonical-json.js';
+export {
+  AUDIT_CHANGE_COLUMNS,
+  AUDIT_EVENT_COLUMNS,
+  auditHash,
+  auditLine,
+  parseAuditLine,
+} from './hash.js';
+export type { AuditRow, AuditTable } from './hash.js';
+export { checkAuditChain } from './chain-check.js';
+export type { ChainCheckOptions, ChainCheckResult, ChainReason } from './chain-check.js';
+export { runAuditLink } from './jobs/link.js';
+export type { AuditJobDeps, AuditLinkEntry, AuditLogger } from './jobs/link.js';
+export { runAuditChainCheck } from './jobs/chain-check.js';
+export type { AuditChainCheckDeps, AuditChainCheckEntry } from './jobs/chain-check.js';
+export { runAuditDailyCopy } from './jobs/daily-copy.js';
+export { errorFields } from './jobs/failures.js';
+export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
+export { MAX_COPY_OBJECT_BYTES, createS3AuditStore } from './store.js';
+export type {
+  AuditS3Config,
+  AuditStore,
+  AuditStoreKey,
+  AuditStoreTimeouts,
+  AuditStoredVersion,
+} from './store.js';
+export { endOfIstDay, istDay, objectKeys, retainUntil } from './days.js';
+export { loadAuditJobsConfig } from './config.js';
+export type { AuditJobsConfig } from './config.js';

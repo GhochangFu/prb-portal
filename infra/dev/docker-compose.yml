@@ -50,7 +50,21 @@ services:
   s3:
     <<: *hardening
     image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
-    command: ['server', '-dir=/data', '-ip=s3', '-ip.bind=0.0.0.0', '-s3', '-s3.port=9000']
+    # SSE-S3 needs a key-encryption key (s3.sse.kek, 256 bits as hex). It is made once, on the
+    # first start, and kept in the data volume, so the encrypted objects stay readable after a
+    # restart. No key is in this file or in .env.example.
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        if [ ! -s /data/sse.kek ]; then
+          umask 077
+          od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > /data/sse.kek.new
+          mv /data/sse.kek.new /data/sse.kek
+        fi
+        WEED_S3_SSE_KEK=$$(cat /data/sse.kek)
+        export WEED_S3_SSE_KEK
+        exec /entrypoint.sh server -dir=/data -ip=s3 -ip.bind=0.0.0.0 -s3 -s3.port=9000
     ports:
       - '127.0.0.1:9000:9000'
     volumes:
@@ -59,13 +73,17 @@ services:
     tmpfs:
       - /tmp
     healthcheck:
-      # Healthy only when the bucket prb-dev exists (s3-init makes it).
-      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9000/prb-dev']
+      # Healthy only when the buckets prb-dev and prb-audit-dev exist (s3-init makes them).
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null http://127.0.0.1:9000/prb-dev && wget -q -O /dev/null http://127.0.0.1:9000/prb-audit-dev',
+        ]
       interval: 2s
       timeout: 3s
       retries: 30
 
-  # Makes the bucket prb-dev, then stops.
+  # Makes the bucket prb-dev and the bucket prb-audit-dev (with Object Lock), then stops.
   s3-init:
     <<: *hardening
     image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
@@ -73,12 +91,13 @@ services:
       s3:
         condition: service_started
     entrypoint: ['/bin/sh', '-c']
-    # Create the bucket when the S3 server is ready (30 tries).
+    # Create the buckets when the S3 server is ready (30 tries). The audit bucket needs Object Lock.
     command:
       - |
         for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
           echo "s3.bucket.create -name prb-dev" | weed shell -master=s3:9333 >/dev/null 2>&1
-          wget -q -O /dev/null http://s3:9000/prb-dev && exit 0
+          echo "s3.bucket.create -name prb-audit-dev -withLock" | weed shell -master=s3:9333 >/dev/null 2>&1
+          wget -q -O /dev/null http://s3:9000/prb-dev && wget -q -O /dev/null http://s3:9000/prb-audit-dev && exit 0
           sleep 1
         done
         exit 1

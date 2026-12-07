@@ -1,5 +1,6 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
+import { testPassword } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer } from '@testcontainers/redis';
 import request from 'supertest';
@@ -7,6 +8,8 @@ import { afterEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/app.factory.js';
 import { LogCapture, testConfig } from './helpers.js';
 
+// Made at run time (no password text in the repository).
+const DB_PASSWORD = testPassword('pg');
 const shared = { postgresUrl: inject('postgresUrl'), redisUrl: inject('redisUrl') };
 const open: INestApplication[] = [];
 
@@ -47,7 +50,7 @@ describe('health when a dependency is down', () => {
 
   it('TC-R1-01-16 reports postgres down with 503 and does not show the password', async () => {
     const pg = await new PostgreSqlContainer('postgres:16-alpine')
-      .withPassword('S3cr3t-Pw9')
+      .withPassword(DB_PASSWORD)
       .start();
     const server = await healthOf({ ...shared, postgresUrl: pg.getConnectionUri() });
     expect((await request(server).get('/health')).status).toBe(200);
@@ -59,7 +62,7 @@ describe('health when a dependency is down', () => {
       group: 'candidate',
       checks: { postgres: 'down', redis: 'up' },
     });
-    expect(res.text).not.toContain('S3cr3t-Pw9');
+    expect(res.text).not.toContain(DB_PASSWORD);
     expectNoDetail(res.text);
   });
 });

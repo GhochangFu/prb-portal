@@ -5,6 +5,7 @@ import {
   migrateAllDrives,
   refreshFlatViews,
 } from '../src/index.js';
+import { withTestActor } from './support/actor.js';
 import { driveDb, withAdmin, withLogin, withMigratorDefault } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
@@ -51,8 +52,8 @@ async function state67(): Promise<number | null> {
   });
   await addDriveColumn('drive_a', 'x_height_cm', 'integer', m());
   return withLogin(world, APP_LOGIN, driveDb('drive_a'), async (client) => {
-    const result = await client.query(
-      "update application set x_height_cm = 170 where application_no = 'A-0001'",
+    const result = await withTestActor(client, () =>
+      client.query("update application set x_height_cm = 170 where application_no = 'A-0001'"),
     );
     return result.rowCount;
   });
@@ -93,8 +94,8 @@ describe('addDriveColumn', () => {
     await refreshFlatViews('drive_a', ['x_height_cm'], m());
     await addDriveColumn('drive_a', 'x_height_cm', 'integer', m());
     await withLogin(world, APP_LOGIN, driveDb('drive_a'), async (client) => {
-      await client.query(
-        "update application set x_height_cm = 170 where application_no = 'A-0001'",
+      await withTestActor(client, () =>
+        client.query("update application set x_height_cm = 170 where application_no = 'A-0001'"),
       );
     });
     await withAdmin(world, driveDb('drive_a'), async (client) => {

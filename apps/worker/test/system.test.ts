@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { AppConfig } from '@prb/config';
 import { startRedis, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents } from 'bullmq';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { WorkerConfig } from '../src/config.js';
 import { startWorker } from '../src/worker.js';
 import { QUEUES } from '../src/queues.js';
 
@@ -22,7 +22,9 @@ afterAll(async () => {
   await redis.stop();
 });
 
-function config(): AppConfig {
+// The audit settings are fake: these tests start the worker without the audit schedule, and add
+// no audit job.
+function config(): WorkerConfig {
   return {
     nodeEnv: 'test',
     apiGroup: 'candidate',
@@ -30,13 +32,26 @@ function config(): AppConfig {
     centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
     redisUrl: redis.url,
     logLevel: 'error',
+    trustProxyHops: 0,
+    audit: {
+      s3: {
+        bucket: 'prb-audit-test',
+        endpoint: 'http://127.0.0.1:9',
+        region: 'ap-south-1',
+        accessKeyId: undefined,
+        secretAccessKey: undefined,
+      },
+      retentionDays: 3650,
+      linkIntervalSeconds: 60,
+      unlinkedMaxAgeMinutes: 60,
+    },
   };
 }
 
 // A worker, a queue and queue events with a new prefix, so each test has a new, empty queue.
 async function setup() {
   const prefix = `test-${randomUUID()}`;
-  const worker = await startWorker(config(), { prefix });
+  const worker = await startWorker(config(), { prefix, schedule: false });
   const connection = new Redis(redis.url, { maxRetriesPerRequest: null });
   const queue = new Queue(QUEUES.system, { connection, prefix });
   const events = new QueueEvents(QUEUES.system, { connection: { url: redis.url }, prefix });

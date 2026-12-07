@@ -42,6 +42,9 @@ export async function createApp(
   };
   const app = await NestFactory.create<NestExpressApplication>(root, nestOptions);
   app.disable('x-powered-by');
+  // req.ip is the client address that the last trustProxyHops proxies give in X-Forwarded-For.
+  // With 0, X-Forwarded-For is not used and req.ip is the address of the connection.
+  app.set('trust proxy', config.trustProxyHops);
   app.use(createHttpLogger(logger));
   app.use(helmet());
   app.useGlobalPipes(

@@ -8,7 +8,7 @@ import { historyOf, withAdmin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { fileNames } from './support/migration-files.js';
-import { startWorld, type World } from './support/world.js';
+import { MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
 const CENTRAL_DIR = fileURLToPath(new URL('../migrations/central/', import.meta.url));
 
@@ -165,7 +165,7 @@ describe('migrateCentral', () => {
       });
       const e = error as MigrationError;
       for (const text of [e.message, String(e), JSON.stringify(e)]) {
-        expect(text).not.toContain('mig-Test-Pw1');
+        expect(text).not.toContain(MIGRATOR_PASSWORD);
         expect(text).not.toContain('postgres://');
       }
       expect(await tables(client)).not.toContain('t_probe');

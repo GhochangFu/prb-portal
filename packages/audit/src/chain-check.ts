@@ -1,0 +1,475 @@
+// The check of the hash chain of one audit table (design 14.3). It only reads. The steps, in this
+// order; the first problem is the result:
+// 1. audit_trigger_problems() of the database;
+// 2. the linked rows in seq order: seq, hash and prev_hash of each row;
+// 3. the highest last seq of audit_chain_check (central database) for this database and table;
+// 4. an unlinked row that is older than the limit.
+// With a store (the write-once copies of design 14.4), also these steps:
+// - the manifests of the table (the oldest version of each *.manifest.json key, also of a key with
+//   a delete marker; never audit_copy). A manifest key that is not the key of a day, or a manifest
+//   over 4096 bytes, is a copy_mismatch without a seq.
+//   They are read before step 2: each row of a manifest was linked before the manifest was put, so
+//   step 2 reads it. The highest lastSeq of the manifests is also an expected last seq of step 3;
+// - after step 2, for each manifest with rows: the oldest version of its data object, and each line
+//   of it compared with the linked row of its seq;
+// - after step 2, the coverage of the copies: a linked row with linked_at before 00:00 IST of the
+//   day before the check day, and a seq above the highest lastSeq of the manifests (0 without a
+//   manifest), has no copy in time. It is a copy_mismatch at the lowest such seq. The check day is
+//   the IST day of `now` when it is given, else of the database time.
+// A problem of step 1 or 2 is the result. Else the problem with the lowest seq of step 3 and of the
+// copies is the result (a problem without a known seq after the others), then step 4.
+// The table name is never put into SQL text: each query has one fixed statement for each table.
+import { createHash } from 'node:crypto';
+import { sql, type Kysely } from 'kysely';
+import { JsonNumber, parseLossless } from './canonical-json.js';
+import { openAuditDatabases } from './databases.js';
+import { addDays, copyPrefix, endOfIstDay, istDay } from './days.js';
+import { auditHash, parseAuditLine, type AuditRow, type AuditTable } from './hash.js';
+import { readLinkedRows } from './rows.js';
+import {
+  MAX_COPY_OBJECT_BYTES,
+  storage,
+  type AuditStore,
+  type AuditStoredVersion,
+} from './store.js';
+
+export type ChainReason =
+  | 'hash_mismatch'
+  | 'prev_hash_mismatch'
+  | 'missing_row'
+  | 'copy_mismatch'
+  | 'trigger_missing'
+  | 'unlinked_row_too_old';
+
+export interface ChainCheckResult {
+  status: 'ok' | 'broken';
+  checkedRows: number; // the linked rows read before the first problem
+  lastSeq: number | null; // the seq of the last of those rows
+  firstBrokenSeq: number | null;
+  oldestUnlinkedId: string | null; // a bigint as text
+  reason: ChainReason | null;
+  triggerTable: string | null; // the table of a trigger_missing result (plan change P6)
+}
+
+export interface ChainCheckOptions {
+  url: string; // CENTRAL_DATABASE_URL (login prb_app)
+  database: string; // 'prb_central' or 'prb_drive_<code>'
+  table: AuditTable;
+  unlinkedMaxAgeMinutes?: number; // default 60
+  store?: AuditStore; // the write-once copies to compare with; none: no compare
+  now?: () => Date; // the time of the check day of the coverage rule; default: the database time
+}
+
+const PAGE_ROWS = 1000;
+const ZERO_HASH = '0'.repeat(64);
+const DEFAULT_MAX_AGE_MINUTES = 60;
+const MANIFEST_SUFFIX = '.manifest.json';
+// The key of a manifest after the prefix: the day YYYY/MM/DD.
+const MANIFEST_NAME = /^[0-9]{4}\/[0-9]{2}\/[0-9]{2}\.manifest\.json$/;
+const MAX_MANIFEST_BYTES = 4096;
+const DATA_SUFFIX = '.ndjson';
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+const INTEGER = /^-?[0-9]+$/;
+const INT8_MAX = 2n ** 63n - 1n;
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+interface Walk {
+  checkedRows: number;
+  lastSeq: bigint | null;
+}
+
+function result(walk: Walk, fields: Partial<ChainCheckResult>): ChainCheckResult {
+  return {
+    status: 'broken',
+    checkedRows: walk.checkedRows,
+    lastSeq: walk.lastSeq === null ? null : Number(walk.lastSeq),
+    firstBrokenSeq: null,
+    oldestUnlinkedId: null,
+    reason: null,
+    triggerTable: null,
+    ...fields,
+  };
+}
+
+// Step 1. A problem of a data table is a problem of audit_change (its rows go there).
+async function triggerProblem(db: Kysely<unknown>, table: AuditTable): Promise<string | undefined> {
+  const problems = await sql<{
+    table_name: string;
+  }>`select table_name from public.audit_trigger_problems()`.execute(db);
+  const forTable = (name: string): boolean =>
+    table === 'audit_event' ? name === 'audit_event' : name !== 'audit_event';
+  return problems.rows.find((row) => forTable(row.table_name))?.table_name;
+}
+
+// The row of the line and its hash, or null when the line cannot be read or hashed. Only a changed
+// row gives null (for example a recorded_at of infinity gives a TypeError of auditHash). This is
+// code without the database: no error of the connection comes from here.
+function readRow(line: string, table: AuditTable): { row: AuditRow; hash: string } | null {
+  try {
+    const row = parseAuditLine(line);
+    return { row, hash: auditHash(row, table) };
+  } catch {
+    return null;
+  }
+}
+
+// Step 2. Reads pages of PAGE_ROWS rows, each in its own short transaction.
+async function walkChain(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  walk: Walk,
+): Promise<Partial<ChainCheckResult> | undefined> {
+  let prevHash = ZERO_HASH;
+  // The first page has no lower bound: a row with seq 0 or less (down to the lowest bigint) is not
+  // in the chain, and is a problem of the first row.
+  let afterSeq: bigint | null = null;
+  for (;;) {
+    const rows = await readLinkedRows(db, table, afterSeq, PAGE_ROWS);
+    for (const linked of rows) {
+      const seq = BigInt(linked.seq);
+      const expected = walk.lastSeq === null ? 1n : walk.lastSeq + 1n;
+      if (seq !== expected) return { reason: 'missing_row', firstBrokenSeq: Number(expected) };
+      const read = readRow(linked.line, table);
+      if (read === null || read.row.hash !== read.hash) {
+        return { reason: 'hash_mismatch', firstBrokenSeq: Number(seq) };
+      }
+      if (read.row.prev_hash !== prevHash) {
+        return { reason: 'prev_hash_mismatch', firstBrokenSeq: Number(seq) };
+      }
+      prevHash = read.hash;
+      walk.lastSeq = seq;
+      walk.checkedRows += 1;
+    }
+    if (rows.length < PAGE_ROWS) return undefined;
+    afterSeq = walk.lastSeq;
+  }
+}
+
+// Step 3. The highest last seq of the earlier checks of this database and table, or null.
+async function expectedLastSeq(
+  central: Kysely<unknown>,
+  database: string,
+  table: AuditTable,
+): Promise<bigint | null> {
+  const found = await sql<{ last: string | null }>`select max(last_seq)::text as last
+    from public.audit_chain_check
+    where database_name = ${database} and table_name = ${table}`.execute(central);
+  const last = found.rows[0]?.last ?? null;
+  return last === null ? null : BigInt(last);
+}
+
+// A problem of step 3 or of the copies. seq null: the seq is not known.
+interface Problem {
+  reason: ChainReason;
+  seq: bigint | null;
+}
+
+// The problem with the lowest seq; on the same seq, the first. A problem with seq null comes after
+// the others.
+function lowest(problems: readonly Problem[]): Problem | undefined {
+  let found: Problem | undefined;
+  for (const problem of problems) {
+    const lower =
+      found === undefined ||
+      (problem.seq !== null && (found.seq === null || problem.seq < found.seq));
+    if (lower) found = problem;
+  }
+  return found;
+}
+
+// A manifest with rows: its data object holds rowCount lines, of seq firstSeq to lastSeq.
+interface Manifest {
+  key: string;
+  firstSeq: bigint;
+  lastSeq: bigint;
+  rowCount: bigint;
+  sha256: string;
+  data: AuditStoredVersion | undefined; // the oldest version of the data object
+}
+
+interface Manifests {
+  withRows: Manifest[];
+  lastSeq: bigint | null; // the highest lastSeq
+  problems: Problem[]; // the manifests that cannot be read
+}
+
+// A seq of a copy: an integer JSON number from 1 to the highest bigint, or undefined.
+function seqOf(value: unknown): bigint | undefined {
+  if (!(value instanceof JsonNumber) || !INTEGER.test(value.source)) return undefined;
+  const seq = BigInt(value.source);
+  return seq >= 1n && seq <= INT8_MAX ? seq : undefined;
+}
+
+// The bytes as UTF-8 text, or undefined when they are not UTF-8.
+function decode(bytes: Uint8Array): string | undefined {
+  try {
+    return UTF8.decode(bytes);
+  } catch {
+    return undefined;
+  }
+}
+
+// The JSON object of the text, or undefined when the text is not one.
+function jsonObject(text: string): Record<string, unknown> | undefined {
+  try {
+    const value = parseLossless(text);
+    const isObject =
+      typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value) &&
+      !(value instanceof JsonNumber);
+    return isObject ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Reads one manifest: the manifest written by the daily copy ({ firstSeq, lastSeq, rowCount,
+// lastHash, sha256 }), with rows or without. Else a problem at its firstSeq, if that is known.
+function readManifest(
+  key: string,
+  bytes: Uint8Array,
+  data: AuditStoredVersion | undefined,
+): Manifest | 'empty' | Problem {
+  const text = decode(bytes);
+  const fields = text === undefined ? undefined : jsonObject(text);
+  const firstSeq = seqOf(fields?.firstSeq);
+  const lastSeq = seqOf(fields?.lastSeq);
+  const rowCount = fields?.rowCount;
+  const sha256 = fields?.sha256;
+  if (typeof sha256 === 'string' && SHA256_HEX.test(sha256)) {
+    const isZero = rowCount instanceof JsonNumber && rowCount.source === '0';
+    if (isZero && fields?.firstSeq === null && fields.lastSeq === null) return 'empty';
+    const count = seqOf(rowCount);
+    if (firstSeq !== undefined && lastSeq !== undefined && count !== undefined) {
+      if (count === lastSeq - firstSeq + 1n) {
+        return { key, firstSeq, lastSeq, rowCount: count, sha256, data };
+      }
+    }
+  }
+  return { reason: 'copy_mismatch', seq: firstSeq ?? null };
+}
+
+// The manifests of the copies of the table, each read in its oldest version, from 1 listing of
+// the versions: a delete marker does not hide a key. A data object without a manifest is not read:
+// the next daily copy puts its manifest. A manifest at a key that is not the key of a day, with no
+// version, or over MAX_MANIFEST_BYTES is not read: it is a problem without a seq.
+async function readManifests(
+  store: AuditStore,
+  database: string,
+  table: AuditTable,
+): Promise<Manifests> {
+  const manifests: Manifests = { withRows: [], lastSeq: null, problems: [] };
+  const prefix = copyPrefix(database, table);
+  const keys = await storage(() => store.listOldest(prefix));
+  const versions = new Map(keys.map((entry) => [entry.key, entry.oldest]));
+  for (const { key, oldest } of keys) {
+    if (!key.endsWith(MANIFEST_SUFFIX)) continue;
+    const named = key.startsWith(prefix) && MANIFEST_NAME.test(key.slice(prefix.length));
+    if (!named || oldest === undefined || oldest.size > MAX_MANIFEST_BYTES) {
+      manifests.problems.push({ reason: 'copy_mismatch', seq: null });
+      continue;
+    }
+    const bytes = await storage(() => store.getVersion(key, oldest.versionId));
+    const dataKey = `${key.slice(0, -MANIFEST_SUFFIX.length)}${DATA_SUFFIX}`;
+    const read = readManifest(key, bytes, versions.get(dataKey));
+    if (read === 'empty') continue;
+    if ('reason' in read) {
+      manifests.problems.push(read);
+      continue;
+    }
+    manifests.withRows.push(read);
+    if (manifests.lastSeq === null || read.lastSeq > manifests.lastSeq) {
+      manifests.lastSeq = read.lastSeq;
+    }
+  }
+  return manifests;
+}
+
+// The seq and the hash of each line of a data object, or null when the number of lines is not
+// rowCount, or a line cannot be read or has a seq outside the manifest.
+function readLines(bytes: Uint8Array, manifest: Manifest): { seq: bigint; hash: unknown }[] | null {
+  const text = decode(bytes);
+  if (text === undefined) return null;
+  const lines = (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n');
+  if (BigInt(lines.length) !== manifest.rowCount) return null;
+  const read: { seq: bigint; hash: unknown }[] = [];
+  for (const line of lines) {
+    const fields = jsonObject(line);
+    const seq = seqOf(fields?.seq);
+    if (seq === undefined || seq < manifest.firstSeq || seq > manifest.lastSeq) return null;
+    read.push({ seq, hash: fields?.hash });
+  }
+  return read;
+}
+
+// The hash of each linked row with one of the seqs (bigint texts), by seq text.
+async function rowHashes(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  seqs: readonly string[],
+): Promise<Map<string, string>> {
+  const found =
+    table === 'audit_event'
+      ? await sql<{ seq: string; hash: string }>`select t.seq::text as seq, t.hash
+          from public.audit_event t where t.seq = any(${seqs}::bigint[])`.execute(db)
+      : await sql<{ seq: string; hash: string }>`select t.seq::text as seq, t.hash
+          from public.audit_change t where t.seq = any(${seqs}::bigint[])`.execute(db);
+  return new Map(found.rows.map((row) => [row.seq, row.hash]));
+}
+
+// Compares the data object of one manifest with the linked rows. The problem with the lowest seq,
+// or undefined. A data object that is missing, over MAX_COPY_OBJECT_BYTES (not read), with other
+// bytes than the manifest, with another number of lines than rowCount, or with a line that cannot
+// be read is a copy_mismatch at the firstSeq of the manifest.
+async function compareCopy(
+  db: Kysely<unknown>,
+  store: AuditStore,
+  table: AuditTable,
+  manifest: Manifest,
+): Promise<Problem | undefined> {
+  const atFirst: Problem = { reason: 'copy_mismatch', seq: manifest.firstSeq };
+  const { data } = manifest;
+  if (data === undefined || data.size > MAX_COPY_OBJECT_BYTES) return atFirst;
+  const dataKey = `${manifest.key.slice(0, -MANIFEST_SUFFIX.length)}${DATA_SUFFIX}`;
+  const bytes = await storage(() => store.getVersion(dataKey, data.versionId));
+  if (createHash('sha256').update(bytes).digest('hex') !== manifest.sha256) return atFirst;
+  const lines = readLines(bytes, manifest);
+  if (lines === null) return atFirst;
+  const problems: Problem[] = [];
+  for (let start = 0; start < lines.length; start += PAGE_ROWS) {
+    const page = lines.slice(start, start + PAGE_ROWS);
+    const hashes = await rowHashes(
+      db,
+      table,
+      page.map((line) => line.seq.toString()),
+    );
+    for (const line of page) {
+      const hash = hashes.get(line.seq.toString());
+      if (hash === undefined) problems.push({ reason: 'missing_row', seq: line.seq });
+      else if (hash !== line.hash) problems.push({ reason: 'copy_mismatch', seq: line.seq });
+    }
+  }
+  return lowest(problems);
+}
+
+// The start of the coverage: 00:00 IST of the day before the check day. A row linked before it
+// must have a copy.
+async function coverageStart(db: Kysely<unknown>, now: (() => Date) | undefined): Promise<Date> {
+  let at: Date;
+  if (now === undefined) {
+    const found = await sql<{
+      ms: number;
+    }>`select extract(epoch from pg_catalog.now())::float8 * 1000 as ms`.execute(db);
+    at = new Date(found.rows[0]?.ms ?? Number.NaN);
+  } else {
+    at = now();
+  }
+  return endOfIstDay(addDays(istDay(at), -2));
+}
+
+// The lowest seq of the linked rows with a seq above `after` and linked_at before `before`.
+async function uncopiedSeq(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  after: bigint,
+  before: Date,
+): Promise<bigint | undefined> {
+  const found =
+    table === 'audit_event'
+      ? await sql<{ seq: string | null }>`select min(t.seq)::text as seq from public.audit_event t
+          where t.seq > ${after.toString()}::bigint
+            and t.linked_at < ${before.toISOString()}::timestamptz`.execute(db)
+      : await sql<{ seq: string | null }>`select min(t.seq)::text as seq from public.audit_change t
+          where t.seq > ${after.toString()}::bigint
+            and t.linked_at < ${before.toISOString()}::timestamptz`.execute(db);
+  const seq = found.rows[0]?.seq ?? null;
+  return seq === null ? undefined : BigInt(seq);
+}
+
+// Step 4. The lowest id of the unlinked rows whose recorded_at is older than the database time
+// minus the limit.
+async function oldUnlinkedId(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  minutes: number,
+): Promise<string | undefined> {
+  const found =
+    table === 'audit_event'
+      ? await sql<{ id: string }>`select id::text as id from public.audit_event
+          where seq is null
+            and recorded_at < pg_catalog.now() - ${minutes}::float8 * interval '1 minute'
+          order by id limit 1`.execute(db)
+      : await sql<{ id: string }>`select id::text as id from public.audit_change
+          where seq is null
+            and recorded_at < pg_catalog.now() - ${minutes}::float8 * interval '1 minute'
+          order by id limit 1`.execute(db);
+  return found.rows[0]?.id;
+}
+
+async function runSteps(
+  central: Kysely<unknown>,
+  db: Kysely<unknown>,
+  options: ChainCheckOptions,
+): Promise<ChainCheckResult> {
+  const { database, table } = options;
+  const walk: Walk = { checkedRows: 0, lastSeq: null };
+
+  const triggerTable = await triggerProblem(db, table);
+  if (triggerTable !== undefined) {
+    return result(walk, { reason: 'trigger_missing', triggerTable });
+  }
+
+  const { store } = options;
+  const manifests = store === undefined ? undefined : await readManifests(store, database, table);
+
+  const chainProblem = await walkChain(db, table, walk);
+  if (chainProblem !== undefined) return result(walk, chainProblem);
+
+  const problems: Problem[] = [];
+  const checked = await expectedLastSeq(central, database, table);
+  const copied = manifests?.lastSeq ?? null;
+  const expected = checked === null || (copied !== null && copied > checked) ? copied : checked;
+  const read = walk.lastSeq ?? 0n;
+  if (expected !== null && expected > read)
+    problems.push({ reason: 'missing_row', seq: read + 1n });
+  if (store !== undefined && manifests !== undefined) {
+    problems.push(...manifests.problems);
+    for (const manifest of manifests.withRows) {
+      const problem = await compareCopy(db, store, table, manifest);
+      if (problem !== undefined) problems.push(problem);
+    }
+    const before = await coverageStart(db, options.now);
+    const uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
+    if (uncopied !== undefined) problems.push({ reason: 'copy_mismatch', seq: uncopied });
+  }
+  const first = lowest(problems);
+  if (first !== undefined) {
+    const firstBrokenSeq = first.seq === null ? null : Number(first.seq);
+    return result(walk, { reason: first.reason, firstBrokenSeq });
+  }
+
+  const minutes = options.unlinkedMaxAgeMinutes ?? DEFAULT_MAX_AGE_MINUTES;
+  const oldestUnlinkedId = await oldUnlinkedId(db, table, minutes);
+  if (oldestUnlinkedId !== undefined) {
+    return result(walk, { reason: 'unlinked_row_too_old', oldestUnlinkedId });
+  }
+  return result(walk, { status: 'ok' });
+}
+
+// Each pool of the check is closed, also on an error. An error of the close does not hide the
+// error of the check.
+export async function checkAuditChain(options: ChainCheckOptions): Promise<ChainCheckResult> {
+  const databases = openAuditDatabases(options.url);
+  let checked: ChainCheckResult;
+  try {
+    const ref = await databases.find(options.database);
+    if (ref === undefined) throw new Error('unknown_audit_database');
+    checked = await runSteps(databases.central, databases.open(ref), options);
+  } catch (error) {
+    await databases.close().catch(() => undefined);
+    throw error;
+  }
+  await databases.close();
+  return checked;
+}

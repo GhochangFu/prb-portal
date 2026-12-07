@@ -22,3 +22,21 @@ export async function dropPrbDatabases(adminUrl: string): Promise<void> {
     await db.destroy();
   }
 }
+
+// Makes a login with a password that the test made at run time. `create role` takes no
+// parameter, so the values go in as parameters of set_config, and a fixed DO block quotes them
+// with format() (%I for the names, %L for the password).
+export async function createLogin(
+  admin: pg.Client,
+  login: { user: string; password: string },
+  inRole?: string,
+): Promise<void> {
+  await admin.query(
+    "select set_config('prb_test.login_user', $1, false), set_config('prb_test.login_password', $2, false), set_config('prb_test.login_role', $3, false)",
+    [login.user, login.password, inRole ?? ''],
+  );
+  await admin.query(
+    "do $$ begin execute format('create role %I login password %L', current_setting('prb_test.login_user'), current_setting('prb_test.login_password')) || case when current_setting('prb_test.login_role') = '' then '' else format(' in role %I', current_setting('prb_test.login_role')) end; end $$",
+  );
+  await admin.query("select set_config('prb_test.login_password', '', false)");
+}

@@ -12,7 +12,14 @@ import {
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection, sqlState } from './support/errors.js';
 import { testFolder } from './support/folders.js';
-import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import { createLogin } from './support/sql.js';
+import {
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  SQL_USER_1,
+  startWorld,
+  type World,
+} from './support/world.js';
 
 let world: World;
 
@@ -24,7 +31,7 @@ afterAll(async () => {
   await world.stop();
 });
 
-const SQL_USER = { user: 'sql_user_1', password: 'sql-Test-Pw5' };
+const SQL_USER = SQL_USER_1;
 
 function v(): { url: string } {
   return { url: world.migratorUrl };
@@ -64,7 +71,7 @@ async function sqlUser(): Promise<void> {
       "select 1 as found from pg_roles where rolname = 'sql_user_1'",
     );
     if (found.rows.length === 0) {
-      await client.query("create role sql_user_1 login password 'sql-Test-Pw5' in role prb_read");
+      await createLogin(client, SQL_USER, 'prb_read');
     }
     // Fixed text: the tests use drive_a only.
     await client.query('grant connect on database prb_drive_drive_a to sql_user_1');

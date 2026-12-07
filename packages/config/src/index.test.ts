@@ -1,6 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './index.js';
+
+// Made at run time (no password text in the repository).
+const DB_PASSWORD = `app-${randomBytes(12).toString('hex')}`;
 
 const base = {
   NODE_ENV: 'test',
@@ -32,6 +36,7 @@ describe('loadConfig', () => {
         centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
         redisUrl: 'redis://localhost:6379',
         logLevel: 'info',
+        trustProxyHops: 0,
       });
     },
   );
@@ -96,12 +101,12 @@ describe('loadConfig', () => {
   it('TC-R1-01-08 names the bad variables and never shows a value', () => {
     const e = configError({
       ...base,
-      CENTRAL_DATABASE_URL: 'postgres//prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+      CENTRAL_DATABASE_URL: `postgres//prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
       REDIS_URL: 'redis//:R3dis-Pw7@localhost:6379',
     });
     expect([...e.variables].sort()).toEqual(['CENTRAL_DATABASE_URL', 'REDIS_URL']);
     for (const text of [e.message, String(e), JSON.stringify(e), inspect(e, { depth: 10 })]) {
-      expect(text).not.toContain('S3cr3t-Pw9');
+      expect(text).not.toContain(DB_PASSWORD);
       expect(text).not.toContain('R3dis-Pw7');
     }
   });
@@ -120,7 +125,21 @@ describe('loadConfig', () => {
       'nodeEnv',
       'port',
       'redisUrl',
+      'trustProxyHops',
     ]);
     expect(Object.values(config)).not.toContain('zzz-unused');
+  });
+
+  it('TC-R1-03-47 TRUST_PROXY_HOPS is 0 by default and refuses a bad value', () => {
+    expect(loadConfig(base).trustProxyHops).toBe(0);
+    expect(loadConfig({ ...base, TRUST_PROXY_HOPS: '1' }).trustProxyHops).toBe(1);
+    // The limits 0 and 10 are accepted. An empty value is an error, not the default.
+    expect(loadConfig({ ...base, TRUST_PROXY_HOPS: '0' }).trustProxyHops).toBe(0);
+    expect(loadConfig({ ...base, TRUST_PROXY_HOPS: '10' }).trustProxyHops).toBe(10);
+    for (const value of ['-1', '11', '1.5', 'abc', '']) {
+      expect(configError({ ...base, TRUST_PROXY_HOPS: value }).variables).toEqual([
+        'TRUST_PROXY_HOPS',
+      ]);
+    }
   });
 });
