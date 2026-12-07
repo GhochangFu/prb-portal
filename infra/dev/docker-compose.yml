@@ -50,7 +50,21 @@ services:
   s3:
     <<: *hardening
     image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
-    command: ['server', '-dir=/data', '-ip=s3', '-ip.bind=0.0.0.0', '-s3', '-s3.port=9000']
+    # SSE-S3 needs a key-encryption key (s3.sse.kek, 256 bits as hex). It is made once, on the
+    # first start, and kept in the data volume, so the encrypted objects stay readable after a
+    # restart. No key is in this file or in .env.example.
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        if [ ! -s /data/sse.kek ]; then
+          umask 077
+          od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > /data/sse.kek.new
+          mv /data/sse.kek.new /data/sse.kek
+        fi
+        WEED_S3_SSE_KEK=$$(cat /data/sse.kek)
+        export WEED_S3_SSE_KEK
+        exec /entrypoint.sh server -dir=/data -ip=s3 -ip.bind=0.0.0.0 -s3 -s3.port=9000
     ports:
       - '127.0.0.1:9000:9000'
     volumes:
