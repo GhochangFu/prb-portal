@@ -1,14 +1,17 @@
 // R1-05 migration 0004, central part: the table notification_log, its grants and its audit
 // triggers. The table holds no message text, no code and no full recipient (lead change L1: no
-// recipient hash).
+// recipient hash). Owner decision O5: a message writes only its notification_log row, so the
+// table has the trigger audit_truncate and no trigger audit_row (lead change L9).
 import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { auditTriggerProblems } from '../src/audit-triggers.js';
 import { migrateCentral } from '../src/index.js';
 import { inTestActor } from './support/actor.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { sqlState } from './support/errors.js';
+import { testFolder } from './support/folders.js';
 import { createLogin } from './support/sql.js';
 import { SQL_USER_1, startWorld, type World } from './support/world.js';
 
@@ -36,6 +39,24 @@ afterAll(async () => {
 
 function withClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
   return withAdmin(world, CENTRAL, fn);
+}
+
+interface Problem {
+  table_name: string;
+  problem: string;
+}
+
+// The triggers of notification_log that are not internal: [name, enabled, arguments].
+async function triggersOf(client: pg.Client): Promise<[string, string, string[]][]> {
+  const triggers = await client.query<{ name: string; enabled: string; args: string }>(
+    "select t.tgname as name, t.tgenabled::text as enabled, encode(t.tgargs, 'hex') as args from pg_trigger t where t.tgrelid = 'public.notification_log'::regclass and not t.tgisinternal order by t.tgname collate \"C\"",
+  );
+  const args = (hex: string): string[] =>
+    Buffer.from(hex, 'hex')
+      .toString('utf8')
+      .split('\0')
+      .filter((a) => a !== '');
+  return triggers.rows.map((r) => [r.name, r.enabled, args(r.args)]);
 }
 
 interface ColumnRow {
@@ -184,26 +205,117 @@ describe('the central table notification_log', () => {
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
   });
 
-  it('TC-R1-05-57 notification_log has the audit triggers', async () => {
+  it('TC-R1-05-57 notification_log has the trigger audit_truncate and no trigger audit_row', async () => {
     await world.stateC();
     await withClient(async (client) => {
       const problems = await client.query(
         'select table_name, problem from audit_trigger_problems()',
       );
       expect(problems.rows).toEqual([]);
-      const triggers = await client.query<{ name: string; enabled: string; args: string }>(
-        "select t.tgname as name, t.tgenabled::text as enabled, encode(t.tgargs, 'hex') as args from pg_trigger t where t.tgrelid = 'public.notification_log'::regclass and not t.tgisinternal order by t.tgname collate \"C\"",
-      );
-      const args = (hex: string): string[] =>
-        Buffer.from(hex, 'hex')
-          .toString('utf8')
-          .split('\0')
-          .filter((a) => a !== '');
-      expect(triggers.rows.map((r) => [r.name, r.enabled, args(r.args)])).toEqual([
-        ['audit_row', 'O', ['id']],
-        ['audit_truncate', 'O', []],
-      ]);
+      expect(await triggersOf(client)).toEqual([['audit_truncate', 'O', []]]);
     });
+  });
+
+  it('TC-R1-05-68 the exception of the row audit is only for notification_log and only for audit_row', async () => {
+    // A central database with the files up to 0003.
+    await world.stateR();
+    const upTo0003 = await testFolder('central', {}, undefined, {
+      only: ['0001_platform', '0002_audit_log', '0003_outbox_summary'],
+    });
+    expect(await migrateCentral({ url: world.migratorUrl, migrationsDir: upTo0003 })).toEqual({
+      applied: ['0001_platform', '0002_audit_log', '0003_outbox_summary'],
+    });
+
+    // (a) All files. The insert of prb_app without an audit context works and writes no
+    // audit_change row.
+    expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
+      applied: ['0004_notification_log'],
+    });
+    await withClient(async (client) => {
+      expect(await triggersOf(client)).toEqual([['audit_truncate', 'O', []]]);
+    });
+    const changes = (): Promise<number> =>
+      withClient(async (client) => {
+        const result = await client.query<{ n: number }>(
+          'select count(*)::int as n from audit_change',
+        );
+        return result.rows[0]?.n ?? -1;
+      });
+    const before = await changes();
+    const app = new pg.Client({ connectionString: world.appUrl });
+    app.on('error', () => undefined);
+    await app.connect();
+    try {
+      const inserted = await insertRow(app, validRow());
+      expect(inserted.rows).toHaveLength(1);
+    } finally {
+      await app.end();
+    }
+    expect(await changes()).toBe(before);
+
+    // (b) audit_ensure_triggers() again: still no audit_row.
+    await withClient(async (client) => {
+      await client.query('begin');
+      await client.query('set local role prb_owner');
+      await client.query('select audit_ensure_triggers()');
+      await client.query('commit');
+      expect(await triggersOf(client)).toEqual([['audit_truncate', 'O', []]]);
+    });
+
+    // (c), (d) and (e): each state in a transaction that is rolled back. The runner query and the
+    // SQL function give the same rows.
+    const url = new URL(world.adminUrl);
+    url.pathname = `/${CENTRAL}`;
+    const pool = new pg.Pool({ connectionString: url.toString(), max: 1 });
+    pool.on('error', () => undefined);
+    const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+    const bothChecks = async (
+      state: (trx: Transaction<unknown>) => Promise<unknown>,
+    ): Promise<{ runner: Problem[]; fn: Problem[] }> => {
+      const trx = await db.startTransaction().execute();
+      try {
+        await sql`set local role prb_owner`.execute(trx);
+        await state(trx);
+        const runner = await auditTriggerProblems(trx);
+        const fn = await sql<Problem>`select table_name, problem
+          from audit_trigger_problems()`.execute(trx);
+        return { runner, fn: fn.rows };
+      } finally {
+        await trx.rollback().execute();
+      }
+    };
+    try {
+      const states: [string, (trx: Transaction<unknown>) => Promise<unknown>, Problem[]][] = [
+        [
+          '(c)',
+          async (trx) => {
+            await sql`create table t_no_row_audit (id int primary key)`.execute(trx);
+            await sql`select audit_ensure_triggers()`.execute(trx);
+            await sql`drop trigger audit_row on t_no_row_audit`.execute(trx);
+          },
+          [{ table_name: 't_no_row_audit', problem: 'audit_row' }],
+        ],
+        [
+          '(d)',
+          (trx) => sql`drop trigger audit_truncate on notification_log`.execute(trx),
+          [{ table_name: 'notification_log', problem: 'audit_truncate' }],
+        ],
+        [
+          '(e)',
+          (trx) =>
+            sql`create trigger audit_row after insert or update or delete on notification_log
+              for each row execute function audit_record_change(id)`.execute(trx),
+          [{ table_name: 'notification_log', problem: 'audit_row_not_allowed' }],
+        ],
+      ];
+      for (const [label, state, problems] of states) {
+        const { runner, fn } = await bothChecks(state);
+        expect(runner, label).toEqual(problems);
+        expect(fn, label).toEqual(runner);
+      }
+    } finally {
+      await db.destroy();
+    }
   });
 
   it('TC-R1-05-58 prb_app can only select and insert; prb_read has no right', async () => {

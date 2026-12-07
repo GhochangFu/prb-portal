@@ -212,7 +212,8 @@ describe('delivery of an OTP', () => {
     expect(text.includes('9876500001')).toBe(false);
   });
 
-  it('TC-R1-05-61 (API) the insert of the log row is audited', async () => {
+  // Owner decision O5: a message writes only its notification_log row.
+  it('TC-R1-05-61 (API) the send writes only its log row, with no audit row', async () => {
     const w = world();
     await w.startW();
     const app = await w.candidate();
@@ -222,37 +223,15 @@ describe('delivery of an OTP', () => {
     );
     await w.idle();
     const jobId = await onlyJobId(w);
-    const code = w.fs.sent[0]?.text.slice(0, 6) ?? '';
 
     const { events, changes } = await auditOf(w, jobId);
-    expect(events).toHaveLength(1);
-    expect(changes).toHaveLength(1);
-    const event = events[0] ?? {};
-    const change = changes[0] ?? {};
-    expect(event).toMatchObject({
-      actor_id: 'notification-send',
-      actor_role: 'system',
-      action: 'notification.send',
-      object_type: 'notification',
-      object_id: jobId,
-      ip: null,
-    });
-    expect(change).toMatchObject({
-      table_name: 'notification_log',
-      operation: 'INSERT',
-      db_user: 'prb_app',
-      txid: event.txid,
-    });
-    const after = await w.auditCounts();
-    expect(after).toEqual({
-      event: before.event + 1,
-      change: before.change + 1,
+    expect(events).toHaveLength(0);
+    expect(changes).toHaveLength(0);
+    expect(await w.auditCounts()).toEqual({
+      event: before.event,
+      change: before.change,
       log: before.log + 1,
     });
-    const text = JSON.stringify([event, change]);
-    expect(code).toMatch(/^[0-9]{6}$/);
-    expect(text.includes(code)).toBe(false);
-    expect(text.includes('9876500001')).toBe(false);
   });
 
   it('TC-R1-05-64 an apostrophe in the email address stays a character', async () => {

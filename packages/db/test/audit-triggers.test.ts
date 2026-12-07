@@ -223,6 +223,10 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
 
 // The table has exactly the 2 enabled data triggers and its other triggers; audit_row has the key
 // columns as arguments.
+// Owner decision O5 (R1-05): a message writes only its notification_log row. This table has
+// audit_truncate and no audit_row (lead change L9).
+const NO_ROW_AUDIT = new Set(['notification_log']);
+
 function expectDataTriggers(
   triggers: TriggerRow[],
   table: string,
@@ -233,7 +237,7 @@ function expectDataTriggers(
     triggers.filter((t) => t.table === table),
     `${label} ${table}`,
   ).toEqual([
-    { table, ...ROW_TRIGGER, args: key },
+    ...(NO_ROW_AUDIT.has(table) ? [] : [{ table, ...ROW_TRIGGER, args: key }]),
     { table, ...TRUNCATE_TRIGGER },
     ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
   ]);

@@ -1,6 +1,7 @@
 // The notification worker (design 14, 16, 18): the send from the queue through an adapter, the
-// retries, the expiry, the permanent errors, the refused jobs and 1 audited log row for each
-// message. No log line, job error, row or Redis value holds a code or a full recipient.
+// retries, the expiry, the permanent errors, the refused jobs and 1 log row for each message
+// (owner decision O5: no audit row). No log line, job error, row or Redis value holds a code or a
+// full recipient.
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Job } from 'bullmq';
@@ -64,29 +65,20 @@ async function rowsOf(jobId: string): Promise<LogRow[]> {
   return (await world().logRows()).filter((row) => row.job_id === jobId);
 }
 
-// 1 audit_event row notification.send of the job and 1 audit_change row INSERT of its
-// notification_log row in the same transaction.
-async function expectAudited(jobId: string): Promise<{ event: LogRow; change: LogRow }> {
+// Owner decision O5: a message writes only its notification_log row. No audit_event row of the
+// job, no audit_change row of its notification_log row, and the audit counts do not change.
+async function expectNotAudited(
+  jobId: string,
+  before: { event: number; change: number; log: number },
+): Promise<void> {
   const { events, changes } = await world().auditOf(jobId);
-  expect(events).toHaveLength(1);
-  expect(changes).toHaveLength(1);
-  const event = events[0] ?? {};
-  const change = changes[0] ?? {};
-  expect(event).toMatchObject({
-    actor_id: 'notification-send',
-    actor_role: 'system',
-    action: 'notification.send',
-    object_type: 'notification',
-    object_id: jobId,
-    ip: null,
+  expect(events).toHaveLength(0);
+  expect(changes).toHaveLength(0);
+  expect(await world().auditCounts()).toStrictEqual({
+    event: before.event,
+    change: before.change,
+    log: before.log + 1,
   });
-  expect(change).toMatchObject({
-    table_name: 'notification_log',
-    operation: 'INSERT',
-    db_user: 'prb_app',
-    txid: event.txid,
-  });
-  return { event, change };
 }
 
 // A payload as the notifier makes it.
@@ -219,7 +211,7 @@ describe('the notification worker', () => {
     });
   });
 
-  it('TC-R1-05-61 (worker) the insert is audited', async () => {
+  it('TC-R1-05-61 (worker) the send writes only its log row, with no audit row', async () => {
     const w = world();
     nextCode(482913);
     const before = await w.auditCounts();
@@ -228,19 +220,8 @@ describe('the notification worker', () => {
     await w.startW();
     await w.idle();
 
-    const { event, change } = await expectAudited(String(job.id));
-    expect(event.new_value).toStrictEqual({
-      status: 'sent',
-      channel: 'sms',
-      templateCode: 'otp_registration_sms',
-      attempts: 1,
-    });
-    const after = await w.auditCounts();
-    expect(after.event).toBe(before.event + 1);
-    expect(after.change).toBe(before.change + 1);
-    const text = JSON.stringify([event, change]);
-    expect(text.includes('482913')).toBe(false);
-    expect(text.includes('9876500001')).toBe(false);
+    expect(await rowsOf(String(job.id))).toMatchObject([{ status: 'sent' }]);
+    await expectNotAudited(String(job.id), before);
   });
 
   it('TC-R1-05-46 a hand-made job is refused with no send and no row', async () => {
@@ -558,7 +539,7 @@ describe('the notification worker', () => {
     ).rejects.toMatchObject({ code: '23514' });
   });
 
-  it('TC-R1-05-62 (a) a failed send is audited', async () => {
+  it('TC-R1-05-62 (a) a failed send writes only its log row, with no audit row', async () => {
     const w = world();
     // The steps of TC-R1-05-49.
     w.fs.failNext(1, () => new PermanentSendError('refused'));
@@ -568,9 +549,7 @@ describe('the notification worker', () => {
     await w.startW();
     await w.idle();
 
-    await expectAudited(String(job.id));
-    const after = await w.auditCounts();
-    expect([after.event, after.change]).toEqual([before.event + 1, before.change + 1]);
+    await expectNotAudited(String(job.id), before);
     expect((await rowsOf(String(job.id)))[0]).toMatchObject({
       status: 'failed',
       error_code: 'permanent_send_error',
@@ -578,7 +557,7 @@ describe('the notification worker', () => {
     });
   });
 
-  it('TC-R1-05-62 (b) an expired send is audited', async () => {
+  it('TC-R1-05-62 (b) an expired send writes only its log row, with no audit row', async () => {
     const w = world();
     // The steps of TC-R1-05-50 (a).
     const before = await w.auditCounts();
@@ -587,9 +566,7 @@ describe('the notification worker', () => {
     await w.startW({ now: () => new Date(T0 + 300 * SECONDS) });
     await w.idle();
 
-    await expectAudited(String(job.id));
-    const after = await w.auditCounts();
-    expect([after.event, after.change]).toEqual([before.event + 1, before.change + 1]);
+    await expectNotAudited(String(job.id), before);
     expect((await rowsOf(String(job.id)))[0]).toMatchObject({
       status: 'expired',
       error_code: 'otp_expired',
