@@ -62,6 +62,9 @@ export async function claimDrive(
   });
 }
 
+// R1-42: the reason that audit_change records for the delete of releaseClaim.
+export const RELEASE_CLAIM_REASON = 'release of a drive claim that failed';
+
 // Undoes a 'new' claim: deletes the row that the claim inserted. Only a row in state 'creating' is
 // deleted, so a row of another state is never lost. R1-42: a delete needs the audit context
 // (trigger audit_delete_guard). The migration login sets the role 'system' and a fixed reason for
@@ -69,9 +72,7 @@ export async function claimDrive(
 export async function releaseClaim(db: Kysely<CentralDatabase>, code: string): Promise<void> {
   await readCommitted(db, async (trx) => {
     await sql`select pg_catalog.set_config('prb.actor_role', 'system', true),
-      pg_catalog.set_config('prb.reason', 'create-drive: release of a failed claim', true)`.execute(
-      trx,
-    );
+      pg_catalog.set_config('prb.reason', ${RELEASE_CLAIM_REASON}, true)`.execute(trx);
     await trx
       .deleteFrom('drive_database')
       .where('drive_code', '=', code)

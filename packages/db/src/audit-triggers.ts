@@ -111,7 +111,7 @@ export async function ensureAuditTriggers(
   trx: Transaction<unknown>,
   migration: string,
   required: boolean,
-  guardRequired = true,
+  guardRequired: boolean,
 ): Promise<void> {
   if (!required) return;
   const found = await sql<{

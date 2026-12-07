@@ -8,6 +8,17 @@ import { executeMigrationSql } from './migration-sql.js';
 
 const LOGIN_REFUSED = new Set(['28P01', '28000', '42501']);
 
+// Sets the 7 audit context settings of withAudit to '' (no value) for the rest of the transaction.
+async function clearAuditContext(trx: Transaction<unknown>): Promise<void> {
+  await sql`select pg_catalog.set_config('prb.actor_id', '', true),
+    pg_catalog.set_config('prb.actor_role', '', true),
+    pg_catalog.set_config('prb.ip', '', true),
+    pg_catalog.set_config('prb.device', '', true),
+    pg_catalog.set_config('prb.request_id', '', true),
+    pg_catalog.set_config('prb.reason', '', true),
+    pg_catalog.set_config('prb.order_no', '', true)`.execute(trx);
+}
+
 export function sqlStateOf(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'code' in error) {
     const code = error.code;
@@ -137,6 +148,10 @@ export async function runMigrations(
       if (file.name === AUDIT_MIGRATION) auditRequired = true;
       if (file.name === DELETE_GUARD_MIGRATION) guardRequired = true;
       try {
+        // R1-42: the audit context of a file ends with the file. The run is 1 transaction, so a
+        // set_config(..., true) of an earlier file would still be set; a later file that deletes
+        // must set its own context (trigger audit_delete_guard).
+        await clearAuditContext(trx);
         await executeMigrationSql(trx, file);
         // Each new data table gets its audit triggers; a file that breaks one fails.
         await ensureAuditTriggers(trx, file.name, auditRequired, guardRequired);
