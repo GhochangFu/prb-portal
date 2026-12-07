@@ -12,6 +12,13 @@ the central database (§6.4), the decision on social login (§7), the e-Sahaj ch
 document templates and the bulk PDF generation (§12.2 to §12.6), and the findings about the legacy
 payment service (§13).
 
+**Revision 3 (2026-12-07).** An external review compared the architecture diagram with common
+practice ([report](../../reviews/2026-12-07-chatgpt-architecture-review.md)). The architecture
+style does not change. This revision adds the security perimeter (§16.1), the reliability and
+recovery rules (§17.1), a separate Redis for the queues (§15), the payment result outbox and the
+refund record (§13), the hourly anchor of the audit hash chain (§14), and the open items 12 to 15
+(§19). §22 lists the suggestions that the design does not use.
+
 In this document, "decided" means that the project owner decided it in the design discussion.
 "My call" means that the designer decided it, and the project owner can change it.
 
@@ -773,6 +780,17 @@ responses and the reconciliation records in its own payment database. When a pay
 checks, it sends a signed message to the API. The API marks the application as paid in the drive
 database and in the candidate summary.
 
+**No lost payment (my call, revision 3).** The payment service writes each verified result to an
+outbox table of the payment database, in the same transaction as the payment record. It sends the
+signed message again until the API confirms it. The API can be down, and the payment is not lost.
+The "paid" step of the API is safe to repeat, so a second message changes nothing.
+
+**Refunds (revision 3).** The reconciliation lists each double payment for one application. The
+payment service keeps a refund record for each one: the amount, the gateway transaction, the state,
+the person who approved it and the reference of the gateway. A refund needs the approval of a
+second person. The refund policy of the board is open item 13. Until the board decides, the system
+only lists the double payments.
+
 **The legacy payment service** (`docs/discovery/06-payment-service.md`). The organization has a
 shared .NET payment service, `portal-pg-service`, for WBPRB, higher education and WBJEE. It has 6
 gateways: BillDesk, HDFC PayU, CCAvenue, SBI ePay, HDFC BillDesk v2 and HDFC Razorpay.
@@ -798,6 +816,9 @@ gateways: BillDesk, HDFC PayU, CCAvenue, SBI ePay, HDFC BillDesk v2 and HDFC Raz
    it, so a change to an old record is easy to find.
 4. **A copy that no one can change.** Each day, the worker service copies the log to write-once
    storage (S3 Object Lock or Azure immutable Blob storage).
+   **Hourly anchor (my call, revision 3).** Each hour, the worker service also writes the last
+   hash of each audit chain to the write-once storage. A person with the highest database right
+   then cannot change rows and calculate the chain again without a mismatch against an anchor.
 5. **Retention.** The retention period is an open item (§19). The design must allow a long period.
 
 ## 15. Load and capacity
@@ -827,6 +848,11 @@ Design rules:
 - The admit and result service reads only the candidate summary and the files (§5.2, §6.4).
 - The candidate group and the admin group of the API scale separately (§5.1).
 - Redis holds the OTP limits and the rate limits for each mobile number and each IP address.
+- The job queues use a separate Redis from the limits and the sessions (my call, revision 3). A
+  queue needs the policy `noeviction`, and a bulk job must not slow the logins. The setting
+  `REDIS_QUEUE_URL` gives the Redis of the queues. If it is empty, the queues use `REDIS_URL`, as in
+  the development stack.
+- A business event does not depend on Redis. It is an outbox row in PostgreSQL (§6.4, §13).
 - The load test at 3 times the measured peak is a release condition (§11.3).
 
 ## 16. Security
@@ -845,6 +871,21 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 - Error pages show no technical details.
 - Aadhaar and other sensitive fields are encrypted in the database.
 
+### 16.1 Security perimeter (my calls, revision 3)
+
+- A CDN and a web application firewall (WAF) with DDoS protection are in front of the candidate
+  portal, the admin console and the APIs. No container has a public address.
+- The admin console and the admin group of the API have their own WAF policy. An IP allow list or a
+  VPN for the staff is open item 15.
+- The bank callbacks of the payment service come through the WAF, with an allow list of the gateway
+  addresses where the gateway gives one.
+- PostgreSQL, Redis, the payment database and the object storage have private network endpoints
+  only. No database has a public address.
+- Registration and the OTP request have a bot check: after a limit of requests from one IP address
+  or one device, the candidate must pass a CAPTCHA. The limits in Redis stay (§15).
+- The system has no separate API gateway product. The load balancer, the WAF and the limits in the
+  code do this work.
+
 ## 17. Hosting and operations
 
 - Containers for the portal, the admin console, the 2 API groups, the payment service, the OTP and
@@ -860,6 +901,25 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 - **Access for the SQL team.** Each person has a personal login. They connect with TLS through a
   VPN or an IP allow list. They query the read replica. Only a few named persons get write access
   to the main database, and `pgaudit` logs each statement that they run.
+
+### 17.1 Reliability and recovery (my calls, revision 3)
+
+- The containers and the managed PostgreSQL run in more than one availability zone. The database
+  has automatic failover.
+- The managed PostgreSQL has point-in-time recovery. A runbook has the restore steps for the
+  central database and for one drive database. The team tests the restore before the first drive
+  opens, and then on a schedule.
+- The recovery point objective (RPO) and the recovery time objective (RTO) are open item 12. The
+  backup settings and the runbooks follow them.
+- A second region for disaster recovery is open item 14, because it has a cost.
+- Each app sends traces and metrics with OpenTelemetry, and structured logs with the trace
+  identifier. The logs, the traces and the metrics go to one monitoring service of the cloud. A log
+  line holds no OTP, no password and no Aadhaar number.
+- A deployment starts the new version beside the old version. If the health checks or the error
+  rate fail, the pipeline goes back to the old version. A database migration must work with the old
+  and the new version of the code, so a rollback of the code is always possible.
+- The system does not need Kubernetes. A managed container service of the cloud runs the
+  containers, for example Azure Container Apps or AWS ECS with Fargate.
 
 ## 18. Notifications
 
@@ -882,6 +942,10 @@ chosen yet.)
 | 9   | Social login or a government single sign-on (MeriPehchaan, DigiLocker)                                                                                       | Client                      | Later release             |
 | 10  | The templates for each stage and the list of printed venue documents                                                                                         | Board                       | Release 2                 |
 | 11  | The legacy HDFC BillDesk v2 handler does not check the signature. Repair it, and change the secrets of the legacy payment service (`06-payment-service.md`). | Owner of the legacy service | Now, outside this project |
+| 12  | The recovery point objective (RPO) and the recovery time objective (RTO)                                                                                     | Board                       | Go-live of release 1      |
+| 13  | The refund policy for a double payment                                                                                                                       | Board                       | Go-live of release 1      |
+| 14  | A second region for disaster recovery                                                                                                                        | Project owner               | R1-32                     |
+| 15  | An IP allow list or a VPN for the admin console                                                                                                              | Board                       | Go-live of release 1      |
 
 ## 20. Left to the builder
 
@@ -903,3 +967,17 @@ chosen yet.)
    approve it.
 3. We write the build plan for release 1.
 4. The build starts.
+
+## 22. External review of 2026-12-07: suggestions that the design does not use
+
+The report is in [docs/reviews](../../reviews/2026-12-07-chatgpt-architecture-review.md). The review
+used only the architecture diagram.
+
+| Suggestion                                                                     | Decision                                                     | Reason                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One common database with a drive identifier, partitions and row-level security | Not used. One database for each drive stays (§6.1, decided). | Goal 2 and anti-goal 1. Each drive can have its own typed columns (§6.3). Each drive is a legal record that the board can freeze, restore or archive alone. The SQL team has direct SQL access. A season has 2 to 5 drives. The migrations, the candidate summary and the reporting database answer the costs. |
+| The audit log as a separate service                                            | Not used.                                                    | An audit row is in the same database transaction as the change (§14). A separate service gets the event later, and a failure between the 2 steps can lose a row.                                                                                                                                               |
+| Azure Service Bus, AWS SQS or RabbitMQ for the business events                 | Not used.                                                    | The cloud-neutral constraint (§3). The outbox rows in PostgreSQL keep each business event safe.                                                                                                                                                                                                                |
+| A separate API gateway product                                                 | Not used.                                                    | §16.1.                                                                                                                                                                                                                                                                                                         |
+| An external OIDC identity provider for the logins                              | Not used in release 1.                                       | The candidate login is the mobile OTP (§7). The staff login has a second factor (§10). A government single sign-on stays open item 9.                                                                                                                                                                          |
+| Python for some services                                                       | Not used.                                                    | One language for the agents and the team (§4.1).                                                                                                                                                                                                                                                               |
