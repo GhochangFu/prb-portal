@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { loadAuditJobsConfig } from '@prb/audit';
 import { loadConfig } from '@prb/config';
+import { loadNotifyConfig } from '@prb/notify';
 import { loadSummaryJobsConfig } from '@prb/summary';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
@@ -62,5 +63,49 @@ describe('.env.example', () => {
       copyIntervalSeconds: 5,
       batchSize: 1000,
     });
+  });
+
+  it('TC-R1-05-03 (.env.example) has the notify settings with fake values that no other file has', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const parsed = parseEnv(text);
+    const config = loadNotifyConfig(parsed);
+    expect(config.smsAdapter).toBe('fake');
+    expect(config.emailAdapter).toBe('smtp');
+    // The 13 numeric settings are comment lines with their defaults.
+    const lines = text.split('\n');
+    for (const line of [
+      '# OTP_TTL_SECONDS=300',
+      '# OTP_MAX_TRIES=5',
+      '# OTP_RESEND_COOLDOWN_SECONDS=60',
+      '# OTP_RECIPIENT_LIMIT=5',
+      '# OTP_RECIPIENT_WINDOW_SECONDS=3600',
+      '# OTP_IP_LIMIT=30',
+      '# OTP_IP_WINDOW_SECONDS=600',
+      '# OTP_VERIFY_IP_LIMIT=60',
+      '# OTP_VERIFY_IP_WINDOW_SECONDS=600',
+      '# OTP_VERIFICATION_TTL_SECONDS=600',
+      '# NOTIFY_ATTEMPTS=4',
+      '# NOTIFY_BACKOFF_MS=2000',
+      '# NOTIFY_CONCURRENCY=20',
+    ]) {
+      expect(lines).toContain(line);
+    }
+    // The 2 keys are fake, and only .env.example has them.
+    for (const name of ['OTP_HMAC_KEY', 'NOTIFY_JOB_KEY'] as const) {
+      const value = parsed[name] ?? '';
+      expect(value.length, name).toBeGreaterThanOrEqual(32);
+      const files = execFileSync('git', ['grep', '-l', '-F', '-e', value], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      expect(
+        files.split('\n').filter((file) => file !== ''),
+        name,
+      ).toEqual(['.env.example']);
+    }
+    expect(parsed.OTP_HMAC_KEY?.startsWith('fake-dev-')).toBe(true);
+    expect(Buffer.from(parsed.NOTIFY_JOB_KEY ?? '', 'base64').toString('ascii')).toMatch(
+      /^fake-dev-/,
+    );
   });
 });

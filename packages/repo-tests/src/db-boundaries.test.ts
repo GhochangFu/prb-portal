@@ -52,7 +52,10 @@ describe('database boundaries', () => {
     // @prb/summary copies the outbox to the summary: it has the same limits.
     const summaryFiles = sourceFiles('packages/summary/src');
     expect(summaryFiles.length).toBeGreaterThan(0);
-    for (const file of [...files, ...auditFiles, ...summaryFiles]) {
+    // @prb/notify holds the OTP and notification code of the API and the worker (R1-05).
+    const notifyFiles = sourceFiles('packages/notify/src');
+    expect(notifyFiles.length).toBeGreaterThan(0);
+    for (const file of [...files, ...auditFiles, ...summaryFiles, ...notifyFiles]) {
       const text = readFileSync(file, 'utf8');
       for (const word of FORBIDDEN_WORDS) {
         expect(text, `${file}: ${word}`).not.toContain(word);
