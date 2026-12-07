@@ -22,7 +22,8 @@ const positiveInteger = z.number().int().min(1);
 
 const schema = z.strictObject({
   application_id: positiveInteger,
-  application_no: z.string().min(1),
+  // The drive schema allows an empty application number (no check), so the parser does too.
+  application_no: z.string(),
   candidate_id: z.string().min(1).nullable(),
   application_state: z.string().nullable(),
   payment_state: z.string().nullable(),
