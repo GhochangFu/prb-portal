@@ -213,6 +213,17 @@ function oneSpace(text: string): string {
 }
 
 describe('the delete guard in the source files (R1-42)', () => {
+  it('TC-R1-42-67 the 2 trigger functions of 0005 have no dynamic SQL', () => {
+    for (const migration of GUARD_MIGRATIONS) {
+      const text = readFileSync(join(repoRoot, migration), 'utf8');
+      for (const name of ['audit_require_context', 'audit_record_change']) {
+        const body = anyFunctionBody(text, name);
+        expect(body.toLowerCase(), `${migration} ${name}`).not.toMatch(/\bexecute\b/);
+        expect(body.toLowerCase(), `${migration} ${name}`).not.toMatch(/\bformat\s*\(/);
+        expect(body, `${migration} ${name}`).toContain('pg_catalog.current_setting(');
+      }
+    }
+  });
 
   it('TC-R1-42-68 the 0005 files have the same audit text, and the runner query is the function body', () => {
     for (const migration of GUARD_MIGRATIONS)

@@ -895,15 +895,17 @@ describe('the version trigger and the outbox trigger', () => {
       ['summary_outbox', 'INSERT'],
     ]);
     expect(changes[1]?.row_id).toBe(String(row?.id));
-    // The trigger records a login other than prb_app by its database user only (no actor).
+    // R1-42: the trigger records the person of a DELETE by a login other than prb_app. The
+    // INSERT of the outbox row by that login has no actor.
     for (const change of changes) {
       expect(change).toMatchObject({
         txid: changes[0]?.txid,
         db_user: 'prb_migrator',
-        actor_id: null,
         request_id: null,
       });
     }
+    expect(changes[0]).toMatchObject({ actor_id: 'test-actor', actor_role: 'system' });
+    expect(changes[1]).toMatchObject({ actor_id: null, actor_role: null });
   });
 
   it('TC-R1-04-48 no trigger keeps a counter', async () => {

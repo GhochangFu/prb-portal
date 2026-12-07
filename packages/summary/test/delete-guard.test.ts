@@ -89,4 +89,29 @@ describe('R1-42 the delete guard and the summary jobs', () => {
       });
     }
   });
+
+  it('TC-R1-42-63 (3) privilegedChange deletes as prb_migrator with a reason', async () => {
+    const applicationNo = await withAdmin(world, DRIVE_A, async (c) => {
+      const r = await c.query<{ no: string }>(
+        'select application_no as no from application order by id limit 1',
+      );
+      return r.rows[0]?.no ?? '';
+    });
+    expect(applicationNo).not.toBe('');
+    const before = await lastId(DRIVE_A);
+    await sw.privilegedChange(DRIVE_A, applicationNo, async (trx) => {
+      await sql`delete from application where application_no = ${applicationNo}`.execute(trx);
+    });
+    const rows = await deletesAfter(DRIVE_A, before, 'application');
+    expect(rows).toEqual([
+      {
+        table_name: 'application',
+        operation: 'DELETE',
+        db_user: 'prb_migrator',
+        actor_id: 'cand-0001',
+        actor_role: 'candidate',
+        reason: PRIVILEGED_REASON,
+      },
+    ]);
+  });
 });

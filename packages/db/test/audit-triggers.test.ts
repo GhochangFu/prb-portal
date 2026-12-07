@@ -594,8 +594,8 @@ describe('the data triggers', () => {
     const before = await maxChangeId(DRIVE);
 
     // R1-04 Q6 answer (2026-12-07): prb_app has no DELETE on application (drive migration 0004).
-    // A privileged login deletes, with the test actor set. The trigger records a login other than
-    // prb_app by its database user only.
+    // A privileged login deletes, with the test actor set. From R1-42 (migration 0005) the trigger
+    // also records the person of a DELETE by a login other than prb_app.
     await withLogin(world, MIGRATOR, DRIVE, (migrator) =>
       withTestActor(migrator, () =>
         migrator.query("delete from application where application_no = 'A-0001'"),
@@ -616,8 +616,9 @@ describe('the data triggers', () => {
       old_row: { id, application_no: 'A-0001' },
       new_row: null,
       db_user: 'prb_migrator',
-      actor_id: null,
-      actor_role: null,
+      actor_id: 'test-actor',
+      actor_role: 'system',
+      reason: 'test setup',
     });
   });
 
@@ -643,6 +644,9 @@ describe('the data triggers', () => {
         row_key: null,
         old_row: null,
         new_row: null,
+        actor_id: null,
+        actor_role: 'system',
+        reason: 'test: empty the table',
       }),
     ]);
     await withAdmin(world, DRIVE, async (admin) => {
