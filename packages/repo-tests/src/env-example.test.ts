@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { loadAuditJobsConfig } from '@prb/audit';
 import { loadConfig } from '@prb/config';
+import { loadSummaryJobsConfig } from '@prb/summary';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -50,5 +51,16 @@ describe('.env.example', () => {
     const lines = text.split('\n');
     const at = lines.findIndex((line) => line.startsWith('AUDIT_RETENTION_DAYS='));
     expect(lines[at - 1]).toMatch(/open item 3 of design §19/);
+  });
+
+  it('TC-R1-04-65 .env.example has the summary settings', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const lines = text.split('\n');
+    expect(lines).toContain('# SUMMARY_COPY_INTERVAL_SECONDS=5');
+    expect(lines).toContain('# SUMMARY_BATCH_SIZE=1000');
+    expect(loadSummaryJobsConfig(parseEnv(text))).toEqual({
+      copyIntervalSeconds: 5,
+      batchSize: 1000,
+    });
   });
 });
