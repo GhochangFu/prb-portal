@@ -2,11 +2,13 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { startRedis, type StartedService } from '@prb/testing';
+import { startRedis, testPassword, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { QUEUES } from '../src/queues.js';
 
+// Made at run time (no password text in the repository).
+const DB_PASSWORD = testPassword('app');
 const mainJs = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 
 let redis: StartedService;
@@ -40,7 +42,7 @@ function base(redisUrl: string): Record<string, string> {
     NODE_ENV: 'test',
     API_GROUP: 'candidate',
     PORT: '3000',
-    CENTRAL_DATABASE_URL: 'postgres://prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+    CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
     REDIS_URL: redisUrl,
     LOG_LEVEL: 'info',
     // Fake audit settings: main.js starts the audit schedule. Its first link job fails (no
@@ -62,7 +64,7 @@ describe('worker main.js', () => {
     // Only the message of the settings error: no stack trace, no other error.
     expect(bad.output.stderr).not.toMatch(/\bat \S+/);
     expect(bad.output.stderr).not.toContain('TypeError');
-    expect(bad.output.stderr + bad.output.stdout).not.toContain('S3cr3t-Pw9');
+    expect(bad.output.stderr + bad.output.stdout).not.toContain(DB_PASSWORD);
 
     const good = run(base(redis.url));
     let child: ChildProcess | undefined = good.child;
@@ -78,7 +80,7 @@ describe('worker main.js', () => {
       child = undefined;
       expect(goodExit).toEqual({ code: 0, signal: null });
       expect(Date.now() - stopped).toBeLessThan(10_000);
-      expect(good.output.stderr + good.output.stdout).not.toContain('S3cr3t-Pw9');
+      expect(good.output.stderr + good.output.stdout).not.toContain(DB_PASSWORD);
     } finally {
       child?.kill('SIGKILL');
       await events.close();

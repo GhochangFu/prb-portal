@@ -60,8 +60,13 @@ const DRIVE_A = driveDb('drive_a');
 const DRIVE_B = driveDb('drive_b');
 const DATABASES = [CENTRAL, DRIVE_A, DRIVE_B];
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
-const S3_SECRET = 's3-Test-Key7';
-const SECRETS = [S3_SECRET, APP_PASSWORD, MIGRATOR_PASSWORD, 'postgres://'];
+// The secrets that no output may hold. The S3 key is made at run time by startObjectStore().
+const secrets = (): string[] => [
+  s3.workerKeys.secretAccessKey,
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  'postgres://',
+];
 // The day and the clock of TC-R1-03-67: the copy of 2026-12-06 is made at 01:00 IST of the next day.
 const D = '2026-12-06';
 const CLOCK = '2026-12-07T01:00:00+05:30';
@@ -243,7 +248,7 @@ async function waitFor<T>(read: () => T | undefined, what: string): Promise<T> {
 
 function expectNoSecret(texts: readonly string[]): void {
   for (const text of texts) {
-    for (const secret of SECRETS) expect(text).not.toContain(secret);
+    for (const secret of secrets()) expect(text).not.toContain(secret);
   }
 }
 
@@ -923,7 +928,7 @@ describe('the audit queues of the worker', () => {
     await state67();
     const bucket = await newBucket();
     const setup_ = await setup({ bucket, now: clock(CLOCK) });
-    expect(setup_.config.audit.s3.secretAccessKey).toBe(S3_SECRET);
+    expect(setup_.config.audit.s3.secretAccessKey).toBe(s3.workerKeys.secretAccessKey);
 
     const results = [
       await runJob(setup_, AUDIT_JOBS.dailyCopy),
@@ -959,18 +964,23 @@ describe('the audit queues of the worker', () => {
     for (const file of files) {
       const text = await readFile(file, 'utf8');
       expect(text, file).not.toMatch(/:\/\/[^\s/:@'"`]+:[^\s/@'"`]+@/);
-      expect(text, file).not.toContain(S3_SECRET);
+      expect(text, file).not.toContain(s3.workerKeys.secretAccessKey);
     }
   });
 
   it('TC-R1-03-79 (failed job) the error line of a failed job has the code and the name of the error, never its message', async () => {
     const secretError = Object.assign(
-      new Error(`postgres://prb_app:${APP_PASSWORD}@db/prb_central ${S3_SECRET}`),
+      new Error(
+        `postgres://prb_app:${APP_PASSWORD}@db/prb_central ${s3.workerKeys.secretAccessKey}`,
+      ),
       { code: 'ECONNREFUSED' },
     );
-    const numberCode = Object.assign(new Error(`${S3_SECRET} http://u:${APP_PASSWORD}@s3`), {
-      code: 42,
-    });
+    const numberCode = Object.assign(
+      new Error(`${s3.workerKeys.secretAccessKey} http://u:${APP_PASSWORD}@s3`),
+      {
+        code: 42,
+      },
+    );
     let calls = 0;
     const store: AuditStore = {
       assertWriteOnce: () => {

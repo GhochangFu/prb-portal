@@ -1,10 +1,13 @@
 // The settings of the worker (loadWorkerConfig): the settings of all services and the audit
 // settings. A bad setting gives a ConfigError that names the variables, never a value.
 import { ConfigError } from '@prb/config';
+import { testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadWorkerConfig } from '../src/config.js';
 
-const SECRET = 's3-Test-Key7';
+// Made at run time (no secret text in the repository).
+const SECRET = testPassword('s3');
+const DB_PASSWORD = testPassword('app');
 
 // The valid worker environment of TC-R1-03-80.
 function env(changes: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
@@ -12,7 +15,7 @@ function env(changes: Record<string, string | undefined> = {}): NodeJS.ProcessEn
     NODE_ENV: 'test',
     API_GROUP: 'candidate',
     PORT: '3000',
-    CENTRAL_DATABASE_URL: 'postgres://prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+    CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
     REDIS_URL: 'redis://localhost:6379',
     LOG_LEVEL: 'info',
     AUDIT_S3_BUCKET: 'prb-audit-test',
@@ -37,7 +40,7 @@ function configError(environment: NodeJS.ProcessEnv): ConfigError {
   const configErrorOf = error as ConfigError;
   for (const text of [configErrorOf.message, String(error), JSON.stringify(error)]) {
     expect(text).not.toContain(SECRET);
-    expect(text).not.toContain('S3cr3t-Pw9');
+    expect(text).not.toContain(DB_PASSWORD);
   }
   return configErrorOf;
 }
@@ -53,7 +56,7 @@ describe('loadWorkerConfig', () => {
       nodeEnv: 'test',
       apiGroup: 'candidate',
       port: 3000,
-      centralDatabaseUrl: 'postgres://prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+      centralDatabaseUrl: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
       redisUrl: 'redis://localhost:6379',
       logLevel: 'info',
       trustProxyHops: 0,

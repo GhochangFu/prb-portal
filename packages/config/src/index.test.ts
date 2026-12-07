@@ -1,6 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './index.js';
+
+// Made at run time (no password text in the repository).
+const DB_PASSWORD = `app-${randomBytes(12).toString('hex')}`;
 
 const base = {
   NODE_ENV: 'test',
@@ -97,12 +101,12 @@ describe('loadConfig', () => {
   it('TC-R1-01-08 names the bad variables and never shows a value', () => {
     const e = configError({
       ...base,
-      CENTRAL_DATABASE_URL: 'postgres//prb_app:S3cr3t-Pw9@localhost:5432/prb_central',
+      CENTRAL_DATABASE_URL: `postgres//prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
       REDIS_URL: 'redis//:R3dis-Pw7@localhost:6379',
     });
     expect([...e.variables].sort()).toEqual(['CENTRAL_DATABASE_URL', 'REDIS_URL']);
     for (const text of [e.message, String(e), JSON.stringify(e), inspect(e, { depth: 10 })]) {
-      expect(text).not.toContain('S3cr3t-Pw9');
+      expect(text).not.toContain(DB_PASSWORD);
       expect(text).not.toContain('R3dis-Pw7');
     }
   });
