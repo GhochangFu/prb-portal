@@ -108,12 +108,13 @@ interface ChangeRow {
   actor_role: string | null;
   reason: string | null;
   row_key: unknown;
+  new_row: unknown;
 }
 
 async function changesAfter(database: string, id: string): Promise<ChangeRow[]> {
   return withAdmin(world, database, async (c) => {
     const r = await c.query<ChangeRow>(
-      'select table_name, operation, db_user, actor_id, actor_role, reason, row_key from audit_change where id > $1::bigint order by id',
+      'select table_name, operation, db_user, actor_id, actor_role, reason, row_key, new_row from audit_change where id > $1::bigint order by id',
       [id],
     );
     return r.rows;
@@ -283,6 +284,7 @@ describe('R1-42 the migration runner', () => {
         table_name: 't_new',
         operation: 'INSERT',
         db_user: 'prb_migrator',
+        new_row: { id: 1, v: 'রহিম' },
       }),
     ]);
   });

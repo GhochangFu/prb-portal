@@ -342,7 +342,7 @@ describe('withAudit', () => {
     });
 
     // R1-04 Q6 answer (2026-12-07): prb_app has no DELETE on application. The delete is by
-    // prb_migrator: the trigger records it by its database user only (no actor columns).
+    // prb_migrator. R1-42: the DELETE row has the actor of the context; the outbox INSERT has none.
     it('TC-R1-03-24 a DELETE is in audit_change with the old row', async () => {
       const from = await mark();
       // R1-42 (migration 0005): a privileged delete needs a reason (trigger audit_delete_guard).

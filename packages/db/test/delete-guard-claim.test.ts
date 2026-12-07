@@ -102,6 +102,16 @@ describe('R1-42 a delete in a migration file', () => {
     await world.drives('drive_a', 'drive_b');
     await insertApplications('A-0001', 'A-0002');
     const before = await lastChangeId(DRIVE_A);
+    const older = async (): Promise<number> =>
+      withAdmin(world, DRIVE_A, async (c) => {
+        const r = await c.query<{ n: number }>(
+          'select count(*)::int as n from audit_change where id <= $1::bigint',
+          [before],
+        );
+        return r.rows[0]?.n ?? -1;
+      });
+    const olderCount = await older();
+    expect(olderCount).toBeGreaterThan(0);
     const second = await migrateAllDrives({
       url: world.migratorUrl,
       migrationsDir: await testFolder('drive', {
@@ -123,6 +133,8 @@ describe('R1-42 a delete in a migration file', () => {
         reason: 'migration 9255 cleanup',
       }),
     ]);
+    // The older audit_change rows stay.
+    expect(await older()).toBe(olderCount);
   });
 
   it('TC-R1-42-69 the context of a migration file does not carry to the next file of the run', async () => {
