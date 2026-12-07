@@ -26,6 +26,7 @@ console.
 | `apps/console`        | Next.js admin console.                                                                                |
 | `packages/config`     | `loadConfig()`: typed and validated settings.                                                         |
 | `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool. |
+| `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                               |
 | `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                              |
 | `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                         |
 | `infra/dev`           | Local development stack (Docker Compose).                                                             |
@@ -103,6 +104,8 @@ and `TEST_REDIS_URL` (the CI does this).
 | `REDIS_URL`                                 | `redis://` or `rediss://` (TLS) URL                                       |
 | `LOG_LEVEL`                                 | `fatal`, `error`, `warn`, `info` or `debug`                               |
 | `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database. |
+| `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.            |
+| `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.            |
 | `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only the tool of `@prb/db`.          |
 | `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                      |
 | `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for the 2 roles. Only `cli bootstrap`.                          |
@@ -311,6 +314,204 @@ a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; 
 The dev stack makes the bucket `prb-audit-dev` with Object Lock. The dev store has no login: it
 accepts any keys. The keys of `.env.example` are fake. `pgaudit` (the SQL logs of design section
 14.2) comes with R1-33.
+
+## Candidate summary and drive statistics
+
+The candidate summary is a small copy of a few values of each application. It lives in
+`prb_central`, so that a list or a count does not need to open each drive database. This section
+tells how it works and what an operator must do. The code is in `packages/summary`. The worker
+starts the jobs.
+
+### The tables
+
+| Table                 | Database      | Content                                                                        | Who writes it                                                                    |
+| --------------------- | ------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `summary_outbox`      | Each drive    | One row for each change of a summary value (the 8 values of one application).  | The trigger `summary_outbox` of `application`. The copy job sets `processed_at`. |
+| `candidate_summary`   | `prb_central` | One row for each application: candidate, state, payment state, stage, version. | The jobs `summary-copy` and `summary-rebuild`.                                   |
+| `drive_statistic`     | `prb_central` | The count of the applications of a drive for each group (see "The jobs").      | The jobs `drive-statistics` and `summary-rebuild`.                               |
+| `drive_statistic_run` | `prb_central` | One row for each drive: when the counts were made, and their totals.           | The jobs `drive-statistics` and `summary-rebuild`.                               |
+
+Rule 1: the drive database is the master copy. No decision reads the summary. A decision is, for
+example, a check of the rules, a payment, or a change of a state. The summary only shows data.
+The test `TC-R1-04-64` fails when a file outside `packages/summary/src` uses the summary tables.
+
+`prb_app` has these rights: `select` and `update (processed_at)` on `summary_outbox`;
+`select`, `insert` and `update` on `candidate_summary` and `drive_statistic_run`; also `delete` on
+`drive_statistic`. `prb_read` has no right on the 4 tables. All writes are audited (see "Audit
+rows").
+
+### The triggers of `application`
+
+The migration `0003_outbox_summary.sql` of the drive databases adds 6 columns to `application`:
+`candidate_id`, `state`, `stage`, `district`, `summary_version` and `changed_at`. It also adds 2
+triggers.
+
+- `summary_version` (before insert or update): sets `summary_version` and `changed_at`. A new row
+  gets version 1. An update raises the version by 1 only when one of these 5 values changes:
+  `application_no`, `candidate_id`, `state`, `payment_state` or `stage`. Else the version and the
+  time stay. A change of `district` alone does not raise the version.
+- `summary_outbox` (after insert or update): writes 1 outbox row for each insert and for each
+  update that raised the version. The row holds the 8 values and the version. The function runs
+  as its owner, because no login has `insert` on `summary_outbox`.
+
+Code never sets `summary_version` or `changed_at`. A value that code sets has no effect. A row
+that was not changed after the migration has `summary_version` 0 and no outbox row. The rebuild
+skips it.
+
+### The jobs
+
+The worker runs 3 summary queues, each 1 job at a time, each with its own worker. A long rebuild
+does not stop the copy or the statistics.
+
+| Job                | Queue              | When                                              | What it does                                                                                                                                                       |
+| ------------------ | ------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `summary-copy`     | `summary-copy`     | Every `SUMMARY_COPY_INTERVAL_SECONDS` (default 5) | Copies the unprocessed outbox rows of each ready drive to `candidate_summary`, in batches of `SUMMARY_BATCH_SIZE` rows, then marks them processed.                 |
+| `drive-statistics` | `drive-statistics` | Every minute                                      | Counts the applications of each ready drive by stage, state, category (`caste`), gender, district and post. It writes `drive_statistic` and `drive_statistic_run`. |
+| `summary-rebuild`  | `summary-rebuild`  | On demand only. It has no schedule.               | Makes the summary rows again from the drive databases, then calculates the statistics again. Use it as a repair (see "The rebuild").                               |
+
+The copy and the statistics have 1 attempt for each job. The next run of the scheduler is the
+retry. The scheduler IDs are the job names, so 2 workers do not run a job twice. When the worker
+stops, it waits for the jobs that run.
+
+The summary is a copy, so it can be some seconds late. A change of an application shows in
+`candidate_summary` after the next copy run, so after about `SUMMARY_COPY_INTERVAL_SECONDS`
+seconds when no job waits. The statistics can be up to 1 minute late, and more on a large drive.
+`drive_statistic_run.calculated_at` shows the time of the last count.
+
+The copy of one batch works in this order:
+
+1. A drive transaction reads the oldest unprocessed outbox rows (up to the batch size) and locks
+   them. A second run skips the locked rows.
+2. For each application, the payload with the highest version is used.
+3. A central transaction writes the summary rows. It first updates the rows of the payloads with
+   no candidate. Then it clears each candidate that moved to an other application. Then it
+   inserts or updates the rows of the payloads with a candidate.
+4. The drive transaction marks the outbox rows as processed.
+
+The rules of the write:
+
+- A summary row changes only when the version is higher. It also changes when the version is
+  equal and a value differs. This is a repair.
+- A lower version never replaces a higher version.
+- `candidate_id` of a summary row can be null. A payload with no candidate only updates an
+  existing summary row (its `candidate_id` becomes null). It never inserts a row.
+- The key `(candidate_id, drive_code)` is unique. When a candidate moves to an other application
+  of the drive, the copy first sets `candidate_id` of the old summary row to null. The version
+  and the other values of that row stay. A later copy or rebuild of that application repairs its
+  values.
+- If the mark fails after the central commit, the next run reads the rows again and counts them
+  as `ignored`. This is safe.
+
+The statistics job counts in one drive snapshot (repeatable read, read only). It locks the
+statistics of the drive, so 2 runs of the same drive write one after the other. It deletes the
+rows that have no group, updates the rows with another count, and inserts the new groups. A group
+value can be null. Null is a group of its own. An error of the drive read rolls back the central
+transaction, so the old rows stay.
+
+### Audit rows
+
+Each job writes audit rows in the same transaction as its data. The actor is the job name, the
+role is `system`, and the object is the drive (`objectType` `drive`, `objectId` the drive code).
+The column `new_value` of the `audit_event` row holds only counts.
+
+| Action                       | Database      | Written by                            | `new_value`                                                         |
+| ---------------------------- | ------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| `summary.copy`               | `prb_central` | `summary-copy`                        | `processed`, `written`, `ignored` (`ignored` = processed - written) |
+| `summary.outbox_processed`   | The drive     | `summary-copy`                        | `processed`                                                         |
+| `drive_statistics.calculate` | `prb_central` | `drive-statistics`, `summary-rebuild` | `applications`, `groups`, `inserted`, `updated`, `deleted`          |
+| `summary.rebuild`            | `prb_central` | `summary-rebuild`                     | `read`, `written`, `unchanged`, `newer`, `skipped`                  |
+
+The jobs write one audit row for each batch. The statistics job and the rebuild write nothing to
+the drive database. A batch with no outbox row writes no audit row. The triggers `audit_row`
+also write an `audit_change` row for each changed summary row, also for a row that a clear
+changed.
+
+### The rebuild
+
+The rebuild makes the summary rows again from the drive databases. Use it when:
+
+- a summary row is wrong or missing, or
+- a drive database was repaired (for example restored from a backup), or
+
+The rebuild reads the applications of each ready drive in batches of `SUMMARY_BATCH_SIZE`, in the
+order of the application ID. It writes by the rules of the copy. It also calculates the
+statistics of the drive after the last batch, so one rebuild repairs both. The result of a drive
+has these counts: `read`, `written`, `unchanged`, `newer` (the summary row has a higher version:
+no write), and `skipped` (the application has version 0, or has no candidate and no summary row).
+
+What the rebuild does not do:
+
+- It never lowers a version.
+- It never deletes a summary row.
+- It does not mark an outbox row.
+- It does not write to the drive database.
+
+The rebuild is safe while the copy runs. A lower version never replaces a higher version, so the
+copy and the rebuild can write the same rows.
+
+Start of a rebuild. R1-04 has no command and no screen to start the rebuild (open point O12).
+Until a decision is made, a developer adds the job `summary-rebuild` to the queue
+`summary-rebuild`, with the data `{}` (all ready drives) or `{ "driveCode": "<code>" }` (one
+drive). The data must be one of these 2 forms. Else the job fails with `invalid_job_data`. The
+rebuild has no schedule and no start by an API.
+
+### Values
+
+| Variable                        | Values                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| `SUMMARY_COPY_INTERVAL_SECONDS` | Optional. 1 to 60. Default 5. Seconds between 2 runs of `summary-copy`.                      |
+| `SUMMARY_BATCH_SIZE`            | Optional. 1 to 10000. Default 1000. Outbox rows (copy) or applications (rebuild) in a batch. |
+
+A bad setting stops the worker. The message names the variables and never shows a value.
+
+### Log events
+
+The worker writes JSON log lines. A line holds the drive code and counts only. It never holds a
+URL or a value of an application.
+
+| Event                       | Level | Fields                                                                                              | What it means and what to do                                                                                                                               |
+| --------------------------- | ----- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `summary_copy_run`          | info  | the sums of `processed`, `written`, `ignored`; `drivesSkipped`, `drivesUnavailable`, `drivesFailed` | The copy job ended. No action.                                                                                                                             |
+| `drive_statistics_run`      | info  | the sums of `applications`, `groups`, `inserted`, `updated`, `deleted`; the 3 drive counts          | The statistics job ended. No action.                                                                                                                       |
+| `summary_rebuild_run`       | info  | the sums of `read`, `written`, `unchanged`, `newer`, `skipped`; the 3 drive counts                  | The rebuild ended. No action.                                                                                                                              |
+| `summary_drive_unavailable` | error | `job`, `drive`                                                                                      | The drive server does not answer. The job goes on with the next drive. The next run tries again. Check the drive database and the network.                 |
+| `summary_drive_failed`      | error | `job`, `drive`, `errorName`, `errorCode`                                                            | One drive failed with an error that is not "does not answer". Read `errorCode`. The outbox rows stay, and the next run tries again. See "Errors".          |
+| `summary_job_failed`        | error | `job`, `attempt`, `errorName`, `errorCode`                                                          | An attempt of a job failed (also `drives_failed`). There is no message, because a message can hold a URL. Find the cause with `errorName` and `errorCode`. |
+
+A `drivesSkipped` count is the number of drives that are not `ready`. Those drives get no line.
+
+### Errors
+
+- `drives_failed` (`SummaryJobError`): thrown at the end of a run with at least 1 `failed` drive,
+  after the info line. Look for the `summary_drive_failed` lines of the run. The other drives are
+  done. The scheduler runs the job again at the next time.
+- `invalid_summary_payload`: an outbox row has a payload that the parser refuses (a key is missing
+  or is not allowed, or a value has a wrong type). The drive fails on each run and its outbox rows
+  stay. The database check of the payload makes this very unlikely. Look at the rows with a
+  developer. Do not change the outbox rows by hand.
+- `invalid_job_data`: the data of a `summary-rebuild` job is not `{}` or `{ "driveCode": "<code>" }`.
+- `invalid_drive_code`: the `driveCode` of a rebuild is not a database name (a lower case letter,
+  then up to 52 lower case letters, digits or `_`).
+- `drive_not_found`: the `driveCode` of a rebuild has no row in `drive_database`. Nothing is written.
+- `drive_not_ready`: the drive of a rebuild is not `ready`. Nothing is written.
+- `invalid_batch_size`: the batch size is not a whole number from 1 to 10000. The settings check
+  stops this first.
+
+The 4 errors `invalid_job_data`, `invalid_drive_code`, `drive_not_found` and `drive_not_ready`
+stop a rebuild before any write. The rebuild has no scheduler. A job that fails is tried again only as far as the options of
+the job say.
+
+### Limits
+
+- The outbox has no clean-up (open point O3). The table grows by 1 row for each change of a
+  summary value. Processed rows stay.
+- The rebuild has no command and no screen (open point O12). See "The rebuild".
+- The summary can be late. Do not use it for a decision.
+- A candidate that moves to an other application is cleared from the old summary row at the next
+  copy or rebuild. Until then, a list can show the old row.
+- The migration `0003_outbox_summary.sql` changed during the item. A dev database that was made
+  on this branch before the merge must be made again (`docker compose ... down --volumes`, then
+  the commands of "Run locally").
 
 ## Database operations (runbook)
 
