@@ -91,7 +91,7 @@ pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-
 <div class="wrap">
 <h1>How data moves in the new PRB recruitment portal</h1>
 <p class="lede">Each candidate has one account in a central database. When the candidate submits an application, the system copies the data into a separate database for that drive. After that, each step of the drive writes only to that copy. Each step also writes to the audit log.</p>
-<p class="note">For team approval before the build. The project owner approved the design on 2026-12-05. Revision 2 adds the modular monolith, the candidate summary, the e-Sahaj changes, social login, the legacy payment service and the admit cards and printed venue documents. Source: <code>docs/superpowers/specs/2026-12-05-prb-portal-design.md</code> and the discovery reports in <code>docs/discovery/</code>. Written in ASD-STE100. A <span class="call">my call</span> label marks a decision of the designer that the team can change.</p>
+<p class="note">For team approval before the build. The project owner approved the design on 2026-12-05. Revision 2 adds the modular monolith, the candidate summary, the e-Sahaj changes, social login, the legacy payment service and the admit cards and printed venue documents. Revision 3 (2026-12-07) adds the security perimeter, the reliability and recovery rules, a separate Redis for the queues and the hourly audit hash, after an external review of the architecture. Source: <code>docs/superpowers/specs/2026-12-05-prb-portal-design.md</code> and the discovery reports in <code>docs/discovery/</code>. Written in ASD-STE100. A <span class="call">my call</span> label marks a decision of the designer that the team can change.</p>
 <nav class="nav" aria-label="Sections"><a href="#route">Data route</a><a href="#intent">Intent and goals</a><a href="#arch">Architecture</a><a href="#stack">Technical stack</a><a href="#decisions">Design decisions</a><a href="#data">Data model</a><a href="#identity">Identity</a><a href="#config">Drive configuration</a><a href="#stages">Stages</a><a href="#verify">Verification</a><a href="#alloc">Allocation and admit</a><a href="#docs">Admit cards and print</a><a href="#roles">Roles</a><a href="#r1">Release 1</a><a href="#pay">Files and payment</a><a href="#audit">Audit log</a><a href="#load">Load</a><a href="#security">Security</a><a href="#ops">Hosting</a><a href="#open">Open items</a></nav>
 </div>
 </header>
@@ -179,7 +179,7 @@ pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-
 <div class="wrap">
 <h2>Architecture: a modular monolith with 3 separate services</h2>
 <p><b>Decided by the project owner.</b> Microservices do not make this system faster: the worst measured minute is about 45 writes a second, and one PostgreSQL server does thousands. Each split adds a network call, a separate deployment and transactions across services. A part becomes a separate service only if it has a different load, a different security need or a different failure risk.</p>
-<figure class="adg" style="--h:820px"><iframe src="diagrams/prb-architecture.html" title="Architecture diagram of the new PRB portal" loading="lazy"></iframe><figcaption class="note">Select a component to read what it does. Red lines are security checks. Dashed lines are copies and background jobs. <a href="diagrams/prb-architecture.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
+<figure class="adg" style="--h:820px"><iframe src="diagrams/prb-architecture.html" title="Architecture diagram of the new PRB portal" loading="lazy"></iframe><figcaption class="note">Select a component to read what it does. Red lines are security checks. Dashed lines are copies and background jobs. The red box is the WAF. The dotted box is the private network. <a href="diagrams/prb-architecture.html" target="_blank" rel="noopener">Open full screen</a>.</figcaption></figure>
 <div class="two" style="margin-top:20px">
 <div>
 <h3 style="margin-top:0">The modular monolith</h3>
@@ -200,9 +200,18 @@ pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-
 </ul>
 </div>
 </div>
+<h3>Security perimeter and recovery <span class="call">my call</span></h3>
+<ul>
+<li><b>WAF and DDoS protection.</b> All public traffic goes through a web application firewall: the candidates, the staff and the bank callbacks. The admin side has its own policy. No container has a public address.</li>
+<li><b>Bot check.</b> Registration and the OTP request ask for a CAPTCHA after a limit of requests from one IP address or one device.</li>
+<li><b>Private network.</b> The central database, the drive databases, the payment database, the read replica and Redis have private endpoints only. No file in object storage is public: a browser needs a signed link with a short life.</li>
+<li><b>Recovery.</b> The containers and the databases run in more than one availability zone, with automatic failover and point-in-time recovery. The board gives the RPO and the RTO (open item 12).</li>
+<li>The system has no separate API gateway product and does not need Kubernetes.</li>
+</ul>
 <div class="scroll" style="margin-top:20px"><table class="stack">
 <thead><tr><th>Component</th><th>Work</th></tr></thead>
 <tbody>
+<tr><td>WAF and DDoS shield</td><td>The security perimeter in front of the portal, the console, the APIs and the bank callbacks, with a bot check on registration and the OTP request.</td></tr>
 <tr><td>Candidate portal</td><td>Registration, login, profile, application form, payment, edit window, admit cards and results. The e-Sahaj operators use it too.</td></tr>
 <tr><td>Admin console</td><td>Drive configuration, templates, dashboards, helpdesk, reconciliation, verification, allocation, bulk documents, audit view.</td></tr>
 <tr><td>API, candidate group and admin group</td><td>The modular monolith. All business logic and all access to the central and drive databases. No state, so more copies can run at peak time. It checks each permission for each request.</td></tr>
@@ -230,10 +239,10 @@ pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-
 <tr><td>Backend</td><td>NestJS</td><td colspan="2">Container</td><td>Clear modules, guards for permissions, good support for queues and tests.</td></tr>
 <tr><td>Database</td><td>PostgreSQL, managed, with high availability and a read replica</td><td>Azure Database for PostgreSQL Flexible Server</td><td>RDS or Aurora PostgreSQL</td><td>No licence cost. Strong JSONB. Same engine on both clouds. <code>pgaudit</code> and <code>postgres_fdw</code> on both.</td></tr>
 <tr><td>Connection pool</td><td>PgBouncer</td><td colspan="2">Same</td><td>Thousands of users share a small number of database connections.</td></tr>
-<tr><td>Cache and queue</td><td>Redis</td><td>Azure Cache for Redis</td><td>ElastiCache</td><td>Sessions, OTP limits, rate limits, job queue.</td></tr>
+<tr><td>Cache and queue</td><td>Redis</td><td>Azure Cache for Redis</td><td>ElastiCache</td><td>Sessions, OTP limits, rate limits. The job queues use a separate Redis instance in production.</td></tr>
 <tr><td>Files</td><td>Object storage with signed links</td><td>Blob Storage</td><td>S3</td><td>Files do not go through the servers. No file is public.</td></tr>
-<tr><td>Audit copy</td><td>Write-once storage</td><td>Immutable Blob storage</td><td>S3 Object Lock</td><td>No person can change or delete the daily copy.</td></tr>
-<tr><td>Containers</td><td>Docker</td><td>Container Apps or AKS</td><td>ECS or EKS</td><td>The same images run on both clouds. The database is not in Docker.</td></tr>
+<tr><td>Audit copy</td><td>Write-once storage</td><td>Immutable Blob storage</td><td>S3 Object Lock</td><td>No person can change or delete the daily copy and the hourly hash of the audit chains.</td></tr>
+<tr><td>Containers</td><td>Docker</td><td>Container Apps</td><td>ECS with Fargate</td><td>The same images run on both clouds. The database is not in Docker.</td></tr>
 <tr><td>Infrastructure</td><td>Terraform</td><td colspan="2">Release 1: first cloud only</td><td>The infrastructure is code, with review and history. <span class="call">my call</span></td></tr>
 <tr><td>Secrets</td><td>Secret manager of the cloud</td><td>Key Vault</td><td>Secrets Manager</td><td>No secret in code, configuration files or tables.</td></tr>
 <tr><td>Agent helper</td><td>Claude model through the API</td><td colspan="2">Same</td><td>Drafts of drive configurations from the advertisement.</td></tr>
@@ -657,7 +666,7 @@ pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-
 <div><h3>Application log</h3><p>Each action of each user: the user, the role, the action, the object, the old and the new value, the time, the IP address, the device, and the reason or order number when the action needs one.</p></div>
 <div><h3>Database log</h3><p>Triggers on all data tables write each change to a history table, also changes made with SQL. <code>pgaudit</code> logs the statements of the SQL logins.</p></div>
 <div><h3>No change to the log</h3><p>The audit tables accept INSERT only. No login can do UPDATE or DELETE on them, the application login included. Each record holds a hash of the record before it.</p></div>
-<div><h3>Write-once copy</h3><p>Each day, the worker copies the log to S3 Object Lock or immutable Blob storage. The retention period is an open item.</p></div>
+<div><h3>Write-once copy</h3><p>Each day, the worker copies the log to S3 Object Lock or immutable Blob storage. Each hour, it also writes the last hash of each audit chain there. The retention period is an open item.</p></div>
 </div>
 </div>
 </section>
@@ -706,6 +715,7 @@ pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-
 <ul>
 <li>Containers for the candidate portal, the admin console, the 2 API groups, the payment service, the OTP and notification service, the admit and result service, the worker service and the PDF renderers.</li>
 <li>Managed PostgreSQL with high availability and a read replica; managed Redis; object storage of the same cloud.</li>
+<li>A CDN and a WAF with DDoS protection in front of all public traffic. Private endpoints for the databases and Redis. More than one availability zone, automatic failover and point-in-time recovery. OpenTelemetry traces, metrics and logs in each app.</li>
 <li>Terraform for the first cloud in release 1. Interfaces for files, payments, SMS and email keep a later move to the other cloud possible. The state data centre is not a target of release 1. <span class="call">my call</span></li>
 <li>The SQL team connects as today: host name, port 5432, a personal login and TLS, through a VPN or an IP allow list. They query the read replica with DBeaver or pgAdmin. Docker gives them no disadvantage, because the database is not in Docker.</li>
 <li>Only a few named persons get write access to the main database, and <code>pgaudit</code> logs each statement that they run.</li>
