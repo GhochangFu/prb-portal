@@ -160,9 +160,10 @@ function setPayment(database: string, applicationNo: string, value: string): Pro
   });
 }
 
-// An audited delete of an application (item plan L6).
+// An audited delete of an application (item plan L6), as a privileged login: prb_app has no
+// DELETE on application (R1-04 Q6 answer (2026-12-07), drive migration 0004).
 function deleteApplication(database: string, applicationNo: string): Promise<void> {
-  return sw.change(database, applicationNo, async (trx) => {
+  return sw.privilegedChange(database, applicationNo, async (trx) => {
     await sql`delete from application where application_no = ${applicationNo}`.execute(trx);
   });
 }

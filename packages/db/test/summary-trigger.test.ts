@@ -9,7 +9,13 @@ import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { rejection, sqlState } from './support/errors.js';
 import { describeSchema } from './support/schema-description.js';
 import { createLogin } from './support/sql.js';
-import { APP_PASSWORD, SQL_WRITER_1, startWorld, type World } from './support/world.js';
+import {
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  SQL_WRITER_1,
+  startWorld,
+  type World,
+} from './support/world.js';
 
 type Row = Record<string, unknown>;
 type Trx = Transaction<DriveDatabase>;
@@ -139,16 +145,24 @@ afterAll(async () => {
   await world.stop();
 });
 
-// A Kysely of prb_app on a drive database. afterEach destroys it.
-function appDb(code: string, max = 1): Kysely<DriveDatabase> {
-  const pool = new pg.Pool({
-    connectionString: world.urlFor('prb_app', APP_PASSWORD, driveDb(code)),
-    max,
-  });
+// A Kysely of the login on a drive database. afterEach destroys it.
+function loginDb(user: string, password: string, code: string, max: number): Kysely<DriveDatabase> {
+  const pool = new pg.Pool({ connectionString: world.urlFor(user, password, driveDb(code)), max });
   pool.on('error', () => undefined);
   const db = new Kysely<DriveDatabase>({ dialect: new PostgresDialect({ pool }) });
   opened.push(db);
   return db;
+}
+
+// A Kysely of prb_app on a drive database. afterEach destroys it.
+function appDb(code: string, max = 1): Kysely<DriveDatabase> {
+  return loginDb('prb_app', APP_PASSWORD, code, max);
+}
+
+// A Kysely of prb_migrator (member of prb_owner) on a drive database. prb_app has no DELETE on
+// application (R1-04 Q6 answer (2026-12-07), drive migration 0004): a privileged login deletes.
+function migratorDb(code: string): Kysely<DriveDatabase> {
+  return loginDb('prb_migrator', MIGRATOR_PASSWORD, code, 1);
 }
 
 async function insertOne(trx: Trx, r: Application): Promise<void> {
@@ -844,7 +858,8 @@ describe('the version trigger and the outbox trigger', () => {
 
   // Item plan L6: a delete is a change of the drive database (§6.4 rule 2).
   it('TC-R1-04-72 a delete writes 1 outbox row with deleted true, and both are audited', async () => {
-    const db = await stateB1();
+    await stateB1();
+    const db = migratorDb('drive_a');
     expect((await summaryOf('A-0003'))?.summary_version).toBe('1');
     const count = await outboxCount();
     const from = await maxChangeId();
@@ -878,12 +893,13 @@ describe('the version trigger and the outbox trigger', () => {
       ['summary_outbox', 'INSERT'],
     ]);
     expect(changes[1]?.row_id).toBe(String(row?.id));
+    // The trigger records a login other than prb_app by its database user only (no actor).
     for (const change of changes) {
       expect(change).toMatchObject({
         txid: changes[0]?.txid,
-        db_user: 'prb_app',
-        actor_id: 'cand-0001',
-        request_id: 'req-0001',
+        db_user: 'prb_migrator',
+        actor_id: null,
+        request_id: null,
       });
     }
   });

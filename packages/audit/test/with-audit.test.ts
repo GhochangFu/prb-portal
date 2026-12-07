@@ -5,6 +5,7 @@ import { addDriveColumn, refreshFlatViews } from '@prb/db';
 import {
   APP,
   CTX1,
+  MIGRATOR,
   driveDb,
   rejection,
   sqlState,
@@ -12,7 +13,8 @@ import {
   withAdmin,
   type AuditWorld,
 } from '@prb/test-world';
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuditError, checkAuditChain, withAudit, type AuditContext } from '../src/index.js';
 
@@ -126,6 +128,26 @@ async function rights(database: string): Promise<Record<string, Record<string, s
       prb_read: Object.fromEntries(result.rows.map((r) => [r.relname, r.read])),
     };
   });
+}
+
+// A Kysely of prb_migrator (member of prb_owner) on the database, for the time of fn. prb_app has no
+// DELETE on application (R1-04 Q6 answer (2026-12-07), drive migration 0004): a privileged login
+// deletes.
+async function asMigrator<T>(
+  database: string,
+  fn: (db: Kysely<unknown>) => Promise<T>,
+): Promise<T> {
+  const pool = new pg.Pool({
+    connectionString: world.urlFor(MIGRATOR.user, MIGRATOR.password, database),
+    max: 1,
+  });
+  pool.on('error', () => undefined);
+  const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+  try {
+    return await fn(db);
+  } finally {
+    await db.destroy();
+  }
 }
 
 // The context values of ctx1 in an audit_change row.
@@ -311,25 +333,46 @@ describe('withAudit', () => {
       afterUpdate = row.new_row as Row;
     });
 
+    // R1-04 Q6 answer (2026-12-07): prb_app has no DELETE on application. The delete is by
+    // prb_migrator: the trigger records it by its database user only (no actor columns).
     it('TC-R1-03-24 a DELETE is in audit_change with the old row', async () => {
       const from = await mark();
-      await withAudit(drive, { ...CTX1, action: 'application.delete' }, async (trx) => {
-        await sql`delete from application where application_no = ${'A-0001'}`.execute(trx);
-      });
-      // R1-04 item plan L6: the delete also writes 1 outbox row, with the same actor.
+      await asMigrator(DRIVE, (migrator) =>
+        withAudit(migrator, { ...CTX1, action: 'application.delete' }, async (trx) => {
+          await sql`delete from application where application_no = ${'A-0001'}`.execute(trx);
+        }),
+      );
+      const byMigrator = {
+        db_user: 'prb_migrator',
+        actor_id: null,
+        actor_role: null,
+        ip: null,
+        device: null,
+        request_id: null,
+        reason: null,
+        order_no: null,
+      };
+      // R1-04 item plan L6: the delete also writes 1 outbox row, in the same transaction.
       const all = await changesAfter(from);
       expect(all.map((r) => [r.table_name, r.operation])).toEqual([
         ['application', 'DELETE'],
         ['summary_outbox', 'INSERT'],
       ]);
-      expect(all[1]).toMatchObject(CTX1_CHANGE);
+      expect(all[1]).toMatchObject({ ...byMigrator, txid: all[0]?.txid });
       const rows = await changesAfter(from, DRIVE, 'application');
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ operation: 'DELETE', new_row: null, ...CTX1_CHANGE });
+      expect(rows[0]).toMatchObject({ operation: 'DELETE', new_row: null, ...byMigrator });
       expect(rows[0]?.old_row).toEqual(afterUpdate);
       expect((rows[0]?.old_row as Row).payment_state).toBe('paid');
       const events = await eventsAfter(from);
-      expect(events.map((e) => e.action)).toEqual(['application.delete']);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        action: 'application.delete',
+        db_user: 'prb_migrator',
+        actor_id: 'cand-0001',
+        actor_role: 'candidate',
+        txid: all[0]?.txid,
+      });
     });
   });
 
