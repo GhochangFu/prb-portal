@@ -216,9 +216,14 @@ export async function startWorker(
   }
   await Promise.all(workers.map((worker) => worker.waitUntilReady()));
   return {
+    // The rest closes also when the close of the notification worker fails. The error goes to
+    // the caller.
     close: async () => {
-      await notification.close();
-      await close();
+      try {
+        await notification.close();
+      } finally {
+        await close();
+      }
     },
   };
 }
