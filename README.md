@@ -27,6 +27,7 @@ console.
 | `packages/config`     | `loadConfig()`: typed and validated settings.                                                         |
 | `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool. |
 | `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                               |
+| `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).          |
 | `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                              |
 | `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                         |
 | `infra/dev`           | Local development stack (Docker Compose).                                                             |
@@ -537,6 +538,176 @@ the job say.
 - The migration `0003_outbox_summary.sql` changed during the item. A dev database that was made
   on this branch before the merge must be made again (`docker compose ... down --volumes`, then
   the commands of "Run locally").
+
+## OTP and notifications
+
+A person asks for a one-time password (OTP) by SMS or email and then verifies it. The code is in
+`packages/notify` (`@prb/notify`). The candidate group of the API has the 2 routes. It changes only
+Redis and adds a job to the queue `notification`. The worker sends the message and writes 1 row of
+`notification_log` for each message. This section tells how it works and what an operator must
+do.
+
+### The routes
+
+The 2 routes are public (a person who registers or resets a password has no session). The body is
+strict: a body with another key, a missing key or a bad value gives `400` `bad_request`.
+
+| Route                            | Body                                                                      | Answers                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /candidate/v1/otp/request` | `{ "purpose", "channel", "recipient" }`                                   | `202` `{"status":"accepted","expiresInSeconds":300,"resendAfterSeconds":60}` (the values of the settings). `429` `{"error":"too_many_requests","requestId"}` with `Retry-After` (whole seconds, rounded up). |
+| `POST /candidate/v1/otp/verify`  | `{ "purpose", "channel", "recipient", "code" }`; `code` is 6 ASCII digits | `200` `{"verified":true,"verificationToken":"<43 characters>"}`. `422` `{"error":"otp_invalid","requestId"}` for each failed verify (wrong, expired, used or no code). `429` as above.                       |
+
+- `purpose`: `registration` or `password_reset`. The service also has `contact_change`, but only
+  for a call behind the login (R1-06), not on these routes.
+- `channel`: `sms` or `email`.
+- `recipient`: a mobile number (`9876500001`, `+91 98765 00001`, `09876500001`, 20 characters or
+  less; the 10 digits start with 6 to 9) or an email address (254 characters or less).
+- The verification token is valid 1 time, for its purpose, channel and recipient, for
+  `OTP_VERIFICATION_TTL_SECONDS`. R1-06 consumes it.
+- A `password_reset` for a recipient without an account gives the same answers and writes a state
+  of the same form in Redis, but sends no message. Its stored hash is a random value, so no code
+  verifies it. Before R1-06 no account exists: a `password_reset` sends no message.
+- A server error gives `500` `{"error":"internal_error","requestId"}`.
+
+### Settings
+
+`OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
+environment (R1-32, R1-33). Never put a real key in a file. The API uses the 2 keys, the 10
+`OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
+uses all settings.
+
+| Variable                       | Values                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens. |
+| `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data. |
+| `OTP_TTL_SECONDS`              | 60 to 900. Default 300. Life of a code.                                                             |
+| `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                            |
+| `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                      |
+| `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                 |
+| `OTP_RECIPIENT_WINDOW_SECONDS` | 600 to 86400. Default 3600.                                                                         |
+| `OTP_IP_LIMIT`                 | 1 to 10000. Default 30. Accepted requests from 1 IP address in 1 window.                            |
+| `OTP_IP_WINDOW_SECONDS`        | 60 to 86400. Default 600.                                                                           |
+| `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 60. Verifies from 1 IP address in 1 window.                                     |
+| `OTP_VERIFY_IP_WINDOW_SECONDS` | 60 to 86400. Default 600.                                                                           |
+| `OTP_VERIFICATION_TTL_SECONDS` | 60 to 1800. Default 600. Life of a verification token.                                              |
+| `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                              |
+| `NOTIFY_BACKOFF_MS`            | 100 to 60000. Default 2000. First wait before a retry (exponential).                                |
+| `NOTIFY_CONCURRENCY`           | 1 to 100. Default 20. Jobs at the same time in 1 worker. Worker only.                               |
+| `SMS_ADAPTER`                  | `fake`. Worker only.                                                                                |
+| `EMAIL_ADAPTER`                | `memory` or `smtp`. Worker only.                                                                    |
+| `SMTP_URL`                     | `smtp://` or `smtps://` URL with a host. Required with `EMAIL_ADAPTER=smtp`. Worker only.           |
+| `EMAIL_FROM`                   | Required. The sender address of the emails. Worker only.                                            |
+| `SMS_DLT_ENTITY_ID`            | Required. 19 digits. The DLT entity ID. Worker only.                                                |
+
+A bad or missing setting stops the service with exit code 1. The message names the variables and
+never shows a value.
+
+A change of a key has these results (there is no rotation with 2 keys):
+
+- A new `OTP_HMAC_KEY` makes all open codes and tokens not valid, and changes the Redis keys of
+  each recipient (the limits start again).
+- A new `NOTIFY_JOB_KEY` makes each waiting job fail with `invalid_job_payload`. Those persons
+  must ask again after the cooldown.
+
+### Limits and Redis keys
+
+Each change of Redis is 1 atomic script. A refused request changes no key. When more than 1 limit
+refuses a request, `Retry-After` is the longest wait. A window is fixed: its number is
+`floor(epoch seconds / window seconds)`. A key or a value never holds a code, a recipient or a
+token: `<recipient hash>` and `<token hash>` are HMAC-SHA256 values with `OTP_HMAC_KEY`.
+
+| Key                                            | Content                                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `otp:state:<purpose>:<recipient hash>`         | Hash with `hash` (of the code), `expiresAt`, `tries`. A new request replaces the code.    |
+| `otp:cooldown:<recipient hash>`                | The end of the cooldown (epoch ms).                                                       |
+| `otp:rcpt:<recipient hash>:<window number>`    | Accepted requests for the recipient in the window.                                        |
+| `otp:ip:req:<IP limit key>:<window number>`    | Accepted requests from the IP address in the window.                                      |
+| `otp:ip:verify:<IP limit key>:<window number>` | Verifies from the IP address in the window (also a verify with no code to verify).        |
+| `otp:token:<token hash>`                       | Hash with `binding` (purpose and recipient hash) and `expiresAt` of a verification token. |
+
+- The IP limit key of an IPv4 address is the address. Of an IPv6 address, it is the `/64` network
+  (`2001:db8:1:2::/64`). The API reads the address of the caller with `TRUST_PROXY_HOPS`.
+- The try that reaches `OTP_MAX_TRIES` removes the state. A right code on that try still verifies.
+- Each key has a TTL for the clean-up only: the life of its value plus 60 s. A decision never uses
+  a TTL.
+- Redis must run without cluster mode (or with 1 shard) and with the policy `noeviction`. A
+  restart without persistence removes the limits and the open codes (R1-33).
+
+### The queue and the retry rule
+
+The API adds 1 job `send` to the queue `notification` for each accepted request. The job data is
+`{ v: 1, enc }`: the payload is encrypted with `NOTIFY_JOB_KEY` (AES-256-GCM, bound to the job ID).
+Only the API and the worker can read it. An OTP job has the priority 1, another message 10.
+
+| Result of a send                                                                                                                                          | What the worker does                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sent                                                                                                                                                      | 1 row `sent`. Log `notification_sent`.                                                                                                                                          |
+| Transient error: `transient_send_error` (also an SMTP connection error, a time-out or an answer 4xx), or `send_error` (an adapter error of another class) | Retry after `NOTIFY_BACKOFF_MS`, then after 2 times, 4 times ... that wait, up to `NOTIFY_ATTEMPTS` attempts. Log `notification_retry`. After the last attempt: 1 row `failed`. |
+| Permanent error: `permanent_send_error` (also an SMTP answer 5xx), or a template error (a `NotifyError` code)                                             | No retry. 1 row `failed`. Log `notification_failed`.                                                                                                                            |
+| The OTP expired before the send                                                                                                                           | No send. 1 row `expired`. Log `notification_expired`.                                                                                                                           |
+| The job data cannot be read (`invalid_job_payload`)                                                                                                       | No retry and no row (the recipient is not known). Log `notification_failed`.                                                                                                    |
+| A row for the job exists already                                                                                                                          | No send. Log `notification_duplicate`.                                                                                                                                          |
+| The log row cannot be written (`log_store_error`)                                                                                                         | Retry as a transient error.                                                                                                                                                     |
+
+A send is "1 time or more": if the row insert fails after a send, the retry sends the same code
+again. BullMQ keeps the last 1000 completed and the last 5000 failed jobs.
+
+### Adapters
+
+| Channel | Adapter  | Provider | Use                                                                                      |
+| ------- | -------- | -------- | ---------------------------------------------------------------------------------------- |
+| `sms`   | `fake`   | `fake`   | Development and tests. Keeps the messages in the memory of the worker and sends nothing. |
+| `email` | `memory` | `memory` | Development and tests. Keeps the messages in the memory of the worker and sends nothing. |
+| `email` | `smtp`   | `smtp`   | An SMTP server (`SMTP_URL`). A `smtp://` URL does not force TLS.                         |
+
+With a `NODE_ENV` that is not `development` or `test`, the worker refuses `fake` and `memory`.
+There is no real SMS adapter yet (the provider is not chosen), so a production worker cannot
+start before a later item adds one.
+
+### The table `notification_log`
+
+`prb_central` has 1 row for each message (migration `0004_notification_log.sql`). The columns are
+`job_id` (unique), `purpose`, `channel`, `template_code`, `dlt_template_id` (required for SMS),
+`recipient_masked` (`98******01`, `kn***@example.test`), `status` (`sent`, `failed`, `expired`),
+`provider`, `provider_message_id`, `attempts`, `error_code`, `queued_at` and `finished_at`. No
+column holds a text, a code or a full recipient.
+
+- `prb_app` has only `SELECT` and `INSERT`: it cannot change or delete a row. `prb_read` has no
+  right.
+- The worker writes each row in `withAudit` (actor `notification-send`, action
+  `notification.send`). Each message thus also gives 1 `audit_event` and 1 `audit_change` row.
+- An OTP request and a verify write no table. The API writes log lines only.
+
+### Log events
+
+No line holds a code, a token, a full recipient, a message text, a key or the message of an
+error.
+
+| Event                    | Level | Fields                                                                                                               | What it means and what to do                                                                                            |
+| ------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `otp_request`            | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | API. A request. Many `limited` lines from 1 `ip` can be an attack.                                                      |
+| `otp_verify`             | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | API. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                              |
+| `otp_request_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The request gave `500` (for example Redis does not answer). Check Redis.                                           |
+| `otp_verify_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The verify gave `500`. Check Redis.                                                                                |
+| `notification_sent`      | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                 |
+| `notification_retry`     | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                  |
+| `notification_expired`   | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                    |
+| `notification_duplicate` | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                         |
+| `notification_failed`    | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings). |
+
+### DLT values
+
+The SMS templates are in `packages/notify/src/templates.ts`: `otp_registration_sms`,
+`otp_password_reset_sms` and `otp_contact_change_sms`, with the header `WBPRBT`. The API and the
+worker refuse to start when an SMS template has no valid DLT template ID (19 digits) or header.
+The entity ID, the header, the template IDs and the texts are **fake**. Put the real values in the
+registry after the DLT registration. The texts say "5 minutes": keep `OTP_TTL_SECONDS` at 300 until the texts change.
+
+### Dev emails (Mailpit)
+
+With `.env.example`, the worker sends the emails to Mailpit of the dev stack (SMTP 1025). Open
+`http://127.0.0.1:8025` to read them. The fake SMS adapter keeps the SMS messages in the memory of
+the worker only.
 
 ## Database operations (runbook)
 
