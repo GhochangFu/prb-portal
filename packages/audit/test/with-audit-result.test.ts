@@ -52,16 +52,21 @@ async function lastNewValue(): Promise<unknown> {
 describe('withAudit option newValue', () => {
   it('TC-R1-04-20 (withAudit) the option newValue gives new_value from the result of fn', async () => {
     const drive = await fresh();
-    const result = await withAudit(drive, { ...CTX1, newValue: { a: 1 } }, async () => 6, {
-      newValue: (n) => ({ processed: n }),
-    });
+    const result = await withAudit(
+      drive,
+      { ...CTX1, newValue: { a: 1 } },
+      () => Promise.resolve(6),
+      {
+        newValue: (n) => ({ processed: n }),
+      },
+    );
     expect(result).toBe(6);
     expect(await lastNewValue()).toEqual({ processed: 6 });
   });
 
   it('TC-R1-04-20 (withAudit) without the option, context.newValue is stored as before', async () => {
     const drive = await fresh();
-    await withAudit(drive, { ...CTX1, newValue: { a: 1 } }, async () => 6);
+    await withAudit(drive, { ...CTX1, newValue: { a: 1 } }, () => Promise.resolve(6));
     expect(await lastNewValue()).toEqual({ a: 1 });
   });
 

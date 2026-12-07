@@ -41,15 +41,21 @@ function text(value: string | null | undefined): string | null {
 // not called when the context is bad (also when a value is not JSON). Each value is a parameter.
 // The database sets id, recorded_at, db_user and txid of the audit_event row. With the option
 // isolationLevel, the transaction has that level, whatever the default of the database or login.
-export interface WithAuditOptions {
+// With the option newValue, the new_value of the audit_event row is made from the result of fn.
+// Then context.newValue is not used. A value that is not plain JSON throws a TypeError after fn,
+// and the transaction rolls back.
+export interface WithAuditOptions<T = unknown> {
   isolationLevel?: 'read committed';
+  // The new_value of the audit_event row, made from the result of fn. When it is given,
+  // context.newValue is not used. The value must be plain JSON, as context.newValue.
+  newValue?: (result: T) => unknown;
 }
 
 export async function withAudit<DB, T>(
   db: Kysely<DB>,
   context: AuditContext,
   fn: (trx: Transaction<DB>) => Promise<T>,
-  options: WithAuditOptions = {},
+  options: WithAuditOptions<T> = {},
 ): Promise<T> {
   const ctx = validateAuditContext(context);
   const event = {
@@ -78,11 +84,13 @@ export async function withAudit<DB, T>(
       pg_catalog.set_config('prb.order_no', ${event.orderNo ?? ''}, true)`.execute(trx);
 
     const result = await fn(trx);
+    const newValue =
+      options.newValue === undefined ? event.newValue : jsonText(options.newValue(result));
 
     await sql`insert into public.audit_event (actor_id, actor_role, action, object_type, object_id,
         old_value, new_value, ip, device, reason, order_no, request_id)
       values (${event.actorId}, ${ctx.actorRole}, ${ctx.action}, ${event.objectType},
-        ${event.objectId}, ${event.oldValue}::jsonb, ${event.newValue}::jsonb, ${ctx.ip}::inet,
+        ${event.objectId}, ${event.oldValue}::jsonb, ${newValue}::jsonb, ${ctx.ip}::inet,
         ${event.device}, ${event.reason}, ${event.orderNo}, ${event.requestId})`.execute(trx);
     return result;
   });
