@@ -42,3 +42,21 @@ export async function inTestActor<DB, T>(
     return fn(trx);
   });
 }
+
+// The actor of the candidate cand-0001 (ctxC of @prb/test-world), in an open Kysely transaction.
+async function setCandidateActorIn(trx: QueryExecutorProvider): Promise<void> {
+  await sql`select set_config('prb.actor_id', 'cand-0001', true), set_config('prb.actor_role', 'candidate', true), set_config('prb.ip', '203.0.113.7', true), set_config('prb.request_id', 'req-0001', true)`.execute(
+    trx,
+  );
+}
+
+// The same as inTestActor, with the actor of ctxC, for the transaction only.
+export async function inCandidateActor<DB, T>(
+  db: Kysely<DB>,
+  fn: (trx: Transaction<DB>) => Promise<T>,
+): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await setCandidateActorIn(trx);
+    return fn(trx);
+  });
+}

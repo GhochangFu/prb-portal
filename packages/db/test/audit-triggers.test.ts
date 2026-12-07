@@ -164,6 +164,7 @@ const KEYS: Record<string, string[]> = {
   candidate_summary: ['drive_code', 'application_id'],
   drive_statistic: ['id'],
   drive_statistic_run: ['drive_code'],
+  summary_outbox: ['id'],
 };
 
 // The table has exactly the 2 enabled data triggers; audit_row has the key columns as arguments.
@@ -427,7 +428,7 @@ describe('the data triggers', () => {
         ],
       },
       [DRIVE]: {
-        data: ['application', 'drive_column', 'schema_migration', 'audit_copy'],
+        data: ['application', 'drive_column', 'schema_migration', 'audit_copy', 'summary_outbox'],
         all: [
           'application',
           'audit_change',
@@ -435,6 +436,7 @@ describe('the data triggers', () => {
           'audit_event',
           'drive_column',
           'schema_migration',
+          'summary_outbox',
         ],
       },
     };

@@ -134,7 +134,7 @@ describe('default rights of prb_app (migration 0002)', () => {
     const result = await migrateAllDrives({ url: world.migratorUrl });
     expect(result).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: ['0002_audit_log'] }],
+      drives: [{ code: 'drive_a', applied: ['0002_audit_log', '0003_outbox_summary'] }],
     });
 
     // The rows of 0001 and the data rows have the same values as before.

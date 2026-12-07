@@ -174,6 +174,7 @@ describe('withAudit', () => {
         audit_event: both,
         drive_column: ['SELECT'],
         schema_migration: [],
+        summary_outbox: ['SELECT'],
         v_application: ['SELECT'],
       },
       prb_read: {
@@ -183,6 +184,7 @@ describe('withAudit', () => {
         audit_event: [],
         drive_column: [],
         schema_migration: [],
+        summary_outbox: [],
         v_application: ['SELECT'],
       },
     });

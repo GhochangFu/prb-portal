@@ -31,6 +31,9 @@ export async function describeSchema(client: pg.Client): Promise<string> {
   const defaultAcl = await client.query<Row>(
     'select pg_get_userbyid(d.defaclrole) as role, d.defaclnamespace::regnamespace::text as schema, d.defaclobjtype::text as kind, (select coalesce(array_agg(a::text order by a::text collate "C"), \'{}\') from unnest(d.defaclacl) a) as acl from pg_default_acl d order by pg_get_userbyid(d.defaclrole) collate "C", d.defaclnamespace::regnamespace::text collate "C", d.defaclobjtype::text collate "C"',
   );
+  const columnPrivileges = await client.query<Row>(
+    'select c.relname, a.attname, (select array_agg(x::text order by x::text collate "C") from unnest(a.attacl) x) as attacl from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = \'public\' and a.attacl is not null and not a.attisdropped order by c.relname collate "C", a.attname collate "C"',
+  );
   const present = await client.query<{ present: boolean }>(
     "select to_regclass('public.schema_migration') is not null as present",
   );
@@ -48,6 +51,7 @@ export async function describeSchema(client: pg.Client): Promise<string> {
       indexes: indexes.rows,
       views: views.rows,
       privileges: privileges.rows,
+      columnPrivileges: columnPrivileges.rows,
       triggers: triggers.rows,
       functions: functions.rows,
       defaultAcl: defaultAcl.rows,
