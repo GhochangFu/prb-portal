@@ -10,6 +10,7 @@ import {
   CreateBucketCommand,
   GetObjectCommand,
   GetObjectRetentionCommand,
+  HeadObjectCommand,
   ListObjectVersionsCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -328,6 +329,16 @@ async function linesOf(bucket: string, key: string): Promise<Row[]> {
     .slice(0, -1)
     .split('\n')
     .map((line) => JSON.parse(line) as Row);
+}
+
+// The server-side encryption of the only version of the key, as HeadObject reports it.
+async function encryptionOf(bucket: string, key: string): Promise<string | undefined> {
+  const versions = await versionsOf(bucket, key);
+  expect(versions, key).toHaveLength(1);
+  const head = await root.send(
+    new HeadObjectCommand({ Bucket: bucket, Key: key, VersionId: versions[0]?.VersionId }),
+  );
+  return head.ServerSideEncryption;
 }
 
 async function retentionOf(bucket: string, key: string): Promise<unknown> {
@@ -671,6 +682,18 @@ describe('runAuditDailyCopy', () => {
     );
     expect(errors(lines)).toEqual([]);
     expect(infos(lines)).toEqual([runLine({ copied: 6 })]);
+  });
+
+  it('TC-R1-03-67 (SSE) each object of the daily copy is stored with SSE-S3 (AES256)', async () => {
+    const { bucket, store } = await fresh();
+    await seed67();
+
+    const { entries } = await run(store);
+
+    expect(entries).toEqual(each('copied', D));
+    const keys = await allKeys(bucket);
+    expect(keys).toHaveLength(12);
+    for (const key of keys) expect(await encryptionOf(bucket, key), key).toBe('AES256');
   });
 
   it('TC-R1-03-69 a row is in the copy of the IST day of its linked_at', async () => {
