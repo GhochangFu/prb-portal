@@ -119,6 +119,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:ci
+      # The timing tests (TC-R1-05-55 peak, TC-R1-05-91 timing) measure answer times. They run
+      # alone, after the parallel run of all packages, so that other tests do not load the runner.
+      - run: pnpm --filter otp test:timing:ci
       - name: e2e (Playwright)
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
