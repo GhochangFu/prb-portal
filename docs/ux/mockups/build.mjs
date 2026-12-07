@@ -424,7 +424,7 @@ for (const file of readdirSync(pagesDir)
   .sort()) {
   const raw = readFileSync(join(pagesDir, file), 'utf8');
   const nl = raw.indexOf('\n');
-  const meta = JSON.parse(
+  let meta = JSON.parse(
     raw
       .slice(0, nl)
       .replace(/^<!--\s*/, '')
@@ -441,7 +441,7 @@ for (const file of readdirSync(pagesDir)
         .replace(/^<!--\s*/, '')
         .replace(/\s*-->$/, ''),
     );
-    Object.assign(meta, { ...srcMeta, ...meta });
+    meta = { ...srcMeta, ...meta };
   }
   const page = { lang: 'en', theme: 'light', app: 'portal', ...meta, id: file.slice(0, 3) };
   const name = file.replace(/\.html$/, '');
