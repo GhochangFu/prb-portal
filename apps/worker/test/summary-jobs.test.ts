@@ -368,7 +368,7 @@ async function summaryMismatches(code: string): Promise<number> {
   });
   return withAdmin(world, CENTRAL, async (admin) => {
     const found = await admin.query<{ n: number }>(
-      'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint) on s.application_id = d.id where d.id is null or (s.application_id is null and d.candidate_id is not null) or (s.application_id is not null and (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version))',
+      'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint) on s.application_id = d.id where d.id is null or (s.application_id is null and d.summary_version > 0) or (s.application_id is not null and (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version))',
       [code, JSON.stringify(driveRows)],
     );
     return found.rows[0]?.n ?? -1;

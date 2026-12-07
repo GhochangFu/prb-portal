@@ -646,7 +646,8 @@ describe('runSummaryRebuild', () => {
         'update summary_outbox set processed_at = clock_timestamp() where processed_at is null',
       );
     });
-    // An application that never had a candidate: no summary row, and the rebuild inserts none.
+    // An application that never had a candidate, not copied yet. Lead ruling of the item gate
+    // R1-04 (finding 1): the rebuild upserts it too, as a summary row with candidate_id null.
     await insertApplications(sw.change, DRIVE_A, [application('A-0009', null)]);
     expect(rowOf(await sw.summaryRows(), 'drive_a', 3)).toMatchObject({
       candidate_id: 'cand-0003',
@@ -656,10 +657,12 @@ describe('runSummaryRebuild', () => {
 
     const { result } = await rebuild({ driveCode: 'drive_a' });
 
-    expect(result.entries).toEqual([rebuilt('drive_a', counts(7, 1, 5, 0, 1))]);
+    expect(result.entries).toEqual([rebuilt('drive_a', counts(7, 2, 5, 0, 0))]);
     const rows = await sw.summaryRows();
     expect(rowOf(rows, 'drive_a', 3)).toMatchObject({ candidate_id: null, version: 2 });
-    expect(rows.filter((r) => r.application_no === 'A-0009')).toEqual([]);
+    expect(rows.filter((r) => r.application_no === 'A-0009')).toEqual([
+      expect.objectContaining({ candidate_id: null, version: 1 }),
+    ]);
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
     const added = (await summaryChanges()).slice(changes.length);
     expect(
@@ -670,8 +673,11 @@ describe('runSummaryRebuild', () => {
         c.new_row?.candidate_id,
         c.actor_id,
       ]),
-    ).toEqual([['UPDATE', 3, 'cand-0003', null, 'summary-rebuild']]);
-    expect(await events(CENTRAL, ACTION)).toEqual([rebuildEvent('drive_a', counts(7, 1, 5, 0, 1))]);
+    ).toEqual([
+      ['UPDATE', 3, 'cand-0003', null, 'summary-rebuild'],
+      ['INSERT', 9, undefined, null, 'summary-rebuild'],
+    ]);
+    expect(await events(CENTRAL, ACTION)).toEqual([rebuildEvent('drive_a', counts(7, 2, 5, 0, 0))]);
   });
 
   it('TC-R1-04-53 (candidate released) a false candidate with the same version is removed', async () => {
@@ -796,7 +802,7 @@ describe('runSummaryRebuild', () => {
       version: 2,
     });
     // The clear of application 2 (the version stays), the upsert of application 1, then the
-    // release of application 2 in the next batch.
+    // upsert of application 2 (no candidate) in the next batch.
     const added = (await summaryChanges()).slice(changes.length);
     expect(added.map(changeOf)).toEqual([
       ['UPDATE', 2, 'cand-0002', null, 1, 1, 'summary-rebuild'],
@@ -873,6 +879,69 @@ describe('runSummaryRebuild', () => {
       candidate_id: 'cand-0001',
     });
     expect(await summaryChanges()).toEqual(changes);
+  });
+
+  it('TC-R1-04-55 (stale read after a release) an old drive row does not undo a release that had no summary row', async () => {
+    await sw.stateB1();
+    // A-0007 with cand-0007 (version 1), not copied yet.
+    await insertApplications(sw.change, DRIVE_A, [application('A-0007', 'cand-0007')]);
+    const read = signal();
+    const go = signal();
+    let reads = 0;
+    let writes = 0;
+    // Batch size 1: the batch 7 is A-0007. The rebuild waits after it reads that batch.
+    const started = start(
+      { driveCode: 'drive_a' },
+      {
+        batchSize: 1,
+        hooks: {
+          async afterDriveRead() {
+            reads += 1;
+            if (reads !== 7) return;
+            read.release();
+            await go.promise;
+          },
+          beforeCentralWrite() {
+            writes += 1;
+            return Promise.resolve();
+          },
+        },
+      },
+    );
+    // The rebuild has read A-0007 with cand-0007 (version 1), and has not written it. Then, in 1
+    // change, A-0007 loses cand-0007 (version 2) and A-0001 gets it (version 2). The copy keeps
+    // version 2 of A-0007: there is no summary row of A-0007 yet, so the copy inserts 1 with
+    // candidate_id null (lead ruling of the item gate R1-04, finding 1). It marks the 3 outbox
+    // rows.
+    await read.promise;
+    expect(writes).toBe(6);
+    await sw.change(DRIVE_A, 'A-0007', async (trx) => {
+      await sql`update application set candidate_id = null
+        where application_no = 'A-0007'`.execute(trx);
+      await sql`update application set candidate_id = 'cand-0007'
+        where application_no = 'A-0001'`.execute(trx);
+    });
+    const copyResult = await copy();
+    const changes = await summaryChanges();
+    go.release();
+
+    const result = await started.done;
+
+    // The rebuild then writes its old row of A-0007: the summary row has a higher version. It
+    // does not take cand-0007 from A-0001, and writes no row.
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 7)).toMatchObject({ candidate_id: null, version: 2 });
+    expect(rowOf(rows, 'drive_a', 1)).toMatchObject({ candidate_id: 'cand-0007', version: 2 });
+    // No other row lost its candidate: A-0007 is the only row without a candidate.
+    expect(rows.filter((r) => r.drive_code === 'drive_a' && r.candidate_id === null)).toEqual([
+      expect.objectContaining({ application_id: 7 }),
+    ]);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect(await summaryChanges()).toEqual(changes);
+    expect(copyResult.entries).toEqual([copied('drive_a', 3, 2), copied('drive_b', 0, 0)]);
+    expect(writes).toBe(7);
+    expect(result.entries).toEqual([rebuilt('drive_a', counts(7, 0, 6, 1, 0))]);
+    expect(await versionDowns()).toBe(0);
   });
 
   it('TC-R1-04-56 rebuild, copy and updates at the same time', async () => {
@@ -1250,6 +1319,9 @@ describe('runSummaryRebuild', () => {
 
     const { result } = await rebuild();
 
+    // The row has summary_version 0: the rebuild skips it. Lead ruling of the item gate R1-04
+    // (finding 1): skipped is now only a row with summary_version 0 (not because it has no
+    // candidate).
     expect(result.entries).toEqual([rebuilt('drive_a', counts(1, 0, 0, 0, 1))]);
     expect(await sw.summaryRows()).toEqual([]);
     expect(await events(CENTRAL, ACTION)).toEqual([rebuildEvent('drive_a', counts(1, 0, 0, 0, 1))]);

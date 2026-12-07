@@ -625,6 +625,69 @@ describe('runSummaryCopy', () => {
     expect(await countOf(DRIVE_B, 'unprocessed')).toBe(0);
   });
 
+  it('TC-R1-04-26 (release first) an old payload with a candidate does not undo a newer release', async () => {
+    await sw.stateB1();
+    await insertApplications(sw.change, DRIVE_A, [application('A-0007', 'cand-0007')]);
+    const started = signal();
+    const gate = signal();
+    let waited = false;
+
+    // R1 reads the insert of A-0007 (cand-0007, version 1) and waits in its drive transaction.
+    const r1 = start({
+      hooks: {
+        async afterDriveRead({ drive }) {
+          if (drive !== 'drive_a' || waited) return;
+          waited = true;
+          started.release();
+          await gate.promise;
+        },
+      },
+    });
+    await started.promise;
+    // 1 change: A-0007 loses cand-0007 (version 2), and A-0001 gets it (version 2).
+    await moveCandidates([
+      ['A-0007', null],
+      ['A-0001', 'cand-0007'],
+    ]);
+    const changes = await summaryChanges();
+    // R2 skips the locked row and copies the release of A-0007 and the move to A-0001 first. The
+    // release has no summary row yet: it inserts a row with candidate_id null and version 2 (lead
+    // ruling of the item gate R1-04, finding 1).
+    const r2 = await run();
+    gate.release();
+    const r1Result = await r1.done;
+
+    // R1 then has an older version of A-0007: it writes nothing and clears no candidate.
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 7)).toMatchObject({ candidate_id: null, version: 2 });
+    expect(rowOf(rows, 'drive_a', 1)).toMatchObject({ candidate_id: 'cand-0007', version: 2 });
+    expect(entryOf(r2.result, 'drive_a')).toEqual(copied('drive_a', 2, 2));
+    expect(levelOf(r2.lines, 'error')).toEqual([]);
+    expect(entryOf(r1Result, 'drive_a')).toEqual(copied('drive_a', 1, 0));
+    expect(levelOf(r1.lines, 'error')).toEqual([]);
+    expect(rows.filter((r) => r.drive_code === 'drive_a' && r.candidate_id === null)).toEqual([
+      expect.objectContaining({ application_id: 7 }),
+    ]);
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect(
+      (await summaryChanges())
+        .slice(changes.length)
+        .map((c) => [
+          c.operation,
+          c.application_id,
+          c.old_candidate,
+          c.new_candidate,
+          c.old_version,
+          c.new_version,
+        ]),
+    ).toEqual([
+      ['UPDATE', 1, 'cand-0001', 'cand-0007', 1, 2],
+      ['INSERT', 7, null, null, null, 2],
+    ]);
+    expect(await versionDowns()).toBe(0);
+    expect(await countOf(DRIVE_A, 'unprocessed')).toBe(0);
+  });
+
   it('TC-R1-04-27 2 copy runs at the same time', async () => {
     await sw.stateB();
     await Promise.all([
@@ -1013,16 +1076,26 @@ describe('runSummaryCopy', () => {
     expect(central.bengaliCount).toBe(1);
   });
 
-  it('TC-R1-04-36 an application without a candidate has no summary row', async () => {
+  // Lead ruling of the item gate R1-04 (finding 1): each payload, also one without a candidate,
+  // goes through the upsert. An application without a candidate gets a summary row with
+  // candidate_id null, so the version of a release is always kept.
+  it('TC-R1-04-36 an application without a candidate has a summary row with candidate_id null', async () => {
     await sw.stateB1();
     await insertApplications(sw.change, DRIVE_A, [application('A-0009', null)]);
+    const changes = await summaryChanges();
 
     const first = await run();
 
-    expect(entryOf(first.result, 'drive_a')).toEqual(copied('drive_a', 1, 0));
-    expect((await sw.summaryRows()).filter((r) => r.application_no === 'A-0009')).toEqual([]);
+    expect(entryOf(first.result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
+    expect((await sw.summaryRows()).filter((r) => r.application_no === 'A-0009')).toEqual([
+      expect.objectContaining({ candidate_id: null, version: 1 }),
+    ]);
     expect(await countOf(DRIVE_A, 'unprocessed')).toBe(0);
-    const changes = await summaryChanges();
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect((await summaryChanges()).slice(changes.length)).toEqual([
+      expect.objectContaining({ operation: 'INSERT', new_candidate: null, new_version: 1 }),
+    ]);
+    const firstChanges = await summaryChanges();
 
     await setCandidate(DRIVE_A, 'A-0009', 'cand-0009');
     const second = await run();
@@ -1031,8 +1104,14 @@ describe('runSummaryCopy', () => {
     expect((await sw.summaryRows()).filter((r) => r.application_no === 'A-0009')).toEqual([
       expect.objectContaining({ candidate_id: 'cand-0009', version: 2 }),
     ]);
-    expect((await summaryChanges()).slice(changes.length)).toEqual([
-      expect.objectContaining({ operation: 'INSERT', new_candidate: 'cand-0009', new_version: 2 }),
+    expect((await summaryChanges()).slice(firstChanges.length)).toEqual([
+      expect.objectContaining({
+        operation: 'UPDATE',
+        old_candidate: null,
+        new_candidate: 'cand-0009',
+        old_version: 1,
+        new_version: 2,
+      }),
     ]);
   });
 
@@ -1192,8 +1271,9 @@ describe('runSummaryCopy', () => {
   it('TC-R1-04-37 (candidate moved, old outbox row) the copy after a rebuild ends equal to the drive', async () => {
     await stateBF();
     // cand-0001 moves from A-0001 to the new A-0007 in 1 change. The rebuild then writes the
-    // summary before the copy: the outbox rows are still unprocessed, and A-0001 (no candidate)
-    // gets no summary row.
+    // summary before the copy: the outbox rows are still unprocessed. A-0001 (no candidate) gets
+    // a summary row with candidate_id null and version 2 (lead ruling of the item gate R1-04,
+    // finding 1: a row without a candidate is upserted too).
     await sw.change(DRIVE_A, 'A-0001', async (trx) => {
       await sql`update application set candidate_id = null
         where application_no = 'A-0001'`.execute(trx);
@@ -1202,35 +1282,24 @@ describe('runSummaryCopy', () => {
     });
     await runSummaryRebuild({ centralDatabaseUrl: world.appUrl, logger: recordingLogger().logger });
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect(rowOf(await sw.summaryRows(), 'drive_a', 1)).toMatchObject({
+      candidate_id: null,
+      version: 2,
+    });
     const changes = await summaryChanges();
 
     // Batch size 1: each old payload is 1 batch. The old payload of A-0001 (cand-0001, version 1)
-    // inserts its row and clears A-0007, the release of A-0001 (version 2) removes the candidate,
-    // and the payload of A-0007 (version 1) repairs A-0007 (same version, other candidate).
+    // finds the summary row of A-0001 with version 2: it clears no candidate and writes nothing.
+    // The other payloads are equal to the summary rows. No summary row changes.
     const { result } = await run({ batchSize: 1 });
 
-    expect(entryOf(result, 'drive_a')).toEqual(copied('drive_a', 8, 3));
+    expect(entryOf(result, 'drive_a')).toEqual(copied('drive_a', 8, 0));
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
-    const added = (await summaryChanges()).slice(changes.length);
-    expect(
-      added.map((c) => [
-        c.operation,
-        c.application_id,
-        c.old_candidate,
-        c.new_candidate,
-        c.old_version,
-        c.new_version,
-      ]),
-    ).toEqual([
-      ['UPDATE', 7, 'cand-0001', null, 1, 1],
-      ['INSERT', 1, null, 'cand-0001', null, 1],
-      ['UPDATE', 1, 'cand-0001', null, 1, 2],
-      ['UPDATE', 7, null, 'cand-0001', 1, 1],
-    ]);
+    expect(await summaryChanges()).toEqual(changes);
     // A second run changes nothing.
     const second = await run();
     expect(entryOf(second.result, 'drive_a')).toEqual(copied('drive_a', 0, 0));
-    expect(await summaryChanges()).toHaveLength(changes.length + 4);
+    expect(await summaryChanges()).toEqual(changes);
   });
 
   it('TC-R1-04-37 (move) the new candidate first, then the release, in 2 runs at the same time', async () => {
