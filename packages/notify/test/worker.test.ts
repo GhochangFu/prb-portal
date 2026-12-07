@@ -2,10 +2,11 @@
 // retries, the expiry, the permanent errors, the refused jobs and 1 audited log row for each
 // message. No log line, job error, row or Redis value holds a code or a full recipient.
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { UnrecoverableError } from 'bullmq';
+import { UnrecoverableError, Worker } from 'bullmq';
 import type { Job } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  NOTIFICATION_QUEUE,
   PermanentSendError,
   TransientSendError,
   createNotificationProcessor,
@@ -408,6 +409,63 @@ describe('the notification worker', () => {
     });
     expect(w.log.events('notification_failed')).toHaveLength(1);
     expect(w.log.events('notification_retry')).toHaveLength(0);
+  });
+
+  it('TC-R1-05-49 (store down after a permanent error) the job is not retried and the adapter is called once', async () => {
+    const w = world();
+    w.configure({ NOTIFY_BACKOFF_MS: '100' });
+    w.fs.failNext(1, () => new PermanentSendError('refused'));
+    const broken = Object.assign(new Error('connect ECONNREFUSED for 9876500001'), {
+      code: 'ECONNREFUSED',
+    });
+    const store: NotificationLogStore = {
+      exists: () => Promise.resolve(false),
+      insert: () => Promise.reject(broken),
+    };
+    const process = createNotificationProcessor({
+      store,
+      config: w.config,
+      logger: w.log,
+      sms: w.fs,
+      email: w.fe,
+      now: () => new Date(T0),
+    });
+    await request();
+    const job = await onlyJob();
+    const worker = new Worker(NOTIFICATION_QUEUE, (next) => process(next), {
+      connection: w.queue.opts.connection,
+      ...(w.queue.opts.prefix === undefined ? {} : { prefix: w.queue.opts.prefix }),
+    });
+    try {
+      await w.idle();
+    } finally {
+      await worker.close();
+    }
+
+    expect(w.fs.calls).toBe(1);
+    const failed = await jobOf(String(job.id));
+    expect(await failed.getState()).toBe('failed');
+    expect(failed.attemptsMade).toBe(1);
+    expect(failed.failedReason).toBe('permanent_send_error');
+    expect(w.log.lines.map((line) => [line.level, line.fields])).toStrictEqual([
+      [
+        'error',
+        {
+          event: 'notification_failed',
+          jobId: String(job.id),
+          attempt: 1,
+          channel: 'sms',
+          templateCode: 'otp_registration_sms',
+          purpose: 'registration',
+          provider: 'fake',
+          errorCode: 'permanent_send_error',
+          storeError: 'log_store_error',
+          errorName: 'Error',
+          causeCode: 'ECONNREFUSED',
+        },
+      ],
+    ]);
+    expect(w.log.text().includes('9876500001')).toBe(false);
   });
 
   it('TC-R1-05-50 (a) an expired code is not sent', async () => {
