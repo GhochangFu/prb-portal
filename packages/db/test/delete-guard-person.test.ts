@@ -249,8 +249,17 @@ describe('R1-42 boundaries of the context rule (allowed)', () => {
     const ds1b = await statisticId('M');
     await withClient('app', CENTRAL, async (c) => {
       await expectRefused(inTx(c, { id: 'adm-0007', role: '', reason: RS }, delStatistic(ds1b)));
+      const mark = await lastChangeId(CENTRAL);
       const r = await inTx(c, { id: '', role: 'system', reason: '' }, delStatistic(ds1b));
       expect(r.rowCount).toBe(1);
+      expect(await changesAfter(CENTRAL, mark)).toEqual([
+        expect.objectContaining({
+          operation: 'DELETE',
+          db_user: 'prb_app',
+          actor_role: 'system',
+          actor_id: null,
+        }),
+      ]);
     });
   });
 
@@ -629,7 +638,20 @@ describe('R1-42 repeated requests and requests at the same time', () => {
       await s2.query('begin');
       await setCtx(s2, { id: 'adm-0008', role: 'prb_admin', reason: RS });
       expect((await DELETE_A1(s1)).rowCount).toBe(1);
+      const pid = (await s2.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0]?.pid;
       const waiting = DELETE_A1(s2);
+      // Session 2 waits on the row lock of session 1 before session 1 commits.
+      await withClient('su', DRIVE_A, async (c) => {
+        for (let tries = 0; ; tries += 1) {
+          const r = await c.query<{ wait: string | null }>(
+            'select wait_event_type as wait from pg_stat_activity where pid = $1',
+            [pid],
+          );
+          if (r.rows[0]?.wait === 'Lock') break;
+          expect(tries).toBeLessThan(200);
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+      });
       await s1.query('commit');
       expect((await waiting).rowCount).toBe(0);
       await s2.query('commit');

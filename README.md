@@ -149,8 +149,9 @@ exception is the function `audit_link`, which sets the 4 link columns of a new r
 Each write to a data table as `prb_app` must run inside `withAudit(db, context, fn)`. The function
 sets the actor context for the transaction, runs `fn`, and writes one `audit_event` row in the same
 transaction. When `prb_app` changes a data table without this context, the trigger refuses the
-change. In the code, do not set the `prb.*` settings by hand. The only exception is an approved
-manual delete (see below).
+change. Do not set the `prb.*` settings by hand, except for an approved manual delete (see below).
+In the code, only 2 places of `@prb/db` set them: `releaseClaim` (the role `system` and a fixed
+reason) and the migration runner (it clears them before each file).
 
 The migration `0002_audit_log.sql` changed during the item. A dev database that was made on this
 branch before the merge must be made again (`docker compose ... down --volumes`, then the
