@@ -1,46 +1,4 @@
-<!-- {"title":"Address – Apply for Constable","signedIn":true,"nav":"applications","width":"form","note":"Form step 2 of 6 after Save and continue: error summary and the errors under the fields."} -->
-<nav aria-label="Breadcrumb">
-  <ol class="rb-breadcrumb">
-    <li><a href="p07-dashboard.html">Dashboard</a></li>
-    <li><a href="p09-advertisement.html">Constable 2026</a></li>
-    <li aria-current="page">Application</li>
-  </ol>
-</nav>
-<div class="rb-pagehead">
-  <div>
-    <h1>Apply for Constable, 2026</h1>
-    <p class="rb-pagehead-meta">
-      Application no. <span class="rb-id">WBPRB/CON/26/0041273</span>. We save each step.
-    </p>
-  </div>
-  <div class="rb-pagehead-actions">
-    <a class="rb-btn rb-btn-tertiary" href="p24-help.html">Get help with this form</a>
-  </div>
-</div>
-<ol class="rb-stepper" aria-label="Application steps">
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Personal details</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="current" aria-current="step">
-    <span class="rb-step-mark">2</span><span class="rb-step-label">Address</span>
-  </li>
-  <li class="rb-step" data-state="upcoming">
-    <span class="rb-step-mark">3</span><span class="rb-step-label">Qualification</span>
-  </li>
-  <li class="rb-step" data-state="upcoming">
-    <span class="rb-step-mark">4</span><span class="rb-step-label">Photo and signature</span>
-  </li>
-  <li class="rb-step" data-state="upcoming">
-    <span class="rb-step-mark">5</span><span class="rb-step-label">Review and declare</span>
-  </li>
-  <li class="rb-step" data-state="upcoming">
-    <span class="rb-step-mark">6</span><span class="rb-step-label">Pay fee</span>
-  </li>
-</ol>
-<p class="rb-stepper-compact"><strong>Address</strong>Step 2 of 6</p>
+<!-- {"title":"Communication and other details – Apply for Constable","signedIn":true,"nav":"applications","formStep":2,"help":"Write the address as in an official document, for example your voter ID card.","note":"Form step 2 of 5 after Save and continue: error summary and the errors under the fields. The 5 steps have the names and the order of the 5 tabs of the legacy form."} -->
 <div class="rb-errsum" role="alert" tabindex="-1">
   <h2>{{icon:alert}}There are 2 problems</h2>
   <ul>
@@ -48,79 +6,132 @@
     <li><a href="#pin">Enter the PIN code as 6 digits, like 713303</a></li>
   </ul>
 </div>
-<section class="rb-section" aria-labelledby="s2">
-  <div class="rb-section-head">
-    <h2 id="s2">Address</h2>
-    <p>Where you live permanently, and where the Board sends letters.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <p class="rb-hint ux-req-note">
-    Fields marked <span class="rb-req" aria-hidden="true">*</span
-    ><span class="rb-sr">with a star</span> are required.
-  </p>
-  <h3 class="ux-h3 ux-h3-first">Permanent address</h3>
-  <div class="rb-field">
-    <label class="rb-label" for="a1"
-      >House, street and locality<span class="rb-req" aria-hidden="true">*</span></label
-    ><input
-      class="rb-input"
-      id="a1"
-      required
-      value="12/3 Station Road, Ushagram"
-      autocomplete="address-line1"
-    />
-  </div>
-  <div class="rb-row">
-    <div class="rb-field rb-w-md ux-grow">
-      <label class="rb-label" for="dist"
-        >District<span class="rb-req" aria-hidden="true">*</span></label
-      ><select class="rb-select" id="dist" required>
-        <option value="">Select district</option>
-        <option selected>Paschim Bardhaman</option>
-        <option>Purba Bardhaman</option>
-        <option>Nadia</option>
-      </select>
+<section class="ux-panel" aria-labelledby="s2">
+  <div class="ux-panel-head ux-panel-head-row">
+    <div>
+      <h2 id="s2">Communication and other details</h2>
+      <p>
+        Where you live permanently, and where the Board sends letters. Fields marked
+        <span class="rb-req" aria-hidden="true">*</span><span class="rb-sr">with a star</span> are
+        required.
+      </p>
     </div>
-    <div class="rb-field rb-field-error rb-w-md ux-grow">
-      <label class="rb-label" for="ps"
-        >Police station<span class="rb-req" aria-hidden="true">*</span></label
-      >
-      <select class="rb-select" id="ps" required aria-invalid="true" aria-describedby="ps-e">
-        <option value="" selected>Select a police station</option>
-        <option>Asansol (North)</option>
-        <option>Durgapur</option>
-      </select>
-      <p class="rb-error-msg" id="ps-e">{{icon:alert}}Select your police station</p>
+    <p class="ux-saved" role="status">{{icon:check}}Draft saved at 5:42 pm</p>
+  </div>
+  <div class="ux-panel-body">
+    <div class="ux-group">
+      <h3 class="ux-h3 ux-h3-first">Permanent address</h3>
+      <div class="rb-field">
+        <label class="rb-label" for="a1"
+          >House, street and locality<span class="rb-req" aria-hidden="true">*</span></label
+        ><input
+          class="rb-input"
+          id="a1"
+          required
+          value="12/3 Station Road, Ushagram"
+          autocomplete="address-line1"
+        />
+      </div>
+      <div class="ux-grid-2">
+        <div class="rb-field">
+          <label class="rb-label" for="dist"
+            >District<span class="rb-req" aria-hidden="true">*</span></label
+          ><select class="rb-select" id="dist" required>
+            <option value="">Select district</option>
+            <option selected>Paschim Bardhaman</option>
+            <option>Purba Bardhaman</option>
+            <option>Nadia</option>
+          </select>
+        </div>
+        <div class="rb-field rb-field-error">
+          <label class="rb-label" for="ps"
+            >Police station<span class="rb-req" aria-hidden="true">*</span></label
+          ><select class="rb-select" id="ps" required aria-invalid="true" aria-describedby="ps-e">
+            <option value="" selected>Select a police station</option>
+            <option>Asansol (North)</option>
+            <option>Durgapur</option>
+          </select>
+          <p class="rb-error-msg" id="ps-e">{{icon:alert}}Select your police station</p>
+        </div>
+        <div class="rb-field">
+          <label class="rb-label" for="po"
+            >Post office<span class="rb-req" aria-hidden="true">*</span></label
+          ><input class="rb-input" id="po" required value="Ushagram" />
+        </div>
+        <div class="rb-field rb-field-error">
+          <label class="rb-label" for="pin"
+            >PIN code<span class="rb-req" aria-hidden="true">*</span></label
+          ><input
+            class="rb-input"
+            id="pin"
+            required
+            inputmode="numeric"
+            autocomplete="postal-code"
+            value="71330"
+            aria-invalid="true"
+            aria-describedby="pin-e"
+          />
+          <p class="rb-error-msg" id="pin-e">
+            {{icon:alert}}Enter the PIN code as 6 digits, like 713303
+          </p>
+        </div>
+        <div class="rb-field">
+          <label class="rb-label" for="rs"
+            >Nearest railway station<span class="rb-req" aria-hidden="true">*</span></label
+          ><input class="rb-input" id="rs" required value="Asansol Junction" />
+        </div>
+      </div>
+      <fieldset class="rb-fieldset ux-m0">
+        <legend class="rb-legend">
+          Is your address for communication the same?<span class="rb-req" aria-hidden="true"
+            >*</span
+          >
+        </legend>
+        <div class="rb-choices rb-choices-inline">
+          <label class="rb-choice"><input type="radio" name="same" checked /><span>Yes</span></label
+          ><label class="rb-choice"><input type="radio" name="same" /><span>No</span></label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="ux-group">
+      <h3 class="ux-h3 ux-h3-first">Other details</h3>
+      <div class="ux-grid-2">
+        <div class="rb-field">
+          <label class="rb-label" for="lang"
+            >Language you can speak, read and write<span class="rb-req" aria-hidden="true"
+              >*</span
+            ></label
+          ><select class="rb-select" id="lang" required>
+            <option value="">Select language</option>
+            <option selected>Bengali</option>
+            <option>Nepali</option>
+          </select>
+        </div>
+        <div class="rb-field">
+          <label class="rb-label" for="rel"
+            >Religion<span class="rb-req" aria-hidden="true">*</span></label
+          ><select class="rb-select" id="rel" required>
+            <option value="">Select religion</option>
+            <option selected>Hinduism</option>
+            <option>Islam</option>
+            <option>Christianity</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <fieldset class="rb-fieldset ux-m0">
+        <legend class="rb-legend">
+          Is a criminal case pending against you?<span class="rb-req" aria-hidden="true">*</span>
+        </legend>
+        <div class="rb-choices rb-choices-inline">
+          <label class="rb-choice"><input type="radio" name="cc" /><span>Yes</span></label
+          ><label class="rb-choice"><input type="radio" name="cc" checked /><span>No</span></label>
+        </div>
+      </fieldset>
     </div>
   </div>
-  <div class="rb-field rb-field-error ux-gap-top">
-    <label class="rb-label" for="pin"
-      >PIN code<span class="rb-req" aria-hidden="true">*</span></label
-    >
-    <input
-      class="rb-input rb-w-sm"
-      id="pin"
-      required
-      inputmode="numeric"
-      autocomplete="postal-code"
-      value="71330"
-      aria-invalid="true"
-      aria-describedby="pin-e"
-    />
-    <p class="rb-error-msg" id="pin-e">{{icon:alert}}Enter the PIN code as 6 digits, like 713303</p>
+  <div class="ux-panel-foot">
+    <a class="rb-btn rb-btn-tertiary ux-back" href="#">Back to personal details</a>
+    <button class="rb-btn rb-btn-primary" type="button">Save and continue</button>
   </div>
-  <fieldset class="rb-fieldset">
-    <legend class="rb-legend">
-      Is your address for communication the same?<span class="rb-req" aria-hidden="true">*</span>
-    </legend>
-    <div class="rb-choices rb-choices-inline">
-      <label class="rb-choice"><input type="radio" name="same" checked /><span>Yes</span></label
-      ><label class="rb-choice"><input type="radio" name="same" /><span>No</span></label>
-    </div>
-  </fieldset>
-  <div class="rb-actions">
-    <button class="rb-btn rb-btn-primary" type="button">Save and continue</button
-    ><a class="rb-btn rb-btn-secondary" href="#">Back</a>
-  </div>
-  <p class="rb-form-status" role="status">Draft saved at 5:42 pm</p>
 </section>

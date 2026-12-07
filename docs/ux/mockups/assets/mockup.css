@@ -1082,3 +1082,36 @@ html[lang='bn']
     align-self: center;
   }
 }
+/* The fee in 2 parts, as the legacy form shows it. */
+.ux-fee {
+  margin: 0;
+  max-width: 24rem;
+}
+.ux-fee div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.ux-fee dt {
+  color: var(--ink-muted);
+}
+.ux-fee dd {
+  margin: 0;
+  font-weight: 600;
+}
+.ux-fee .ux-fee-total {
+  border-bottom: 0;
+}
+.ux-fee .ux-fee-total dt {
+  color: var(--ink);
+  font-weight: 700;
+}
+.ux-fee .ux-fee-total dd {
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.ux-stack-panels > .rb-notice {
+  margin: 0;
+}

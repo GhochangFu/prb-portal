@@ -1,109 +1,69 @@
-<!-- {"title":"Photo and signature – Apply for Constable","signedIn":true,"nav":"applications","width":"form","note":"The photo thumbnail is an icon here; the product shows the uploaded photo. Form step 4 of 6: uploads in 3 states (done, error, uploading)."} -->
-<nav aria-label="Breadcrumb">
-  <ol class="rb-breadcrumb">
-    <li><a href="p07-dashboard.html">Dashboard</a></li>
-    <li><a href="p09-advertisement.html">Constable 2026</a></li>
-    <li aria-current="page">Application</li>
-  </ol>
-</nav>
-<div class="rb-pagehead">
-  <div>
-    <h1>Apply for Constable, 2026</h1>
-    <p class="rb-pagehead-meta">
-      Application no. <span class="rb-id">WBPRB/CON/26/0041273</span>. We save each step.
-    </p>
+<!-- {"title":"Upload photo and signature – Apply for Constable","signedIn":true,"nav":"applications","formStep":3,"help":"Use a recent photo with a white background. Log in black ink on white paper.","note":"The photo thumbnail is an icon here; the product shows the uploaded photo. Form step 3 of 5: uploads in 3 states (done, error, uploading). The KB limits are the limits of the legacy form."} -->
+<section class="ux-panel" aria-labelledby="s3">
+  <div class="ux-panel-head ux-panel-head-row">
+    <div>
+      <h2 id="s3">Upload photo and signature</h2>
+      <p>We check the type and the size of each file before it goes up.</p>
+    </div>
+    <p class="ux-saved" role="status">{{icon:check}}Photograph saved at 5:47 pm</p>
   </div>
-  <div class="rb-pagehead-actions">
-    <a class="rb-btn rb-btn-tertiary" href="p24-help.html">Get help with this form</a>
-  </div>
-</div>
-<ol class="rb-stepper" aria-label="Application steps">
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Personal details</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Address</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Qualification</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="current" aria-current="step">
-    <span class="rb-step-mark">4</span><span class="rb-step-label">Photo and signature</span>
-  </li>
-  <li class="rb-step" data-state="upcoming">
-    <span class="rb-step-mark">5</span><span class="rb-step-label">Review and declare</span>
-  </li>
-  <li class="rb-step" data-state="upcoming">
-    <span class="rb-step-mark">6</span><span class="rb-step-label">Pay fee</span>
-  </li>
-</ol>
-<p class="rb-stepper-compact"><strong>Photo and signature</strong>Step 4 of 6</p>
-<section class="rb-section" aria-labelledby="s4">
-  <div class="rb-section-head">
-    <h2 id="s4">Photo and signature</h2>
-    <p>We check the type and the size of each file before it goes up.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <div class="ux-uploads">
-    <div class="rb-upload" data-state="done">
-      <div class="rb-upload-thumb" aria-hidden="true">{{icon:user}}</div>
-      <div class="rb-upload-body">
-        <p class="rb-upload-title">Photograph<span class="rb-req" aria-hidden="true">*</span></p>
-        <p class="rb-upload-file">{{icon:check}}<span>ananya-photo.jpg, 38 KB</span></p>
-        <ul class="rb-upload-spec">
-          <li>JPG, 20 to 50 KB, 3.5 × 4.5 cm, white background, taken in the last 3 months</li>
-        </ul>
-        <div class="rb-actions">
-          <button class="rb-btn rb-btn-secondary rb-btn-sm" type="button">Replace</button
-          ><button class="rb-btn rb-btn-tertiary rb-btn-sm" type="button">Remove</button>
+  <div class="ux-panel-body">
+    <div class="ux-uploads">
+      <div class="rb-upload" data-state="done">
+        <div class="rb-upload-thumb" aria-hidden="true">{{icon:user}}</div>
+        <div class="rb-upload-body">
+          <p class="rb-upload-title">Photograph<span class="rb-req" aria-hidden="true">*</span></p>
+          <p class="rb-upload-file">{{icon:check}}<span>ananya-photo.jpg, 38 KB</span></p>
+          <ul class="rb-upload-spec">
+            <li>JPG, 10 to 50 KB, 3.5 × 4.5 cm, white background, taken in the last 3 months</li>
+          </ul>
+          <div class="rb-actions">
+            <button class="rb-btn rb-btn-secondary rb-btn-sm" type="button">Replace</button
+            ><button class="rb-btn rb-btn-tertiary rb-btn-sm" type="button">Remove</button>
+          </div>
+        </div>
+      </div>
+      <div class="rb-upload" data-state="error">
+        <div class="rb-upload-thumb rb-upload-thumb-sign" aria-hidden="true">{{icon:pen}}</div>
+        <div class="rb-upload-body">
+          <p class="rb-upload-title">Signature<span class="rb-req" aria-hidden="true">*</span></p>
+          <p class="rb-error-msg">
+            {{icon:alert}}This file is 84 KB. Upload a signature between 10 KB and 30 KB
+          </p>
+          <ul class="rb-upload-spec">
+            <li>JPG, 10 to 30 KB, black ink on white paper</li>
+          </ul>
+          <div class="rb-actions">
+            <label class="rb-btn rb-btn-secondary rb-btn-sm"
+              >{{icon:upload}}Choose signature<input type="file" accept="image/jpeg" class="rb-sr"
+            /></label>
+          </div>
+        </div>
+      </div>
+      <div class="rb-upload" data-state="uploading">
+        <div class="rb-upload-thumb" aria-hidden="true">{{icon:file}}</div>
+        <div class="rb-upload-body">
+          <p class="rb-upload-title">
+            OBC-A certificate<span class="rb-req" aria-hidden="true">*</span>
+          </p>
+          <p class="rb-upload-file">obc-a-certificate.pdf, 412 KB. Uploading 64%</p>
+          <progress
+            class="ux-progress"
+            max="100"
+            value="64"
+            aria-label="Uploading OBC-A certificate"
+          >
+            64%
+          </progress>
+          <ul class="rb-upload-spec">
+            <li>PDF, up to 500 KB. You need it because you chose OBC-A in your profile</li>
+          </ul>
         </div>
       </div>
     </div>
-    <div class="rb-upload" data-state="error">
-      <div class="rb-upload-thumb rb-upload-thumb-sign" aria-hidden="true">{{icon:pen}}</div>
-      <div class="rb-upload-body">
-        <p class="rb-upload-title">Signature<span class="rb-req" aria-hidden="true">*</span></p>
-        <p class="rb-error-msg">
-          {{icon:alert}}This file is 84 KB. Upload a signature between 10 KB and 30 KB
-        </p>
-        <ul class="rb-upload-spec">
-          <li>JPG, 10 to 30 KB, black ink on white paper</li>
-        </ul>
-        <div class="rb-actions">
-          <label class="rb-btn rb-btn-secondary rb-btn-sm"
-            >{{icon:upload}}Choose signature<input type="file" accept="image/jpeg" class="rb-sr"
-          /></label>
-        </div>
-      </div>
-    </div>
-    <div class="rb-upload" data-state="uploading">
-      <div class="rb-upload-thumb" aria-hidden="true">{{icon:file}}</div>
-      <div class="rb-upload-body">
-        <p class="rb-upload-title">
-          OBC-A certificate<span class="rb-req" aria-hidden="true">*</span>
-        </p>
-        <p class="rb-upload-file">obc-a-certificate.pdf, 412 KB. Uploading 64%</p>
-        <progress class="ux-progress" max="100" value="64" aria-label="Uploading OBC-A certificate">
-          64%
-        </progress>
-        <ul class="rb-upload-spec">
-          <li>PDF, up to 500 KB. You need it because you chose OBC-A in your profile</li>
-        </ul>
-      </div>
-    </div>
   </div>
-  <div class="rb-actions">
-    <button class="rb-btn rb-btn-primary" type="button">Save and continue</button
-    ><a class="rb-btn rb-btn-secondary" href="#">Back</a>
+  <div class="ux-panel-foot">
+    <a class="rb-btn rb-btn-tertiary ux-back" href="#">Back to communication details</a>
+    <button class="rb-btn rb-btn-primary" type="button">Save and continue</button>
   </div>
-  <p class="rb-form-status" role="status">Photograph saved at 5:47 pm</p>
 </section>
