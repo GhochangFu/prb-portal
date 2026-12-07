@@ -23,6 +23,7 @@ import {
 } from '../../src/index.js';
 import type {
   NotificationJob,
+  NotificationLogStore,
   NotificationResult,
   NotifyConfig,
   NotifyLogger,
@@ -95,6 +96,8 @@ export interface WorkerWorld {
   configure(changes: Record<string, string>): void;
   // Starts W: startNotificationWorker with the settings, the queue prefix, FS, FE and the log.
   startW(changes?: WorkerChanges): Promise<void>;
+  // A log store on prb_central as prb_app.
+  store(): NotificationLogStore;
   // The function of createNotificationProcessor with a log store on prb_central as prb_app.
   processor(changes?: WorkerChanges): (job: NotificationJob) => Promise<NotificationResult>;
   // Waits until the queue has no waiting, active, delayed or prioritized job.
@@ -212,9 +215,10 @@ export function useWorkerWorld(): () => WorkerWorld {
           () => workerConnection.quit(),
         );
       },
+      store: () => createNotificationLogStore(audit.appDb(CENTRAL, 2)),
       processor(changes = {}) {
         return createNotificationProcessor({
-          store: createNotificationLogStore(audit.appDb(CENTRAL, 2)),
+          store: w.store(),
           config: w.config,
           logger: log,
           sms: fs,

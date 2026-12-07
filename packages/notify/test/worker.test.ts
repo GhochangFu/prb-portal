@@ -467,6 +467,39 @@ describe('the notification worker', () => {
     expect((await w.auditCounts()).event).toBe(before.event);
   });
 
+  it('TC-R1-05-51 (store) a second insert with the same job ID gives false and no audit row', async () => {
+    const w = world();
+    const store = w.store();
+    const jobId = randomUUID();
+    const row = {
+      jobId,
+      purpose: 'registration',
+      channel: 'sms' as const,
+      templateCode: 'otp_registration_sms',
+      dltTemplateId: '1007000000000000011',
+      recipientMasked: '98******01',
+      status: 'sent' as const,
+      provider: 'fake',
+      providerMessageId: 'fake-sms-1',
+      attempts: 1,
+      errorCode: null,
+      queuedAt: new Date(T0),
+      finishedAt: new Date(T0 + SECONDS),
+    };
+    expect(await store.exists(jobId)).toBe(false);
+    expect(await store.insert(row)).toBe(true);
+    expect(await store.exists(jobId)).toBe(true);
+    const before = await w.auditCounts();
+
+    expect(await store.insert({ ...row, status: 'failed', providerMessageId: null })).toBe(false);
+    expect(await w.auditCounts()).toStrictEqual(before);
+    expect(await rowsOf(jobId)).toMatchObject([{ status: 'sent' }]);
+    // Another error of the database is not a duplicate.
+    await expect(
+      store.insert({ ...row, jobId: randomUUID(), status: 'lost' as 'sent' }),
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
   it('TC-R1-05-62 (a) a failed send is audited', async () => {
     const w = world();
     // The steps of TC-R1-05-49.
