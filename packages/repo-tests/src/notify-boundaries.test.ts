@@ -1,0 +1,57 @@
+// R1-05 (design 5.1, 16): a module never reads the tables of another module. Only the code of
+// packages/notify/src uses the table notification_log, and that code builds no dynamic SQL.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { repoRoot } from './paths.js';
+
+const TABLE = 'notification_log';
+const NOTIFY_SOURCE = 'packages/notify/src/';
+const FORBIDDEN = [
+  'sql.raw',
+  'sql.lit',
+  'sql.id',
+  'sql.ref',
+  'sql.table',
+  '.unsafe(',
+  'eslint-disable',
+  'nosemgrep',
+];
+
+// The .ts files (not .test.ts) of each folder `src` of apps/* and packages/*, relative to the
+// repository root, with / as separator.
+function sourceFiles(): string[] {
+  const files: string[] = [];
+  for (const group of ['apps', 'packages']) {
+    for (const name of readdirSync(join(repoRoot, group))) {
+      const src = join(repoRoot, group, name, 'src');
+      if (!existsSync(src)) continue;
+      for (const file of readdirSync(src, { recursive: true, encoding: 'utf8' })) {
+        if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+        files.push(relative(repoRoot, join(src, file)).split('\\').join('/'));
+      }
+    }
+  }
+  return files;
+}
+
+function text(file: string): string {
+  return readFileSync(join(repoRoot, file), 'utf8');
+}
+
+describe('the users of the table notification_log', () => {
+  it('TC-R1-05-58 (boundary) only packages/notify/src uses notification_log', () => {
+    const files = sourceFiles();
+    expect(files.length).toBeGreaterThan(20);
+    const outside = files.filter(
+      (file) => !file.startsWith(NOTIFY_SOURCE) && text(file).includes(TABLE),
+    );
+    expect(outside).toEqual([]);
+    const notify = files.filter((file) => file.startsWith(NOTIFY_SOURCE));
+    expect(notify.filter((file) => text(file).includes(TABLE)).length).toBeGreaterThanOrEqual(1);
+    const forbidden = notify.flatMap((file) =>
+      FORBIDDEN.filter((word) => text(file).includes(word)).map((word) => `${file}: ${word}`),
+    );
+    expect(forbidden).toEqual([]);
+  });
+});

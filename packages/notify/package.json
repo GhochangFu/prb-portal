@@ -22,12 +22,18 @@
     "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
+    "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "bullmq": "^6.7.10",
     "ioredis": "^6.1.0",
+    "kysely": "^0.29.9",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@prb/testing": "workspace:*"
+    "@prb/db": "workspace:*",
+    "@prb/test-world": "workspace:*",
+    "@prb/testing": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
   }
 }
