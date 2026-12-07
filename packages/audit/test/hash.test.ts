@@ -319,6 +319,8 @@ describe('the hash of the database is auditHash', () => {
     expect(unlinked.map((r) => r.table_name)).toEqual(['application', 'summary_outbox']);
     const u = unlinked[0] ?? {};
     const id = text(u.id);
+    const o = unlinked[1] ?? {};
+    const outboxId = text(o.id);
 
     // The 5 statements of the test case. Each SQL text is a literal (no dynamic SQL).
     const statements = (client: pg.Client): [string, () => Promise<unknown>][] => [
@@ -375,8 +377,17 @@ describe('the hash of the database is auditHash', () => {
     expect(row.hash).toMatch(HEX64);
     expect(row.hash).toBe(auditHash(row));
     expect(without(row, LINK_COLUMNS)).toEqual(without(u, LINK_COLUMNS));
-    expect(after.filter((r) => text(r.id) !== id)).toEqual(
-      recorded.audit_change.map(parseAuditLine).filter((r) => text(r.id) !== id),
+    // R1-04: the link also links the row of summary_outbox, after row u.
+    const outbox = after.find((r) => text(r.id) === outboxId);
+    if (outbox === undefined) throw new Error('the outbox row is missing');
+    expect(text(outbox.seq)).toBe(String(n + 2));
+    expect(outbox.prev_hash).toBe(row.hash);
+    expect(outbox.hash).toBe(auditHash(outbox));
+    expect(without(outbox, LINK_COLUMNS)).toEqual(without(o, LINK_COLUMNS));
+    expect(after.filter((r) => text(r.id) !== id && text(r.id) !== outboxId)).toEqual(
+      recorded.audit_change
+        .map(parseAuditLine)
+        .filter((r) => text(r.id) !== id && text(r.id) !== outboxId),
     );
   });
 });
