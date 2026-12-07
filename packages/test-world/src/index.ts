@@ -17,3 +17,15 @@ export { rejection, sqlState } from './errors.js';
 export { testFolder, type FolderEdit } from './folders.js';
 export { startSecondServer, type SecondServer } from './second-server.js';
 export { seedLinkedRows, type AuditTable, type SeedRow } from './seed.js';
+export {
+  addUnreadyDrives,
+  auditCounts,
+  CTX_C,
+  CTX_S,
+  F1,
+  F2,
+  GROUPS,
+  insertApplications,
+  type AuditedChange,
+  type SummaryApplication,
+} from './summary.js';

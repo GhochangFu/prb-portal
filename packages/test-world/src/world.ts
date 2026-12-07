@@ -47,6 +47,9 @@ export interface AuditWorld {
   stateA(...moreDrives: string[]): Promise<void>;
   // Only the files 0001 (R1-02): prb_central and prb_drive_drive_a.
   stateU(): Promise<void>;
+  // State P (R1-04): only the files 0001 and 0002 of each folder, prb_central and
+  // prb_drive_drive_a. Then link().
+  stateP(): Promise<void>;
   // As prb_app: audit_link for audit_event and audit_change. With a database, the keys of the
   // result are the table names; without, each database prb_* is linked and the keys are
   // `<database>.<table>`. The value is the number of rows linked.
@@ -203,6 +206,18 @@ export async function startAuditWorld(): Promise<AuditWorld> {
       await stateR();
       await migrateCentral({ url: migratorUrl, migrationsDir: central });
       await createDriveDatabase({ code: 'drive_a' }, { url: migratorUrl, migrationsDir: drive });
+    },
+    async stateP() {
+      const central = await testFolder('central', {}, undefined, {
+        only: ['0001_platform', '0002_audit_log'],
+      });
+      const drive = await testFolder('drive', {}, undefined, {
+        only: ['0001_standard_schema', '0002_audit_log'],
+      });
+      await stateR();
+      await migrateCentral({ url: migratorUrl, migrationsDir: central });
+      await createDriveDatabase({ code: 'drive_a' }, { url: migratorUrl, migrationsDir: drive });
+      await world.link();
     },
     async link(database) {
       if (database !== undefined) {
