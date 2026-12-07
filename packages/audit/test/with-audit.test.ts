@@ -163,7 +163,8 @@ const CTX1_CHANGE = {
 };
 
 describe('withAudit', () => {
-  it('TC-R1-03-03 the rights of prb_app and prb_read stay; the statements of TC-R1-02-54 work in withAudit', async () => {
+  // R1-04 Q6 answer (2026-12-07): prb_app has no DELETE on application (drive migration 0004).
+  it('TC-R1-03-03 the rights of prb_app and prb_read stay; in withAudit the statements of TC-R1-02-54 work and the delete is refused', async () => {
     const drive = await fresh();
     const both = ['SELECT', 'INSERT'];
     expect(await rights('prb_central')).toEqual({
@@ -192,7 +193,7 @@ describe('withAudit', () => {
     });
     expect(await rights(DRIVE)).toEqual({
       prb_app: {
-        application: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+        application: ['SELECT', 'INSERT', 'UPDATE'],
         audit_change: both,
         audit_copy: both,
         audit_event: both,
@@ -224,17 +225,22 @@ describe('withAudit', () => {
         await sql`update application set payment_state = ${'paid'} where application_no = ${'A-0001'}`.execute(
           trx,
         );
-      const remove = await sql`delete from application where application_no = ${'A-0001'}`.execute(
-        trx,
-      );
-      return [
-        insert.numAffectedRows,
-        select.rows.length,
-        update.numAffectedRows,
-        remove.numAffectedRows,
-      ];
+      return [insert.numAffectedRows, select.rows.length, update.numAffectedRows];
     });
-    expect(affected).toEqual([1n, 1, 1n, 1n]);
+    expect(affected).toEqual([1n, 1, 1n]);
+
+    // The delete in its own withAudit: a failed statement ends the transaction. It writes nothing.
+    const from = await mark();
+    expect(
+      await sqlState(
+        withAudit(drive, { ...CTX1, action: 'application.delete' }, async (trx) => {
+          await sql`delete from application where application_no = ${'A-0001'}`.execute(trx);
+        }),
+      ),
+    ).toBe('42501');
+    expect(await application('A-0001')).toMatchObject({ payment_state: 'paid' });
+    expect(await changesAfter(from)).toEqual([]);
+    expect(await eventsAfter(from)).toEqual([]);
   });
 
   it('TC-R1-03-05 a new drive column: prb_app can update it, and both changes are in audit_change', async () => {

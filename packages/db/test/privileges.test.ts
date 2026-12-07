@@ -86,7 +86,9 @@ describe('privileges', () => {
     }
   });
 
-  it('TC-R1-02-54 prb_app can insert, select, update and delete an application', async () => {
+  // R1-04 Q6 answer (2026-12-07): no delete feature for an application. The drive migration 0004
+  // removes the DELETE right of prb_app on application.
+  it('TC-R1-02-54 prb_app can insert, select and update an application, and cannot delete it', async () => {
     await withLogin(world, APP, DRIVE, async (app) => {
       const insert = await withTestActor(app, () =>
         app.query("insert into application (application_no, name) values ('A-0001', 'Rahim')"),
@@ -98,10 +100,15 @@ describe('privileges', () => {
         app.query("update application set payment_state = 'paid' where application_no = 'A-0001'"),
       );
       expect(update.rowCount).toBe(1);
-      const remove = await withTestActor(app, () =>
-        app.query("delete from application where application_no = 'A-0001'"),
-      );
-      expect(remove.rowCount).toBe(1);
+      expect(
+        await sqlState(
+          withTestActor(app, () =>
+            app.query("delete from application where application_no = 'A-0001'"),
+          ),
+        ),
+      ).toBe('42501');
+      const kept = await app.query("select * from application where application_no = 'A-0001'");
+      expect(kept.rowCount).toBe(1);
     });
   });
 
