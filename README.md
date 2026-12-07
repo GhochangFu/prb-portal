@@ -680,8 +680,10 @@ column holds a text, a code or a full recipient.
 
 - `prb_app` has only `SELECT` and `INSERT`: it cannot change or delete a row. `prb_read` has no
   right.
-- The worker writes each row in `withAudit` (actor `notification-send`, action
-  `notification.send`). Each message thus also gives 1 `audit_event` and 1 `audit_change` row.
+- Owner decision O5: a message writes only its `notification_log` row, with no `audit_event` row
+  and no `audit_change` row. The table has the audit trigger `audit_truncate` and no trigger
+  `audit_row`. This exception is a fixed name in the trigger check: a trigger `audit_row` on the
+  table is the problem `audit_row_not_allowed`.
 - An OTP request and a verify write no table. The API writes log lines only.
 
 ### Log events

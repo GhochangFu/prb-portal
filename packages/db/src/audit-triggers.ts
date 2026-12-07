@@ -1,6 +1,7 @@
 // The data triggers of the audit log (design 14.2). The runner calls ensureAuditTriggers after
 // each migration file: each new data table gets its triggers, and a file that leaves an audit
-// trigger missing, changed or disabled fails. The SQL functions are in migration 0002.
+// trigger missing, changed or disabled fails. The SQL functions are in migration 0002. Central
+// migration 0004 replaces audit_ensure_triggers() and audit_trigger_problems() (lead change L9).
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
 import { MigrationError } from './errors.js';
 
@@ -13,9 +14,13 @@ export interface TriggerProblem {
 }
 
 // The trigger check (finding I2): one fixed text, the same as the body of audit_trigger_problems()
-// in migration 0002. It reads only the catalog, so a migration file cannot switch it off by a
-// change of a function. It runs with search_path pg_catalog, pg_temp: a file cannot put its own
-// objects in front of the catalog. Call it in a transaction; the search_path is restored after it.
+// of central migration 0004 (0002 of a drive, which has no table notification_log). It reads only
+// the catalog, so a migration file cannot switch it off by a change of a function. It runs with
+// search_path pg_catalog, pg_temp: a file cannot put its own objects in front of the catalog.
+// Call it in a transaction; the search_path is restored after it.
+// Owner decision O5 (R1-05): the table notification_log has no trigger audit_row. Its
+// audit_truncate stays required, and a trigger audit_row on it is the problem
+// audit_row_not_allowed (lead change L9). The exception is a fixed name: a file cannot add one.
 export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<TriggerProblem[]> {
   const saved = await sql<{
     path: string;
@@ -41,12 +46,19 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
           ('audit', 'audit_guard_row', 'public.audit_guard_row()', 27),
           ('audit', 'audit_guard_stmt', 'public.audit_guard_stmt()', 58))
         as e(kind, name, fn, type) on e.kind = t.kind
-     where not exists (select 1 from pg_trigger g
+     where not (t.relname = 'notification_log' and e.name = 'audit_row')
+       and not exists (select 1 from pg_trigger g
         where g.tgrelid = t.oid and g.tgname = e.name
           and g.tgfoid = pg_catalog.to_regprocedure(e.fn) and g.tgtype = e.type
           and g.tgqual is null and pg_catalog.cardinality(g.tgattr::int2[]) = 0
           and g.tgenabled in ('O', 'A')
           and g.tgargs = case when e.name = 'audit_row' then t.key_args else ''::bytea end)
+    union all
+    select c.relname::text, 'audit_row_not_allowed'
+      from pg_trigger g join pg_class c on c.oid = g.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname = 'notification_log' and c.relkind = 'r'
+       and g.tgname = 'audit_row'
     union all
     select v.name, 'missing'
       from (values ('audit_event'), ('audit_change')) as v(name)

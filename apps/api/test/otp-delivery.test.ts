@@ -252,7 +252,8 @@ describe('delivery of an OTP', () => {
     expect(rows.at(-1)?.recipient_masked).toBe("o'***@example.test");
     const after = await w.auditCounts();
     expect(after.log).toBe(before.log + 1);
-    expect(after.event).toBe(before.event + 1);
+    // Owner decision O5: audit_event keeps its rows and gets no row for the message.
+    expect(after.event).toBe(before.event);
   });
 
   it('TC-R1-05-15 the spelling variants of a recipient are 1 recipient', async () => {

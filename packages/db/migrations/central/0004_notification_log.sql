@@ -1,6 +1,7 @@
 -- The log of the sent messages (design 18). Item R1-05.
 -- No column holds a message text, a code or a full recipient. The table has no default rights for
--- prb_app: each right is explicit. The runner adds the audit triggers after this file.
+-- prb_app: each right is explicit. The runner adds the audit trigger audit_truncate after this
+-- file (owner decision O5: no audit_row, see below).
 
 create table notification_log (
   id                  bigint      generated always as identity,
@@ -28,3 +29,131 @@ create table notification_log (
 );
 revoke all on notification_log from public, prb_app, prb_read;
 grant select, insert on notification_log to prb_app;
+
+-- Owner decision O5 (lead change L9): a message writes only its notification_log row, with no
+-- audit_event row and no audit_change row. The table stays append-only: prb_app has SELECT and
+-- INSERT only. The 2 functions of 0002 are replaced with the same body and 1 exception, for the
+-- fixed name notification_log only: audit_ensure_triggers() makes no audit_row for it, and
+-- audit_trigger_problems() does not require one. audit_truncate stays required. A trigger
+-- audit_row on notification_log is the problem audit_row_not_allowed. The migration runner runs
+-- the same check as a fixed text (audit-triggers.ts). Keep the 2 texts the same. The rights of the
+-- 2 functions stay as 0002 set them.
+create or replace function audit_ensure_triggers() returns void
+  language plpgsql set search_path = public, pg_temp
+as $$
+declare
+  v_table record;
+  v_row record;
+  v_args text;
+  v_key bytea;
+begin
+  for v_table in
+    select c.oid, c.relname from pg_catalog.pg_class c
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r'
+       and c.relname not in ('audit_event', 'audit_change')
+     order by c.relname
+  loop
+    select coalesce(pg_catalog.string_agg(pg_catalog.format('%I', a.attname), ', '
+          order by k.n), ''),
+        coalesce(pg_catalog.string_agg(pg_catalog.convert_to(a.attname::text, 'UTF8')
+          || pg_catalog.decode('00', 'hex'), ''::bytea order by k.n), ''::bytea)
+      into v_args, v_key
+      from pg_catalog.pg_constraint p
+      cross join lateral pg_catalog.unnest(p.conkey) with ordinality as k(attnum, n)
+      join pg_catalog.pg_attribute a on a.attrelid = p.conrelid and a.attnum = k.attnum
+     where p.conrelid = v_table.oid and p.contype = 'p';
+    select g.tgargs, g.tgenabled, g.tgfoid, g.tgtype, g.tgqual is null as no_qual,
+        pg_catalog.cardinality(g.tgattr::int2[]) as columns
+      into v_row
+      from pg_catalog.pg_trigger g
+     where g.tgrelid = v_table.oid and g.tgname = 'audit_row';
+    if v_table.relname = 'notification_log' then
+      -- Owner decision O5: no audit_row. A trigger audit_row is not removed: the check reports it.
+      null;
+    elsif not found then
+      execute pg_catalog.format('create trigger audit_row after insert or update or delete '
+        'on public.%I for each row execute function public.audit_record_change(%s)',
+        v_table.relname, v_args);
+    elsif v_row.tgargs <> v_key and v_row.tgenabled in ('O', 'A')
+        and v_row.tgfoid = pg_catalog.to_regprocedure('public.audit_record_change()')::oid
+        and v_row.tgtype = 29 and v_row.no_qual and v_row.columns = 0 then
+      execute pg_catalog.format('drop trigger audit_row on public.%I', v_table.relname);
+      execute pg_catalog.format('create trigger audit_row after insert or update or delete '
+        'on public.%I for each row execute function public.audit_record_change(%s)',
+        v_table.relname, v_args);
+    end if;
+    if not exists (select 1 from pg_catalog.pg_trigger t
+        where t.tgrelid = v_table.oid and t.tgname = 'audit_truncate') then
+      execute pg_catalog.format('create trigger audit_truncate after truncate on public.%I '
+        'for each statement execute function public.audit_record_change()', v_table.relname);
+    end if;
+  end loop;
+end $$;
+
+create or replace function audit_trigger_problems() returns table (table_name text, problem text)
+  language sql stable set search_path = pg_catalog, pg_temp
+as $$
+  select r.table_name, r.problem from (
+    select t.relname::text as table_name, e.name::text as problem
+      from (select c.oid, c.relname,
+              case when c.relname in ('audit_event', 'audit_change') then 'audit' else 'data' end
+                as kind,
+              (select coalesce(pg_catalog.string_agg(pg_catalog.convert_to(a.attname::text, 'UTF8')
+                  || pg_catalog.decode('00', 'hex'), ''::bytea order by k.n), ''::bytea)
+                 from pg_constraint p
+                 cross join lateral pg_catalog.unnest(p.conkey) with ordinality as k(attnum, n)
+                 join pg_attribute a on a.attrelid = p.conrelid and a.attnum = k.attnum
+                where p.conrelid = c.oid and p.contype = 'p') as key_args
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public' and c.relkind = 'r') as t
+      join (values ('data', 'audit_row', 'public.audit_record_change()', 29),
+          ('data', 'audit_truncate', 'public.audit_record_change()', 32),
+          ('audit', 'audit_stamp', 'public.audit_stamp()', 7),
+          ('audit', 'audit_guard_row', 'public.audit_guard_row()', 27),
+          ('audit', 'audit_guard_stmt', 'public.audit_guard_stmt()', 58))
+        as e(kind, name, fn, type) on e.kind = t.kind
+     where not (t.relname = 'notification_log' and e.name = 'audit_row')
+       and not exists (select 1 from pg_trigger g
+        where g.tgrelid = t.oid and g.tgname = e.name
+          and g.tgfoid = pg_catalog.to_regprocedure(e.fn) and g.tgtype = e.type
+          and g.tgqual is null and pg_catalog.cardinality(g.tgattr::int2[]) = 0
+          and g.tgenabled in ('O', 'A')
+          and g.tgargs = case when e.name = 'audit_row' then t.key_args else ''::bytea end)
+    union all
+    select c.relname::text, 'audit_row_not_allowed'
+      from pg_trigger g join pg_class c on c.oid = g.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname = 'notification_log' and c.relkind = 'r'
+       and g.tgname = 'audit_row'
+    union all
+    select v.name, 'missing'
+      from (values ('audit_event'), ('audit_change')) as v(name)
+     where not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relname::text = v.name and c.relkind = 'r')
+    union all
+    select c.relname::text, 'unlogged'
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and c.relkind = 'r' and c.relpersistence <> 'p'
+    union all
+    select n.nspname || '.' || c.relname, 'not_in_public'
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where c.relkind in ('r', 'p') and n.nspname <> 'public'
+       and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+    union all
+    select c.relname::text, g.tgname::text
+      from pg_trigger g join pg_class c on c.oid = g.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and c.relkind = 'r' and not g.tgisinternal
+       and g.tgname not in ('audit_stamp', 'audit_guard_row', 'audit_guard_stmt')
+    union all
+    select c.relname::text, 'rule:' || w.rulename
+      from pg_rewrite w join pg_class c on c.oid = w.ev_class
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
+       and c.relkind = 'r'
+  ) as r
+  order by r.table_name collate "C", r.problem collate "C"
+$$;
