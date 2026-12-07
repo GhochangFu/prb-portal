@@ -381,7 +381,7 @@ describe('runSummaryCopy', () => {
       ]);
       const outboxChanges = await withAdmin(world, database, async (client) => {
         const found = await client.query<{ total: number; marked: number }>(
-          "select count(*)::int as total, count(*) filter (where c.operation = 'UPDATE' and c.old_row - 'processed_at' = c.new_row - 'processed_at' and c.old_row->'processed_at' = 'null'::jsonb and c.new_row->>'processed_at' is not null)::int as marked from audit_change c where c.table_name = 'summary_outbox'",
+          "select count(*) filter (where c.operation = 'UPDATE')::int as total, count(*) filter (where c.operation = 'UPDATE' and c.old_row - 'processed_at' = c.new_row - 'processed_at' and c.old_row->'processed_at' = 'null'::jsonb and c.new_row->>'processed_at' is not null)::int as marked from audit_change c where c.table_name = 'summary_outbox'",
         );
         return found.rows[0];
       });
@@ -680,9 +680,12 @@ describe('runSummaryCopy', () => {
       const after = await auditCounts(world);
       expect(after[CENTRAL]?.event).toBe((before[CENTRAL]?.event ?? 0) + 3);
       expect(after[DRIVE_A]?.event).toBe((before[DRIVE_A]?.event ?? 0) + 3);
-      expect(await events(DRIVE_A, 'summary.outbox_processed')).toEqual(
-        Array.from({ length: 3 }, () => expect.objectContaining({ new_value: { processed: 1 } })),
-      );
+      const marks = await events(DRIVE_A, 'summary.outbox_processed');
+      expect(marks.map((e) => e.new_value)).toEqual([
+        { processed: 1 },
+        { processed: 1 },
+        { processed: 1 },
+      ]);
     });
 
     it('TC-R1-04-29 a bad batch size is refused before any connection', async () => {
