@@ -1,7 +1,9 @@
 // A real S3 store with Object Lock for integration tests (SeaweedFS, the image of
 // infra/dev/docker-compose.yml). The host port is fixed, so the endpoint is the same after
 // stopServer() and startServer() (as startSecondServer of @prb/db). The keys are made at run time.
+// The store has SSE-S3 (server-side encryption with the keys of the store).
 import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 import { GenericContainer, Wait } from 'testcontainers';
@@ -97,6 +99,9 @@ export async function startObjectStore(): Promise<StartedObjectStore> {
       `-s3.config=${IDENTITY_FILE}`,
     ])
     .withCopyContentToContainer([{ content: IDENTITIES, target: IDENTITY_FILE }])
+    // SSE-S3 needs a key-encryption key (s3.sse.kek: 256 bits as hex); without it, each put with
+    // ServerSideEncryption fails. One key per container, made at run time; docker start keeps it.
+    .withEnvironment({ WEED_S3_SSE_KEK: randomBytes(32).toString('hex') })
     .withExposedPorts({ container: CONTAINER_PORT, host: port })
     .withWaitStrategy(Wait.forListeningPorts())
     .start();
