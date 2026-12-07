@@ -13,7 +13,6 @@ import {
   CTX_T,
   DELETE_A1,
   DRIVE_A,
-  PRIVILEGED,
   RS,
   TRUNCATE_OUTBOX,
   changesAfter,
@@ -206,8 +205,10 @@ describe('R1-42 DELETE and TRUNCATE with the context', () => {
 describe('R1-42 boundaries of the context rule (allowed)', () => {
   beforeEach(seed);
 
-  it('TC-R1-42-27 the role system with a reason needs no actor_id', async () => {
-    for (const name of PRIVILEGED) {
+  // Owner answer to PR #26 (2026-12-07): only prb_migrator (migrations, releaseClaim) may use the
+  // role system without an actor_id. TC-R1-42-71 refuses it for each other privileged login.
+  it('TC-R1-42-27 prb_migrator with the role system and a reason needs no actor_id', async () => {
+    for (const name of ['mig'] as const) {
       await seed();
       const before = await lastChangeId(DRIVE_A);
       await withClient(name, DRIVE_A, async (c) => {
@@ -225,7 +226,7 @@ describe('R1-42 boundaries of the context rule (allowed)', () => {
           actor_role: 'system',
           actor_id: null,
           reason: RS,
-          db_user: name === 'mig' ? 'prb_migrator' : su,
+          db_user: 'prb_migrator',
         });
       }
     }
@@ -682,6 +683,8 @@ describe('R1-42 a SQL user', () => {
     await withLogin(world, writer, DRIVE_A, async (c) => {
       await expectRefused(inTx(c, undefined, DELETE_A1));
       await expectRefused(inTx(c, { id: '', role: 'super_admin', reason: RS }, DELETE_A1));
+      // TC-R1-42-71: the role system without an actor_id is only for prb_migrator.
+      await expectRefused(inTx(c, { id: '', role: 'system', reason: RS }, DELETE_A1));
       expect(
         (await inTx(c, { id: 'adm-0009', role: 'super_admin', reason: RS }, DELETE_A1)).rowCount,
       ).toBe(1);

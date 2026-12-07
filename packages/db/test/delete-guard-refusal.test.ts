@@ -305,6 +305,27 @@ describe('R1-42 boundaries of the context rule (refusal)', () => {
     await refusedForEach({ id: '', role: 'prb_admin', reason: RS });
   });
 
+  // Owner answer to PR #26 (2026-12-07): a login other than prb_app and prb_migrator must always
+  // set the actor_id, also with the role system.
+  it('TC-R1-42-71 the superuser with the role system and a reason but no actor_id is refused', async () => {
+    await withClient('su', DRIVE_A, async (c) => {
+      await expectRefused(inTx(c, { id: '', role: 'system', reason: RS }, DELETE_A1));
+      await expectRefused(inTx(c, { id: '', role: 'system', reason: RS }, TRUNCATE_OUTBOX));
+    });
+    await withClient('su', CENTRAL, async (c) => {
+      await expectRefused(
+        inTx(c, { id: '', role: 'system', reason: RS }, (k) =>
+          k.query('delete from drive_statistic'),
+        ),
+      );
+    });
+    expect(
+      await count(DRIVE_A, (k) =>
+        k.query<{ n: number }>('select (select count(*) from application)::int as n'),
+      ),
+    ).toBe(2);
+  });
+
   it('TC-R1-42-28 the role system with no reason is refused for a privileged login', async () => {
     await refusedForEach({ id: '', role: 'system', reason: '' });
   });
