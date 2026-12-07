@@ -1,0 +1,42 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-07T11:45:00Z"
+  },
+  "title": "WBPRB Candidate Portal",
+  "namespace": "WbprbPortal",
+  "libraries": [],
+  "sections": {},
+  "groups": [
+    "Logos"
+  ],
+  "assetGroups": {
+    "Logos": {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "wbprb-logo.png"
+      ],
+      "files": {
+        "wbprb-logo.png": {
+          "name": "wbprb-logo.png",
+          "blob": "403c108736393cb7076e07496e89f5dc",
+          "size": 124745,
+          "type": "image/png"
+        }
+      }
+    }
+  },
+  "blobs": {},
+  "docs": {
+    "sections": []
+  },
+  "lastChange": {
+    "by": "Bappaditya Dasgupta",
+    "at": "2026-12-07T12:35:00Z",
+    "via": "Claude",
+    "note": "Second Hallmark, Impeccable and Taste review: errors under fields, form status line, no status dots, no boxes inside panels, no section numbers, no row hover on static tables, ink on tinted grounds, sentence-case seal, ranges in words, help link rule"
+  }
+}

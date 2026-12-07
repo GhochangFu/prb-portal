@@ -57,10 +57,12 @@ the UI and the UX: [claude.ai artifact](https://claude.ai/artifact/9Xgr6SrZPPM6p
 - the rules for voice and content, the application form and accessibility (WCAG 2.1 AA, GIGW);
 - the logo of the Board (`assets/Logos/wbprb-logo.png`).
 
-R1-38 copies the design system into the repository, so that cloud sessions can read it, and makes
-the component package from it. The design system covers the candidate portal only. The admin
-console needs its own layout, made from the same tokens. Where the design system and the design
-document do not agree, R1-38 asks the owner (see the pull request of this note).
+A copy of the design system is in [docs/design-system](docs/design-system/), so that cloud sessions
+can read it. R1-38 makes the component package from it. Where the design system and the design
+document do not agree, the owner decisions in
+[OWNER-DECISIONS.md](docs/design-system/OWNER-DECISIONS.md) apply: e-mail with OTP is required,
+the languages are English and Bengali, there is no "Withdraw application", the fonts are hosted
+with the apps, and the admin console uses the same tokens.
 
 ## M3 Candidate application
 

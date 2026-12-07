@@ -16,3 +16,6 @@ reports/
 playwright-report/
 test-results/
 next-env.d.ts
+
+# Local cache of the impeccable design plugin.
+.impeccable/

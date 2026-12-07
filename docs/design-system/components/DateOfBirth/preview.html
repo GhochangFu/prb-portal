@@ -1,0 +1,20 @@
+<!-- @dsCard group="Forms" height=230 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DateOfBirth — preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Bengali:wght@400;700&display=swap">
+<style>html,body{margin:0;background:var(--canvas)} body{padding:var(--space-6)} </style>
+</head>
+<body class="rb-root">
+<fieldset class="rb-fieldset"><legend class="rb-legend">Date of birth<span class="rb-req" aria-hidden="true">*</span></legend>
+<p class="rb-hint" style="margin:0 0 var(--space-2)">As in your Madhyamik admit card. For example, 14 08 2003</p>
+<div class="rb-dob">
+<div class="rb-field"><label class="rb-label" for="dd">Day</label><input class="rb-input" id="dd" required inputmode="numeric" autocomplete="bday-day" value="14" style="width:var(--field-w-xs)"></div>
+<div class="rb-field"><label class="rb-label" for="mm">Month</label><input class="rb-input" id="mm" required inputmode="numeric" autocomplete="bday-month" value="08" style="width:var(--field-w-xs)"></div>
+<div class="rb-field"><label class="rb-label" for="yy">Year</label><input class="rb-input" id="yy" required inputmode="numeric" autocomplete="bday-year" value="2003" style="width:var(--field-w-sm)"></div></div>
+<p class="rb-age">Your age on 1 January 2027: <strong>23 years 4 months 18 days</strong></p></fieldset>
+</body>
+</html>

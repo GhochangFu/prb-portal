@@ -1,0 +1,23 @@
+<!-- @dsCard group="Forms" height=470 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TextField — preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Bengali:wght@400;700&display=swap">
+<style>html,body{margin:0;background:var(--canvas)} body{padding:var(--space-6)} </style>
+</head>
+<body class="rb-root">
+<div class="rb-field rb-w-md"><label class="rb-label" for="n">Candidate's name<span class="rb-req" aria-hidden="true">*</span></label>
+<p class="rb-hint" id="n-h">As written in your Madhyamik admit card, in capital letters</p>
+<input class="rb-input" id="n" required aria-describedby="n-h" value="ANANYA MONDAL" autocomplete="name" spellcheck="false"></div>
+<div class="rb-field rb-field-error"><label class="rb-label" for="m">Mobile number<span class="rb-req" aria-hidden="true">*</span></label>
+<div class="rb-input-group rb-w-md"><span class="rb-input-affix">+91</span><input class="rb-input" id="m" required inputmode="numeric" autocomplete="tel-national" aria-invalid="true" aria-describedby="m-e" value="98765 4321"></div>
+<p class="rb-error-msg" id="m-e"><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Enter your mobile number as 10 digits, like 9876543210</p></div>
+<div class="rb-row">
+<div class="rb-field"><label class="rb-label" for="e">E-mail address <span class="rb-optional">(optional)</span></label><input class="rb-input" id="e" type="email" style="width:var(--field-w-md)" placeholder="name@example.com" autocomplete="email"></div>
+<div class="rb-field"><label class="rb-label" for="d">Date of birth</label><input class="rb-input" id="d" readonly value="14 / 08 / 2003" style="width:var(--field-w-sm)"></div>
+</div>
+</body>
+</html>

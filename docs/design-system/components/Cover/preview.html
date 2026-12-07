@@ -1,0 +1,49 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WBPRB Candidate Portal</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;800&display=swap">
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--canvas); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .indigo { fill:var(--primary); rx:var(--radius-lg); }
+  .gold { fill:var(--marigold); rx:var(--radius-lg); }
+  .ink { fill:var(--ink); rx:var(--radius-lg); }
+  .frame { fill:none; stroke:var(--on-primary); stroke-width:var(--stitch-weight); stroke-dasharray:10 6; rx:var(--radius-base); }
+  .thread { fill:none; stroke:var(--canvas); stroke-width:var(--stitch-weight); stroke-dasharray:10 6; }
+  .words { position:absolute; left:var(--space-8); bottom:var(--space-8); max-width:440px; }
+  .name { margin:0; font:800 112px/.92 var(--font-sans); letter-spacing:-0.03em; color:var(--ink); }
+  .tag { margin:var(--space-3) 0 0 4px; font:400 14px/20px var(--font-sans); color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      primary (Kantha indigo) 176×208 slab bled off the top, the brand's one hue and the biggest field · ink 288×264 bled off the right and bottom (inverts in Dark, so it never sinks into canvas) · marigold 80×96 under the slab, bled off the bottom (the highlight thread, kept small) — about 40 % of 960×288
+  arrangement one tall indigo slab with a short marigold block under it, the ink field beside them; space-4 gutters; nothing left of x = 480
+  pattern     literal motif: the Kantha running stitch, from the README's "the stitch marks progress and completion … it is the only ornament" — an on-primary stitch frame inside the slab (the acknowledgement slip's frame), three canvas stitch rows across the ink field (the stepper's sewn connector) ending in a stitched seal ring
+  scales      slab 176 = 11 × space-4; gutters space-4; stitch rows space-10 apart; stitch stitch-weight 3px, stitch-dash 10 on, stitch-gap 6 off; blocks radius-lg (6px), frame radius-base (4px); seal r 44 = 11 × space-1
+-->
+<rect class="indigo" x="16" y="-16" width="176" height="208" rx="6"/>
+<rect class="frame" x="28" y="12" width="152" height="168" rx="4"/>
+<rect class="gold" x="16" y="208" width="80" height="96" rx="6"/>
+<rect class="ink" x="208" y="40" width="288" height="264" rx="6"/>
+<path class="thread" d="M232 96H352M232 136H352M232 176H352"/>
+<circle class="thread" cx="416" cy="136" r="44"/>
+<circle class="thread" cx="416" cy="136" r="30"/>
+</svg>
+</div>
+<div class="words">
+  <h1 class="name">WBPRB</h1>
+  <p class="tag">Candidate portal for the West Bengal Police Recruitment Board</p>
+</div>
+</div>
+</body>
+</html>
