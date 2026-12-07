@@ -10,7 +10,10 @@ interface Compose {
       image?: string;
       ports?: string[];
       healthcheck?: { test?: string[] };
+      entrypoint?: string[];
       command?: string[];
+      environment?: Record<string, string>;
+      volumes?: string[];
     }
   >;
 }
@@ -51,5 +54,26 @@ describe('infra/dev/docker-compose.yml', () => {
     const health = (compose.services.s3?.healthcheck?.test ?? []).join(' ');
     expect(health).toContain('http://127.0.0.1:9000/prb-dev');
     expect(health).toContain('http://127.0.0.1:9000/prb-audit-dev');
+  });
+
+  it('C18 (R1-03, SSE) s3 sets the SSE key-encryption key from its data volume; no key text is in a file', () => {
+    const text = readFileSync(`${repoRoot}infra/dev/docker-compose.yml`, 'utf8');
+    const s3 = (parse(text) as Compose).services.s3;
+    expect(s3?.volumes).toContain('s3-data:/data');
+    const script = [...(s3?.entrypoint ?? []), ...(s3?.command ?? [])].join('\n');
+    // Made once, on the first start, from random bytes, and kept in the data volume.
+    expect(script).toContain('/data/sse.kek');
+    expect(script).toContain('/dev/urandom');
+    expect(script).toMatch(/export WEED_S3_SSE_KEK/);
+    expect(script).toMatch(/WEED_S3_SSE_KEK=\$\$?\(cat \/data\/sse\.kek\)/);
+    // Then the image entrypoint starts the server as before.
+    expect(script).toMatch(/exec \/entrypoint\.sh server -dir=\/data /);
+    expect(s3?.environment?.WEED_S3_SSE_KEK).toBeUndefined();
+    // No key as text: no 64 hex digits (other than an image digest), here or in .env.example.
+    const example = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    for (const file of [text, example]) {
+      expect(file.replaceAll(/@sha256:[0-9a-f]{64}/g, '')).not.toMatch(/[0-9a-f]{64}/i);
+      expect(file).not.toMatch(/WEED_S3_SSE_KEK\s*[:=]\s*['"]?[0-9a-z]/i);
+    }
   });
 });
