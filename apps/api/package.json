@@ -18,6 +18,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
+    "@prb/notify": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
@@ -39,6 +40,7 @@
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "bullmq": "^6.7.10",
     "kysely": "^0.29.9",
     "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0"
