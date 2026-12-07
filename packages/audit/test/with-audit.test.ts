@@ -148,7 +148,10 @@ describe('withAudit', () => {
         audit_change: both,
         audit_copy: both,
         audit_event: both,
+        candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
         drive_database: ['SELECT'],
+        drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+        drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
         schema_migration: [],
       },
       prb_read: {
@@ -156,7 +159,10 @@ describe('withAudit', () => {
         audit_change: [],
         audit_copy: [],
         audit_event: [],
+        candidate_summary: [],
         drive_database: [],
+        drive_statistic: [],
+        drive_statistic_run: [],
         schema_migration: [],
       },
     });

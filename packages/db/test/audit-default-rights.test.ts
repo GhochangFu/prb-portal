@@ -129,7 +129,7 @@ describe('default rights of prb_app (migration 0002)', () => {
     const beforeDrive = await record(driveDb('drive_a'), true);
 
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0002_audit_log'],
+      applied: ['0002_audit_log', '0003_outbox_summary'],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });
     expect(result).toMatchObject({

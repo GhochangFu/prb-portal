@@ -161,6 +161,9 @@ const KEYS: Record<string, string[]> = {
   audit_copy: ['table_name', 'day'],
   audit_chain_check: ['id'],
   drive_database: ['drive_code'],
+  candidate_summary: ['drive_code', 'application_id'],
+  drive_statistic: ['id'],
+  drive_statistic_run: ['drive_code'],
 };
 
 // The table has exactly the 2 enabled data triggers; audit_row has the key columns as arguments.
@@ -402,13 +405,24 @@ describe('the data triggers', () => {
     await world.drives('drive_a', 'drive_b');
     const expected: Record<string, { data: string[]; all: string[] }> = {
       [CENTRAL]: {
-        data: ['drive_database', 'schema_migration', 'audit_copy', 'audit_chain_check'],
+        data: [
+          'drive_database',
+          'schema_migration',
+          'audit_copy',
+          'audit_chain_check',
+          'candidate_summary',
+          'drive_statistic',
+          'drive_statistic_run',
+        ],
         all: [
           'audit_chain_check',
           'audit_change',
           'audit_copy',
           'audit_event',
+          'candidate_summary',
           'drive_database',
+          'drive_statistic',
+          'drive_statistic_run',
           'schema_migration',
         ],
       },
@@ -674,7 +688,8 @@ describe('the data triggers', () => {
     });
 
     const centralDir = await testFolder('central', {
-      '9008_test_disable': 'alter table drive_database disable trigger all',
+      '9008_test_disable':
+        'alter table drive_database disable trigger audit_row; alter table drive_database disable trigger audit_truncate',
     });
     const error = await rejection(migrateCentral(opts(centralDir)));
     expect(error).toBeInstanceOf(MigrationError);
