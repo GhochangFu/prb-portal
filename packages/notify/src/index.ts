@@ -16,3 +16,26 @@ export {
   smsAddress,
 } from './recipient.js';
 export type { Channel, Purpose } from './recipient.js';
+export { createFakeSmsAdapter, createMemoryEmailAdapter } from './adapters/fake.js';
+export type { FakeControls } from './adapters/fake.js';
+export type {
+  EmailAdapter,
+  EmailMessage,
+  SendResult,
+  SmsAdapter,
+  SmsMessage,
+} from './adapters/types.js';
+export {
+  EMAIL_TEMPLATES,
+  SMS_TEMPLATES,
+  TEMPLATES,
+  checkTemplateUse,
+  createTemplateRenderer,
+  validateTemplates,
+} from './templates.js';
+export type {
+  EmailTemplate,
+  SmsTemplate,
+  TemplateRegistry,
+  TemplateRenderer,
+} from './templates.js';

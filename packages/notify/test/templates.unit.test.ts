@@ -78,7 +78,7 @@ function variableValues(template: string, text: string): string[] | null {
   if (position !== text.length) return null;
   const valid = values.every(
     (value) =>
-      [...value].length <= 30 &&
+      value.length <= 30 &&
       !value.includes('\n') &&
       !value.includes('\r') &&
       !value.includes('{') &&
