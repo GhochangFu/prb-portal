@@ -1,6 +1,6 @@
 // Queries on the drive list (table drive_database of the central database). Values are
 // parameters of Kysely queries.
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import type { CentralDatabase } from './schema.js';
 
 export type DriveState = 'creating' | 'ready' | 'failed';
@@ -63,15 +63,21 @@ export async function claimDrive(
 }
 
 // Undoes a 'new' claim: deletes the row that the claim inserted. Only a row in state 'creating' is
-// deleted, so a row of another state is never lost.
+// deleted, so a row of another state is never lost. R1-42: a delete needs the audit context
+// (trigger audit_delete_guard). The migration login sets the role 'system' and a fixed reason for
+// this transaction; audit_change records them with db_user prb_migrator. No person is known here.
 export async function releaseClaim(db: Kysely<CentralDatabase>, code: string): Promise<void> {
-  await readCommitted(db, (trx) =>
-    trx
+  await readCommitted(db, async (trx) => {
+    await sql`select pg_catalog.set_config('prb.actor_role', 'system', true),
+      pg_catalog.set_config('prb.reason', 'create-drive: release of a failed claim', true)`.execute(
+      trx,
+    );
+    await trx
       .deleteFrom('drive_database')
       .where('drive_code', '=', code)
       .where('state', '=', 'creating')
-      .execute(),
-  );
+      .execute();
+  });
 }
 
 export async function setDriveState(

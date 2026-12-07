@@ -1,6 +1,6 @@
 // Runs migration files in one transaction, with a history table, checksums and one lock.
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { AUDIT_MIGRATION, ensureAuditTriggers } from './audit-triggers.js';
+import { AUDIT_MIGRATION, DELETE_GUARD_MIGRATION, ensureAuditTriggers } from './audit-triggers.js';
 import { MigrationError } from './errors.js';
 import type { MigrationFile } from './migration-files.js';
 import { controlsTransaction } from './migration-scan.js';
@@ -132,12 +132,14 @@ export async function runMigrations(
     // From the audit file on, each file is checked. The history read above decides, not a table
     // that a file can change.
     let auditRequired = applied.has(AUDIT_MIGRATION);
+    let guardRequired = applied.has(DELETE_GUARD_MIGRATION);
     for (const file of pending) {
       if (file.name === AUDIT_MIGRATION) auditRequired = true;
+      if (file.name === DELETE_GUARD_MIGRATION) guardRequired = true;
       try {
         await executeMigrationSql(trx, file);
         // Each new data table gets its audit triggers; a file that breaks one fails.
-        await ensureAuditTriggers(trx, file.name, auditRequired);
+        await ensureAuditTriggers(trx, file.name, auditRequired, guardRequired);
         await sql`insert into schema_migration (name, checksum) values (${file.name}, ${file.checksum})`.execute(
           trx,
         );
