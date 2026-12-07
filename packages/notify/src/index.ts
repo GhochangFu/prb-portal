@@ -39,3 +39,17 @@ export type {
   TemplateRegistry,
   TemplateRenderer,
 } from './templates.js';
+export {
+  NOTIFICATION_JOB,
+  NOTIFICATION_QUEUE,
+  decryptJobPayload,
+  encryptJobPayload,
+} from './job.js';
+export type { EncryptedJobData, JobPayload } from './job.js';
+export { createNotifier } from './notifier.js';
+export type {
+  EnqueueInput,
+  NotificationJobOptions,
+  NotificationQueue,
+  Notifier,
+} from './notifier.js';
