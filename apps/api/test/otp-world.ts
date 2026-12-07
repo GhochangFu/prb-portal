@@ -11,7 +11,10 @@ import {
   decryptJobPayload,
   loadNotifyConfig,
   loadOtpConfig,
+  normalizeRecipient,
   openNotificationQueue,
+  otpStateKey,
+  recipientHash,
   startNotificationWorker,
 } from '@prb/notify';
 import type {
@@ -19,6 +22,7 @@ import type {
   JobPayload,
   NotifyLogger,
   OtpConfig,
+  Purpose,
   RecipientDirectory,
   TemplateRegistry,
 } from '@prb/notify';
@@ -31,6 +35,7 @@ import { Redis } from 'ioredis';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, inject } from 'vitest';
 import { createApp } from '../src/app.factory.js';
+import type { ApiConfig } from '../src/config.js';
 import { LogCapture, testConfig, UUID_V4 } from './helpers.js';
 
 export const T0 = Date.parse('2026-12-07T10:00:00.000Z');
@@ -39,6 +44,7 @@ export const IPB = '203.0.113.8';
 // The body of an accepted request with the default settings.
 export const ACC = '{"status":"accepted","expiresInSeconds":300,"resendAfterSeconds":60}';
 export const REQUEST = '/candidate/v1/otp/request';
+export const VERIFY = '/candidate/v1/otp/verify';
 
 // 202 with the body text ACC (or the text of other settings).
 export function expectAccepted(res: request.Response, text = ACC): void {
@@ -61,6 +67,11 @@ export function expectError(res: request.Response, status: number, error: string
   expect(res.status).toBe(status);
   expect(res.body).toStrictEqual({ error, requestId: res.headers['x-request-id'] });
   expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);
+}
+
+// INV: 422 with a body equal to { error: 'otp_invalid', requestId }.
+export function expectInvalid(res: request.Response): void {
+  expectError(res, 422, 'otp_invalid');
 }
 
 export type FakeSms = ReturnType<typeof createFakeSmsAdapter>;
@@ -122,6 +133,10 @@ export interface AppChanges {
   env?: Record<string, string>; // changes of S0 for this app
   trustProxyHops?: number; // default 1: X-Forwarded-For of the test is the client address
   templates?: TemplateRegistry;
+  logLevel?: ApiConfig['logLevel']; // default info
+  // Settings of loadApiConfig. The app uses their nodeEnv, logLevel and otp, with the URLs of the
+  // test. env is then not used.
+  settings?: ApiConfig;
 }
 
 export interface CandidateApp {
@@ -160,11 +175,16 @@ export interface OtpApiWorld {
   codeOf(job: Job): string;
   // Asks for an OTP for the next mobile number of its list, until the code is not in the avoid
   // list. Returns the number and the code.
+  // Also returns the answer of the request.
   freshOtp(
     app: CandidateApp,
     avoid: string[],
     ip?: string,
-  ): Promise<{ mobile: string; code: string }>;
+  ): Promise<{ mobile: string; code: string; res: request.Response }>;
+  // The job of the queue for the recipient (the normal form). Exactly 1 job must match.
+  jobOf(recipient: string): Promise<Job>;
+  // The Redis key of the OTP state of the recipient (any accepted form).
+  stateKey(purpose: Purpose, channel: Channel, recipient: string): string;
   // The notification_log rows of the jobs of this test.
   logRows(): Promise<Row[]>;
   auditCounts(): Promise<AuditCounts>;
@@ -265,11 +285,17 @@ export function useOtpApiWorld(options: { postgres?: boolean } = {}): () => OtpA
         w.env = { ...w.env, ...changes };
       },
       async candidate(changes = {}) {
-        const config = loadOtpConfig({ NODE_ENV: 'test', ...w.env, ...changes.env });
+        const settings = changes.settings;
+        const config =
+          settings?.otp ?? loadOtpConfig({ NODE_ENV: 'test', ...w.env, ...changes.env });
         const logs = new LogCapture();
         const app = await createApp(
           {
             ...testConfig('candidate', { postgresUrl, redisUrl: ownRedis.url }),
+            ...(settings === undefined
+              ? {}
+              : { nodeEnv: settings.nodeEnv, logLevel: settings.logLevel }),
+            ...(changes.logLevel === undefined ? {} : { logLevel: changes.logLevel }),
             trustProxyHops: changes.trustProxyHops ?? 1,
             otp: config,
           },
@@ -348,10 +374,25 @@ export function useOtpApiWorld(options: { postgres?: boolean } = {}): () => OtpA
           const job = (await queue.getJobs()).find((j) => !before.has(String(j.id)));
           if (job === undefined) throw new Error('the request added no job');
           const code = w.codeOf(job);
-          if (!avoid.includes(code)) return { mobile, code };
+          if (!avoid.includes(code)) return { mobile, code, res };
         }
         throw new Error('no fresh OTP');
       },
+      async jobOf(recipient) {
+        const jobs = (await queue.getJobs()).filter(
+          (job) => w.payloadOf(job).recipient === recipient,
+        );
+        const job = jobs[0];
+        if (jobs.length !== 1 || job === undefined) {
+          throw new Error(`${String(jobs.length)} jobs for the recipient`);
+        }
+        return job;
+      },
+      stateKey: (purpose, channel, recipient) =>
+        otpStateKey(
+          purpose,
+          recipientHash(w.env.OTP_HMAC_KEY, channel, normalizeRecipient(channel, recipient)),
+        ),
       // The rows of the jobs of this test. The rows of other tests of the file stay in the table.
       async logRows() {
         const ids = (await queue.getJobs()).map((job) => String(job.id));
