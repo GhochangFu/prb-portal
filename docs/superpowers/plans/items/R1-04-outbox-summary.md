@@ -1906,3 +1906,45 @@ test-case notes and gives the change of each in Task 5. The planner did not read
 5 packages. Task 5 Step 1 has the method to find the others (for example the R1-03 tests in
 `with-audit.test.ts` that use `changesAfter`, and TC-R1-03-23, which compares the full `new_row`).
 The lead agent must check the final list in the `test(red)` commit of Task 5.
+
+### Changes of the lead agent during the build
+
+The lead agent made these rulings during the build, after task reviews and the item gate. They are
+plan changes, not owner decisions. Each one is also an open point for the owner in the pull
+request.
+
+**L1. A summary row can have no candidate (replaces copy step 3 "Leave out a payload with
+`candidate_id` null", and the `not null` of `candidate_summary.candidate_id`).** The plan dropped a
+payload without a candidate. Then a summary row kept the old candidate when its application lost
+the candidate, and a candidate that moved to another application of the same drive made the
+deferred unique key `(candidate_id, drive_code)` fail at each copy run: the drive stopped for good
+(task review of Task 7). The item gate then found that an update-only release keeps no version
+when no summary row exists, so an older payload could be written after it (gate run 1, finding
+1). The rule now: `candidate_summary.candidate_id` allows null. Each payload, also one with no
+candidate, goes through the same upsert with the version check. A row with no candidate is not
+shown to a candidate (the readers of R1-23 select by candidate). The rebuild does the same, and its
+`skipped` count is only the rows with `summary_version` `0`. This changes TC-R1-04-01, -04, -36 and
+the answer that the test-case file proposes for Q11.
+
+**L2. A moved candidate is cleared from the other summary row (new statement before the
+upsert).** The drive database has a unique `candidate_id`, and it is the master copy. Before the
+upsert of the rows with a candidate, the copy and the rebuild set `candidate_id` to null on each
+other summary row of the same drive that holds one of these candidates. The version of that row
+does not change. The clear does not run when the application of the batch row has a summary row
+with a higher version (a stale row must not take a candidate). Without this statement, a rebuild
+in batches, or a copy after a lost release, failed with `23505` at each run (task review of
+Task 9).
+
+**L3. An equal version with other values is written (copy and rebuild).** The drive trigger gives
+1 version exactly 1 set of summary values. Thus a write with an equal version and other values is
+a repair, for example of a row that L2 cleared. A lower version is never written.
+
+**L4. The 3 group statements of the statistics also compare `jsonb_build_array` of the 6 group
+columns.** The plan compared the columns with `is not distinct from` only. PostgreSQL then used a
+nested loop: 1 run with 20,000 groups took 117.6 s, more than the interval of 60 s. With the
+extra equality, the run took about 7 s (Task 8). The `is not distinct from` conditions stay.
+
+**L5. Limits that stay.** 2 jobs that write the same summary rows at the same time can rarely end
+with a deadlock (`40P01`) or a transient `23505`. The entry of that drive is then `failed`, no
+outbox row is marked, and the next run repairs it. The guard of L2 reads the own row without a
+lock: a copy that commits in that gap leaves a false row until the next repair.
