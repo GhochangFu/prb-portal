@@ -31,3 +31,50 @@ create index summary_outbox_unprocessed_idx on summary_outbox (id) where process
 revoke all on summary_outbox from public, prb_app, prb_read;
 grant select on summary_outbox to prb_app;
 grant update (processed_at) on summary_outbox to prb_app;
+
+-- R1-04, drive part 2: the version trigger and the outbox trigger of application.
+-- The version and the time of the last change of the summary values. The values of the caller
+-- for summary_version and changed_at have no effect.
+create function summary_version_set() returns trigger
+  language plpgsql set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if TG_OP = 'INSERT' then
+    new.summary_version := 1;
+    new.changed_at := pg_catalog.now();
+  elsif (new.application_no, new.candidate_id, new.state, new.payment_state, new.stage)
+      is distinct from (old.application_no, old.candidate_id, old.state, old.payment_state,
+        old.stage) then
+    new.summary_version := old.summary_version + 1;
+    new.changed_at := pg_catalog.now();
+  else
+    new.summary_version := old.summary_version;
+    new.changed_at := old.changed_at;
+  end if;
+  return new;
+end $$;
+
+-- 1 outbox row for each insert and for each update that changed the version. Security definer:
+-- no login has INSERT on summary_outbox.
+create function summary_outbox_write() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
+as $$
+begin
+  if TG_OP = 'UPDATE' and new.summary_version = old.summary_version then
+    return null;
+  end if;
+  insert into summary_outbox (application_id, version, payload)
+    values (new.id, new.summary_version, pg_catalog.jsonb_build_object(
+      'application_id', new.id, 'application_no', new.application_no,
+      'candidate_id', new.candidate_id, 'application_state', new.state,
+      'payment_state', new.payment_state, 'current_stage', new.stage,
+      'changed_at', new.changed_at, 'version', new.summary_version));
+  return null;
+end $$;
+
+create trigger summary_version before insert or update on application
+  for each row execute function summary_version_set();
+create trigger summary_outbox after insert or update on application
+  for each row execute function summary_outbox_write();
+revoke all on function summary_version_set() from public;
+revoke all on function summary_outbox_write() from public;
