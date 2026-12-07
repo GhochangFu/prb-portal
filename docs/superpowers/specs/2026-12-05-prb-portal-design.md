@@ -879,8 +879,11 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
   VPN for the staff is open item 15.
 - The bank callbacks of the payment service come through the WAF, with an allow list of the gateway
   addresses where the gateway gives one.
-- PostgreSQL, Redis, the payment database and the object storage have private network endpoints
-  only. No database has a public address.
+- PostgreSQL, Redis and the payment database have private network endpoints only. No database has
+  a public address.
+- The object storage has no public file (§12.1). A browser gets or sends a file only with a signed
+  link that expires after a short time, directly or through the CDN. The services read the storage
+  through the private network.
 - Registration and the OTP request have a bot check: after a limit of requests from one IP address
   or one device, the candidate must pass a CAPTCHA. The limits in Redis stay (§15).
 - The system has no separate API gateway product. The load balancer, the WAF and the limits in the
