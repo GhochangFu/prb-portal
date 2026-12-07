@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Mockup p02 for the owner. Registration step 1 of 3: mobile number with OTP (the code is sent)."
+    />
+    <title>Mobile number – Register – WBPRB</title>
+    <link rel="stylesheet" href="assets/fonts.css" />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="../../design-system/components/bundle.css" />
+    <link rel="stylesheet" href="assets/mockup.css" />
+    <script src="assets/mockup.js" defer></script>
+  </head>
+  <body class="rb-root">
+    <header class="ux-banner">
+      <div class="rb-utility">
+        <div class="rb-utility-in">
+          <a href="#main">Skip to main content</a>
+          <div class="rb-utility-group">
+            <button
+              type="button"
+              class="ux-display-toggle"
+              aria-expanded="false"
+              aria-controls="ux-display"
+            >
+              Text size and contrast
+            </button>
+            <div class="ux-display" id="ux-display">
+              <span class="rb-utility-set" role="group" aria-label="Text size"
+                ><span>Text size</span
+                ><button type="button" data-size="90" aria-label="Smaller text">A-</button
+                ><button
+                  type="button"
+                  data-size="100"
+                  aria-pressed="true"
+                  aria-label="Normal text size"
+                >
+                  A</button
+                ><button type="button" data-size="120" aria-label="Larger text">A+</button></span
+              >
+              <span class="rb-utility-set" role="group" aria-label="Contrast"
+                ><button type="button" data-theme-set="light" aria-pressed="true">Standard</button
+                ><button type="button" data-theme-set="contrast" aria-pressed="false">
+                  High contrast
+                </button></span
+              >
+            </div>
+            <span class="rb-utility-set" role="group" aria-label="Language"
+              ><a href="#" lang="en" hreflang="en" aria-current="true">English</a
+              ><a href="p19-dashboard-bn.html" lang="bn" hreflang="bn" class="ux-bn">বাংলা</a></span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="rb-header">
+        <div class="rb-header-in">
+          <a class="rb-brand" href="p01-home.html"
+            ><span class="rb-logo-plate"
+              ><span class="rb-emblem-slot" role="img" aria-label="Logo">Logo</span></span
+            >
+            <span
+              ><span class="rb-brand-name">West Bengal Police Recruitment Board</span
+              ><span class="rb-brand-name-bn ux-sub" lang="bn">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span></span
+            ></a
+          >
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="rb-page ux-narrow">
+      <div class="rb-pagehead">
+        <div>
+          <h1>Register</h1>
+          <p class="rb-pagehead-meta">
+            One account for all advertisements. Already registered?
+            <a href="p06-sign-in.html">Sign in</a>
+          </p>
+        </div>
+      </div>
+      <ol class="rb-stepper" aria-label="Registration steps">
+        <li class="rb-step" data-state="current" aria-current="step">
+          <span class="rb-step-mark">1</span><span class="rb-step-label">Mobile number</span>
+        </li>
+        <li class="rb-step" data-state="upcoming">
+          <span class="rb-step-mark">2</span><span class="rb-step-label">E-mail address</span>
+        </li>
+        <li class="rb-step" data-state="upcoming">
+          <span class="rb-step-mark">3</span><span class="rb-step-label">Password</span>
+        </li>
+      </ol>
+      <p class="rb-stepper-compact"><strong>Mobile number</strong>Step 1 of 3</p>
+      <section class="rb-section" aria-labelledby="s1">
+        <div class="rb-section-head">
+          <h2 id="s1">Verify your mobile number</h2>
+          <p>
+            Use a number that you will keep. The Board sends every message about your application to
+            it.
+          </p>
+        </div>
+        <hr class="rb-stitch" />
+        <div class="rb-field">
+          <label class="rb-label" for="m"
+            >Mobile number<span class="rb-req" aria-hidden="true">*</span></label
+          >
+          <div class="rb-input-group rb-w-md">
+            <span class="rb-input-affix">+91</span
+            ><input
+              class="rb-input"
+              id="m"
+              required
+              inputmode="numeric"
+              autocomplete="tel-national"
+              value="98765 43210"
+              readonly
+            />
+          </div>
+          <p class="rb-small"><a href="#">Change mobile number</a></p>
+        </div>
+        <fieldset class="rb-fieldset">
+          <legend class="rb-legend">Enter the 6-digit code</legend>
+          <p class="rb-hint">We sent it to +91 98765 43210 by SMS. It is valid for 10 minutes.</p>
+          <div class="rb-otp">
+            <input
+              aria-label="Digit 1 of 6"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="1"
+              value="4"
+            /><input aria-label="Digit 2 of 6" inputmode="numeric" maxlength="1" value="7" /><input
+              aria-label="Digit 3 of 6"
+              inputmode="numeric"
+              maxlength="1"
+              value="1"
+            /><input aria-label="Digit 4 of 6" inputmode="numeric" maxlength="1" /><input
+              aria-label="Digit 5 of 6"
+              inputmode="numeric"
+              maxlength="1"
+            /><input aria-label="Digit 6 of 6" inputmode="numeric" maxlength="1" />
+          </div>
+          <div class="rb-otp-meta"><span>Get a new code in 0:42</span></div>
+        </fieldset>
+        <div class="rb-actions">
+          <a class="rb-btn rb-btn-primary" href="p03-register-email.html">Verify mobile number</a>
+        </div>
+      </section>
+    </main>
+    <footer class="rb-footer">
+      <div class="rb-footer-in">
+        <div>
+          <h2>West Bengal Police Recruitment Board</h2>
+          <p>
+            Araksha Bhaban (5th floor), 6th Cross Road, Block DJ, Sector II, Salt Lake City, Kolkata
+            700091
+          </p>
+          <p>Helpline: <span class="ux-slot">number from the Board</span></p>
+        </div>
+        <div>
+          <h2>Help and contact</h2>
+          <ul>
+            <li><a href="p24-help.html">Help and contact</a></li>
+            <li><a href="p24-help.html#faq">FAQs</a></li>
+            <li><a href="p24-help.html#feedback">Feedback</a></li>
+            <li><a href="#">Sitemap</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Policies</h2>
+          <ul>
+            <li><a href="#">Website policy</a></li>
+            <li><a href="#">Privacy policy</a></li>
+            <li><a href="#">Terms of use</a></li>
+            <li><a href="#">Hyperlink policy</a></li>
+            <li><a href="#">Copyright policy</a></li>
+            <li><a href="#">Accessibility statement</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="rb-footer-base">
+        <span>Content owned by West Bengal Police Recruitment Board</span
+        ><span>Last updated 7 December 2026</span>
+      </div>
+    </footer>
+    <aside class="ux-mock" aria-label="Mockup note">
+      Mockup p02 for owner review. Sample data. <a href="index.html">All mockups</a>
+    </aside>
+  </body>
+</html>

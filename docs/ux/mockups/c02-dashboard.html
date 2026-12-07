@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Mockup c02 for the owner. Console shell (side nav, drive switch) and the live dashboard from the drive statistics (R1-24)."
+    />
+    <title>Dashboard: WBP Constable 2026 – WBPRB admin console</title>
+    <link rel="stylesheet" href="assets/fonts.css" />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="../../design-system/components/bundle.css" />
+    <link rel="stylesheet" href="assets/mockup.css" />
+    <script src="assets/mockup.js" defer></script>
+  </head>
+  <body class="rb-root cx">
+    <header class="ux-banner">
+      <div class="rb-utility">
+        <div class="rb-utility-in">
+          <a href="#main">Skip to main content</a>
+          <div class="rb-utility-group">
+            <button
+              type="button"
+              class="ux-display-toggle"
+              aria-expanded="false"
+              aria-controls="ux-display"
+            >
+              Text size and contrast
+            </button>
+            <div class="ux-display" id="ux-display">
+              <span class="rb-utility-set" role="group" aria-label="Text size"
+                ><span>Text size</span
+                ><button type="button" data-size="90" aria-label="Smaller text">A-</button
+                ><button
+                  type="button"
+                  data-size="100"
+                  aria-pressed="true"
+                  aria-label="Normal text size"
+                >
+                  A</button
+                ><button type="button" data-size="120" aria-label="Larger text">A+</button></span
+              >
+              <span class="rb-utility-set" role="group" aria-label="Contrast"
+                ><button type="button" data-theme-set="light" aria-pressed="true">Standard</button
+                ><button type="button" data-theme-set="contrast" aria-pressed="false">
+                  High contrast
+                </button></span
+              >
+            </div>
+            <span class="rb-utility-set" role="group" aria-label="Language"
+              ><a href="#" lang="en" hreflang="en" aria-current="true">English</a
+              ><a href="p19-dashboard-bn.html" lang="bn" hreflang="bn" class="ux-bn">বাংলা</a></span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="rb-header cx-header">
+        <div class="rb-header-in cx-header-in">
+          <a class="rb-brand" href="p01-home.html"
+            ><span class="rb-logo-plate"
+              ><span class="rb-emblem-slot" role="img" aria-label="Logo">Logo</span></span
+            >
+            <span
+              ><span class="rb-brand-name">West Bengal Police Recruitment Board</span
+              ><span class="rb-brand-name-bn ux-sub" lang="bn">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span
+              ><span class="cx-appname">Admin console</span></span
+            ></a
+          >
+          <div class="cx-drive">
+            <label class="rb-label rb-small" for="cx-drive">Drive</label
+            ><select class="rb-select cx-select" id="cx-drive">
+              <option>WBP Constable 2026 (sample)</option>
+              <option>KP Sub-Inspector 2026 (sample)</option>
+            </select>
+          </div>
+          <div class="rb-header-user">
+            <div>
+              <div class="rb-header-user-name">Sourav Pal</div>
+              <div class="rb-header-user-id">PRB admin</div>
+            </div>
+            <a class="rb-btn rb-btn-secondary rb-btn-sm" href="c01-sign-in.html">Sign out</a>
+          </div>
+          <button
+            type="button"
+            class="rb-btn rb-btn-secondary rb-btn-sm ux-menu-btn"
+            aria-expanded="false"
+            aria-controls="cx-side"
+          >
+            <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="4" x2="20" y1="12" y2="12" />
+              <line x1="4" x2="20" y1="6" y2="6" />
+              <line x1="4" x2="20" y1="18" y2="18" /></svg
+            >Menu
+          </button>
+        </div>
+      </div>
+    </header>
+    <div class="cx-layout">
+      <nav class="cx-side" id="cx-side" aria-label="Console">
+        <ul>
+          <li><a href="c02-dashboard.html" aria-current="page">Dashboard</a></li>
+          <li><a href="#">Drive configuration</a></li>
+          <li><a href="#">Seat matrix</a></li>
+          <li><a href="c03-helpdesk.html">Helpdesk search</a></li>
+          <li><a href="#">Payment reconciliation</a></li>
+          <li><a href="#">Duplicate check</a></li>
+          <li><a href="#">Templates</a></li>
+          <li><a href="#">Staff accounts</a></li>
+          <li><a href="#">Audit log</a></li>
+        </ul>
+        <p class="rb-small rb-muted cx-side-note">You see only the functions of your role.</p>
+      </nav>
+      <main id="main" class="cx-main">
+        <div class="rb-pagehead">
+          <div>
+            <h1>Dashboard</h1>
+            <p class="rb-pagehead-meta cx-live">
+              <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" /></svg
+              >WBP Constable 2026. Figures update each minute. Last update 4:12 pm.
+            </p>
+          </div>
+          <div class="rb-pagehead-actions">
+            <a class="rb-btn rb-btn-secondary" href="#"
+              ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" x2="12" y1="15" y2="3" /></svg
+              >Export (CSV)</a
+            >
+          </div>
+        </div>
+        <dl class="cx-stats">
+          <div>
+            <dt>Registrations</dt>
+            <dd>1,84,233<small>+2,140 today</small></dd>
+          </div>
+          <div>
+            <dt>Applications started</dt>
+            <dd>1,21,904<small>+1,812 today</small></dd>
+          </div>
+          <div>
+            <dt>Submitted</dt>
+            <dd>96,518<small>+1,203 today</small></dd>
+          </div>
+          <div>
+            <dt>Fee confirmed</dt>
+            <dd>91,207<small>+1,155 today</small></dd>
+          </div>
+        </dl>
+        <div class="cx-two">
+          <div class="rb-table-wrap" tabindex="0" role="region" aria-label="Applications by step">
+            <table class="rb-table">
+              <caption>
+                Applications by step
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Step</th>
+                  <th scope="col" class="rb-num">Applications</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1. Personal details</td>
+                  <td class="rb-num">4,310</td>
+                </tr>
+                <tr>
+                  <td>2. Address</td>
+                  <td class="rb-num">3,122</td>
+                </tr>
+                <tr>
+                  <td>3. Qualification</td>
+                  <td class="rb-num">5,876</td>
+                </tr>
+                <tr>
+                  <td>4. Photo and signature</td>
+                  <td class="rb-num">8,904</td>
+                </tr>
+                <tr>
+                  <td>5. Review and declare</td>
+                  <td class="rb-num">3,174</td>
+                </tr>
+                <tr>
+                  <td>6. Submitted, fee not confirmed</td>
+                  <td class="rb-num">5,311</td>
+                </tr>
+                <tr>
+                  <td>Complete (fee confirmed)</td>
+                  <td class="rb-num">91,207</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rb-table-wrap" tabindex="0" role="region" aria-label="By category">
+            <table class="rb-table">
+              <caption>
+                By category
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col" class="rb-num">Submitted</th>
+                  <th scope="col" class="rb-num">Fee confirmed</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>General (Unreserved)</td>
+                  <td class="rb-num">38,402</td>
+                  <td class="rb-num">36,118</td>
+                </tr>
+                <tr>
+                  <td>Scheduled Caste (SC)</td>
+                  <td class="rb-num">24,915</td>
+                  <td class="rb-num">23,560</td>
+                </tr>
+                <tr>
+                  <td>Scheduled Tribe (ST)</td>
+                  <td class="rb-num">7,233</td>
+                  <td class="rb-num">6,871</td>
+                </tr>
+                <tr>
+                  <td>OBC-A</td>
+                  <td class="rb-num">14,780</td>
+                  <td class="rb-num">14,022</td>
+                </tr>
+                <tr>
+                  <td>OBC-B</td>
+                  <td class="rb-num">11,188</td>
+                  <td class="rb-num">10,636</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rb-table-wrap" tabindex="0" role="region" aria-label="By post">
+            <table class="rb-table">
+              <caption>
+                By post
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Post</th>
+                  <th scope="col" class="rb-num">Submitted</th>
+                  <th scope="col" class="rb-num">Fee confirmed</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Constable</td>
+                  <td class="rb-num">71,004</td>
+                  <td class="rb-num">67,215</td>
+                </tr>
+                <tr>
+                  <td>Lady Constable</td>
+                  <td class="rb-num">25,514</td>
+                  <td class="rb-num">23,992</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div
+            class="rb-table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="Payments by gateway"
+            aria-busy="true"
+          >
+            <table class="rb-table">
+              <caption>
+                Payments by gateway
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Gateway</th>
+                  <th scope="col" class="rb-num">Confirmed</th>
+                  <th scope="col" class="rb-num">Pending</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <span class="rb-skeleton ux-sk-w"></span><span class="rb-sr">Loading</span>
+                  </td>
+                  <td class="rb-num"><span class="rb-skeleton ux-sk-n"></span></td>
+                  <td class="rb-num"><span class="rb-skeleton ux-sk-n"></span></td>
+                </tr>
+                <tr>
+                  <td><span class="rb-skeleton ux-sk-w"></span></td>
+                  <td class="rb-num"><span class="rb-skeleton ux-sk-n"></span></td>
+                  <td class="rb-num"><span class="rb-skeleton ux-sk-n"></span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+    <footer class="rb-footer">
+      <div class="rb-footer-base">
+        <span>West Bengal Police Recruitment Board: admin console</span
+        ><span>Every action is written to the audit log</span>
+      </div>
+    </footer>
+    <aside class="ux-mock" aria-label="Mockup note">
+      Mockup c02 for owner review. Sample data. <a href="index.html">All mockups</a>
+    </aside>
+  </body>
+</html>

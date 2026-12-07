@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Mockup c01 for the owner. Staff sign-in, step 2 of 2: the code from an authenticator app (design §10)."
+    />
+    <title>Sign in: second factor – WBPRB admin console</title>
+    <link rel="stylesheet" href="assets/fonts.css" />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="../../design-system/components/bundle.css" />
+    <link rel="stylesheet" href="assets/mockup.css" />
+    <script src="assets/mockup.js" defer></script>
+  </head>
+  <body class="rb-root cx">
+    <header class="ux-banner">
+      <div class="rb-utility">
+        <div class="rb-utility-in">
+          <a href="#main">Skip to main content</a>
+          <div class="rb-utility-group">
+            <button
+              type="button"
+              class="ux-display-toggle"
+              aria-expanded="false"
+              aria-controls="ux-display"
+            >
+              Text size and contrast
+            </button>
+            <div class="ux-display" id="ux-display">
+              <span class="rb-utility-set" role="group" aria-label="Text size"
+                ><span>Text size</span
+                ><button type="button" data-size="90" aria-label="Smaller text">A-</button
+                ><button
+                  type="button"
+                  data-size="100"
+                  aria-pressed="true"
+                  aria-label="Normal text size"
+                >
+                  A</button
+                ><button type="button" data-size="120" aria-label="Larger text">A+</button></span
+              >
+              <span class="rb-utility-set" role="group" aria-label="Contrast"
+                ><button type="button" data-theme-set="light" aria-pressed="true">Standard</button
+                ><button type="button" data-theme-set="contrast" aria-pressed="false">
+                  High contrast
+                </button></span
+              >
+            </div>
+            <span class="rb-utility-set" role="group" aria-label="Language"
+              ><a href="#" lang="en" hreflang="en" aria-current="true">English</a
+              ><a href="p19-dashboard-bn.html" lang="bn" hreflang="bn" class="ux-bn">বাংলা</a></span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="rb-header">
+        <div class="rb-header-in">
+          <a class="rb-brand" href="p01-home.html"
+            ><span class="rb-logo-plate"
+              ><span class="rb-emblem-slot" role="img" aria-label="Logo">Logo</span></span
+            >
+            <span
+              ><span class="rb-brand-name">West Bengal Police Recruitment Board</span
+              ><span class="rb-brand-name-bn ux-sub" lang="bn">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span
+              ><span class="cx-appname">Admin console</span></span
+            ></a
+          >
+        </div>
+      </div>
+    </header>
+    <main id="main" class="rb-page ux-narrow">
+      <div class="rb-pagehead">
+        <div>
+          <h1>Sign in to the admin console</h1>
+          <p class="rb-pagehead-meta">
+            Step 2 of 2. Your password for <strong>s.pal</strong> is correct.
+          </p>
+        </div>
+      </div>
+      <section class="rb-section" aria-labelledby="f2">
+        <div class="rb-section-head">
+          <h2 id="f2">Enter the code from your authenticator app</h2>
+          <p>Open the app on your phone and find the code for WBPRB admin console.</p>
+        </div>
+        <hr class="ux-rule" />
+        <fieldset class="rb-fieldset">
+          <legend class="rb-sr">6-digit code</legend>
+          <div class="rb-otp">
+            <input
+              aria-label="Digit 1 of 6"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="1"
+              value="8"
+            /><input aria-label="Digit 2 of 6" inputmode="numeric" maxlength="1" value="2" /><input
+              aria-label="Digit 3 of 6"
+              inputmode="numeric"
+              maxlength="1"
+            /><input aria-label="Digit 4 of 6" inputmode="numeric" maxlength="1" /><input
+              aria-label="Digit 5 of 6"
+              inputmode="numeric"
+              maxlength="1"
+            /><input aria-label="Digit 6 of 6" inputmode="numeric" maxlength="1" />
+          </div>
+        </fieldset>
+        <p class="ux-measure">
+          Your account is personal. Do not tell anyone your password or your code. Lost your phone?
+          Ask the super admin to reset your second factor.
+        </p>
+        <div class="rb-actions">
+          <a class="rb-btn rb-btn-primary" href="c02-dashboard.html">Verify and sign in</a
+          ><a class="rb-btn rb-btn-tertiary" href="#">Use another account</a>
+        </div>
+      </section>
+    </main>
+    <footer class="rb-footer">
+      <div class="rb-footer-base">
+        <span>West Bengal Police Recruitment Board: admin console</span
+        ><span>For staff of the Board only</span>
+      </div>
+    </footer>
+    <aside class="ux-mock" aria-label="Mockup note">
+      Mockup c01 for owner review. Sample data. <a href="index.html">All mockups</a>
+    </aside>
+  </body>
+</html>

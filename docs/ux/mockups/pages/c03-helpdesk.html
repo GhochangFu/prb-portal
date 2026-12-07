@@ -1,0 +1,76 @@
+<!-- {"title":"Helpdesk search","app":"console","nav":"helpdesk","note":"Helpdesk search, read only (R1-25): a filter row, a result table and the candidate detail."} -->
+<div class="rb-pagehead">
+  <div>
+    <h1>Helpdesk search</h1>
+    <p class="rb-pagehead-lead">
+      Find a candidate and see the state of each application. You cannot change data here. We write
+      each search to the audit log.
+    </p>
+  </div>
+</div>
+<form class="cx-filters" role="search" action="#">
+  <div class="rb-field">
+    <label class="rb-label" for="q"
+      >Mobile number, registration number, application number or name</label
+    ><input class="rb-input ux-q" id="q" type="search" value="98765 43210" />
+  </div>
+  <button class="rb-btn rb-btn-primary" type="button">{{icon:search}}Search</button>
+</form>
+<div class="ux-stack">
+  <div class="rb-table-wrap">
+    <table class="rb-table ux-table-stack">
+      <caption>
+        1 candidate found
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Registration number</th>
+          <th scope="col">Name</th>
+          <th scope="col">Mobile</th>
+          <th scope="col">Applications</th>
+          <th scope="col">Last activity</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td data-label="Registration number">
+            <a href="#cand" class="rb-id">WBPRB25R0412887</a>
+          </td>
+          <td data-label="Name">ANANYA MONDAL</td>
+          <td data-label="Mobile">+91 98XXX XX210</td>
+          <td data-label="Applications">2</td>
+          <td data-label="Last activity">7 Dec 2026, 6:02 pm</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="rb-review" id="cand">
+    <div class="rb-review-head">
+      <h2>ANANYA MONDAL</h2>
+      <span class="rb-small rb-muted">Read only</span>
+    </div>
+    <dl>
+      <div class="rb-review-row">
+        <dt>Registration number</dt>
+        <dd><span class="rb-id">WBPRB25R0412887</span>, registered 2 Oct 2025</dd>
+      </div>
+      <div class="rb-review-row">
+        <dt>Mobile and e-mail</dt>
+        <dd>+91 98XXX XX210 (verified), an***@example.com (verified)</dd>
+      </div>
+      <div class="rb-review-row">
+        <dt>Constable, 2026</dt>
+        <dd>
+          <span class="rb-badge rb-badge-warning">Payment pending</span> Submitted 7 Dec 2026.
+          Payment <span class="rb-id">PAY 2612 0700 1183</span>: the bank did not confirm yet.
+        </dd>
+      </div>
+      <div class="rb-review-row">
+        <dt>Sub-Inspector (Unarmed Branch), 2025</dt>
+        <dd>
+          <span class="rb-badge rb-badge-brand">Admit card issued</span> PMT and PET on 12 Feb 2027
+        </dd>
+      </div>
+    </dl>
+  </div>
+</div>

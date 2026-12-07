@@ -1,0 +1,44 @@
+<!-- {"title":"Sign in: second factor","app":"console","flow":true,"note":"Staff sign-in, step 2 of 2: the code from an authenticator app (design §10)."} -->
+<div class="rb-pagehead">
+  <div>
+    <h1>Sign in to the admin console</h1>
+    <p class="rb-pagehead-meta">
+      Step 2 of 2. Your password for <strong>s.pal</strong> is correct.
+    </p>
+  </div>
+</div>
+<section class="rb-section" aria-labelledby="f2">
+  <div class="rb-section-head">
+    <h2 id="f2">Enter the code from your authenticator app</h2>
+    <p>Open the app on your phone and find the code for WBPRB admin console.</p>
+  </div>
+  <hr class="ux-rule" />
+  <fieldset class="rb-fieldset">
+    <legend class="rb-sr">6-digit code</legend>
+    <div class="rb-otp">
+      <input
+        aria-label="Digit 1 of 6"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="1"
+        value="8"
+      /><input aria-label="Digit 2 of 6" inputmode="numeric" maxlength="1" value="2" /><input
+        aria-label="Digit 3 of 6"
+        inputmode="numeric"
+        maxlength="1"
+      /><input aria-label="Digit 4 of 6" inputmode="numeric" maxlength="1" /><input
+        aria-label="Digit 5 of 6"
+        inputmode="numeric"
+        maxlength="1"
+      /><input aria-label="Digit 6 of 6" inputmode="numeric" maxlength="1" />
+    </div>
+  </fieldset>
+  <p class="ux-measure">
+    Your account is personal. Do not tell anyone your password or your code. Lost your phone? Ask
+    the super admin to reset your second factor.
+  </p>
+  <div class="rb-actions">
+    <a class="rb-btn rb-btn-primary" href="c02-dashboard.html">Verify and sign in</a
+    ><a class="rb-btn rb-btn-tertiary" href="#">Use another account</a>
+  </div>
+</section>
