@@ -102,8 +102,10 @@ describe('the OTP routes', () => {
     }
   });
 
+  // The test case has the IP limit 30 (before owner decision O12): the test sets it.
   it('TC-R1-05-67 the routes trust only X-Forwarded-For with TRUST_PROXY_HOPS, and no request ID of the caller', async () => {
     const w = world();
+    w.configure({ OTP_IP_LIMIT: '30' });
     const app = await w.candidate({ trustProxyHops: 1 });
     const answers: request.Response[] = [];
     for (let n = 1; n <= 31; n += 1) {

@@ -586,9 +586,9 @@ uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when bo
 | `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                      |
 | `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                 |
 | `OTP_RECIPIENT_WINDOW_SECONDS` | 600 to 86400. Default 3600.                                                                         |
-| `OTP_IP_LIMIT`                 | 1 to 10000. Default 30. Accepted requests from 1 IP address in 1 window.                            |
+| `OTP_IP_LIMIT`                 | 1 to 10000. Default 120. Accepted requests from 1 IP address in 1 window.                           |
 | `OTP_IP_WINDOW_SECONDS`        | 60 to 86400. Default 600.                                                                           |
-| `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 60. Verifies from 1 IP address in 1 window.                                     |
+| `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 240. Verifies from 1 IP address in 1 window.                                    |
 | `OTP_VERIFY_IP_WINDOW_SECONDS` | 60 to 86400. Default 600.                                                                           |
 | `OTP_VERIFICATION_TTL_SECONDS` | 60 to 1800. Default 600. Life of a verification token.                                              |
 | `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                              |
