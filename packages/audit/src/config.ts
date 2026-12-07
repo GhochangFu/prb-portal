@@ -23,7 +23,8 @@ function wholeNumber(min: number, max: number) {
 const schema = z.object({
   // The rules of an S3 bucket name: 3 to 63 lowercase letters, digits, dots and hyphens.
   AUDIT_S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/),
-  // Not set: AWS S3. Else the http or https URL of an S3-compatible store.
+  // Not set: AWS S3. Else the http or https URL of an S3-compatible store (http only in
+  // development and test: see plainHttpEndpoint).
   AUDIT_S3_ENDPOINT: z
     .string()
     .refine((value) => {
@@ -49,12 +50,26 @@ const schema = z.object({
   AUDIT_UNLINKED_MAX_AGE_MINUTES: wholeNumber(5, 10080).optional(),
 });
 
+// A plain http endpoint sends the copies and the signed requests without TLS: it is allowed only
+// when NODE_ENV is development or test. A missing or other NODE_ENV counts as production.
+function plainHttpEndpoint(env: NodeJS.ProcessEnv): boolean {
+  const endpoint = env.AUDIT_S3_ENDPOINT;
+  if (endpoint === undefined || !URL.canParse(endpoint)) return false;
+  return (
+    new URL(endpoint).protocol === 'http:' &&
+    env.NODE_ENV !== 'development' &&
+    env.NODE_ENV !== 'test'
+  );
+}
+
 export function loadAuditJobsConfig(env: NodeJS.ProcessEnv): AuditJobsConfig {
   const result = schema.safeParse(env);
-  if (!result.success) {
-    // Only the paths of the issues: an issue can hold the received value.
-    const variables = [...new Set(result.error.issues.map((issue) => String(issue.path[0])))];
-    throw new ConfigError(variables);
+  // Only the paths of the issues: an issue can hold the received value.
+  const bad = new Set(result.success ? [] : result.error.issues.map((i) => String(i.path[0])));
+  if (plainHttpEndpoint(env)) bad.add('AUDIT_S3_ENDPOINT');
+  if (!result.success || bad.size > 0) {
+    // In the order of the schema.
+    throw new ConfigError(Object.keys(schema.shape).filter((variable) => bad.has(variable)));
   }
   const s = result.data;
   // Both keys, or none (then the SDK finds its own credentials, for example a role of the host).

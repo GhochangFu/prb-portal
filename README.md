@@ -233,6 +233,9 @@ The hash text writes a number the way PostgreSQL `jsonb` does. For example, `1e2
 
 A bad setting stops the worker. The message names the variables and never shows a value.
 
+`AUDIT_S3_ENDPOINT` can be `http://` only when `NODE_ENV` is `development` or `test`. In
+`production`, or with no `NODE_ENV`, use `https://` or AWS S3 (not set).
+
 `TRUST_PROXY_HOPS` must be the exact number of proxies in front of the API. A number that is too
 high lets a client choose the IP address that the audit log keeps. A number that is too low keeps
 the IP address of a proxy.
