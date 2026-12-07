@@ -1,5 +1,5 @@
-// The settings of the worker (loadWorkerConfig): the settings of all services and the audit
-// settings. A bad setting gives a ConfigError that names the variables, never a value.
+// The settings of the worker (loadWorkerConfig): the settings of all services, the audit
+// settings and the summary settings. A bad setting gives a ConfigError that names the variables, never a value.
 import { ConfigError } from '@prb/config';
 import { testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
@@ -72,6 +72,7 @@ describe('loadWorkerConfig', () => {
         linkIntervalSeconds: 60,
         unlinkedMaxAgeMinutes: 60,
       },
+      summary: { copyIntervalSeconds: 5, batchSize: 1000 },
     });
     for (const days of [1, 3650, 36500]) {
       expect(
@@ -247,5 +248,54 @@ describe('loadWorkerConfig', () => {
     });
     expect(both.audit.s3.accessKeyId).toBe('s3-test-id');
     expect(both.audit.s3.secretAccessKey).toBe(SECRET);
+  });
+
+  it.each([
+    [undefined, 5],
+    ['1', 1],
+    ['60', 60],
+  ])(
+    'TC-R1-04-65 the summary settings of the worker: SUMMARY_COPY_INTERVAL_SECONDS %s gives %s',
+    (value, expected) => {
+      const config = loadWorkerConfig(env({ SUMMARY_COPY_INTERVAL_SECONDS: value }));
+      expect(config.summary.copyIntervalSeconds).toBe(expected);
+    },
+  );
+
+  it.each(['0', '61', '1.5', 'abc', ''])(
+    'TC-R1-04-65 the summary settings of the worker: SUMMARY_COPY_INTERVAL_SECONDS %j is refused',
+    (value) => {
+      expect(variablesOf(env({ SUMMARY_COPY_INTERVAL_SECONDS: value }))).toEqual([
+        'SUMMARY_COPY_INTERVAL_SECONDS',
+      ]);
+    },
+  );
+
+  it.each([
+    [undefined, 1000],
+    ['1', 1],
+    ['10000', 10000],
+  ])(
+    'TC-R1-04-65 the summary settings of the worker: SUMMARY_BATCH_SIZE %s gives %s',
+    (value, expected) => {
+      expect(loadWorkerConfig(env({ SUMMARY_BATCH_SIZE: value })).summary.batchSize).toBe(expected);
+    },
+  );
+
+  it.each(['0', '10001', '-1', '2.5', 'x', ''])(
+    'TC-R1-04-65 the summary settings of the worker: SUMMARY_BATCH_SIZE %j is refused',
+    (value) => {
+      expect(variablesOf(env({ SUMMARY_BATCH_SIZE: value }))).toEqual(['SUMMARY_BATCH_SIZE']);
+    },
+  );
+
+  it('TC-R1-04-65 the summary settings of the worker: the bad settings are named together, in order', () => {
+    expect(
+      variablesOf(env({ SUMMARY_COPY_INTERVAL_SECONDS: '0', SUMMARY_BATCH_SIZE: '0' })),
+    ).toEqual(['SUMMARY_COPY_INTERVAL_SECONDS', 'SUMMARY_BATCH_SIZE']);
+    expect(variablesOf(env({ AUDIT_RETENTION_DAYS: '0', SUMMARY_BATCH_SIZE: '0' }))).toEqual([
+      'AUDIT_RETENTION_DAYS',
+      'SUMMARY_BATCH_SIZE',
+    ]);
   });
 });

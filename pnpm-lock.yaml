@@ -184,6 +184,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/summary':
+        specifier: workspace:*
+        version: link:../../packages/summary
       bullmq:
         specifier: ^6.7.10
         version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)

@@ -22,8 +22,8 @@ afterAll(async () => {
   await redis.stop();
 });
 
-// The audit settings are fake: these tests start the worker without the audit schedule, and add
-// no audit job.
+// The audit settings are fake: these tests start the worker without the audit and summary
+// schedules, and add no audit or summary job.
 function config(): WorkerConfig {
   return {
     nodeEnv: 'test',
@@ -45,6 +45,7 @@ function config(): WorkerConfig {
       linkIntervalSeconds: 60,
       unlinkedMaxAgeMinutes: 60,
     },
+    summary: { copyIntervalSeconds: 5, batchSize: 1000 },
   };
 }
 
