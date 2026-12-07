@@ -5,6 +5,7 @@ import {
   GetObjectCommand,
   GetObjectLockConfigurationCommand,
   GetObjectRetentionCommand,
+  HeadObjectCommand,
   ListObjectVersionsCommand,
   PutObjectCommand,
   PutObjectRetentionCommand,
@@ -143,6 +144,35 @@ describe('test S3 store', () => {
         (error: unknown) => errorName(error),
       );
     expect([undefined, 'ObjectLockConfigurationNotFoundError']).toContain(result);
+  });
+
+  it('TC-R1-03-68 (SSE) the test S3 store accepts a locked put with SSE-S3 and reads it after a restart', async () => {
+    const root = client(store.rootKeys);
+    await root.send(
+      new CreateBucketCommand({ Bucket: 'prb-sse-probe', ObjectLockEnabledForBucket: true }),
+    );
+    const worker = client(store.workerKeys);
+    const put = await worker.send(
+      new PutObjectCommand({
+        Bucket: 'prb-sse-probe',
+        Key: 'e.txt',
+        Body: 'encrypted',
+        ObjectLockMode: 'COMPLIANCE',
+        ObjectLockRetainUntilDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        ChecksumAlgorithm: 'SHA256',
+        ServerSideEncryption: 'AES256',
+      }),
+    );
+    expect(put.ServerSideEncryption).toBe('AES256');
+    const version = { Bucket: 'prb-sse-probe', Key: 'e.txt', VersionId: put.VersionId };
+    const head = await root.send(new HeadObjectCommand(version));
+    expect(head.ServerSideEncryption).toBe('AES256');
+    // The key-encryption key stays with the container: the object is readable after a restart.
+    await store.stopServer();
+    await store.startServer();
+    const got = await root.send(new GetObjectCommand(version));
+    expect(got.ServerSideEncryption).toBe('AES256');
+    expect(await body(got)).toBe('encrypted');
   });
 
   it('TC-R1-03-75 the test S3 store stops and starts with the same endpoint and data', async () => {
