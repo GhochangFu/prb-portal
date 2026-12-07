@@ -77,7 +77,8 @@ describe('R1-42 the delete guard and the summary jobs', () => {
     });
     const entry = result.entries.find((e) => e.drive === 'drive_a');
     expect(entry?.status).toBe('calculated');
-    expect(entry?.deleted).toBeGreaterThanOrEqual(1);
+    // Only the group with no application is deleted.
+    expect(entry?.deleted).toBe(1);
     const rows = await deletesAfter(CENTRAL, before, 'drive_statistic');
     expect(rows.length).toBe(entry?.deleted);
     for (const row of rows) {

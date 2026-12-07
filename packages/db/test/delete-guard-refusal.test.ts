@@ -2,35 +2,48 @@
 // context is refused (trigger audit_delete_guard, function audit_require_context()), for prb_app,
 // prb_migrator, the superuser and a SQL user. The error names the rule, never a value.
 import type pg from 'pg';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { driveDb, withAdmin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import {
+  auditMarks,
   CENTRAL,
-  DELETE_A1,
-  DRIVE_A,
-  PRIVILEGED,
-  RS,
-  TRUNCATE_OUTBOX,
   changesAfter,
   count,
+  type Ctx,
+  DELETE_A1,
+  DRIVE_A,
   expectNoRight,
   expectRefused,
   inTx,
   lastChangeId,
+  PRIVILEGED,
+  rowCount,
+  RS,
+  type Run,
   seed,
   statisticId,
+  TRUNCATE_OUTBOX,
   useGuardWorld,
   withClient,
   world,
-  type Ctx,
-  type Run,
 } from './support/delete-guard.js';
 
 useGuardWorld();
 
+// E: a refused statement writes no audit_change row and no audit_event row.
+let marks: string[] = [];
+async function seedAndMark(): Promise<void> {
+  await seed();
+  marks = await auditMarks();
+}
+async function noAuditRow(): Promise<void> {
+  expect(await auditMarks()).toEqual(marks);
+}
+
 describe('R1-42 refusal without the context', () => {
-  beforeEach(seed);
+  beforeEach(seedAndMark);
+  afterEach(noAuditRow);
 
   it('TC-R1-42-01 prb_app cannot delete without the context', async () => {
     await withClient('app', CENTRAL, async (c) => {
@@ -254,7 +267,8 @@ describe('R1-42 refusal without the context', () => {
 });
 
 describe('R1-42 boundaries of the context rule (refusal)', () => {
-  beforeEach(seed);
+  beforeEach(seedAndMark);
+  afterEach(noAuditRow);
 
   async function refusedForEach(ctx: Ctx): Promise<void> {
     for (const name of PRIVILEGED) {
@@ -383,6 +397,7 @@ describe('R1-42 all audited tables (the guard)', () => {
   });
 
   it('TC-R1-42-35 the context does not open the audit tables', async () => {
+    const before = await auditMarks();
     await withClient('su', DRIVE_A, async (c) => {
       const statements: Run[] = [
         (k) => k.query('delete from audit_change'),
@@ -396,6 +411,9 @@ describe('R1-42 all audited tables (the guard)', () => {
         expect(error.message).toBe('audit_log_is_insert_only');
       }
     });
+    // The rows stay.
+    expect(await auditMarks()).toEqual(before);
+    expect(await rowCount(DRIVE_A, 'audit_change')).toBeGreaterThan(0);
   });
 });
 

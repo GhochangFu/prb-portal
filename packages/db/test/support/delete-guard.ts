@@ -244,3 +244,18 @@ export const PRIVILEGED: LoginName[] = ['mig', 'su'];
 export const DELETE_A1: Run = (c) =>
   c.query("delete from application where application_no = 'A-0001'");
 export const TRUNCATE_OUTBOX: Run = (c) => c.query('truncate summary_outbox');
+
+// The last ID of audit_change and audit_event of the central database and of drive_a. A refused
+// statement (result E of the test cases) leaves both the same.
+export async function auditMarks(): Promise<string[]> {
+  const marks: string[] = [];
+  for (const database of [CENTRAL, DRIVE_A]) {
+    const r = await withClient('su', database, (c) =>
+      c.query<{ change: string; event: string }>(
+        'select (select coalesce(max(id), 0) from audit_change)::text as change, (select coalesce(max(id), 0) from audit_event)::text as event',
+      ),
+    );
+    marks.push(`${database} ${r.rows[0]?.change ?? ''} ${r.rows[0]?.event ?? ''}`);
+  }
+  return marks;
+}
