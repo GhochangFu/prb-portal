@@ -1,8 +1,17 @@
-// Tests of the R1-04 support: state P, the fixtures F1 and F2, the helpers. The test of
-// insertApplications needs the new columns: Task 5 of R1-04 has it (TC-R1-04-09 world support).
+// Tests of the R1-04 support: state P, the fixtures F1 and F2, the helpers.
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { driveDb, withAdmin } from './clients.js';
-import { addUnreadyDrives, auditCounts, F1, F2, GROUPS } from './summary.js';
+import {
+  addUnreadyDrives,
+  auditCounts,
+  CTX_C,
+  F1,
+  F2,
+  GROUPS,
+  insertApplications,
+  type AuditedChange,
+} from './summary.js';
 import { startAuditWorld, type AuditWorld } from './world.js';
 
 let world: AuditWorld;
@@ -74,5 +83,37 @@ describe('R1-04 test world support', () => {
       expect(typeof value.event).toBe('number');
       expect(typeof value.change).toBe('number');
     }
+  });
+
+  it('TC-R1-04-09 (world support) insertApplications makes 1 audited insert for each row', async () => {
+    await world.stateA();
+    // The 7 set_config calls of CTX_C (no device, no reason, no order number) in 1 transaction.
+    const change: AuditedChange = (database, _objectId, fn) =>
+      world
+        .appDb(database)
+        .transaction()
+        .execute(async (trx) => {
+          await sql`select set_config('prb.actor_id', ${CTX_C.actorId}, true), set_config('prb.actor_role', ${CTX_C.actorRole}, true), set_config('prb.ip', ${CTX_C.ip}, true), set_config('prb.device', ${''}, true), set_config('prb.request_id', ${CTX_C.requestId}, true), set_config('prb.reason', ${''}, true), set_config('prb.order_no', ${''}, true)`.execute(
+            trx,
+          );
+          await fn(trx);
+        });
+
+    await insertApplications(change, driveDb('drive_a'), F1);
+
+    const rows = await withAdmin(world, driveDb('drive_a'), async (client) => {
+      const found = await client.query<{ id: number; name: string }>(
+        'select id::int as id, name from application order by id',
+      );
+      return found.rows;
+    });
+    expect(rows).toEqual([1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `Test A-000${String(id)}` })));
+    const outbox = await withAdmin(world, driveDb('drive_a'), async (client) => {
+      const found = await client.query<{ n: number }>(
+        'select count(*)::int as n from summary_outbox',
+      );
+      return found.rows;
+    });
+    expect(outbox).toEqual([{ n: 6 }]);
   });
 });

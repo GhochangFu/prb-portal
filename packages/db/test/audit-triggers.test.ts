@@ -167,7 +167,45 @@ const KEYS: Record<string, string[]> = {
   summary_outbox: ['id'],
 };
 
-// The table has exactly the 2 enabled data triggers; audit_row has the key columns as arguments.
+// The triggers of a data table that are not audit triggers (R1-04: the version trigger and the
+// outbox trigger of application), in name order after the audit triggers.
+const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
+  application: [
+    {
+      name: 'summary_outbox',
+      enabled: 'O',
+      type: 21,
+      row: true,
+      before: false,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'summary_outbox_write',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+    {
+      name: 'summary_version',
+      enabled: 'O',
+      type: 23,
+      row: true,
+      before: true,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'summary_version_set',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
+};
+
+// The table has exactly the 2 enabled data triggers and its other triggers; audit_row has the key
+// columns as arguments.
 function expectDataTriggers(
   triggers: TriggerRow[],
   table: string,
@@ -180,6 +218,7 @@ function expectDataTriggers(
   ).toEqual([
     { table, ...ROW_TRIGGER, args: key },
     { table, ...TRUNCATE_TRIGGER },
+    ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
   ]);
 }
 

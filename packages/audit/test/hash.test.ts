@@ -314,7 +314,9 @@ describe('the hash of the database is auditHash', () => {
       audit_change: await allLines(DRIVE, 'audit_change'),
     };
     const unlinked = recorded.audit_change.map(parseAuditLine).filter((r) => r.seq === null);
-    expect(unlinked).toHaveLength(1);
+    // R1-04: the insert of an application gives 2 audit_change rows: application, then
+    // summary_outbox. Both are in the chain. Row u is the row of application.
+    expect(unlinked.map((r) => r.table_name)).toEqual(['application', 'summary_outbox']);
     const u = unlinked[0] ?? {};
     const id = text(u.id);
 
@@ -453,7 +455,9 @@ describe('TC-R1-03-52 (database) auditHash is audit_row_hash', () => {
     const events = await readLinkedLines(drive, 'audit_event', heads.audit_event.maxSeq, 100);
     const changes = await readLinkedLines(drive, 'audit_change', heads.audit_change.maxSeq, 100);
     expect(events).toHaveLength(2);
-    expect(changes).toHaveLength(1);
+    // R1-04: the insert of an application gives 2 audit_change rows (application and
+    // summary_outbox), and both are in the chain.
+    expect(changes).toHaveLength(2);
     for (const line of [...events, ...changes]) {
       const row = parseAuditLine(line);
       expect(row.hash, line).toMatch(HEX64);

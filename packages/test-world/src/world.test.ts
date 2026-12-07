@@ -175,11 +175,14 @@ describe('the test world', () => {
       );
       await app.query('commit');
     });
-    expect(await world.link(DRIVE)).toEqual({ audit_event: 0, audit_change: 1 });
+    // R1-04: an insert of an application gives 2 audit_change rows (application, then the row of
+    // summary_outbox that the outbox trigger writes). Both are in the chain.
+    expect(await world.link(DRIVE)).toEqual({ audit_event: 0, audit_change: 2 });
     const after = await linkedRows(DRIVE, 'audit_change');
-    expect(after).toHaveLength(n + 4);
+    expect(after).toHaveLength(n + 5);
     expectChain(after);
     expect(after[n + 3]?.id).toBe(maxId + 4);
+    expect(after[n + 4]?.id).toBe(maxId + 5);
   });
 
   it('TC-R1-03-51 seedLinkedRows starts a chain with 64 times 0', async () => {

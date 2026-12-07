@@ -830,9 +830,11 @@ describe('runAuditChainCheck', () => {
     const second = await run();
 
     expect(second.entries.every((entry) => entry.status === 'ok')).toBe(true);
+    // R1-04: each of the 200 inserts of an application gives 2 audit_change rows (application and
+    // summary_outbox), and both are in the chain.
     expect(
       second.entries.find((e) => e.database === DRIVE_A && e.table === 'audit_change'),
-    ).toEqual(ok(DRIVE_A, 'audit_change', n + 200, n + 200));
+    ).toEqual(ok(DRIVE_A, 'audit_change', n + 400, n + 400));
     const unlinked = await withAdmin(world, DRIVE_A, async (admin) => {
       const result = await admin.query<{ n: number }>(
         'select ((select count(*) from audit_event where seq is null) + (select count(*) from audit_change where seq is null))::int as n',

@@ -1322,17 +1322,25 @@ describe('runAuditDailyCopy', () => {
     const text = bytes.toString('utf8');
     expect(Buffer.from(text, 'utf8').equals(bytes)).toBe(true);
     const lines = text.slice(0, -1).split('\n');
-    expect(lines).toHaveLength(2);
+    // R1-04: each insert of an application gives 2 audit_change rows (application and
+    // summary_outbox), and both are in the chain and in the copy.
+    expect(lines).toHaveLength(4);
     const codePoints = (value: unknown): number[] =>
       Array.from(String(value)).map((c) => c.codePointAt(0) ?? -1);
-    lines.forEach((line, i) => {
+    for (const line of lines) {
       const row = parseAuditLine(line);
       expect(auditHash(row)).toBe(row.hash);
+    }
+    const applicationLines = lines.filter(
+      (line) => (JSON.parse(line) as Row).table_name === 'application',
+    );
+    expect(applicationLines).toHaveLength(2);
+    applicationLines.forEach((line, i) => {
       const name = ((JSON.parse(line) as Row).new_row as Row).name;
       expect(codePoints(name)).toEqual(codePoints(names[i]));
     });
     expect(await manifestOf(bucket, keys.manifest)).toMatchObject({
-      rowCount: 2,
+      rowCount: 4,
       sha256: sha256(bytes),
     });
   });

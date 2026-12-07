@@ -1,0 +1,162 @@
+// R1-04 migration 0003 on databases of R1-03 (state P): the rows stay, no outbox row, and a second
+// run changes nothing.
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDriveDatabase, migrateAllDrives, migrateCentral } from '../src/index.js';
+import { inTestActor } from './support/actor.js';
+import { driveDb, withAdmin } from './support/clients.js';
+import { testFolder } from './support/folders.js';
+import { describeSchema } from './support/schema-description.js';
+import { APP_PASSWORD, startWorld, type World } from './support/world.js';
+
+type Row = Record<string, unknown>;
+
+let world: World;
+
+beforeAll(async () => {
+  world = await startWorld();
+});
+
+afterAll(async () => {
+  await world.stop();
+});
+
+// The rows of a query of fn, as the superuser on the database.
+async function rowsOf<T extends Row>(
+  database: string,
+  fn: (client: pg.Client) => Promise<pg.QueryResult<T>>,
+): Promise<T[]> {
+  return withAdmin(world, database, async (client) => (await fn(client)).rows);
+}
+
+// The rows of application as to_jsonb, in id order.
+function applicationRows(database: string): Promise<{ row: Row }[]> {
+  return rowsOf(database, (c) =>
+    c.query<{ row: Row }>('select pg_catalog.to_jsonb(a) as row from application a order by a.id'),
+  );
+}
+
+function migrationRows(database: string): Promise<Row[]> {
+  return rowsOf(database, (c) =>
+    c.query<Row>(
+      'select name, checksum, applied_by, applied_at from schema_migration order by name collate "C"',
+    ),
+  );
+}
+
+// State P: only the files 0001 and 0002 in prb_central and prb_drive_drive_a.
+async function stateP(): Promise<void> {
+  const central = await testFolder('central', {}, undefined, {
+    only: ['0001_platform', '0002_audit_log'],
+  });
+  const drive = await testFolder('drive', {}, undefined, {
+    only: ['0001_standard_schema', '0002_audit_log'],
+  });
+  await world.stateR();
+  await migrateCentral({ url: world.migratorUrl, migrationsDir: central });
+  await createDriveDatabase({ code: 'drive_a' }, { url: world.migratorUrl, migrationsDir: drive });
+}
+
+// The row A-0001 as prb_app with the test actor.
+async function insertRow(): Promise<void> {
+  const pool = new pg.Pool({
+    connectionString: world.urlFor('prb_app', APP_PASSWORD, driveDb('drive_a')),
+    max: 1,
+  });
+  pool.on('error', () => undefined);
+  const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+  try {
+    await inTestActor(db, (trx) =>
+      sql`insert into application (application_no, name) values (${'A-0001'}, ${'Rahim Sk'})`.execute(
+        trx,
+      ),
+    );
+  } finally {
+    await db.destroy();
+  }
+}
+
+describe('migration 0003 on the databases of R1-03', () => {
+  it('TC-R1-04-04 the migration keeps the rows, writes no outbox row, and is safe to repeat', async () => {
+    await stateP();
+    await insertRow();
+    const DRIVE = driveDb('drive_a');
+    const rowsBefore = await applicationRows(DRIVE);
+    expect(rowsBefore).toHaveLength(1);
+    const historyBefore = {
+      central: await migrationRows('prb_central'),
+      drive: await migrationRows(DRIVE),
+    };
+
+    const central = await migrateCentral({ url: world.migratorUrl });
+    expect(central.applied).toEqual(['0003_outbox_summary']);
+    const drives = await migrateAllDrives({ url: world.migratorUrl });
+    expect(drives).toEqual({
+      status: 'ok',
+      drives: [{ code: 'drive_a', applied: ['0003_outbox_summary'] }],
+      skipped: [],
+    });
+
+    const rowsAfter = await applicationRows(DRIVE);
+    expect(rowsAfter).toHaveLength(1);
+    const before = rowsBefore[0]?.row ?? {};
+    const after = rowsAfter[0]?.row ?? {};
+    for (const [column, value] of Object.entries(before)) {
+      expect(after[column], column).toEqual(value);
+    }
+    expect(
+      await rowsOf(DRIVE, (c) =>
+        c.query<Row>(
+          'select candidate_id, state, stage, district, summary_version::text as summary_version from application',
+        ),
+      ),
+    ).toEqual([
+      { candidate_id: null, state: null, stage: null, district: null, summary_version: '0' },
+    ]);
+    // The triggers of part 2 are on application, and the migration wrote no outbox row.
+    expect(
+      await rowsOf(DRIVE, (c) =>
+        c.query<Row>(
+          "select tgname from pg_trigger where tgrelid = 'application'::regclass and tgname in ('summary_outbox', 'summary_version') order by tgname collate \"C\"",
+        ),
+      ),
+    ).toEqual([{ tgname: 'summary_outbox' }, { tgname: 'summary_version' }]);
+    expect(
+      await rowsOf(DRIVE, (c) => c.query<Row>('select count(*)::int as n from summary_outbox')),
+    ).toEqual([{ n: 0 }]);
+    const historyAfter = {
+      central: await migrationRows('prb_central'),
+      drive: await migrationRows(DRIVE),
+    };
+    expect(historyAfter.central.filter((r) => r.name !== '0003_outbox_summary')).toEqual(
+      historyBefore.central,
+    );
+    expect(historyAfter.drive.filter((r) => r.name !== '0003_outbox_summary')).toEqual(
+      historyBefore.drive,
+    );
+
+    expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
+    expect(await migrateAllDrives({ url: world.migratorUrl })).toEqual({
+      status: 'ok',
+      drives: [{ code: 'drive_a', applied: [] }],
+      skipped: [],
+    });
+
+    await createDriveDatabase({ code: 'drive_c' }, { url: world.migratorUrl });
+    // The description has the privileges, the column privileges, the triggers, the definition of
+    // v_application, and the schema_migration rows by name and checksum.
+    const schemaA = await withAdmin(world, DRIVE, describeSchema);
+    const schemaC = await withAdmin(world, driveDb('drive_c'), describeSchema);
+    expect(schemaA).toEqual(schemaC);
+
+    for (const database of ['prb_central', DRIVE, driveDb('drive_c')]) {
+      expect(
+        await rowsOf(database, (c) =>
+          c.query<Row>('select table_name, problem from audit_trigger_problems()'),
+        ),
+        database,
+      ).toEqual([]);
+    }
+  });
+});

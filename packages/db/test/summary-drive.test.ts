@@ -211,7 +211,8 @@ describe('the drive summary_outbox and the new application columns', () => {
         .executeTakeFirstOrThrow();
       const version: string = row.summary_version;
       const changedAt: Date = row.changed_at;
-      expect(version).toBe('0');
+      // The version trigger (part 2) sets 1 on an insert.
+      expect(version).toBe('1');
       expect(changedAt).toBeInstanceOf(Date);
       expect([row.candidate_id, row.state, row.stage, row.district]).toEqual([
         null,

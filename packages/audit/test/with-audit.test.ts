@@ -63,12 +63,14 @@ async function mark(database = DRIVE): Promise<Mark> {
   });
 }
 
-// The audit_change rows with an id above the mark, in id order.
-async function changesAfter(from: Mark, database = DRIVE): Promise<Row[]> {
+// The audit_change rows with an id above the mark, in id order. With a table, only the rows of
+// that table (R1-04: an insert of an application and an update of a summary column also give a
+// row of summary_outbox).
+async function changesAfter(from: Mark, database = DRIVE, table?: string): Promise<Row[]> {
   return withAdmin(world, database, async (admin) => {
     const result = await admin.query<Row>(
-      'select id::int as id, seq::int as seq, prev_hash, txid::text as txid, table_name, operation, row_key, old_row, new_row, db_user, actor_id, actor_role, ip, device, request_id, reason, order_no from audit_change where id > $1 order by id',
-      [from.change],
+      'select id::int as id, seq::int as seq, prev_hash, txid::text as txid, table_name, operation, row_key, old_row, new_row, db_user, actor_id, actor_role, ip, device, request_id, reason, order_no from audit_change where id > $1 and ($2::text is null or table_name = $2) order by id',
+      [from.change, table ?? null],
     );
     return result.rows;
   });
@@ -272,7 +274,7 @@ describe('withAudit', () => {
       const full = await application('A-0001');
       expect(full).toMatchObject({ application_no: 'A-0001', name: 'Rahim Sk', extra_fields: {} });
 
-      const rows = await changesAfter(from);
+      const rows = await changesAfter(from, DRIVE, 'application');
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
         table_name: 'application',
@@ -291,13 +293,21 @@ describe('withAudit', () => {
           trx,
         );
       });
-      const rows = await changesAfter(from);
+      const rows = await changesAfter(from, DRIVE, 'application');
       expect(rows).toHaveLength(1);
       const row = rows[0] ?? {};
       expect(row).toMatchObject({ operation: 'UPDATE', ...CTX1_CHANGE });
       const oldRow = row.old_row as Row;
       expect(oldRow.payment_state).toBeNull();
-      expect(row.new_row).toEqual({ ...oldRow, payment_state: 'paid' });
+      // R1-04: the version trigger sets summary_version and changed_at.
+      const expected: Row = {
+        ...oldRow,
+        payment_state: 'paid',
+        summary_version: 2,
+        changed_at: expect.any(String),
+      };
+      expect(row.new_row).toEqual(expected);
+      expect((row.new_row as Row).changed_at).not.toBe(oldRow.changed_at);
       afterUpdate = row.new_row as Row;
     });
 
@@ -374,7 +384,7 @@ describe('withAudit', () => {
     const result = await world.psql(APP, DRIVE, script);
     expect(result.exitCode, result.output).toBe(0);
 
-    const rows = await changesAfter(from);
+    const rows = await changesAfter(from, DRIVE, 'application');
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => (r.new_row as Row).application_no)).toEqual(['A-0004', 'A-0005']);
     for (const row of rows) {
@@ -476,14 +486,15 @@ describe('withAudit', () => {
         trx,
       );
     });
-    const rows = await changesAfter(from);
+    const rows = await changesAfter(from, DRIVE, 'application');
     expect(rows).toHaveLength(1);
     expect(rows[0]?.new_row).toMatchObject({ application_no: 'A-0009', name, extra_fields: extra });
     expect(rows[0]?.reason).toBe(reason);
     const events = await eventsAfter(from);
     expect(events.map((e) => e.reason)).toEqual([reason]);
     const after = await counts();
-    expect(after.audit_change).toBe(before.audit_change + 1);
+    // R1-04: the row of application and the row of summary_outbox.
+    expect(after.audit_change).toBe(before.audit_change + 2);
     expect(after.audit_event).toBeGreaterThan(0);
   });
 
@@ -544,7 +555,7 @@ describe('withAudit', () => {
     });
     expect(inTime).toBe(true);
 
-    const rows = await changesAfter(from);
+    const rows = await changesAfter(from, DRIVE, 'application');
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       expect(row).toMatchObject({ txid: event.txid, ...CTX1_CHANGE });
@@ -672,7 +683,7 @@ describe('withAudit', () => {
     );
     expect(second).toBe(first);
 
-    const rows = await changesAfter(from);
+    const rows = await changesAfter(from, DRIVE, 'application');
     expect(rows).toHaveLength(2);
     expect(rows[1]).toMatchObject({
       new_row: { application_no: 'A-0002' },
@@ -791,7 +802,7 @@ describe('withAudit', () => {
         ip: '203.0.113.7',
       },
     ]);
-    expect(await changesAfter(from)).toMatchObject([
+    expect(await changesAfter(from, DRIVE, 'application')).toMatchObject([
       { actor_id: null, device: null, request_id: null, new_row: { application_no: 'A-0001' } },
     ]);
   });
@@ -802,7 +813,9 @@ describe('withAudit', () => {
     await withAudit(drive, { ...CTX1, reason: '', orderNo: '' }, insertApp('A-0001'));
     expect(await application('A-0001')).toMatchObject({ application_no: 'A-0001' });
     expect(await eventsAfter(from)).toMatchObject([{ reason: null, order_no: null }]);
-    expect(await changesAfter(from)).toMatchObject([{ reason: null, order_no: null }]);
+    expect(await changesAfter(from, DRIVE, 'application')).toMatchObject([
+      { reason: null, order_no: null },
+    ]);
   });
 
   it('TC-R1-03-38 reasonRequired with an empty reason and an order number is accepted', async () => {
@@ -812,7 +825,9 @@ describe('withAudit', () => {
     await withAudit(drive, context, insertApp('A-0001'));
     expect(await application('A-0001')).toMatchObject({ application_no: 'A-0001' });
     expect(await eventsAfter(from)).toMatchObject([{ reason: null, order_no: 'PRB/2026/ORD-17' }]);
-    expect(await changesAfter(from)).toMatchObject([{ reason: null, order_no: 'PRB/2026/ORD-17' }]);
+    expect(await changesAfter(from, DRIVE, 'application')).toMatchObject([
+      { reason: null, order_no: 'PRB/2026/ORD-17' },
+    ]);
   });
 
   it('TC-R1-03-38 an old or new value that is not JSON throws before fn is called', async () => {
@@ -911,7 +926,9 @@ describe('withAudit', () => {
     for (let i = 1; i <= 5; i += 1) {
       await withAudit(drive, CTX1, insertApp(`A-020${String(i)}`));
     }
-    expect((await changesAfter(start)).map((r) => r.seq)).toEqual(Array(5).fill(null));
+    expect((await changesAfter(start, DRIVE, 'application')).map((r) => r.seq)).toEqual(
+      Array(5).fill(null),
+    );
     const from = await mark();
     const numbers = Array.from({ length: 10 }, (_, i) => `A-01${String(i + 1).padStart(2, '0')}`);
 
@@ -922,7 +939,9 @@ describe('withAudit', () => {
       const linked = await linker.query<{ n: number }>(
         "select audit_link('audit_change')::int as n",
       );
-      expect(linked.rows[0]?.n).toBe(5);
+      // R1-04: each insert of an application gives 2 audit_change rows (application and
+      // summary_outbox), and both are in the chain.
+      expect(linked.rows[0]?.n).toBe(10);
 
       const pools = numbers.map(() => world.appDb(DRIVE, 1));
       for (const pool of pools) await sql`set lock_timeout = '1s'`.execute(pool);
@@ -937,13 +956,22 @@ describe('withAudit', () => {
     }
 
     const old = await changesAfter(start);
-    expect(old.slice(0, 5).map((r) => r.seq)).toEqual([n + 1, n + 2, n + 3, n + 4, n + 5]);
-    expect((await changesAfter(from)).map((r) => r.seq)).toEqual(Array(10).fill(null));
+    expect(old.slice(0, 10).map((r) => r.seq)).toEqual(
+      Array.from({ length: 10 }, (_, i) => n + 1 + i),
+    );
+    expect((await changesAfter(from, DRIVE, 'application')).map((r) => r.seq)).toEqual(
+      Array(10).fill(null),
+    );
 
-    expect(await world.link(DRIVE)).toMatchObject({ audit_change: 10 });
+    expect(await world.link(DRIVE)).toMatchObject({ audit_change: 20 });
     const rows = await changesAfter(from);
-    expect(rows.map((r) => r.seq)).toEqual(Array.from({ length: 10 }, (_, i) => n + 6 + i));
-    expect(rows.map((r) => (r.new_row as Row).application_no).sort()).toEqual(numbers);
+    expect(rows.map((r) => r.seq)).toEqual(Array.from({ length: 20 }, (_, i) => n + 11 + i));
+    expect(
+      rows
+        .filter((r) => r.table_name === 'application')
+        .map((r) => (r.new_row as Row).application_no)
+        .sort(),
+    ).toEqual(numbers);
     expect(
       (await checkAuditChain({ url: world.appUrl, database: DRIVE, table: 'audit_change' })).status,
     ).toBe('ok');
