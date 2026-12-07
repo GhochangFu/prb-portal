@@ -1,4 +1,4 @@
-// The payload of an outbox row. The parser accepts only the 8 keys of the drive trigger. A bad
+// The payload of an outbox row. The parser accepts only the 9 keys of the drive trigger. A bad
 // payload gives a SummaryError with the code only: the payload holds personal data.
 import { z } from 'zod';
 import { SummaryError } from './errors.js';
@@ -14,6 +14,8 @@ export interface SummaryPayload {
   // The text of the payload. The SQL of the copy uses it: a Date keeps only milliseconds.
   changedAtText: string;
   version: number;
+  // True: the payload of a delete (item plan L6). Then candidateId is null.
+  deleted: boolean;
 }
 
 const positiveInteger = z.number().int().min(1);
@@ -27,6 +29,7 @@ const schema = z.strictObject({
   current_stage: z.string().nullable(),
   changed_at: z.string().refine((text) => !Number.isNaN(Date.parse(text))),
   version: positiveInteger,
+  deleted: z.boolean(),
 });
 
 export function parseSummaryPayload(value: unknown): SummaryPayload {
@@ -43,5 +46,6 @@ export function parseSummaryPayload(value: unknown): SummaryPayload {
     changedAt: new Date(p.changed_at),
     changedAtText: p.changed_at,
     version: p.version,
+    deleted: p.deleted,
   };
 }

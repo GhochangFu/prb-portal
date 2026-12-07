@@ -324,12 +324,17 @@ starts the jobs.
 
 ### The tables
 
-| Table                 | Database      | Content                                                                        | Who writes it                                                                    |
-| --------------------- | ------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `summary_outbox`      | Each drive    | One row for each change of a summary value (the 8 values of one application).  | The trigger `summary_outbox` of `application`. The copy job sets `processed_at`. |
-| `candidate_summary`   | `prb_central` | One row for each application: candidate, state, payment state, stage, version. | The jobs `summary-copy` and `summary-rebuild`.                                   |
-| `drive_statistic`     | `prb_central` | The count of the applications of a drive for each group (see "The jobs").      | The jobs `drive-statistics` and `summary-rebuild`.                               |
-| `drive_statistic_run` | `prb_central` | One row for each drive: when the counts were made, and their totals.           | The jobs `drive-statistics` and `summary-rebuild`.                               |
+| Table                 | Database      | Content                                                                                                                 | Who writes it                                                                                                 |
+| --------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `summary_outbox`      | Each drive    | One row for each change of a summary value (the 8 values of one application and the flag `deleted`), also for a delete. | The triggers `summary_outbox` and `summary_outbox_delete` of `application`. The copy job sets `processed_at`. |
+| `candidate_summary`   | `prb_central` | One row for each application: candidate, state, payment state, stage, version.                                          | The jobs `summary-copy` and `summary-rebuild`.                                                                |
+| `drive_statistic`     | `prb_central` | The count of the applications of a drive for each group (see "The jobs").                                               | The jobs `drive-statistics` and `summary-rebuild`.                                                            |
+| `drive_statistic_run` | `prb_central` | One row for each drive: when the counts were made, and their totals.                                                    | The jobs `drive-statistics` and `summary-rebuild`.                                                            |
+
+A summary row with `deleted` true is not an application of the candidate. Its application was
+deleted in the drive database. The row stays as a mark that keeps the version, with
+`candidate_id` null. A reader (for example "My applications" or the duplicate check) must not
+show it or count it.
 
 Rule 1: the drive database is the master copy. No decision reads the summary. A decision is, for
 example, a check of the rules, a payment, or a change of a state. The summary only shows data.
@@ -343,7 +348,7 @@ rows").
 ### The triggers of `application`
 
 The migration `0003_outbox_summary.sql` of the drive databases adds 6 columns to `application`:
-`candidate_id`, `state`, `stage`, `district`, `summary_version` and `changed_at`. It also adds 2
+`candidate_id`, `state`, `stage`, `district`, `summary_version` and `changed_at`. It also adds 3
 triggers.
 
 - `summary_version` (before insert or update): sets `summary_version` and `changed_at`. A new row
@@ -351,8 +356,11 @@ triggers.
   `application_no`, `candidate_id`, `state`, `payment_state` or `stage`. Else the version and the
   time stay. A change of `district` alone does not raise the version.
 - `summary_outbox` (after insert or update): writes 1 outbox row for each insert and for each
-  update that raised the version. The row holds the 8 values and the version. The function runs
-  as its owner, because no login has `insert` on `summary_outbox`.
+  update that raised the version. The row holds the 8 values, the version and `deleted` false. The
+  function runs as its owner, because no login has `insert` on `summary_outbox`.
+- `summary_outbox_delete` (after delete, the same function): writes 1 outbox row for each delete.
+  Its version is the old version + 1. The payload holds the old values, `candidate_id` null,
+  `changed_at` the time of the delete, and `deleted` true.
 
 Code never sets `summary_version` or `changed_at`. A value that code sets has no effect. A row
 that was not changed after the migration has `summary_version` 0 and no outbox row. The rebuild
@@ -401,6 +409,10 @@ The rules of the write:
   of the drive, the copy first sets `candidate_id` of the old summary row to null. The version
   and the other values of that row stay. A later copy or rebuild of that application repairs its
   values.
+- The payload of a delete is a payload with no candidate and `deleted` true. The copy writes it by
+  the same rules: the summary row gets `deleted` true, `candidate_id` null and the new version.
+  When the application has no summary row, the copy inserts the row as a mark. No job deletes a
+  summary row. A later payload with a higher version sets `deleted` back to false.
 - If the mark fails after the central commit, the next run reads the rows again and counts them
   as `ignored`. This is safe.
 
@@ -416,15 +428,16 @@ Each job writes audit rows in the same transaction as its data. The actor is the
 role is `system`, and the object is the drive (`objectType` `drive`, `objectId` the drive code).
 The column `new_value` of the `audit_event` row holds only counts.
 
-| Action                       | Database      | Written by                            | `new_value`                                                         |
-| ---------------------------- | ------------- | ------------------------------------- | ------------------------------------------------------------------- |
-| `summary.copy`               | `prb_central` | `summary-copy`                        | `processed`, `written`, `ignored` (`ignored` = processed - written) |
-| `summary.outbox_processed`   | The drive     | `summary-copy`                        | `processed`                                                         |
-| `drive_statistics.calculate` | `prb_central` | `drive-statistics`, `summary-rebuild` | `applications`, `groups`, `inserted`, `updated`, `deleted`          |
-| `summary.rebuild`            | `prb_central` | `summary-rebuild`                     | `read`, `written`, `unchanged`, `newer`, `skipped`                  |
+| Action                       | Database      | Written by                            | `new_value`                                                                                       |
+| ---------------------------- | ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `summary.copy`               | `prb_central` | `summary-copy`                        | `processed`, `written`, `ignored` (`ignored` = processed - written)                               |
+| `summary.outbox_processed`   | The drive     | `summary-copy`                        | `processed`                                                                                       |
+| `drive_statistics.calculate` | `prb_central` | `drive-statistics`, `summary-rebuild` | `applications`, `groups`, `inserted`, `updated`, `deleted`                                        |
+| `summary.rebuild`            | `prb_central` | `summary-rebuild`                     | `read`, `written`, `unchanged`, `newer`, `skipped`; or `deleted` (a batch that marks orphan rows) |
 
 The jobs write one audit row for each batch. The statistics job and the rebuild write nothing to
-the drive database. A batch with no outbox row writes no audit row. The triggers `audit_row`
+the drive database. A batch with no outbox row writes no audit row. A batch of the rebuild that
+looks for orphan rows writes an audit row only when it marks a row. The triggers `audit_row`
 also write an `audit_change` row for each changed summary row, also for a row that a clear
 changed.
 
@@ -439,9 +452,14 @@ The rebuild reads the applications of each ready drive in batches of `SUMMARY_BA
 order of the application ID. It writes by the rules of the copy. It also calculates the
 statistics of the drive after the last batch, so one rebuild repairs both. The result of a drive
 has these counts: `read`, `written`, `unchanged`, `newer` (the summary row has a higher version:
-no write), and `skipped` (the application has version 0: it was not changed after the migration
-0003). An application with no candidate is not skipped: it gets a summary row with `candidate_id`
-null.
+no write), `skipped` (the application has version 0: it was not changed after the migration 0003) and `deleted` (see below). An application with no candidate is not skipped: it gets a
+summary row with `candidate_id` null.
+
+After the last batch of a drive, the rebuild marks the orphan rows: the summary rows of the drive
+with `deleted` false whose application is not in the drive database. It sets `deleted` true and
+`candidate_id` null, and keeps the version. It reads these rows in batches of
+`SUMMARY_BATCH_SIZE`. A row changes only when it still has the version that the rebuild read, so
+a copy at the same time wins. The count `deleted` of the result is the count of the marked rows.
 
 What the rebuild does not do:
 

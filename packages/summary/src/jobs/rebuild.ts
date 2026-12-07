@@ -8,22 +8,30 @@
 //    summary row gets candidate_id null (a row is inserted when there is none). An other summary
 //    row that still holds a candidate of the batch loses it (clearMovedCandidates). A row with
 //    summary_version 0 is skipped.
-// After the last batch of the drive it calculates the statistics of the drive again (actor
-// summary-rebuild, no hooks, with the same pool of the drive). It does not mark an outbox row and deletes no summary row.
+// After the last batch of the drive it marks the orphan rows (item plan L6): the summary rows of
+// the drive with deleted false whose application is not in the drive database get deleted true
+// and candidate_id null; the version stays. It reads the summary rows in batches, and writes each
+// batch that has an orphan in 1 central transaction (audited, read committed). A row changes only
+// when it still has the version that the rebuild read, so a copy at the same time wins.
+// Then it calculates the statistics of the drive again (actor summary-rebuild, no hooks, with the
+// same pool of the drive). It does not mark an outbox row and deletes no summary row.
 import {
   withAudit,
   type AuditContext,
   type AuditDatabaseRef,
   type AuditDatabases,
 } from '@prb/audit';
-import type { Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { batchSizeOf, forEachDrive, onCentral, type SummaryJobDeps } from '../drives.js';
 import { SummaryError } from '../errors.js';
 import { DRIVE_CODE_PATTERN } from '../job-data.js';
 import {
   clearMovedCandidates,
   countNewerSummaryRows,
+  existingApplicationIds,
+  markDeletedSummaryRows,
   readApplicationBatch,
+  readSummaryKeys,
   upsertSummaryValues,
   type ApplicationSummaryRow,
 } from '../tables.js';
@@ -42,9 +50,13 @@ export interface SummaryRebuildEntry {
   // No write: the row has summary_version 0 (not changed after the migration 0003). A row without
   // a candidate is not skipped: it is upserted.
   skipped: number;
+  // Summary rows that the rebuild marked deleted: their application is not in the drive database
+  // (item plan L6). Not in `read`.
+  deleted: number;
 }
 
-type RebuildCounts = Omit<SummaryRebuildEntry, 'drive' | 'status'>;
+// The counts of 1 batch of applications (the new_value of its audit_event row).
+type RebuildCounts = Omit<SummaryRebuildEntry, 'drive' | 'status' | 'deleted'>;
 
 function context(drive: string): AuditContext {
   return {
@@ -87,6 +99,41 @@ async function writeBatch(
   };
 }
 
+// After the batches of the drive: marks the summary rows of the drive that have no application
+// (item plan L6). The audit_event row of a batch that marks rows has new_value { deleted }. A batch
+// with no orphan writes nothing. Returns the count of the marked rows.
+async function markOrphans(
+  databases: AuditDatabases,
+  db: Kysely<unknown>,
+  drive: string,
+  batchSize: number,
+): Promise<number> {
+  let deleted = 0;
+  let lastId = '0';
+  for (;;) {
+    const keys = await onCentral(() =>
+      readSummaryKeys(databases.central, drive, lastId, batchSize),
+    );
+    const last = keys.at(-1);
+    if (last === undefined) return deleted;
+    lastId = last.application_id;
+    const existing = await existingApplicationIds(
+      db,
+      keys.map((key) => key.application_id),
+    );
+    const orphans = keys.filter((key) => !existing.has(key.application_id));
+    if (orphans.length === 0) continue;
+    deleted += await onCentral(() =>
+      withAudit(
+        databases.central,
+        context(drive),
+        (central) => markDeletedSummaryRows(central, drive, orphans),
+        { isolationLevel: 'read committed', newValue: (count) => ({ deleted: count }) },
+      ),
+    );
+  }
+}
+
 async function rebuildDrive(
   deps: SummaryJobDeps,
   databases: AuditDatabases,
@@ -116,6 +163,7 @@ async function rebuildDrive(
     counts.newer += batch.newer;
     counts.skipped += batch.skipped;
   }
+  counts.deleted += await markOrphans(databases, db, drive, batchSize);
   await calculateDriveStatistics(databases, ref, { actorId: JOB, driveDb: db });
 }
 
@@ -138,6 +186,7 @@ export async function runSummaryRebuild(
     unchanged: 0,
     newer: 0,
     skipped: 0,
+    deleted: 0,
   });
   const entries = await forEachDrive<SummaryRebuildEntry>({
     job: JOB,

@@ -1208,7 +1208,7 @@ describe('runSummaryRebuild', () => {
       ...rowOf(rowsBefore, 'drive_a', 3),
       candidate_id: null,
       deleted: true,
-      copied_at: expect.any(String),
+      copied_at: expect.any(String) as unknown,
     });
     const others = (list: SummaryRow[]): SummaryRow[] =>
       list.filter((r) => !(r.drive_code === 'drive_a' && r.application_id === 3));

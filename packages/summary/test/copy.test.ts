@@ -1558,8 +1558,8 @@ describe('runSummaryCopy', () => {
       candidate_id: null,
       version: 2,
       deleted: true,
-      changed_at: expect.any(String),
-      copied_at: expect.any(String),
+      changed_at: expect.any(String) as unknown,
+      copied_at: expect.any(String) as unknown,
     });
     expect(rows.filter((r) => r.application_id !== 3 || r.drive_code !== 'drive_a')).toEqual(
       before.filter((r) => r.application_id !== 3 || r.drive_code !== 'drive_a'),

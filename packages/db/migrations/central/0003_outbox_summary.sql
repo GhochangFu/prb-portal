@@ -13,13 +13,18 @@ create table candidate_summary (
   current_stage     text,
   changed_at        timestamptz not null,
   version           bigint      not null,
+  -- True: the application was deleted in the drive database (item plan L6). The row stays as a
+  -- mark that keeps the version; candidate_id is null. A reader must not show a row with deleted
+  -- true as an application of the candidate.
+  deleted           boolean     not null default false,
   copied_at         timestamptz not null default now(),
   constraint candidate_summary_pkey primary key (drive_code, application_id),
   constraint candidate_summary_candidate_drive_key unique (candidate_id, drive_code)
     deferrable initially deferred,
   constraint candidate_summary_drive_code_fkey foreign key (drive_code)
     references drive_database (drive_code),
-  constraint candidate_summary_version_check check (version >= 1)
+  constraint candidate_summary_version_check check (version >= 1),
+  constraint candidate_summary_deleted_check check (not deleted or candidate_id is null)
 );
 create table drive_statistic (
   id                bigint  generated always as identity,

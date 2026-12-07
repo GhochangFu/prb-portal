@@ -27,7 +27,8 @@ export async function readOutboxBatch(
 // The values of 1 summary row, as the fixed statements read them from 1 jsonb value. The copy
 // gives the id and the version as numbers (from the payload). The rebuild gives them as the text
 // of the bigint: a JavaScript number keeps only 53 bits. changed_at is text: a Date keeps only
-// milliseconds, and the summary row must equal the drive row.
+// milliseconds, and the summary row must equal the drive row. deleted is true only for the
+// payload of a delete (item plan L6); a drive row of the rebuild has false.
 export interface SummaryValues {
   application_id: number | string;
   candidate_id: string | null;
@@ -37,6 +38,7 @@ export interface SummaryValues {
   current_stage: string | null;
   changed_at: string;
   version: number | string;
+  deleted: boolean;
 }
 
 function valuesOf(payload: SummaryPayload): SummaryValues {
@@ -49,13 +51,16 @@ function valuesOf(payload: SummaryPayload): SummaryValues {
     current_stage: payload.currentStage,
     changed_at: payload.changedAtText,
     version: payload.version,
+    deleted: payload.deleted,
   };
 }
 
 // Each row goes through this upsert, also a row without a candidate (candidate_id null): when
 // the application has no summary row, the upsert inserts 1 with candidate_id null. Thus the
 // version of a release is always kept, and an older row with a candidate cannot be written after
-// it.
+// it. The payload of a delete (deleted true, candidate_id null) is such a row too: the summary row
+// is marked deleted, or inserted as a mark when it is missing (item plan L6). A later row with a
+// higher version sets deleted back to false.
 //
 // When a summary row changes (the copy and the rebuild): when the version is higher, or when the
 // version is equal and 1 or more values differ. The drive trigger gives a new version for each
@@ -75,24 +80,24 @@ export async function upsertSummaryValues(
   const rows = JSON.stringify(values);
   const result = await sql<{ application_id: string }>`insert into public.candidate_summary as s
       (drive_code, application_id, candidate_id, application_no, application_state, payment_state,
-       current_stage, changed_at, version)
+       current_stage, changed_at, version, deleted)
     select ${driveCode}, r.application_id, r.candidate_id, r.application_no, r.application_state,
-        r.payment_state, r.current_stage, r.changed_at, r.version
+        r.payment_state, r.current_stage, r.changed_at, r.version, r.deleted
       from pg_catalog.jsonb_to_recordset(${rows}::jsonb) as r(application_id bigint,
         candidate_id text, application_no text, application_state text, payment_state text,
-        current_stage text, changed_at timestamptz, version bigint)
+        current_stage text, changed_at timestamptz, version bigint, deleted boolean)
      order by r.application_id
     on conflict (drive_code, application_id) do update
       set candidate_id = excluded.candidate_id, application_no = excluded.application_no,
         application_state = excluded.application_state, payment_state = excluded.payment_state,
         current_stage = excluded.current_stage, changed_at = excluded.changed_at,
-        version = excluded.version, copied_at = pg_catalog.now()
+        version = excluded.version, deleted = excluded.deleted, copied_at = pg_catalog.now()
       where s.version < excluded.version
         or (s.version = excluded.version and (s.candidate_id, s.application_no,
-          s.application_state, s.payment_state, s.current_stage, s.changed_at)
+          s.application_state, s.payment_state, s.current_stage, s.changed_at, s.deleted)
           is distinct from (excluded.candidate_id, excluded.application_no,
           excluded.application_state, excluded.payment_state, excluded.current_stage,
-          excluded.changed_at))
+          excluded.changed_at, excluded.deleted))
     returning s.application_id`.execute(trx);
   return result.rows.length;
 }
@@ -159,7 +164,7 @@ export function clearMovedPayloads(
   return clearMovedCandidates(trx, driveCode, payloads.map(valuesOf));
 }
 
-// A row of the rebuild, read from the drive database.
+// A row of the rebuild, read from the drive database. deleted is always false: the row exists.
 export interface ApplicationSummaryRow extends SummaryValues {
   application_id: string; // a bigint as text
   version: string; // a bigint as text; 0: the row was not changed after the migration 0003
@@ -177,7 +182,7 @@ export async function readApplicationBatch(
       a.id::text as application_id, a.candidate_id, a.application_no,
       a.state as application_state, a.payment_state, a.stage as current_stage,
       pg_catalog.to_jsonb(a.changed_at) #>> '{}' as changed_at,
-      a.summary_version::text as version
+      a.summary_version::text as version, false as deleted
     from public.application a
     where a.id > ${lastId}::bigint
     order by a.id
@@ -199,6 +204,68 @@ export async function countNewerSummaryRows(
       on s.drive_code = ${driveCode} and s.application_id = r.application_id
     where s.version > r.version`.execute(trx);
   return result.rows[0]?.newer ?? 0;
+}
+
+// A summary row of the drive that is not marked deleted: its application id and its version, both
+// the text of a bigint.
+export interface SummaryKey {
+  application_id: string;
+  version: string;
+}
+
+// The summary rows of the drive with deleted false and an application id higher than lastId (the
+// text of a bigint), in the order of application_id. The rebuild reads them after its batches, to
+// find the rows that have no application (item plan L6). No transaction and no lock.
+export async function readSummaryKeys(
+  db: Kysely<unknown>,
+  driveCode: string,
+  lastId: string,
+  batchSize: number,
+): Promise<SummaryKey[]> {
+  const result = await sql<SummaryKey>`select s.application_id::text as application_id,
+      s.version::text as version
+    from public.candidate_summary s
+    where s.drive_code = ${driveCode} and not s.deleted and s.application_id > ${lastId}::bigint
+    order by s.application_id
+    limit ${batchSize}`.execute(db);
+  return result.rows;
+}
+
+// The ids (the text of a bigint) of the applications of the drive database that exist, of the
+// given ids. No transaction and no lock: the rebuild does not write to the drive database.
+export async function existingApplicationIds(
+  db: Kysely<unknown>,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  const result = await sql<{ id: string }>`select a.id::text as id
+    from public.application a
+    where a.id = any(${ids}::bigint[])`.execute(db);
+  return new Set(result.rows.map((row) => row.id));
+}
+
+// Marks the summary rows of the drive whose application is gone (item plan L6): deleted true,
+// candidate_id null. The version and the other values stay. A row changes only when it still has
+// the version that the rebuild read and deleted false: a copy that wrote the row after the read
+// wins. The rows are locked in the order of application_id. Returns the count of the marked rows.
+export async function markDeletedSummaryRows(
+  trx: Transaction<unknown>,
+  driveCode: string,
+  keys: readonly SummaryKey[],
+): Promise<number> {
+  const rows = JSON.stringify(keys);
+  const result = await sql<{ application_id: string }>`update public.candidate_summary as s
+    set deleted = true, candidate_id = null, copied_at = pg_catalog.now()
+    from (select t.application_id
+        from public.candidate_summary t
+        join pg_catalog.jsonb_to_recordset(${rows}::jsonb) as k(application_id bigint,
+          version bigint)
+          on t.application_id = k.application_id and t.version = k.version
+        where t.drive_code = ${driveCode} and not t.deleted
+        order by t.application_id
+        for update of t) as r
+    where s.drive_code = ${driveCode} and s.application_id = r.application_id
+    returning s.application_id`.execute(trx);
+  return result.rows.length;
 }
 
 // Marks the outbox rows of the batch as processed.
