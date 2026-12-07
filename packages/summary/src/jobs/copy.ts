@@ -1,7 +1,8 @@
 // The copy job (design 6.4 rule 2 and 3). For each ready drive, in batches until a batch is empty:
 // 1 drive transaction reads and locks the unprocessed outbox rows (an other run skips them),
-// 1 central transaction writes the summary rows (a row changes only when its version is higher),
-// then the drive transaction marks the outbox rows. Each batch is audited in both databases.
+// 1 central transaction writes the summary rows (a row changes only when its version is higher,
+// or when the version is equal and a value differs: a repair), then the drive transaction marks
+// the outbox rows. Each batch is audited in both databases.
 // If the mark fails after the central commit, the next run reads the rows again and counts them
 // as ignored: the copy is safe to repeat.
 import {
@@ -14,6 +15,7 @@ import type { Transaction } from 'kysely';
 import { batchSizeOf, forEachDrive, onCentral, type SummaryJobDeps } from '../drives.js';
 import { parseSummaryPayload, type SummaryPayload } from '../payload.js';
 import {
+  clearMovedPayloads,
   markOutboxRows,
   readOutboxBatch,
   releaseSummaryRows,
@@ -63,8 +65,11 @@ function latestPayloads(payloads: readonly SummaryPayload[]): SummaryPayload[] {
 }
 
 // In the central transaction: first the payloads without a candidate (they release their
-// candidates), then the upsert of the others. The deferred unique check of (candidate_id,
-// drive_code) runs at the commit. Returns the count of the rows that were inserted or updated.
+// candidates), then the clear of the moved candidates (an other summary row that still holds a
+// candidate of the batch loses it), then the upsert of the others. The deferred unique check of
+// (candidate_id, drive_code) runs at the commit. Returns the count of the rows that were inserted
+// or updated. The cleared rows are not in it: they are other applications, and their
+// audit_change rows show them.
 async function writeSummary(
   central: Transaction<unknown>,
   drive: string,
@@ -73,6 +78,7 @@ async function writeSummary(
   const released = payloads.filter((payload) => payload.candidateId === null);
   const candidates = payloads.filter((payload) => payload.candidateId !== null);
   const updated = released.length === 0 ? 0 : await releaseSummaryRows(central, drive, released);
+  if (candidates.length > 0) await clearMovedPayloads(central, drive, candidates);
   const upserted =
     candidates.length === 0 ? 0 : await upsertSummaryRows(central, drive, candidates);
   return updated + upserted;

@@ -5,7 +5,8 @@
 //    changes when the drive row has a higher version, or the same version and 1 or more other
 //    values (a false summary row). A lower version never replaces a higher version: the rebuild
 //    is safe while the copy job runs. An application without a candidate removes the candidate
-//    of its summary row; it inserts no row.
+//    of its summary row; it inserts no row. An other summary row that still holds a candidate of
+//    the batch loses it (clearMovedCandidates).
 // After the last batch of the drive it calculates the statistics of the drive again (actor
 // summary-rebuild, no hooks). It does not mark an outbox row and deletes no summary row.
 import {
@@ -19,6 +20,7 @@ import { batchSizeOf, forEachDrive, onCentral, type SummaryJobDeps } from '../dr
 import { SummaryError } from '../errors.js';
 import { DRIVE_CODE_PATTERN } from '../job-data.js';
 import {
+  clearMovedCandidates,
   compareSummaryValues,
   readApplicationBatch,
   releaseSummaryValues,
@@ -55,9 +57,10 @@ function context(drive: string): AuditContext {
   };
 }
 
-// The writes of 1 batch in the central transaction. First the rows without a candidate (they
-// release their candidates), then the upsert of the others, as in the copy. The deferred unique
-// check of (candidate_id, drive_code) runs at the commit.
+// The writes of 1 batch in the central transaction, as in the copy. First the rows without a
+// candidate (they release their candidates), then the clear of the moved candidates, then the
+// upsert of the others. The deferred unique check of (candidate_id, drive_code) runs at the
+// commit.
 async function writeBatch(
   central: Transaction<unknown>,
   drive: string,
@@ -66,10 +69,12 @@ async function writeBatch(
   const sent = rows.filter((row) => row.version !== '0');
   const released = sent.filter((row) => row.candidate_id === null);
   const candidates = sent.filter((row) => row.candidate_id !== null);
-  const updated =
-    released.length === 0 ? 0 : await releaseSummaryValues(central, drive, released, 'repair');
+  const updated = released.length === 0 ? 0 : await releaseSummaryValues(central, drive, released);
+  // The cleared rows are other applications: they are not in the counts of the batch. Their
+  // audit_change rows show them.
+  if (candidates.length > 0) await clearMovedCandidates(central, drive, candidates);
   const upserted =
-    candidates.length === 0 ? 0 : await upsertSummaryValues(central, drive, candidates, 'repair');
+    candidates.length === 0 ? 0 : await upsertSummaryValues(central, drive, candidates);
   const written = updated + upserted;
   const { newer, missing } =
     sent.length === 0 ? { newer: 0, missing: 0 } : await compareSummaryValues(central, drive, sent);

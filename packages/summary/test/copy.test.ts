@@ -1242,8 +1242,10 @@ describe('runSummaryCopy', () => {
     let waited = false;
 
     // R1 reads only the release (batch size 1) and waits. R2 skips that locked row and copies
-    // the new candidate while the summary row of A-0003 still has it: the deferred unique check
-    // fails at the central commit, and R2 marks nothing.
+    // the new candidate while the summary row of A-0003 still has it: R2 clears the candidate of
+    // A-0003 (the version stays 1), writes A-0005 and marks its outbox row. Then R1 writes the
+    // release of A-0003 (version 2), and its next batch is empty.
+    const changes = await summaryChanges();
     const r1 = start({
       batchSize: 1,
       hooks: {
@@ -1257,21 +1259,28 @@ describe('runSummaryCopy', () => {
     });
     await started.promise;
     const r2 = start();
-    const r2Error = await rejection(r2.done);
+    const r2Result = await r2.done;
     gate.release();
     const r1Result = await r1.done;
 
-    expect(r2Error).toBeInstanceOf(SummaryJobError);
-    expect(levelOf(r2.lines, 'error').map((line) => line.fields)).toEqual([
-      expect.objectContaining({
-        event: 'summary_drive_failed',
-        job: 'summary-copy',
-        drive: 'drive_a',
-        errorCode: '23505',
-      }),
+    expect(entryOf(r2Result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
+    expect(levelOf(r2.lines, 'error')).toEqual([]);
+    expect(entryOf(r1Result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
+    expect(
+      (await summaryChanges())
+        .slice(changes.length)
+        .map((c) => [
+          c.application_id,
+          c.old_candidate,
+          c.new_candidate,
+          c.old_version,
+          c.new_version,
+        ]),
+    ).toEqual([
+      [3, 'cand-0003', null, 1, 1],
+      [5, 'cand-0005', 'cand-0003', 1, 2],
+      [3, null, null, 1, 2],
     ]);
-    // R1 copies the release, then the new candidate in its next batch.
-    expect(entryOf(r1Result, 'drive_a')).toEqual(copied('drive_a', 2, 2));
     expect(levelOf(r1.lines, 'error')).toEqual([]);
     const rows = await sw.summaryRows();
     expect(rowOf(rows, 'drive_a', 3)).toMatchObject({ candidate_id: null, version: 2 });
