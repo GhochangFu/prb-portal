@@ -65,3 +65,14 @@ export {
 } from './otp/keys.js';
 export { createOtpService } from './otp/service.js';
 export type { OtpRequestResult, OtpService, OtpTarget, OtpVerifyResult } from './otp/service.js';
+export { createNotificationLogStore } from './log-store.js';
+export type { NotificationLogRow, NotificationLogStore } from './log-store.js';
+export { createNotificationProcessor } from './processor.js';
+export type {
+  NotificationJob,
+  NotificationProcessorDeps,
+  NotificationResult,
+  NotifyLogger,
+} from './processor.js';
+export { LOG_POOL_MAX, openNotificationQueue, startNotificationWorker } from './worker.js';
+export type { NotificationWorkerDeps } from './worker.js';

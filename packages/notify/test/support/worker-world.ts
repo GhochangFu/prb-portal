@@ -237,9 +237,7 @@ export function useWorkerWorld(): () => WorkerWorld {
       auditCounts: () =>
         withAdmin(audit, CENTRAL, async (c) => {
           const result = await c.query<AuditCounts>(
-            `select (select count(*) from audit_event)::int as event,
-              (select count(*) from audit_change)::int as change,
-              (select count(*) from notification_log)::int as log`,
+            'select (select count(*) from audit_event)::int as event, (select count(*) from audit_change)::int as change, (select count(*) from notification_log)::int as log',
           );
           const row = result.rows[0];
           if (row === undefined) throw new Error('no counts');

@@ -329,7 +329,7 @@ describe('the notification worker', () => {
     });
     const failed = await jobOf(String(job.id));
     expect(failed.failedReason).toBe('transient_send_error');
-    expect(failed.stacktrace.join('\n').includes('provider said')).toBe(false);
+    expect((failed.stacktrace ?? []).join('\n').includes('provider said')).toBe(false);
     expect(w.log.events('notification_retry')).toHaveLength(3);
     expect(w.log.events('notification_failed')).toHaveLength(1);
     const dump = await w.dump();
