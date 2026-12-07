@@ -1,8 +1,8 @@
 // Test-only modules. They are added to an app only in the tests.
 import { Body, Controller, Get, HttpCode, Inject, Module, Post } from '@nestjs/common';
+import { LOGGER } from '@prb/http';
 import { IsString } from 'class-validator';
 import type { Logger } from 'pino';
-import { LOGGER } from '../src/common/logger.js';
 import { Public } from '../src/common/public.decorator.js';
 
 export const calls = { echo: 0, private: 0 };

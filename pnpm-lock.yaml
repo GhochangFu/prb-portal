@@ -64,6 +64,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@prb/notify':
         specifier: workspace:*
         version: link:../../packages/notify
@@ -85,9 +88,6 @@ importers:
       pino:
         specifier: ^10.4.0
         version: 10.4.0
-      pino-http:
-        specifier: ^11.0.0
-        version: 11.0.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

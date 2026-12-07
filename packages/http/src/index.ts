@@ -1,0 +1,8 @@
+// The HTTP parts that the API and the OTP service share (lead change L7): the logger with the
+// redaction of the sensitive fields, the HTTP logger, the NestJS logger bridge and the error
+// filter. 1 copy keeps 1 redaction rule and 1 error body for all apps (design 16).
+export { CodedHttpException, SafeErrorFilter } from './error.filter.js';
+export type { HttpErrorCode } from './error.filter.js';
+export { LOGGER, createHttpLogger, createLogger } from './logger.js';
+export type { LoggerSettings, LogLevel } from './logger.js';
+export { PinoNestLogger } from './nest-logger.js';

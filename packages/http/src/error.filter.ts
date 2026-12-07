@@ -14,18 +14,18 @@ const CODES: Record<number, string> = {
   429: 'too_many_requests',
 };
 
-// The codes of the API that are not 1 fixed code for each status. otp_invalid (422): the code of a
-// verify is wrong, used or expired, or no OTP exists. The code is the same for each cause.
-export type ApiErrorCode = 'too_many_requests' | 'otp_invalid';
+// The codes that are not 1 fixed code for each status. otp_invalid (422): the code of a verify is
+// wrong, used or expired, or no OTP exists. The code is the same for each cause.
+export type HttpErrorCode = 'too_many_requests' | 'otp_invalid';
 
-// An HttpException with a fixed code of the API. The filter writes this code for a status below
+// An HttpException with a fixed code. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
 // never a text of a caller.
 export class CodedHttpException extends HttpException {
-  readonly code: ApiErrorCode;
+  readonly code: HttpErrorCode;
   readonly retryAfterSeconds: number | undefined;
 
-  constructor(status: number, code: ApiErrorCode, options: { retryAfterSeconds?: number } = {}) {
+  constructor(status: number, code: HttpErrorCode, options: { retryAfterSeconds?: number } = {}) {
     super(code, status);
     this.code = code;
     this.retryAfterSeconds = options.retryAfterSeconds;

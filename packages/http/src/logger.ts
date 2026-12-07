@@ -1,8 +1,8 @@
-// The pino logger of the API. No secret goes to the log (design §16): the sensitive fields are
-// replaced at each level of the logged object, and the request log has no headers and no query.
+// The pino logger of the API and of the OTP service. No secret goes to the log (design §16): the
+// sensitive fields are replaced at each level of the logged object, and the request log has no
+// headers and no query.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AppConfig } from '@prb/config';
 import { type DestinationStream, type Logger, pino } from 'pino';
 import { pinoHttp } from 'pino-http';
 
@@ -85,10 +85,18 @@ function redactLogObject(object: Record<string, unknown>): Record<string, unknow
   return out;
 }
 
-export function createLogger(config: AppConfig, stream?: DestinationStream): Logger {
+export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug';
+
+export interface LoggerSettings {
+  logLevel: LogLevel;
+  // The fields of each log line: { group } for the API, { service: 'otp' } for the OTP service.
+  base: Record<string, string>;
+}
+
+export function createLogger(settings: LoggerSettings, stream?: DestinationStream): Logger {
   const options = {
-    level: config.logLevel,
-    base: { group: config.apiGroup },
+    level: settings.logLevel,
+    base: settings.base,
     formatters: { log: redactLogObject },
     serializers: SAFE_SERIALIZERS,
   };

@@ -13,11 +13,10 @@ import {
   Req,
 } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
+import { CodedHttpException, LOGGER } from '@prb/http';
 import { NotifyError, maskRecipient, normalizeRecipient } from '@prb/notify';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
-import { CodedHttpException } from '../common/error.filter.js';
-import { LOGGER } from '../common/logger.js';
 import { Public } from '../common/public.decorator.js';
 import { clientIpOf } from './client-ip.js';
 import { OtpRequestDto, OtpVerifyDto } from './otp.dto.js';
