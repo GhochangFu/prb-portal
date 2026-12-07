@@ -31,17 +31,36 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 ## M2 Drive configuration and rules
 
-| ID    | Item                                                                                                                                                                                                           | Design            | Depends      | State  | Plan | PR  |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
-| R1-09 | Rule engine package: form definition schema, library of parts, eligibility, age, fee, "show field if", same result in browser and server                                                                       | §8.1, §8.2        | R1-01        | `todo` |      |     |
-| R1-10 | Drive configuration as versioned file, test candidates, drive creation, the 2024 drives (ExamID 31 to 34) as acceptance tests                                                                                  | §8.3, §8.4, §11.4 | R1-02, R1-09 | `todo` |      |     |
-| R1-11 | Seat matrix entry and checks                                                                                                                                                                                   | §8.5              | R1-10        | `todo` |      |     |
-| R1-38 | UI foundation: UX design (candidate flow, admin layout, Bengali and English, mobile first, accessibility, GIGW check), mockups for owner approval, shared UI component package for the portal and console apps | §11.1, §11.2, §20 | R1-01        | `todo` |      |     |
+| ID    | Item                                                                                                                                                                                                                                                 | Design            | Depends      | State  | Plan | PR  |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
+| R1-09 | Rule engine package: form definition schema, library of parts, eligibility, age, fee, "show field if", same result in browser and server                                                                                                             | §8.1, §8.2        | R1-01        | `todo` |      |     |
+| R1-10 | Drive configuration as versioned file, test candidates, drive creation, the 2024 drives (ExamID 31 to 34) as acceptance tests                                                                                                                        | §8.3, §8.4, §11.4 | R1-02, R1-09 | `todo` |      |     |
+| R1-11 | Seat matrix entry and checks                                                                                                                                                                                                                         | §8.5              | R1-10        | `todo` |      |     |
+| R1-38 | UI foundation: UX design from the design system "WBPRB Candidate Portal" (candidate flow, admin layout, languages, mobile first, accessibility, GIGW check), mockups for owner approval, shared UI component package for the portal and console apps | §11.1, §11.2, §20 | R1-01        | `todo` |      |     |
 
 R1-38 needs no back-end item, so it can run at the same time as M1 and M2. The screens of R1-06,
 M3, M5, M6 and R1-30 use its components.
 For the UX design and the mockups of R1-38, use the skills or plugins taste
 (`design-taste-frontend`), hallmark and `impeccable` (owner decision 2026-12-07).
+
+R1-38 uses the design system "WBPRB Candidate Portal" (owner decision 2026-12-07) as the reference for
+the UI and the UX: [claude.ai artifact](https://claude.ai/artifact/9Xgr6SrZPPM6pX6tGMofAW), version
+`1796646482-d308`. It is private to the owner. It holds:
+
+- the visual language: a Swiss grid with one Kantha detail, the running stitch, for progress and
+  completion;
+- the tokens (`tokens.json`): colour, type, spacing and radii, with Light, Dark and High contrast
+  (GIGW) themes;
+- the type: Public Sans, with Noto Sans Bengali and Noto Sans Devanagari, and JetBrains Mono for
+  numbers that a candidate copies;
+- 23 components as HTML and CSS recipes (`components/bundle.css`, an `rb-*` class for each);
+- the rules for voice and content, the application form and accessibility (WCAG 2.1 AA, GIGW);
+- the logo of the Board (`assets/Logos/wbprb-logo.png`).
+
+R1-38 copies the design system into the repository, so that cloud sessions can read it, and makes
+the component package from it. The design system covers the candidate portal only. The admin
+console needs its own layout, made from the same tokens. Where the design system and the design
+document do not agree, R1-38 asks the owner (see the pull request of this note).
 
 ## M3 Candidate application
 
