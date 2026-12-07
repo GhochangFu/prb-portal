@@ -139,7 +139,9 @@ describe('Review Focus 5', () => {
     // (3) and (4) Verify both with 000001 to 000005, then with 000006.
     for (const code of WRONG) expectInvalid(await both(check(code), known, unknown));
 
-    // (5) Request both at T0+60 to T0+300.
+    // (5) Request both at T0+60 to T0+300. W sends the messages of T0 first: at T0+300 their OTPs
+    // are expired.
+    await w.idle();
     const statuses: number[] = [];
     for (const seconds of [60, 120, 180, 240, 300]) {
       w.at(seconds);
