@@ -7,3 +7,4 @@ coverage/
 dist/
 .turbo/
 **/next-env.d.ts
+.claude/skills/
