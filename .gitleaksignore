@@ -5,3 +5,9 @@
 # database; it was never a real secret. The test files now make their passwords at run time
 # (testPassword of @prb/testing).
 eb638c294585a2c1dd828f6a170944781aa468c5:packages/db/test/audit-tables.test.ts:generic-api-key:19
+
+# 4dc05b2 (branch chore/design-skills) and d30b68e (PR #17, on main): photos.json of the copied
+# design skill "hallmark". The rule generic-api-key matches the key "author" (it holds "auth").
+# The 2 values are Wikimedia Commons user names (photo credits, CC BY-SA 4.0), not secrets.
+4dc05b2adfcf158984602f15fd83caaced51fcbd:.claude/skills/hallmark/scripts/photos.json:generic-api-key:1
+d30b68e6d849e4691528e494715f9af8a833e2e0:.claude/skills/hallmark/scripts/photos.json:generic-api-key:1
