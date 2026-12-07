@@ -31,6 +31,9 @@ export interface NotifyConfig extends OtpConfig {
   smtpUrl?: string;
   emailFrom: string;
   smsDltEntityId: string;
+  // Owner decision O7: true lets a NODE_ENV that is not development or test load the fake SMS and
+  // the memory email adapters (for example a staging system). Default false.
+  allowFakeSenders: boolean;
 }
 
 // A whole number from min to max (at most 5 digits). No value gives the default.
@@ -85,6 +88,11 @@ const notifySchema = otpSchema.extend({
     .refine((value) => normalEmail(value) !== null)
     .transform((value) => normalEmail(value) ?? value),
   SMS_DLT_ENTITY_ID: z.string().regex(/^[0-9]{19}$/),
+  // Exactly true or false. Not set: false.
+  NOTIFY_ALLOW_FAKE_SENDERS: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
 });
 
 // The names of the bad variables, in the order of the schema.
@@ -126,11 +134,15 @@ export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
 }
 
 // The worker: all settings. A NODE_ENV that is not development or test refuses the fake SMS
-// adapter and the memory email adapter: they never send a real message.
+// adapter and the memory email adapter: they never send a real message. NOTIFY_ALLOW_FAKE_SENDERS
+// =true allows them (owner decision O7); the worker then writes a warn line at each start.
 export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
   const result = notifySchema.safeParse(env);
   const bad = result.success ? new Set<string>() : badVariables(result.error.issues);
-  const fakeAllowed = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+  const fakeAllowed =
+    env.NODE_ENV === 'development' ||
+    env.NODE_ENV === 'test' ||
+    env.NOTIFY_ALLOW_FAKE_SENDERS === 'true';
   if (!fakeAllowed && env.SMS_ADAPTER === 'fake') bad.add('SMS_ADAPTER');
   if (!fakeAllowed && env.EMAIL_ADAPTER === 'memory') bad.add('EMAIL_ADAPTER');
   if (env.EMAIL_ADAPTER === 'smtp' && env.SMTP_URL === undefined) bad.add('SMTP_URL');
@@ -144,5 +156,6 @@ export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
     ...(s.EMAIL_ADAPTER === 'smtp' && s.SMTP_URL !== undefined ? { smtpUrl: s.SMTP_URL } : {}),
     emailFrom: s.EMAIL_FROM,
     smsDltEntityId: s.SMS_DLT_ENTITY_ID,
+    allowFakeSenders: s.NOTIFY_ALLOW_FAKE_SENDERS,
   };
 }

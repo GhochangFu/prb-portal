@@ -599,6 +599,7 @@ uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when bo
 | `SMTP_URL`                     | `smtp://` or `smtps://` URL with a host. Required with `EMAIL_ADAPTER=smtp`. Worker only.           |
 | `EMAIL_FROM`                   | Required. The sender address of the emails. Worker only.                                            |
 | `SMS_DLT_ENTITY_ID`            | Required. 19 digits. The DLT entity ID. Worker only.                                                |
+| `NOTIFY_ALLOW_FAKE_SENDERS`    | `true` or `false`. Default `false`. `true` allows `fake` and `memory` outside development and test. |
 
 A bad or missing setting stops the service with exit code 1. The message names the variables and
 never shows a value.
@@ -662,6 +663,11 @@ again. BullMQ keeps the last 1000 completed and the last 5000 failed jobs.
 | `email` | `smtp`   | `smtp`   | An SMTP server (`SMTP_URL`). A `smtp://` URL does not force TLS.                         |
 
 With a `NODE_ENV` that is not `development` or `test`, the worker refuses `fake` and `memory`.
+Owner decision O7: `NOTIFY_ALLOW_FAKE_SENDERS=true` allows them, for example on a staging system
+or for a load test. Then the worker writes 1 log line `notification_fake_senders_enabled` (`warn`,
+with `smsAdapter` and `emailAdapter`) at each start of the notification worker: no real message
+goes out. The value must be exactly `true` or `false`; another value stops the start. The API
+does not read this setting.
 There is no real SMS adapter yet (the provider is not chosen). Thus a production worker sets
 neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty) until a later item adds one. Then the
 worker starts without the notification worker and reads no other notify setting (the 2 keys are
@@ -691,17 +697,18 @@ column holds a text, a code or a full recipient.
 No line holds a code, a token, a full recipient, a message text, a key or the message of an
 error.
 
-| Event                    | Level | Fields                                                                                                               | What it means and what to do                                                                                            |
-| ------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `otp_request`            | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | API. A request. Many `limited` lines from 1 `ip` can be an attack.                                                      |
-| `otp_verify`             | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | API. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                              |
-| `otp_request_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The request gave `500` (for example Redis does not answer). Check Redis.                                           |
-| `otp_verify_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The verify gave `500`. Check Redis.                                                                                |
-| `notification_sent`      | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                 |
-| `notification_retry`     | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                  |
-| `notification_expired`   | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                    |
-| `notification_duplicate` | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                         |
-| `notification_failed`    | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings). |
+| Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                              |
+| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | API. A request. Many `limited` lines from 1 `ip` can be an attack.                                                        |
+| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | API. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                                |
+| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The request gave `500` (for example Redis does not answer). Check Redis.                                             |
+| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | API. The verify gave `500`. Check Redis.                                                                                  |
+| `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                   |
+| `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                    |
+| `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                      |
+| `notification_duplicate`            | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                           |
+| `notification_failed`               | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings).   |
+| `notification_fake_senders_enabled` | warn  | `smsAdapter`, `emailAdapter`                                                                                         | Worker, at each start with `NOTIFY_ALLOW_FAKE_SENDERS=true`. No real message goes out. Expected on a staging system only. |
 
 ### DLT values
 

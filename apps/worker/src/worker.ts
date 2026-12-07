@@ -145,6 +145,18 @@ async function startNotification(
     );
     return { close: () => Promise.resolve() };
   }
+  // Owner decision O7: the fake and memory senders on a system that is not development or test.
+  // 1 warn line at each start, so that the operator sees that no real message goes out.
+  if (config.notify.allowFakeSenders) {
+    context.logger.warn(
+      {
+        event: 'notification_fake_senders_enabled',
+        smsAdapter: config.notify.smsAdapter,
+        emailAdapter: config.notify.emailAdapter,
+      },
+      'notification_fake_senders_enabled',
+    );
+  }
   const adapters = createAdapters(config.notify);
   try {
     const worker = await startNotificationWorker({
