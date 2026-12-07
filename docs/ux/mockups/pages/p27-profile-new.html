@@ -1,0 +1,169 @@
+<!-- {"title":"Profile (new design)","signedIn":true,"nav":"profile","redesign":true,"note":"New design of the profile p08: a summary at the top, a section list on the left, each section as a read view with an Edit action. Edit opens the same fields as the form."} -->
+<div class="ux-apphead">
+  <h1>Your profile</h1>
+  <p class="rb-pagehead-meta">
+    Each new application copies these details. A change here does not change an application that you
+    submitted.
+  </p>
+</div>
+<section class="ux-panel ux-profile-card" aria-label="Summary">
+  <span class="ux-avatar" aria-hidden="true">AM</span>
+  <div class="ux-profile-id">
+    <p class="ux-profile-name">ANANYA MONDAL</p>
+    <p class="rb-small">Registration no. <span class="rb-id">WBPRB25R0412887</span></p>
+    <p class="ux-verified">
+      <span>{{icon:check}}Mobile number verified</span
+      ><span>{{icon:check}}E-mail address verified</span>
+    </p>
+  </div>
+  <div class="ux-profile-meter">
+    <p>
+      <strong>5 of 5 sections complete</strong
+      ><span class="rb-small">You can apply to open advertisements.</span>
+    </p>
+    <progress max="5" value="5" aria-label="5 of 5 sections complete">5 of 5</progress>
+  </div>
+</section>
+<div class="ux-app ux-app-2">
+  <nav class="ux-secnav" aria-label="Profile sections">
+    <ul>
+      <li><a href="#personal" aria-current="true">{{icon:check}}Personal details</a></li>
+      <li><a href="#contact">{{icon:check}}Contact details</a></li>
+      <li><a href="#address">{{icon:check}}Address</a></li>
+      <li><a href="#education">{{icon:check}}Education</a></li>
+      <li><a href="#language">{{icon:check}}Language</a></li>
+    </ul>
+  </nav>
+  <div class="ux-app-main ux-stack-panels">
+    <section class="ux-panel" id="personal" aria-labelledby="h-personal">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-personal">Personal details</h2>
+          <p>As written in your Madhyamik admit card.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> personal details</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Candidate's name</dt>
+          <dd>ANANYA MONDAL</dd>
+        </div>
+        <div>
+          <dt>Date of birth</dt>
+          <dd>14 August 2003</dd>
+        </div>
+        <div>
+          <dt>Father's name</dt>
+          <dd>SUBRATA MONDAL</dd>
+        </div>
+        <div>
+          <dt>Mother's name</dt>
+          <dd>MITA MONDAL</dd>
+        </div>
+        <div>
+          <dt>Gender</dt>
+          <dd>Female</dd>
+        </div>
+        <div>
+          <dt>Category</dt>
+          <dd>Other Backward Classes (OBC-A)</dd>
+        </div>
+        <div>
+          <dt>Aadhaar number (optional)</dt>
+          <dd>XXXX XXXX 4821</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="ux-panel" id="contact" aria-labelledby="h-contact">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-contact">Contact details</h2>
+          <p>A change needs a code on the old and on the new number or address.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Change<span class="rb-sr"> contact details</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Mobile number</dt>
+          <dd>+91 98765 43210</dd>
+        </div>
+        <div>
+          <dt>E-mail address</dt>
+          <dd>ananya.mondal@example.com</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="ux-panel" id="address" aria-labelledby="h-address">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-address">Address</h2>
+          <p>You can change it in each application too.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> address</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Permanent address</dt>
+          <dd>12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303</dd>
+        </div>
+        <div>
+          <dt>Address for communication</dt>
+          <dd>Same as the permanent address</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="ux-panel" id="education" aria-labelledby="h-education">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-education">Education</h2>
+          <p>The eligibility check uses these details.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> education</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Madhyamik</dt>
+          <dd>
+            West Bengal Board of Secondary Education, 2019<span class="ux-dd-sub"
+              >Roll number <span class="rb-id">0412 1190 0087</span></span
+            >
+          </dd>
+        </div>
+        <div>
+          <dt>Higher Secondary</dt>
+          <dd>West Bengal Council of Higher Secondary Education, 2021</dd>
+        </div>
+      </dl>
+      <div class="ux-panel-foot ux-panel-foot-plain"><a href="#">Add a qualification</a></div>
+    </section>
+    <section class="ux-panel" id="language" aria-labelledby="h-language">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-language">Language</h2>
+          <p>Some posts need knowledge of Bengali or Nepali.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> language</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Bengali</dt>
+          <dd>Read, write and speak</dd>
+        </div>
+        <div>
+          <dt>Nepali</dt>
+          <dd>No</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</div>

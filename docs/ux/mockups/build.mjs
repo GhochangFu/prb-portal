@@ -387,7 +387,8 @@ for (const file of readdirSync(pagesDir)
 
 const groups = [
   ['Candidate portal: before sign-in', (p) => p.app === 'portal' && !p.signedIn],
-  ['Candidate portal: signed in', (p) => p.app === 'portal' && p.signedIn],
+  ['New design for owner review: application form and profile', (p) => p.redesign],
+  ['Candidate portal: signed in', (p) => p.app === 'portal' && p.signedIn && !p.redesign],
   ['Admin console', (p) => p.app === 'console'],
 ];
 const list = groups

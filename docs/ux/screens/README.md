@@ -157,6 +157,18 @@ The dashboard of p07 in the Dark theme (third button of the colour theme).
 
 <img src="p25-dashboard-dark-desktop.png" alt="p25 Dashboard (dark), desktop" width="640"> <img src="p25-dashboard-dark-mobile.png" alt="p25 Dashboard (dark), phone" width="195">
 
+## p26: Address – Apply for Constable (new design)
+
+New design of the form step p11: steps on the left, the form in the middle, the application summary and help on the right. On a phone the steps become one progress line.
+
+<img src="p26-form-address-new-desktop.png" alt="p26 Address – Apply for Constable (new design), desktop" width="640"> <img src="p26-form-address-new-mobile.png" alt="p26 Address – Apply for Constable (new design), phone" width="195">
+
+## p27: Profile (new design)
+
+New design of the profile p08: a summary at the top, a section list on the left, each section as a read view with an Edit action. Edit opens the same fields as the form.
+
+<img src="p27-profile-new-desktop.png" alt="p27 Profile (new design), desktop" width="640"> <img src="p27-profile-new-mobile.png" alt="p27 Profile (new design), phone" width="195">
+
 ## c01: Sign in: second factor
 
 Staff sign-in, step 2 of 2: the code from an authenticator app (design §10).

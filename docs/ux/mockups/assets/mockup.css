@@ -644,3 +644,441 @@ html[lang='bn']
   padding-bottom: var(--space-3);
   resize: vertical;
 }
+
+/* ---------- New design for owner review: application form and profile ---------- */
+.ux-apphead {
+  margin-bottom: var(--space-6);
+}
+.ux-apphead h1 {
+  margin: 0 0 var(--space-1);
+  font-size: 2rem;
+  line-height: 2.5rem;
+}
+.ux-nowrap {
+  white-space: nowrap;
+}
+.ux-panel-head-row > .ux-saved {
+  flex: none;
+  margin-top: var(--space-1);
+}
+.ux-app {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 18rem;
+  gap: var(--space-8);
+  align-items: start;
+}
+.ux-app-2 {
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+.ux-app-main {
+  min-width: 0;
+}
+.ux-app-main > .rb-errsum {
+  margin: 0 0 var(--space-6);
+}
+.ux-stack-panels {
+  display: grid;
+  gap: var(--space-6);
+}
+/* Panels: one layer, a head and a foot separated by plain lines. */
+.ux-panel {
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.ux-panel-head {
+  padding: var(--space-6) var(--space-8) var(--space-5);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.ux-panel-head h2 {
+  margin: 0;
+}
+.ux-panel-head p {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.ux-panel-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.ux-panel-body {
+  padding: var(--space-6) var(--space-8);
+}
+.ux-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-8);
+  border-top: var(--border-card) solid var(--line-soft);
+  background: var(--surface-sunken);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.ux-panel-foot-plain {
+  background: none;
+  justify-content: flex-start;
+}
+.ux-panel-tight {
+  padding: var(--space-5);
+}
+.ux-group + .ux-group {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.ux-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-6);
+}
+.ux-grid-2 .rb-field {
+  margin-bottom: var(--space-6);
+}
+.ux-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+.ux-saved svg {
+  color: var(--success);
+}
+.ux-back {
+  padding-left: 0;
+}
+/* Vertical steps: the Kantha stitch joins the completed steps. */
+.ux-vsteps-wrap {
+  position: sticky;
+  top: var(--space-6);
+}
+.ux-vsteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ux-vsteps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+}
+.ux-vsteps li::before {
+  content: '';
+  position: absolute;
+  left: calc(1rem - 0.5px);
+  top: 2.25rem;
+  bottom: 0.25rem;
+  width: 1px;
+  background: repeating-linear-gradient(180deg, var(--stitch-pending) 0 4px, transparent 4px 8px);
+}
+.ux-vsteps li[data-state='done']::before {
+  left: calc(1rem - 1.5px);
+  width: var(--stitch-weight);
+  background: repeating-linear-gradient(
+    180deg,
+    var(--stitch) 0 var(--stitch-dash),
+    transparent var(--stitch-dash) calc(var(--stitch-dash) + var(--stitch-gap))
+  );
+}
+.ux-vsteps li:last-child::before {
+  display: none;
+}
+.ux-vstep-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  border: var(--border-control) solid var(--line-strong);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+.ux-vstep-mark svg {
+  width: 1rem;
+  height: 1rem;
+}
+.ux-vsteps li[data-state='done'] .ux-vstep-mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.ux-vsteps li[data-state='current'] .ux-vstep-mark {
+  border-color: var(--primary);
+  color: var(--primary-text);
+  box-shadow:
+    0 0 0 3px var(--canvas),
+    0 0 0 5px var(--marigold);
+}
+.ux-vstep-text {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  color: var(--ink);
+  padding-top: var(--space-1);
+}
+.ux-vstep-text a {
+  color: var(--primary-text);
+}
+.ux-vstep-text a:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.ux-vsteps li[data-state='upcoming'] .ux-vstep-text {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.ux-vstep-state {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.ux-mstep {
+  display: none;
+}
+.ux-mstep progress,
+.ux-profile-meter progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--primary);
+}
+/* The summary on the right. */
+.ux-aside {
+  position: sticky;
+  top: var(--space-6);
+  display: grid;
+  gap: var(--space-4);
+}
+.ux-aside-title {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  margin: 0 0 var(--space-3);
+}
+.ux-kv {
+  margin: 0 0 var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+.ux-kv div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.ux-kv dt {
+  color: var(--ink-muted);
+}
+.ux-kv dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.ux-aside .rb-small {
+  margin: 0 0 var(--space-2);
+}
+/* Profile. */
+.ux-profile-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 18rem);
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-6) var(--space-8);
+  margin-bottom: var(--space-8);
+}
+.ux-avatar {
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.ux-profile-id p {
+  margin: 0;
+}
+.ux-profile-name {
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+.ux-verified {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2) !important;
+  font-size: 0.875rem;
+  color: var(--success-text);
+}
+.ux-verified span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ux-verified svg {
+  width: 1rem;
+  height: 1rem;
+}
+.ux-profile-meter p {
+  margin: 0 0 var(--space-2);
+  display: flex;
+  flex-direction: column;
+}
+.ux-secnav {
+  position: sticky;
+  top: var(--space-6);
+}
+.ux-secnav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.ux-secnav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-base);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.ux-secnav a svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--success);
+}
+.ux-secnav a:hover {
+  background: var(--surface-hover);
+}
+.ux-secnav a:active {
+  background: var(--primary-soft);
+}
+.ux-secnav a:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.ux-secnav a[aria-current='true'] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.ux-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-8);
+}
+.ux-dl dt {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ink-muted);
+}
+.ux-dl dd {
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+}
+.ux-dd-sub {
+  display: block;
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+.ux-panel .rb-btn-sm svg {
+  width: 1rem;
+  height: 1rem;
+}
+/* Tablet and phone: one column; the steps become one progress line. */
+@media (max-width: 75rem) {
+  .ux-app {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+  .ux-aside {
+    grid-column: 2;
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 60rem) {
+  .ux-app,
+  .ux-app-2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .ux-aside {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ux-vsteps-wrap,
+  .ux-secnav {
+    display: none;
+  }
+  .ux-mstep {
+    display: block;
+    margin-bottom: var(--space-5);
+  }
+  .ux-mstep p {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+  }
+  .ux-mstep span {
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+  }
+  .ux-profile-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ux-profile-meter {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 40rem) {
+  .ux-panel-head,
+  .ux-panel-body,
+  .ux-panel-foot,
+  .ux-profile-card {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+  .ux-grid-2,
+  .ux-dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ux-panel-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .ux-panel-foot .rb-btn-primary {
+    width: 100%;
+  }
+  .ux-apphead h1 {
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+  }
+  .ux-panel-head-row:has(> .ux-saved) {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .ux-back {
+    align-self: center;
+  }
+}

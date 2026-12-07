@@ -10,7 +10,7 @@ ASD-STE100 Simplified Technical English.
 | State         | Phase A: mockups for owner approval                                                                                                      |
 | Design        | [Design document](../superpowers/specs/2026-12-05-prb-portal-design.md) §11.1, §11.2, §20                                                |
 | Design system | [WBPRB Candidate Portal](../design-system/README.md), with the [owner decisions](../design-system/OWNER-DECISIONS.md) of 7 December 2026 |
-| Mockups       | [mockups/](mockups/) (28 screens, open `mockups/index.html`)                                                                             |
+| Mockups       | [mockups/](mockups/) (30 screens, open `mockups/index.html`)                                                                             |
 | Screenshots   | [screens/README.md](screens/README.md) (each screen at 1280 px and 390 px)                                                               |
 | Open points   | §13                                                                                                                                      |
 
@@ -165,6 +165,40 @@ flowchart TD
   go to p24.
 - **The session warning** comes 2 minutes before the end, with "Stay signed in". The saved steps
   stay.
+
+### 5.2 New design for the application form and the profile (for owner review)
+
+The owner said that the screens are "not exactly professional looking at all", "specially the
+profile and Application form". p26 and p27 are a new design of p11 and p08. They use the same
+tokens, fonts and colours. Only the layout changes. The old screens stay for comparison until the
+owner chooses.
+
+**Application form (p26, new design of p11)**
+
+- 3 columns on a desktop: the steps on the left, the form in the middle, the application summary
+  and help on the right. The candidate always sees the post, the category, the fee and the last
+  date.
+- The steps are a vertical list with a state for each step ("Completed", "In progress", "Not
+  started"). The Kantha stitch joins the completed steps. It does not show under the headings.
+- The form is one panel with a head, a body and a foot. Fields that go together are in 2 columns
+  (district and police station, PIN code and post office). Plain lines separate the groups.
+- "Draft saved at 5:42 pm" is in the head of the panel. The foot has "Back to personal details" as
+  a link on the left and "Save and continue" on the right. There is one primary button.
+- On a phone: one progress line "Step 2 of 6: Address" with the next step, the form, then the
+  summary and help. The primary button is full width.
+
+**Profile (p27, new design of p08)**
+
+- A summary at the top: initials, name, registration number, "Mobile number verified", "E-mail
+  address verified" and "5 of 5 sections complete".
+- A section list on the left with a tick for each complete section.
+- Each section is a read view with the values in 2 columns and an "Edit" button. "Edit" opens the
+  same fields as the application form. The long editable form and the 5 tall category boxes are
+  gone.
+- On a phone: one column, the values one under the other.
+
+If the owner chooses the new design, all form steps (p11 to p14, p20, p21, p23), the profile and
+the review screen change to it before Phase B.
 
 ## 6. The admin console
 
