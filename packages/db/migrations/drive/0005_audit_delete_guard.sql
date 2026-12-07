@@ -31,6 +31,56 @@ begin
 end $$;
 revoke all on function audit_require_context() from public;
 
+-- The trigger function of each data table, as in 0002, with 1 change: for a DELETE and a TRUNCATE
+-- the actor columns come from the prb.* settings for each login, as the trigger
+-- audit_delete_guard requires them. For an INSERT and an UPDATE nothing changes: the actor
+-- columns come from the settings only for prb_app, and each other login is recorded by its
+-- database user only. db_user is always the real login. The rights stay as 0002 set them.
+create or replace function audit_record_change() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
+  set extra_float_digits = 1
+as $$
+declare
+  v_actor_id text;
+  v_actor_role text;
+  v_ip inet;
+  v_device text;
+  v_request_id text;
+  v_reason text;
+  v_order_no text;
+  v_old jsonb;
+  v_new jsonb;
+  v_key jsonb;
+begin
+  if session_user = 'prb_app' or TG_OP in ('DELETE', 'TRUNCATE') then
+    v_actor_role := nullif(pg_catalog.current_setting('prb.actor_role', true), '');
+    if v_actor_role is null and session_user = 'prb_app' then
+      raise exception 'audit_context_missing' using errcode = '42501';
+    end if;
+    v_actor_id := nullif(pg_catalog.current_setting('prb.actor_id', true), '');
+    v_ip := nullif(pg_catalog.current_setting('prb.ip', true), '')::inet;
+    v_device := nullif(pg_catalog.current_setting('prb.device', true), '');
+    v_request_id := nullif(pg_catalog.current_setting('prb.request_id', true), '');
+    v_reason := nullif(pg_catalog.current_setting('prb.reason', true), '');
+    v_order_no := nullif(pg_catalog.current_setting('prb.order_no', true), '');
+  end if;
+  if TG_OP in ('UPDATE', 'DELETE') then
+    v_old := pg_catalog.to_jsonb(old);
+  end if;
+  if TG_OP in ('INSERT', 'UPDATE') then
+    v_new := pg_catalog.to_jsonb(new);
+  end if;
+  -- No key for a TRUNCATE, and none for a table without a primary key (no argument).
+  select pg_catalog.jsonb_object_agg(k.name, coalesce(v_new, v_old) -> k.name) into v_key
+    from pg_catalog.unnest(TG_ARGV) as k(name)
+   where TG_OP <> 'TRUNCATE';
+  insert into audit_change (request_id, actor_id, actor_role, ip, device, reason, order_no,
+      table_name, operation, row_key, old_row, new_row)
+    values (v_request_id, v_actor_id, v_actor_role, v_ip, v_device, v_reason, v_order_no,
+      TG_TABLE_NAME, TG_OP, v_key, v_old, v_new);
+  return null;
+end $$;
+
 -- The 2 functions of central 0004, with the trigger audit_delete_guard added. A drive gets the
 -- same 2 functions (the exception for notification_log has no effect in a drive). The migration
 -- runner runs the same check as a fixed text (audit-triggers.ts): keep the 2 texts the same. The
