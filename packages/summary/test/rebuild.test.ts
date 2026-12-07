@@ -744,7 +744,6 @@ describe('runSummaryRebuild', () => {
     await sw.stateB();
     await manyApplications(DRIVE_A, 1001, 200);
     await copy();
-    const before = await auditCounts(world);
     const next = generator(7);
     const plans = Array.from({ length: 10 }, () =>
       Array.from({ length: 20 }, () => `A-${String(1001 + next(200))}`),
@@ -773,11 +772,11 @@ describe('runSummaryRebuild', () => {
     expect(await summaryCount('drive_a')).toBe(200);
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
     expect(await versionDowns()).toBe(0);
-    const after = await auditCounts(world);
-    expect((after[DRIVE_A]?.event ?? 0) - (before[DRIVE_A]?.event ?? 0)).toBeGreaterThanOrEqual(
-      200,
-    );
-    expect((await events(CENTRAL, ACTION)).map((e) => e.object_id)).toEqual(['drive_a', 'drive_b']);
+    // Each update has its audit row: 200 inserts and 200 updates with the action of CTX_C.
+    expect(await events(DRIVE_A, CTX_C.action)).toHaveLength(400);
+    // drive_b has no application: a drive with no row writes no audit row of the rebuild.
+    expect((await events(CENTRAL, ACTION)).map((e) => e.object_id)).toEqual(['drive_a']);
+    expect(entryOf(result, 'drive_b')).toEqual(rebuilt('drive_b', counts(0, 0, 0, 0, 0)));
   }, 300_000);
 
   describe('TC-R1-04-57 the rebuild of 1 drive, and the bad drive codes', () => {
@@ -840,6 +839,26 @@ describe('runSummaryRebuild', () => {
         );
         expect(dead).toMatchObject({ code: 'invalid_drive_code' });
       }
+    });
+
+    it('TC-R1-04-57 (all drives) a drive that is not ready is skipped', async () => {
+      const changes = await summaryChanges();
+
+      const { result, lines } = await rebuild();
+
+      expect(result.entries).toEqual([
+        rebuilt('drive_a', counts(6, 0, 6, 0, 0)),
+        rebuilt('drive_b', counts(2, 1, 1, 0, 0)),
+        zero('drive_c1', 'skipped'),
+        zero('drive_f1', 'skipped'),
+      ]);
+      expect(rowOf(await sw.summaryRows(), 'drive_b', 2)).toMatchObject({ payment_state: 'paid' });
+      const added = (await summaryChanges()).slice(changes.length);
+      expect(
+        added.map((c) => [c.operation, c.drive_code, c.old_row?.payment_state, c.actor_id]),
+      ).toEqual([['UPDATE', 'drive_b', 'x', 'summary-rebuild']]);
+      expect(levelOf(lines, 'error')).toEqual([]);
+      expect(levelOf(lines, 'info')[0]?.fields).toMatchObject({ drivesSkipped: 2 });
     });
   });
 

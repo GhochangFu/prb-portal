@@ -1,7 +1,7 @@
 // The fixed statements of the summary jobs. Each value goes in as a parameter: the drive code,
 // the batch size, the ids and the rows (1 jsonb value). No statement is made from text at run
-// time.
-import { sql, type Transaction } from 'kysely';
+// time: a WriteRule only selects 1 of 2 fixed conditions.
+import { sql, type Kysely, type Transaction } from 'kysely';
 import type { SummaryPayload } from './payload.js';
 
 export interface OutboxBatchRow {
@@ -24,27 +24,58 @@ export async function readOutboxBatch(
   return result.rows;
 }
 
-// Inserts or updates the summary rows of the drive. A row changes only when its version is
-// higher. The rows go in the order of application_id, so 2 transactions lock them in the same
-// order. changed_at is the text of the payload: a Date keeps only milliseconds. Returns the count
-// of the rows that the statement inserted or updated.
-export async function upsertSummaryRows(
+// The values of 1 summary row, as the fixed statements read them from 1 jsonb value. The copy
+// gives the id and the version as numbers (from the payload). The rebuild gives them as the text
+// of the bigint: a JavaScript number keeps only 53 bits. changed_at is text: a Date keeps only
+// milliseconds, and the summary row must equal the drive row.
+export interface SummaryValues {
+  application_id: number | string;
+  candidate_id: string | null;
+  application_no: string;
+  application_state: string | null;
+  payment_state: string | null;
+  current_stage: string | null;
+  changed_at: string;
+  version: number | string;
+}
+
+// When a summary row changes.
+// - 'higher' (the copy): only when the version is higher.
+// - 'repair' (the rebuild): also when the version is equal and 1 or more values differ. A summary
+//   row that an admin changed is made equal to the drive row again. A lower version never writes.
+export type WriteRule = 'higher' | 'repair';
+
+function valuesOf(payload: SummaryPayload): SummaryValues {
+  return {
+    application_id: payload.applicationId,
+    candidate_id: payload.candidateId,
+    application_no: payload.applicationNo,
+    application_state: payload.applicationState,
+    payment_state: payload.paymentState,
+    current_stage: payload.currentStage,
+    changed_at: payload.changedAtText,
+    version: payload.version,
+  };
+}
+
+// Inserts or updates the summary rows of the drive, by the rule. The rows go in the order of
+// application_id, so 2 transactions lock them in the same order. Returns the count of the rows
+// that the statement inserted or updated.
+export async function upsertSummaryValues(
   trx: Transaction<unknown>,
   driveCode: string,
-  payloads: readonly SummaryPayload[],
+  values: readonly SummaryValues[],
+  rule: WriteRule,
 ): Promise<number> {
-  const rows = JSON.stringify(
-    payloads.map((p) => ({
-      application_id: p.applicationId,
-      candidate_id: p.candidateId,
-      application_no: p.applicationNo,
-      application_state: p.applicationState,
-      payment_state: p.paymentState,
-      current_stage: p.currentStage,
-      changed_at: p.changedAtText,
-      version: p.version,
-    })),
-  );
+  const rows = JSON.stringify(values);
+  const repair =
+    rule === 'repair'
+      ? sql`or (s.version = excluded.version and (s.candidate_id, s.application_no,
+          s.application_state, s.payment_state, s.current_stage, s.changed_at)
+          is distinct from (excluded.candidate_id, excluded.application_no,
+          excluded.application_state, excluded.payment_state, excluded.current_stage,
+          excluded.changed_at))`
+      : sql``;
   const result = await sql<{ application_id: string }>`insert into public.candidate_summary as s
       (drive_code, application_id, candidate_id, application_no, application_state, payment_state,
        current_stage, changed_at, version)
@@ -59,32 +90,44 @@ export async function upsertSummaryRows(
         application_state = excluded.application_state, payment_state = excluded.payment_state,
         current_stage = excluded.current_stage, changed_at = excluded.changed_at,
         version = excluded.version, copied_at = pg_catalog.now()
-      where s.version < excluded.version
+      where s.version < excluded.version ${repair}
     returning s.application_id`.execute(trx);
   return result.rows.length;
 }
 
-// The payloads without a candidate: the application no longer has a candidate. Updates only an
-// existing summary row of the application, when its version is higher: candidate_id becomes null
-// and the other values are those of the payload. It inserts no row (an application that never had
-// a candidate has no summary row). The rows are locked in the order of application_id, as in the
-// upsert. Returns the count of the updated rows.
-export async function releaseSummaryRows(
+// The upsert of the copy: a row changes only when its version is higher.
+export function upsertSummaryRows(
   trx: Transaction<unknown>,
   driveCode: string,
   payloads: readonly SummaryPayload[],
 ): Promise<number> {
-  const rows = JSON.stringify(
-    payloads.map((p) => ({
-      application_id: p.applicationId,
-      application_no: p.applicationNo,
-      application_state: p.applicationState,
-      payment_state: p.paymentState,
-      current_stage: p.currentStage,
-      changed_at: p.changedAtText,
-      version: p.version,
-    })),
-  );
+  return upsertSummaryValues(trx, driveCode, payloads.map(valuesOf), 'higher');
+}
+
+// The rows without a candidate: the application no longer has a candidate. Updates only an
+// existing summary row of the application, by the rule: candidate_id becomes null and the other
+// values are those of the row. It inserts no row (an application that never had a candidate has
+// no summary row). The rows are locked in the order of application_id, as in the upsert. Returns
+// the count of the updated rows.
+export async function releaseSummaryValues(
+  trx: Transaction<unknown>,
+  driveCode: string,
+  values: readonly SummaryValues[],
+  rule: WriteRule,
+): Promise<number> {
+  const rows = JSON.stringify(values);
+  const repairLock =
+    rule === 'repair'
+      ? sql`or (t.version = p.version and (t.candidate_id, t.application_no, t.application_state,
+          t.payment_state, t.current_stage, t.changed_at) is distinct from (null::text,
+          p.application_no, p.application_state, p.payment_state, p.current_stage, p.changed_at))`
+      : sql``;
+  const repairSet =
+    rule === 'repair'
+      ? sql`or (s.version = r.version and (s.candidate_id, s.application_no, s.application_state,
+          s.payment_state, s.current_stage, s.changed_at) is distinct from (null::text,
+          r.application_no, r.application_state, r.payment_state, r.current_stage, r.changed_at))`
+      : sql``;
   const result = await sql<{ application_id: string }>`update public.candidate_summary as s
     set candidate_id = null, application_no = r.application_no,
       application_state = r.application_state, payment_state = r.payment_state,
@@ -97,13 +140,67 @@ export async function releaseSummaryRows(
           application_no text, application_state text, payment_state text, current_stage text,
           changed_at timestamptz, version bigint)
           on t.application_id = p.application_id
-        where t.drive_code = ${driveCode} and t.version < p.version
+        where t.drive_code = ${driveCode} and (t.version < p.version ${repairLock})
         order by t.application_id
         for update of t) as r
     where s.drive_code = ${driveCode} and s.application_id = r.application_id
-      and s.version < r.version
+      and (s.version < r.version ${repairSet})
     returning s.application_id`.execute(trx);
   return result.rows.length;
+}
+
+// The release of the copy: a row changes only when its version is higher.
+export function releaseSummaryRows(
+  trx: Transaction<unknown>,
+  driveCode: string,
+  payloads: readonly SummaryPayload[],
+): Promise<number> {
+  return releaseSummaryValues(trx, driveCode, payloads.map(valuesOf), 'higher');
+}
+
+// A row of the rebuild, read from the drive database.
+export interface ApplicationSummaryRow extends SummaryValues {
+  application_id: string; // a bigint as text
+  version: string; // a bigint as text; 0: the row was not changed after the migration 0003
+}
+
+// The rows of 1 batch of the rebuild, in the order of id: the applications with an id higher
+// than lastId (the text of a bigint). The values are those of a summary row. No transaction and
+// no lock: the rebuild does not write to the drive database.
+export async function readApplicationBatch(
+  db: Kysely<unknown>,
+  lastId: string,
+  batchSize: number,
+): Promise<ApplicationSummaryRow[]> {
+  const result = await sql<ApplicationSummaryRow>`select
+      a.id::text as application_id, a.candidate_id, a.application_no,
+      a.state as application_state, a.payment_state, a.stage as current_stage,
+      pg_catalog.to_jsonb(a.changed_at) #>> '{}' as changed_at,
+      a.summary_version::text as version
+    from public.application a
+    where a.id > ${lastId}::bigint
+    order by a.id
+    limit ${batchSize}`.execute(db);
+  return result.rows;
+}
+
+// For the sent rows of a rebuild batch, after the writes: the count of the rows whose summary row
+// has a higher version (newer), and the count of the rows without a candidate that have no
+// summary row (missing). 1 statement: both counts come from 1 snapshot.
+export async function compareSummaryValues(
+  trx: Transaction<unknown>,
+  driveCode: string,
+  values: readonly SummaryValues[],
+): Promise<{ newer: number; missing: number }> {
+  const rows = JSON.stringify(values);
+  const result = await sql<{ newer: number; missing: number }>`select
+      count(*) filter (where s.version > r.version)::int as newer,
+      count(*) filter (where s.application_id is null and r.candidate_id is null)::int as missing
+    from pg_catalog.jsonb_to_recordset(${rows}::jsonb) as r(application_id bigint,
+      candidate_id text, version bigint)
+    left join public.candidate_summary s
+      on s.drive_code = ${driveCode} and s.application_id = r.application_id`.execute(trx);
+  return result.rows[0] ?? { newer: 0, missing: 0 };
 }
 
 // Marks the outbox rows of the batch as processed.

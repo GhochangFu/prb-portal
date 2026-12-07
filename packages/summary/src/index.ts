@@ -9,4 +9,6 @@ export { runSummaryCopy } from './jobs/copy.js';
 export type { SummaryCopyEntry } from './jobs/copy.js';
 export { runDriveStatistics } from './jobs/statistics.js';
 export type { DriveStatisticsEntry } from './jobs/statistics.js';
+export { runSummaryRebuild } from './jobs/rebuild.js';
+export type { SummaryRebuildEntry } from './jobs/rebuild.js';
 export type { SummaryHooks, SummaryJobDeps, SummaryJobName } from './drives.js';
