@@ -1,15 +1,16 @@
 -- R1-42: each DELETE and each TRUNCATE of an audited data table needs the audit context (design
--- 14.2). Owner decision 2026-12-07 (option B of PR #15): "a privileged delete always records the
--- person". The rule covers each data table of schema public (each table except audit_event and
--- audit_change), in prb_central and in each drive database. The central file and the drive file
+-- 14.2). This is option B of the owner decision "A, plus B later" (PR #15). The rule covers each
+-- data table of schema public (each table except audit_event and audit_change), in prb_central and
+-- in each drive database, and each DELETE and each TRUNCATE. The central file and the drive file
 -- have the same text.
 -- audit:common:begin
 
--- The context rule (item plan R1-42, open point O1). The function reads current_setting, as
--- withAudit sets the values (set_config with is_local true). A value of only spaces is no value.
+-- The context rule (item plan R1-42; owner answer to PR #26). The function reads current_setting,
+-- as withAudit sets the values (set_config with is_local true). A value of only spaces is no value.
 --   1. prb.actor_role is set, for each login.
 --   2. For a login other than prb_app (prb_migrator, a superuser, a person with SQL), also
---      prb.reason is set, and prb.actor_id is set when prb.actor_role is not 'system'.
+--      prb.reason and prb.actor_id are set. Only prb_migrator (the migration runner and
+--      releaseClaim) can use the role 'system' without prb.actor_id.
 -- Else the statement is refused: SQLSTATE 42501, message audit_delete_context_missing. The message
 -- names the rule only, never a value. The trigger is for each statement, so a DELETE of 0 rows is
 -- refused too. PostgreSQL checks the rights of the table first: a login with no right gets the
@@ -24,7 +25,8 @@ declare
   v_reason text := nullif(pg_catalog.btrim(pg_catalog.current_setting('prb.reason', true)), '');
 begin
   if v_actor_role is null or (session_user <> 'prb_app' and (v_reason is null
-      or (v_actor_id is null and v_actor_role <> 'system'))) then
+      or (v_actor_id is null
+        and (v_actor_role <> 'system' or session_user <> 'prb_migrator')))) then
     raise exception 'audit_delete_context_missing' using errcode = '42501';
   end if;
   return null;

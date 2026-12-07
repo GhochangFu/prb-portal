@@ -29,9 +29,10 @@ The error names the rule (`audit_delete_context_missing`), never a value.
 NodeNext), Kysely 0.29, `pg` 8, Vitest 5 with V8 coverage, Testcontainers 12. No new dependency.
 
 **Spec:** `docs/superpowers/specs/2026-12-05-prb-portal-design.md` §14 (14.2, 14.3) and §16. Test
-cases: `docs/superpowers/plans/items/R1-42-delete-audit-context.test-cases.md` (68 cases:
-TC-R1-42-01 to TC-R1-42-68). Owner requirement (2026-12-07, as the lead agent got it): "a
-privileged delete always records the person".
+cases: `docs/superpowers/plans/items/R1-42-delete-audit-context.test-cases.md` (71 cases:
+TC-R1-42-01 to TC-R1-42-72, without TC-R1-42-70). Owner requirement (summary, not the words of the
+owner): option B of the owner decision "A, plus B later" (PR #15). The rule covers all audited data
+tables in the central database and in each drive database, and each DELETE and each TRUNCATE.
 
 **Roadmap row (the lead agent adds it; `ROADMAP.md` has no row now):**
 `R1-42 | Audit context for each DELETE and TRUNCATE of a data table (option B of PR #15) | §14, §16 | R1-03 | building`.
@@ -152,8 +153,8 @@ The function reads `session_user`, not `current_user`.
 
 1. For each login: `btrim(prb.actor_role)` is not empty.
 2. For a login other than `prb_app`: `prb.reason` is not empty.
-3. For a login other than `prb_app`: `prb.actor_id` is not empty, unless `btrim(prb.actor_role)` is
-   `system`.
+3. For a login other than `prb_app`: `prb.actor_id` is not empty. Only `prb_migrator` (the
+   migration runner and `releaseClaim`) can use the role `system` without `prb.actor_id` (P10).
 4. Else: `raise exception 'audit_delete_context_missing' using errcode = '42501'`.
 
 Each of the 3 values is trimmed: a role, a reason or an actor ID of only spaces is "empty"
@@ -182,7 +183,7 @@ begin
     if coalesce(pg_catalog.current_setting('prb.reason', true), '') = '' then
       raise exception 'audit_delete_context_missing' using errcode = '42501';
     end if;
-    if v_role <> 'system'
+    if (v_role <> 'system' or session_user <> 'prb_migrator')
         and coalesce(pg_catalog.current_setting('prb.actor_id', true), '') = '' then
       raise exception 'audit_delete_context_missing' using errcode = '42501';
     end if;
@@ -577,7 +578,7 @@ with the person recorded`. It reads the text from the heading `### An approved m
 None with the design document. §14.2 says that the triggers write each change, "also when a person
 changes data with SQL". The item keeps this, and adds a refusal for a delete without a context.
 
-2 points do not fully meet the text of the owner requirement ("always records the person"). They
+2 points do not fully meet the owner requirement (a privileged delete records the person). They
 are not conflicts with the design. They are open points O3 and O6 below, and the owner must see
 them.
 
@@ -624,9 +625,23 @@ them.
   The README heading stays `### Approved manual delete` (TC-R1-42-64 reads it). (e) The refusal
   tests check that no `audit_change` row and no `audit_event` row is written (result `E`).
 
+- **P10. Owner answers to PR #26 (2026-12-07).** (a) The role `system` without `prb.actor_id` is
+  only for `session_user = 'prb_migrator'`. The superuser and a person with SQL must set
+  `prb.actor_role`, `prb.reason` and `prb.actor_id` (TC-R1-42-27, -65, -71). `0005` is not applied
+  anywhere yet, so the 2 files change in place, with the same text. (b) O2: the repo test
+  TC-R1-42-72 (`packages/repo-tests/src/audit-context.test.ts`) fails if a source file sets a
+  `prb.*` setting with `is_local` other than `true`. The README rule for `alter role ... set` and
+  `alter database ... set` stays. (c) The owner requirement is written as a summary of the owner
+  decision "A, plus B later" (PR #15), not as a quote. (d) The owner accepts O1 and O3 to O8 as
+  documented limits, TC-R1-42-33 as it is, the ID R1-42, and the commit order as it is.
+- **P11. CI change from `main` (owner, 2026-12-07).** PR #27 put the same CI change on `main` (the
+  `main.js` tests run alone; TC-R1-01-51). This branch merged `main` and keeps the version of `main`
+  for these files. TC-R1-42-70 is removed.
+
 ## Open points for the owner
 
-The owner gave the requirement only. Each point below is a question, not a decision.
+The owner gave the requirement only. Each point below was a question, not a decision. The owner
+answers are in P10.
 
 - **O1. The exact context rule.** The build requires `prb.actor_role` for each login, and also
   `prb.reason` and (unless the role is `system`) `prb.actor_id` for each other login. Must

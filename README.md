@@ -169,8 +169,10 @@ database. The audit tables stay `INSERT` only, also with the context.
 The rule for the context:
 
 - `prb.actor_role` must have a value, for each login.
-- For a login other than `prb_app`, `prb.reason` must also have a value. `prb.actor_id` must have a
-  value when `prb.actor_role` is not `system`.
+- For a login other than `prb_app` (a superuser, a person with SQL), `prb.reason` and
+  `prb.actor_id` must also have a value.
+- Only `prb_migrator` (the migration runner and `releaseClaim`) can use the role `system` without
+  `prb.actor_id`.
 - A value of only spaces is no value.
 
 Do a manual delete only when it is approved. Use your own staff ID as the actor, and write the
@@ -194,7 +196,10 @@ correct, use `rollback`.
 Limits:
 
 - A setting with `is_local` `false`, and a default of `alter role ... set` or
-  `alter database ... set`, also count. Do not use them for the `prb.*` settings.
+  `alter database ... set`, also count. Do not use them for the `prb.*` settings. A repo test
+  (`packages/repo-tests/src/audit-context.test.ts`) fails if a source file sets a `prb.*` setting
+  with `is_local` other than `true`. It cannot find an `alter role ... set` or an
+  `alter database ... set` that a person does on a server.
 - The actor of a manual delete is the value that you set. The database cannot check it. `db_user`
   shows the real login.
 - A superuser or the table owner can switch the trigger off (for example
@@ -203,7 +208,7 @@ Limits:
   nothing. The trigger check of the migration runner and of `audit_trigger_problems()` finds a
   disabled, dropped or changed trigger. It does not find a changed function body.
 - A migration file that deletes or truncates rows must set the context in the file (the role
-  `system` and a reason). The runner clears the context before each file, so the context of one
+  `system` and a reason; the runner logs in as `prb_migrator`). The runner clears the context before each file, so the context of one
   file does not apply to the next file.
 - A `DELETE` on `notification_log` writes no `audit_change` row (the table has no `audit_row`).
   Only a `TRUNCATE` of it is recorded.
