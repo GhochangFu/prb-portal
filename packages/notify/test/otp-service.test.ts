@@ -374,6 +374,17 @@ describe('the OTP service on Redis', () => {
     for (const recipient of refused) expect(await recipientCounter(recipient)).toBeNull();
   });
 
+  it('TC-R1-05-37 (service) 10 right verifies at the same time give 1 token', async () => {
+    nextCode(482913);
+    await request();
+    const results = await Promise.all(Array.from({ length: 10 }, () => verify('482913')));
+    const right = results.filter((result) => 'verified' in result && result.verified);
+    expect(right).toHaveLength(1);
+    expect(results.filter((result) => 'verified' in result && !result.verified)).toHaveLength(9);
+    expect(await world().keys('otp:token:*')).toHaveLength(1);
+    expect(await world().keys('otp:state:*')).toEqual([]);
+  });
+
   it('TC-R1-05-38 20 wrong verifies at the same time use 5 tries', async () => {
     nextCode(482913);
     await request();
