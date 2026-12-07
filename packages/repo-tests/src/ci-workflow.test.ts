@@ -72,3 +72,21 @@ describe('.github/workflows/ci.yml', () => {
     expect(runs).toContain('pnpm --filter @prb/repo-tests test:dev-stack');
   });
 });
+
+describe('the timing tests in CI', () => {
+  it('TC-R1-05-55 (CI) the timing tests of apps/otp run alone, after all other tests', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run ?? '');
+    const all = runs.findIndex((run) => run.trim() === 'pnpm test:ci');
+    const timing = runs.findIndex((run) => run.trim() === 'pnpm --filter otp test:timing:ci');
+    expect(all).toBeGreaterThanOrEqual(0);
+    expect(timing).toBeGreaterThan(all);
+    // The parallel run of all packages must not hold the timing run: other tests load the runner.
+    const otp = JSON.parse(readFileSync(`${repoRoot}apps/otp/package.json`, 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(otp.scripts['test:ci']).not.toContain('vitest.timing.config.ts');
+    expect(otp.scripts['test:timing:ci']).toContain('vitest.timing.config.ts');
+    expect(otp.scripts['test:timing:ci']).toContain('reports/junit-timing.xml');
+  });
+});
