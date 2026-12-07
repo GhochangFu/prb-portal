@@ -10,7 +10,7 @@ ASD-STE100 Simplified Technical English.
 | State         | Phase A: mockups for owner approval                                                                                                      |
 | Design        | [Design document](../superpowers/specs/2026-12-05-prb-portal-design.md) §11.1, §11.2, §20                                                |
 | Design system | [WBPRB Candidate Portal](../design-system/README.md), with the [owner decisions](../design-system/OWNER-DECISIONS.md) of 7 December 2026 |
-| Mockups       | [mockups/](mockups/) (27 screens, open `mockups/index.html`)                                                                             |
+| Mockups       | [mockups/](mockups/) (28 screens, open `mockups/index.html`)                                                                             |
 | Screenshots   | [screens/README.md](screens/README.md) (each screen at 1280 px and 390 px)                                                               |
 | Open points   | §13                                                                                                                                      |
 
@@ -52,7 +52,7 @@ Phase A does not draw these screens. They use the same shell and the same compon
    - The admin console uses the same tokens and components (c01 to c03).
 3. The logo of the Board is `docs/design-system/assets/Logos/wbprb-logo.png` (200 × 188 px PNG).
    The owner gave the file in the session ("Added the Logo."). The mockups show it on the white
-   logo plate at 48 px in the header and at 40 px on the acknowledgement slip. See open point 1.
+   logo plate at 48 px in the header and at 40 px on the acknowledgement slip. See §13, point 1.
 
 ## 3. How the 3 design skills were used
 
@@ -116,7 +116,7 @@ flowchart TD
 | No. | Screen                           | What it shows                                                                                                     |
 | --- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | p01 | Home                             | Open advertisements, how to apply, latest notices. Register and Sign in.                                          |
-| p02 | Register: mobile number          | Step 1 of 3. The mobile number with a fixed +91, the 6-digit code, the timer for a new code.                      |
+| p02 | Register: your details           | Step 1 of 3. Name and date of birth (duplicate check), the mobile number with a fixed +91, the 6-digit code.      |
 | p03 | Register: e-mail address         | Step 2 of 3. The e-mail address is required (owner decision 1). The screen shows a wrong code and the tries left. |
 | p04 | Register: password               | Step 3 of 3. The password rules before the field.                                                                 |
 | p05 | Account created                  | The registration number, and the next step: the profile.                                                          |
@@ -135,6 +135,7 @@ flowchart TD
 | p18 | Admit cards                      | A table of admit cards. The empty state for an application with no admit card yet.                                |
 | p19 | Dashboard in Bengali             | p07 in Bengali (§8).                                                                                              |
 | p20 | Form step in High contrast       | p11 in the GIGW contrast theme.                                                                                   |
+| p25 | Dashboard in Dark                | p07 in the Dark theme (owner answer 5).                                                                           |
 | p21 | Session warning                  | The warning 2 minutes before the session ends. It is the only modal that the mockups draw.                        |
 | p22 | Reset your password              | A code to the mobile number of the account, then a new password. The values are examples (R1-06).                 |
 | p23 | Payment not complete             | The bank took no money: pay again. If the account shows a debit, do not pay again: call the helpline.             |
@@ -142,9 +143,9 @@ flowchart TD
 
 ### 5.1 Rules of the flow
 
-- **Registration** has 3 steps under a stepper: mobile number, e-mail address, password. Each OTP
-  has 6 digits, `autocomplete="one-time-code"`, a timer for a new code and the number of tries
-  left. The values on the screens (10 minutes, 4 tries) are examples. R1-05 and R1-06 set them.
+- **Registration** has 3 steps under a stepper: your details (name, date of birth and mobile
+  number), e-mail address, password. Each OTP has 6 digits, `autocomplete="one-time-code"`, a timer
+  for a new code and the number of tries left. The values are the owner answer 7 (§13).
 - **Sign in** accepts the mobile number or the registration number. "Forgot your password?" starts
   a reset with an OTP (R1-06).
 - **The eligibility check** comes before the form (design §11.1 item 3). Each rule is one row with
@@ -189,9 +190,10 @@ denser, for staff who use it all day.
 ## 7. Shell and navigation
 
 - **Portal, signed out:** utility bar, header with Sign in and Register, navigation Home,
-  Advertisements, How to apply, FAQs, Results.
+  Advertisements, How to apply, FAQs.
 - **Portal, signed in:** utility bar, header with the name and the registration number, navigation
-  Dashboard, Advertisements, My applications, Admit cards, Results, Profile.
+  Dashboard, Advertisements, My applications, Admit cards, Profile. There is no "Results" item in
+  release 1 (owner answer 13).
 - **Registration and sign in** have no navigation, so that the candidate stays in the task.
 - **Footer:** the address and the helpline of the Board; Help and contact, FAQs, Feedback,
   Sitemap; the policies (website, privacy, terms of use, hyperlink, copyright, accessibility
@@ -202,8 +204,8 @@ denser, for staff who use it all day.
 ## 8. Languages: English and Bengali
 
 - The language switch is in the utility bar: "English" and "বাংলা", each in its own script, with
-  `lang` and `hreflang`. The mockups use links, not buttons. Proposal for Phase B: the language is
-  part of the URL (`/bn/...`), so that a page in Bengali has its own address and the browser
+  `lang` and `hreflang`. The mockups use links, not buttons. The language is part of the URL
+  (`/bn/...`, owner answer 14), so that a page in Bengali has its own address and the browser
   history keeps the language.
 - The design system gives Bengali one step more size and looser leading: body 17/28, section titles
   24/36 (`body-bn`, `h2-bn`). `mockup.css` applies them when `lang="bn"`. The small roles (hints,
@@ -213,10 +215,10 @@ denser, for staff who use it all day.
   and titles use 700 on purpose, not a 600 that the browser makes up.
 - Identifiers that a candidate must copy (registration number, application number, transaction
   ID) stay in Latin characters and in the mono font, also on Bengali pages. Dates and money use
-  Bengali digits on Bengali pages (open point 4).
-- The Bengali text of p19 and of the shell is a first draft. A Bengali reader of the Board must
-  check it (open point 3).
-- Proposal: the admin console is in English only (open point 9).
+  Bengali digits on Bengali pages (owner answer 4).
+- The Bengali text of p19 and of the shell is a first draft. A Bengali reader of the Board checks
+  the translation file in Phase B (owner answer 3).
+- The admin console is in English only (owner answer 9).
 
 ## 9. Fonts and icons
 
@@ -251,13 +253,13 @@ denser, for staff who use it all day.
 
 ## 11. Checks that ran on the mockups
 
-| Check                                                  | Result                                                                                                                                                     |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| axe-core 4.11 (WCAG 2.0, 2.1 A and AA, best practices) | 0 violations on 25 pages, at 1280 px and 320 px, in the Light and the High contrast themes                                                                 |
-| Reflow at 320 px with 120 % text                       | No horizontal scroll and no element outside the screen (tables scroll in their own region)                                                                 |
-| hallmark `sloplint.mjs --scope app`                    | Open findings: the dash in the page title and identifiers in capitals (both are rules of the design system, open point 11); one rule of `bundle.css` (§12) |
-| taste `copy-lint.mjs`                                  | 0 FAIL. The warnings "stat strip" are the step numbers of the stepper and the figures of the console dashboard. They stay.                                 |
-| Finish review (new agent, hallmark and impeccable)     | Result "fix", with 8 main findings. All 8 are fixed (§11.1).                                                                                               |
+| Check                                                  | Result                                                                                                                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| axe-core 4.11 (WCAG 2.0, 2.1 A and AA, best practices) | 0 violations on 29 pages (28 mockups and the index), at 1280 px and 320 px, in the Standard, Dark and High contrast themes                                           |
+| Reflow at 320 px with 120 % text                       | No horizontal scroll and no element outside the screen (tables scroll in their own region)                                                                           |
+| hallmark `sloplint.mjs --scope app`                    | Open findings: the dash in the page title and identifiers in capitals (both are rules of the design system, kept by owner answer 11); one rule of `bundle.css` (§12) |
+| taste `copy-lint.mjs`                                  | 0 FAIL. The warnings "stat strip" are the step numbers of the stepper and the figures of the console dashboard. They stay.                                           |
+| Finish review (new agent, hallmark and impeccable)     | Result "fix", with 8 main findings. All 8 are fixed (§11.1).                                                                                                         |
 
 ### 11.1 Finish review
 
@@ -323,46 +325,49 @@ Dependencies that Phase B proposes (none is added in Phase A; each is older than
 (or a copy of their WOFF2 files), `axe-core` or `@axe-core/playwright` for the tests. The icons can
 be inline SVG from `lucide-static` 0.460.0, as the design system says.
 
-## 13. Open points for the owner
+## 13. Owner answers to the open points
 
-| No. | Open point                                                                                                                                                                                                             | Who decides  |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 1   | **Logo.** The owner added `wbprb-logo.png` (200 × 188 px). It is good for the screen up to 96 px. For print (admit card PDF) and larger uses, we need an SVG or a PNG of 800 px or more, and the permission to use it. | Owner, Board |
-| 2   | The Bengali name of the Board in the header: "পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ" (from the design system). Confirm it.                                                                                                          | Board        |
-| 3   | The Bengali text of the mockups is a first draft. A Bengali reader of the Board must check it before Phase B copies it.                                                                                                | Board        |
-| 4   | Bengali pages: Bengali digits for dates and money, Latin characters for identifiers. Confirm.                                                                                                                          | Owner, Board |
-| 5   | Dark theme: the design system has it, but uses it only if the Board wants it. The mockups have Light and High contrast only.                                                                                           | Owner, Board |
-| 6   | Registration fields: only mobile number, e-mail address and password, then the profile. Does registration also ask the name and the date of birth (for the duplicate check, R1-08)? R1-06 decides.                     | Owner        |
-| 7   | OTP and password values on the screens (code valid 10 minutes, 4 tries, 10 characters) are examples. R1-05 and R1-06 set them.                                                                                         | R1-05, R1-06 |
-| 8   | Payment: the choice "online or bank challan" on p14. Does each drive switch the challan on or off? The gateway is open item 1 of the design.                                                                           | Owner, Board |
-| 9   | The admin console in English only.                                                                                                                                                                                     | Owner        |
-| 10  | The address of the Board in the footer comes from the design system. The helpline numbers are not on the mockups. Confirm both.                                                                                        | Board        |
-| 11  | Two rules of the design system go against the hallmark skill: the en dash in the page title ("Address – Apply for Constable – WBPRB") and identifiers in capital letters. The mockups keep the design system.          | Owner        |
-| 12  | GIGW: §14 lists the items of the user interface. The Board's compliance team must check the list against the official GIGW 3.0 text before the audit.                                                                  | Board        |
-| 13  | "Results" in the navigation: release 1 has no result pages (design §11). Keep the item for the notices of results, or hide it in release 1?                                                                            | Owner        |
-| 14  | Language in the URL (`/bn/...`) for the Bengali pages (§8).                                                                                                                                                            | Owner        |
-| 15  | Bank challan on p14: design §8.7 puts offline challans in the older drives. Does a new drive offer a challan at all? (See also point 8.)                                                                               | Owner        |
-| 16  | Categories: the mockups show General, OBC-A, OBC-B, SC and ST. Confirm the list and the fee of each category for each drive.                                                                                           | Board        |
-| 17  | The words "Meets the rule" and "Does not meet the rule" in the eligibility check are not status badges. Confirm the words.                                                                                             | Owner        |
+The owner answered each open point in the session on 7 December 2026. The "Owner answer" column
+quotes the option that the owner chose. The "Still open" column lists what the Board must still
+give.
+
+| No. | Open point                                      | Owner answer                                                    | Result in the design                                                                                                                                                                                                                                                      | Still open                                                                        |
+| --- | ----------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1   | Logo                                            | "Added the Logo." Then, for print: "Search for an official SVG" | `docs/design-system/assets/Logos/wbprb-logo.png` (200 × 188 px) on screen. A search found no official SVG of the WBPRB logo (only third-party copies of the West Bengal Police logo). We do not redraw the logo.                                                          | Board to give an SVG or a PNG of 800 px or more before the admit card PDF (R1-17) |
+| 2   | Bengali name of the Board                       | "Keep it, Board confirms"                                       | "পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ" stays.                                                                                                                                                                                                                                         | Board to confirm the official name                                                |
+| 3   | Review of the Bengali text                      | "Board reviewer in Phase B"                                     | Phase B puts all texts in one translation file per language.                                                                                                                                                                                                              | Bengali reader of the Board checks the file before go-live                        |
+| 4   | Digits on Bengali pages                         | "Bengali digits"                                                | Dates, money and counts in Bengali digits. Identifiers stay in Latin characters.                                                                                                                                                                                          | —                                                                                 |
+| 5   | Dark theme                                      | "Dark as a button"                                              | The colour theme group has 3 buttons: Standard, Dark, High contrast. New mockup p25 shows Dark.                                                                                                                                                                           | —                                                                                 |
+| 6   | Registration fields                             | "Add name and date of birth"                                    | Registration step 1 "Your details" asks the name and the date of birth, then the mobile number (p02). The duplicate check (R1-08) can warn at once.                                                                                                                       | —                                                                                 |
+| 7   | OTP and password values                         | "Values on the screens"                                         | Code: 6 digits, valid 10 minutes, 5 tries, a new code after 60 seconds, at most 5 codes in an hour. Password: at least 10 characters, not the name, the mobile number or the date of birth; sign-in locked for 15 minutes after 5 wrong tries. Input for R1-05 and R1-06. | —                                                                                 |
+| 8   | Bank challan                                    | "A setting for each drive"                                      | The drive configuration has the switch "Offer bank challan", off by default. When it is off, p14 shows only Online, with no choice. p14 shows a drive with the switch on.                                                                                                 | —                                                                                 |
+| 9   | Language of the admin console                   | "English only"                                                  | The console has no language switch.                                                                                                                                                                                                                                       | —                                                                                 |
+| 10  | Address and helpline                            | "Board gives them"                                              | The address stays. Phase B reads the address, helpline, hours and e-mail from one settings file.                                                                                                                                                                          | Board to confirm the address and give the helpline, hours and e-mail              |
+| 11  | En dash in page titles, identifiers in capitals | "Keep the design system"                                        | Both rules stay. The hallmark findings 19 and 67 are accepted.                                                                                                                                                                                                            | —                                                                                 |
+| 12  | GIGW confirmation                               | "Board's compliance team"                                       | §14 is the list for the user interface. Phase B adds automatic accessibility checks to CI.                                                                                                                                                                                | Compliance team checks against the official GIGW 3.0 text before go-live          |
+| 13  | "Results" in the navigation                     | "Hide it in release 1"                                          | No "Results" item in release 1. Result notices go in the "Latest notices" table of the home page.                                                                                                                                                                         | —                                                                                 |
+| 14  | Language in the web address                     | "Language in the URL"                                           | English pages at `/…`, Bengali pages at `/bn/…`.                                                                                                                                                                                                                          | —                                                                                 |
+| 15  | Categories and fees                             | "Drive configuration"                                           | Each drive lists its categories, sub-categories and the fee of each. The portal shows only what the drive lists. Nothing is fixed in the code.                                                                                                                            | Board gives the list for each advertisement                                       |
+| 16  | Words of the eligibility check                  | "Keep these words"                                              | "Meets the rule" and "Does not meet the rule", each with an icon and the candidate's own value.                                                                                                                                                                           | —                                                                                 |
 
 ## 14. GIGW check (items of the user interface)
 
 This list comes from the design system ([Accessibility.md](../design-system/Accessibility.md)) and
-the main headings of GIGW 3.0. It is not the official checklist (open point 12).
+the main headings of GIGW 3.0. It is not the official checklist (owner answer 12).
 
-| GIGW item                                                         | In the mockups                                            | Next step                        |
-| ----------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------- |
-| Identity of the government body (logo, name)                      | Logo; name in English and Bengali                         | Large logo for print (point 1)   |
-| Content owner and "last updated" date on each page                | Footer                                                    | Phase B: date from the content   |
-| Bilingual content                                                 | English and Bengali, switch on each page                  | Bengali review (open point 3)    |
-| Skip to main content                                              | First focusable element                                   | —                                |
-| Text size controls                                                | A-, A, A+ in the utility bar; on phones behind one button | —                                |
-| Contrast scheme                                                   | Standard and High contrast                                | —                                |
-| Accessibility statement, website policy, privacy policy           | Footer links                                              | Content from the Board           |
-| Help and contact                                                  | Help page p24, footer set, helpline on p06, p15, p22, p23 | Helpline numbers (open point 10) |
-| Documents: format and size on each link; tagged PDFs              | All download links say "PDF, 90 KB" and so on             | Phase B and R1-17 (tagged PDFs)  |
-| Works on phones and tablets                                       | Phone-first layouts, checked at 320, 390 and 1280 px      | —                                |
-| WCAG 2.0 level AA                                                 | WCAG 2.1 AA (§10, §11)                                    | Audit before go-live             |
-| No dependency on third-party sites for fonts or scripts           | Self-hosted fonts, no third-party script                  | —                                |
-| Session time-out warning                                          | p21                                                       | —                                |
-| Sitemap, feedback, terms of use, hyperlink and copyright policies | Footer links; feedback form on p24                        | Board to give the content        |
+| GIGW item                                                         | In the mockups                                            | Next step                          |
+| ----------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------- |
+| Identity of the government body (logo, name)                      | Logo; name in English and Bengali                         | Large logo for print (point 1)     |
+| Content owner and "last updated" date on each page                | Footer                                                    | Phase B: date from the content     |
+| Bilingual content                                                 | English and Bengali, switch on each page                  | Bengali review (owner answer 3)    |
+| Skip to main content                                              | First focusable element                                   | —                                  |
+| Text size controls                                                | A-, A, A+ in the utility bar; on phones behind one button | —                                  |
+| Contrast scheme                                                   | Standard, Dark and High contrast                          | —                                  |
+| Accessibility statement, website policy, privacy policy           | Footer links                                              | Content from the Board             |
+| Help and contact                                                  | Help page p24, footer set, helpline on p06, p15, p22, p23 | Helpline numbers (owner answer 10) |
+| Documents: format and size on each link; tagged PDFs              | All download links say "PDF, 90 KB" and so on             | Phase B and R1-17 (tagged PDFs)    |
+| Works on phones and tablets                                       | Phone-first layouts, checked at 320, 390 and 1280 px      | —                                  |
+| WCAG 2.0 level AA                                                 | WCAG 2.1 AA (§10, §11)                                    | Audit before go-live               |
+| No dependency on third-party sites for fonts or scripts           | Self-hosted fonts, no third-party script                  | —                                  |
+| Session time-out warning                                          | p21                                                       | —                                  |
+| Sitemap, feedback, terms of use, hyperlink and copyright policies | Footer links; feedback form on p24                        | Board to give the content          |

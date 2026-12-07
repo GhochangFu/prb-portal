@@ -13,11 +13,11 @@ Public home: open advertisements, notices, register or sign in.
 
 <img src="p01-home-desktop.png" alt="p01 Home, desktop" width="640"> <img src="p01-home-mobile.png" alt="p01 Home, phone" width="195">
 
-## p02: Mobile number – Register
+## p02: Your details – Register
 
-Registration step 1 of 3: mobile number with OTP (the code is sent).
+Registration step 1 of 3: name and date of birth (for the duplicate check), then the mobile number with OTP (the code is sent).
 
-<img src="p02-register-mobile-desktop.png" alt="p02 Mobile number – Register, desktop" width="640"> <img src="p02-register-mobile-mobile.png" alt="p02 Mobile number – Register, phone" width="195">
+<img src="p02-register-mobile-desktop.png" alt="p02 Your details – Register, desktop" width="640"> <img src="p02-register-mobile-mobile.png" alt="p02 Your details – Register, phone" width="195">
 
 ## p03: E-mail address – Register
 
@@ -129,7 +129,7 @@ The form step of p11 in the High contrast theme (GIGW).
 
 ## p21: Session warning – Apply for Constable
 
-The session warning 2 minutes before the end: the only modal in the candidate flow.
+The session warning 2 minutes before the end: the only modal that the mockups draw.
 
 <img src="p21-session-timeout-desktop.png" alt="p21 Session warning – Apply for Constable, desktop" width="640"> <img src="p21-session-timeout-mobile.png" alt="p21 Session warning – Apply for Constable, phone" width="195">
 
@@ -150,6 +150,12 @@ Payment failed: the bank says that it took no money. The candidate pays again. A
 Help and contact (GIGW): helpline, hours, e-mail, frequent questions, feedback. The Board gives the numbers and the addresses (open point 10).
 
 <img src="p24-help-desktop.png" alt="p24 Help and contact, desktop" width="640"> <img src="p24-help-mobile.png" alt="p24 Help and contact, phone" width="195">
+
+## p25: Dashboard (dark)
+
+The dashboard of p07 in the Dark theme (third button of the colour theme).
+
+<img src="p25-dashboard-dark-desktop.png" alt="p25 Dashboard (dark), desktop" width="640"> <img src="p25-dashboard-dark-mobile.png" alt="p25 Dashboard (dark), phone" width="195">
 
 ## c01: Sign in: second factor
 

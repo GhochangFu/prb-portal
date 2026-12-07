@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Mockup p02 for the owner. Registration step 1 of 3: mobile number with OTP (the code is sent)."
+      content="Mockup p02 for the owner. Registration step 1 of 3: name and date of birth (for the duplicate check), then the mobile number with OTP (the code is sent)."
     />
-    <title>Mobile number – Register – WBPRB</title>
+    <title>Your details – Register – WBPRB</title>
     <link rel="stylesheet" href="assets/fonts.css" />
     <link rel="stylesheet" href="assets/tokens.css" />
     <link rel="stylesheet" href="../../design-system/components/bundle.css" />
@@ -41,8 +41,9 @@
                   A</button
                 ><button type="button" data-size="120" aria-label="Larger text">A+</button></span
               >
-              <span class="rb-utility-set" role="group" aria-label="Contrast"
+              <span class="rb-utility-set" role="group" aria-label="Colour theme"
                 ><button type="button" data-theme-set="light" aria-pressed="true">Standard</button
+                ><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button
                 ><button type="button" data-theme-set="contrast" aria-pressed="false">
                   High contrast
                 </button></span
@@ -87,7 +88,7 @@
       </div>
       <ol class="rb-stepper" aria-label="Registration steps">
         <li class="rb-step" data-state="current" aria-current="step">
-          <span class="rb-step-mark">1</span><span class="rb-step-label">Mobile number</span>
+          <span class="rb-step-mark">1</span><span class="rb-step-label">Your details</span>
         </li>
         <li class="rb-step" data-state="upcoming">
           <span class="rb-step-mark">2</span><span class="rb-step-label">E-mail address</span>
@@ -96,16 +97,78 @@
           <span class="rb-step-mark">3</span><span class="rb-step-label">Password</span>
         </li>
       </ol>
-      <p class="rb-stepper-compact"><strong>Mobile number</strong>Step 1 of 3</p>
+      <p class="rb-stepper-compact"><strong>Your details</strong>Step 1 of 3</p>
       <section class="rb-section" aria-labelledby="s1">
         <div class="rb-section-head">
-          <h2 id="s1">Verify your mobile number</h2>
+          <h2 id="s1">Your details and mobile number</h2>
           <p>
-            Use a number that you will keep. The Board sends every message about your application to
-            it.
+            Write your name and date of birth as in your Madhyamik admit card. Use a mobile number
+            that you will keep. The Board sends every message about your application to it.
           </p>
         </div>
         <hr class="rb-stitch" />
+        <div class="rb-field">
+          <label class="rb-label" for="nm"
+            >Candidate's name<span class="rb-req" aria-hidden="true">*</span></label
+          >
+          <p class="rb-hint" id="nm-h">In capital letters. No title such as Sri or Smt.</p>
+          <input
+            class="rb-input rb-w-md"
+            id="nm"
+            required
+            autocomplete="name"
+            spellcheck="false"
+            aria-describedby="nm-h"
+            value="ANANYA MONDAL"
+            readonly
+          />
+        </div>
+        <fieldset class="rb-fieldset">
+          <legend class="rb-legend">
+            Date of birth<span class="rb-req" aria-hidden="true">*</span>
+          </legend>
+          <p class="rb-hint ux-hint-gap">
+            We use your name and date of birth to find a second account.
+          </p>
+          <div class="rb-dob">
+            <div class="rb-field">
+              <label class="rb-label" for="dd">Day</label
+              ><input
+                class="rb-input rb-w-xs"
+                id="dd"
+                required
+                inputmode="numeric"
+                autocomplete="bday-day"
+                value="14"
+                readonly
+              />
+            </div>
+            <div class="rb-field">
+              <label class="rb-label" for="mm">Month</label
+              ><input
+                class="rb-input rb-w-xs"
+                id="mm"
+                required
+                inputmode="numeric"
+                autocomplete="bday-month"
+                value="08"
+                readonly
+              />
+            </div>
+            <div class="rb-field">
+              <label class="rb-label" for="yy">Year</label
+              ><input
+                class="rb-input rb-w-sm"
+                id="yy"
+                required
+                inputmode="numeric"
+                autocomplete="bday-year"
+                value="2003"
+                readonly
+              />
+            </div>
+          </div>
+        </fieldset>
         <div class="rb-field">
           <label class="rb-label" for="m"
             >Mobile number<span class="rb-req" aria-hidden="true">*</span></label

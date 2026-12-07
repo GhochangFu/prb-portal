@@ -112,8 +112,9 @@ const T = {
     smaller: 'Smaller text',
     normal: 'Normal text size',
     larger: 'Larger text',
-    contrast: 'Contrast',
+    contrast: 'Colour theme',
     standard: 'Standard',
+    dark: 'Dark',
     high: 'High contrast',
     language: 'Language',
     display: 'Text size and contrast',
@@ -164,8 +165,9 @@ const T = {
     smaller: 'লেখা ছোট করুন',
     normal: 'স্বাভাবিক আকার',
     larger: 'লেখা বড় করুন',
-    contrast: 'কনট্রাস্ট',
+    contrast: 'রঙের থিম',
     standard: 'সাধারণ',
+    dark: 'গাঢ়',
     high: 'উচ্চ কনট্রাস্ট',
     language: 'ভাষা',
     display: 'লেখার আকার ও কনট্রাস্ট',
@@ -234,7 +236,7 @@ function utilityBar(t, page) {
     <button type="button" class="ux-display-toggle" aria-expanded="false" aria-controls="ux-display">${t.display}</button>
     <div class="ux-display" id="ux-display">
       <span class="rb-utility-set" role="group" aria-label="${t.textSize}"><span>${t.textSize}</span><button type="button" data-size="90" aria-label="${t.smaller}">A-</button><button type="button" data-size="100" aria-pressed="true" aria-label="${t.normal}">A</button><button type="button" data-size="120" aria-label="${t.larger}">A+</button></span>
-      <span class="rb-utility-set" role="group" aria-label="${t.contrast}"><button type="button" data-theme-set="light" aria-pressed="${page.theme === 'contrast' ? 'false' : 'true'}">${t.standard}</button><button type="button" data-theme-set="contrast" aria-pressed="${page.theme === 'contrast' ? 'true' : 'false'}">${t.high}</button></span>
+      <span class="rb-utility-set" role="group" aria-label="${t.contrast}"><button type="button" data-theme-set="light" aria-pressed="${(page.theme || 'light') === 'light' ? 'true' : 'false'}">${t.standard}</button><button type="button" data-theme-set="dark" aria-pressed="${(page.theme || 'light') === 'dark' ? 'true' : 'false'}">${t.dark}</button><button type="button" data-theme-set="contrast" aria-pressed="${(page.theme || 'light') === 'contrast' ? 'true' : 'false'}">${t.high}</button></span>
     </div>
     <span class="rb-utility-set" role="group" aria-label="${t.language}"><a href="${enHref}" lang="en" hreflang="en"${en ? ' aria-current="true"' : ''}>English</a><a href="${bnHref}" lang="bn" hreflang="bn" class="ux-bn"${en ? '' : ' aria-current="true"'}>বাংলা</a></span>
   </div>
@@ -256,8 +258,8 @@ function portalHeader(t, page) {
   <a class="rb-btn rb-btn-secondary rb-btn-sm" href="p06-sign-in.html">${t.signOut}</a></div>`
     : `<div class="rb-header-user"><a class="rb-btn rb-btn-secondary rb-btn-sm" href="p06-sign-in.html">${t.signIn}</a><a class="rb-btn rb-btn-secondary rb-btn-sm" href="p02-register-mobile.html">${t.register}</a></div>`;
   const items = page.signedIn
-    ? ['dashboard', 'adverts', 'applications', 'admit', 'results', 'profile']
-    : ['home', 'adverts', 'how', 'faq', 'results'];
+    ? ['dashboard', 'adverts', 'applications', 'admit', 'profile']
+    : ['home', 'adverts', 'how', 'faq'];
   const links = items
     .map(
       (k) =>
