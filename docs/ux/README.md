@@ -18,7 +18,7 @@ ASD-STE100 Simplified Technical English.
 
 Phase A covers:
 
-- the candidate flow: register with mobile OTP and e-mail OTP, sign in, profile, eligibility check,
+- the candidate flow: sign up with mobile OTP and email OTP, log in, profile, eligibility check,
   the application form, documents, review and declaration, fee payment, acknowledgement, status of
   an application, admit cards;
 - the layout of the admin console, with the dashboard and the helpdesk search as examples;
@@ -39,7 +39,9 @@ Phase A does not draw these screens. They use the same shell and the same compon
 
 1. The design system "WBPRB Candidate Portal" in [docs/design-system](../design-system/) is the
    visual system. The mockups use its tokens (`tokens.json`) and its component recipes
-   (`components/bundle.css`) with no change. The additions are in one file,
+   (`components/bundle.css`). `bundle.css` has 1 fix: the base link colour does not apply to
+   a link with the class `rb-btn`. Before the fix, the text of a primary button that is a link
+   had the colour of its background on hover (contrast 1:1). The additions are in one file,
    [mockups/assets/mockup.css](mockups/assets/mockup.css). Phase B moves them into the package.
 2. The 5 owner decisions in [OWNER-DECISIONS.md](../design-system/OWNER-DECISIONS.md) win over the
    design system text:
@@ -87,22 +89,22 @@ The result is in the pull request.
 
 ```mermaid
 flowchart TD
-  H[p01 Home] --> R1[p02 Register: mobile OTP]
-  R1 --> R2[p03 Register: e-mail OTP]
-  R2 --> R3[p04 Register: password]
+  H[p01 Home] --> R1[p02 Sign up: mobile OTP]
+  R1 --> R2[p03 Sign up: email OTP]
+  R2 --> R3[p04 Sign up: password]
   R3 --> RD[p05 Registration number]
   RD --> PR[p08 Profile]
-  H --> SI[p06 Sign in]
+  H --> SI[p06 Log in]
   SI -- forgot password --> PW[p22 Reset password with a mobile OTP]
   PW --> SI
   SI --> D[p07 Dashboard]
   PR --> D
   D --> A[p09 Advertisement and eligibility check]
   A -- a hard rule fails --> NE[p10 Not eligible: the rule is named]
-  A -- all rules pass --> F1[Form steps 1 to 3: p11]
-  F1 --> F4[Step 4 photo and signature: p12]
-  F4 --> F5[Step 5 review and declare: p13]
-  F5 -- Submit application: locked --> F6[Step 6 pay fee: p14]
+  A -- all rules pass --> F1[Form steps 1 and 2: p11]
+  F1 --> F4[Step 3 upload photo and signature: p12]
+  F4 --> F5[Step 4 preview and declaration: p13]
+  F5 -- Submit application: locked --> F6[Step 5 payment: p14]
   F6 --> PAY{Result from the bank}
   PAY -- confirmed by the server --> ACK[p16 Acknowledgement]
   PAY -- unknown --> PEND[p15 We are confirming your payment]
@@ -113,44 +115,44 @@ flowchart TD
   ST --> AC[p18 Admit cards]
 ```
 
-| No. | Screen                           | What it shows                                                                                                     |
-| --- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| p01 | Home                             | Open advertisements, how to apply, latest notices. Register and Sign in.                                          |
-| p02 | Register: your details           | Step 1 of 3. Name and date of birth (duplicate check), the mobile number with a fixed +91, the 6-digit code.      |
-| p03 | Register: e-mail address         | Step 2 of 3. The e-mail address is required (owner decision 1). The screen shows a wrong code and the tries left. |
-| p04 | Register: password               | Step 3 of 3. The password rules before the field.                                                                 |
-| p05 | Account created                  | The registration number, and the next step: the profile.                                                          |
-| p06 | Sign in                          | Mobile number or registration number, and password. The error does not tell which of the 2 is wrong.              |
-| p07 | Dashboard                        | The deadline notice, my applications with the next action, open advertisements.                                   |
-| p08 | Profile                          | The details that each new application copies. Aadhaar is optional and shows only the last 4 digits (design §7).   |
-| p09 | Advertisement and eligibility    | The rules of the advertisement against the profile, before the form opens. The fee for the category.              |
-| p10 | Not eligible                     | One hard rule fails. The screen names the rule and what the candidate can do. The form does not open.             |
-| p11 | Form step 2: Address             | After "Save and continue": the error summary at the top and each error under its field. The dependent select.     |
-| p12 | Form step 4: Photo and signature | 3 upload states: done, error (wrong size), uploading (progress bar with a label).                                 |
-| p13 | Form step 5: Review and declare  | The review list with a Change link for each section, the declaration, the lock warning. No withdraw.              |
-| p14 | Form step 6: Pay fee             | The fee, the choice online or challan, the deadline.                                                              |
-| p15 | Payment result unknown           | "We are confirming your payment with the bank. Check again in 30 minutes." No second payment.                     |
-| p16 | Acknowledgement                  | The slip with the Kantha seal, the application number, the PDF with its format and size.                          |
-| p17 | Application and stages           | The stage timeline, the lock notice, the documents.                                                               |
-| p18 | Admit cards                      | A table of admit cards. The empty state for an application with no admit card yet.                                |
-| p19 | Dashboard in Bengali             | p07 in Bengali (§8).                                                                                              |
-| p20 | Form step in High contrast       | p11 in the GIGW contrast theme.                                                                                   |
-| p25 | Dashboard in Dark                | p07 in the Dark theme (owner answer 5).                                                                           |
-| p21 | Session warning                  | The warning 2 minutes before the session ends. It is the only modal that the mockups draw.                        |
-| p22 | Reset your password              | A code to the mobile number of the account, then a new password. The values are examples (R1-06).                 |
-| p23 | Payment not complete             | The bank took no money: pay again. If the account shows a debit, do not pay again: call the helpline.             |
-| p24 | Help and contact                 | Helpline, hours, e-mail, address, frequent questions, how to apply, feedback (GIGW). The Board gives the numbers. |
+| No. | Screen                        | What it shows                                                                                                     |
+| --- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| p01 | Home                          | Open advertisements, how to apply, latest notices. Sign up and Log in.                                            |
+| p02 | Sign up: your details         | Step 1 of 3. Name and date of birth (duplicate check), the mobile number with a fixed +91, the 6-digit code.      |
+| p03 | Sign up: email ID             | Step 2 of 3. The email ID is required (owner decision 1). The screen shows a wrong OTP and the tries left.        |
+| p04 | Sign up: password             | Step 3 of 3. The password rules before the field.                                                                 |
+| p05 | Account created               | The registration number, and the next step: the profile.                                                          |
+| p06 | Log in                        | Mobile number or registration number, and password. The error does not tell which of the 2 is wrong.              |
+| p07 | Dashboard                     | The deadline notice, my applications with the next action, open advertisements.                                   |
+| p08 | Profile                       | A summary, a section list, each section as a read view with Edit. Aadhaar is optional, last 4 digits (design §7). |
+| p09 | Advertisement and eligibility | The rules of the advertisement against the profile, before the form opens. The fee for the category.              |
+| p10 | Not eligible                  | One hard rule fails. The screen names the rule and what the candidate can do. The form does not open.             |
+| p11 | Form step 2: Communication    | After "Save and continue": the error summary at the top and each error under its field. The dependent select.     |
+| p12 | Form step 3: Upload           | 3 upload states: done, error (wrong size), uploading (progress bar with a label).                                 |
+| p13 | Form step 4: Preview          | The preview with Change for each section, the preview checklist, the declaration with the place, the lock text.   |
+| p14 | Form step 5: Payment          | The fee in 2 parts, the gateways and the bank challan (drive switch on), the refund policy link, the deadline.    |
+| p15 | Payment result unknown        | "We are confirming your payment with the bank. Check again in 30 minutes." No second payment.                     |
+| p16 | Acknowledgement               | The slip with the Kantha seal, the application number, the PDF with its format and size.                          |
+| p17 | Application and stages        | The stage timeline, the lock notice, the documents.                                                               |
+| p18 | Admit cards                   | A table of admit cards. The empty state for an application with no admit card yet.                                |
+| p19 | Dashboard in Bengali          | p07 in Bengali (§8).                                                                                              |
+| p20 | Form step in High contrast    | p11 in the GIGW contrast theme.                                                                                   |
+| p25 | Dashboard in Dark             | p07 in the Dark theme (owner answer 5).                                                                           |
+| p21 | Session warning               | The warning 2 minutes before the session ends. It is the only modal that the mockups draw.                        |
+| p22 | Reset your password           | An OTP to the mobile number of the account, then a new password. The values are examples (R1-06).                 |
+| p23 | Payment not complete          | The bank took no money: pay again. If the account shows a debit, do not pay again: call the helpline.             |
+| p24 | Help and contact              | Helpline, hours, e-mail, address, frequent questions, how to apply, feedback (GIGW). The Board gives the numbers. |
 
 ### 5.1 Rules of the flow
 
-- **Registration** has 3 steps under a stepper: your details (name, date of birth and mobile
-  number), e-mail address, password. Each OTP has 6 digits, `autocomplete="one-time-code"`, a timer
-  for a new code and the number of tries left. The values are the owner answer 7 (§13).
-- **Sign in** accepts the mobile number or the registration number. "Forgot your password?" starts
+- **Sign-up** has 3 steps under a stepper: your details (name, date of birth and mobile number),
+  email ID, password. Each OTP has 6 digits, `autocomplete="one-time-code"`, a timer for "Resend
+  OTP" and the number of tries left. The values are the owner answer 7 (§13).
+- **Log in** accepts the mobile number or the registration number. "Forgot your password?" starts
   a reset with an OTP (R1-06).
 - **The eligibility check** comes before the form (design §11.1 item 3). Each rule is one row with
   a badge "Meets the rule" or "Does not meet the rule" and the value from the profile.
-- **The form** has 6 steps. "Save and continue" saves the step. The check runs when the candidate
+- **The form** has 5 steps, with the names and the order of the 5 tabs of the legacy form (§5.3). "Save and continue" saves the step. The check runs when the candidate
   presses the button, not while the candidate types. A candidate who comes back lands on the first
   step that is not complete.
 - **Submission locks the application.** There is no withdraw and no delete. The only change is in
@@ -160,11 +162,85 @@ flowchart TD
   action again. When the bank took the money but the payment failed, the same screen says "Do not
   pay again" and gives the refund time and the helpline, with no pay action. Unknown: p15, with no
   pay action.
-- **Help** is on each screen: "Get help with this form" on each form step, the helpline in the
-  footer, and the helpline on the sign-in, payment and password screens (p06, p15, p22, p23). All
+- **Help** is on each screen: the "Need help?" panel on each form step, the helpline in the
+  footer, and the helpline on the log-in, payment and password screens (p06, p15, p22, p23). All
   go to p24.
-- **The session warning** comes 2 minutes before the end, with "Stay signed in". The saved steps
+- **The session warning** comes 2 minutes before the end, with "Stay logged in". The saved steps
   stay.
+
+### 5.2 Layout of the application form and the profile
+
+The owner said that the first screens were "not exactly professional looking at all", "specially
+the profile and Application form". All form steps (p11 to p15, p20, p21, p23) and the profile (p08)
+now use this layout. It uses the same tokens, fonts and colours as before.
+
+**Application form (p11 to p15, p23)**
+
+- 3 columns on a desktop: the steps on the left, the step in the middle, the application summary
+  and help on the right. The candidate always sees the post, the category, the fee and the last
+  date.
+- The steps are a vertical list with a state for each step ("Completed", "In progress", "Not
+  started"). The Kantha stitch joins the completed steps. After the submission, steps 1 to 4 show a
+  lock and "Submitted", with no link (owner decision 3).
+- Each step is one panel with a head, a body and a foot. Fields that go together are in 2 columns.
+  Plain lines separate the groups.
+- "Draft saved at 5:42 pm" is in the head of the panel. The foot has the back link on the left and
+  the primary button on the right. There is one primary button.
+- On a phone: one progress line "Step 2 of 5: Communication and other details" with the next step,
+  the step, then the summary and help. The primary button is full width.
+- The generator (`mockups/build.mjs`) draws the steps, the summary and the help for each page that
+  sets `formStep`. Phase B makes this frame one component.
+
+**Profile (p08)**
+
+- A summary at the top: initials, name, registration number, "Mobile number verified", "Email ID
+  verified" and "5 of 5 sections complete".
+- A section list on the left with a tick for each complete section.
+- Each section is a read view with the values in 2 columns and an "Edit" button. "Edit" opens the
+  same fields as the application form.
+- On a phone: one column, the values one under the other.
+
+### 5.3 Alignment with the legacy portal
+
+The owner asked: "The application forms' UX should somehow match with the legacy systems' UX as
+close as possible." The sources are the archived pages of the legacy portal
+(wbprb.applythrunet.co.in: `Signup.aspx` of April 2024, `Login.aspx` of March 2023, the home page
+of January 2025, from the Wayback Machine) and the code analysis
+([../discovery/01-code-analysis.md](../discovery/01-code-analysis.md) §2.2 to §2.7, §4). The
+application form of the legacy portal is behind the log-in, so no archive has it. Its tab names
+below come from the content of the tabs in the code analysis.
+
+The new screens keep the words, the steps and the order of the legacy portal. They do not keep
+what breaks WCAG 2.1 AA or plain language, for example "Click here" links and text in capitals.
+
+| Legacy portal                                                                                       | New screens                                                                                                                                                                                                                                                                                                             | Why                                         |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| "New Applicant Sign Up", "Log-In", Log out                                                          | "New applicant sign-up", "Log in", "Log out" (header, p01 to p06)                                                                                                                                                                                                                                                       | Same words                                  |
+| "Are you a new user?", "Already have an account. Log-In"                                            | "Are you a new user? Sign up" (p06), "Already have an account? Log in" (p02)                                                                                                                                                                                                                                            | Same words                                  |
+| "Forgot your Password?"                                                                             | "Forgot your password?" (p06)                                                                                                                                                                                                                                                                                           | Same words                                  |
+| "Email ID", "Mobile", "Enter Mobile OTP", "Resend OTP"                                              | "Email ID", "Mobile number", "Enter the 6-digit OTP", "Resend OTP" (p02, p03)                                                                                                                                                                                                                                           | Same words                                  |
+| Form tab 1: personal details and education                                                          | Step 1 "Personal and educational details"                                                                                                                                                                                                                                                                               | Same content and order                      |
+| Form tab 2: communication address, PS, PO, PIN, railway station, language, religion, criminal cases | Step 2 "Communication and other details" (p11). The address fields are fixed. The fields of "Other details" come from the drive configuration (design §11.1 item 4). p11 shows a sample drive that asks the religion and the criminal case question. The Board asks the religion only when a rule of the drive needs it | Same content and order                      |
+| Form tab 3: upload photo (JPG, 10 to 50 KB) and signature (JPG, 10 to 30 KB)                        | Step 3 "Upload photo and signature" (p12) with the same limits                                                                                                                                                                                                                                                          | Same limits                                 |
+| Form tab 4: preview checklist, declarations, place                                                  | Step 4 "Preview and declaration" (p13): preview, checklist, declaration, place                                                                                                                                                                                                                                          | Same content                                |
+| Form tab 5: payment, choice of payment gateway; bank challan in older drives                        | Step 5 "Payment" (p14): the fee in 2 parts (application fee and processing charge) and "Select payment gateway or bank challan". The bank challan shows only when the drive switch "Offer bank challan" is on (owner answer 8). p14 shows a drive with the switch on                                                    | Same content                                |
+| "Click here to Raise Your Query"                                                                    | "Raise a query" in the footer                                                                                                                                                                                                                                                                                           | WCAG 2.4.4: the link text tells the purpose |
+| "Refund / Cancellation Policy" in the footer                                                        | "Refund and cancellation policy" in the footer, and a link to it on p14 before the pay action. The screens do not say "no refund": the refund policy is open item 13 of the design (revision 3), and the design keeps a refund record                                                                                   | Same page                                   |
+
+These differences stay. The owner can change them:
+
+1. **Log-in name.** The legacy portal has a "User Name" that the candidate makes at sign-up. The
+   new log-in uses the mobile number or the registration number, so the candidate has 1 less
+   thing to remember. The sign-up has no "User Name" field.
+2. **Final submission.** The legacy portal submits the form after the payment. The new portal
+   locks the form at "Submit application" in step 4, before the payment (design §6.2, owner
+   decision 3).
+3. **OTP.** The legacy OTP has 5 digits and is valid for 2 hours. The new OTP has 6 digits and is
+   valid for 10 minutes (owner answer 7).
+4. **Languages.** The legacy portal is in English only. The new portal is in English and Bengali
+   (owner decision 2).
+5. **Application number.** The legacy slip shows a "Form Serial No". The new screens show
+   "Application no." in the format `WBPRB/CON/26/0041273`.
 
 ## 6. The admin console
 
@@ -189,7 +265,7 @@ denser, for staff who use it all day.
 
 ## 7. Shell and navigation
 
-- **Portal, signed out:** utility bar, header with Sign in and Register, navigation Home,
+- **Portal, signed out:** utility bar, header with Log in and Sign up, navigation Home,
   Advertisements, How to apply, FAQs.
 - **Portal, signed in:** utility bar, header with the name and the registration number, navigation
   Dashboard, Advertisements, My applications, Admit cards, Profile. There is no "Results" item in
@@ -199,7 +275,7 @@ denser, for staff who use it all day.
   Sitemap; the policies (website, privacy, terms of use, hyperlink, copyright, accessibility
   statement); "Content owned by" and "Last updated" (GIGW).
 - **Buttons:** one primary button in each view. Card actions are secondary when the page has a
-  more urgent action (the fee on the dashboard, Register on the home page).
+  more urgent action (the fee on the dashboard, Sign up on the home page).
 
 ## 8. Languages: English and Bengali
 
@@ -242,9 +318,9 @@ denser, for staff who use it all day.
 | 1.4.3 and 1.4.11 Contrast           | Text 4.5:1 or more (High contrast theme: 7:1 or more). Control borders, focus ring and stitch 3:1 or more. Measured with axe (§11).                   |
 | 1.4.4 Resize text and 1.4.10 Reflow | All type in rem. Text size A-, A, A+ (90, 100, 120 %). No content is lost at 320 px with 120 % text (§11).                                            |
 | 2.1.1 Keyboard                      | Every control is a native element. Scroll tables take the focus (`tabindex="0"`, `role="region"`, a label).                                           |
-| 2.2.1 Timing adjustable             | Session warning 2 minutes before the end, with "Stay signed in" (p21).                                                                                |
+| 2.2.1 Timing adjustable             | Session warning 2 minutes before the end, with "Stay logged in" (p21).                                                                                |
 | 2.4.1 Bypass blocks                 | "Skip to main content" is the first focusable element.                                                                                                |
-| 2.4.2 Page titled                   | The title starts with the step: "Address – Apply for Constable – WBPRB".                                                                              |
+| 2.4.2 Page titled                   | The title starts with the step: "Communication and other details – Apply for Constable – WBPRB".                                                      |
 | 2.4.7 Focus visible                 | A 3 px focus ring with a 2 px offset on every interactive element, in every theme.                                                                    |
 | 2.5.5 Target size (2.2 also)        | Controls 48 px, compact buttons 40 px, utility bar controls 32 px.                                                                                    |
 | 3.1.1 and 3.1.2 Language            | `lang` on the page and on each phrase in the other language.                                                                                          |

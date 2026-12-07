@@ -1,99 +1,39 @@
-<!-- {"title":"Payment not complete – Apply for Constable","signedIn":true,"nav":"applications","width":"form","note":"Payment failed: the bank says that it took no money. The candidate pays again. A failure with money taken shows the refund text instead (see docs/ux/README.md)."} -->
-<nav aria-label="Breadcrumb">
-  <ol class="rb-breadcrumb">
-    <li><a href="p07-dashboard.html">Dashboard</a></li>
-    <li><a href="p09-advertisement.html">Constable 2026</a></li>
-    <li aria-current="page">Application</li>
-  </ol>
-</nav>
-<div class="rb-pagehead">
-  <div>
-    <h1>Apply for Constable, 2026</h1>
-    <p class="rb-pagehead-meta">
-      Application no. <span class="rb-id">WBPRB/CON/26/0041273</span>. We save each step.
-    </p>
+<!-- {"title":"Payment not complete – Apply for Constable","signedIn":true,"nav":"applications","formStep":5,"locked":true,"stepState":"Payment failed","deadline":"Last date for payment: 15 January 2027","help":"Your bank account shows that the money was taken? Do not pay again.","note":"Payment failed: the bank says that it took no money. The candidate pays again. A failure with money taken shows the refund text instead (see docs/ux/README.md)."} -->
+<div class="ux-stack-panels">
+  <div class="rb-notice rb-notice-danger" role="alert">
+    {{icon:alert}}
+    <div>
+      <p class="rb-notice-title">Your payment did not complete</p>
+      <p>
+        The bank says that it did not take the money. Your application is saved. Pay the fee again
+        before 15 January 2027.
+      </p>
+    </div>
   </div>
-  <div class="rb-pagehead-actions">
-    <a class="rb-btn rb-btn-tertiary" href="p24-help.html">Get help with this form</a>
-  </div>
+  <section class="ux-panel" aria-labelledby="s5">
+    <div class="ux-panel-head">
+      <h2 id="s5">Pay the fee again</h2>
+      <p>You can use the same payment gateway or a different one.</p>
+    </div>
+    <div class="ux-panel-body">
+      <dl class="rb-facts ux-m0">
+        <div>
+          <dt>Amount</dt>
+          <dd>₹170</dd>
+        </div>
+        <div>
+          <dt>Failed attempt</dt>
+          <dd>7 Dec 2026, 6:02 pm</dd>
+        </div>
+        <div>
+          <dt>Payment reference</dt>
+          <dd><span class="rb-id">PAY 2612 0700 1183</span></dd>
+        </div>
+      </dl>
+    </div>
+    <div class="ux-panel-foot">
+      <a class="rb-btn rb-btn-tertiary ux-back" href="p07-dashboard.html">Go to dashboard</a>
+      <a class="rb-btn rb-btn-primary" href="p14-pay.html">Pay ₹170 again</a>
+    </div>
+  </section>
 </div>
-<ol class="rb-stepper" aria-label="Application steps">
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Personal details</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Address</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Qualification</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"
-        ><span class="rb-sr">Completed: </span>Photo and signature</span
-      ></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"
-        ><span class="rb-sr">Completed: </span>Review and declare</span
-      ></a
-    >
-  </li>
-  <li class="rb-step" data-state="current" aria-current="step">
-    <span class="rb-step-mark">6</span><span class="rb-step-label">Pay fee</span>
-  </li>
-</ol>
-<p class="rb-stepper-compact"><strong>Pay fee</strong>Step 6 of 6</p>
-<div class="rb-notice rb-notice-danger ux-top" role="alert">
-  {{icon:alert}}
-  <div>
-    <p class="rb-notice-title">Your payment did not complete</p>
-    <p>
-      The bank says that it did not take the money. Your application is saved. Pay the fee again
-      before 15 January 2027.
-    </p>
-  </div>
-</div>
-<section class="rb-section ux-top" aria-labelledby="s6">
-  <div class="rb-section-head">
-    <h2 id="s6">Pay the fee again</h2>
-    <p>You can use the same method or a different one.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <dl class="rb-facts">
-    <div>
-      <dt>Amount</dt>
-      <dd>₹170</dd>
-    </div>
-    <div>
-      <dt>Failed attempt</dt>
-      <dd>7 Dec 2026, 6:02 pm</dd>
-    </div>
-    <div>
-      <dt>Reference</dt>
-      <dd><span class="rb-id">PAY 2612 0700 1183</span></dd>
-    </div>
-  </dl>
-  <div class="rb-actions ux-gap-top">
-    <a class="rb-btn rb-btn-primary" href="p14-pay.html">Pay ₹170 fee</a
-    ><a class="rb-btn rb-btn-tertiary" href="p07-dashboard.html">Go to dashboard</a>
-  </div>
-  <p class="rb-small ux-gap-top">
-    Your bank account shows that the money was taken? Do not pay again. Call the helpline
-    <span class="ux-slot">number from the Board</span> with the reference above.
-    <a href="p24-help.html">Help and contact</a>
-  </p>
-</section>

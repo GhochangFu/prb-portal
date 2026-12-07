@@ -1,226 +1,168 @@
-<!-- {"title":"Profile","signedIn":true,"nav":"profile","width":"form","note":"The profile: details that each new application copies (personal, contact, address, education, language). Aadhaar is optional."} -->
-<div class="rb-pagehead">
-  <div>
-    <h1>Profile</h1>
-    <p class="rb-pagehead-lead">
-      Each new application copies these details. A change here does not change an application that
-      you submitted.
+<!-- {"title":"Profile","signedIn":true,"nav":"profile","note":"The profile: a summary at the top, a section list on the left, each section as a read view with an Edit action. Each new application copies these details. Aadhaar is optional."} -->
+<div class="ux-apphead">
+  <h1>Your profile</h1>
+  <p class="rb-pagehead-meta">
+    Each new application copies these details. A change here does not change an application that you
+    submitted.
+  </p>
+</div>
+<section class="ux-panel ux-profile-card" aria-label="Summary">
+  <span class="ux-avatar" aria-hidden="true">AM</span>
+  <div class="ux-profile-id">
+    <p class="ux-profile-name">ANANYA MONDAL</p>
+    <p class="rb-small">Registration no. <span class="rb-id">WBPRB25R0412887</span></p>
+    <p class="ux-verified">
+      <span>{{icon:check}}Mobile number verified</span><span>{{icon:check}}Email ID verified</span>
     </p>
+  </div>
+  <div class="ux-profile-meter">
+    <p>
+      <strong>5 of 5 sections complete</strong
+      ><span class="rb-small">You can apply to open advertisements.</span>
+    </p>
+    <progress max="5" value="5" aria-label="5 of 5 sections complete">5 of 5</progress>
+  </div>
+</section>
+<div class="ux-app ux-app-2">
+  <nav class="ux-secnav" aria-label="Profile sections">
+    <ul>
+      <li><a href="#personal" aria-current="true">{{icon:check}}Personal details</a></li>
+      <li><a href="#contact">{{icon:check}}Contact details</a></li>
+      <li><a href="#address">{{icon:check}}Address</a></li>
+      <li><a href="#education">{{icon:check}}Education</a></li>
+      <li><a href="#language">{{icon:check}}Language</a></li>
+    </ul>
+  </nav>
+  <div class="ux-app-main ux-stack-panels">
+    <section class="ux-panel" id="personal" aria-labelledby="h-personal">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-personal">Personal details</h2>
+          <p>As written in your Madhyamik admit card.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> personal details</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Candidate's name</dt>
+          <dd>ANANYA MONDAL</dd>
+        </div>
+        <div>
+          <dt>Date of birth</dt>
+          <dd>14 August 2003</dd>
+        </div>
+        <div>
+          <dt>Father's name</dt>
+          <dd>SUBRATA MONDAL</dd>
+        </div>
+        <div>
+          <dt>Mother's name</dt>
+          <dd>MITA MONDAL</dd>
+        </div>
+        <div>
+          <dt>Gender</dt>
+          <dd>Female</dd>
+        </div>
+        <div>
+          <dt>Category</dt>
+          <dd>Other Backward Classes (OBC-A)</dd>
+        </div>
+        <div>
+          <dt>Aadhaar number (optional)</dt>
+          <dd>XXXX XXXX 4821</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="ux-panel" id="contact" aria-labelledby="h-contact">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-contact">Contact details</h2>
+          <p>A change needs an OTP on the old and on the new number or address.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Change<span class="rb-sr"> contact details</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Mobile number</dt>
+          <dd>+91 98765 43210</dd>
+        </div>
+        <div>
+          <dt>Email ID</dt>
+          <dd>ananya.mondal@example.com</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="ux-panel" id="address" aria-labelledby="h-address">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-address">Address</h2>
+          <p>You can change it in each application too.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> address</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Permanent address</dt>
+          <dd>12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303</dd>
+        </div>
+        <div>
+          <dt>Address for communication</dt>
+          <dd>Same as the permanent address</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="ux-panel" id="education" aria-labelledby="h-education">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-education">Education</h2>
+          <p>The eligibility check uses these details.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> education</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Madhyamik</dt>
+          <dd>
+            West Bengal Board of Secondary Education, 2019<span class="ux-dd-sub"
+              >Roll number <span class="rb-id">0412 1190 0087</span></span
+            >
+          </dd>
+        </div>
+        <div>
+          <dt>Higher Secondary</dt>
+          <dd>West Bengal Council of Higher Secondary Education, 2021</dd>
+        </div>
+      </dl>
+      <div class="ux-panel-foot ux-panel-foot-plain"><a href="#">Add a qualification</a></div>
+    </section>
+    <section class="ux-panel" id="language" aria-labelledby="h-language">
+      <div class="ux-panel-head ux-panel-head-row">
+        <div>
+          <h2 id="h-language">Language</h2>
+          <p>Some posts need knowledge of Bengali or Nepali.</p>
+        </div>
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="#"
+          >{{icon:pen}}Edit<span class="rb-sr"> language</span></a
+        >
+      </div>
+      <dl class="ux-dl ux-panel-body">
+        <div>
+          <dt>Bengali</dt>
+          <dd>Read, write and speak</dd>
+        </div>
+        <div>
+          <dt>Nepali</dt>
+          <dd>No</dd>
+        </div>
+      </dl>
+    </section>
   </div>
 </div>
-<section class="rb-section" aria-labelledby="pd">
-  <div class="rb-section-head">
-    <h2 id="pd">Personal details</h2>
-    <p>As written in your Madhyamik admit card.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <p class="rb-hint ux-req-note">
-    Fields marked <span class="rb-req" aria-hidden="true">*</span
-    ><span class="rb-sr">with a star</span> are required.
-  </p>
-  <div class="rb-field">
-    <label class="rb-label" for="n"
-      >Candidate's name<span class="rb-req" aria-hidden="true">*</span></label
-    >
-    <p class="rb-hint" id="n-h">In capital letters. No title such as Sri or Smt.</p>
-    <input
-      class="rb-input rb-w-md"
-      id="n"
-      required
-      aria-describedby="n-h"
-      value="ANANYA MONDAL"
-      autocomplete="name"
-      spellcheck="false"
-    />
-  </div>
-  <div class="rb-field">
-    <label class="rb-label" for="f"
-      >Father's name<span class="rb-req" aria-hidden="true">*</span></label
-    >
-    <input class="rb-input rb-w-md" id="f" required value="SUBRATA MONDAL" spellcheck="false" />
-  </div>
-  <div class="rb-field">
-    <label class="rb-label" for="mo"
-      >Mother's name<span class="rb-req" aria-hidden="true">*</span></label
-    >
-    <input class="rb-input rb-w-md" id="mo" required value="MITA MONDAL" spellcheck="false" />
-  </div>
-  <fieldset class="rb-fieldset">
-    <legend class="rb-legend">Date of birth<span class="rb-req" aria-hidden="true">*</span></legend>
-    <p class="rb-hint ux-hint-gap">For example, 14 08 2003</p>
-    <div class="rb-dob">
-      <div class="rb-field">
-        <label class="rb-label" for="dd">Day</label
-        ><input
-          class="rb-input rb-w-xs"
-          id="dd"
-          required
-          inputmode="numeric"
-          autocomplete="bday-day"
-          value="14"
-        />
-      </div>
-      <div class="rb-field">
-        <label class="rb-label" for="mm">Month</label
-        ><input
-          class="rb-input rb-w-xs"
-          id="mm"
-          required
-          inputmode="numeric"
-          autocomplete="bday-month"
-          value="08"
-        />
-      </div>
-      <div class="rb-field">
-        <label class="rb-label" for="yy">Year</label
-        ><input
-          class="rb-input rb-w-sm"
-          id="yy"
-          required
-          inputmode="numeric"
-          autocomplete="bday-year"
-          value="2003"
-        />
-      </div>
-    </div>
-  </fieldset>
-  <fieldset class="rb-fieldset">
-    <legend class="rb-legend">Gender<span class="rb-req" aria-hidden="true">*</span></legend>
-    <div class="rb-choices rb-choices-inline">
-      <label class="rb-choice"><input type="radio" name="g" required /><span>Male</span></label>
-      <label class="rb-choice"><input type="radio" name="g" checked /><span>Female</span></label>
-      <label class="rb-choice"><input type="radio" name="g" /><span>Transgender</span></label>
-    </div>
-  </fieldset>
-  <fieldset class="rb-fieldset">
-    <legend class="rb-legend">Category<span class="rb-req" aria-hidden="true">*</span></legend>
-    <p class="rb-hint">
-      Choose the category on your certificate from the Government of West Bengal.
-    </p>
-    <div class="rb-choices ux-choices-w">
-      <label class="rb-choice rb-choice-card"
-        ><input type="radio" name="c" required /><span class="rb-choice-text"
-          >General (Unreserved)</span
-        ></label
-      >
-      <label class="rb-choice rb-choice-card"
-        ><input type="radio" name="c" checked /><span class="rb-choice-text"
-          >Other Backward Classes (OBC-A)<small
-            >You upload your OBC-A certificate in each application</small
-          ></span
-        ></label
-      >
-      <label class="rb-choice rb-choice-card"
-        ><input type="radio" name="c" /><span class="rb-choice-text"
-          >Other Backward Classes (OBC-B)</span
-        ></label
-      >
-      <label class="rb-choice rb-choice-card"
-        ><input type="radio" name="c" /><span class="rb-choice-text"
-          >Scheduled Caste (SC)</span
-        ></label
-      >
-      <label class="rb-choice rb-choice-card"
-        ><input type="radio" name="c" /><span class="rb-choice-text"
-          >Scheduled Tribe (ST)</span
-        ></label
-      >
-    </div>
-  </fieldset>
-  <div class="rb-field">
-    <label class="rb-label" for="aad"
-      >Aadhaar number <span class="rb-optional">(optional)</span></label
-    >
-    <p class="rb-hint" id="aad-h">We keep it encrypted and show only the last 4 digits.</p>
-    <input
-      class="rb-input rb-w-sm"
-      id="aad"
-      readonly
-      value="XXXX XXXX 4821"
-      aria-describedby="aad-h"
-    />
-  </div>
-  <div class="rb-actions">
-    <button class="rb-btn rb-btn-primary" type="button">Save profile</button>
-  </div>
-  <p class="rb-form-status" role="status">Saved at 5:42 pm</p>
-</section>
-<section class="rb-section" aria-labelledby="ct">
-  <div class="rb-section-head">
-    <h2 id="ct">Contact details</h2>
-    <p>A change needs a code on the old number or address and on the new one.</p>
-  </div>
-  <hr class="rb-stitch" />
-
-  <dl class="rb-facts ux-facts-2">
-    <div>
-      <dt>Mobile number</dt>
-      <dd>+91 98765 43210</dd>
-    </div>
-    <div>
-      <dt>E-mail address</dt>
-      <dd>ananya.mondal@example.com</dd>
-    </div>
-  </dl>
-
-  <p class="ux-link-row">
-    <a href="#">Change mobile number</a><a href="#">Change e-mail address</a>
-  </p>
-</section>
-<section class="rb-section" aria-labelledby="ad">
-  <div class="rb-section-head">
-    <h2 id="ad">Address</h2>
-    <p>Each application copies this address. You can change it in the application.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <dl class="rb-facts">
-    <div>
-      <dt>Permanent address</dt>
-      <dd>12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303</dd>
-    </div>
-    <div>
-      <dt>Address for communication</dt>
-      <dd>Same as the permanent address</dd>
-    </div>
-  </dl>
-  <p class="ux-link-row"><a href="#">Change address</a></p>
-</section>
-<section class="rb-section" aria-labelledby="education">
-  <div class="rb-section-head">
-    <h2 id="education">Education</h2>
-    <p>The eligibility check uses these details. Add each qualification that you have passed.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <dl class="rb-facts">
-    <div>
-      <dt>Madhyamik</dt>
-      <dd>
-        West Bengal Board of Secondary Education, 2019, roll number
-        <span class="rb-id">0412 1190 0087</span>
-      </dd>
-    </div>
-    <div>
-      <dt>Higher Secondary</dt>
-      <dd>West Bengal Council of Higher Secondary Education, 2021</dd>
-    </div>
-  </dl>
-  <p class="ux-link-row"><a href="#">Add a qualification</a><a href="#">Change education</a></p>
-</section>
-<section class="rb-section" aria-labelledby="lg">
-  <div class="rb-section-head">
-    <h2 id="lg">Language</h2>
-    <p>Some posts need knowledge of Bengali or Nepali.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <dl class="rb-facts">
-    <div>
-      <dt>Bengali</dt>
-      <dd>Read, write and speak</dd>
-    </div>
-    <div>
-      <dt>Nepali</dt>
-      <dd>No</dd>
-    </div>
-  </dl>
-  <p class="ux-link-row"><a href="#">Change language</a></p>
-</section>

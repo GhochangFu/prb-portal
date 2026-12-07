@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Mockup p12 for the owner. The photo thumbnail is an icon here; the product shows the uploaded photo. Form step 4 of 6: uploads in 3 states (done, error, uploading)."
+      content="Mockup p12 for the owner. The photo thumbnail is an icon here; the product shows the uploaded photo. Form step 3 of 5: uploads in 3 states (done, error, uploading). The KB limits are the limits of the legacy form."
     />
-    <title>Photo and signature – Apply for Constable – WBPRB</title>
+    <title>Upload photo and signature – Apply for Constable – WBPRB</title>
     <link rel="stylesheet" href="assets/fonts.css" />
     <link rel="stylesheet" href="assets/tokens.css" />
     <link rel="stylesheet" href="../../design-system/components/bundle.css" />
@@ -79,7 +79,7 @@
                 Reg. no. <span class="rb-id">WBPRB25R0412887</span>
               </div>
             </div>
-            <a class="rb-btn rb-btn-secondary rb-btn-sm" href="p06-sign-in.html">Sign out</a>
+            <a class="rb-btn rb-btn-secondary rb-btn-sm" href="p06-sign-in.html">Log out</a>
           </div>
           <button
             type="button"
@@ -103,7 +103,7 @@
         ><a href="p18-admit-card.html">Admit cards</a><a href="p08-profile.html">Profile</a>
       </div>
     </nav>
-    <main id="main" class="rb-page ux-form">
+    <main id="main" class="rb-page">
       <nav aria-label="Breadcrumb">
         <ol class="rb-breadcrumb">
           <li><a href="p07-dashboard.html">Dashboard</a></li>
@@ -111,154 +111,209 @@
           <li aria-current="page">Application</li>
         </ol>
       </nav>
-      <div class="rb-pagehead">
-        <div>
-          <h1>Apply for Constable, 2026</h1>
-          <p class="rb-pagehead-meta">
-            Application no. <span class="rb-id">WBPRB/CON/26/0041273</span>. We save each step.
-          </p>
-        </div>
-        <div class="rb-pagehead-actions">
-          <a class="rb-btn rb-btn-tertiary" href="p24-help.html">Get help with this form</a>
-        </div>
+      <div class="ux-apphead">
+        <h1>Apply for Lady Constable, 2026</h1>
+        <p class="rb-pagehead-meta">
+          Application no. <span class="rb-id">WBPRB/CON/26/0041273</span>
+        </p>
       </div>
-      <ol class="rb-stepper" aria-label="Application steps">
-        <li class="rb-step" data-state="done">
-          <a href="#"
-            ><span class="rb-step-mark"
-              ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 6 9 17l-5-5" /></svg></span
-            ><span class="rb-step-label"
-              ><span class="rb-sr">Completed: </span>Personal details</span
-            ></a
-          >
-        </li>
-        <li class="rb-step" data-state="done">
-          <a href="#"
-            ><span class="rb-step-mark"
-              ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 6 9 17l-5-5" /></svg></span
-            ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Address</span></a
-          >
-        </li>
-        <li class="rb-step" data-state="done">
-          <a href="#"
-            ><span class="rb-step-mark"
-              ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 6 9 17l-5-5" /></svg></span
-            ><span class="rb-step-label"
-              ><span class="rb-sr">Completed: </span>Qualification</span
-            ></a
-          >
-        </li>
-        <li class="rb-step" data-state="current" aria-current="step">
-          <span class="rb-step-mark">4</span><span class="rb-step-label">Photo and signature</span>
-        </li>
-        <li class="rb-step" data-state="upcoming">
-          <span class="rb-step-mark">5</span><span class="rb-step-label">Review and declare</span>
-        </li>
-        <li class="rb-step" data-state="upcoming">
-          <span class="rb-step-mark">6</span><span class="rb-step-label">Pay fee</span>
-        </li>
-      </ol>
-      <p class="rb-stepper-compact"><strong>Photo and signature</strong>Step 4 of 6</p>
-      <section class="rb-section" aria-labelledby="s4">
-        <div class="rb-section-head">
-          <h2 id="s4">Photo and signature</h2>
-          <p>We check the type and the size of each file before it goes up.</p>
-        </div>
-        <hr class="rb-stitch" />
-        <div class="ux-uploads">
-          <div class="rb-upload" data-state="done">
-            <div class="rb-upload-thumb" aria-hidden="true">
-              <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-            </div>
-            <div class="rb-upload-body">
-              <p class="rb-upload-title">
-                Photograph<span class="rb-req" aria-hidden="true">*</span>
-              </p>
-              <p class="rb-upload-file">
+      <div class="ux-app">
+        <nav class="ux-vsteps-wrap" aria-label="Application steps">
+          <ol class="ux-vsteps">
+            <li data-state="done">
+              <span class="ux-vstep-mark" aria-hidden="true"
+                ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5" /></svg></span
+              ><span class="ux-vstep-text"
+                ><a href="#">Personal and educational details</a
+                ><span class="ux-vstep-state">Completed</span></span
+              >
+            </li>
+            <li data-state="done">
+              <span class="ux-vstep-mark" aria-hidden="true"
+                ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5" /></svg></span
+              ><span class="ux-vstep-text"
+                ><a href="#">Communication and other details</a
+                ><span class="ux-vstep-state">Completed</span></span
+              >
+            </li>
+            <li data-state="current" aria-current="step">
+              <span class="ux-vstep-mark" aria-hidden="true">3</span
+              ><span class="ux-vstep-text"
+                >Upload photo and signature<span class="ux-vstep-state">In progress</span></span
+              >
+            </li>
+            <li data-state="upcoming">
+              <span class="ux-vstep-mark" aria-hidden="true">4</span
+              ><span class="ux-vstep-text"
+                >Preview and declaration<span class="ux-vstep-state">Not started</span></span
+              >
+            </li>
+            <li data-state="upcoming">
+              <span class="ux-vstep-mark" aria-hidden="true">5</span
+              ><span class="ux-vstep-text"
+                >Payment<span class="ux-vstep-state">Not started</span></span
+              >
+            </li>
+          </ol>
+        </nav>
+        <div class="ux-app-main">
+          <div class="ux-mstep">
+            <p>
+              <strong>Step 3 of 5: Upload photo and signature</strong
+              ><span>Next: Preview and declaration</span>
+            </p>
+            <progress max="5" value="3" aria-label="Step 3 of 5">Step 3 of 5</progress>
+          </div>
+          <section class="ux-panel" aria-labelledby="s3">
+            <div class="ux-panel-head ux-panel-head-row">
+              <div>
+                <h2 id="s3">Upload photo and signature</h2>
+                <p>We check the type and the size of each file before it goes up.</p>
+              </div>
+              <p class="ux-saved" role="status">
                 <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M20 6 9 17l-5-5" /></svg
-                ><span>ananya-photo.jpg, 38 KB</span>
+                >Photograph saved at 5:47 pm
               </p>
-              <ul class="rb-upload-spec">
-                <li>
-                  JPG, 20 to 50 KB, 3.5 × 4.5 cm, white background, taken in the last 3 months
-                </li>
-              </ul>
-              <div class="rb-actions">
-                <button class="rb-btn rb-btn-secondary rb-btn-sm" type="button">Replace</button
-                ><button class="rb-btn rb-btn-tertiary rb-btn-sm" type="button">Remove</button>
+            </div>
+            <div class="ux-panel-body">
+              <div class="ux-uploads">
+                <div class="rb-upload" data-state="done">
+                  <div class="rb-upload-thumb" aria-hidden="true">
+                    <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  </div>
+                  <div class="rb-upload-body">
+                    <p class="rb-upload-title">
+                      Photograph<span class="rb-req" aria-hidden="true">*</span>
+                    </p>
+                    <p class="rb-upload-file">
+                      <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20 6 9 17l-5-5" /></svg
+                      ><span>ananya-photo.jpg, 38 KB</span>
+                    </p>
+                    <ul class="rb-upload-spec">
+                      <li>
+                        JPG, 10 to 50 KB, 3.5 × 4.5 cm, white background, taken in the last 3 months
+                      </li>
+                    </ul>
+                    <div class="rb-actions">
+                      <button class="rb-btn rb-btn-secondary rb-btn-sm" type="button">
+                        Replace</button
+                      ><button class="rb-btn rb-btn-tertiary rb-btn-sm" type="button">
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="rb-upload" data-state="error">
+                  <div class="rb-upload-thumb rb-upload-thumb-sign" aria-hidden="true">
+                    <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    </svg>
+                  </div>
+                  <div class="rb-upload-body">
+                    <p class="rb-upload-title">
+                      Signature<span class="rb-req" aria-hidden="true">*</span>
+                    </p>
+                    <p class="rb-error-msg">
+                      <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" x2="12" y1="8" y2="12" />
+                        <line x1="12" x2="12.01" y1="16" y2="16" /></svg
+                      >This file is 84 KB. Upload a signature between 10 KB and 30 KB
+                    </p>
+                    <ul class="rb-upload-spec">
+                      <li>JPG, 10 to 30 KB, black ink on white paper</li>
+                    </ul>
+                    <div class="rb-actions">
+                      <label class="rb-btn rb-btn-secondary rb-btn-sm"
+                        ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                          <polyline points="17 8 12 3 7 8" />
+                          <line x1="12" x2="12" y1="3" y2="15" /></svg
+                        >Choose signature<input type="file" accept="image/jpeg" class="rb-sr"
+                      /></label>
+                    </div>
+                  </div>
+                </div>
+                <div class="rb-upload" data-state="uploading">
+                  <div class="rb-upload-thumb" aria-hidden="true">
+                    <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                    </svg>
+                  </div>
+                  <div class="rb-upload-body">
+                    <p class="rb-upload-title">
+                      OBC-A certificate<span class="rb-req" aria-hidden="true">*</span>
+                    </p>
+                    <p class="rb-upload-file">obc-a-certificate.pdf, 412 KB. Uploading 64%</p>
+                    <progress
+                      class="ux-progress"
+                      max="100"
+                      value="64"
+                      aria-label="Uploading OBC-A certificate"
+                    >
+                      64%
+                    </progress>
+                    <ul class="rb-upload-spec">
+                      <li>
+                        PDF, up to 500 KB. You need it because you chose OBC-A in your profile
+                      </li>
+                    </ul>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="rb-upload" data-state="error">
-            <div class="rb-upload-thumb rb-upload-thumb-sign" aria-hidden="true">
-              <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-              </svg>
+            <div class="ux-panel-foot">
+              <a class="rb-btn rb-btn-tertiary ux-back" href="#">Back to communication details</a>
+              <button class="rb-btn rb-btn-primary" type="button">Save and continue</button>
             </div>
-            <div class="rb-upload-body">
-              <p class="rb-upload-title">
-                Signature<span class="rb-req" aria-hidden="true">*</span>
-              </p>
-              <p class="rb-error-msg">
-                <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" x2="12" y1="8" y2="12" />
-                  <line x1="12" x2="12.01" y1="16" y2="16" /></svg
-                >This file is 84 KB. Upload a signature between 10 KB and 30 KB
-              </p>
-              <ul class="rb-upload-spec">
-                <li>JPG, 10 to 30 KB, black ink on white paper</li>
-              </ul>
-              <div class="rb-actions">
-                <label class="rb-btn rb-btn-secondary rb-btn-sm"
-                  ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="17 8 12 3 7 8" />
-                    <line x1="12" x2="12" y1="3" y2="15" /></svg
-                  >Choose signature<input type="file" accept="image/jpeg" class="rb-sr"
-                /></label>
+          </section>
+        </div>
+        <aside class="ux-aside" aria-label="Your application">
+          <section class="ux-panel ux-panel-tight" aria-labelledby="sum">
+            <h2 id="sum" class="ux-aside-title">Your application</h2>
+            <dl class="ux-kv">
+              <div>
+                <dt>Post</dt>
+                <dd>Lady Constable</dd>
               </div>
-            </div>
-          </div>
-          <div class="rb-upload" data-state="uploading">
-            <div class="rb-upload-thumb" aria-hidden="true">
+              <div>
+                <dt>Advt. no.</dt>
+                <dd class="ux-nowrap">WBPRB/CON/2026/01</dd>
+              </div>
+              <div>
+                <dt>Category</dt>
+                <dd>OBC-A</dd>
+              </div>
+              <div>
+                <dt>Fee</dt>
+                <dd>₹170</dd>
+              </div>
+            </dl>
+            <p class="rb-deadline">
               <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-              </svg>
-            </div>
-            <div class="rb-upload-body">
-              <p class="rb-upload-title">
-                OBC-A certificate<span class="rb-req" aria-hidden="true">*</span>
-              </p>
-              <p class="rb-upload-file">obc-a-certificate.pdf, 412 KB. Uploading 64%</p>
-              <progress
-                class="ux-progress"
-                max="100"
-                value="64"
-                aria-label="Uploading OBC-A certificate"
-              >
-                64%
-              </progress>
-              <ul class="rb-upload-spec">
-                <li>PDF, up to 500 KB. You need it because you chose OBC-A in your profile</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div class="rb-actions">
-          <button class="rb-btn rb-btn-primary" type="button">Save and continue</button
-          ><a class="rb-btn rb-btn-secondary" href="#">Back</a>
-        </div>
-        <p class="rb-form-status" role="status">Photograph saved at 5:47 pm</p>
-      </section>
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" /></svg
+              >Last date: 15 January 2027, 11:59 pm
+            </p>
+          </section>
+          <section class="ux-panel ux-panel-tight" aria-labelledby="hlp">
+            <h2 id="hlp" class="ux-aside-title">Need help?</h2>
+            <p class="rb-small">
+              Use a recent photo with a white background. Log in black ink on white paper. Call the
+              helpline <span class="ux-slot">number from the Board</span>.
+            </p>
+            <p class="rb-small"><a href="p24-help.html">Help and contact</a></p>
+          </section>
+        </aside>
+      </div>
     </main>
     <footer class="rb-footer">
       <div class="rb-footer-in">
@@ -274,6 +329,7 @@
           <h2>Help and contact</h2>
           <ul>
             <li><a href="p24-help.html">Help and contact</a></li>
+            <li><a href="p24-help.html#call">Raise a query</a></li>
             <li><a href="p24-help.html#faq">FAQs</a></li>
             <li><a href="p24-help.html#feedback">Feedback</a></li>
             <li><a href="#">Sitemap</a></li>
@@ -285,6 +341,7 @@
             <li><a href="#">Website policy</a></li>
             <li><a href="#">Privacy policy</a></li>
             <li><a href="#">Terms of use</a></li>
+            <li><a href="#">Refund and cancellation policy</a></li>
             <li><a href="#">Hyperlink policy</a></li>
             <li><a href="#">Copyright policy</a></li>
             <li><a href="#">Accessibility statement</a></li>

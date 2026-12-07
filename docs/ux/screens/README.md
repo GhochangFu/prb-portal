@@ -9,27 +9,27 @@ the Board must give.
 
 ## p01: Home
 
-Public home: open advertisements, notices, register or sign in.
+Public home: open advertisements, notices, register or log in.
 
 <img src="p01-home-desktop.png" alt="p01 Home, desktop" width="640"> <img src="p01-home-mobile.png" alt="p01 Home, phone" width="195">
 
-## p02: Your details – Register
+## p02: Your details – Sign up
 
 Registration step 1 of 3: name and date of birth (for the duplicate check), then the mobile number with OTP (the code is sent).
 
-<img src="p02-register-mobile-desktop.png" alt="p02 Your details – Register, desktop" width="640"> <img src="p02-register-mobile-mobile.png" alt="p02 Your details – Register, phone" width="195">
+<img src="p02-register-mobile-desktop.png" alt="p02 Your details – Sign up, desktop" width="640"> <img src="p02-register-mobile-mobile.png" alt="p02 Your details – Sign up, phone" width="195">
 
-## p03: E-mail address – Register
+## p03: Email ID – Sign up
 
-Registration step 2 of 3: e-mail address with OTP (required, owner decision 1). Shows a wrong code.
+Registration step 2 of 3: email ID with OTP (required, owner decision 1). Shows a wrong code.
 
-<img src="p03-register-email-desktop.png" alt="p03 E-mail address – Register, desktop" width="640"> <img src="p03-register-email-mobile.png" alt="p03 E-mail address – Register, phone" width="195">
+<img src="p03-register-email-desktop.png" alt="p03 Email ID – Sign up, desktop" width="640"> <img src="p03-register-email-mobile.png" alt="p03 Email ID – Sign up, phone" width="195">
 
-## p04: Password – Register
+## p04: Password – Sign up
 
 Registration step 3 of 3: password.
 
-<img src="p04-register-password-desktop.png" alt="p04 Password – Register, desktop" width="640"> <img src="p04-register-password-mobile.png" alt="p04 Password – Register, phone" width="195">
+<img src="p04-register-password-desktop.png" alt="p04 Password – Sign up, desktop" width="640"> <img src="p04-register-password-mobile.png" alt="p04 Password – Sign up, phone" width="195">
 
 ## p05: Account created
 
@@ -37,11 +37,11 @@ Registration done: the registration number, next step is the profile.
 
 <img src="p05-registered-desktop.png" alt="p05 Account created, desktop" width="640"> <img src="p05-registered-mobile.png" alt="p05 Account created, phone" width="195">
 
-## p06: Sign in
+## p06: Log in
 
-Candidate sign-in with an error after a wrong password.
+Candidate log-in with an error after a wrong password.
 
-<img src="p06-sign-in-desktop.png" alt="p06 Sign in, desktop" width="640"> <img src="p06-sign-in-mobile.png" alt="p06 Sign in, phone" width="195">
+<img src="p06-sign-in-desktop.png" alt="p06 Log in, desktop" width="640"> <img src="p06-sign-in-mobile.png" alt="p06 Log in, phone" width="195">
 
 ## p07: Dashboard
 
@@ -51,7 +51,7 @@ What to do next, my applications, open advertisements.
 
 ## p08: Profile
 
-The profile: details that each new application copies (personal, contact, address, education, language). Aadhaar is optional.
+The profile: a summary at the top, a section list on the left, each section as a read view with an Edit action. Each new application copies these details. Aadhaar is optional.
 
 <img src="p08-profile-desktop.png" alt="p08 Profile, desktop" width="640"> <img src="p08-profile-mobile.png" alt="p08 Profile, phone" width="195">
 
@@ -67,29 +67,29 @@ Eligibility check that fails one hard rule: the candidate is told which rule and
 
 <img src="p10-eligibility-fail-desktop.png" alt="p10 Sub-Inspector 2026: not eligible, desktop" width="640"> <img src="p10-eligibility-fail-mobile.png" alt="p10 Sub-Inspector 2026: not eligible, phone" width="195">
 
-## p11: Address – Apply for Constable
+## p11: Communication and other details – Apply for Constable
 
-Form step 2 of 6 after Save and continue: error summary and the errors under the fields.
+Form step 2 of 5 after Save and continue: error summary and the errors under the fields. The 5 steps have the names and the order of the 5 tabs of the legacy form. The fields of Other details come from the drive configuration (design §11.1 item 4). This sample drive asks the religion and the criminal case question.
 
-<img src="p11-form-address-desktop.png" alt="p11 Address – Apply for Constable, desktop" width="640"> <img src="p11-form-address-mobile.png" alt="p11 Address – Apply for Constable, phone" width="195">
+<img src="p11-form-address-desktop.png" alt="p11 Communication and other details – Apply for Constable, desktop" width="640"> <img src="p11-form-address-mobile.png" alt="p11 Communication and other details – Apply for Constable, phone" width="195">
 
-## p12: Photo and signature – Apply for Constable
+## p12: Upload photo and signature – Apply for Constable
 
-The photo thumbnail is an icon here; the product shows the uploaded photo. Form step 4 of 6: uploads in 3 states (done, error, uploading).
+The photo thumbnail is an icon here; the product shows the uploaded photo. Form step 3 of 5: uploads in 3 states (done, error, uploading). The KB limits are the limits of the legacy form.
 
-<img src="p12-documents-desktop.png" alt="p12 Photo and signature – Apply for Constable, desktop" width="640"> <img src="p12-documents-mobile.png" alt="p12 Photo and signature – Apply for Constable, phone" width="195">
+<img src="p12-documents-desktop.png" alt="p12 Upload photo and signature – Apply for Constable, desktop" width="640"> <img src="p12-documents-mobile.png" alt="p12 Upload photo and signature – Apply for Constable, phone" width="195">
 
-## p13: Review and declare – Apply for Constable
+## p13: Preview and declaration – Apply for Constable
 
-Form step 5 of 6: the review list and the declaration. After submission the application is locked (no withdraw, owner decision 3).
+Form step 4 of 5: the preview, the preview checklist and the declaration with the place, as in the legacy form. After submission the application is locked (no withdraw, owner decision 3).
 
-<img src="p13-review-desktop.png" alt="p13 Review and declare – Apply for Constable, desktop" width="640"> <img src="p13-review-mobile.png" alt="p13 Review and declare – Apply for Constable, phone" width="195">
+<img src="p13-review-desktop.png" alt="p13 Preview and declaration – Apply for Constable, desktop" width="640"> <img src="p13-review-mobile.png" alt="p13 Preview and declaration – Apply for Constable, phone" width="195">
 
-## p14: Pay fee – Apply for Constable
+## p14: Payment – Apply for Constable
 
-Form step 6 of 6: pay the fee. The gateway is not chosen yet (design §19 item 1).
+Form step 5 of 5: pay the fee. The fee has 2 parts and the candidate selects the payment gateway, as in the legacy form. This sample drive has the drive switch Offer bank challan on (owner answer 8), so the bank challan is a third choice. When the switch is off, only the gateways show. The gateways are not chosen yet (design §19 item 1).
 
-<img src="p14-pay-desktop.png" alt="p14 Pay fee – Apply for Constable, desktop" width="640"> <img src="p14-pay-mobile.png" alt="p14 Pay fee – Apply for Constable, phone" width="195">
+<img src="p14-pay-desktop.png" alt="p14 Payment – Apply for Constable, desktop" width="640"> <img src="p14-pay-mobile.png" alt="p14 Payment – Apply for Constable, phone" width="195">
 
 ## p15: Payment result – Apply for Constable
 
@@ -121,11 +121,11 @@ The dashboard in Bengali (first draft; a Bengali reader of the Board must check 
 
 <img src="p19-dashboard-bn-desktop.png" alt="p19 ড্যাশবোর্ড, desktop" width="640"> <img src="p19-dashboard-bn-mobile.png" alt="p19 ড্যাশবোর্ড, phone" width="195">
 
-## p20: Address – Apply for Constable (high contrast)
+## p20: Communication and other details – Apply for Constable (high contrast)
 
 The form step of p11 in the High contrast theme (GIGW).
 
-<img src="p20-form-contrast-desktop.png" alt="p20 Address – Apply for Constable (high contrast), desktop" width="640"> <img src="p20-form-contrast-mobile.png" alt="p20 Address – Apply for Constable (high contrast), phone" width="195">
+<img src="p20-form-contrast-desktop.png" alt="p20 Communication and other details – Apply for Constable (high contrast), desktop" width="640"> <img src="p20-form-contrast-mobile.png" alt="p20 Communication and other details – Apply for Constable (high contrast), phone" width="195">
 
 ## p21: Session warning – Apply for Constable
 
@@ -135,7 +135,7 @@ The session warning 2 minutes before the end: the only modal that the mockups dr
 
 ## p22: Reset your password
 
-Password reset: a code to the registered mobile number, then a new password. The values are examples; R1-06 sets them.
+Password reset: an OTP to the registered mobile number, then a new password. The values are examples; R1-06 sets them.
 
 <img src="p22-password-reset-desktop.png" alt="p22 Reset your password, desktop" width="640"> <img src="p22-password-reset-mobile.png" alt="p22 Reset your password, phone" width="195">
 
@@ -147,7 +147,7 @@ Payment failed: the bank says that it took no money. The candidate pays again. A
 
 ## p24: Help and contact
 
-Help and contact (GIGW): helpline, hours, e-mail, frequent questions, feedback. The Board gives the numbers and the addresses (open point 10).
+Help and contact (GIGW): helpline, hours, email, frequent questions, feedback. The Board gives the numbers and the addresses (open point 10).
 
 <img src="p24-help-desktop.png" alt="p24 Help and contact, desktop" width="640"> <img src="p24-help-mobile.png" alt="p24 Help and contact, phone" width="195">
 
@@ -179,4 +179,4 @@ Helpdesk search, read only (R1-25): a filter row, a result table and the candida
 
 The Menu button and the "Text size and contrast" button open these panels on a phone.
 
-<img src="p07-dashboard-mobile-menu.png" alt="p07 Dashboard, phone, menu open" width="195"> <img src="p11-form-address-mobile-display.png" alt="p11 Address, phone, text size and contrast open" width="195"> <img src="p19-dashboard-bn-mobile-menu.png" alt="p19 Bengali dashboard, phone, menu open" width="195">
+<img src="p07-dashboard-mobile-menu.png" alt="p07 Dashboard, phone, menu open" width="195"> <img src="p11-form-address-mobile-display.png" alt="p11 Communication and other details, phone, text size and contrast open" width="195"> <img src="p19-dashboard-bn-mobile-menu.png" alt="p19 Bengali dashboard, phone, menu open" width="195">

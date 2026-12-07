@@ -120,9 +120,10 @@ const T = {
     display: 'Text size and contrast',
     board: 'West Bengal Police Recruitment Board',
     menu: 'Menu',
-    signOut: 'Sign out',
-    signIn: 'Sign in',
-    register: 'Register',
+    // Log in, Log out and Sign up are the words of the legacy portal (wbprb.applythrunet.co.in).
+    signOut: 'Log out',
+    signIn: 'Log in',
+    register: 'Sign up',
     regNo: 'Reg. no.',
     footAbout: 'West Bengal Police Recruitment Board',
     footAddress:
@@ -133,6 +134,7 @@ const T = {
     helplineSlot: 'number from the Board',
     links: [
       ['Help and contact', 'p24-help.html'],
+      ['Raise a query', 'p24-help.html#call'],
       ['FAQs', 'p24-help.html#faq'],
       ['Feedback', 'p24-help.html#feedback'],
       ['Sitemap', '#'],
@@ -141,6 +143,7 @@ const T = {
       'Website policy',
       'Privacy policy',
       'Terms of use',
+      'Refund and cancellation policy',
       'Hyperlink policy',
       'Copyright policy',
       'Accessibility statement',
@@ -173,9 +176,9 @@ const T = {
     display: 'লেখার আকার ও কনট্রাস্ট',
     board: 'পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ',
     menu: 'মেনু',
-    signOut: 'সাইন আউট',
-    signIn: 'সাইন ইন',
-    register: 'নিবন্ধন',
+    signOut: 'লগ আউট',
+    signIn: 'লগ ইন',
+    register: 'সাইন আপ',
     regNo: 'নিবন্ধন নং',
     footAbout: 'পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ',
     footAddress: 'আরক্ষা ভবন (পাঁচতলা), ৬ষ্ঠ ক্রস রোড, ব্লক ডিজে, সেক্টর ২, সল্টলেক সিটি, কলকাতা ৭০০০৯১',
@@ -185,6 +188,7 @@ const T = {
     helplineSlot: 'নম্বর পর্ষদ দেবে',
     links: [
       ['সাহায্য ও যোগাযোগ', 'p24-help.html'],
+      ['প্রশ্ন পাঠান', 'p24-help.html#call'],
       ['সাধারণ প্রশ্ন', 'p24-help.html#faq'],
       ['মতামত', 'p24-help.html#feedback'],
       ['সাইটম্যাপ', '#'],
@@ -193,6 +197,7 @@ const T = {
       'ওয়েবসাইট নীতি',
       'গোপনীয়তা নীতি',
       'ব্যবহারের শর্তাবলি',
+      'ফেরত ও বাতিল নীতি',
       'হাইপারলিঙ্ক নীতি',
       'কপিরাইট নীতি',
       'অ্যাক্সেসিবিলিটি বিবৃতি',
@@ -328,9 +333,60 @@ function consoleShell(t, page, body) {
 <footer class="rb-footer"><div class="rb-footer-base"><span>West Bengal Police Recruitment Board: admin console</span><span>Every action is written to the audit log</span></div></footer>`;
 }
 
+// ---------- the frame of the application form ----------
+// The 5 steps have the names and the order of the 5 tabs of the legacy form
+// (ApplicationFormCons24.aspx, docs/discovery/01-code-analysis.md §2.4). Candidates of earlier drives
+// know them. A page that sets "formStep" gives only the content of the middle column.
+const FORM_STEPS = [
+  'Personal and educational details',
+  'Communication and other details',
+  'Upload photo and signature',
+  'Preview and declaration',
+  'Payment',
+];
+
+function formFrame(page, body) {
+  const n = page.formStep;
+  const steps = FORM_STEPS.map((label, i) => {
+    const k = i + 1;
+    if (k < n) {
+      // After the final submission (owner decision 3) the steps are locked: no link to change them.
+      const text = page.locked
+        ? `${label}<span class="ux-vstep-state">Submitted</span>`
+        : `<a href="#">${label}</a><span class="ux-vstep-state">Completed</span>`;
+      return `<li data-state="done"><span class="ux-vstep-mark" aria-hidden="true">${icon(page.locked ? 'lock' : 'check')}</span><span class="ux-vstep-text">${text}</span></li>`;
+    }
+    if (k === n) {
+      return `<li data-state="current" aria-current="step"><span class="ux-vstep-mark" aria-hidden="true">${k}</span><span class="ux-vstep-text">${label}<span class="ux-vstep-state">${page.stepState || 'In progress'}</span></span></li>`;
+    }
+    return `<li data-state="upcoming"><span class="ux-vstep-mark" aria-hidden="true">${k}</span><span class="ux-vstep-text">${label}<span class="ux-vstep-state">Not started</span></span></li>`;
+  }).join('');
+  const next = n < FORM_STEPS.length ? `Next: ${FORM_STEPS[n]}` : 'Last step';
+  return `<nav aria-label="Breadcrumb"><ol class="rb-breadcrumb"><li><a href="p07-dashboard.html">Dashboard</a></li><li><a href="p09-advertisement.html">Constable 2026</a></li><li aria-current="page">Application</li></ol></nav>
+<div class="ux-apphead"><h1>Apply for Lady Constable, 2026</h1><p class="rb-pagehead-meta">Application no. <span class="rb-id">WBPRB/CON/26/0041273</span></p></div>
+<div class="ux-app">
+  <nav class="ux-vsteps-wrap" aria-label="Application steps"><ol class="ux-vsteps">${steps}</ol></nav>
+  <div class="ux-app-main">
+    <div class="ux-mstep"><p><strong>Step ${n} of ${FORM_STEPS.length}: ${FORM_STEPS[n - 1]}</strong><span>${next}</span></p><progress max="${FORM_STEPS.length}" value="${n}" aria-label="Step ${n} of ${FORM_STEPS.length}">Step ${n} of ${FORM_STEPS.length}</progress></div>
+    ${body}
+  </div>
+  <aside class="ux-aside" aria-label="Your application">
+    <section class="ux-panel ux-panel-tight" aria-labelledby="sum"><h2 id="sum" class="ux-aside-title">Your application</h2>
+      <dl class="ux-kv"><div><dt>Post</dt><dd>Lady Constable</dd></div><div><dt>Advt. no.</dt><dd class="ux-nowrap">WBPRB/CON/2026/01</dd></div><div><dt>Category</dt><dd>OBC-A</dd></div><div><dt>Fee</dt><dd>₹170</dd></div></dl>
+      <p class="rb-deadline">${icon('clock')}${page.deadline || 'Last date: 15 January 2027, 11:59 pm'}</p>
+    </section>
+    <section class="ux-panel ux-panel-tight" aria-labelledby="hlp"><h2 id="hlp" class="ux-aside-title">Need help?</h2>
+      <p class="rb-small">${page.help || ''} Call the helpline <span class="ux-slot">number from the Board</span>.</p>
+      <p class="rb-small"><a href="p24-help.html">Help and contact</a></p>
+    </section>
+  </aside>
+</div>`;
+}
+
 function render(page, body) {
   const t = T[page.lang];
-  const expanded = body.replace(/\{\{icon:([a-z]+)\}\}/g, (_, n) => icon(n));
+  const framed = page.formStep ? formFrame(page, body) : body;
+  const expanded = framed.replace(/\{\{icon:([a-z]+)\}\}/g, (_, n) => icon(n));
   const shell =
     page.app === 'console'
       ? consoleShell(t, page, expanded)
@@ -368,7 +424,7 @@ for (const file of readdirSync(pagesDir)
   .sort()) {
   const raw = readFileSync(join(pagesDir, file), 'utf8');
   const nl = raw.indexOf('\n');
-  const meta = JSON.parse(
+  let meta = JSON.parse(
     raw
       .slice(0, nl)
       .replace(/^<!--\s*/, '')
@@ -378,6 +434,14 @@ for (const file of readdirSync(pagesDir)
   if (meta.from) {
     const src = readFileSync(join(pagesDir, `${meta.from}.html`), 'utf8');
     body = src.slice(src.indexOf('\n') + 1) + body;
+    // A derived page keeps the settings of its source page, for example the form step.
+    const srcMeta = JSON.parse(
+      src
+        .slice(0, src.indexOf('\n'))
+        .replace(/^<!--\s*/, '')
+        .replace(/\s*-->$/, ''),
+    );
+    meta = { ...srcMeta, ...meta };
   }
   const page = { lang: 'en', theme: 'light', app: 'portal', ...meta, id: file.slice(0, 3) };
   const name = file.replace(/\.html$/, '');

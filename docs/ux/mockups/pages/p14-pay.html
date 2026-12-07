@@ -1,119 +1,70 @@
-<!-- {"title":"Pay fee – Apply for Constable","signedIn":true,"nav":"applications","width":"form","note":"Form step 6 of 6: pay the fee. The gateway is not chosen yet (design §19 item 1)."} -->
-<nav aria-label="Breadcrumb">
-  <ol class="rb-breadcrumb">
-    <li><a href="p07-dashboard.html">Dashboard</a></li>
-    <li><a href="p09-advertisement.html">Constable 2026</a></li>
-    <li aria-current="page">Application</li>
-  </ol>
-</nav>
-<div class="rb-pagehead">
-  <div>
-    <h1>Apply for Constable, 2026</h1>
-    <p class="rb-pagehead-meta">
-      Application no. <span class="rb-id">WBPRB/CON/26/0041273</span>. We save each step.
-    </p>
+<!-- {"title":"Payment – Apply for Constable","signedIn":true,"nav":"applications","formStep":5,"locked":true,"deadline":"Last date for payment: 15 January 2027","help":"Keep the payment reference that the bank gives you.","note":"Form step 5 of 5: pay the fee. The fee has 2 parts and the candidate selects the payment gateway, as in the legacy form. This sample drive has the drive switch Offer bank challan on (owner answer 8), so the bank challan is a third choice. When the switch is off, only the gateways show. The gateways are not chosen yet (design §19 item 1)."} -->
+<div class="ux-stack-panels">
+  <div class="rb-notice rb-notice-success" role="status">
+    {{icon:check}}
+    <p>Application submitted on 7 December 2026 at 5:58 pm. Pay the fee to complete it.</p>
   </div>
-  <div class="rb-pagehead-actions">
-    <a class="rb-btn rb-btn-tertiary" href="p24-help.html">Get help with this form</a>
-  </div>
+  <section class="ux-panel" aria-labelledby="s5">
+    <div class="ux-panel-head">
+      <h2 id="s5">Payment</h2>
+      <p>The fee is for your category. We do not consider an application without the fee.</p>
+    </div>
+    <div class="ux-panel-body">
+      <div class="ux-group">
+        <h3 class="ux-h3 ux-h3-first">Fee for OBC-A</h3>
+        <dl class="ux-fee">
+          <div>
+            <dt>Application fee</dt>
+            <dd>₹160</dd>
+          </div>
+          <div>
+            <dt>Processing charge</dt>
+            <dd>₹10</dd>
+          </div>
+          <div class="ux-fee-total">
+            <dt>Total to pay</dt>
+            <dd>₹170</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="ux-group">
+        <fieldset class="rb-fieldset ux-m0">
+          <legend class="rb-legend">
+            Select payment gateway or bank challan<span class="rb-req" aria-hidden="true">*</span>
+          </legend>
+          <div class="rb-choices ux-choices-w">
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="pg" checked /><span class="rb-choice-text"
+                ><span class="ux-slot">gateway 1 from the Board</span
+                ><small>Debit card, credit card, UPI or net banking</small></span
+              ></label
+            >
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="pg" /><span class="rb-choice-text"
+                ><span class="ux-slot">gateway 2 from the Board</span
+                ><small>Debit card, credit card, UPI or net banking</small></span
+              ></label
+            >
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="pg" /><span class="rb-choice-text"
+                >Bank challan<small
+                  >Print the challan and pay at a branch of the bank. We confirm the payment in 2
+                  working days</small
+                ></span
+              ></label
+            >
+          </div>
+        </fieldset>
+        <p class="ux-measure rb-small ux-gap-top">
+          For a gateway, you go to the payment page of the bank. Do not close the browser until you
+          come back to this portal. Before you pay, read the
+          <a href="#">Refund and cancellation policy</a>.
+        </p>
+      </div>
+    </div>
+    <div class="ux-panel-foot">
+      <a class="rb-btn rb-btn-tertiary ux-back" href="p07-dashboard.html">Pay later</a>
+      <a class="rb-btn rb-btn-primary" href="p15-payment-pending.html">Pay ₹170</a>
+    </div>
+  </section>
 </div>
-<ol class="rb-stepper" aria-label="Application steps">
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Personal details</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Address</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Qualification</span></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"
-        ><span class="rb-sr">Completed: </span>Photo and signature</span
-      ></a
-    >
-  </li>
-  <li class="rb-step" data-state="done">
-    <a href="#"
-      ><span class="rb-step-mark">{{icon:check}}</span
-      ><span class="rb-step-label"
-        ><span class="rb-sr">Completed: </span>Review and declare</span
-      ></a
-    >
-  </li>
-  <li class="rb-step" data-state="current" aria-current="step">
-    <span class="rb-step-mark">6</span><span class="rb-step-label">Pay fee</span>
-  </li>
-</ol>
-<p class="rb-stepper-compact"><strong>Pay fee</strong>Step 6 of 6</p>
-<div class="rb-notice rb-notice-success" role="status">
-  {{icon:check}}
-  <p>Application submitted on 7 December 2026 at 5:58 pm. Pay the fee to complete it.</p>
-</div>
-<div class="rb-notice rb-notice-deadline ux-top">
-  {{icon:calendar}}
-  <div>
-    <p class="rb-notice-title">Last date for fee payment: 15 January 2027</p>
-    <p>We do not consider an application without the fee.</p>
-  </div>
-</div>
-<section class="rb-section ux-top" aria-labelledby="s6">
-  <div class="rb-section-head">
-    <h2 id="s6">Pay the fee</h2>
-    <p>The fee is for your category. We do not refund it.</p>
-  </div>
-  <hr class="rb-stitch" />
-  <dl class="rb-facts">
-    <div>
-      <dt>Post</dt>
-      <dd>Lady Constable, 2026</dd>
-    </div>
-    <div>
-      <dt>Category</dt>
-      <dd>OBC-A</dd>
-    </div>
-    <div>
-      <dt>Fee</dt>
-      <dd>₹170</dd>
-    </div>
-  </dl>
-  <fieldset class="rb-fieldset ux-gap-top">
-    <legend class="rb-legend">
-      How do you want to pay?<span class="rb-req" aria-hidden="true">*</span>
-    </legend>
-    <div class="rb-choices ux-choices-w">
-      <label class="rb-choice rb-choice-card"
-        ><input type="radio" name="pay" checked /><span class="rb-choice-text"
-          >Online<small
-            >Debit card, credit card, UPI or net banking, on the page of the bank</small
-          ></span
-        ></label
-      >
-      <label class="rb-choice rb-choice-card"
-        ><input type="radio" name="pay" /><span class="rb-choice-text"
-          >Bank challan<small
-            >Print the challan and pay at a branch. We confirm the payment in 2 working days</small
-          ></span
-        ></label
-      >
-    </div>
-  </fieldset>
-  <p class="ux-measure">
-    You go to the payment page of the bank. Do not close the browser until you come back to this
-    portal.
-  </p>
-  <div class="rb-actions">
-    <a class="rb-btn rb-btn-primary" href="p15-payment-pending.html">Pay ₹170 fee</a>
-  </div>
-</section>
