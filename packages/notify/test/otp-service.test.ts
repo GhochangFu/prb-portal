@@ -92,6 +92,14 @@ function numbers(first: number, count: number): string[] {
   return Array.from({ length: count }, (_, index) => String(first + index));
 }
 
+// A right verify: exactly the keys verified (true) and verificationToken (43 characters).
+function expectVerified(result: OtpVerifyResult): void {
+  expect(Object.keys(result)).toEqual(['verified', 'verificationToken']);
+  const token = 'verificationToken' in result ? result.verificationToken : '';
+  expect(TOKEN.test(token)).toBe(true);
+  expect('verified' in result && result.verified).toBe(true);
+}
+
 beforeEach(() => {
   vi.mocked(randomInt).mockClear();
   vi.mocked(timingSafeEqual).mockClear();
@@ -127,8 +135,7 @@ describe('the OTP service on Redis', () => {
 
     expect(await verify('482913')).toEqual(NOT_VERIFIED);
     expect((await state()).tries).toBe('1');
-    const result = await verify('105267');
-    expect(result).toEqual({ verified: true, verificationToken: expect.stringMatching(TOKEN) });
+    expectVerified(await verify('105267'));
     expect(await world().keys('otp:state:*')).toEqual([]);
   });
 
@@ -188,10 +195,7 @@ describe('the OTP service on Redis', () => {
     for (const code of ['000001', '000002', '000003', '000004']) {
       expect(await verify(code)).toEqual(NOT_VERIFIED);
     }
-    expect(await verify('482913')).toEqual({
-      verified: true,
-      verificationToken: expect.stringMatching(TOKEN),
-    });
+    expectVerified(await verify('482913'));
 
     const other = { recipient: '9876500003' };
     await request(other);
@@ -208,10 +212,7 @@ describe('the OTP service on Redis', () => {
     nextCode(105267);
     await request();
     w.at(299.999);
-    expect(await verify('482913')).toEqual({
-      verified: true,
-      verificationToken: expect.stringMatching(TOKEN),
-    });
+    expectVerified(await verify('482913'));
 
     const other = { recipient: '9876500003' };
     w.at(0);
@@ -348,10 +349,7 @@ describe('the OTP service on Redis', () => {
     const last = { recipient: '9876520012' };
     expect(await verify('482913', last)).toEqual({ status: 'limited', retryAfterSeconds: 600 });
     expect((await state('9876520012')).tries).toBe('0');
-    expect(await verify('482913', { ...last, ip: IPB })).toEqual({
-      verified: true,
-      verificationToken: expect.stringMatching(TOKEN),
-    });
+    expectVerified(await verify('482913', { ...last, ip: IPB }));
   });
 
   it('TC-R1-05-35 (service) 20 requests at the same time give 1 OTP', async () => {

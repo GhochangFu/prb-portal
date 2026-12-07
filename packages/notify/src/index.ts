@@ -53,3 +53,15 @@ export type {
   NotificationQueue,
   Notifier,
 } from './notifier.js';
+export { createEmptyRecipientDirectory } from './directory.js';
+export type { RecipientDirectory } from './directory.js';
+export {
+  otpCooldownKey,
+  otpIpCounterKey,
+  otpRecipientCounterKey,
+  otpStateKey,
+  otpTokenKey,
+  windowNumber,
+} from './otp/keys.js';
+export { createOtpService } from './otp/service.js';
+export type { OtpRequestResult, OtpService, OtpTarget, OtpVerifyResult } from './otp/service.js';
