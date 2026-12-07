@@ -47,10 +47,15 @@ describe('parseConnectionUrl', () => {
       ...BASE,
       ssl: {},
     });
-    expect(parseConnectionUrl('postgres://u:p@h/d?sslmode=no-verify')).toEqual({
-      ...BASE,
-      ssl: { rejectUnauthorized: false },
-    });
+    // sslmode=no-verify: the connection is encrypted, and the certificate is not checked. The
+    // ssl object has only the one setting, and it is the boolean false.
+    const { ssl: noVerify, ...noVerifyRest } = parseConnectionUrl(
+      'postgres://u:p@h/d?sslmode=no-verify',
+    );
+    expect(noVerifyRest).toEqual(BASE);
+    expect(typeof noVerify === 'object' ? Object.entries(noVerify) : noVerify).toEqual([
+      ['rejectUnauthorized', false],
+    ]);
     const files = `sslrootcert=${join(dir, 'ca.pem')}&sslcert=${join(dir, 'cert.pem')}&sslkey=${join(dir, 'key.pem')}`;
     expect(parseConnectionUrl(`postgres://u:p@h/d?sslmode=verify-full&${files}`)).toEqual({
       ...BASE,
