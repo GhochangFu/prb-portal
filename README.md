@@ -197,6 +197,11 @@ The daily copy writes 2 objects for each table and each day, with Object Lock mo
 one day must be 512 MiB or less (`MAX_COPY_OBJECT_BYTES`). The chain check reports `copy_mismatch`
 for a bigger object.
 
+The copies are stored with SSE-S3 (`ServerSideEncryption: AES256`): the store encrypts them with its
+own keys, and no key is in our settings. AWS S3 has SSE-S3 by default. A SeaweedFS store needs an
+SSE key-encryption key (`s3.sse.kek`, or `WEED_S3_SSE_KEK`), else it refuses each put. The dev
+stack makes one on the first start and keeps it in the `s3-data` volume (`/data/sse.kek`).
+
 The copy job builds the data object of one table and one day in memory, as one text. A V8 string
 holds at most about 512 Mi characters (2^29 − 24 in Node.js 24). The copy cannot make a bigger day:
 that table fails on each run (a `failed` entry on a drive; on `prb_central`, the whole run fails).

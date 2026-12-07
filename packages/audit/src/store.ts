@@ -1,7 +1,8 @@
 // The write-once store of the daily copy (design 14.4): an S3 bucket with Object Lock. Each object
 // is put with mode COMPLIANCE and a retain-until time, so no key can change or remove it before
-// that time. This store only reads, lists and puts: it has no operation that removes an object or
-// a version. No error and no value of this module holds a key.
+// that time, and with SSE-S3 (encrypted at rest with the keys of the store). This store only
+// reads, lists and puts: it has no operation that removes an object or a version. No error and no
+// value of this module holds a key.
 import {
   GetObjectCommand,
   GetObjectLockConfigurationCommand,
@@ -168,6 +169,7 @@ export function createS3AuditStore(
 
     async put(key, body, retainUntil) {
       // A put with a retention needs a checksum of the body (Content-MD5 or a checksum header).
+      // SSE-S3: the store encrypts the object with its own keys; no key is in our settings.
       await client.send(
         new PutObjectCommand({
           Bucket,
@@ -176,6 +178,7 @@ export function createS3AuditStore(
           ObjectLockMode: 'COMPLIANCE',
           ObjectLockRetainUntilDate: retainUntil,
           ChecksumAlgorithm: 'SHA256',
+          ServerSideEncryption: 'AES256',
         }),
       );
     },
