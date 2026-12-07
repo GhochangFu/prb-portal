@@ -14,8 +14,9 @@ const CODES: Record<number, string> = {
   429: 'too_many_requests',
 };
 
-// The codes of the API that are not 1 fixed code for each status.
-export type ApiErrorCode = 'too_many_requests';
+// The codes of the API that are not 1 fixed code for each status. otp_invalid (422): the code of a
+// verify is wrong, used or expired, or no OTP exists. The code is the same for each cause.
+export type ApiErrorCode = 'too_many_requests' | 'otp_invalid';
 
 // An HttpException with a fixed code of the API. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is

@@ -20,13 +20,18 @@ import { CodedHttpException } from '../common/error.filter.js';
 import { LOGGER } from '../common/logger.js';
 import { Public } from '../common/public.decorator.js';
 import { clientIpOf } from './client-ip.js';
-import { OtpRequestDto } from './otp.dto.js';
+import { OtpRequestDto, OtpVerifyDto } from './otp.dto.js';
 import { OtpRuntimeService } from './otp.runtime.js';
 
 export interface OtpAccepted {
   status: 'accepted';
   expiresInSeconds: number;
   resendAfterSeconds: number;
+}
+
+export interface OtpVerified {
+  verified: true;
+  verificationToken: string;
 }
 
 function requestIdOf(req: Request): string | null {
@@ -79,5 +84,46 @@ export class OtpController {
       expiresInSeconds: result.expiresInSeconds,
       resendAfterSeconds: result.resendAfterSeconds,
     };
+  }
+
+  @Public()
+  @Post('verify')
+  @HttpCode(200)
+  async verify(@Body() body: OtpVerifyDto, @Req() req: Request): Promise<OtpVerified> {
+    const ip = clientIpOf(req);
+    const requestId = requestIdOf(req);
+    const { purpose, channel, recipient, code } = body;
+    let result;
+    try {
+      result = await this.otp.service.verifyOtp({ purpose, channel, recipient, code, ip });
+    } catch (error) {
+      if (error instanceof NotifyError) throw new BadRequestException();
+      this.logger.error(
+        { event: 'otp_verify_failed', ...errorFields(error), requestId },
+        'otp verify failed',
+      );
+      throw new InternalServerErrorException();
+    }
+    // verifyOtp accepted the recipient, so its normal form exists.
+    const fields = {
+      event: 'otp_verify',
+      purpose,
+      channel,
+      recipientMasked: maskRecipient(channel, normalizeRecipient(channel, recipient)),
+      ip,
+    };
+    if ('status' in result) {
+      this.logger.info({ ...fields, result: 'limited', requestId }, 'otp verify');
+      throw new CodedHttpException(429, 'too_many_requests', {
+        retryAfterSeconds: result.retryAfterSeconds,
+      });
+    }
+    if (!result.verified) {
+      this.logger.info({ ...fields, result: 'invalid', requestId }, 'otp verify');
+      throw new CodedHttpException(422, 'otp_invalid');
+    }
+    // No log line has the token.
+    this.logger.info({ ...fields, result: 'verified', requestId }, 'otp verify');
+    return { verified: true, verificationToken: result.verificationToken };
   }
 }
