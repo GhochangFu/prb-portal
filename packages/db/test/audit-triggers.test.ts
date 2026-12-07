@@ -164,6 +164,7 @@ const KEYS: Record<string, string[]> = {
   candidate_summary: ['drive_code', 'application_id'],
   drive_statistic: ['id'],
   drive_statistic_run: ['drive_code'],
+  notification_log: ['id'],
   summary_outbox: ['id'],
 };
 
@@ -469,6 +470,7 @@ describe('the data triggers', () => {
           'candidate_summary',
           'drive_statistic',
           'drive_statistic_run',
+          'notification_log',
         ],
         all: [
           'audit_chain_check',
@@ -479,6 +481,7 @@ describe('the data triggers', () => {
           'drive_database',
           'drive_statistic',
           'drive_statistic_run',
+          'notification_log',
           'schema_migration',
         ],
       },

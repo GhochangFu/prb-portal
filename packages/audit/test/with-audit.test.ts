@@ -177,6 +177,7 @@ describe('withAudit', () => {
         drive_database: ['SELECT'],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
         drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
+        notification_log: both,
         schema_migration: [],
       },
       prb_read: {
@@ -188,6 +189,7 @@ describe('withAudit', () => {
         drive_database: [],
         drive_statistic: [],
         drive_statistic_run: [],
+        notification_log: [],
         schema_migration: [],
       },
     });

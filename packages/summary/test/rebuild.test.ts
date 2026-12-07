@@ -1375,7 +1375,7 @@ describe('runSummaryRebuild', () => {
         values (${'A-0001'}, ${'Rahim Sk'})`.execute(trx);
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0003_outbox_summary'],
+      applied: ['0003_outbox_summary', '0004_notification_log'],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });
 
