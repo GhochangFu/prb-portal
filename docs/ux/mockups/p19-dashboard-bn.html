@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Mockup p19 for the owner. The dashboard in Bengali (first draft; a Bengali reader of the Board must check it)."
+    />
+    <title>ড্যাশবোর্ড – WBPRB</title>
+    <link rel="stylesheet" href="assets/fonts.css" />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="../../design-system/components/bundle.css" />
+    <link rel="stylesheet" href="assets/mockup.css" />
+    <script src="assets/mockup.js" defer></script>
+  </head>
+  <body class="rb-root">
+    <header class="ux-banner">
+      <div class="rb-utility">
+        <div class="rb-utility-in">
+          <a href="#main">মূল বিষয়বস্তুতে যান</a>
+          <div class="rb-utility-group">
+            <button
+              type="button"
+              class="ux-display-toggle"
+              aria-expanded="false"
+              aria-controls="ux-display"
+            >
+              লেখার আকার ও কনট্রাস্ট
+            </button>
+            <div class="ux-display" id="ux-display">
+              <span class="rb-utility-set" role="group" aria-label="লেখার আকার"
+                ><span>লেখার আকার</span
+                ><button type="button" data-size="90" aria-label="লেখা ছোট করুন">A-</button
+                ><button
+                  type="button"
+                  data-size="100"
+                  aria-pressed="true"
+                  aria-label="স্বাভাবিক আকার"
+                >
+                  A</button
+                ><button type="button" data-size="120" aria-label="লেখা বড় করুন">A+</button></span
+              >
+              <span class="rb-utility-set" role="group" aria-label="রঙের থিম"
+                ><button type="button" data-theme-set="light" aria-pressed="true">সাধারণ</button
+                ><button type="button" data-theme-set="dark" aria-pressed="false">গাঢ়</button
+                ><button type="button" data-theme-set="contrast" aria-pressed="false">
+                  উচ্চ কনট্রাস্ট
+                </button></span
+              >
+            </div>
+            <span class="rb-utility-set" role="group" aria-label="ভাষা"
+              ><a href="p07-dashboard.html" lang="en" hreflang="en">English</a
+              ><a href="#" lang="bn" hreflang="bn" class="ux-bn" aria-current="true">বাংলা</a></span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="rb-header">
+        <div class="rb-header-in">
+          <a class="rb-brand" href="p01-home.html"
+            ><span class="rb-logo-plate"
+              ><img
+                class="rb-logo"
+                src="../../design-system/assets/Logos/wbprb-logo.png"
+                alt=""
+                width="51"
+                height="48"
+            /></span>
+            <span
+              ><span class="rb-brand-name">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span
+              ><span class="rb-brand-name-bn ux-sub" lang="en"
+                >West Bengal Police Recruitment Board</span
+              ></span
+            ></a
+          >
+          <div class="rb-header-user">
+            <div>
+              <div class="rb-header-user-name">অনন্যা মণ্ডল</div>
+              <div class="rb-header-user-id">
+                নিবন্ধন নং <span class="rb-id">WBPRB25R0412887</span>
+              </div>
+            </div>
+            <a class="rb-btn rb-btn-secondary rb-btn-sm" href="p06-sign-in.html">সাইন আউট</a>
+          </div>
+          <button
+            type="button"
+            class="rb-btn rb-btn-secondary rb-btn-sm ux-menu-btn"
+            aria-expanded="false"
+            aria-controls="ux-nav"
+          >
+            <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="4" x2="20" y1="12" y2="12" />
+              <line x1="4" x2="20" y1="6" y2="6" />
+              <line x1="4" x2="20" y1="18" y2="18" /></svg
+            >মেনু
+          </button>
+        </div>
+      </div>
+    </header>
+    <nav class="rb-nav" id="ux-nav" aria-label="Main">
+      <div class="rb-nav-in">
+        <a href="p07-dashboard.html" aria-current="page">ড্যাশবোর্ড</a
+        ><a href="p09-advertisement.html">বিজ্ঞপ্তি</a
+        ><a href="p17-application-status.html">আমার আবেদন</a
+        ><a href="p18-admit-card.html">অ্যাডমিট কার্ড</a><a href="p08-profile.html">প্রোফাইল</a>
+      </div>
+    </nav>
+    <main id="main" class="rb-page">
+      <div class="rb-pagehead">
+        <div>
+          <h1>ড্যাশবোর্ড</h1>
+          <p class="rb-pagehead-meta">১টি আবেদনে আপনার কাজ বাকি আছে।</p>
+        </div>
+      </div>
+      <div class="ux-stack">
+        <div class="rb-notice rb-notice-deadline">
+          <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="M16 2v4" />
+            <path d="M8 2v4" />
+            <path d="M3 10h18" />
+          </svg>
+          <div>
+            <p class="rb-notice-title">কনস্টেবল, ২০২৬-এর ফি ১৫ জানুয়ারি ২০২৭-এর মধ্যে জমা দিন</p>
+            <p>ফি ছাড়া কোনো আবেদন বিবেচনা করা হয় না।</p>
+          </div>
+        </div>
+        <section aria-labelledby="mine">
+          <h2 class="ux-h2" id="mine">আমার আবেদন</h2>
+          <div class="ux-grid">
+            <article class="rb-card">
+              <div class="rb-card-body">
+                <div class="ux-card-top">
+                  <h3>কনস্টেবল, ২০২৬</h3>
+                  <span class="rb-badge rb-badge-warning">ফি জমা বাকি</span>
+                </div>
+                <p class="rb-card-meta">
+                  আবেদন নং <span class="rb-id" lang="en">WBPRB/CON/26/0041273</span>
+                </p>
+                <div class="rb-next">
+                  <p><strong>আবেদনের ফি জমা দিন</strong></p>
+                  <p>ফি জমা না দেওয়া পর্যন্ত আপনার আবেদন সম্পূর্ণ হয় না। শেষ তারিখ ১৫ জানুয়ারি ২০২৭।</p>
+                </div>
+              </div>
+              <div class="rb-card-foot">
+                <a href="p17-application-status.html">আবেদন দেখুন</a
+                ><a class="rb-btn rb-btn-primary rb-btn-sm" href="p14-pay.html">₹১৭০ ফি জমা দিন</a>
+              </div>
+            </article>
+            <article class="rb-card">
+              <div class="rb-card-body">
+                <div class="ux-card-top">
+                  <h3>সাব-ইন্সপেক্টর (নিরস্ত্র শাখা), ২০২৫</h3>
+                  <span class="rb-badge rb-badge-brand">অ্যাডমিট কার্ড দেওয়া হয়েছে</span>
+                </div>
+                <p class="rb-card-meta">
+                  আবেদন নং <span class="rb-id" lang="en">WBPRB/SI/25/0008821</span>
+                </p>
+                <div class="rb-next">
+                  <p>
+                    <strong
+                      >শারীরিক মাপ পরীক্ষা (পিএমটি) ও শারীরিক দক্ষতা পরীক্ষা (পিইটি): ১২ ফেব্রুয়ারি ২০২৭,
+                      সকাল ৬টা</strong
+                    >
+                  </p>
+                  <p>ব্যারাকপুর পুলিশ লাইন্স। অ্যাডমিট কার্ড ও একটি সচিত্র পরিচয়পত্র সঙ্গে আনুন।</p>
+                </div>
+              </div>
+              <div class="rb-card-foot">
+                <a href="p17-application-status.html">আবেদন দেখুন</a
+                ><a class="rb-btn rb-btn-secondary rb-btn-sm" href="p18-admit-card.html"
+                  ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" x2="12" y1="15" y2="3" /></svg
+                  >অ্যাডমিট কার্ড ডাউনলোড করুন</a
+                >
+              </div>
+            </article>
+          </div>
+        </section>
+        <section aria-labelledby="open">
+          <h2 class="ux-h2" id="open">খোলা বিজ্ঞপ্তি</h2>
+          <div class="ux-grid">
+            <article class="rb-card">
+              <div class="rb-card-body">
+                <h3>কলকাতা পুলিশে সাব-ইন্সপেক্টর নিয়োগ, ২০২৬</h3>
+                <p class="rb-card-meta">
+                  বিজ্ঞপ্তি নং <span lang="en">WBPRB/KPSI/2026/02</span>, প্রকাশ ৩ ডিসেম্বর ২০২৬
+                </p>
+                <dl class="rb-facts">
+                  <div>
+                    <dt>শূন্যপদ</dt>
+                    <dd>৪৫০</dd>
+                  </div>
+                  <div>
+                    <dt>যোগ্যতা</dt>
+                    <dd>স্নাতক</dd>
+                  </div>
+                  <div>
+                    <dt>১ জানুয়ারি ২০২৭-এ বয়স</dt>
+                    <dd>২০ থেকে ২৭ বছর</dd>
+                  </div>
+                </dl>
+              </div>
+              <p class="rb-deadline">
+                <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" /></svg
+                >শেষ তারিখ: ২০ জানুয়ারি ২০২৭, রাত ১১:৫৯
+              </p>
+              <div class="rb-card-foot">
+                <a href="#">বিজ্ঞপ্তি পড়ুন (PDF, ৯৮০ KB)</a
+                ><a class="rb-btn rb-btn-secondary rb-btn-sm" href="p10-eligibility-fail.html"
+                  >যোগ্যতা যাচাই করুন</a
+                >
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="rb-footer">
+      <div class="rb-footer-in">
+        <div>
+          <h2>পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</h2>
+          <p>আরক্ষা ভবন (পাঁচতলা), ৬ষ্ঠ ক্রস রোড, ব্লক ডিজে, সেক্টর ২, সল্টলেক সিটি, কলকাতা ৭০০০৯১</p>
+          <p>হেল্পলাইন: <span class="ux-slot">নম্বর পর্ষদ দেবে</span></p>
+        </div>
+        <div>
+          <h2>সাহায্য ও যোগাযোগ</h2>
+          <ul>
+            <li><a href="p24-help.html">সাহায্য ও যোগাযোগ</a></li>
+            <li><a href="p24-help.html#faq">সাধারণ প্রশ্ন</a></li>
+            <li><a href="p24-help.html#feedback">মতামত</a></li>
+            <li><a href="#">সাইটম্যাপ</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>নীতি</h2>
+          <ul>
+            <li><a href="#">ওয়েবসাইট নীতি</a></li>
+            <li><a href="#">গোপনীয়তা নীতি</a></li>
+            <li><a href="#">ব্যবহারের শর্তাবলি</a></li>
+            <li><a href="#">হাইপারলিঙ্ক নীতি</a></li>
+            <li><a href="#">কপিরাইট নীতি</a></li>
+            <li><a href="#">অ্যাক্সেসিবিলিটি বিবৃতি</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="rb-footer-base">
+        <span>বিষয়বস্তুর মালিক পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span><span>শেষ হালনাগাদ ৭ ডিসেম্বর ২০২৬</span>
+      </div>
+    </footer>
+    <aside class="ux-mock" aria-label="Mockup note">
+      Mockup p19 for owner review. Sample data. <a href="index.html">All mockups</a>
+    </aside>
+  </body>
+</html>

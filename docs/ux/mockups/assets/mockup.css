@@ -1,0 +1,646 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: locked (design system "WBPRB Candidate Portal")
+ * paper: canvas #f3f5f8 · accent: primary #23407a (Kantha indigo) · display: Public Sans · body: Public Sans, Noto Sans Bengali
+ * nav: portal top bar with text nav (menu button on phones); console top bar with side nav (9 functions) · signature: the Kantha stitch of the stepper and the stage timeline · states: loading, empty, error, busy, locked, pending payment
+ * axes: light/grotesk-sans/cool · posture: public office counter · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, the shell is the design system's own and does not change from screen to screen; that is the point of an Operate surface, so variety lives in the content (stepper, slip, stage timeline, tables) */
+
+/* Additions to the design system for R1-38. Every value is a token. Phase B moves these rules into
+ * the shared package (packages/ui) with tests. */
+
+html {
+  overflow-x: clip;
+  scrollbar-color: var(--line-strong) var(--canvas);
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+}
+.rb-root h1,
+.rb-root h2,
+.rb-root h3 {
+  text-wrap: balance;
+}
+
+/* ---------- Mockup ribbon (not product) ---------- */
+.ux-mock {
+  margin: 0;
+  padding: var(--space-1) var(--space-6);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  border-top: var(--border-card) solid var(--line);
+}
+
+/* ---------- Brand block ---------- */
+.rb-brand .rb-brand-name,
+.rb-brand .ux-sub,
+.cx-appname {
+  display: block;
+}
+.rb-brand .ux-sub:lang(en) {
+  font-family: var(--font-sans);
+}
+.cx-appname {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--primary-text);
+}
+
+/* ---------- Language switch: links, each language in its own script ---------- */
+.ux-bn {
+  font-family: var(--font-bn);
+}
+.rb-utility-group [aria-current='true'] {
+  color: var(--on-brand-deep);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ---------- Bengali type: body-bn 17/28 and h2-bn 24/36 of the tokens ---------- */
+html[lang='bn'] .rb-root,
+html[lang='bn'] .rb-input,
+html[lang='bn'] .rb-btn {
+  font-family: var(--font-bn);
+}
+html[lang='bn'] .rb-root {
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+}
+html[lang='bn'] .rb-section-head h2,
+html[lang='bn'] .ux-h2 {
+  font-size: 1.5rem;
+  line-height: 2.25rem;
+}
+html[lang='bn'] .rb-pagehead h1 {
+  line-height: 2.75rem;
+}
+
+/* ---------- Page widths ---------- */
+.ux-form {
+  max-width: calc(var(--form-max) + 2 * var(--space-6));
+}
+.ux-narrow {
+  max-width: calc(34rem + 2 * var(--space-6));
+}
+.ux-stack > * + * {
+  margin-top: var(--space-8);
+}
+.ux-h2 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 var(--space-4);
+}
+.ux-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-6);
+}
+.ux-lead {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  max-width: var(--measure);
+  margin: 0 0 var(--space-6);
+}
+.ux-measure {
+  max-width: var(--measure);
+}
+.ux-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+.ux-done {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--success-text);
+  font-weight: 600;
+  margin: 0 0 var(--space-6);
+}
+.ux-password-rules {
+  margin: 0;
+  padding-left: var(--space-6);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ink-muted);
+}
+.ux-index {
+  padding-left: var(--space-6);
+}
+.ux-index li {
+  margin-bottom: var(--space-3);
+}
+.ux-index li span {
+  display: block;
+}
+
+/* ---------- Small layout helpers of the mockup pages ---------- */
+.ux-m0 {
+  margin: 0;
+}
+.ux-top {
+  margin-top: var(--space-6);
+}
+.ux-gap-top {
+  margin-top: var(--space-6);
+}
+.ux-h3 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  margin: var(--space-8) 0 var(--space-2);
+}
+.ux-h3-first {
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+}
+.ux-req-note {
+  margin: 0 0 var(--space-6);
+}
+.ux-hint-gap {
+  margin: 0 0 var(--space-2);
+}
+.ux-otp-error {
+  margin-top: var(--space-3);
+}
+.ux-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.ux-choices-w {
+  max-width: 32.5rem;
+}
+.ux-facts-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ux-grow {
+  flex: 1 1 14rem;
+}
+.ux-declare-check {
+  margin-bottom: var(--space-4);
+}
+.ux-q {
+  min-width: min(100%, 26rem);
+}
+.ux-checks {
+  margin: 0 0 var(--space-6);
+}
+.ux-checks > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.ux-checks dt {
+  font-weight: 600;
+}
+.ux-checks dd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  text-align: right;
+}
+.ux-uploads {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-6);
+}
+.ux-progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--primary);
+}
+.ux-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.ux-side {
+  display: grid;
+  gap: var(--space-6);
+}
+.ux-doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.ux-doc-list a {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.75rem;
+}
+.ux-sk-w {
+  width: 8rem;
+  height: 1rem;
+}
+.ux-sk-n {
+  width: 4rem;
+  height: 1rem;
+  margin-left: auto;
+}
+@media (max-width: 720px) {
+  .ux-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ux-checks > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ux-checks dd {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+/* ---------- Reflow at 320px with the largest text size (GIGW, WCAG 1.4.10) ---------- */
+.rb-otp input {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 48px;
+}
+.rb-ack-number {
+  overflow-wrap: anywhere;
+}
+.rb-ack-top > div {
+  min-width: 0;
+}
+.rb-root p,
+.rb-root dd,
+.rb-root li {
+  overflow-wrap: anywhere;
+}
+.ux-card-top {
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .rb-badge,
+  .rb-btn {
+    white-space: normal;
+  }
+  .rb-btn {
+    text-align: center;
+  }
+  .rb-ack dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .rb-ack dd {
+    margin-bottom: var(--space-2);
+  }
+  .rb-ack .rb-id {
+    white-space: normal;
+  }
+}
+
+/* ---------- Phone: display settings and menu ---------- */
+.rb-utility .ux-display-toggle,
+.ux-menu-btn {
+  display: none;
+}
+/* The badge of a stage keeps its own height (the bundle stretches it in the grid row). */
+.rb-stage > .rb-badge {
+  align-self: start;
+}
+.ux-display {
+  display: contents;
+}
+@media (max-width: 720px) {
+  .rb-utility-in {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+  .rb-utility .ux-display-toggle {
+    display: inline-flex;
+    text-decoration: underline;
+  }
+  .ux-display {
+    display: none;
+  }
+  .ux-display.is-open {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-2) 0;
+  }
+  .ux-display .rb-utility-set + .rb-utility-set {
+    border-left: 0;
+    padding-left: 0;
+    margin-left: 0;
+  }
+  .rb-header-in {
+    padding: var(--space-3) var(--space-4);
+    flex-wrap: wrap;
+  }
+  .ux-menu-btn {
+    display: inline-flex;
+  }
+  .rb-nav {
+    display: none;
+  }
+  .rb-nav.is-open {
+    display: block;
+  }
+  .rb-nav.is-open .rb-nav-in {
+    flex-direction: column;
+    gap: 0;
+    padding: var(--space-2) var(--space-4);
+  }
+  .rb-nav.is-open a {
+    align-self: flex-start;
+    min-height: var(--control-h);
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+  }
+  .rb-header-user .rb-btn {
+    min-height: var(--control-h-sm);
+  }
+  .rb-actions .rb-btn-primary,
+  .rb-actions .rb-btn-secondary {
+    width: 100%;
+  }
+  .rb-pagehead-actions .rb-btn-tertiary {
+    padding-left: 0;
+  }
+}
+
+/* ---------- Admin console ---------- */
+.cx .rb-header-in,
+.cx .rb-footer-base {
+  max-width: none;
+}
+.cx-header-in {
+  flex-wrap: wrap;
+}
+.cx-drive {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.cx-select {
+  min-height: var(--control-h-sm);
+  width: auto;
+  min-width: 16rem;
+}
+.cx-layout {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  align-items: start;
+  min-height: 70vh;
+}
+.cx-side {
+  background: var(--surface);
+  border-right: var(--border-card) solid var(--line);
+  padding: var(--space-4);
+  align-self: stretch;
+}
+.cx-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cx-side a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-base);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.cx-side a:hover {
+  background: var(--surface-hover);
+}
+.cx-side a:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cx-side a:active {
+  background: var(--primary-soft);
+}
+.cx-side a[aria-current='page'] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.cx-side-note {
+  margin: var(--space-4) var(--space-3) 0;
+}
+.cx-main {
+  padding: var(--space-8) var(--space-6);
+  min-width: 0;
+}
+.cx-main > * {
+  max-width: var(--container-max);
+}
+.cx-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0 0 var(--space-8);
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.cx-stats > div {
+  padding: var(--space-4) var(--space-6);
+  border-right: var(--border-card) solid var(--line-soft);
+}
+.cx-stats > div:last-child {
+  border-right: 0;
+}
+.cx-stats dt {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ink-muted);
+}
+.cx-stats dd {
+  margin: var(--space-1) 0 0;
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cx-stats dd small {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.cx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  margin: 0 0 var(--space-6);
+}
+.cx-filters .rb-field {
+  margin: 0;
+}
+.cx-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+.cx-live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+@media (max-width: 60rem) {
+  .cx-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cx-side {
+    display: none;
+    border-right: 0;
+    border-bottom: var(--border-card) solid var(--line);
+  }
+  .cx-side.is-open {
+    display: block;
+  }
+  .cx .ux-menu-btn {
+    display: inline-flex;
+  }
+  .cx-drive {
+    margin-left: 0;
+    width: 100%;
+  }
+  .cx-select {
+    min-width: 0;
+    flex: 1;
+  }
+  .cx-main {
+    padding: var(--space-6) var(--space-4);
+  }
+  .cx-stats > div {
+    border-right: 0;
+    border-bottom: var(--border-card) solid var(--line-soft);
+  }
+}
+
+/* ---------- Finish review fixes ---------- */
+/* A plain rule opens a panel that is not a form section: the stitch means progress only. */
+.rb-section > .ux-rule {
+  height: 0;
+  border: 0;
+  border-top: var(--border-card) solid var(--line-soft);
+  margin: 0 0 var(--space-6);
+}
+/* The result of one eligibility rule: a word with an icon, not a status badge. */
+.ux-rule-ok,
+.ux-rule-no {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 600;
+}
+.ux-rule-ok {
+  color: var(--success-text);
+}
+.ux-rule-no {
+  color: var(--danger-text);
+}
+/* A fact that the Board must give (helpline numbers, e-mail address). */
+.ux-slot {
+  border: var(--border-card) dashed currentColor;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+}
+/* OTP digits take the danger border in the error state, as other inputs do. */
+.rb-otp input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.rb-review-row dd > .rb-badge {
+  margin-right: var(--space-2);
+}
+/* Bengali needs one step more size in the small roles, and Noto Sans Bengali has no 600 weight:
+   the labels are set to 700 on purpose. */
+html[lang='bn']
+  .rb-root
+  :is(
+    .rb-hint,
+    .rb-small,
+    .rb-card-meta,
+    .rb-pagehead-lead,
+    .rb-pagehead-meta,
+    .rb-next,
+    .rb-badge,
+    .rb-btn-sm,
+    .rb-stage-meta,
+    .rb-deadline,
+    .rb-table
+  ) {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+html[lang='bn']
+  .rb-root
+  :is(.rb-label, .rb-legend, .rb-btn, .rb-badge, .rb-notice-title, .rb-stage-title, .rb-card h3) {
+  font-weight: 700;
+}
+/* Phones: a table with an action becomes a list of rows, each cell with its column name. */
+@media (max-width: 35rem) {
+  .ux-table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ux-table-stack,
+  .ux-table-stack caption,
+  .ux-table-stack tbody,
+  .ux-table-stack tr,
+  .ux-table-stack td {
+    display: block;
+  }
+  .ux-table-stack tr {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--border-card) solid var(--line-soft);
+  }
+  .ux-table-stack td {
+    border: 0;
+    padding: var(--space-1) 0;
+  }
+  .ux-table-stack td[data-label]::before {
+    content: attr(data-label) ': ';
+    font-weight: 600;
+  }
+  .rb-stage {
+    grid-template-columns: 24px 1fr;
+  }
+  .rb-stage > .rb-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+@media (max-width: 30rem) {
+  .ux-facts-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ux-textarea {
+  height: auto;
+  min-height: 6rem;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  resize: vertical;
+}

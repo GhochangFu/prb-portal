@@ -1,0 +1,107 @@
+<!-- {"title":"E-mail address – Register","flow":true,"width":"narrow","note":"Registration step 2 of 3: e-mail address with OTP (required, owner decision 1). Shows a wrong code."} -->
+<div class="rb-pagehead">
+  <div>
+    <h1>Register</h1>
+    <p class="rb-pagehead-meta">One account for all advertisements.</p>
+  </div>
+</div>
+<ol class="rb-stepper" aria-label="Registration steps">
+  <li class="rb-step" data-state="done">
+    <a href="p02-register-mobile.html"
+      ><span class="rb-step-mark">{{icon:check}}</span
+      ><span class="rb-step-label"><span class="rb-sr">Completed: </span>Your details</span></a
+    >
+  </li>
+  <li class="rb-step" data-state="current" aria-current="step">
+    <span class="rb-step-mark">2</span><span class="rb-step-label">E-mail address</span>
+  </li>
+  <li class="rb-step" data-state="upcoming">
+    <span class="rb-step-mark">3</span><span class="rb-step-label">Password</span>
+  </li>
+</ol>
+<p class="rb-stepper-compact"><strong>E-mail address</strong>Step 2 of 3</p>
+<section class="rb-section" aria-labelledby="s2">
+  <div class="rb-section-head">
+    <h2 id="s2">Verify your e-mail address</h2>
+    <p>
+      We send your registration number, receipts and notices to this address and to your mobile
+      number.
+    </p>
+  </div>
+  <hr class="rb-stitch" />
+  <p class="ux-done">{{icon:check}}Mobile number +91 98765 43210 is verified</p>
+  <div class="rb-field">
+    <label class="rb-label" for="e"
+      >E-mail address<span class="rb-req" aria-hidden="true">*</span></label
+    >
+    <input
+      class="rb-input rb-w-md"
+      id="e"
+      type="email"
+      required
+      autocomplete="email"
+      spellcheck="false"
+      value="ananya.mondal@example.com"
+      readonly
+    />
+    <p class="rb-small"><a href="#">Change e-mail address</a></p>
+  </div>
+  <fieldset class="rb-fieldset">
+    <legend class="rb-legend">Enter the 6-digit code</legend>
+    <p class="rb-hint" id="otp-h">
+      We sent it to ananya.mondal@example.com. Look in your spam folder too.
+    </p>
+    <div class="rb-otp">
+      <input
+        aria-label="Digit 1 of 6"
+        aria-invalid="true"
+        aria-describedby="otp-h otp-e"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="1"
+        value="3"
+      /><input
+        aria-label="Digit 2 of 6"
+        aria-invalid="true"
+        inputmode="numeric"
+        maxlength="1"
+        value="9"
+      /><input
+        aria-label="Digit 3 of 6"
+        aria-invalid="true"
+        inputmode="numeric"
+        maxlength="1"
+        value="0"
+      /><input
+        aria-label="Digit 4 of 6"
+        aria-invalid="true"
+        inputmode="numeric"
+        maxlength="1"
+        value="2"
+      /><input
+        aria-label="Digit 5 of 6"
+        aria-invalid="true"
+        inputmode="numeric"
+        maxlength="1"
+        value="6"
+      /><input
+        aria-label="Digit 6 of 6"
+        aria-invalid="true"
+        inputmode="numeric"
+        maxlength="1"
+        value="1"
+      />
+    </div>
+    <p class="rb-error-msg ux-otp-error" id="otp-e">
+      {{icon:alert}}This code is not correct. Check the e-mail and enter the code again. You have 4
+      tries left.
+    </p>
+    <div class="rb-otp-meta">
+      <span>No e-mail? <a href="#">Send a new code</a></span>
+    </div>
+  </fieldset>
+  <div class="rb-actions">
+    <a class="rb-btn rb-btn-primary" href="p04-register-password.html">Verify e-mail address</a
+    ><a class="rb-btn rb-btn-secondary" href="p02-register-mobile.html">Back</a>
+  </div>
+</section>

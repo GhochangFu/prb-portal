@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Mockup p08 for the owner. The profile: details that each new application copies (personal, contact, address, education, language). Aadhaar is optional."
+    />
+    <title>Profile – WBPRB</title>
+    <link rel="stylesheet" href="assets/fonts.css" />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="../../design-system/components/bundle.css" />
+    <link rel="stylesheet" href="assets/mockup.css" />
+    <script src="assets/mockup.js" defer></script>
+  </head>
+  <body class="rb-root">
+    <header class="ux-banner">
+      <div class="rb-utility">
+        <div class="rb-utility-in">
+          <a href="#main">Skip to main content</a>
+          <div class="rb-utility-group">
+            <button
+              type="button"
+              class="ux-display-toggle"
+              aria-expanded="false"
+              aria-controls="ux-display"
+            >
+              Text size and contrast
+            </button>
+            <div class="ux-display" id="ux-display">
+              <span class="rb-utility-set" role="group" aria-label="Text size"
+                ><span>Text size</span
+                ><button type="button" data-size="90" aria-label="Smaller text">A-</button
+                ><button
+                  type="button"
+                  data-size="100"
+                  aria-pressed="true"
+                  aria-label="Normal text size"
+                >
+                  A</button
+                ><button type="button" data-size="120" aria-label="Larger text">A+</button></span
+              >
+              <span class="rb-utility-set" role="group" aria-label="Colour theme"
+                ><button type="button" data-theme-set="light" aria-pressed="true">Standard</button
+                ><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button
+                ><button type="button" data-theme-set="contrast" aria-pressed="false">
+                  High contrast
+                </button></span
+              >
+            </div>
+            <span class="rb-utility-set" role="group" aria-label="Language"
+              ><a href="#" lang="en" hreflang="en" aria-current="true">English</a
+              ><a href="p19-dashboard-bn.html" lang="bn" hreflang="bn" class="ux-bn">বাংলা</a></span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="rb-header">
+        <div class="rb-header-in">
+          <a class="rb-brand" href="p01-home.html"
+            ><span class="rb-logo-plate"
+              ><img
+                class="rb-logo"
+                src="../../design-system/assets/Logos/wbprb-logo.png"
+                alt=""
+                width="51"
+                height="48"
+            /></span>
+            <span
+              ><span class="rb-brand-name">West Bengal Police Recruitment Board</span
+              ><span class="rb-brand-name-bn ux-sub" lang="bn">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span></span
+            ></a
+          >
+          <div class="rb-header-user">
+            <div>
+              <div class="rb-header-user-name">Ananya Mondal</div>
+              <div class="rb-header-user-id">
+                Reg. no. <span class="rb-id">WBPRB25R0412887</span>
+              </div>
+            </div>
+            <a class="rb-btn rb-btn-secondary rb-btn-sm" href="p06-sign-in.html">Sign out</a>
+          </div>
+          <button
+            type="button"
+            class="rb-btn rb-btn-secondary rb-btn-sm ux-menu-btn"
+            aria-expanded="false"
+            aria-controls="ux-nav"
+          >
+            <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="4" x2="20" y1="12" y2="12" />
+              <line x1="4" x2="20" y1="6" y2="6" />
+              <line x1="4" x2="20" y1="18" y2="18" /></svg
+            >Menu
+          </button>
+        </div>
+      </div>
+    </header>
+    <nav class="rb-nav" id="ux-nav" aria-label="Main">
+      <div class="rb-nav-in">
+        <a href="p07-dashboard.html">Dashboard</a><a href="p09-advertisement.html">Advertisements</a
+        ><a href="p17-application-status.html">My applications</a
+        ><a href="p18-admit-card.html">Admit cards</a
+        ><a href="p08-profile.html" aria-current="page">Profile</a>
+      </div>
+    </nav>
+    <main id="main" class="rb-page ux-form">
+      <div class="rb-pagehead">
+        <div>
+          <h1>Profile</h1>
+          <p class="rb-pagehead-lead">
+            Each new application copies these details. A change here does not change an application
+            that you submitted.
+          </p>
+        </div>
+      </div>
+      <section class="rb-section" aria-labelledby="pd">
+        <div class="rb-section-head">
+          <h2 id="pd">Personal details</h2>
+          <p>As written in your Madhyamik admit card.</p>
+        </div>
+        <hr class="rb-stitch" />
+        <p class="rb-hint ux-req-note">
+          Fields marked <span class="rb-req" aria-hidden="true">*</span
+          ><span class="rb-sr">with a star</span> are required.
+        </p>
+        <div class="rb-field">
+          <label class="rb-label" for="n"
+            >Candidate's name<span class="rb-req" aria-hidden="true">*</span></label
+          >
+          <p class="rb-hint" id="n-h">In capital letters. No title such as Sri or Smt.</p>
+          <input
+            class="rb-input rb-w-md"
+            id="n"
+            required
+            aria-describedby="n-h"
+            value="ANANYA MONDAL"
+            autocomplete="name"
+            spellcheck="false"
+          />
+        </div>
+        <div class="rb-field">
+          <label class="rb-label" for="f"
+            >Father's name<span class="rb-req" aria-hidden="true">*</span></label
+          >
+          <input
+            class="rb-input rb-w-md"
+            id="f"
+            required
+            value="SUBRATA MONDAL"
+            spellcheck="false"
+          />
+        </div>
+        <div class="rb-field">
+          <label class="rb-label" for="mo"
+            >Mother's name<span class="rb-req" aria-hidden="true">*</span></label
+          >
+          <input class="rb-input rb-w-md" id="mo" required value="MITA MONDAL" spellcheck="false" />
+        </div>
+        <fieldset class="rb-fieldset">
+          <legend class="rb-legend">
+            Date of birth<span class="rb-req" aria-hidden="true">*</span>
+          </legend>
+          <p class="rb-hint ux-hint-gap">For example, 14 08 2003</p>
+          <div class="rb-dob">
+            <div class="rb-field">
+              <label class="rb-label" for="dd">Day</label
+              ><input
+                class="rb-input rb-w-xs"
+                id="dd"
+                required
+                inputmode="numeric"
+                autocomplete="bday-day"
+                value="14"
+              />
+            </div>
+            <div class="rb-field">
+              <label class="rb-label" for="mm">Month</label
+              ><input
+                class="rb-input rb-w-xs"
+                id="mm"
+                required
+                inputmode="numeric"
+                autocomplete="bday-month"
+                value="08"
+              />
+            </div>
+            <div class="rb-field">
+              <label class="rb-label" for="yy">Year</label
+              ><input
+                class="rb-input rb-w-sm"
+                id="yy"
+                required
+                inputmode="numeric"
+                autocomplete="bday-year"
+                value="2003"
+              />
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="rb-fieldset">
+          <legend class="rb-legend">Gender<span class="rb-req" aria-hidden="true">*</span></legend>
+          <div class="rb-choices rb-choices-inline">
+            <label class="rb-choice"
+              ><input type="radio" name="g" required /><span>Male</span></label
+            >
+            <label class="rb-choice"
+              ><input type="radio" name="g" checked /><span>Female</span></label
+            >
+            <label class="rb-choice"><input type="radio" name="g" /><span>Transgender</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="rb-fieldset">
+          <legend class="rb-legend">
+            Category<span class="rb-req" aria-hidden="true">*</span>
+          </legend>
+          <p class="rb-hint">
+            Choose the category on your certificate from the Government of West Bengal.
+          </p>
+          <div class="rb-choices ux-choices-w">
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="c" required /><span class="rb-choice-text"
+                >General (Unreserved)</span
+              ></label
+            >
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="c" checked /><span class="rb-choice-text"
+                >Other Backward Classes (OBC-A)<small
+                  >You upload your OBC-A certificate in each application</small
+                ></span
+              ></label
+            >
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="c" /><span class="rb-choice-text"
+                >Other Backward Classes (OBC-B)</span
+              ></label
+            >
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="c" /><span class="rb-choice-text"
+                >Scheduled Caste (SC)</span
+              ></label
+            >
+            <label class="rb-choice rb-choice-card"
+              ><input type="radio" name="c" /><span class="rb-choice-text"
+                >Scheduled Tribe (ST)</span
+              ></label
+            >
+          </div>
+        </fieldset>
+        <div class="rb-field">
+          <label class="rb-label" for="aad"
+            >Aadhaar number <span class="rb-optional">(optional)</span></label
+          >
+          <p class="rb-hint" id="aad-h">We keep it encrypted and show only the last 4 digits.</p>
+          <input
+            class="rb-input rb-w-sm"
+            id="aad"
+            readonly
+            value="XXXX XXXX 4821"
+            aria-describedby="aad-h"
+          />
+        </div>
+        <div class="rb-actions">
+          <button class="rb-btn rb-btn-primary" type="button">Save profile</button>
+        </div>
+        <p class="rb-form-status" role="status">Saved at 5:42 pm</p>
+      </section>
+      <section class="rb-section" aria-labelledby="ct">
+        <div class="rb-section-head">
+          <h2 id="ct">Contact details</h2>
+          <p>A change needs a code on the old number or address and on the new one.</p>
+        </div>
+        <hr class="rb-stitch" />
+
+        <dl class="rb-facts ux-facts-2">
+          <div>
+            <dt>Mobile number</dt>
+            <dd>+91 98765 43210</dd>
+          </div>
+          <div>
+            <dt>E-mail address</dt>
+            <dd>ananya.mondal@example.com</dd>
+          </div>
+        </dl>
+
+        <p class="ux-link-row">
+          <a href="#">Change mobile number</a><a href="#">Change e-mail address</a>
+        </p>
+      </section>
+      <section class="rb-section" aria-labelledby="ad">
+        <div class="rb-section-head">
+          <h2 id="ad">Address</h2>
+          <p>Each application copies this address. You can change it in the application.</p>
+        </div>
+        <hr class="rb-stitch" />
+        <dl class="rb-facts">
+          <div>
+            <dt>Permanent address</dt>
+            <dd>12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303</dd>
+          </div>
+          <div>
+            <dt>Address for communication</dt>
+            <dd>Same as the permanent address</dd>
+          </div>
+        </dl>
+        <p class="ux-link-row"><a href="#">Change address</a></p>
+      </section>
+      <section class="rb-section" aria-labelledby="education">
+        <div class="rb-section-head">
+          <h2 id="education">Education</h2>
+          <p>
+            The eligibility check uses these details. Add each qualification that you have passed.
+          </p>
+        </div>
+        <hr class="rb-stitch" />
+        <dl class="rb-facts">
+          <div>
+            <dt>Madhyamik</dt>
+            <dd>
+              West Bengal Board of Secondary Education, 2019, roll number
+              <span class="rb-id">0412 1190 0087</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Higher Secondary</dt>
+            <dd>West Bengal Council of Higher Secondary Education, 2021</dd>
+          </div>
+        </dl>
+        <p class="ux-link-row">
+          <a href="#">Add a qualification</a><a href="#">Change education</a>
+        </p>
+      </section>
+      <section class="rb-section" aria-labelledby="lg">
+        <div class="rb-section-head">
+          <h2 id="lg">Language</h2>
+          <p>Some posts need knowledge of Bengali or Nepali.</p>
+        </div>
+        <hr class="rb-stitch" />
+        <dl class="rb-facts">
+          <div>
+            <dt>Bengali</dt>
+            <dd>Read, write and speak</dd>
+          </div>
+          <div>
+            <dt>Nepali</dt>
+            <dd>No</dd>
+          </div>
+        </dl>
+        <p class="ux-link-row"><a href="#">Change language</a></p>
+      </section>
+    </main>
+    <footer class="rb-footer">
+      <div class="rb-footer-in">
+        <div>
+          <h2>West Bengal Police Recruitment Board</h2>
+          <p>
+            Araksha Bhaban (5th floor), 6th Cross Road, Block DJ, Sector II, Salt Lake City, Kolkata
+            700091
+          </p>
+          <p>Helpline: <span class="ux-slot">number from the Board</span></p>
+        </div>
+        <div>
+          <h2>Help and contact</h2>
+          <ul>
+            <li><a href="p24-help.html">Help and contact</a></li>
+            <li><a href="p24-help.html#faq">FAQs</a></li>
+            <li><a href="p24-help.html#feedback">Feedback</a></li>
+            <li><a href="#">Sitemap</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Policies</h2>
+          <ul>
+            <li><a href="#">Website policy</a></li>
+            <li><a href="#">Privacy policy</a></li>
+            <li><a href="#">Terms of use</a></li>
+            <li><a href="#">Hyperlink policy</a></li>
+            <li><a href="#">Copyright policy</a></li>
+            <li><a href="#">Accessibility statement</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="rb-footer-base">
+        <span>Content owned by West Bengal Police Recruitment Board</span
+        ><span>Last updated 7 December 2026</span>
+      </div>
+    </footer>
+    <aside class="ux-mock" aria-label="Mockup note">
+      Mockup p08 for owner review. Sample data. <a href="index.html">All mockups</a>
+    </aside>
+  </body>
+</html>

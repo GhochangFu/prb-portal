@@ -1,0 +1,133 @@
+<!-- {"title":"Your details – Register","flow":true,"width":"narrow","note":"Registration step 1 of 3: name and date of birth (for the duplicate check), then the mobile number with OTP (the code is sent)."} -->
+<div class="rb-pagehead">
+  <div>
+    <h1>Register</h1>
+    <p class="rb-pagehead-meta">
+      One account for all advertisements. Already registered? <a href="p06-sign-in.html">Sign in</a>
+    </p>
+  </div>
+</div>
+<ol class="rb-stepper" aria-label="Registration steps">
+  <li class="rb-step" data-state="current" aria-current="step">
+    <span class="rb-step-mark">1</span><span class="rb-step-label">Your details</span>
+  </li>
+  <li class="rb-step" data-state="upcoming">
+    <span class="rb-step-mark">2</span><span class="rb-step-label">E-mail address</span>
+  </li>
+  <li class="rb-step" data-state="upcoming">
+    <span class="rb-step-mark">3</span><span class="rb-step-label">Password</span>
+  </li>
+</ol>
+<p class="rb-stepper-compact"><strong>Your details</strong>Step 1 of 3</p>
+<section class="rb-section" aria-labelledby="s1">
+  <div class="rb-section-head">
+    <h2 id="s1">Your details and mobile number</h2>
+    <p>
+      Write your name and date of birth as in your Madhyamik admit card. Use a mobile number that
+      you will keep. The Board sends every message about your application to it.
+    </p>
+  </div>
+  <hr class="rb-stitch" />
+  <div class="rb-field">
+    <label class="rb-label" for="nm"
+      >Candidate's name<span class="rb-req" aria-hidden="true">*</span></label
+    >
+    <p class="rb-hint" id="nm-h">In capital letters. No title such as Sri or Smt.</p>
+    <input
+      class="rb-input rb-w-md"
+      id="nm"
+      required
+      autocomplete="name"
+      spellcheck="false"
+      aria-describedby="nm-h"
+      value="ANANYA MONDAL"
+      readonly
+    />
+  </div>
+  <fieldset class="rb-fieldset">
+    <legend class="rb-legend">Date of birth<span class="rb-req" aria-hidden="true">*</span></legend>
+    <p class="rb-hint ux-hint-gap">We use your name and date of birth to find a second account.</p>
+    <div class="rb-dob">
+      <div class="rb-field">
+        <label class="rb-label" for="dd">Day</label
+        ><input
+          class="rb-input rb-w-xs"
+          id="dd"
+          required
+          inputmode="numeric"
+          autocomplete="bday-day"
+          value="14"
+          readonly
+        />
+      </div>
+      <div class="rb-field">
+        <label class="rb-label" for="mm">Month</label
+        ><input
+          class="rb-input rb-w-xs"
+          id="mm"
+          required
+          inputmode="numeric"
+          autocomplete="bday-month"
+          value="08"
+          readonly
+        />
+      </div>
+      <div class="rb-field">
+        <label class="rb-label" for="yy">Year</label
+        ><input
+          class="rb-input rb-w-sm"
+          id="yy"
+          required
+          inputmode="numeric"
+          autocomplete="bday-year"
+          value="2003"
+          readonly
+        />
+      </div>
+    </div>
+  </fieldset>
+  <div class="rb-field">
+    <label class="rb-label" for="m"
+      >Mobile number<span class="rb-req" aria-hidden="true">*</span></label
+    >
+    <div class="rb-input-group rb-w-md">
+      <span class="rb-input-affix">+91</span
+      ><input
+        class="rb-input"
+        id="m"
+        required
+        inputmode="numeric"
+        autocomplete="tel-national"
+        value="98765 43210"
+        readonly
+      />
+    </div>
+    <p class="rb-small"><a href="#">Change mobile number</a></p>
+  </div>
+  <fieldset class="rb-fieldset">
+    <legend class="rb-legend">Enter the 6-digit code</legend>
+    <p class="rb-hint">We sent it to +91 98765 43210 by SMS. It is valid for 10 minutes.</p>
+    <div class="rb-otp">
+      <input
+        aria-label="Digit 1 of 6"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="1"
+        value="4"
+      /><input aria-label="Digit 2 of 6" inputmode="numeric" maxlength="1" value="7" /><input
+        aria-label="Digit 3 of 6"
+        inputmode="numeric"
+        maxlength="1"
+        value="1"
+      /><input aria-label="Digit 4 of 6" inputmode="numeric" maxlength="1" /><input
+        aria-label="Digit 5 of 6"
+        inputmode="numeric"
+        maxlength="1"
+      /><input aria-label="Digit 6 of 6" inputmode="numeric" maxlength="1" />
+    </div>
+    <div class="rb-otp-meta"><span>Get a new code in 0:42</span></div>
+  </fieldset>
+  <div class="rb-actions">
+    <a class="rb-btn rb-btn-primary" href="p03-register-email.html">Verify mobile number</a>
+  </div>
+</section>

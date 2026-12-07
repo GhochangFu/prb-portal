@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-theme="contrast">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Mockup p20 for the owner. The form step of p11 in the High contrast theme (GIGW)."
+    />
+    <title>Address – Apply for Constable (high contrast) – WBPRB</title>
+    <link rel="stylesheet" href="assets/fonts.css" />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="../../design-system/components/bundle.css" />
+    <link rel="stylesheet" href="assets/mockup.css" />
+    <script src="assets/mockup.js" defer></script>
+  </head>
+  <body class="rb-root">
+    <header class="ux-banner">
+      <div class="rb-utility">
+        <div class="rb-utility-in">
+          <a href="#main">Skip to main content</a>
+          <div class="rb-utility-group">
+            <button
+              type="button"
+              class="ux-display-toggle"
+              aria-expanded="false"
+              aria-controls="ux-display"
+            >
+              Text size and contrast
+            </button>
+            <div class="ux-display" id="ux-display">
+              <span class="rb-utility-set" role="group" aria-label="Text size"
+                ><span>Text size</span
+                ><button type="button" data-size="90" aria-label="Smaller text">A-</button
+                ><button
+                  type="button"
+                  data-size="100"
+                  aria-pressed="true"
+                  aria-label="Normal text size"
+                >
+                  A</button
+                ><button type="button" data-size="120" aria-label="Larger text">A+</button></span
+              >
+              <span class="rb-utility-set" role="group" aria-label="Colour theme"
+                ><button type="button" data-theme-set="light" aria-pressed="false">Standard</button
+                ><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button
+                ><button type="button" data-theme-set="contrast" aria-pressed="true">
+                  High contrast
+                </button></span
+              >
+            </div>
+            <span class="rb-utility-set" role="group" aria-label="Language"
+              ><a href="#" lang="en" hreflang="en" aria-current="true">English</a
+              ><a href="p19-dashboard-bn.html" lang="bn" hreflang="bn" class="ux-bn">বাংলা</a></span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="rb-header">
+        <div class="rb-header-in">
+          <a class="rb-brand" href="p01-home.html"
+            ><span class="rb-logo-plate"
+              ><img
+                class="rb-logo"
+                src="../../design-system/assets/Logos/wbprb-logo.png"
+                alt=""
+                width="51"
+                height="48"
+            /></span>
+            <span
+              ><span class="rb-brand-name">West Bengal Police Recruitment Board</span
+              ><span class="rb-brand-name-bn ux-sub" lang="bn">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span></span
+            ></a
+          >
+          <div class="rb-header-user">
+            <div>
+              <div class="rb-header-user-name">Ananya Mondal</div>
+              <div class="rb-header-user-id">
+                Reg. no. <span class="rb-id">WBPRB25R0412887</span>
+              </div>
+            </div>
+            <a class="rb-btn rb-btn-secondary rb-btn-sm" href="p06-sign-in.html">Sign out</a>
+          </div>
+          <button
+            type="button"
+            class="rb-btn rb-btn-secondary rb-btn-sm ux-menu-btn"
+            aria-expanded="false"
+            aria-controls="ux-nav"
+          >
+            <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="4" x2="20" y1="12" y2="12" />
+              <line x1="4" x2="20" y1="6" y2="6" />
+              <line x1="4" x2="20" y1="18" y2="18" /></svg
+            >Menu
+          </button>
+        </div>
+      </div>
+    </header>
+    <nav class="rb-nav" id="ux-nav" aria-label="Main">
+      <div class="rb-nav-in">
+        <a href="p07-dashboard.html">Dashboard</a><a href="p09-advertisement.html">Advertisements</a
+        ><a href="p17-application-status.html" aria-current="page">My applications</a
+        ><a href="p18-admit-card.html">Admit cards</a><a href="p08-profile.html">Profile</a>
+      </div>
+    </nav>
+    <main id="main" class="rb-page ux-form">
+      <nav aria-label="Breadcrumb">
+        <ol class="rb-breadcrumb">
+          <li><a href="p07-dashboard.html">Dashboard</a></li>
+          <li><a href="p09-advertisement.html">Constable 2026</a></li>
+          <li aria-current="page">Application</li>
+        </ol>
+      </nav>
+      <div class="rb-pagehead">
+        <div>
+          <h1>Apply for Constable, 2026</h1>
+          <p class="rb-pagehead-meta">
+            Application no. <span class="rb-id">WBPRB/CON/26/0041273</span>. We save each step.
+          </p>
+        </div>
+        <div class="rb-pagehead-actions">
+          <a class="rb-btn rb-btn-tertiary" href="p24-help.html">Get help with this form</a>
+        </div>
+      </div>
+      <ol class="rb-stepper" aria-label="Application steps">
+        <li class="rb-step" data-state="done">
+          <a href="#"
+            ><span class="rb-step-mark"
+              ><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5" /></svg></span
+            ><span class="rb-step-label"
+              ><span class="rb-sr">Completed: </span>Personal details</span
+            ></a
+          >
+        </li>
+        <li class="rb-step" data-state="current" aria-current="step">
+          <span class="rb-step-mark">2</span><span class="rb-step-label">Address</span>
+        </li>
+        <li class="rb-step" data-state="upcoming">
+          <span class="rb-step-mark">3</span><span class="rb-step-label">Qualification</span>
+        </li>
+        <li class="rb-step" data-state="upcoming">
+          <span class="rb-step-mark">4</span><span class="rb-step-label">Photo and signature</span>
+        </li>
+        <li class="rb-step" data-state="upcoming">
+          <span class="rb-step-mark">5</span><span class="rb-step-label">Review and declare</span>
+        </li>
+        <li class="rb-step" data-state="upcoming">
+          <span class="rb-step-mark">6</span><span class="rb-step-label">Pay fee</span>
+        </li>
+      </ol>
+      <p class="rb-stepper-compact"><strong>Address</strong>Step 2 of 6</p>
+      <div class="rb-errsum" role="alert" tabindex="-1">
+        <h2>
+          <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" /></svg
+          >There are 2 problems
+        </h2>
+        <ul>
+          <li><a href="#ps">Select your police station</a></li>
+          <li><a href="#pin">Enter the PIN code as 6 digits, like 713303</a></li>
+        </ul>
+      </div>
+      <section class="rb-section" aria-labelledby="s2">
+        <div class="rb-section-head">
+          <h2 id="s2">Address</h2>
+          <p>Where you live permanently, and where the Board sends letters.</p>
+        </div>
+        <hr class="rb-stitch" />
+        <p class="rb-hint ux-req-note">
+          Fields marked <span class="rb-req" aria-hidden="true">*</span
+          ><span class="rb-sr">with a star</span> are required.
+        </p>
+        <h3 class="ux-h3 ux-h3-first">Permanent address</h3>
+        <div class="rb-field">
+          <label class="rb-label" for="a1"
+            >House, street and locality<span class="rb-req" aria-hidden="true">*</span></label
+          ><input
+            class="rb-input"
+            id="a1"
+            required
+            value="12/3 Station Road, Ushagram"
+            autocomplete="address-line1"
+          />
+        </div>
+        <div class="rb-row">
+          <div class="rb-field rb-w-md ux-grow">
+            <label class="rb-label" for="dist"
+              >District<span class="rb-req" aria-hidden="true">*</span></label
+            ><select class="rb-select" id="dist" required>
+              <option value="">Select district</option>
+              <option selected>Paschim Bardhaman</option>
+              <option>Purba Bardhaman</option>
+              <option>Nadia</option>
+            </select>
+          </div>
+          <div class="rb-field rb-field-error rb-w-md ux-grow">
+            <label class="rb-label" for="ps"
+              >Police station<span class="rb-req" aria-hidden="true">*</span></label
+            >
+            <select class="rb-select" id="ps" required aria-invalid="true" aria-describedby="ps-e">
+              <option value="" selected>Select a police station</option>
+              <option>Asansol (North)</option>
+              <option>Durgapur</option>
+            </select>
+            <p class="rb-error-msg" id="ps-e">
+              <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" x2="12" y1="8" y2="12" />
+                <line x1="12" x2="12.01" y1="16" y2="16" /></svg
+              >Select your police station
+            </p>
+          </div>
+        </div>
+        <div class="rb-field rb-field-error ux-gap-top">
+          <label class="rb-label" for="pin"
+            >PIN code<span class="rb-req" aria-hidden="true">*</span></label
+          >
+          <input
+            class="rb-input rb-w-sm"
+            id="pin"
+            required
+            inputmode="numeric"
+            autocomplete="postal-code"
+            value="71330"
+            aria-invalid="true"
+            aria-describedby="pin-e"
+          />
+          <p class="rb-error-msg" id="pin-e">
+            <svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" x2="12" y1="8" y2="12" />
+              <line x1="12" x2="12.01" y1="16" y2="16" /></svg
+            >Enter the PIN code as 6 digits, like 713303
+          </p>
+        </div>
+        <fieldset class="rb-fieldset">
+          <legend class="rb-legend">
+            Is your address for communication the same?<span class="rb-req" aria-hidden="true"
+              >*</span
+            >
+          </legend>
+          <div class="rb-choices rb-choices-inline">
+            <label class="rb-choice"
+              ><input type="radio" name="same" checked /><span>Yes</span></label
+            ><label class="rb-choice"><input type="radio" name="same" /><span>No</span></label>
+          </div>
+        </fieldset>
+        <div class="rb-actions">
+          <button class="rb-btn rb-btn-primary" type="button">Save and continue</button
+          ><a class="rb-btn rb-btn-secondary" href="#">Back</a>
+        </div>
+        <p class="rb-form-status" role="status">Draft saved at 5:42 pm</p>
+      </section>
+    </main>
+    <footer class="rb-footer">
+      <div class="rb-footer-in">
+        <div>
+          <h2>West Bengal Police Recruitment Board</h2>
+          <p>
+            Araksha Bhaban (5th floor), 6th Cross Road, Block DJ, Sector II, Salt Lake City, Kolkata
+            700091
+          </p>
+          <p>Helpline: <span class="ux-slot">number from the Board</span></p>
+        </div>
+        <div>
+          <h2>Help and contact</h2>
+          <ul>
+            <li><a href="p24-help.html">Help and contact</a></li>
+            <li><a href="p24-help.html#faq">FAQs</a></li>
+            <li><a href="p24-help.html#feedback">Feedback</a></li>
+            <li><a href="#">Sitemap</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Policies</h2>
+          <ul>
+            <li><a href="#">Website policy</a></li>
+            <li><a href="#">Privacy policy</a></li>
+            <li><a href="#">Terms of use</a></li>
+            <li><a href="#">Hyperlink policy</a></li>
+            <li><a href="#">Copyright policy</a></li>
+            <li><a href="#">Accessibility statement</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="rb-footer-base">
+        <span>Content owned by West Bengal Police Recruitment Board</span
+        ><span>Last updated 7 December 2026</span>
+      </div>
+    </footer>
+    <aside class="ux-mock" aria-label="Mockup note">
+      Mockup p20 for owner review. Sample data. <a href="index.html">All mockups</a>
+    </aside>
+  </body>
+</html>
