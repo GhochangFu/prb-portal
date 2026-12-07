@@ -9,7 +9,7 @@
 //    row that still holds a candidate of the batch loses it (clearMovedCandidates). A row with
 //    summary_version 0 is skipped.
 // After the last batch of the drive it calculates the statistics of the drive again (actor
-// summary-rebuild, no hooks). It does not mark an outbox row and deletes no summary row.
+// summary-rebuild, no hooks, with the same pool of the drive). It does not mark an outbox row and deletes no summary row.
 import {
   withAudit,
   type AuditContext,
@@ -116,7 +116,7 @@ async function rebuildDrive(
     counts.newer += batch.newer;
     counts.skipped += batch.skipped;
   }
-  await calculateDriveStatistics(databases, ref, { actorId: JOB });
+  await calculateDriveStatistics(databases, ref, { actorId: JOB, driveDb: db });
 }
 
 // With driveCode: only that drive. A code that does not match DRIVE_CODE_PATTERN gives

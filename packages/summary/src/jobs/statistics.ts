@@ -93,10 +93,12 @@ async function writeStatistics(
 }
 
 // The statistics of 1 drive. The rebuild uses it too, with its own actor and without hooks.
+// options.driveDb: a pool of the drive that is already open (the rebuild gives its pool). Without
+// it, the function opens the pool of ref.
 export async function calculateDriveStatistics(
   databases: AuditDatabases,
   ref: AuditDatabaseRef,
-  options: { actorId: SummaryJobName; hooks?: SummaryHooks },
+  options: { actorId: SummaryJobName; hooks?: SummaryHooks; driveDb?: Kysely<unknown> },
 ): Promise<StatisticCounts> {
   const drive = ref.driveCode ?? '';
   const context: AuditContext = {
@@ -116,7 +118,8 @@ export async function calculateDriveStatistics(
           await lockDriveStatistics(central, drive);
           let groups: StatisticGroup[];
           try {
-            groups = await readGroups(databases.open(ref), options.actorId, drive, options.hooks);
+            const db = options.driveDb ?? databases.open(ref);
+            groups = await readGroups(db, options.actorId, drive, options.hooks);
           } catch (error) {
             throw new DriveReadFailure(error);
           }
