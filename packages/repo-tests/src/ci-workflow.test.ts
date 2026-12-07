@@ -89,4 +89,20 @@ describe('the timing tests in CI', () => {
     expect(otp.scripts['test:timing:ci']).toContain('vitest.timing.config.ts');
     expect(otp.scripts['test:timing:ci']).toContain('reports/junit-timing.xml');
   });
+
+  it('TC-R1-42-70 (CI) the tests of main.js of the API and the worker run alone, after all other tests', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const runs = (wf.jobs.test?.steps ?? []).map((st) => (st.run ?? '').trim());
+    const all = runs.indexOf('pnpm test:ci');
+    expect(all).toBeGreaterThanOrEqual(0);
+    for (const app of ['api', 'worker']) {
+      expect(runs.indexOf(`pnpm --filter ${app} test:timing:ci`), app).toBeGreaterThan(all);
+      const pkg = JSON.parse(readFileSync(`${repoRoot}apps/${app}/package.json`, 'utf8')) as {
+        scripts: Record<string, string>;
+      };
+      expect(pkg.scripts['test:ci'], app).not.toContain('vitest.timing.config.ts');
+      expect(pkg.scripts['test:timing:ci'], app).toContain('vitest.timing.config.ts');
+      expect(pkg.scripts['test:timing:ci'], app).toContain('reports/junit-timing.xml');
+    }
+  });
 });
