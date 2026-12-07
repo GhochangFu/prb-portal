@@ -1,4 +1,13 @@
 import { createS3AuditStore, errorFields, type AuditStore } from '@prb/audit';
+import {
+  TEMPLATES,
+  createAdapters,
+  startNotificationWorker,
+  validateTemplates,
+  type EmailAdapter,
+  type SmsAdapter,
+  type TemplateRegistry,
+} from '@prb/notify';
 import type { SummaryHooks } from '@prb/summary';
 import { Queue, Worker, type JobSchedulerTemplateOptions } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -19,12 +28,18 @@ export interface WorkerOptions {
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
-  // The clock of the audit jobs. Default: the real time.
+  // The clock of the audit jobs and of the notification worker. Default: the real time.
   now?: () => Date;
   // The write-once store of the audit jobs. Default: the S3 store of the settings.
   store?: AuditStore;
   // Test option: the hooks of the summary jobs.
   summaryHooks?: SummaryHooks;
+  // Test options: the send adapters of the notification worker. Default: the adapters of the
+  // settings (createAdapters of @prb/notify).
+  smsAdapter?: SmsAdapter;
+  emailAdapter?: EmailAdapter;
+  // Test option: the template registry. Default: TEMPLATES of @prb/notify.
+  templates?: TemplateRegistry;
 }
 
 export interface RunningWorker {
@@ -113,6 +128,10 @@ export async function startWorker(
   config: WorkerConfig,
   options: WorkerOptions = {},
 ): Promise<RunningWorker> {
+  // A bad template (for example an SMS template without a DLT template ID) stops the start before
+  // a connection or a worker is made.
+  const templates = options.templates ?? TEMPLATES;
+  validateTemplates(templates);
   const logger = createWorkerLogger(config, options.logStream);
   // BullMQ needs maxRetriesPerRequest: null for its blocking commands.
   const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
@@ -169,12 +188,37 @@ export async function startWorker(
     await schedule(queue, linkQueue, config);
     await scheduleSummary(copyQueue, statisticsQueue, config);
   }
+  // The notification worker (design 18): the adapters of the options or of the settings. It
+  // writes its own log lines (no logFailures): the processor logs each failure with its code.
+  const adapters = createAdapters(config.notify);
+  const close = async (): Promise<void> => {
+    await Promise.all(workers.map((worker) => worker.close()));
+    await Promise.all(queues.map((q) => q.close()));
+    adapters.close();
+    await connection.quit();
+  };
+  let notification: { close(): Promise<void> };
+  try {
+    notification = await startNotificationWorker({
+      connection,
+      ...prefix,
+      centralDatabaseUrl: config.centralDatabaseUrl,
+      config: config.notify,
+      logger,
+      sms: options.smsAdapter ?? adapters.sms,
+      email: options.emailAdapter ?? adapters.email,
+      templates,
+      ...(options.now === undefined ? {} : { now: options.now }),
+    });
+  } catch (error) {
+    await close();
+    throw error;
+  }
   await Promise.all(workers.map((worker) => worker.waitUntilReady()));
   return {
     close: async () => {
-      await Promise.all(workers.map((worker) => worker.close()));
-      await Promise.all(queues.map((q) => q.close()));
-      await connection.quit();
+      await notification.close();
+      await close();
     },
   };
 }

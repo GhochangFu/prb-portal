@@ -18,6 +18,8 @@ export {
 export type { Channel, Purpose } from './recipient.js';
 export { createFakeSmsAdapter, createMemoryEmailAdapter } from './adapters/fake.js';
 export type { FakeControls } from './adapters/fake.js';
+export { createAdapters } from './adapters/factory.js';
+export { createSmtpEmailAdapter } from './adapters/smtp.js';
 export type {
   EmailAdapter,
   EmailMessage,
