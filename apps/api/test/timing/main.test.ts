@@ -1,3 +1,5 @@
+// The test measures how long the process takes to stop, so it runs in the timing run, alone,
+// after the parallel run of all packages (TC-R1-01-51).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { testPassword } from '@prb/testing';

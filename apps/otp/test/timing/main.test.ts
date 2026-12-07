@@ -1,12 +1,13 @@
-// TC-R1-05-73 (d), in the timing run (R1-42 CI repair): main.js of the OTP service with no
-// settings stops with exit code 1 within 10 s and writes only the names of the settings.
+// The built entry file of the OTP service (dist/main.js) as a process (TC-R1-05-73 (d)). The test
+// measures how long the process takes to stop, so it runs in the timing run, alone, after the
+// parallel run of all packages (TC-R1-01-51).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const mainJs = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
 
-describe('loadOtpAppConfig', () => {
+describe('main.js', () => {
   it('TC-R1-05-73 (d) main.js stops with exit code 1 and writes only the names', async () => {
     const child = spawn(process.execPath, [mainJs], {
       env: { PATH: process.env.PATH },

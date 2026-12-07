@@ -3,7 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
-    // The timing tests run in a second run of their own (vitest.timing.config.ts).
+    // The entry file test runs in a second run of its own (vitest.timing.config.ts, TC-R1-01-51).
     exclude: [...configDefaults.exclude, 'test/timing/**'],
     testTimeout: 60_000,
     hookTimeout: 120_000,

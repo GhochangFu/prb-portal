@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
     include: ['test/**/*.test.ts'],
-    // The timing tests run in a second run of their own (vitest.timing.config.ts).
+    // The entry file test runs in a second run of its own (vitest.timing.config.ts, TC-R1-01-51).
     exclude: [...configDefaults.exclude, 'test/timing/**'],
     globalSetup: ['test/global-setup.ts'],
     testTimeout: 60_000,

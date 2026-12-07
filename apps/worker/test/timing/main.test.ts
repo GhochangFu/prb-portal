@@ -1,3 +1,5 @@
+// The test measures how long the process takes to stop, so it runs in the timing run, alone,
+// after the parallel run of all packages (TC-R1-01-51).
 // Tests of the built entry file (dist/main.js) as a process.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
