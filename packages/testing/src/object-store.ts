@@ -4,9 +4,9 @@
 // The store has SSE-S3 (server-side encryption with the keys of the store).
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 import { GenericContainer, Wait } from 'testcontainers';
+import { freePort } from './free-port.js';
 import { testPassword } from './secrets.js';
 
 const run = promisify(execFile);
@@ -57,19 +57,6 @@ const IDENTITIES = JSON.stringify({
     },
   ],
 });
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  const address = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
-  return port;
-}
 
 // Any HTTP answer (even 403 without keys) shows that the S3 server listens.
 async function waitUntilReady(endpoint: string): Promise<void> {

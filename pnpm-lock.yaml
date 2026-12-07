@@ -375,6 +375,9 @@ importers:
       '@testcontainers/redis':
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
+      ioredis:
+        specifier: ^6.1.0
+        version: 6.1.0
       testcontainers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
@@ -385,9 +388,6 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
       pg:
         specifier: ^8.23.1
         version: 8.23.1

@@ -1,5 +1,12 @@
 export { startPostgres, startRedis } from './containers.js';
 export type { StartedService } from './containers.js';
+export { MAILPIT_IMAGE, startMailpit } from './mailpit.js';
+export type { StartedMailpit } from './mailpit.js';
+export { notifyTestEnv } from './notify-env.js';
+export type { NotifyTestEnv } from './notify-env.js';
 export { startObjectStore } from './object-store.js';
-export { testPassword } from './secrets.js';
 export type { StartedObjectStore } from './object-store.js';
+export { startOwnRedis } from './own-redis.js';
+export type { OwnRedis } from './own-redis.js';
+export { dumpRedis } from './redis-dump.js';
+export { testPassword } from './secrets.js';
