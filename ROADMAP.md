@@ -40,6 +40,8 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 
 R1-38 needs no back-end item, so it can run at the same time as M1 and M2. The screens of R1-06,
 M3, M5, M6 and R1-30 use its components.
+For the UX design and the mockups of R1-38, use the skills or plugins taste
+(`design-taste-frontend`), hallmark and `impeccable` (owner decision 2026-12-07).
 
 ## M3 Candidate application
 
