@@ -870,10 +870,12 @@ describe('the audit queues of the worker', () => {
     const sessions: { usename: string | null; datname: string | null }[] = [];
     let seen = 0;
     const admin = await world.admin('postgres');
-    // The other client sessions of the server, without this one.
+    // The other client sessions of the server, without this one. The health check of the container
+    // (pg_isready every 250 ms) connects to the container's own database: its sessions are left out.
     const others = async () => {
       const result = await admin.query<{ usename: string | null; datname: string | null }>(
-        "select usename, datname from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid()",
+        "select usename, datname from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() and datname is distinct from $1",
+        [world.containerDatabase],
       );
       return result.rows;
     };
