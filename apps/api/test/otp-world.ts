@@ -158,7 +158,7 @@ export interface OtpApiWorld {
   fs: FakeSms;
   fe: MemoryEmail;
   workerLog: LogRecorder;
-  // Sets the clock of the apps and of W to T0 + seconds.
+  // Sets the clock of the apps and of W to T0 + seconds (not with realClock).
   at(seconds: number): void;
   now(): Date;
   // Changes S0 for the next apps and for W.
@@ -211,8 +211,11 @@ async function until(check: () => Promise<boolean>): Promise<void> {
 }
 
 // Registers the hooks of the test file. With postgres, the file gets a PostgreSQL in state A, and
-// the apps and W use its login prb_app. The returned function gives the world of the running test.
-export function useOtpApiWorld(options: { postgres?: boolean } = {}): () => OtpApiWorld {
+// the apps and W use its login prb_app. With realClock, the apps and W use the real time and at()
+// has no effect. The returned function gives the world of the running test.
+export function useOtpApiWorld(
+  options: { postgres?: boolean; realClock?: boolean } = {},
+): () => OtpApiWorld {
   let own: OwnRedis | undefined;
   let admin: Redis | undefined;
   let pgWorld: AuditWorld | undefined;
@@ -255,7 +258,7 @@ export function useOtpApiWorld(options: { postgres?: boolean } = {}): () => OtpA
       () => queueConnection.quit(),
     );
     let current = T0;
-    const now = () => new Date(current);
+    const now = options.realClock === true ? () => new Date() : () => new Date(current);
     const directory = directoryD();
     const fs = createFakeSmsAdapter();
     const fe = createMemoryEmailAdapter();
