@@ -225,6 +225,14 @@ describe('the central table notification_log', () => {
         }
         expect(granted, role).toEqual(expected[role]);
       }
+      // Lead change L4: prb_app has no right on the sequence of notification_log.id.
+      for (const privilege of ['USAGE', 'SELECT', 'UPDATE']) {
+        const result = await client.query<{ ok: boolean }>(
+          "select has_sequence_privilege('prb_app', 'notification_log_id_seq', $1) as ok",
+          [privilege],
+        );
+        expect(result.rows, privilege).toEqual([{ ok: false }]);
+      }
     });
 
     const row = validRow();
