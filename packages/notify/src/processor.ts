@@ -69,6 +69,12 @@ async function settle<T>(call: () => Promise<T>): Promise<Outcome<T>> {
   }
 }
 
+// The fields of a log line of a store error: the name and the string code, never the message.
+function storeErrorFields(error: unknown): { errorName: string; causeCode?: string } {
+  const { errorName, errorCode } = errorFields(error);
+  return { errorName, ...(errorCode === undefined ? {} : { causeCode: errorCode }) };
+}
+
 export function createNotificationProcessor(
   deps: NotificationProcessorDeps,
 ): (job: NotificationJob) => Promise<NotificationResult> {
@@ -130,13 +136,7 @@ export function createNotificationProcessor(
     const stored = async <T>(call: () => Promise<T>): Promise<T> => {
       const outcome = await settle(call);
       if (outcome.ok) return outcome.value;
-      const { errorName, errorCode } = errorFields(outcome.error);
-      const line = {
-        ...fields,
-        errorCode: STORE_ERROR,
-        errorName,
-        ...(errorCode === undefined ? {} : { causeCode: errorCode }),
-      };
+      const line = { ...fields, errorCode: STORE_ERROR, ...storeErrorFields(outcome.error) };
       if (last) logger.error({ event: 'notification_failed', ...line }, 'notification failed');
       else logger.warn({ event: 'notification_retry', ...line }, 'notification retry');
       throw new Error(STORE_ERROR);
@@ -183,7 +183,17 @@ export function createNotificationProcessor(
     if (!outcome.ok) {
       const error = outcome.error;
       if (error instanceof NotifyError || error instanceof PermanentSendError) {
-        await failed(error.code);
+        // A permanent error never gives a retry: a retry sends again to an address that the
+        // provider refused. If the insert of the row fails, the log line gets the fields of the
+        // store error, and the job stops all the same.
+        const insert = await settle(() => store.insert(row('failed', attempt, error.code, null)));
+        const storeError = insert.ok
+          ? {}
+          : { storeError: STORE_ERROR, ...storeErrorFields(insert.error) };
+        logger.error(
+          { event: 'notification_failed', ...fields, errorCode: error.code, ...storeError },
+          'notification failed',
+        );
         throw new UnrecoverableError(error.code);
       }
       const errorCode = error instanceof TransientSendError ? error.code : 'send_error';
