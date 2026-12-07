@@ -38,6 +38,10 @@ describe('parseSummaryPayload', () => {
     expect(result.deleted).toBe(false);
   });
 
+  it('TC-R1-04-77 an empty application_no is accepted (the drive schema allows it)', () => {
+    expect(parseSummaryPayload({ ...payload(), application_no: '' }).applicationNo).toBe('');
+  });
+
   // Item plan L6: the payload of a delete.
   it('TC-R1-04-71 a payload with deleted true gives deleted true', () => {
     const result = parseSummaryPayload({ ...payload(), candidate_id: null, deleted: true });

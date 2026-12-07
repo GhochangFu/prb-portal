@@ -1626,6 +1626,30 @@ describe('runSummaryCopy', () => {
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
   });
 
+  it('TC-R1-04-77 an application with an empty application number is copied', async () => {
+    await sw.stateB1();
+    const changes = await summaryChanges();
+    await insertApplications(sw.change, DRIVE_A, [application('', 'cand-0009')]);
+
+    const { result, lines } = await run();
+
+    expect(entryOf(result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
+    expect(levelOf(lines, 'error')).toEqual([]);
+    expect(rowOf(await sw.summaryRows(), 'drive_a', 7)).toMatchObject({
+      application_no: '',
+      candidate_id: 'cand-0009',
+      version: 1,
+    });
+    expect((await summaryChanges()).slice(changes.length)).toEqual([
+      expect.objectContaining({
+        operation: 'INSERT',
+        drive_code: 'drive_a',
+        application_id: 7,
+        actor_id: 'summary-copy',
+      }),
+    ]);
+  });
+
   it('TC-R1-04-75 the candidate of a deleted application gets a new application in the same drive', async () => {
     await sw.stateB1();
     await deleteApplication(DRIVE_A, 'A-0001');
