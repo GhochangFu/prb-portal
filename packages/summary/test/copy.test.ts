@@ -2,8 +2,14 @@
 // unprocessed outbox rows in batches, writes the summary rows with versions in the central
 // database, and marks the outbox rows. Each batch is audited in both databases. A run is safe to
 // repeat, and 2 runs at the same time give the same summary.
-import { createServer } from 'node:net';
-import { checkAuditChain, runAuditLink, withAudit, type AuditTable } from '@prb/audit';
+import { connect, createServer, type Socket } from 'node:net';
+import {
+  checkAuditChain,
+  isUnavailable,
+  runAuditLink,
+  withAudit,
+  type AuditTable,
+} from '@prb/audit';
 import { bootstrapRoles, createDriveDatabase } from '@prb/db';
 import {
   APP,
@@ -41,6 +47,7 @@ import {
   signal,
   startSummaryWorld,
   type LogLine,
+  type SummaryRow,
   type SummaryWorld,
 } from './support/world.js';
 
@@ -293,6 +300,56 @@ async function manyApplications(
       }
     }),
   );
+}
+
+// A TCP proxy to the test server, for the central URL. close() stops it: the open connections
+// break and a new connection is refused, as when the central server stops.
+async function centralProxy(): Promise<{ url: string; close(): Promise<void> }> {
+  const sockets = new Set<Socket>();
+  const track = (socket: Socket): void => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  };
+  const server = createServer((client) => {
+    const upstream = connect(world.port, world.host);
+    track(client);
+    track(upstream);
+    client.on('error', () => upstream.destroy());
+    upstream.on('error', () => client.destroy());
+    client.on('close', () => upstream.destroy());
+    upstream.on('close', () => client.destroy());
+    client.pipe(upstream);
+    upstream.pipe(client);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const url = new URL(world.appUrl);
+  url.hostname = '127.0.0.1';
+  url.port = String(typeof address === 'object' && address !== null ? address.port : 0);
+  return {
+    url: url.toString(),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+        for (const socket of sockets) socket.destroy();
+      }),
+  };
+}
+
+// An audited change of the candidate of 1 or 2 applications of drive_a, in 1 transaction.
+function moveCandidates(moves: readonly (readonly [string, string | null])[]): Promise<void> {
+  return sw.change(DRIVE_A, moves[0]?.[0] ?? '', async (trx) => {
+    for (const [applicationNo, candidateId] of moves) {
+      await sql`update application set candidate_id = ${candidateId}
+        where application_no = ${applicationNo}`.execute(trx);
+    }
+  });
+}
+
+function rowOf(rows: SummaryRow[], code: string, applicationId: number): SummaryRow | undefined {
+  return rows.find((r) => r.drive_code === code && r.application_id === applicationId);
 }
 
 // Waits until `count` sessions of prb_app on drive_a wait for a lock.
@@ -992,6 +1049,151 @@ describe('runSummaryCopy', () => {
       old_candidate: 'cand-0003',
       new_candidate: 'cand-0099',
     });
+  });
+
+  it('TC-R1-04-37 (move) a candidate moves to an other application in 1 change', async () => {
+    await sw.stateB1();
+    const changes = await summaryChanges();
+
+    await moveCandidates([
+      ['A-0003', null],
+      ['A-0005', 'cand-0003'],
+    ]);
+    const first = await run();
+
+    expect(first.result.entries).toEqual([copied('drive_a', 2, 2), copied('drive_b', 0, 0)]);
+    expect(levelOf(first.lines, 'error')).toEqual([]);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 3)).toMatchObject({ candidate_id: null, version: 2 });
+    expect(rowOf(rows, 'drive_a', 5)).toMatchObject({ candidate_id: 'cand-0003', version: 2 });
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    const added = (await summaryChanges())
+      .slice(changes.length)
+      .sort((x, y) => x.application_id - y.application_id);
+    expect(added).toEqual([
+      expect.objectContaining({
+        operation: 'UPDATE',
+        application_id: 3,
+        old_candidate: 'cand-0003',
+        new_candidate: null,
+        old_version: 1,
+        new_version: 2,
+      }),
+      expect.objectContaining({
+        operation: 'UPDATE',
+        application_id: 5,
+        old_candidate: 'cand-0005',
+        new_candidate: 'cand-0003',
+        old_version: 1,
+        new_version: 2,
+      }),
+    ]);
+
+    const second = await run();
+
+    expect(second.result.entries).toEqual([copied('drive_a', 0, 0), copied('drive_b', 0, 0)]);
+    expect(await sw.summaryRows()).toEqual(rows);
+  });
+
+  it('TC-R1-04-37 (move) the release first, then the new candidate, in 2 runs', async () => {
+    await sw.stateB1();
+
+    await moveCandidates([['A-0003', null]]);
+    const first = await run();
+    await moveCandidates([['A-0005', 'cand-0003']]);
+    const second = await run();
+
+    expect(entryOf(first.result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
+    expect(entryOf(second.result, 'drive_a')).toEqual(copied('drive_a', 1, 1));
+    expect(levelOf([...first.lines, ...second.lines], 'error')).toEqual([]);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 3)).toMatchObject({ candidate_id: null, version: 2 });
+    expect(rowOf(rows, 'drive_a', 5)).toMatchObject({ candidate_id: 'cand-0003', version: 2 });
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect(await versionDowns()).toBe(0);
+  });
+
+  it('TC-R1-04-37 (move) the new candidate first, then the release, in 2 runs at the same time', async () => {
+    await sw.stateB1();
+    await moveCandidates([['A-0003', null]]);
+    await moveCandidates([['A-0005', 'cand-0003']]);
+    const started = signal();
+    const gate = signal();
+    let waited = false;
+
+    // R1 reads only the release (batch size 1) and waits. R2 skips that locked row and copies
+    // the new candidate while the summary row of A-0003 still has it: the deferred unique check
+    // fails at the central commit, and R2 marks nothing.
+    const r1 = start({
+      batchSize: 1,
+      hooks: {
+        async afterDriveRead({ drive }) {
+          if (drive !== 'drive_a' || waited) return;
+          waited = true;
+          started.release();
+          await gate.promise;
+        },
+      },
+    });
+    await started.promise;
+    const r2 = start();
+    const r2Error = await rejection(r2.done);
+    gate.release();
+    const r1Result = await r1.done;
+
+    expect(r2Error).toBeInstanceOf(SummaryJobError);
+    expect(levelOf(r2.lines, 'error').map((line) => line.fields)).toEqual([
+      expect.objectContaining({
+        event: 'summary_drive_failed',
+        job: 'summary-copy',
+        drive: 'drive_a',
+        errorCode: '23505',
+      }),
+    ]);
+    // R1 copies the release, then the new candidate in its next batch.
+    expect(entryOf(r1Result, 'drive_a')).toEqual(copied('drive_a', 2, 2));
+    expect(levelOf(r1.lines, 'error')).toEqual([]);
+    const rows = await sw.summaryRows();
+    expect(rowOf(rows, 'drive_a', 3)).toMatchObject({ candidate_id: null, version: 2 });
+    expect(rowOf(rows, 'drive_a', 5)).toMatchObject({ candidate_id: 'cand-0003', version: 2 });
+    expect(await sw.summaryMismatches('drive_a')).toBe(0);
+    expect(await countOf(DRIVE_A, 'unprocessed')).toBe(0);
+
+    const third = await run();
+
+    expect(third.result.entries).toEqual([copied('drive_a', 0, 0), copied('drive_b', 0, 0)]);
+    expect(await sw.summaryRows()).toEqual(rows);
+  });
+
+  it('TC-R1-04-32 (during a drive) the central database stops before the central write', async () => {
+    await stateBF();
+    const proxy = await centralProxy();
+    const log = recordingLogger();
+    let stopped = false;
+
+    const error = await rejection(
+      runSummaryCopy({
+        centralDatabaseUrl: proxy.url,
+        logger: log.logger,
+        hooks: {
+          async beforeCentralWrite() {
+            if (stopped) return;
+            stopped = true;
+            await proxy.close();
+          },
+        },
+      }),
+    );
+
+    expect(stopped).toBe(true);
+    expect(isUnavailable(error)).toBe(true);
+    expect(error).not.toBeInstanceOf(SummaryJobError);
+    // The run stops at once: no line for the drive, no info line, no later drive.
+    expect(log.lines).toEqual([]);
+    expect(await countOf(DRIVE_A, 'unprocessed')).toBe(6);
+    expect(await countOf(DRIVE_B, 'unprocessed')).toBe(2);
+    expect(await sw.summaryRows()).toEqual([]);
+    expect(await events(DRIVE_A, 'summary.outbox_processed')).toEqual([]);
   });
 
   it('TC-R1-04-05 (withAudit) prb_app marks an outbox row in withAudit and cannot change it', async () => {

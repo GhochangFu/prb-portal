@@ -44,7 +44,7 @@ interface ColumnRow {
 const COLUMNS: [string, string, string, boolean][] = [
   ['candidate_summary', 'drive_code', 'text', false],
   ['candidate_summary', 'application_id', 'bigint', false],
-  ['candidate_summary', 'candidate_id', 'text', false],
+  ['candidate_summary', 'candidate_id', 'text', true],
   ['candidate_summary', 'application_no', 'text', false],
   ['candidate_summary', 'application_state', 'text', true],
   ['candidate_summary', 'payment_state', 'text', true],

@@ -61,7 +61,7 @@ export function signal(): Signal {
 export interface SummaryRow {
   drive_code: string;
   application_id: number;
-  candidate_id: string;
+  candidate_id: string | null;
   application_no: string;
   application_state: string | null;
   payment_state: string | null;
@@ -88,7 +88,10 @@ export interface SummaryWorld {
   stateB1(...moreDrives: string[]): Promise<void>;
   summaryRows(): Promise<SummaryRow[]>; // in the order drive_code, application_id
   outboxRows(database: string): Promise<OutboxRow[]>; // in the order of id
-  // The count of summary rows of the drive that are not equal to their drive row (both ways).
+  // The count of rows that differ between the summary of the drive and its drive rows: a summary
+  // row with no drive row, a drive row with a candidate and no summary row, or a pair that is not
+  // equal. A drive row without a candidate can have no summary row (it never had a candidate), or
+  // a summary row with candidate_id null.
   summaryMismatches(code: string): Promise<number>;
 }
 
@@ -143,17 +146,17 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
         return found.rows;
       }),
     async summaryMismatches(code) {
-      // The drive rows with a candidate, as 1 jsonb value. changed_at is the text of the
-      // timestamptz, with the microseconds.
+      // All drive rows, as 1 jsonb value. changed_at is the text of the timestamptz, with the
+      // microseconds.
       const driveRows = await withAdmin(world, driveDb(code), async (client) => {
         const found = await client.query<{ rows: unknown }>(
-          "select coalesce(jsonb_agg(r), '[]'::jsonb) as rows from (select a.id, a.candidate_id, a.application_no, a.state, a.payment_state, a.stage, a.changed_at, a.summary_version from application a where a.candidate_id is not null) r",
+          "select coalesce(jsonb_agg(r), '[]'::jsonb) as rows from (select a.id, a.candidate_id, a.application_no, a.state, a.payment_state, a.stage, a.changed_at, a.summary_version from application a) r",
         );
         return found.rows[0]?.rows;
       });
       return withAdmin(world, 'prb_central', async (client) => {
         const found = await client.query<{ n: number }>(
-          'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint) on s.application_id = d.id where s.application_id is null or d.id is null or (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version)',
+          'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint) on s.application_id = d.id where d.id is null or (s.application_id is null and d.candidate_id is not null) or (s.application_id is not null and (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version))',
           [code, JSON.stringify(driveRows)],
         );
         return found.rows[0]?.n ?? -1;
