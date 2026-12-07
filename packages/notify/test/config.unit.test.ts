@@ -92,6 +92,7 @@ const OTP_CONFIG_KEYS = [
 
 const NOTIFY_CONFIG_KEYS = [
   ...OTP_CONFIG_KEYS,
+  'allowFakeSenders',
   'concurrency',
   'emailAdapter',
   'emailFrom',
@@ -122,6 +123,7 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
       emailAdapter: 'memory',
       emailFrom: 'no-reply@prb.example.test',
       smsDltEntityId: '1001000000000000001',
+      allowFakeSenders: false,
     });
     expect(config.notifyJobKey.equals(Buffer.from(values.NOTIFY_JOB_KEY ?? '', 'base64'))).toBe(
       true,
@@ -246,6 +248,14 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
       'SMS_ADAPTER',
       'EMAIL_ADAPTER',
     ]);
+    // Owner decision O7: the same with NOTIFY_ALLOW_FAKE_SENDERS=false.
+    expect(
+      configError(loadNotifyConfig, {
+        ...env(),
+        NODE_ENV: 'production',
+        NOTIFY_ALLOW_FAKE_SENDERS: 'false',
+      }).variables,
+    ).toEqual(['SMS_ADAPTER', 'EMAIL_ADAPTER']);
     // A NODE_ENV that is not development or test has the same rule.
     expect(
       configError(loadNotifyConfig, withValue(env(), 'NODE_ENV', undefined)).variables,
@@ -259,6 +269,42 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
         SMTP_URL: 'smtp://127.0.0.1:1025',
       }).variables,
     ).toEqual(['SMS_ADAPTER']);
+  });
+
+  // Owner decision O7: an explicit setting (default off) lets a system that is not development or
+  // test use the fake SMS and the memory email senders (for example a staging system).
+  describe('TC-R1-05-69 NOTIFY_ALLOW_FAKE_SENDERS', () => {
+    const production = (value: string | undefined): NodeJS.ProcessEnv =>
+      withValue({ ...env(), NODE_ENV: 'production' }, 'NOTIFY_ALLOW_FAKE_SENDERS', value);
+
+    it('TC-R1-05-69 (a) true loads the fake and the memory adapters with NODE_ENV=production', () => {
+      const config = loadNotifyConfig(production('true'));
+      expect(config.allowFakeSenders).toBe(true);
+      expect(config.smsAdapter).toBe('fake');
+      expect(config.emailAdapter).toBe('memory');
+    });
+
+    it('TC-R1-05-69 (b) false refuses them', () => {
+      expect(configError(loadNotifyConfig, production('false')).variables).toEqual([
+        'SMS_ADAPTER',
+        'EMAIL_ADAPTER',
+      ]);
+    });
+
+    it.each(['TRUE', '1', 'yes', ''])('TC-R1-05-69 (c) %j is refused and never shown', (value) => {
+      const error = configError(loadNotifyConfig, production(value));
+      expect(error.variables).toContain('NOTIFY_ALLOW_FAKE_SENDERS');
+      if (value !== '') expect(error.message).not.toContain(value);
+    });
+
+    it('TC-R1-05-69 (d) NODE_ENV=test without the setting gives false', () => {
+      expect(loadNotifyConfig(env()).allowFakeSenders).toBe(false);
+    });
+
+    it('TC-R1-05-69 (e) loadOtpConfig does not read the setting', () => {
+      const config = loadOtpConfig({ ...env(), NOTIFY_ALLOW_FAKE_SENDERS: 'yes' });
+      expect(Object.keys(config).sort()).toEqual(OTP_CONFIG_KEYS);
+    });
   });
 
   it('TC-R1-05-04 (f) SMS_ADAPTER=twilio and (g) SMS_ADAPTER missing are refused', () => {

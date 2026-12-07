@@ -82,6 +82,61 @@ describe('the queue notification', () => {
     expect(w.events('notification_sent')).toHaveLength(1);
   });
 
+  // Owner decision O7: with NOTIFY_ALLOW_FAKE_SENDERS=true a production worker uses the fake SMS
+  // and the memory email senders, and writes 1 warn line at each start of the notification worker.
+  it('TC-R1-05-70 the fake senders on a production worker give 1 warn line at each start', async () => {
+    const w = world();
+    // The adapters of the settings (createAdapters), not the adapters of the test.
+    const options = {
+      prefix: w.prefix,
+      schedule: false,
+      logStream: w.log,
+      now: () => new Date(T0),
+    };
+    const warnings = () => w.events('notification_fake_senders_enabled');
+    w.configure({
+      NODE_ENV: 'production',
+      NOTIFY_ALLOW_FAKE_SENDERS: 'true',
+      AUDIT_S3_ENDPOINT: 'https://s3.ap-south-1.amazonaws.com',
+    });
+    expect(w.config.notify?.allowFakeSenders).toBe(true);
+
+    const first = await startWorker(w.config, options);
+    try {
+      const result = await w.service.requestOtp({
+        purpose: 'registration',
+        channel: 'sms',
+        recipient: '9876500001',
+        ip: IPA,
+      });
+      expect(result.status).toBe('accepted');
+      await w.idle();
+    } finally {
+      await first.close();
+    }
+    expect(await w.logRows()).toMatchObject([{ status: 'sent', provider: 'fake', channel: 'sms' }]);
+    expect(warnings()).toHaveLength(1);
+
+    const second = await startWorker(w.config, options);
+    await second.close();
+    expect(warnings()).toHaveLength(2);
+    for (const line of warnings()) {
+      expect(line).toMatchObject({
+        level: 40,
+        msg: 'notification_fake_senders_enabled',
+        smsAdapter: 'fake',
+        emailAdapter: 'memory',
+      });
+    }
+
+    // NODE_ENV=test and the setting not set: no line.
+    w.configure({});
+    expect(w.config.notify?.allowFakeSenders).toBe(false);
+    const third = await startWorker(w.config, options);
+    await third.close();
+    expect(warnings()).toHaveLength(2);
+  });
+
   it('TC-R1-05-52 2 workers send each job 1 time', async () => {
     const w = world();
     await w.startW();
