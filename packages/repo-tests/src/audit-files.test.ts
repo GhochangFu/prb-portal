@@ -199,9 +199,12 @@ const GUARD_MIGRATIONS = [
 // The body of a function of a 0005 file: the text between the first 2 `$$` after its
 // `create function` or `create or replace function` line.
 function anyFunctionBody(text: string, name: string): string {
-  const match = new RegExp(`create (or replace )?function ${name}\\(`, 'i').exec(text);
-  expect(match, name).not.toBeNull();
-  const start = text.indexOf('$$', match?.index ?? 0) + 2;
+  const lower = text.toLowerCase();
+  const at = [`create function ${name}(`, `create or replace function ${name}(`]
+    .map((head) => lower.indexOf(head))
+    .filter((index) => index >= 0);
+  expect(at.length, name).toBeGreaterThan(0);
+  const start = text.indexOf('$$', Math.min(...at)) + 2;
   const end = text.indexOf('$$', start);
   expect(start, name).toBeGreaterThan(1);
   expect(end, name).toBeGreaterThan(start);
