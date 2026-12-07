@@ -5,7 +5,12 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
-    exclude: ['src/images.test.ts', 'src/images-api.test.ts', 'src/dev-stack.test.ts'],
+    exclude: [
+      'src/images.test.ts',
+      'src/images-api.test.ts',
+      'src/images-otp.test.ts',
+      'src/dev-stack.test.ts',
+    ],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

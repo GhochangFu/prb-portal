@@ -1,0 +1,79 @@
+// TC-R1-05-77: the otp image (owner decision O1) starts with Redis only and serves the 2 OTP
+// routes and the health route. Runs only when IMAGES has otp (see vitest.images.config.ts). The
+// image must be built first.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { notifyTestEnv, startRedis, type StartedService } from '@prb/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { image } from './images.js';
+
+const PORT = 3203;
+const NAME = 'prb-otp-test';
+
+describe('otp image', () => {
+  let redis: StartedService;
+
+  beforeAll(async () => {
+    redis = await startRedis();
+  });
+
+  afterAll(async () => {
+    await redis.stop();
+  });
+
+  async function call(path: string, init?: RequestInit): Promise<Response> {
+    const end = Date.now() + 30_000;
+    for (;;) {
+      try {
+        return await fetch(`http://127.0.0.1:${String(PORT)}${path}`, init);
+      } catch (e) {
+        if (Date.now() > end) throw e;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+  }
+
+  it('TC-R1-05-77 starts without PostgreSQL and serves the health and the OTP routes', async () => {
+    // The 2 keys are made at run time. No database setting is given.
+    const keys = notifyTestEnv();
+    execFileSync('docker', [
+      'run',
+      '--detach',
+      '--rm',
+      '--name',
+      NAME,
+      '--network',
+      'host',
+      '-e',
+      'NODE_ENV=production',
+      '-e',
+      `OTP_PORT=${String(PORT)}`,
+      '-e',
+      'LOG_LEVEL=warn',
+      '-e',
+      `REDIS_URL=${redis.url}`,
+      '-e',
+      `OTP_HMAC_KEY=${keys.OTP_HMAC_KEY}`,
+      '-e',
+      `NOTIFY_JOB_KEY=${keys.NOTIFY_JOB_KEY}`,
+      image('otp'),
+    ]);
+    try {
+      const health = await call('/health');
+      expect(health.status).toBe(200);
+      expect(await health.json()).toEqual({
+        status: 'ok',
+        service: 'otp',
+        checks: { redis: 'up' },
+      });
+      const res = await call('/candidate/v1/otp/request', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ purpose: 'registration', channel: 'sms', recipient: '9876500001' }),
+      });
+      expect(res.status).toBe(202);
+      expect((await call('/candidate/v1/meta')).status).toBe(404);
+    } finally {
+      spawnSync('docker', ['stop', NAME]);
+    }
+  });
+});

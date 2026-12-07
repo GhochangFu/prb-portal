@@ -108,4 +108,44 @@ describe('.env.example', () => {
       /^fake-dev-/,
     );
   });
+
+  it('TC-R1-05-78 .env.example has OTP_PORT and NOTIFY_ALLOW_FAKE_SENDERS, and no other new value', () => {
+    const parsed = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
+    // Lead change L10: the OTP service has its own port, so that 1 .env file serves both.
+    expect(parsed.OTP_PORT).toBe('3100');
+    expect(parsed.OTP_PORT).not.toBe(parsed.PORT);
+    expect(parsed.NOTIFY_ALLOW_FAKE_SENDERS).toBe('false');
+    // parseEnv does not keep the order of the file: compare the sorted names.
+    expect(Object.keys(parsed).sort()).toEqual(
+      [
+        'NODE_ENV',
+        'API_GROUP',
+        'PORT',
+        'OTP_PORT',
+        'LOG_LEVEL',
+        'CENTRAL_DATABASE_URL',
+        'REDIS_URL',
+        'DRIVE_POOL_MAX',
+        'MIGRATION_DATABASE_URL',
+        'BOOTSTRAP_DATABASE_URL',
+        'PRB_MIGRATOR_PASSWORD',
+        'PRB_APP_PASSWORD',
+        'AUDIT_S3_BUCKET',
+        'AUDIT_S3_ENDPOINT',
+        'AUDIT_S3_REGION',
+        'AUDIT_S3_ACCESS_KEY_ID',
+        'AUDIT_S3_SECRET_ACCESS_KEY',
+        'AUDIT_RETENTION_DAYS',
+        'TRUST_PROXY_HOPS',
+        'OTP_HMAC_KEY',
+        'NOTIFY_JOB_KEY',
+        'SMS_ADAPTER',
+        'EMAIL_ADAPTER',
+        'SMTP_URL',
+        'EMAIL_FROM',
+        'SMS_DLT_ENTITY_ID',
+        'NOTIFY_ALLOW_FAKE_SENDERS',
+      ].sort(),
+    );
+  });
 });

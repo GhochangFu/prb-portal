@@ -1,4 +1,5 @@
-// TC-R1-01-38: the local development stack starts, and the API answers with it.
+// TC-R1-01-38: the local development stack starts, and the API answers with it. TC-R1-05-78: the
+// OTP service apps/otp also starts with it (lead change L8: the apps are not in the compose file).
 // Needs Docker with Compose. Run: pnpm --filter @prb/repo-tests test:dev-stack
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { repoRoot } from './paths.js';
 
 const composeFile = `${repoRoot}infra/dev/docker-compose.yml`;
 const env = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
-let api: ChildProcess | undefined;
+const apps: ChildProcess[] = [];
 
 // The dev stack publishes its ports on this address only (TC-R1-01-39).
 const local = (port: number, path: string) => `http://127.0.0.1:${String(port)}${path}`;
@@ -26,9 +27,21 @@ beforeAll(() => {
 }, 600_000);
 
 afterAll(() => {
-  if (api?.pid !== undefined) process.kill(-api.pid, 'SIGTERM');
+  for (const app of apps) if (app.pid !== undefined) process.kill(-app.pid, 'SIGTERM');
   compose('down', '--volumes');
 }, 120_000);
+
+// Starts `pnpm --filter <app> dev` with the values of .env.example, in a process group of its own.
+function startApp(app: string): void {
+  apps.push(
+    spawn('pnpm', ['--filter', app, 'dev'], {
+      cwd: repoRoot,
+      env: { ...process.env, ...env },
+      detached: true,
+      stdio: 'inherit',
+    }),
+  );
+}
 
 async function waitForHealth(url: string, ms: number): Promise<Response> {
   const end = Date.now() + ms;
@@ -43,7 +56,7 @@ async function waitForHealth(url: string, ms: number): Promise<Response> {
 }
 
 describe('dev stack', () => {
-  it('TC-R1-01-38 starts PostgreSQL, Redis, S3 storage and Mailpit, and the API is healthy', async () => {
+  it('TC-R1-01-38 TC-R1-05-78 starts PostgreSQL, Redis, S3 storage and Mailpit, and the API and the OTP service are healthy', async () => {
     const started = Date.now();
     compose('up', '--detach', '--wait', '--wait-timeout', '60');
     expect(Date.now() - started).toBeLessThan(65_000);
@@ -94,16 +107,16 @@ describe('dev stack', () => {
     const mail = await fetch(local(8025, '/api/v1/messages'));
     expect(mail.status).toBe(200);
 
-    api = spawn('pnpm', ['--filter', 'api', 'dev'], {
-      cwd: repoRoot,
-      env: { ...process.env, ...env },
-      detached: true,
-      stdio: 'inherit',
-    });
+    startApp('api');
     const res = await waitForHealth(local(Number(env.PORT), '/health'), 60_000);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { status: string; group: string };
     expect(body.status).toBe('ok');
     expect(body.group).toBe('candidate');
+
+    startApp('otp');
+    const otp = await waitForHealth(local(Number(env.OTP_PORT), '/health'), 60_000);
+    expect(otp.status).toBe(200);
+    expect(await otp.json()).toEqual({ status: 'ok', service: 'otp', checks: { redis: 'up' } });
   }, 300_000);
 });
