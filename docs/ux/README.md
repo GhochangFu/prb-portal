@@ -39,7 +39,9 @@ Phase A does not draw these screens. They use the same shell and the same compon
 
 1. The design system "WBPRB Candidate Portal" in [docs/design-system](../design-system/) is the
    visual system. The mockups use its tokens (`tokens.json`) and its component recipes
-   (`components/bundle.css`) with no change. The additions are in one file,
+   (`components/bundle.css`). `bundle.css` has 1 fix: the base link colour does not apply to
+   a link with the class `rb-btn`. Before the fix, the text of a primary button that is a link
+   had the colour of its background on hover (contrast 1:1). The additions are in one file,
    [mockups/assets/mockup.css](mockups/assets/mockup.css). Phase B moves them into the package.
 2. The 5 owner decisions in [OWNER-DECISIONS.md](../design-system/OWNER-DECISIONS.md) win over the
    design system text:
@@ -163,7 +165,7 @@ flowchart TD
 - **Help** is on each screen: the "Need help?" panel on each form step, the helpline in the
   footer, and the helpline on the log-in, payment and password screens (p06, p15, p22, p23). All
   go to p24.
-- **The session warning** comes 2 minutes before the end, with "Stay signed in". The saved steps
+- **The session warning** comes 2 minutes before the end, with "Stay logged in". The saved steps
   stay.
 
 ### 5.2 Layout of the application form and the profile
@@ -316,7 +318,7 @@ denser, for staff who use it all day.
 | 1.4.3 and 1.4.11 Contrast           | Text 4.5:1 or more (High contrast theme: 7:1 or more). Control borders, focus ring and stitch 3:1 or more. Measured with axe (§11).                   |
 | 1.4.4 Resize text and 1.4.10 Reflow | All type in rem. Text size A-, A, A+ (90, 100, 120 %). No content is lost at 320 px with 120 % text (§11).                                            |
 | 2.1.1 Keyboard                      | Every control is a native element. Scroll tables take the focus (`tabindex="0"`, `role="region"`, a label).                                           |
-| 2.2.1 Timing adjustable             | Session warning 2 minutes before the end, with "Stay signed in" (p21).                                                                                |
+| 2.2.1 Timing adjustable             | Session warning 2 minutes before the end, with "Stay logged in" (p21).                                                                                |
 | 2.4.1 Bypass blocks                 | "Skip to main content" is the first focusable element.                                                                                                |
 | 2.4.2 Page titled                   | The title starts with the step: "Communication and other details – Apply for Constable – WBPRB".                                                      |
 | 2.4.7 Focus visible                 | A 3 px focus ring with a 2 px offset on every interactive element, in every theme.                                                                    |
