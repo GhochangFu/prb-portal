@@ -193,7 +193,7 @@ export class RegistrationService {
   // registration_incomplete, 422 password_too_short | password_too_long | password_personal_data,
   // 409 account_exists.
   complete(
-    input: { registrationId: string; password: string },
+    input: { registrationId: string; password: string; previousToken?: string },
     req: Request,
   ): Promise<CompleteResult> {
     const requestId = requestIdOf(req);
@@ -262,7 +262,7 @@ export class RegistrationService {
         throw error;
       }
 
-      return this.afterCommit(account, generation, ip, requestId);
+      return this.afterCommit(account, generation, input.previousToken, ip, requestId);
     });
   }
 
@@ -271,9 +271,12 @@ export class RegistrationService {
   // registration_failed with changeCommitted true and InternalServerErrorException (500), with no
   // session cookie. When the generation changed after the commit (a password reset of the new
   // account ended its sessions), the answer is 401 with no session cookie (owner review 2 M4).
+  // After the new session exists, the session of the cookie of the request ends (owner review 2
+  // M7, ASVS 3.3); an error of that end is a failure of the session step.
   private async afterCommit(
     account: CandidateAccount,
     generation: string,
+    previousToken: string | undefined,
     ip: string,
     requestId: string | null,
   ): Promise<CompleteResult> {
@@ -284,7 +287,10 @@ export class RegistrationService {
     try {
       const created = await sessions.create(account.id, generation);
       if (created === undefined) refused = true;
-      else token = created.token;
+      else {
+        if (previousToken !== undefined) await sessions.end(previousToken);
+        token = created.token;
+      }
     } catch (error) {
       failure = error;
     }

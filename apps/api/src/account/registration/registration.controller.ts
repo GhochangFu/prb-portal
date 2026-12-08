@@ -1,9 +1,10 @@
 // The registration routes of the candidate group, steps 1, 2 and 3 (owner decision 3). They are
 // public: a person who registers has no session. The start has the bot check (action
 // registration, design 16.1): after the rules of the body and before the token is consumed, so a
-// refused start (428) changes no token. The complete sets the session cookie of the new account.
+// refused start (428) changes no token. The complete sets the session cookie of the new account and
+// ends the session of the cookie of the request (owner review 2 M7), as the login does.
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
-import { LOGGER, clientIpOf, cookieText, requestIdOf } from '@prb/http';
+import { LOGGER, clientIpOf, cookieText, cookieValue, requestIdOf } from '@prb/http';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
 import { Public } from '../../common/public.decorator.js';
@@ -59,8 +60,15 @@ export class RegistrationController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ registrationNumber: string }> {
+    // A session cookie of the request is never used again: after the new session exists, the old
+    // session ends on the server (ASVS 3.3), as at the login.
+    const previous = cookieValue(req.headers.cookie, SESSION_COOKIE);
     const result = await this.registrations.complete(
-      { registrationId: body.registrationId, password: body.password },
+      {
+        registrationId: body.registrationId,
+        password: body.password,
+        ...(previous === undefined ? {} : { previousToken: previous }),
+      },
       req,
     );
     // append, not setHeader: an answer can set more than 1 cookie.
