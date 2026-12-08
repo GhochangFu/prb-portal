@@ -201,13 +201,6 @@ export class StaffLoginService {
     const account = fresh !== undefined && fresh.id === known?.id ? fresh : undefined;
     const subject =
       account === undefined ? staffEmailSubject(input.email) : staffAccountSubject(account.id);
-    if (account !== undefined) {
-      // A locked second factor also refuses step 1, with no hash.
-      const seconds = await secondFactorTries.lockedSeconds(staffAccountSubject(account.id));
-      if (seconds > 0) {
-        throw new CodedHttpException(429, 'too_many_requests', { retryAfterSeconds: seconds });
-      }
-    }
     // The try is taken before the hash: a locked login runs no hash.
     enforce(await passwordTries.take(subject));
     const verified =
@@ -250,6 +243,12 @@ export class StaffLoginService {
       throw new UnauthorizedException();
     }
     await passwordTries.succeed(subject);
+    // A locked second factor also refuses step 1, but only after the right password: a wrong
+    // password gives 401 as for each other account, so the answer does not show the lock.
+    const seconds = await secondFactorTries.lockedSeconds(subject);
+    if (seconds > 0) {
+      throw new CodedHttpException(429, 'too_many_requests', { retryAfterSeconds: seconds });
+    }
     await this.rehash(account, password, input);
     const { token } = await pending.create(account.id, generation);
     return { pendingToken: token, next: account.totpEnabledAt === null ? 'enrol' : 'totp' };

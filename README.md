@@ -1396,7 +1396,8 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   cookie of its request. A disabled account loses all its sessions at its next request.
 - 5 wrong passwords (`STAFF_LOGIN_MAX_FAILURES`) in the window lock step 1 of the account for
   `STAFF_LOGIN_LOCK_SECONDS`, with no hash. 5 wrong codes lock the second factor of the account
-  (also step 1) for the same time, and end the pending state. The count is for each account, and
+  for the same time, and end the pending state. Step 1 of an account with a locked second factor
+  gives `429` only after the right password; a wrong password gives `401`, as for any account. The count is for each account, and
   for each e-mail with no account.
 - Each answer of the admin group has `Cache-Control: no-store`.
 - Each session writes exactly 1 audit event for the login (the actor is the account, with the IP
