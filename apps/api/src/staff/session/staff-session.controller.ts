@@ -21,7 +21,7 @@ import {
   type StaffAccount,
 } from '@prb/staff';
 import type { Request, Response } from 'express';
-import type { AuditAction } from '../../audit/request-audit.js';
+import { anonymousAuditContextOf, type AuditAction } from '../../audit/request-audit.js';
 import { Public } from '../../common/public.decorator.js';
 import { StaffPending } from '../access.decorators.js';
 import { pendingOf, staffLoginAuditContextOf } from '../request.js';
@@ -42,6 +42,7 @@ export function contextOf(req: Request): StaffLoginContext {
     requestId: requestIdOf(req),
     auditOf: (account: Pick<StaffAccount, 'id' | 'role'>, action: AuditAction) =>
       staffLoginAuditContextOf(req, account, action),
+    anonymousAuditOf: (action: AuditAction) => anonymousAuditContextOf(req, action),
   };
 }
 

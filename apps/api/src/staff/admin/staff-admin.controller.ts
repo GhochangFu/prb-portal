@@ -37,14 +37,14 @@ export class StaffAdminController {
 
   @RequirePermission('staff.manage', { kind: 'all' })
   @Get()
-  list(): Promise<StaffView[]> {
-    return this.admin.list();
+  list(@Req() req: Request): Promise<StaffView[]> {
+    return this.admin.list(callOf(req));
   }
 
   @RequirePermission('staff.manage', { kind: 'all' })
   @Get(':id')
-  get(@Param('id', new ParseUUIDPipe()) id: string): Promise<StaffView> {
-    return this.admin.get(id);
+  get(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request): Promise<StaffView> {
+    return this.admin.get(callOf(req), id);
   }
 
   // The answer is the only place of the first password.

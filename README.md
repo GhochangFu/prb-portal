@@ -1379,23 +1379,32 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   for each e-mail with no account.
 - Each answer of the admin group has `Cache-Control: no-store`.
 - An audit event `staff.login` is written for each session (the actor is the account, with the IP
-  address, the device and the request ID). A failed try writes only a log line.
+  address, the device and the request ID). A failed try and a lock also write 1 audit event each,
+  with no data change (design §14 point 1). A request that the lock or the IP limit refuses before
+  the hash writes no row. A failed step 1 with no account writes the same event (the same work).
+  When the audit write of a failure fails, the answer is `500` with 1 log line `staff_login_error`.
 
 ### Audit actions of the staff login
 
-The actor of each event is the account, with the IP address, the device and the request ID. No
-audit value has a password, a secret, a code or a hash: `audit_change` shows `password_hash`,
-`totp_secret_enc` and `code_hash` only as `{"redacted":true,"changed":<true or false>}`.
+The actor of each event is the account (its role), with the IP address, the device and the
+request ID. A failed step 1 or a lock of an e-mail with no account has `actor_id` null,
+`actor_role` `anonymous` and `object_id` null; its `new_value` is only `{ "emailMasked" }`, never
+the e-mail. No audit value has a password, a secret, a code or a hash: `audit_change` shows
+`password_hash`, `totp_secret_enc` and `code_hash` only as
+`{"redacted":true,"changed":<true or false>}`.
 
-| Action                     | When                                                                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff.login`              | A session was made (step 2 or the enrolment verify)                                                                                                                 |
-| `staff.logout`             | A log out ended a session                                                                                                                                           |
-| `staff.password_rehash`    | A login made a new hash of an old password hash                                                                                                                     |
-| `staff.password_change`    | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                          |
-| `staff.totp_enrol_started` | The enrolment start stored a new encrypted secret                                                                                                                   |
-| `staff.totp_enrolled`      | The enrolment verify made the 2FA active and stored 10 recovery codes (after the session and `staff.login`: a refused session or a failed write leaves the 2FA off) |
-| `staff.recovery_code_used` | A recovery code was used in the second-factor route (the code is used; the session is made in the same transaction, so a refused session leaves the code unused)    |
+| Action                       | When                                                                                                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff.login`                | A session was made (step 2 or the enrolment verify)                                                                                                                 |
+| `staff.logout`               | A log out ended a session                                                                                                                                           |
+| `staff.password_rehash`      | A login made a new hash of an old password hash                                                                                                                     |
+| `staff.password_change`      | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                          |
+| `staff.totp_enrol_started`   | The enrolment start stored a new encrypted secret                                                                                                                   |
+| `staff.totp_enrolled`        | The enrolment verify made the 2FA active and stored 10 recovery codes (after the session and `staff.login`: a refused session or a failed write leaves the 2FA off) |
+| `staff.login_failed`         | Step 1 refused (wrong e-mail or password, not active); `new_value` `{ "emailMasked" }`                                                                              |
+| `staff.login_locked`         | The wrong password (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock                             |
+| `staff.second_factor_failed` | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                    |
+| `staff.recovery_code_used`   | A recovery code was used in the second-factor route (the code is used; the session is made in the same transaction, so a refused session leaves the code unused)    |
 
 ### Redis keys of the staff login
 
@@ -1474,7 +1483,8 @@ writes no row and no audit row.
 - `GET /admin/v1/staff`, `GET /admin/v1/staff/:id`: the accounts with `id`, `email`, `name`,
   `role`, `status`, `totpEnabled`, `passwordMustChange` and the active grants (`grantId`, `code`,
   `driveCode`, `boardCode`, `venueCode`). No hash, no secret and no recovery code. An unknown ID
-  gives `404` `staff_not_found`.
+  gives `404` `staff_not_found` (no audit row). Each read writes 1 audit event with no data
+  change: `staff.list_read`, or `staff.read` with the account as the object.
 - `POST /admin/v1/staff`, body `{ "email", "name", "role", "reason" }`: `201`
   `{ "id", "initialPassword" }`. The e-mail (at most 254 characters, stored in lower case) is the
   identity of the account; the name (1 to 200 code points) is stored in NFC. The first password
@@ -1506,8 +1516,9 @@ writes no row and no audit row.
 The audit actions of these routes are `staff.create` (`new_value` `{ email, name, role }`),
 `staff.disable` and `staff.enable` (`{ status }`), `staff.role_change` (`{ role }`),
 `staff.permission_grant` (`new_value` the grant), `staff.permission_revoke` (`old_value` the
-grant) and `staff.totp_reset`. The actor is the super admin, with the IP address, the device, the
-request ID and the reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
+grant), `staff.totp_reset`, and for the reads `staff.list_read` and `staff.read` (no data change,
+no reason). The actor is the super admin, with the IP address, the device, the request ID and the
+reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
 An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error)
 and `500`.
 

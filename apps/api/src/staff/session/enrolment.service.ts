@@ -140,8 +140,7 @@ export class EnrolmentService {
   private async verifyEnrolment(
     input: { pending: PendingLogin; code: string; previousToken?: string } & StaffLoginContext,
   ): Promise<{ token: string; recoveryCodes: string[] }> {
-    const { config, db, now, pending, secondFactorTries, ipLimit, totpSteps, recoveryKey } =
-      this.runtime;
+    const { config, db, now, secondFactorTries, ipLimit, totpSteps, recoveryKey } = this.runtime;
     const ipTake = await ipLimit.take(input.ip);
     if (!ipTake.allowed) {
       throw new CodedHttpException(429, 'too_many_requests', {
@@ -167,22 +166,7 @@ export class EnrolmentService {
       now().getTime(),
     );
     const valid = step !== undefined && (await totpSteps.accept(account.id, step));
-    if (!valid) {
-      const { locked } = await secondFactorTries.fail(subject);
-      const fields = { accountId: account.id, ip: input.ip, requestId: input.requestId };
-      this.logger.info(
-        { event: 'staff_second_factor_failed', ...fields },
-        'staff second factor failed',
-      );
-      if (locked) {
-        this.logger.warn(
-          { event: 'staff_second_factor_locked', ...fields },
-          'staff second factor locked',
-        );
-        await pending.end(input.pending.token);
-      }
-      throw new CodedHttpException(401, 'second_factor_invalid');
-    }
+    if (!valid) return this.logins.refuseSecondFactor(account, input);
     await secondFactorTries.succeed(subject);
     const recoveryCodes = newRecoveryCodes();
     const hashes = recoveryCodes.map((code) => {

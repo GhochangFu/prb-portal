@@ -2,7 +2,8 @@
 // list, 1 account, create, disable and enable, the role, the grants and the 2FA reset. Each change
 // is 1 withAudit transaction with the actor context of the super admin and a reason. Each check
 // that reads a row for a decision is inside that transaction, and a refusal is an error that rolls
-// back: a refused request writes no row and no audit row. A view has no hash, no secret and no
+// back: a refused request writes no row and no audit row. Each read (the list, 1 account) is 1
+// withAudit with no data change (design §14 point 1). A view has no hash, no secret and no
 // recovery code.
 import { randomUUID } from 'node:crypto';
 import {
@@ -68,8 +69,8 @@ export interface StaffView {
   permissions: StaffPermissionView[];
 }
 
-// The caller of a change: the account that StaffGuard read for this request, and the builder of
-// the audit context of the request (auditContextOf).
+// The caller of a change or a read: the account that StaffGuard read for this request, and the
+// builder of the audit context of the request (auditContextOf).
 export interface AdminCall {
   actor: StaffAccount;
   auditOf: (action: AuditAction) => AuditContext;
@@ -133,21 +134,32 @@ export class StaffAdminService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  list(): Promise<StaffView[]> {
-    return this.guarded(undefined, async () => {
-      const { db } = this.runtime;
-      const [accounts, grants] = await Promise.all([listStaff(db), activeGrants(db)]);
-      return accounts.map((account) => viewOf(account, grants));
+  // The reads run in 1 withAudit with no data change: 1 audit event staff.list_read.
+  list(call: AdminCall): Promise<StaffView[]> {
+    return this.guarded(call, async () => {
+      const context = call.auditOf({ action: 'staff.list_read', objectType: STAFF_OBJECT_TYPE });
+      return withAudit(this.runtime.db, context, async (trx) => {
+        const accounts = await listStaff(trx);
+        const grants = await activeGrants(trx);
+        return accounts.map((account) => viewOf(account, grants));
+      });
     });
   }
 
-  // 404 staff_not_found.
-  get(id: string): Promise<StaffView> {
-    return this.guarded(undefined, async () => {
-      const { db } = this.runtime;
-      const account = await findStaffById(db, id);
-      if (account === undefined) throw staffNotFound();
-      return viewOf(account, await activeGrantsOf(db, id));
+  // 404 staff_not_found (no audit row). The reads run in 1 withAudit with no data change: 1 audit
+  // event staff.read with the target as the object.
+  get(call: AdminCall, id: string): Promise<StaffView> {
+    return this.guarded(call, async () => {
+      const context = call.auditOf({
+        action: 'staff.read',
+        objectType: STAFF_OBJECT_TYPE,
+        objectId: id,
+      });
+      return withAudit(this.runtime.db, context, async (trx) => {
+        const account = await findStaffById(trx, id);
+        if (account === undefined) throw staffNotFound();
+        return viewOf(account, await activeGrantsOf(trx, id));
+      });
     });
   }
 

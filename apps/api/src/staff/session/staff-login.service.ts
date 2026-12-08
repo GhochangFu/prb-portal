@@ -5,9 +5,12 @@
 // code. Only step 2 makes a session. The lock of the password and the lock of the second factor
 // count the tries of each account (and of an e-mail with no account) in Redis, and the IP limit
 // counts the login requests of 1 IP address. A login writes no PostgreSQL row, except the rehash of
-// an old password hash, the use of a recovery code and the audit event staff.login. The log lines
-// have the account ID or the masked e-mail, never the password, a code, the hash or a token. It
-// has the shape of LoginService of the candidate accounts (apps/api/src/account/session).
+// an old password hash, the use of a recovery code and the audit events (design §14 point 1):
+// staff.login, and with no data change staff.login_failed, staff.login_locked and
+// staff.second_factor_failed. A request that the lock or the IP limit refuses writes no row. The
+// log lines and the audit values have the account ID or the masked e-mail, never the password, a
+// code, the hash, a token or the e-mail of a login with no account. It has the shape of
+// LoginService of the candidate accounts (apps/api/src/account/session).
 import {
   HttpException,
   Inject,
@@ -42,6 +45,8 @@ export interface StaffLoginContext {
   // The audit context of a write for the account of the login. The account comes from the store
   // row, never from the body or a header.
   auditOf: (account: Pick<StaffAccount, 'id' | 'role'>, action: AuditAction) => AuditContext;
+  // The audit context of a failed step 1 with no account: actorId null, actorRole anonymous.
+  anonymousAuditOf: (action: AuditAction) => AuditContext;
 }
 
 export interface PendingLogin {
@@ -193,11 +198,24 @@ export class StaffLoginService {
         { event: 'staff_login_failed', ...accountField, ...fields },
         'staff login failed',
       );
+      // 1 audit event on both paths, so the work of an e-mail with no account is the same. The
+      // value has only the masked e-mail, never the e-mail of a login with no account.
+      const failure = {
+        objectType: STAFF_OBJECT_TYPE,
+        objectId: account === undefined ? null : account.id,
+        newValue: { emailMasked: fields.emailMasked },
+      };
+      const contextOf = (action: string): AuditContext =>
+        account === undefined
+          ? input.anonymousAuditOf({ action, ...failure })
+          : input.auditOf(account, { action, ...failure });
+      await withAudit(db, contextOf('staff.login_failed'), () => Promise.resolve());
       if (locked) {
         this.logger.warn(
           { event: 'staff_login_locked', ...accountField, ...fields },
           'staff login locked',
         );
+        await withAudit(db, contextOf('staff.login_locked'), () => Promise.resolve());
       }
       throw new UnauthorizedException();
     }
@@ -236,26 +254,51 @@ export class StaffLoginService {
       created = await this.useRecovery(account, input.factor.recoveryCode, input);
       valid = created !== undefined;
     }
-    if (!valid) {
-      const { locked } = await secondFactorTries.fail(subject);
-      const fields = { accountId: account.id, ip: input.ip, requestId: input.requestId };
-      this.logger.info(
-        { event: 'staff_second_factor_failed', ...fields },
-        'staff second factor failed',
-      );
-      if (locked) {
-        this.logger.warn(
-          { event: 'staff_second_factor_locked', ...fields },
-          'staff second factor locked',
-        );
-        await pending.end(input.pending.token);
-      }
-      throw new CodedHttpException(401, 'second_factor_invalid');
-    }
+    if (!valid) return this.refuseSecondFactor(account, input);
     await secondFactorTries.succeed(subject);
     if (created === undefined) return this.complete(account, input);
     await pending.end(input.pending.token);
     return this.finish(account, created, input);
+  }
+
+  // A wrong second factor of the account of the pending login (step 2 or the enrolment verify):
+  // the count of the tries, 1 log line and 1 audit event staff.second_factor_failed. With a new
+  // lock also the log line staff_second_factor_locked, the end of the pending state and 1 audit
+  // event staff.login_locked. Throws 401 second_factor_invalid, or 500 when a write fails.
+  async refuseSecondFactor(
+    account: StaffAccount,
+    input: { pending: PendingLogin } & StaffLoginContext,
+  ): Promise<never> {
+    const { db, pending, secondFactorTries } = this.runtime;
+    const { locked } = await secondFactorTries.fail(staffAccountSubject(account.id));
+    const fields = { accountId: account.id, ip: input.ip, requestId: input.requestId };
+    this.logger.info(
+      { event: 'staff_second_factor_failed', ...fields },
+      'staff second factor failed',
+    );
+    const failure = { objectType: STAFF_OBJECT_TYPE, objectId: account.id };
+    await withAudit(
+      db,
+      input.auditOf(account, { action: 'staff.second_factor_failed', ...failure }),
+      () => Promise.resolve(),
+    );
+    if (locked) {
+      this.logger.warn(
+        { event: 'staff_second_factor_locked', ...fields },
+        'staff second factor locked',
+      );
+      await pending.end(input.pending.token);
+      await withAudit(
+        db,
+        input.auditOf(account, {
+          action: 'staff.login_locked',
+          ...failure,
+          newValue: { factor: 'second_factor' },
+        }),
+        () => Promise.resolve(),
+      );
+    }
+    throw new CodedHttpException(401, 'second_factor_invalid');
   }
 
   // The code is a code of the steps s-1 to s+1 of the secret of the account, and its step is
