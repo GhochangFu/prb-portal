@@ -10,19 +10,22 @@
 
 -- The e-mail address is unique without regard to case (the index on lower(email)). The table has
 -- no check "lower case": the store writes only the normal form, and a second address that is
--- different only in case gives SQLSTATE 23505. totp_enabled_at needs a secret.
+-- different only in case gives SQLSTATE 23505. totp_enabled_at needs a secret. A system-made first
+-- password (password_must_change true) is a one-time password: first_password_expires_at is its
+-- end (design §16). A password that the person chose has no end (null).
 create table staff_account (
-  id                   uuid        not null,
-  email                text        not null,
-  name                 text        not null,
-  role                 text        not null,
-  status               text        not null,
-  password_hash        text        not null,
-  password_must_change boolean     not null,
-  totp_secret_enc      text,
-  totp_enabled_at      timestamptz,
-  created_at           timestamptz not null,
-  updated_at           timestamptz not null,
+  id                        uuid        not null,
+  email                     text        not null,
+  name                      text        not null,
+  role                      text        not null,
+  status                    text        not null,
+  password_hash             text        not null,
+  password_must_change      boolean     not null,
+  first_password_expires_at timestamptz,
+  totp_secret_enc           text,
+  totp_enabled_at           timestamptz,
+  created_at                timestamptz not null,
+  updated_at                timestamptz not null,
   constraint staff_account_pkey primary key (id),
   constraint staff_account_email_check check (char_length(email) between 3 and 254),
   constraint staff_account_name_check check (char_length(name) between 1 and 200),
@@ -30,7 +33,9 @@ create table staff_account (
     check (role in ('super_admin', 'prb_admin', 'prb_user', 'vle_operator')),
   constraint staff_account_status_check check (status in ('active', 'disabled')),
   constraint staff_account_password_hash_check check (password_hash like '$argon2id$%'),
-  constraint staff_account_totp_check check (totp_enabled_at is null or totp_secret_enc is not null)
+  constraint staff_account_totp_check check (totp_enabled_at is null or totp_secret_enc is not null),
+  constraint staff_account_first_password_check
+    check (password_must_change = (first_password_expires_at is not null))
 );
 create unique index staff_account_email_key on staff_account (lower(email));
 
@@ -83,12 +88,12 @@ create index staff_recovery_code_account_idx on staff_recovery_code (account_id)
 revoke all on staff_account, staff_permission_grant, staff_recovery_code
   from public, prb_app, prb_read;
 grant select, insert on staff_account, staff_permission_grant, staff_recovery_code to prb_app;
-grant update (name, role, status, password_hash, password_must_change, totp_secret_enc,
-  totp_enabled_at, updated_at) on staff_account to prb_app;
+grant update (name, role, status, password_hash, password_must_change, first_password_expires_at,
+  totp_secret_enc, totp_enabled_at, updated_at) on staff_account to prb_app;
 grant update (revoked_at) on staff_permission_grant to prb_app;
 grant update (used_at) on staff_recovery_code to prb_app;
-grant select (id, email, name, role, status, password_must_change, totp_enabled_at, created_at,
-  updated_at) on staff_account to prb_read;
+grant select (id, email, name, role, status, password_must_change, first_password_expires_at,
+  totp_enabled_at, created_at, updated_at) on staff_account to prb_read;
 grant select on staff_permission_grant to prb_read;
 grant select (id, account_id, created_at, used_at) on staff_recovery_code to prb_read;
 

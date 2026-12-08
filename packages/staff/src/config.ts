@@ -16,6 +16,7 @@ export interface StaffConfig {
   loginLockSeconds: number; // 60 to 3600, default 900
   loginIpLimit: number; // 5 to 1000, default 20
   loginIpWindowSeconds: number; // 60 to 3600, default 600
+  firstPasswordTtlSeconds: number; // 3600 to 604800, default 259200 (72 h)
   argon2: Argon2Params;
 }
 
@@ -31,6 +32,12 @@ function wholeNumber(min: number, max: number, fallback: number) {
 
 // The bounds are inside the bounds of the verify of @prb/accounts (memory 8 to 1048576 KiB, time
 // 1 to 10, parallelism 1 to 16).
+// The life of a system-made first password (a one-time password, design §16). The command
+// create-super-admin reads it too.
+const firstPasswordShape = {
+  STAFF_FIRST_PASSWORD_TTL_SECONDS: wholeNumber(3600, 604800, 259200),
+};
+
 const argon2Shape = {
   ARGON2_MEMORY_KIB: wholeNumber(19456, 1048576, 19456),
   ARGON2_TIME_COST: wholeNumber(2, 10, 2),
@@ -53,6 +60,7 @@ function staffSchema(env: NodeJS.ProcessEnv) {
     STAFF_LOGIN_LOCK_SECONDS: wholeNumber(60, 3600, 900),
     STAFF_LOGIN_IP_LIMIT: wholeNumber(5, 1000, 20),
     STAFF_LOGIN_IP_WINDOW_SECONDS: wholeNumber(60, 3600, 600),
+    ...firstPasswordShape,
     ...argon2Shape,
   });
 }
@@ -75,6 +83,10 @@ export function loadArgon2Params(env: NodeJS.ProcessEnv): Argon2Params {
   };
 }
 
+export function loadFirstPasswordTtlSeconds(env: NodeJS.ProcessEnv): number {
+  return parse(z.object(firstPasswordShape), env).STAFF_FIRST_PASSWORD_TTL_SECONDS;
+}
+
 export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
   const s = parse(staffSchema(env), env);
   return {
@@ -89,6 +101,7 @@ export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
     loginLockSeconds: s.STAFF_LOGIN_LOCK_SECONDS,
     loginIpLimit: s.STAFF_LOGIN_IP_LIMIT,
     loginIpWindowSeconds: s.STAFF_LOGIN_IP_WINDOW_SECONDS,
+    firstPasswordTtlSeconds: s.STAFF_FIRST_PASSWORD_TTL_SECONDS,
     argon2: {
       memoryKib: s.ARGON2_MEMORY_KIB,
       timeCost: s.ARGON2_TIME_COST,

@@ -23,6 +23,9 @@ export interface StaffAccount {
   status: StaffStatus;
   passwordHash: string;
   passwordMustChange: boolean;
+  // The end of a system-made first password (a one-time password, design §16). null when the
+  // person chose the password.
+  firstPasswordExpiresAt: Date | null;
   totpSecretEnc: string | null;
   totpEnabledAt: Date | null;
 }
@@ -78,6 +81,7 @@ interface AccountRow {
   status: StaffStatus;
   password_hash: string;
   password_must_change: boolean;
+  first_password_expires_at: Date | null;
   totp_secret_enc: string | null;
   totp_enabled_at: Date | null;
 }
@@ -100,7 +104,7 @@ const CONFLICT_KEYS: Readonly<Record<string, 'email' | 'grant'>> = {
 };
 
 const ACCOUNT_COLUMNS = sql`id::text as id, email, name, role, status, password_hash,
-  password_must_change, totp_secret_enc, totp_enabled_at`;
+  password_must_change, first_password_expires_at, totp_secret_enc, totp_enabled_at`;
 const GRANT_COLUMNS = sql`id::text as id, account_id::text as account_id, code, drive_code,
   board_code, venue_code, granted_at, revoked_at`;
 
@@ -113,6 +117,7 @@ function toAccount(row: AccountRow): StaffAccount {
     status: row.status,
     passwordHash: row.password_hash,
     passwordMustChange: row.password_must_change,
+    firstPasswordExpiresAt: row.first_password_expires_at,
     totpSecretEnc: row.totp_secret_enc,
     totpEnabledAt: row.totp_enabled_at,
   };
@@ -227,8 +232,9 @@ export async function countActiveSuperAdmins(trx: Transaction<unknown>): Promise
   return result.rows[0]?.n ?? 0;
 }
 
-// Call it inside withAudit. The new account is active and must change its password. created_at
-// and updated_at are now. Throws StaffConflictError ('email').
+// Call it inside withAudit. The new account is active and must change its password: the password
+// is a first password that ends at firstPasswordExpiresAt. created_at and updated_at are now.
+// Throws StaffConflictError ('email').
 export async function insertStaffAccount(
   trx: Transaction<unknown>,
   input: {
@@ -237,16 +243,18 @@ export async function insertStaffAccount(
     name: string;
     role: StaffRole;
     passwordHash: string;
+    firstPasswordExpiresAt: Date;
     now: Date;
   },
 ): Promise<StaffAccount> {
   const status: StaffStatus = 'active';
   const result = await write(() =>
     sql<AccountRow>`insert into public.staff_account (id, email, name, role, status,
-      password_hash, password_must_change, totp_secret_enc, totp_enabled_at, created_at,
-      updated_at)
+      password_hash, password_must_change, first_password_expires_at, totp_secret_enc,
+      totp_enabled_at, created_at, updated_at)
     values (${input.id}::uuid, ${input.email}, ${input.name}, ${input.role}, ${status},
-      ${input.passwordHash}, true, null, null, ${input.now}, ${input.now})
+      ${input.passwordHash}, true, ${input.firstPasswordExpiresAt}, null, null, ${input.now},
+      ${input.now})
     returning ${ACCOUNT_COLUMNS}`.execute(trx),
   );
   const row = result.rows[0];
@@ -286,21 +294,34 @@ export async function updateStaffRole(
   );
 }
 
+// The kind of a new password: a first password with its end (true), a password that the person
+// chose (false: no end), or the same kind as before ('keep', a rehash).
+export type PasswordKind =
+  | { mustChange: true; firstPasswordExpiresAt: Date }
+  | { mustChange: false }
+  | { mustChange: 'keep' };
+
 // Call it inside withAudit. Changes the hash only when the stored hash is expectedHash. mustChange
-// 'keep' (a rehash) does not change password_must_change. Returns true when 1 row changed.
+// 'keep' (a rehash) does not change password_must_change and first_password_expires_at. Returns
+// true when 1 row changed.
 export async function updateStaffPassword(
   trx: Transaction<unknown>,
   input: {
     id: string;
     passwordHash: string;
     expectedHash: string;
-    mustChange: boolean | 'keep';
     now: Date;
-  },
+  } & PasswordKind,
 ): Promise<boolean> {
   if (!UUID_PATTERN.test(input.id)) return false;
-  const mustChange =
-    input.mustChange === 'keep' ? sql`` : sql`, password_must_change = ${input.mustChange}`;
+  let mustChange: RawBuilder<unknown>;
+  if (input.mustChange === 'keep') mustChange = sql``;
+  else if (input.mustChange) {
+    mustChange = sql`, password_must_change = true,
+      first_password_expires_at = ${input.firstPasswordExpiresAt}`;
+  } else {
+    mustChange = sql`, password_must_change = false, first_password_expires_at = null`;
+  }
   return changedOne(
     trx,
     sql<{ id: string }>`update public.staff_account

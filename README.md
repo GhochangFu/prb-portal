@@ -1280,19 +1280,20 @@ and never shows a value.
 the environment. Never put a real key in a file. `STAFF_TOTP_KEY` encrypts the authenticator
 secrets in the database: a new key makes each stored secret unreadable.
 
-| Variable                             | Values                                                                                                                                             |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                         |
-| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                          |
-| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes. |
-| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                          |
-| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                       |
-| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                              |
-| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong tries in 1 window that lock the login of 1 account.                                                                      |
-| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of the wrong tries.                                                                                           |
-| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. Time of a lock.                                                                                                           |
-| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP address in 1 window.                                                                                 |
-| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                               |
+| Variable                             | Values                                                                                                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                                                       |
+| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                                                        |
+| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes.                               |
+| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                                                        |
+| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                                                     |
+| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                                                            |
+| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong tries in 1 window that lock the login of 1 account.                                                                                                    |
+| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of the wrong tries.                                                                                                                         |
+| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. Time of a lock.                                                                                                                                         |
+| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP address in 1 window.                                                                                                               |
+| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                                             |
+| `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin`, the create and the password reset) expires after this time. The command reads it too. |
 
 ### Routes of the login
 
@@ -1342,9 +1343,17 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 
 ### The first password and the password change
 
-- The command `create-super-admin` and `POST /admin/v1/staff` make a first password: 20 random
-  characters of `ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789`. It is shown 1 time
-  (the command output or the answer of the create). Give it to the person on a safe path.
+- The command `create-super-admin`, `POST /admin/v1/staff` and the password reset make a first
+  password: 20 random characters of `ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789`.
+  It is shown 1 time (the command output, the answer of the create or of the reset). Give it to
+  the person on a safe path.
+- A first password is a one-time password: it is valid only until the forced change, and it
+  expires `STAFF_FIRST_PASSWORD_TTL_SECONDS` after it was made (default 72 h; the column
+  `staff_account.first_password_expires_at`, null for a password that the person chose). Step 1
+  with an expired first password gives `401` as a wrong password (the same work, a counted
+  failure) and writes `staff.login_failed` with `new_value`
+  `{ "emailMasked", "reason": "first_password_expired" }`. Then a super admin resets the
+  password again.
 - An account with a first password (`passwordMustChange` `true`) logs in and enrols the
   authenticator as usual. Then it can only use `GET /admin/v1/me`,
   `PUT /admin/v1/me/password` and the log out. Each other route gives `403`
@@ -1356,14 +1365,16 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 - A wrong current password gives `422` `current_password_wrong` and counts as a wrong password of
   the login: 5 wrong passwords (`STAFF_LOGIN_MAX_FAILURES`) lock step 1 of the login and the
   password change for `STAFF_LOGIN_LOCK_SECONDS` (`429` `too_many_requests` with `Retry-After`).
-- A change writes the new Argon2id hash, sets `password_must_change` to `false` and writes 1 audit
+- A change writes the new Argon2id hash, sets `password_must_change` to `false` (and
+  `first_password_expires_at` to null) and writes 1 audit
   event `staff.password_change` (the hash only as the redacted marker). Each other session of the
   account ends, and the answer `204` gives the session a new token in the cookie
   `__Host-prb_staff`. When the new session cannot be made, all sessions of the account end and the
   answer clears the cookie: log in again with the new password.
 - A person who forgot the password asks a super admin for a password reset
-  (`POST /admin/v1/staff/:id/password-reset`): a new first password, shown 1 time, with the 2FA
-  kept.
+  (`POST /admin/v1/staff/:id/password-reset`). The reset gives a one-time password that expires
+  after `STAFF_FIRST_PASSWORD_TTL_SECONDS` and must be changed at the first login. The 2FA is
+  kept: that login also needs the TOTP code of the authenticator app.
 
 ### Sessions
 
@@ -1401,19 +1412,19 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 `password_hash`, `totp_secret_enc` and `code_hash` only as
 `{"redacted":true,"changed":<true or false>}`.
 
-| Action                         | When                                                                                                                                                                        |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff.login`                  | A session was made with a TOTP code in step 2                                                                                                                               |
-| `staff.logout`                 | A log out ended a session                                                                                                                                                   |
-| `staff.password_rehash`        | A login made a new hash of an old password hash                                                                                                                             |
-| `staff.password_change`        | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                                  |
-| `staff.totp_enrol_started`     | The enrolment start stored a new encrypted secret                                                                                                                           |
-| `staff.totp_enrolled`          | The enrolment verify made a session, the 2FA active and 10 recovery codes in 1 transaction; `new_value` `{ "login": true, "secondFactor": "totp", "enrolled": true }`       |
-| `staff.login_failed`           | Step 1 refused (wrong e-mail or password, not active); `new_value` `{ "emailMasked" }`                                                                                      |
-| `staff.login_locked`           | The wrong password of step 1 or of the password change (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock |
-| `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                            |
-| `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                            |
-| `staff.recovery_code_used`     | A recovery code made a session in the second-factor route, in 1 transaction; `new_value` `{ "login": true, "secondFactor": "recovery_code" }`                               |
+| Action                         | When                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff.login`                  | A session was made with a TOTP code in step 2                                                                                                                                   |
+| `staff.logout`                 | A log out ended a session                                                                                                                                                       |
+| `staff.password_rehash`        | A login made a new hash of an old password hash                                                                                                                                 |
+| `staff.password_change`        | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                                      |
+| `staff.totp_enrol_started`     | The enrolment start stored a new encrypted secret                                                                                                                               |
+| `staff.totp_enrolled`          | The enrolment verify made a session, the 2FA active and 10 recovery codes in 1 transaction; `new_value` `{ "login": true, "secondFactor": "totp", "enrolled": true }`           |
+| `staff.login_failed`           | Step 1 refused (wrong e-mail or password, not active, `vle_operator`); `new_value` `{ "emailMasked" }`, with `"reason": "first_password_expired"` for an expired first password |
+| `staff.login_locked`           | The wrong password of step 1 or of the password change (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock     |
+| `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                                |
+| `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                                |
+| `staff.recovery_code_used`     | A recovery code made a session in the second-factor route, in 1 transaction; `new_value` `{ "login": true, "secondFactor": "recovery_code" }`                                   |
 
 ### Redis keys of the staff login
 
@@ -1436,20 +1447,20 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
 `ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
 
-| Event                          | Level | When                                                                        |
-| ------------------------------ | ----- | --------------------------------------------------------------------------- |
-| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active)                       |
-| `staff_login_locked`           | warn  | The wrong password (of step 1 or of the password change) that sets the lock |
-| `staff_password_change_failed` | info  | The password change refused a wrong current password                        |
-| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                    |
-| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                           |
-| `staff_login_succeeded`        | info  | A session was made                                                          |
-| `staff_logout`                 | info  | A log out ended a session                                                   |
-| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                 |
-| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                 |
-| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                   |
-| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                              |
-| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)            |
+| Event                          | Level | When                                                                                                                                |
+| ------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`) |
+| `staff_login_locked`           | warn  | The wrong password (of step 1 or of the password change) that sets the lock                                                         |
+| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                            |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                   |
+| `staff_login_succeeded`        | info  | A session was made                                                                                                                  |
+| `staff_logout`                 | info  | A log out ended a session                                                                                                           |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                         |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                         |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                           |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                      |
+| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                    |
 
 ### Roles and permissions
 
@@ -1457,12 +1468,12 @@ Each staff account has exactly 1 role. The guard of the admin group reads the ro
 grants from PostgreSQL for each request, so a change applies at the next request of an open
 session. The browser never names the role, the permission or the scope.
 
-| Role           | Permissions                                                                                                                                                 |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                                                                                           |
-| `prb_admin`    | `dashboard.read`, `results.confirm` and `audit.read` in all drives. No grant.                                                                               |
-| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                               |
-| `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group: R1-21 adds the kiosk login in the candidate group. |
+| Role           | Permissions                                                                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                                                                                                                                                                                |
+| `prb_admin`    | `dashboard.read`, `results.confirm` and `audit.read` in all drives. No grant.                                                                                                                                                                    |
+| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
+| `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
 The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/catalogue.ts`. A
 grant always names 1 drive of `drive_database`, and at most 1 board or 1 venue.
@@ -1498,15 +1509,16 @@ writes no row and no audit row.
 - `POST /admin/v1/staff`, body `{ "email", "name", "role", "reason" }`: `201`
   `{ "id", "initialPassword" }`. The e-mail (at most 254 characters, stored in lower case) is the
   identity of the account; the name (1 to 200 code points) is stored in NFC. The first password
-  (20 random characters) is shown only in this answer; the account must change it after its first
-  login, and it enrols the authenticator at that login. A bad e-mail or name gives `400`, an
+  (20 random characters) is shown only in this answer; it is a one-time password that expires
+  after `STAFF_FIRST_PASSWORD_TTL_SECONDS`. The account must change it after its first login, and
+  it enrols the authenticator at that login. A bad e-mail or name gives `400`, an
   unknown role `422` `invalid_role`, an e-mail in use `409` `staff_email_taken`.
 - `POST /admin/v1/staff/:id/disable` and `/enable`, body `{ "reason" }`: `200` `{ "status" }`. A
   disable ends each session of the account; an enable does not give them back. The same status
   gives `409` `no_change`. The last active super admin cannot be disabled: `409`
   `last_super_admin`.
 - `PUT /admin/v1/staff/:id/role`, body `{ "role", "reason" }`: `200` `{ "role" }`. The sessions
-  stay. The same role gives `409` `no_change`; an account with an active grant gives `409`
+  stay, except for a change to `vle_operator`: then each session of the account ends. The same role gives `409` `no_change`; an account with an active grant gives `409`
   `grants_exist` (revoke the grants first); the last active super admin gives `409`
   `last_super_admin`.
 - `POST /admin/v1/staff/:id/permissions`, body `{ "code", "driveCode", "boardCode"?, "venueCode"?,
@@ -1521,12 +1533,13 @@ writes no row and no audit row.
   each recovery code becomes unusable, and each session of the account ends. The password does not
   change. The next login enrols the authenticator again. No 2FA gives `409` `no_change`.
 - `POST /admin/v1/staff/:id/password-reset`, body `{ "reason" }`: `200` `{ "firstPassword" }` with
-  `Cache-Control: no-store`. For a person who forgot the password (design §16). A new random first
-  password (as the create) replaces the password (Argon2id), `password_must_change` becomes `true`,
-  and each session of the account ends. The answer is the only place of the first password. The
-  2FA stays: the next login needs the first password and the code of the authenticator app (the
-  one-time code), then the forced change of the password. A disabled account gives `409`
-  `staff_not_active`.
+  `Cache-Control: no-store`. For a person who forgot the password (design §16). The reset gives a
+  one-time password: a new random first password (as the create) replaces the password
+  (Argon2id), `password_must_change` becomes `true`, and the password expires after
+  `STAFF_FIRST_PASSWORD_TTL_SECONDS` (default 72 h). It must be changed at the first login. Each
+  session of the account ends. The answer is the only place of the first password. The 2FA stays:
+  the login also needs the TOTP code of the authenticator app, then the forced change of the
+  password. A disabled account gives `409` `staff_not_active`.
 - A super admin cannot disable, change the role of, reset the 2FA of, or reset the password of the
   own account: `409` `self_change_refused`.
 
@@ -1727,8 +1740,10 @@ The engine uses these proposals. They are not owner decisions yet.
     `migrate`. It uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`) and the `ARGON2_*`
     settings, and writes 1 audit event `staff.bootstrap_super_admin`. When an active super admin
     exists, it refuses with exit code 1 and the line `a super admin exists`. The command has no
-    password option: it makes a random first password and shows it 1 time in its output. The
-    person logs in with it, enrols the authenticator and changes the password. Do not keep the
+    password option: it makes a random first password and shows it 1 time in its output, with
+    the time when it expires (`STAFF_FIRST_PASSWORD_TTL_SECONDS`, default 72 h). The person logs
+    in with it before that time, enrols the authenticator and changes the password. After that
+    time, run the command again (no active super admin exists yet). Do not keep the
     output in a ticket, a chat or a log.
 
 12. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with

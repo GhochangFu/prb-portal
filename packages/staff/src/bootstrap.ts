@@ -1,7 +1,8 @@
 // The first super admin (R1-07, lead 4): 1 withAudit transaction. The lock of the super admins
 // (P9) makes 2 runs at the same time wait for each other, so only 1 run makes an account. The
 // first password is new for each run and is only in the result: never in the audit rows (the
-// trigger writes a marker in place of the hash) and never in an error.
+// trigger writes a marker in place of the hash) and never in an error. It is a one-time password
+// that ends at firstPasswordExpiresAt (design §16).
 import { randomUUID } from 'node:crypto';
 import { withAudit } from '@prb/audit';
 import type { Kysely } from 'kysely';
@@ -35,6 +36,7 @@ export async function bootstrapSuperAdmin(
     email: string;
     name: string;
     hasher: StaffPasswordHasher;
+    firstPasswordExpiresAt: Date;
     now: Date;
   },
 ): Promise<{ id: string; firstPassword: string }> {
@@ -62,6 +64,7 @@ export async function bootstrapSuperAdmin(
         name: input.name,
         role,
         passwordHash,
+        firstPasswordExpiresAt: input.firstPasswordExpiresAt,
         now: input.now,
       });
     },

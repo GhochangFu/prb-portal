@@ -186,6 +186,7 @@ export class StaffAdminService {
       const { db, hasher, now } = this.runtime;
       const id = randomUUID();
       const initialPassword = newFirstPassword();
+      const at = now();
       const passwordHash = await hasher.hash(initialPassword);
       const context = call.auditOf({
         action: 'staff.create',
@@ -197,7 +198,15 @@ export class StaffAdminService {
       });
       try {
         await withAudit(db, context, (trx) =>
-          insertStaffAccount(trx, { id, email, name, role, passwordHash, now: now() }),
+          insertStaffAccount(trx, {
+            id,
+            email,
+            name,
+            role,
+            passwordHash,
+            firstPasswordExpiresAt: this.firstPasswordEnd(at),
+            now: at,
+          }),
         );
       } catch (error) {
         if (error instanceof StaffConflictError) throw refused(409, 'staff_email_taken');
@@ -378,7 +387,8 @@ export class StaffAdminService {
 
   // 404, 409 self_change_refused, 409 staff_not_active, 422 reason_required (design §16). A new
   // random first password replaces the password, password_must_change becomes true, and each
-  // session of the account ends. The 2FA stays: the next login needs the code of the
+  // session of the account ends. The first password is a one-time password: it ends after
+  // STAFF_FIRST_PASSWORD_TTL_SECONDS. The 2FA stays: the next login needs the code of the
   // authenticator app. The answer is the only place of the first password.
   resetPassword(call: AdminCall, id: string, reason?: string): Promise<{ firstPassword: string }> {
     return this.guarded(call, async () => {
@@ -397,12 +407,14 @@ export class StaffAdminService {
       await withAudit(db, context, async (trx) => {
         const target = await this.target(trx, id);
         if (target.status !== 'active') throw refused(409, 'staff_not_active');
+        const at = now();
         const changed = await updateStaffPassword(trx, {
           id,
           passwordHash,
           expectedHash: target.passwordHash,
           mustChange: true,
-          now: now(),
+          firstPasswordExpiresAt: this.firstPasswordEnd(at),
+          now: at,
         });
         if (!changed) throw new Error('staff_password_not_reset');
       });
@@ -448,6 +460,11 @@ export class StaffAdminService {
         throw new StaleTarget();
       }
     });
+  }
+
+  // The end of a first password made at `at`.
+  private firstPasswordEnd(at: Date): Date {
+    return new Date(at.getTime() + this.runtime.config.firstPasswordTtlSeconds * 1000);
   }
 
   // The target account in the transaction, else 404 staff_not_found.

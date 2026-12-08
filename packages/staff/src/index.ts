@@ -54,7 +54,7 @@ export {
 export { FIRST_PASSWORD_ALPHABET, newFirstPassword } from './first-password.js';
 export { createStaffPasswordHasher } from './password-hasher.js';
 export type { StaffPasswordHasher } from './password-hasher.js';
-export { loadArgon2Params, loadStaffConfig } from './config.js';
+export { loadArgon2Params, loadFirstPasswordTtlSeconds, loadStaffConfig } from './config.js';
 export type { StaffConfig } from './config.js';
 export {
   STAFF_OBJECT_TYPE,
@@ -82,7 +82,7 @@ export {
   updateStaffStatus,
   useRecoveryCode,
 } from './store.js';
-export type { StaffAccount, StaffGrant, StaffStatus } from './store.js';
+export type { PasswordKind, StaffAccount, StaffGrant, StaffStatus } from './store.js';
 export { BOOTSTRAP_ACTION, StaffBootstrapError, bootstrapSuperAdmin } from './bootstrap.js';
 export { runStaffCli } from './run-cli.js';
 export type { StaffCliDeps, StaffCliIo } from './run-cli.js';

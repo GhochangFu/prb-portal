@@ -1,6 +1,7 @@
 // The login of a staff account (R1-07, design 10 and 16) in 2 steps. Step 1: the e-mail and the
-// password. A wrong e-mail, a wrong password, an account that is not active and a vle_operator
-// account (design §5.1) give the same error, after the same hash work: a login with no account verifies the dummy hash. Step 2: a TOTP
+// password. A wrong e-mail, a wrong password, an account that is not active, a vle_operator
+// account (design §5.1) and an expired first password (design §16) give the same error, after the
+// same hash work: a login with no account verifies the dummy hash. Step 2: a TOTP
 // code of the authenticator app (RFC 6238, the steps s-1 to s+1, each step 1 time) or a recovery
 // code. Only step 2 makes a session. The lock of the password and the lock of the second factor
 // count the tries of each account (and of an e-mail with no account) in Redis, and the IP limit
@@ -84,6 +85,12 @@ export interface LoginChange {
 // status or the role can change after step 1.
 export function canLogIn(account: StaffAccount | undefined): account is StaffAccount {
   return account?.status === 'active' && account.role !== 'vle_operator';
+}
+
+// The account has a system-made first password whose end is now or earlier.
+function firstPasswordExpired(account: StaffAccount, now: Date): boolean {
+  const end = account.firstPasswordExpiresAt;
+  return account.passwordMustChange && end !== null && end.getTime() <= now.getTime();
 }
 
 // The login is refused with 429 when the take is not allowed.
@@ -204,13 +211,18 @@ export class StaffLoginService {
       account === undefined
         ? await hasher.verify(hasher.dummyHash, password).then(() => false)
         : await hasher.verify(account.passwordHash, password);
+    // A first password is a one-time password (design §16): after its end it is refused as a
+    // wrong password, after the same hash work.
+    const expired =
+      verified && account !== undefined && firstPasswordExpired(account, this.runtime.now());
     // A vle_operator account never logs in to the admin group (design §5.1: the VLE requests are
     // in the candidate group). It is refused as a wrong password, after the same hash work.
-    if (account === undefined || !verified || !canLogIn(account)) {
+    if (account === undefined || !verified || !canLogIn(account) || expired) {
       const { locked } = await passwordTries.fail(subject);
       const accountField = account === undefined ? {} : { accountId: account.id };
+      const reason = expired ? { reason: 'first_password_expired' } : {};
       this.logger.info(
-        { event: 'staff_login_failed', ...accountField, ...fields },
+        { event: 'staff_login_failed', ...accountField, ...fields, ...reason },
         'staff login failed',
       );
       // 1 audit event on both paths, so the work of an e-mail with no account is the same. The
@@ -218,7 +230,7 @@ export class StaffLoginService {
       const failure = {
         objectType: STAFF_OBJECT_TYPE,
         objectId: account === undefined ? null : account.id,
-        newValue: { emailMasked: fields.emailMasked },
+        newValue: { emailMasked: fields.emailMasked, ...reason },
       };
       const contextOf = (action: string): AuditContext =>
         account === undefined

@@ -7,7 +7,7 @@ import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { ConfigError } from '@prb/config';
 import { loadMigrationConfig } from '@prb/db';
 import { StaffBootstrapError, bootstrapSuperAdmin } from './bootstrap.js';
-import { loadArgon2Params } from './config.js';
+import { loadArgon2Params, loadFirstPasswordTtlSeconds } from './config.js';
 import { createStaffPasswordHasher } from './password-hasher.js';
 import { normalizeStaffEmail, normalizeStaffName } from './rules.js';
 import { StaffConflictError } from './store.js';
@@ -104,18 +104,18 @@ async function createSuperAdmin(
 ): Promise<number> {
   const { email, name } = parse(argv);
   const { migrationDatabaseUrl: url } = loadMigrationConfig(env);
+  const ttlSeconds = loadFirstPasswordTtlSeconds(env);
   const hasher = await createStaffPasswordHasher(loadArgon2Params(env));
   const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
   try {
     const bootstrap = deps.bootstrap ?? bootstrapSuperAdmin;
-    const created = await bootstrap(db, {
-      email,
-      name,
-      hasher,
-      now: (deps.now ?? (() => new Date()))(),
-    });
+    const now = (deps.now ?? (() => new Date()))();
+    // The first password is a one-time password: it ends after STAFF_FIRST_PASSWORD_TTL_SECONDS.
+    const firstPasswordExpiresAt = new Date(now.getTime() + ttlSeconds * 1000);
+    const created = await bootstrap(db, { email, name, hasher, firstPasswordExpiresAt, now });
     io.out(`super admin ${email}: created`);
     io.out(`first password: ${created.firstPassword}`);
+    io.out(`the first password expires at ${firstPasswordExpiresAt.toISOString()}`);
     return 0;
   } finally {
     await db.destroy();

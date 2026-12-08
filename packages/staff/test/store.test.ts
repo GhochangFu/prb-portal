@@ -542,7 +542,7 @@ describe('the staff store', () => {
     expect(changes[1]?.old_row).toMatchObject({
       password_hash: REDACTED_CHANGED,
       password_must_change: true,
-      first_password_expires_at: FIRST_END.toISOString().replace('Z', '+00:00'),
+      first_password_expires_at: FIRST_END.toISOString().replace('.000Z', '+00:00'),
     });
     // false (the own password): no end of a first password.
     expect(changes[1]?.new_row).toMatchObject({
@@ -608,8 +608,9 @@ describe('the staff store', () => {
       name: 'Staff Member',
       role: 'prb_admin',
       status: 'disabled',
-      passwordHash: hash3,
-      passwordMustChange: false,
+      passwordHash: hash4,
+      passwordMustChange: true,
+      firstPasswordExpiresAt: FIRST_END_2,
       totpSecretEnc: secret,
       totpEnabledAt: T1,
     });
