@@ -1126,9 +1126,10 @@ describe('runAuditChainCheck with the write-once copies', () => {
     expect(firstId).toBeTruthy();
 
     expect(await store.list('k/')).toEqual(['k/a', 'k/b', 'k/c']);
+    const anyDate: unknown = expect.any(Date); // LastModified is the time of the store
     expect(await store.listOldest('k/')).toEqual([
-      { key: 'k/a', oldest: { versionId: firstId, size: 5, lastModified: expect.any(Date) } },
-      { key: 'k/b', oldest: { versionId: bId, size: 1, lastModified: expect.any(Date) } },
+      { key: 'k/a', oldest: { versionId: firstId, size: 5, lastModified: anyDate } },
+      { key: 'k/b', oldest: { versionId: bId, size: 1, lastModified: anyDate } },
       { key: 'k/c', oldest: undefined },
     ]);
     expect(Buffer.from(await store.getVersion('k/a', firstId ?? '')).toString('utf8')).toBe(

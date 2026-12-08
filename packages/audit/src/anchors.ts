@@ -108,10 +108,20 @@ function readAnchor(element: unknown): ReadAnchor | undefined {
   return { database, table, kind: 'bad', seq: seq ?? null };
 }
 
+// An anchor object as the check reads it: its anchoredAt text and its anchors.
+interface ReadObject {
+  anchoredAt: string;
+  anchors: ReadAnchor[];
+}
+
 // Reads the bytes of an anchor object. Null when the object cannot be read: not UTF-8, not a JSON
 // object, other fields than anchoredAt and anchors, or an anchor that cannot say its database
 // and table. 2 or more anchors of 1 database and table are each 'bad'.
 export function readAnchorObject(bytes: Uint8Array): ReadAnchor[] | null {
+  return readObject(bytes)?.anchors ?? null;
+}
+
+function readObject(bytes: Uint8Array): ReadObject | null {
   const text = decode(bytes);
   const fields = text === undefined ? undefined : jsonObject(text);
   if (fields === undefined) return null;
@@ -128,11 +138,14 @@ export function readAnchorObject(bytes: Uint8Array): ReadAnchor[] | null {
   const count = new Map<string, number>();
   const name = (anchor: ReadAnchor): string => `${anchor.database}/${anchor.table}`;
   for (const anchor of read) count.set(name(anchor), (count.get(name(anchor)) ?? 0) + 1);
-  return read.map((anchor) => {
-    if ((count.get(name(anchor)) ?? 0) < 2) return anchor;
-    const seq = anchor.kind === 'empty' ? null : anchor.seq;
-    return { database: anchor.database, table: anchor.table, kind: 'bad', seq };
-  });
+  return {
+    anchoredAt,
+    anchors: read.map((anchor) => {
+      if ((count.get(name(anchor)) ?? 0) < 2) return anchor;
+      const seq = anchor.kind === 'empty' ? null : anchor.seq;
+      return { database: anchor.database, table: anchor.table, kind: 'bad', seq };
+    }),
+  };
 }
 
 // The anchors of 1 database and 1 audit table, as the chain check compares them.
@@ -141,10 +154,16 @@ export interface TableAnchors {
   points: ReadonlyMap<string, ReadonlySet<string>>;
   // 1 item for each anchor problem of the table: the seq of the anchor, or null.
   badSeqs: readonly (bigint | null)[];
+  // The newest time of an anchor of the table (of any kind), or null when the table has none. The
+  // time of an anchor is the lower of anchoredAt of its object and the LastModified of the oldest
+  // version of the object: a person with the store keys can write any anchoredAt.
+  newestAt: Date | null;
 }
 
 export interface AnchorSet {
   forTable(database: string, table: AuditTable): TableAnchors;
+  // Each database name of a readable anchor (any kind), in byte order.
+  databases(): string[];
 }
 
 // The number of anchor objects that readAnchors reads at the same time.
@@ -153,10 +172,21 @@ const READ_CONCURRENCY = 8;
 interface MutableAnchors {
   points: Map<string, Set<string>>;
   badSeqs: (bigint | null)[];
+  newestMs: number | null;
+}
+
+// The time of the anchors of an object in ms: the lower of anchoredAt and LastModified, or null
+// when neither is a time.
+function objectTime(anchoredAt: string, lastModified: Date | undefined): number | null {
+  const times = [Date.parse(anchoredAt), lastModified?.getTime() ?? Number.NaN].filter((ms) =>
+    Number.isFinite(ms),
+  );
+  return times.length === 0 ? null : Math.min(...times);
 }
 
 // All anchor objects of the store, each in its oldest version, from 1 listing of the versions: a
-// delete marker does not hide a key, and a newer version does not replace the oldest. An object
+// delete marker does not hide a key, and a newer version does not replace the oldest. Each anchor
+// (of any kind) gives its table the time of its object (newestAt) and names its database. An object
 // at a key that is not an anchor key, with only delete markers, over MAX_ANCHOR_BYTES (not read)
 // or that readAnchorObject cannot read cannot say its tables: each table then gets 1 problem
 // without a seq. A storage error is thrown.
@@ -164,19 +194,20 @@ export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
   const keys = await storage(() => store.listOldest(ANCHOR_PREFIX));
   const tables = new Map<string, MutableAnchors>();
   let unreadable = 0;
-  const readable: { key: string; versionId: string }[] = [];
+  const readable: { key: string; versionId: string; lastModified: Date | undefined }[] = [];
   for (const { key, oldest } of keys) {
     if (!isAnchorKey(key) || oldest === undefined || oldest.size > MAX_ANCHOR_BYTES) {
       unreadable += 1;
     } else {
-      readable.push({ key, versionId: oldest.versionId });
+      readable.push({ key, versionId: oldest.versionId, lastModified: oldest.lastModified });
     }
   }
+  const databases = new Set<string>();
   const tableOf = (database: string, table: AuditTable): MutableAnchors => {
     const name = `${database}/${table}`; // a database name has no '/'
     let found = tables.get(name);
     if (found === undefined) {
-      found = { points: new Map(), badSeqs: [] };
+      found = { points: new Map(), badSeqs: [], newestMs: null };
       tables.set(name, found);
     }
     return found;
@@ -186,15 +217,20 @@ export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
     const objects = await Promise.all(
       page.map(({ key, versionId }) => storage(() => store.getVersion(key, versionId))),
     );
-    for (const bytes of objects) {
-      const anchors = readAnchorObject(bytes);
-      if (anchors === null) {
+    for (const [i, bytes] of objects.entries()) {
+      const object = readObject(bytes);
+      if (object === null) {
         unreadable += 1;
         continue;
       }
-      for (const anchor of anchors) {
-        if (anchor.kind === 'empty') continue;
+      const time = objectTime(object.anchoredAt, page[i]?.lastModified);
+      for (const anchor of object.anchors) {
+        databases.add(anchor.database);
         const found = tableOf(anchor.database, anchor.table);
+        if (time !== null && (found.newestMs === null || time > found.newestMs)) {
+          found.newestMs = time;
+        }
+        if (anchor.kind === 'empty') continue;
         if (anchor.kind === 'bad') {
           found.badSeqs.push(anchor.seq);
           continue;
@@ -209,10 +245,15 @@ export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
   return {
     forTable(database, table) {
       const found = tables.get(`${database}/${table}`);
+      const newestMs = found?.newestMs ?? null;
       return {
         points: found?.points ?? new Map(),
         badSeqs: [...(found?.badSeqs ?? []), ...(unreadable > 0 ? [null] : [])],
+        newestAt: newestMs === null ? null : new Date(newestMs),
       };
+    },
+    databases() {
+      return [...databases].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
     },
   };
 }

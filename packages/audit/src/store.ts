@@ -26,10 +26,11 @@ export interface AuditS3Config {
 // The daily copy does not check it (a day of more than 512 MiB is not expected).
 export const MAX_COPY_OBJECT_BYTES = 512 * 1024 * 1024;
 
-// The oldest version of a key: its id and its size in bytes.
+// The oldest version of a key: its id, its size in bytes and the time the store wrote it.
 export interface AuditStoredVersion {
   versionId: string;
   size: number;
+  lastModified: Date | undefined; // set by the store, not by the writer of the object
 }
 
 // A key of the store. oldest is undefined when the key has only delete markers.
@@ -149,7 +150,11 @@ export function createS3AuditStore(
         oldest:
           version?.VersionId === undefined
             ? undefined
-            : { versionId: version.VersionId, size: version.Size ?? Number.POSITIVE_INFINITY },
+            : {
+                versionId: version.VersionId,
+                size: version.Size ?? Number.POSITIVE_INFINITY,
+                lastModified: version.LastModified,
+              },
       }));
   }
 

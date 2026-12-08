@@ -8,10 +8,13 @@
 // database, and 1 info line. The run does not throw for a failed entry, and not for an error of
 // the close after the rows are written: a retry would write the rows again. A log line holds no
 // value of a row and no URL. With a store, the run reads the anchors of the hourly anchor job 1
-// time, before each chain walk of the run, and gives them to the check of each table.
+// time, before each chain walk of the run, and gives them to the check of each table. After the
+// ready databases, each database of an anchor that is not a ready database (owner answer Q-c) gets
+// 1 broken entry anchor_orphan (the table: the first audit table with an anchor of it) with 1
+// audit_chain_broken line and 1 row. A ready database that does not answer is not an orphan.
 import { sql } from 'kysely';
 import { readAnchors, type AnchorSet } from '../anchors.js';
-import { checkAuditChain, type ChainCheckResult } from '../chain-check.js';
+import { checkAuditChain, type ChainCheckResult, type ChainReason } from '../chain-check.js';
 import { isUnavailable } from '../connection.js';
 import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '../databases.js';
 import type { AuditTable } from '../hash.js';
@@ -26,7 +29,7 @@ export interface AuditChainCheckEntry extends Omit<ChainCheckResult, 'status'> {
   status: 'ok' | 'broken' | 'unavailable' | 'failed';
 }
 
-const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
+const TABLES = ['audit_event', 'audit_change'] as const satisfies readonly AuditTable[];
 
 export type AuditChainCheckDeps = AuditJobDeps & {
   unlinkedMaxAgeMinutes: number;
@@ -43,7 +46,8 @@ const CHECK_CONTEXT = {
 function emptyEntry(
   database: string,
   table: AuditTable,
-  status: 'unavailable' | 'failed',
+  status: 'unavailable' | 'failed' | 'broken',
+  reason: ChainReason | null = null,
 ): AuditChainCheckEntry {
   return {
     database,
@@ -53,9 +57,27 @@ function emptyEntry(
     lastSeq: null,
     firstBrokenSeq: null,
     oldestUnlinkedId: null,
-    reason: null,
+    reason,
     triggerTable: null,
   };
+}
+
+// 1 anchor_orphan entry for each database of an anchor that is not a ready database.
+function orphanEntries(
+  anchors: AnchorSet,
+  ready: ReadonlySet<string>,
+  logger: AuditLogger,
+): AuditChainCheckEntry[] {
+  const entries: AuditChainCheckEntry[] = [];
+  for (const database of anchors.databases()) {
+    if (ready.has(database)) continue;
+    const table =
+      TABLES.find((name) => anchors.forTable(database, name).newestAt !== null) ?? TABLES[0];
+    const entry = emptyEntry(database, table, 'broken', 'anchor_orphan');
+    logBroken(logger, entry);
+    entries.push(entry);
+  }
+  return entries;
 }
 
 // The error log line of a broken entry: only the names, the seq and the reason.
@@ -150,10 +172,13 @@ async function checkAll(
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
   const anchors = deps.store === undefined ? undefined : await readAnchors(deps.store);
+  const ready = new Set<string>();
   for (const ref of await databases.list()) {
     if (ref.state !== 'ready') continue;
+    ready.add(ref.database);
     entries.push(...(await checkDatabase(deps.centralDatabaseUrl, ref, deps, anchors)));
   }
+  if (anchors !== undefined) entries.push(...orphanEntries(anchors, ready, deps.logger));
   await writeResults(databases, entries);
   return entries;
 }

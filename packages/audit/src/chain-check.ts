@@ -23,10 +23,17 @@
 // - after step 2, each anchored seq is compared with the linked row of that seq: a missing row,
 //   another hash, or 2 anchored hashes is an anchor_mismatch at that seq. An anchor or an object
 //   that cannot be read is an anchor_mismatch at its seq, or without a seq. The anchored seqs are
-//   not expected last seqs of step 3.
+//   not expected last seqs of step 3;
+// - after the compare, the age of the anchors (owner answer Q-a): a table with a linked row needs an
+//   anchor (of any kind) at most ANCHOR_MAX_AGE_MS old. The start is the later of the newest anchor
+//   time of the table and linked_at of its first linked row (lowest seq); the time of an anchor is
+//   the lower of anchoredAt and the LastModified of its object. When the check time (`now`, else
+//   the database time) is more than the limit after the start, it is an anchor_missing without a
+//   seq. A table with no linked row needs no anchor.
 // A problem of step 1 or 2 is the result. Else the problem with the lowest seq of step 3, of the
 // copies and of the anchors is the result (a problem without a known seq after the others; on the
-// same seq, step 3 and the copies before the anchors), then step 4.
+// same seq, step 3 and the copies before the anchors; anchor_missing after the other problems without
+// a seq), then step 4.
 // The table name is never put into SQL text: each query has one fixed statement for each table.
 import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
@@ -51,7 +58,9 @@ export type ChainReason =
   | 'copy_mismatch'
   | 'trigger_missing'
   | 'unlinked_row_too_old'
-  | 'anchor_mismatch';
+  | 'anchor_mismatch'
+  | 'anchor_missing'
+  | 'anchor_orphan';
 
 export interface ChainCheckResult {
   status: 'ok' | 'broken';
@@ -70,7 +79,7 @@ export interface ChainCheckOptions {
   unlinkedMaxAgeMinutes?: number; // default 60
   store?: AuditStore; // the write-once copies and anchors to compare with; none: no compare
   anchors?: AnchorSet; // the anchors that a job read for the run; none: read with `store`
-  now?: () => Date; // the time of the check day of the coverage rule; default: the database time
+  now?: () => Date; // the check time of the coverage and anchor age rules; default: the database time
 }
 
 const PAGE_ROWS = 1000;
@@ -81,6 +90,8 @@ const MANIFEST_SUFFIX = '.manifest.json';
 const MANIFEST_NAME = /^[0-9]{4}\/[0-9]{2}\/[0-9]{2}\.manifest\.json$/;
 const MAX_MANIFEST_BYTES = 4096;
 const DATA_SUFFIX = '.ndjson';
+// The highest age of the newest anchor of a table with a linked row (owner answer Q-a): 2 hours.
+export const ANCHOR_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
 interface Walk {
   checkedRows: number;
@@ -360,19 +371,46 @@ async function compareAnchors(
   return problems;
 }
 
+// The check time: `now` when it is given, else the database time.
+async function checkTime(db: Kysely<unknown>, now: (() => Date) | undefined): Promise<Date> {
+  if (now !== undefined) return now();
+  const found = await sql<{
+    ms: number;
+  }>`select extract(epoch from pg_catalog.now())::float8 * 1000 as ms`.execute(db);
+  return new Date(found.rows[0]?.ms ?? Number.NaN);
+}
+
 // The start of the coverage: 00:00 IST of the day before the check day. A row linked before it
 // must have a copy.
-async function coverageStart(db: Kysely<unknown>, now: (() => Date) | undefined): Promise<Date> {
-  let at: Date;
-  if (now === undefined) {
-    const found = await sql<{
-      ms: number;
-    }>`select extract(epoch from pg_catalog.now())::float8 * 1000 as ms`.execute(db);
-    at = new Date(found.rows[0]?.ms ?? Number.NaN);
-  } else {
-    at = now();
-  }
+function coverageStart(at: Date): Date {
   return endOfIstDay(addDays(istDay(at), -2));
+}
+
+// linked_at of the linked row with the lowest seq in ms, or undefined when no row is linked.
+async function firstLinkedMs(db: Kysely<unknown>, table: AuditTable): Promise<number | undefined> {
+  const found =
+    table === 'audit_event'
+      ? await sql<{ ms: number }>`select extract(epoch from t.linked_at)::float8 * 1000 as ms
+          from public.audit_event t where t.seq is not null order by t.seq limit 1`.execute(db)
+      : await sql<{ ms: number }>`select extract(epoch from t.linked_at)::float8 * 1000 as ms
+          from public.audit_change t where t.seq is not null order by t.seq limit 1`.execute(db);
+  return found.rows[0]?.ms;
+}
+
+// An anchor_missing problem when the table has a linked row and its newest anchor (or its first
+// linked row, when that is later) is more than ANCHOR_MAX_AGE_MS before the check time.
+async function anchorAge(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  anchors: TableAnchors,
+  at: Date,
+): Promise<Problem | undefined> {
+  const firstLinked = await firstLinkedMs(db, table);
+  if (firstLinked === undefined) return undefined;
+  const start = Math.max(anchors.newestAt?.getTime() ?? Number.NEGATIVE_INFINITY, firstLinked);
+  return at.getTime() - start > ANCHOR_MAX_AGE_MS
+    ? { reason: 'anchor_missing', seq: null }
+    : undefined;
 }
 
 // The lowest seq of the linked rows with a seq above `after` and linked_at before `before`.
@@ -437,6 +475,8 @@ async function runSteps(
   if (chainProblem !== undefined) return result(walk, chainProblem);
 
   const problems: Problem[] = [];
+  let at: Date | undefined; // the check time, read once when a rule needs it
+  const time = async (): Promise<Date> => (at ??= await checkTime(db, options.now));
   const checked = await expectedLastSeq(central, database, table);
   const copied = manifests?.lastSeq ?? null;
   const expected = checked === null || (copied !== null && copied > checked) ? copied : checked;
@@ -449,11 +489,15 @@ async function runSteps(
       const problem = await compareCopy(db, store, table, manifest);
       if (problem !== undefined) problems.push(problem);
     }
-    const before = await coverageStart(db, options.now);
+    const before = coverageStart(await time());
     const uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
     if (uncopied !== undefined) problems.push({ reason: 'copy_mismatch', seq: uncopied });
   }
-  if (anchors !== undefined) problems.push(...(await compareAnchors(db, table, anchors)));
+  if (anchors !== undefined) {
+    problems.push(...(await compareAnchors(db, table, anchors)));
+    const missing = await anchorAge(db, table, anchors, await time());
+    if (missing !== undefined) problems.push(missing);
+  }
   const first = lowest(problems);
   if (first !== undefined) {
     const firstBrokenSeq = first.seq === null ? null : Number(first.seq);
