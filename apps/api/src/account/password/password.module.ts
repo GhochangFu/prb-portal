@@ -1,5 +1,11 @@
+// The password change of a candidate with a session (R1-06, design 16). The runtime comes from
+// AccountCoreModule (global).
 import { Module } from '@nestjs/common';
+import { PasswordController } from './password.controller.js';
+import { PasswordService } from './password.service.js';
 
-// The routes of this part of the candidate accounts (R1-06) come in a later task.
-@Module({})
+@Module({
+  controllers: [PasswordController],
+  providers: [PasswordService],
+})
 export class PasswordModule {}

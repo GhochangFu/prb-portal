@@ -327,4 +327,37 @@ describe('the password change', () => {
     expect(eventsOf(c, 'password_changed')).toEqual([]);
     expectNoSecret(c.logs.text, [P1, P3, P4, newer]);
   });
+
+  it('TC-R1-06-75 (Redis error) after the commit each step runs, and an error gives 500 with changeCommitted', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    // The session set of A1 becomes a text: the rotation and the end of all sessions fail
+    // (WRONGTYPE).
+    const sessionSet = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+      .update(`account:${a1.id}`)
+      .digest('hex')}`;
+    expect(await w.redis.exists(sessionSet)).toBe(1);
+    await w.redis.set(sessionSet, 'broken');
+
+    const res = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expectError(res, 500, 'internal_error');
+    expect(sessionCookiesOf(res)).toEqual([]);
+    // The password changed, and the steps after the rotation ran.
+    expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
+    expect(await w.auditEvents('account.password_change')).toHaveLength(1);
+    await w.idle();
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
+    expect(eventsOf(c, 'password_changed')).toHaveLength(1);
+    const failed = eventsOf(c, 'password_change_failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({
+      changeCommitted: true,
+      errorName: 'ReplyError',
+      requestId: res.headers['x-request-id'],
+    });
+    expectNoSecret(c.logs.text, [P1, P3, tokenOfCookie(k1), 'WRONGTYPE']);
+  });
 });
