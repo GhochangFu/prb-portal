@@ -99,14 +99,17 @@ export class StaffLoginService {
     return this.guarded(input, () => this.checkSecondFactor(input));
   }
 
-  // The end of step 2 and of the enrolment verify: the session, the end of the pending state and
-  // of the previous session, and the audit event staff.login. When the audit write fails, the new
-  // session ends and the answer is 500.
+  // The end of step 2 and of the enrolment verify: the session, the end of the pending state, the
+  // audit event staff.login, then the change (the write of the enrolment, if any), then the end of
+  // the previous session. The session comes before the change, so a refused session (401) writes
+  // no row. When the audit write or the change fails, the new session ends: the answer is the
+  // HttpException of the change, or 500.
   completeLogin(
     account: StaffAccount,
     input: { pending: PendingLogin; previousToken?: string } & StaffLoginContext,
+    change?: () => Promise<void>,
   ): Promise<{ token: string }> {
-    return this.guarded(input, () => this.complete(account, input));
+    return this.guarded(input, () => this.complete(account, input, change));
   }
 
   // The log out of the session of the token. No session: nothing to do (not an error). Else the
@@ -283,18 +286,46 @@ export class StaffLoginService {
   private async complete(
     account: StaffAccount,
     input: { pending: PendingLogin; previousToken?: string } & StaffLoginContext,
+    change?: () => Promise<void>,
   ): Promise<{ token: string }> {
-    const { db, sessions, pending } = this.runtime;
-    const fields = { accountId: account.id, ip: input.ip, requestId: input.requestId };
+    const created = await this.openSession(account, input);
+    return this.finish(account, created, input, change);
+  }
+
+  // The new session with the generation of step 1, and the end of the pending state. Throws 401
+  // when a change of the account ended its sessions after step 1.
+  private async openSession(
+    account: StaffAccount,
+    input: { pending: PendingLogin } & StaffLoginContext,
+  ): Promise<{ token: string }> {
+    const { sessions, pending } = this.runtime;
     const created = await sessions.create(account.id, input.pending.record.generation);
     await pending.end(input.pending.token);
     if (created === undefined) {
       // A change of the account ended its sessions after step 1: this login makes no session.
-      this.logger.info({ event: 'staff_login_failed', ...fields }, 'staff login failed');
+      this.logger.info(
+        {
+          event: 'staff_login_failed',
+          accountId: account.id,
+          ip: input.ip,
+          requestId: input.requestId,
+        },
+        'staff login failed',
+      );
       throw new UnauthorizedException();
     }
-    // A session cookie of the request is never used again (ASVS 3.3).
-    if (input.previousToken !== undefined) await sessions.end(input.previousToken);
+    return created;
+  }
+
+  // The audit event staff.login, then the change (if any), then the end of the previous session.
+  // When the audit write or the change fails, the new session ends.
+  private async finish(
+    account: StaffAccount,
+    created: { token: string },
+    input: { previousToken?: string } & StaffLoginContext,
+    change?: () => Promise<void>,
+  ): Promise<{ token: string }> {
+    const { db, sessions } = this.runtime;
     const context = input.auditOf(account, {
       action: 'staff.login',
       objectType: STAFF_OBJECT_TYPE,
@@ -302,11 +333,22 @@ export class StaffLoginService {
     });
     try {
       await withAudit(db, context, () => Promise.resolve());
+      if (change !== undefined) await change();
     } catch (error) {
       await sessions.end(created.token);
       throw error;
     }
-    this.logger.info({ event: 'staff_login_succeeded', ...fields }, 'staff login');
+    // A session cookie of the request is never used again (ASVS 3.3).
+    if (input.previousToken !== undefined) await sessions.end(input.previousToken);
+    this.logger.info(
+      {
+        event: 'staff_login_succeeded',
+        accountId: account.id,
+        ip: input.ip,
+        requestId: input.requestId,
+      },
+      'staff login',
+    );
     return created;
   }
 

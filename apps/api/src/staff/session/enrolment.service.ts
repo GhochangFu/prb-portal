@@ -1,9 +1,10 @@
 // The enrolment of the authenticator app of a staff account (R1-07, design 10 and 16), between
 // step 1 of the login and the first session. The start makes a new TOTP secret, stores it
 // encrypted (1 audit event staff.totp_enrol_started) and shows it 1 time. The verify of the first
-// code makes the 2FA active and stores the hashes of 10 new recovery codes (1 audit event
-// staff.totp_enrolled), then makes the session as step 2 of the login. The recovery codes are
-// shown 1 time. The secret and the codes are in no log line and in no audit value.
+// code makes the session as step 2 of the login (1 audit event staff.login), then makes the 2FA
+// active and stores the hashes of 10 new recovery codes (1 audit event staff.totp_enrolled). When
+// the session is refused or a write fails, the 2FA stays off. The recovery codes are shown 1 time.
+// The secret and the codes are in no log line and in no audit value.
 import {
   HttpException,
   Inject,
@@ -194,23 +195,27 @@ export class EnrolmentService {
       objectType: STAFF_OBJECT_TYPE,
       objectId: account.id,
     });
-    try {
-      await withAudit(db, context, async (trx) => {
-        const at = now();
-        const enabled = await enableTotp(trx, {
-          id: account.id,
-          expectedSecretEnc: secretEnc,
-          now: at,
+    // The session and the audit event staff.login come first: a refused session (401) or a
+    // failed write ends the login before the 2FA is active, so no recovery code is lost. When the
+    // write of the enrolment fails, the new session ends.
+    const { token } = await this.logins.completeLogin(account, input, async () => {
+      try {
+        await withAudit(db, context, async (trx) => {
+          const at = now();
+          const enabled = await enableTotp(trx, {
+            id: account.id,
+            expectedSecretEnc: secretEnc,
+            now: at,
+          });
+          // A second verify or a new start came first: no row changes.
+          if (!enabled) throw new AlreadyEnrolled();
+          await insertRecoveryCodes(trx, { accountId: account.id, hashes, now: at });
         });
-        // A second verify or a new start came first: no row changes.
-        if (!enabled) throw new AlreadyEnrolled();
-        await insertRecoveryCodes(trx, { accountId: account.id, hashes, now: at });
-      });
-    } catch (error) {
-      if (error instanceof AlreadyEnrolled) throw alreadyEnrolled();
-      throw error;
-    }
-    const { token } = await this.logins.completeLogin(account, input);
+      } catch (error) {
+        if (error instanceof AlreadyEnrolled) throw alreadyEnrolled();
+        throw error;
+      }
+    });
     return { token, recoveryCodes };
   }
 }

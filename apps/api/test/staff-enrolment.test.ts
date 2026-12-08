@@ -151,9 +151,16 @@ async function withBlockedAudit<T>(
     await c.query(
       "create function test_block_audit() returns trigger language plpgsql as $$ begin if new.action = tg_argv[0] then raise exception 'test: audit blocked'; end if; return new; end $$",
     );
-    await c.query(
-      `create trigger test_block_audit before insert on public.audit_event for each row execute function test_block_audit('${action}')`,
-    );
+    // A literal for each action: the SQL text has no parameter here.
+    if (action === 'staff.login') {
+      await c.query(
+        "create trigger test_block_audit before insert on public.audit_event for each row execute function test_block_audit('staff.login')",
+      );
+    } else {
+      await c.query(
+        "create trigger test_block_audit before insert on public.audit_event for each row execute function test_block_audit('staff.totp_enrolled')",
+      );
+    }
   });
   try {
     return await fn();

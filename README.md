@@ -1387,15 +1387,15 @@ The actor of each event is the account, with the IP address, the device and the 
 audit value has a password, a secret, a code or a hash: `audit_change` shows `password_hash`,
 `totp_secret_enc` and `code_hash` only as `{"redacted":true,"changed":<true or false>}`.
 
-| Action                     | When                                                                   |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `staff.login`              | A session was made (step 2 or the enrolment verify)                    |
-| `staff.logout`             | A log out ended a session                                              |
-| `staff.password_rehash`    | A login made a new hash of an old password hash                        |
-| `staff.password_change`    | The own password was changed (`PUT /admin/v1/me/password`)             |
-| `staff.totp_enrol_started` | The enrolment start stored a new encrypted secret                      |
-| `staff.totp_enrolled`      | The enrolment verify made the 2FA active and stored 10 recovery codes  |
-| `staff.recovery_code_used` | A recovery code was used in the second-factor route (the code is used) |
+| Action                     | When                                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff.login`              | A session was made (step 2 or the enrolment verify)                                                                                                                 |
+| `staff.logout`             | A log out ended a session                                                                                                                                           |
+| `staff.password_rehash`    | A login made a new hash of an old password hash                                                                                                                     |
+| `staff.password_change`    | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                          |
+| `staff.totp_enrol_started` | The enrolment start stored a new encrypted secret                                                                                                                   |
+| `staff.totp_enrolled`      | The enrolment verify made the 2FA active and stored 10 recovery codes (after the session and `staff.login`: a refused session or a failed write leaves the 2FA off) |
+| `staff.recovery_code_used` | A recovery code was used in the second-factor route (the code is used)                                                                                              |
 
 ### Redis keys of the staff login
 
