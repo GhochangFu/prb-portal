@@ -2,9 +2,12 @@
 // registration number, the session, the audit rows and the 2 notices. The draft goes away only when
 // the account exists. A refused password keeps the draft. A taken e-mail address at the complete
 // keeps the draft without the address. A taken mobile number ends the draft.
+import { createHmac } from 'node:crypto';
 import { verifyPassword } from '@prb/accounts';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import type { AccountRuntime } from '../src/account/account.runtime.js';
+import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { UUID_V4 } from './helpers.js';
 import {
   ACCOUNT,
@@ -382,6 +385,54 @@ describe('the registration complete', () => {
       expect(payload.variables).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
     }
     expectNoSecret(JSON.stringify([w.fs.sent, w.fe.sent, payloads]), [P1, r]);
+  });
+
+  it('TC-R1-06-109 (Redis error) after the commit the notices still go, and the error gives 500 with changeCommitted', async () => {
+    const w = world();
+    await w.startW();
+    const c = await w.c();
+    const r = await readyDraft(w, c, { email: 'ananya@example.test' });
+    await w.idle();
+
+    // Just before the session is made, the session set of the new account becomes a text: the
+    // session store fails (WRONGTYPE) after the account is committed.
+    const sessions = c.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false }).sessions;
+    const create = sessions.create.bind(sessions);
+    sessions.create = async (accountId, createdAt) => {
+      const set = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+        .update(`account:${accountId}`)
+        .digest('hex')}`;
+      await w.redis.set(set, 'broken');
+      return create(accountId, createdAt);
+    };
+
+    w.at(120);
+    const res = await completeDraft(c, r, P1);
+    expectError(res, 500, 'internal_error');
+    expect(sessionCookiesOf(res)).toEqual([]);
+    expectNoSecret(res.text, ['WBPRB26R0000001']);
+
+    // The account exists, with its audit row.
+    expect(await accountCount(w)).toBe(1);
+    const [row] = await accountRows(w);
+    expect(row?.registrationNo).toBe('WBPRB26R0000001');
+    expect(await w.auditEvents('account.register')).toHaveLength(1);
+    // The 2 notices with the registration number are queued and sent.
+    await w.idle();
+    const notices = registeredNotices(w);
+    expect(notices.sms).toHaveLength(1);
+    expect(notices.sms[0]?.text).toContain('WBPRB26R0000001');
+    expect(notices.email).toHaveLength(1);
+    expect(notices.email[0]?.text).toContain('WBPRB26R0000001');
+    // 1 log line registration_failed with changeCommitted, and no secret in the log.
+    const failed = eventsOf(c, 'registration_failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({
+      changeCommitted: true,
+      errorName: 'ReplyError',
+      requestId: res.headers['x-request-id'],
+    });
+    expectNoSecret(c.logs.text, [P1, r, 'WRONGTYPE']);
   });
 
   it('TC-R1-06-46 a password that breaks a rule keeps the draft', async () => {
