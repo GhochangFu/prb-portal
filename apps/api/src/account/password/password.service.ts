@@ -26,6 +26,7 @@ import { sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
 import { sessionAccountOf } from '../request.js';
 import { accountSubject } from '../session/login-attempts.store.js';
+import type { SessionCookieChange } from '../session/session-cookie.js';
 import { rotateOrEndAll, type SessionRecord } from '../session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 
@@ -52,17 +53,18 @@ export class PasswordService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // Returns the new session token. Throws CodedHttpException: 429 too_many_requests (the day limit
-  // or the login lock), 422 current_password_wrong, 422 password_same, 422 password_too_short |
+  // Returns the new session token, or 'clear' when the rotation was refused (the answer clears
+  // the cookie). Throws CodedHttpException: 429 too_many_requests (the day limit or the login
+  // lock), 422 current_password_wrong, 422 password_same, 422 password_too_short |
   // password_too_long | password_personal_data.
-  change(input: ChangeInput, req: Request): Promise<{ token: string }> {
+  change(input: ChangeInput, req: Request): Promise<SessionCookieChange> {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
       const { passwordChanges } = this.runtime;
       // The IP address is read first: a bad req.ip (400) stops the change before the commit.
       const ip = clientIpOf(req);
       // The session of an account that is not there ends (401).
-      const { record, account } = await sessionAccountOf(this.runtime, req);
+      const { token, record, account } = await sessionAccountOf(this.runtime, req);
       // The day limit (owner review 2 I1 (b)) comes after the session and Origin checks of the
       // guard and before the try of the lock and the hash: a limited account runs no hash.
       const place = await passwordChanges.take(account.id);
@@ -80,7 +82,7 @@ export class PasswordService {
         // the release is not reported: the place comes back at the end of the IST day.
         if (!committed) await place.release().catch(() => undefined);
       }
-      return this.afterChange(account, record, ip, requestId);
+      return this.afterChange(account, { token, record }, ip, requestId);
     });
   }
 
@@ -165,19 +167,27 @@ export class PasswordService {
 
   // The steps after the commit (owner answer Q9): the other sessions end and the current session
   // gets a new token, the notice, the log line. Each step runs, also when an earlier step fails.
-  // When the rotation fails, all sessions of the account end. A failure gives 1 log line
+  // When the rotation fails, all sessions of the account end. A refused rotation (a password reset
+  // ended the current session first, item gate run 4 G5) gives 1 log line session_rotate_refused
+  // and the normal answer with a cleared cookie: the change is done. A failure gives 1 log line
   // password_change_failed with changeCommitted true (the error of the first failed step) and
   // InternalServerErrorException (500), with no new token. The field is not passwordChanged: the
   // logger hides each key that contains "password".
   private async afterChange(
     account: CandidateAccount,
-    record: SessionRecord,
+    session: { token: string; record: SessionRecord },
     ip: string,
     requestId: string | null,
-  ): Promise<{ token: string }> {
+  ): Promise<SessionCookieChange> {
     const { sessions } = this.runtime;
     const failures: unknown[] = [];
-    const token = await rotateOrEndAll(sessions, record, failures);
+    const rotation = await rotateOrEndAll(sessions, session, failures);
+    if (rotation === 'refused') {
+      this.logger.info(
+        { event: 'session_rotate_refused', accountId: account.id, requestId },
+        'session rotate refused',
+      );
+    }
     await sendNotices(
       this.runtime,
       this.logger,
@@ -196,7 +206,7 @@ export class PasswordService {
       { event: 'password_changed', accountId: account.id, ip, requestId },
       'password changed',
     );
-    if (token === undefined) {
+    if (rotation === undefined) {
       this.logger.error(
         {
           event: 'password_change_failed',
@@ -208,7 +218,7 @@ export class PasswordService {
       );
       throw new InternalServerErrorException();
     }
-    return { token };
+    return rotation === 'refused' ? 'clear' : rotation;
   }
 
   // Runs work. An error of Redis, of the store or of the hasher gives 1 log line

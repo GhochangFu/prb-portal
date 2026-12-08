@@ -32,6 +32,7 @@ import { auditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices, type Notice } from '../notices.js';
 import { sessionAccountOf } from '../request.js';
+import type { SessionCookieChange } from '../session/session-cookie.js';
 import { rotateOrEndAll, type SessionRecord } from '../session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import type { ContactChangeDto, ContactOtpDto, ContactVerifyDto } from './contact-change.dto.js';
@@ -51,6 +52,7 @@ export interface ContactVerified {
 // The account of the session, its old value of the channel and the normal new value.
 interface ContactTarget {
   account: CandidateAccount;
+  token: string; // the session token of the request
   record: SessionRecord;
   oldValue: string;
   newValue: string;
@@ -209,10 +211,10 @@ export class ContactChangeService {
     });
   }
 
-  // The change. Returns the new session token for a change of mobile, and null for a change of
-  // e-mail. Throws BadRequestException (400), CodedHttpException (422 verification_invalid, 409
+  // The change. Returns the new session token for a change of mobile ('clear' when its rotation
+  // was refused), and 'keep' for a change of e-mail. Throws BadRequestException (400), CodedHttpException (422 verification_invalid, 409
   // account_exists).
-  change(input: ContactChangeDto, req: Request): Promise<{ token: string | null }> {
+  change(input: ContactChangeDto, req: Request): Promise<SessionCookieChange> {
     const requestId = requestIdOf(req);
     const ip = clientIpOf(req);
     return this.guarded(requestId, async () => {
@@ -290,28 +292,38 @@ export class ContactChangeService {
   // value gives 400. The session of an account that is not there ends (401).
   private async targetOf(req: Request, channel: Channel, newValue: string): Promise<ContactTarget> {
     const normal = normalNewValue(channel, newValue);
-    const { record, account } = await sessionAccountOf(this.runtime, req);
+    const { token, record, account } = await sessionAccountOf(this.runtime, req);
     const oldValue = channel === 'sms' ? account.mobile : account.email;
-    return { account, record, oldValue, newValue: normal };
+    return { account, token, record, oldValue, newValue: normal };
   }
 
   // The steps after the commit (owner answer Q9): for a change of mobile the other sessions end
   // and the current session gets a new token (when the rotation fails, all sessions of the account
-  // end); the notices; the log line. Each step runs, also when an earlier step fails. A failure
-  // gives 1 log line contact_change_failed with changeCommitted true (the error of the first
-  // failed step) and InternalServerErrorException (500), with no new token.
+  // end; a refused rotation gives 1 log line session_rotate_refused and a cleared cookie, item gate
+  // run 4 G5); the notices; the log line. Each step runs, also when an earlier step fails. A
+  // failure gives 1 log line contact_change_failed with changeCommitted true (the error of the
+  // first failed step) and InternalServerErrorException (500), with no new token.
   private async afterChange(
     target: ContactTarget,
     channel: Channel,
     ip: string,
     requestId: string | null,
-  ): Promise<{ token: string | null }> {
+  ): Promise<SessionCookieChange> {
     const { sessions } = this.runtime;
-    const { account, record, oldValue, newValue } = target;
+    const { account, token, record, oldValue, newValue } = target;
     const failures: unknown[] = [];
-    let token: string | null = null;
+    let cookie: SessionCookieChange = 'keep';
     if (channel === 'sms') {
-      token = (await rotateOrEndAll(sessions, record, failures)) ?? null;
+      const rotation = await rotateOrEndAll(sessions, { token, record }, failures);
+      if (rotation === 'refused') {
+        this.logger.info(
+          { event: 'session_rotate_refused', accountId: account.id, requestId },
+          'session rotate refused',
+        );
+        cookie = 'clear';
+      } else if (rotation !== undefined) {
+        cookie = rotation;
+      }
     }
     // A change of mobile: the old and the new number. A change of e-mail: the mobile number of
     // the account and the old address.
@@ -336,7 +348,7 @@ export class ContactChangeService {
       );
       throw new InternalServerErrorException();
     }
-    return { token };
+    return cookie;
   }
 
   // Runs work. An error of Redis or of the store gives 1 log line contact_change_failed (the name

@@ -1,11 +1,11 @@
 // The contact change routes of the candidate group (design 7 and 16, owner answers Q5 and Q9).
 // They need a session: LoginGuard checks the session cookie and the Origin of the portal (a request
 // from another site gives 403). They have no bot check. The answer of a change of mobile has the
-// cookie of the new session token; a change of e-mail sets no cookie.
+// cookie of the new session token, or a cleared cookie when the rotation was refused (item gate
+// run 4 G5); a change of e-mail sets no cookie.
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
-import { cookieText } from '@prb/http';
 import type { Request, Response } from 'express';
-import { SESSION_COOKIE } from '../session/session.store.js';
+import { appendSessionCookie } from '../session/session-cookie.js';
 import { ContactChangeDto, ContactOtpDto, ContactVerifyDto } from './contact-change.dto.js';
 import {
   ContactChangeService,
@@ -36,8 +36,6 @@ export class ContactChangeController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    const { token } = await this.contacts.change(body, req);
-    // append, not setHeader: an answer can set more than 1 cookie.
-    if (token !== null) res.append('Set-Cookie', cookieText(SESSION_COOKIE, token));
+    appendSessionCookie(res, await this.contacts.change(body, req));
   }
 }

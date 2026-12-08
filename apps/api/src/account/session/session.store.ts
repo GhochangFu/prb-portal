@@ -39,21 +39,27 @@ export interface SessionStore {
   // Ends all sessions of the account and increases its generation.
   endAll(accountId: string): Promise<void>;
   // Ends all sessions of the account, increases its generation and makes 1 new session with the
-  // same createdAt.
-  rotate(current: SessionRecord): Promise<{ token: string }>;
+  // same createdAt. 'refused': the session of currentToken is not there now (an end of all
+  // sessions, a rotation or a log out came first); all sessions of the account end, and no new
+  // session is made (item gate run 4 G5). 1 Lua script.
+  rotate(current: SessionRecord, currentToken: string): Promise<RotateResult>;
 }
 
-// The new session after a change of a secret (owner answer Q9): a rotation of the session of
-// record. When the rotation fails, all sessions of the account end. Each error goes into failures,
-// in its sequence. Gives the new token, or undefined when the rotation failed.
+// The result of a rotation: the new token, or 'refused' (no new session).
+export type RotateResult = { token: string } | 'refused';
+
+// The new session after a change of a secret (owner answer Q9): a rotation of the session of the
+// request. When the rotation fails, all sessions of the account end. Each error goes into
+// failures, in its sequence. Gives the result of the rotation, or undefined when the rotation
+// failed. A refused rotation already ended all sessions: no second end.
 export async function rotateOrEndAll(
   sessions: SessionStore,
-  record: SessionRecord,
+  session: { token: string; record: SessionRecord },
   failures: unknown[],
-): Promise<string | undefined> {
+): Promise<RotateResult | undefined> {
+  const { token, record } = session;
   try {
-    const { token } = await sessions.rotate(record);
-    return token;
+    return await sessions.rotate(record, token);
   } catch (error) {
     failures.push(error);
     try {
@@ -86,7 +92,7 @@ function defineSessionCommands(redis: Redis): SessionCommands {
   redis.defineCommand('sessionUse', { numberOfKeys: 1, lua: SESSION_USE_LUA });
   redis.defineCommand('sessionEnd', { numberOfKeys: 1, lua: SESSION_END_LUA });
   redis.defineCommand('sessionEndAll', { numberOfKeys: 2, lua: SESSION_REPLACE_ALL_LUA });
-  redis.defineCommand('sessionRotate', { numberOfKeys: 3, lua: SESSION_REPLACE_ALL_LUA });
+  redis.defineCommand('sessionRotate', { numberOfKeys: 4, lua: SESSION_REPLACE_ALL_LUA });
   return redis as unknown as SessionCommands;
 }
 
@@ -196,17 +202,20 @@ export function createSessionStore(deps: {
       await commands.sessionEndAll(accountKey(accountId), generationKey(accountId), ttlSeconds);
     },
 
-    async rotate(current) {
+    async rotate(current, currentToken) {
       const token = newToken();
-      await commands.sessionRotate(
+      const result = await commands.sessionRotate(
         accountKey(current.accountId),
         generationKey(current.accountId),
         sessionKey(token),
+        sessionKey(currentToken),
         ttlSeconds,
         current.accountId,
         current.createdAt,
         nowMs(),
       );
+      if (result === -1) return 'refused';
+      if (typeof result !== 'number' || result < 0) throw badResult();
       return { token };
     },
   };

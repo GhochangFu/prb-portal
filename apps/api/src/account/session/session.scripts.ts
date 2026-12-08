@@ -61,10 +61,16 @@ return accountId
 // only session keys; the script deletes only a member with the form of a session key. The script
 // increases the generation of the account (owner review 2 M4), so a login that read the
 // generation before cannot make a session after this script. The generation key has the TTL of
-// the set. Result: the count of the deleted sessions.
+// the set. A rotation (KEYS[3] and KEYS[4]) makes the new session only when the current session
+// KEYS[4] is still there (item gate run 4 G5): when an end of all sessions (a password reset), a
+// rotation or a log out came first, the script still ends all sessions of the account, but it
+// writes no session. Result: the count of the deleted sessions, or -1 (the rotation was refused).
 export const SESSION_REPLACE_ALL_LUA = `
--- KEYS: 1 session set of the account, 2 generation of the account, 3 new session (optional)
+-- KEYS: 1 session set of the account, 2 generation of the account; for a rotation also
+--   3 new session, 4 current session
 -- ARGV: 1 TTL s; with KEYS[3]: 2 accountId, 3 createdAt, 4 lastSeenAt
+local current = 1
+if KEYS[4] then current = redis.call('EXISTS', KEYS[4]) end
 local members = redis.call('SMEMBERS', KEYS[1])
 local count = 0
 for _, key in ipairs(members) do
@@ -76,6 +82,7 @@ redis.call('DEL', KEYS[1])
 redis.call('INCR', KEYS[2])
 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[1]))
 if KEYS[3] then
+  if current == 0 then return -1 end
   redis.call('HSET', KEYS[3], 'accountId', ARGV[2], 'createdAt', ARGV[3], 'lastSeenAt', ARGV[4])
   redis.call('EXPIRE', KEYS[3], tonumber(ARGV[1]))
   redis.call('SADD', KEYS[1], KEYS[3])
