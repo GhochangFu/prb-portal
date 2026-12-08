@@ -68,6 +68,7 @@ export const SESSION = '/admin/v1/session';
 export const SECOND_FACTOR = '/admin/v1/session/second-factor';
 export const ENROL = '/admin/v1/session/enrol';
 export const ENROL_VERIFY = '/admin/v1/session/enrol/verify';
+export const STAFF = '/admin/v1/staff';
 
 // The Set-Cookie texts of the staff login: 43 characters of base64url.
 export const PENDING_SET_COOKIE =
@@ -323,6 +324,35 @@ export function expectNoSecret(text: string, secrets: readonly string[]): void {
     const found = text.includes(secret) || text.includes(escaped);
     expect(found, `secret ${String(index)} is in the text`).toBe(false);
   });
+}
+
+// The row of staff_account with the id (all columns), read as the superuser.
+export async function staffRow(w: StaffWorld, id: string): Promise<Row | undefined> {
+  return w.central(
+    async (c) =>
+      (await c.query<Row>('select * from public.staff_account where id = $1', [id])).rows[0],
+  );
+}
+
+// The rows of staff_account (all columns), ordered by the e-mail, read as the superuser.
+export async function staffRows(w: StaffWorld): Promise<Row[]> {
+  return w.central(
+    async (c) => (await c.query<Row>('select * from public.staff_account order by email')).rows,
+  );
+}
+
+// The rows of staff_permission_grant of the account (all columns, also the revoked rows),
+// ordered by granted_at and id, read as the superuser.
+export async function grantRows(w: StaffWorld, accountId: string): Promise<Row[]> {
+  return w.central(
+    async (c) =>
+      (
+        await c.query<Row>(
+          'select id::text as id, account_id::text as account_id, code, drive_code, board_code, venue_code, granted_at, revoked_at from public.staff_permission_grant where account_id = $1 order by granted_at, id',
+          [accountId],
+        )
+      ).rows,
+  );
 }
 
 // "The actor context of X from ip" of the test-case file.
