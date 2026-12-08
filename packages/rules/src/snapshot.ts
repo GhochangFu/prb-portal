@@ -31,7 +31,7 @@ export function isSnapObject(node: Snap | undefined): node is SnapObject {
 const MAX_ARRAY = LIMITS.conditionNodes + 1;
 /** The most keys of an object that the copy keeps. */
 const MAX_KEYS = 2_000;
-/** The most values in one copy. This stops an input where many parts share one child. */
+/** The most values in one copy, primitives too. This stops an input where many parts share one child. */
 const MAX_VALUES = 2_000_000;
 
 interface Frame {
@@ -59,6 +59,10 @@ function read(
   errors: ErrorList,
   budget: { left: number },
 ): Read {
+  budget.left -= 1;
+  if (budget.left < 0) {
+    return { value: TOO_LARGE };
+  }
   if (source === null || typeof source === 'boolean' || typeof source === 'string') {
     return { value: source };
   }
@@ -75,10 +79,6 @@ function read(
   }
   if (depth > LIMITS.copyDepth) {
     return { value: TOO_DEEP };
-  }
-  budget.left -= 1;
-  if (budget.left < 0) {
-    return { value: TOO_LARGE };
   }
   if (Array.isArray(source)) {
     if (Object.getPrototypeOf(source) !== Array.prototype) {
@@ -131,6 +131,10 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
   const first = read(input, rootPath, 0, errors, budget);
   const stack: Frame[] = first.frame === undefined ? [] : [first.frame];
   for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
+    if (budget.left < 0) {
+      // The copy is too large. Stop here: the rest of the frames would only add markers.
+      return TOO_LARGE;
+    }
     const { source, target, path, depth } = frame;
     if (Array.isArray(target)) {
       for (let index = 0; index < (source as unknown[]).length; index += 1) {
@@ -164,5 +168,5 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
       }
     }
   }
-  return first.value;
+  return budget.left < 0 && first.value !== TOO_LARGE ? TOO_LARGE : first.value;
 }

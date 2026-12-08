@@ -2,7 +2,16 @@ import { ErrorList, childPath, echo, indexPath, keyPath } from './errors.js';
 import { checkCondition } from './condition-schema.js';
 import type { SchemaState } from './condition-schema.js';
 import * as leaf from './leaf.js';
-import { FIELD_TYPES, FORMAT_NAMES, LIMITS, RESERVED_NAMES } from './limits.js';
+import { countCodePoints } from './formats.js';
+import {
+  COMPARE_OPS,
+  FIELD_TYPES,
+  FORMAT_NAMES,
+  LIMITS,
+  MAX_LIST,
+  MAX_SECTIONS,
+  RESERVED_NAMES,
+} from './limits.js';
 import { INVALID, TOO_LARGE, isSnapObject, snapshot } from './snapshot.js';
 import type { Snap, SnapObject } from './snapshot.js';
 import { CONFIG_MARK } from './types.js';
@@ -16,7 +25,6 @@ const SECTION_KEYS = ['id', 'title'];
 const FIELD_KEYS = ['id', 'section', 'type', 'label', 'help', 'required', 'showIf'];
 const OPTION_KEYS = ['code', 'label'];
 const LOCAL_TEXT_KEYS = ['en', 'bn'];
-const COMPARE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne'];
 const CROSS_KEYS = ['id', 'left', 'op', 'right', 'offset'];
 const RULE_KEYS = ['id', 'kind', 'when', 'check'];
 const AGE_KEYS = ['birthDateField', 'referenceDate', 'bands'];
@@ -36,9 +44,7 @@ const DOCUMENT_KEYS = ['id', 'label', 'requiredIf'];
 /** The ids that the engine uses for its own rules. */
 const ENGINE_RULE_IDS = ['age', 'min_service', 'min_age_after_service'];
 
-const MAX_SECTIONS = 50;
 const MAX_RULES = 200;
-const MAX_LIST = 200;
 const MAX_CHANNELS = 20;
 const MIN_REFERENCE_YEAR = 1900;
 const MAX_REFERENCE_YEAR = 2200;
@@ -134,20 +140,6 @@ function checkId(
   return typeof id === 'string' ? id : null;
 }
 
-/** The number of code points in a text with at most `limit` units of 2 or less per point. */
-function codePoints(text: string): number {
-  let count = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    const unit = text.charCodeAt(index);
-    const next = text.charCodeAt(index + 1);
-    if (unit >= 0xd800 && unit <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-      index += 1;
-    }
-    count += 1;
-  }
-  return count;
-}
-
 /** Checks a text in English and in Bengali. */
 function checkLocalText(
   node: Snap | undefined,
@@ -167,7 +159,7 @@ function checkLocalText(
       if (value !== INVALID) {
         errors.add(at, 'missing_label');
       }
-    } else if (value.length > 2 * max || codePoints(value) > max) {
+    } else if (value.length > 2 * max || countCodePoints(value) > max) {
       errors.add(at, 'too_long', { max });
     }
   }

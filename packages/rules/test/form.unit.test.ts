@@ -335,9 +335,9 @@ describe('TC-R1-09-34 counts the length of a name after NFC and changes no text'
     ['one code point', 'ন\u09BF\u09DF\u09CB\u0997'],
     ['two code points', 'ন\u09BF\u09AF\u09BC\u09CB\u0997'],
   ])('TC-R1-09-34 gives the same length result for the word with %s', (_name, word) => {
-    // Both words have 5 code points after NFC. 40 more letters give 45 (right), 41 give 46.
-    expect(errorsFor(run(c1({ name_bn: `${word}${'ক'.repeat(40)}` })), 'name_bn')).toEqual([]);
-    expect(errorsFor(run(c1({ name_bn: `${word}${'ক'.repeat(41)}` })), 'name_bn')).toEqual([
+    // Both words have 6 code points after NFC. 39 more letters give 45 (right), 40 give 46.
+    expect(errorsFor(run(c1({ name_bn: `${word}${'ক'.repeat(39)}` })), 'name_bn')).toEqual([]);
+    expect(errorsFor(run(c1({ name_bn: `${word}${'ক'.repeat(40)}` })), 'name_bn')).toEqual([
       err('name_bn', 'too_long', { max: 45 }),
     ]);
   });

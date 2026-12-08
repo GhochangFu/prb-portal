@@ -1,6 +1,6 @@
 import { parseIsoDate } from './dates.js';
 import { ErrorList, childPath, echo, indexPath } from './errors.js';
-import { LIMITS } from './limits.js';
+import { COMPARE_OPS, LIMITS, MAX_LIST, MAX_SECTIONS } from './limits.js';
 import { fieldId, isValid, optionCode, otherId } from './leaf.js';
 import type { FieldRecord, SchemaState } from './condition-schema.js';
 import { isSnapObject } from './snapshot.js';
@@ -21,7 +21,6 @@ interface FieldInfo {
 type FieldIndex = Map<string, FieldInfo>;
 
 /** The compare operators of a cross-field rule. */
-const COMPARE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne'];
 /** The field types for which each operator of a condition is allowed. */
 const OP_TYPES = new Map<string, readonly string[]>([
   ['eq', ['pick_list', 'yes_no', 'number', 'date']],
@@ -35,8 +34,8 @@ const OP_TYPES = new Map<string, readonly string[]>([
   ['is_true', ['yes_no']],
   ['is_set', ['text', 'number', 'pick_list', 'date', 'yes_no']],
 ]);
-const MAX_SECTIONS = 50;
-const MAX_LIST = 200;
+/** The field types that a cross-field rule can compare, for all 6 operators. */
+const CROSS_FIELD_TYPES: readonly string[] = ['number', 'date'];
 const SERVICE_KEYS = ['years', 'months', 'days'];
 
 /** The list at `key`. A list longer than `max` has its own error, so it gives `null`. */
@@ -165,7 +164,7 @@ function checkCrossFieldRules(root: SnapObject, index: FieldIndex, state: Schema
       right === null ? null : lookup(index, right, childPath(at, 'right'), state.errors);
     const leftType = leftInfo?.record.type ?? null;
     const rightType = rightInfo?.record.type ?? null;
-    const allowed = OP_TYPES.get(entry.op) ?? [];
+    const allowed = CROSS_FIELD_TYPES;
     let leftFits = true;
     if (leftType !== null && !allowed.includes(leftType)) {
       state.errors.add(childPath(at, 'left'), 'invalid_value');

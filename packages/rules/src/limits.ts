@@ -52,3 +52,12 @@ export const RESERVED_NAMES: readonly string[] = [
   'toString',
   'valueOf',
 ];
+
+/** The compare operators of a cross-field rule. */
+export const COMPARE_OPS: readonly string[] = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne'];
+
+/** The most sections of a form. */
+export const MAX_SECTIONS = 50;
+
+/** The most entries of a list such as bands, fee rows, documents, rules or cross-field rules. */
+export const MAX_LIST = 200;

@@ -211,7 +211,7 @@ function checkText(
     return null;
   }
   if (field.format !== undefined && isFormatName(field.format)) {
-    if (!matchesFormat(field.format, nfc)) {
+    if (!matchesFormat(field.format, value) || !matchesFormat(field.format, nfc)) {
       errors.add(path, 'format');
       return null;
     }
