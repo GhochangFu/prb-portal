@@ -1314,6 +1314,21 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   pending cookie with `Max-Age=0`. A wrong, used or old code gives `401` `second_factor_invalid`.
   An account with no 2FA gives `409` `enrolment_required`. No pending state gives `401`
   `unauthorized`.
+- `POST /admin/v1/session/enrol` (the pending cookie of an account with no active 2FA), no body:
+  the enrolment start. `200` `{ "secret", "otpauthUri" }`: a new authenticator secret (32
+  characters of base32) and its `otpauth://totp/...` URI for the QR code. The answer is the only
+  place of the secret: the database keeps it encrypted with `STAFF_TOTP_KEY`. A second start with
+  the same pending state gives `409` `enrolment_started` (step 1 again gives a new pending state
+  and a new secret). An account with an active 2FA gives `409` `already_enrolled`.
+- `POST /admin/v1/session/enrol/verify` (the pending cookie), body `{ "code" }` (6 digits): the
+  first code of the authenticator app. `200` `{ "recoveryCodes": [10 codes XXXX-XXXX-XXXX] }`, the
+  session cookie and the pending cookie with `Max-Age=0`. The 2FA is then active. The answer is the
+  only place of the recovery codes: the database keeps only a keyed hash of each code. A wrong code
+  gives `401` `second_factor_invalid` and counts for the lock of the second factor. No enrolment
+  start gives `409` `enrolment_required`.
+- A recovery code is valid 1 time, only for its own account, in the second-factor route
+  (`{ "recoveryCode" }`). The case, the dashes and white space do not matter. No route shows a code
+  again: when the codes are used, a super admin resets the 2FA.
 - `DELETE /admin/v1/session` (public; it reads the session cookie): ends the session, writes 1
   audit event `staff.logout`, and gives `204` with the session cookie and `Max-Age=0`. With no
   session it gives `204` and writes no audit row.
@@ -1338,6 +1353,21 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 - Each answer of the admin group has `Cache-Control: no-store`.
 - An audit event `staff.login` is written for each session (the actor is the account, with the IP
   address, the device and the request ID). A failed try writes only a log line.
+
+### Audit actions of the staff login
+
+The actor of each event is the account, with the IP address, the device and the request ID. No
+audit value has a password, a secret, a code or a hash: `audit_change` shows `password_hash`,
+`totp_secret_enc` and `code_hash` only as `{"redacted":true,"changed":<true or false>}`.
+
+| Action                     | When                                                                   |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `staff.login`              | A session was made (step 2 or the enrolment verify)                    |
+| `staff.logout`             | A log out ended a session                                              |
+| `staff.password_rehash`    | A login made a new hash of an old password hash                        |
+| `staff.totp_enrol_started` | The enrolment start stored a new encrypted secret                      |
+| `staff.totp_enrolled`      | The enrolment verify made the 2FA active and stored 10 recovery codes  |
+| `staff.recovery_code_used` | A recovery code was used in the second-factor route (the code is used) |
 
 ### Redis keys of the staff login
 

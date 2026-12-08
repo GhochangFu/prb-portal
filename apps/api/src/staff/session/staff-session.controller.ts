@@ -36,7 +36,7 @@ import { SecondFactorDto, StaffLoginDto } from './staff-session.dto.js';
 import { STAFF_PENDING_COOKIE, STAFF_SESSION_COOKIE } from './staff-session.store.js';
 
 // The IP address, the request ID and the audit context of a login request.
-function contextOf(req: Request): StaffLoginContext {
+export function contextOf(req: Request): StaffLoginContext {
   return {
     ip: clientIpOf(req),
     requestId: requestIdOf(req),
@@ -46,7 +46,7 @@ function contextOf(req: Request): StaffLoginContext {
 }
 
 // The token of the session cookie of the request, if any.
-function previousOf(req: Request): { previousToken?: string } {
+export function previousOf(req: Request): { previousToken?: string } {
   const previous = cookieValue(req.headers.cookie, STAFF_SESSION_COOKIE);
   return previous === undefined ? {} : { previousToken: previous };
 }

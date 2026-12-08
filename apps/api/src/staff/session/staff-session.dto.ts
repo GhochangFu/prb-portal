@@ -29,3 +29,10 @@ export class SecondFactorDto {
   @Matches(/^[\s\S]{1,32}$/)
   recoveryCode?: string;
 }
+
+// The first code of the authenticator app after the enrolment start.
+export class EnrolVerifyDto {
+  @IsString()
+  @Matches(/^[0-9]{6}$/)
+  code!: string;
+}
