@@ -44,7 +44,11 @@ export const TABLE_72_DRIVES: readonly ServiceDrive[] = [
   },
 ];
 
-/** Table 72 of the test-case file, typed by hand. */
+/**
+ * Table 72 of the test-case file, typed by hand. Owner decision O4 (2026-12-08, PR #36): only the
+ * whole years of service count, so 72-02 (2/11/29) has the limit of 2 years, and 72-09 and 72-10
+ * (a field error on the days or the months) use their 2 whole years: min_service does not meet.
+ */
 export const TABLE_72: readonly ServiceCase[] = [
   {
     id: '72-01',
@@ -62,7 +66,7 @@ export const TABLE_72: readonly ServiceCase[] = [
     birthDate: '1995-06-15',
     minService: 'does_not_meet',
     ageAfterService: 'meets',
-    ageAfterServiceLimit: '2003-01-03',
+    ageAfterServiceLimit: '2004-01-01',
     overall: 'not_eligible',
     legacy: 'ExpYY 2 < 3: not eligible',
   },
@@ -130,9 +134,10 @@ export const TABLE_72: readonly ServiceCase[] = [
     id: '72-09',
     service: [2, 11, 30],
     birthDate: '1995-06-15',
-    minService: 'unknown',
-    ageAfterService: 'unknown',
-    overall: 'unknown',
+    minService: 'does_not_meet',
+    ageAfterService: 'meets',
+    ageAfterServiceLimit: '2004-01-01',
+    overall: 'not_eligible',
     aboveMax: 'service_days',
     legacy: 'the form refuses days above 29',
   },
@@ -140,9 +145,10 @@ export const TABLE_72: readonly ServiceCase[] = [
     id: '72-10',
     service: [2, 12, 0],
     birthDate: '1995-06-15',
-    minService: 'unknown',
-    ageAfterService: 'unknown',
-    overall: 'unknown',
+    minService: 'does_not_meet',
+    ageAfterService: 'meets',
+    ageAfterServiceLimit: '2004-01-01',
+    overall: 'not_eligible',
     aboveMax: 'service_months',
     legacy: 'the form refuses months above 11',
   },
@@ -173,9 +179,11 @@ export const TABLE_73_DRIVES: readonly ServiceDrive[] = [
 ];
 
 /**
- * Table 73 of the test-case file (open point O4), typed by hand. The engine uses the exact service
- * length; the legacy procedures use whole years (doc 07 §5, §8 point 4). The test asserts the
- * engine result and keeps the legacy result in `legacy` with the open point O4.
+ * Table 73 of the test-case file (open point O4), typed by hand. Owner decision O4 (2026-12-08,
+ * PR #36): the engine uses the legacy whole-years rule (doc 07 §5, §8 point 4): the age in whole
+ * years on 2024-01-01 minus the whole years of service is at least 18, so `bornOnOrBefore` is
+ * 2024-01-01 minus 21 years for 3 years of service. Cases 73-02, 73-03, 73-04, 73-07 and 73-08 are
+ * now eligible, as in the legacy portal. The legacy result stays next to the engine result.
  */
 export const TABLE_73: readonly ServiceCase[] = [
   {
@@ -184,7 +192,7 @@ export const TABLE_73: readonly ServiceCase[] = [
     birthDate: '2002-07-01',
     minService: 'meets',
     ageAfterService: 'meets',
-    ageAfterServiceLimit: '2002-07-01',
+    ageAfterServiceLimit: '2003-01-01',
     overall: 'eligible',
     legacyOverall: 'eligible',
     legacy: '21 − 3 = 18: eligible',
@@ -194,9 +202,9 @@ export const TABLE_73: readonly ServiceCase[] = [
     service: [3, 6, 0],
     birthDate: '2002-07-02',
     minService: 'meets',
-    ageAfterService: 'does_not_meet',
-    ageAfterServiceLimit: '2002-07-01',
-    overall: 'not_eligible',
+    ageAfterService: 'meets',
+    ageAfterServiceLimit: '2003-01-01',
+    overall: 'eligible',
     legacyOverall: 'eligible',
     legacy: '21 − 3 = 18: eligible',
   },
@@ -205,9 +213,9 @@ export const TABLE_73: readonly ServiceCase[] = [
     service: [3, 6, 0],
     birthDate: '2002-10-01',
     minService: 'meets',
-    ageAfterService: 'does_not_meet',
-    ageAfterServiceLimit: '2002-07-01',
-    overall: 'not_eligible',
+    ageAfterService: 'meets',
+    ageAfterServiceLimit: '2003-01-01',
+    overall: 'eligible',
     legacyOverall: 'eligible',
     legacy: '21 − 3 = 18: eligible',
   },
@@ -216,9 +224,9 @@ export const TABLE_73: readonly ServiceCase[] = [
     service: [3, 6, 0],
     birthDate: '2003-01-01',
     minService: 'meets',
-    ageAfterService: 'does_not_meet',
-    ageAfterServiceLimit: '2002-07-01',
-    overall: 'not_eligible',
+    ageAfterService: 'meets',
+    ageAfterServiceLimit: '2003-01-01',
+    overall: 'eligible',
     legacyOverall: 'eligible',
     legacy: '21 − 3 = 18: eligible',
   },
@@ -228,7 +236,7 @@ export const TABLE_73: readonly ServiceCase[] = [
     birthDate: '2003-01-02',
     minService: 'meets',
     ageAfterService: 'does_not_meet',
-    ageAfterServiceLimit: '2002-07-01',
+    ageAfterServiceLimit: '2003-01-01',
     overall: 'not_eligible',
     legacyOverall: 'not_eligible',
     legacy: '20 − 3 = 17: not eligible',
@@ -239,7 +247,7 @@ export const TABLE_73: readonly ServiceCase[] = [
     birthDate: '2002-01-03',
     minService: 'meets',
     ageAfterService: 'meets',
-    ageAfterServiceLimit: '2002-01-03',
+    ageAfterServiceLimit: '2003-01-01',
     overall: 'eligible',
     legacyOverall: 'eligible',
     legacy: '21 − 3 = 18: eligible',
@@ -249,9 +257,9 @@ export const TABLE_73: readonly ServiceCase[] = [
     service: [3, 11, 29],
     birthDate: '2002-01-04',
     minService: 'meets',
-    ageAfterService: 'does_not_meet',
-    ageAfterServiceLimit: '2002-01-03',
-    overall: 'not_eligible',
+    ageAfterService: 'meets',
+    ageAfterServiceLimit: '2003-01-01',
+    overall: 'eligible',
     legacyOverall: 'eligible',
     legacy: '21 − 3 = 18: eligible',
   },
@@ -260,9 +268,9 @@ export const TABLE_73: readonly ServiceCase[] = [
     service: [3, 11, 29],
     birthDate: '2003-01-01',
     minService: 'meets',
-    ageAfterService: 'does_not_meet',
-    ageAfterServiceLimit: '2002-01-03',
-    overall: 'not_eligible',
+    ageAfterService: 'meets',
+    ageAfterServiceLimit: '2003-01-01',
+    overall: 'eligible',
     legacyOverall: 'eligible',
     legacy: '21 − 3 = 18: eligible',
   },

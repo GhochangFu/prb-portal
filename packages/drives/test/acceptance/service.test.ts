@@ -103,18 +103,21 @@ describe('TC-R1-10-72 to TC-R1-10-74 the service checks and the service groups',
       }
       const o4 = committedReport(code).openPointResults.filter((entry) => entry.openPoint === 'O4');
       expect(o4).toHaveLength(8);
-      const differs = o4.filter((entry) => entry.differsFromLegacy);
-      expect(differs.map((entry) => entry.candidateId)).toStrictEqual(
-        ['73-02', '73-03', '73-04', '73-07', '73-08'].map((id) => `c${String(drive.exam)}-${id}`),
+      // Owner decision O4 (2026-12-08, PR #36): the engine uses the legacy whole-years rule, so
+      // each case has the legacy result; 73-02, 73-03, 73-04, 73-07 and 73-08 are eligible.
+      for (const entry of o4) {
+        expect(entry.differsFromLegacy, entry.candidateId).toBe(false);
+        expect(entry.actual, entry.candidateId).toStrictEqual(entry.legacy);
+      }
+      expect(
+        o4
+          .filter((entry) => JSON.stringify(entry.actual) === '{"overall":"eligible"}')
+          .map((entry) => entry.candidateId),
+      ).toStrictEqual(
+        ['73-01', '73-02', '73-03', '73-04', '73-06', '73-07', '73-08'].map(
+          (id) => `c${String(drive.exam)}-${id}`,
+        ),
       );
-      for (const entry of differs) {
-        // The engine is never less strict than the legacy rule.
-        expect(entry.actual).toStrictEqual({ overall: 'not_eligible' });
-        expect(entry.legacy).toStrictEqual({ overall: 'eligible' });
-      }
-      for (const entry of o4.filter((item) => !item.differsFromLegacy)) {
-        expect(entry.actual).toStrictEqual(entry.legacy);
-      }
     }
   });
 

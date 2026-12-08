@@ -416,10 +416,12 @@ describe('TC-R1-10-78 to TC-R1-10-89 the open points', () => {
     expect(count).toBe(144);
     // (b) A copy of exam 34 with the reference 2024-03-31: the clamp of 31 February.
     const b = runCopy('wbp_cons_2024', withReference(TC_88_B_REFERENCE), TC_88_B);
-    expectPassed(b, 2);
+    expectPassed(b, 3);
+    // O12 follows the owner decision O4 (2026-12-08): whole years; the month of the service and
+    // the end of the month do not change the limit.
     for (const result of b.results) {
       const rule = result.rules.find((entry) => entry.ruleId === 'min_age_after_service');
-      expect(rule?.limits?.bornOnOrBefore, result.id).toBe('2003-02-28');
+      expect(rule?.limits?.bornOnOrBefore, result.id).toBe('2003-03-31');
     }
     expect(
       resultIn(b, 'c34-88-b-2003-02-28').rules.find(
@@ -431,8 +433,15 @@ describe('TC-R1-10-78 to TC-R1-10-89 the open points', () => {
         candidateId: 'c34-88-b-2003-03-01',
         openPoint: 'O12',
         legacy: { overall: 'eligible' },
+        actual: { overall: 'eligible' },
+        differsFromLegacy: false,
+      },
+      {
+        candidateId: 'c34-88-b-2003-04-01',
+        openPoint: 'O12',
+        legacy: { overall: 'not_eligible' },
         actual: { overall: 'not_eligible' },
-        differsFromLegacy: true,
+        differsFromLegacy: false,
       },
     ]);
   });

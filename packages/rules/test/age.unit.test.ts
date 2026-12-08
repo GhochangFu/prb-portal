@@ -232,21 +232,27 @@ describe('TC-R1-09-50 handles a birth date on 29 February', () => {
   });
 });
 
+// Owner decision O4 (2026-12-08, PR #36): the legacy whole-years rule. The service is its whole
+// years only (the months and the days do not count): min_service compares the years, and
+// min_age_after_service compares the age in whole years on the reference date minus those years.
 describe('TC-R1-09-51 checks the service length and the age after service', () => {
   const base = { sub_category: 'C' };
-  const cases: [string, number, number, number, string, string, string, string, string][] = [
-    ['a', 5, 0, 0, '2000-06-01', '2019-01-01', '2001-01-01', 'meets', 'meets'],
-    ['b', 5, 0, 0, '2001-01-01', '2019-01-01', '2001-01-01', 'meets', 'meets'],
-    ['c', 5, 0, 0, '2001-01-02', '2019-01-01', '2001-01-01', 'does_not_meet', 'meets'],
-    ['d', 3, 6, 15, '2002-06-16', '2020-06-16', '2002-06-16', 'meets', 'meets'],
-    ['e', 3, 6, 15, '2002-06-17', '2020-06-16', '2002-06-16', 'does_not_meet', 'meets'],
-    ['f', 3, 0, 0, '2000-06-01', '2021-01-01', '2003-01-01', 'meets', 'meets'],
-    ['g', 2, 11, 29, '2000-06-01', '2021-01-03', '2003-01-03', 'meets', 'does_not_meet'],
+  const cases: [string, number, number, number, string, string, string, string][] = [
+    ['a', 5, 0, 0, '2000-06-01', '2001-01-01', 'meets', 'meets'],
+    ['b', 5, 0, 0, '2001-01-01', '2001-01-01', 'meets', 'meets'],
+    ['c', 5, 0, 0, '2001-01-02', '2001-01-01', 'does_not_meet', 'meets'],
+    ['d', 3, 6, 15, '2002-06-16', '2003-01-01', 'meets', 'meets'],
+    // O4: was does_not_meet with the exact service start 2020-06-16.
+    ['e', 3, 6, 15, '2002-06-17', '2003-01-01', 'meets', 'meets'],
+    ['e2', 3, 6, 15, '2003-01-02', '2003-01-01', 'does_not_meet', 'meets'],
+    ['f', 3, 0, 0, '2000-06-01', '2003-01-01', 'meets', 'meets'],
+    // O4: 2 years, 11 months and 29 days is 2 whole years: less than 3.
+    ['g', 2, 11, 29, '2000-06-01', '2004-01-01', 'meets', 'does_not_meet'],
   ];
 
   it.each(cases)(
     '(%s) service %i/%i/%i, birth %s',
-    (_name, years, months, days, birth, start, before, afterOutcome, serviceOutcome) => {
+    (_name, years, months, days, birth, before, afterOutcome, serviceOutcome) => {
       const result = runWith(
         undefined,
         c1({
@@ -270,13 +276,13 @@ describe('TC-R1-09-51 checks the service length and the age after service', () =
       expect(rule(result, 'min_service')).toEqual({
         ruleId: 'min_service',
         outcome: serviceOutcome,
-        value: { years, months, days },
+        value: { years },
         limits: { years: 3, months: 0, days: 0 },
       });
       expect(rule(result, 'min_age_after_service')).toEqual({
         ruleId: 'min_age_after_service',
         outcome: afterOutcome,
-        value: { birthDate: birth, serviceStart: start },
+        value: { birthDate: birth, serviceYears: years },
         limits: { minYears: 18, bornOnOrBefore: before },
       });
     },
@@ -302,7 +308,8 @@ describe('TC-R1-09-52 gives the service rules only to the bands that have them',
     expect(rule(result, 'min_age_after_service')).toEqual({
       ruleId: 'min_age_after_service',
       outcome: 'meets',
-      value: { birthDate: '1985-03-10', serviceStart: '2014-01-01' },
+      // O4: the value holds the whole years of service, not a service start date.
+      value: { birthDate: '1985-03-10', serviceYears: 10 },
       limits: { minYears: 18, bornOnOrBefore: '1996-01-01' },
     });
   });
@@ -361,17 +368,14 @@ describe('TC-R1-09-53 uses the legacy limits of the service length', () => {
     expect(result.fieldErrors).toEqual([]);
   });
 
-  it.each([
-    [41, 0, 0, 'service_years', 'above_max', { max: 40 }],
-    [10, 12, 0, 'service_months', 'above_max', { max: 11 }],
-    [10, 0, 30, 'service_days', 'above_max', { max: 29 }],
-    [10, -1, 0, 'service_months', 'below_min', { min: 0 }],
-  ])('%i/%i/%i gives %s %s', (years, months, days, id, code, params) => {
+  it('41/0/0 gives above_max and unknown service rules', () => {
     const result = runWith(
       undefined,
-      c1({ ...home, service_years: years, service_months: months, service_days: days }),
+      c1({ ...home, service_years: 41, service_months: 0, service_days: 0 }),
     );
-    expect(result.fieldErrors).toEqual([{ path: `values.${id}`, code, params }]);
+    expect(result.fieldErrors).toEqual([
+      { path: 'values.service_years', code: 'above_max', params: { max: 40 } },
+    ]);
     expect(rule(result, 'min_service')).toEqual({
       ruleId: 'min_service',
       outcome: 'unknown',
@@ -385,6 +389,35 @@ describe('TC-R1-09-53 uses the legacy limits of the service length', () => {
       limits: { minYears: 18, bornOnOrBefore: null },
     });
   });
+
+  // O4 (owner decision 2026-12-08): the months and the days are not read, so a field error on them
+  // does not make the service rules unknown. The field error stays.
+  it.each([
+    [10, 12, 0, 'service_months', 'above_max', { max: 11 }],
+    [10, 0, 30, 'service_days', 'above_max', { max: 29 }],
+    [10, -1, 0, 'service_months', 'below_min', { min: 0 }],
+  ])(
+    '%i/%i/%i gives %s %s and the service rules of 10 years',
+    (years, months, days, id, code, params) => {
+      const result = runWith(
+        undefined,
+        c1({ ...home, service_years: years, service_months: months, service_days: days }),
+      );
+      expect(result.fieldErrors).toEqual([{ path: `values.${id}`, code, params }]);
+      expect(rule(result, 'min_service')).toEqual({
+        ruleId: 'min_service',
+        outcome: 'meets',
+        value: { years: 10 },
+        limits: { years: 3, months: 0, days: 0 },
+      });
+      expect(rule(result, 'min_age_after_service')).toEqual({
+        ruleId: 'min_age_after_service',
+        outcome: 'meets',
+        value: { birthDate: '1985-03-10', serviceYears: 10 },
+        limits: { minYears: 18, bornOnOrBefore: '1996-01-01' },
+      });
+    },
+  );
 });
 
 describe('the service rules without a birth date', () => {
@@ -405,7 +438,9 @@ describe('the service rules without a birth date', () => {
   });
 });
 
-describe('service values that the date arithmetic cannot use', () => {
+// O4 (owner decision 2026-12-08): only the whole years are read; a start before year 1 cannot
+// happen with whole years (reference year 1900 or later, at most 1,000 years of service).
+describe('service years that the rules cannot use', () => {
   const number = (id: string) =>
     fieldConfig(id, 'main', 'number', localText(id, id), true, {
       min: -5,
@@ -447,35 +482,31 @@ describe('service values that the date arithmetic cannot use', () => {
   it.each([
     ['too many years', 2000, 0, 0],
     ['a negative number', -1, 0, 0],
-    ['a start before year 1', 1000, 12_000, 0],
   ])('gives unknown for %s', (_name, sy, sm, sd) => {
     const result = evaluateApplication(config, { dob: '1850-01-01', sy, sm, sd });
     expect(rule(result, 'min_age_after_service')).toEqual(unknown);
   });
 });
 
-describe('TC-R1-09-70 compares the service length of min_service as dates', () => {
-  /** S1 with service fields that permit values that are not normalised, and the given limit. */
-  function serviceConfig(
-    limit: { years: number; months: number; days: number },
-    referenceDate = '2024-01-01',
-  ): (config: JsonObject) => void {
+// Owner decision O4 (2026-12-08, PR #36): min_service compares the whole years of service with the
+// whole years of the limit. The months and the days of the candidate do not count, and a limit
+// has 0 months and 0 days (the schema refuses others). Before O4 this test compared dates.
+describe('TC-R1-09-70 compares the whole years of service with min_service', () => {
+  /** S1 with service fields that permit values that are not normalised, and a limit of years. */
+  function serviceConfig(years: number): (config: JsonObject) => void {
     return (config) => {
-      setRef(referenceDate)(config);
+      setRef('2024-01-01')(config);
+      Object.assign(fieldOf(config, 'service_years'), { min: -5 });
       Object.assign(fieldOf(config, 'service_months'), { min: -5, max: 20 });
       Object.assign(fieldOf(config, 'service_days'), { max: 500 });
-      bandOf(config, 'cv').minService = limit;
+      bandOf(config, 'cv').minService = { years, months: 0, days: 0 };
     };
   }
 
-  function minService(
-    limit: { years: number; months: number; days: number },
-    referenceDate: string,
-    service: [number, number, number],
-  ) {
+  function minService(limitYears: number, service: [number, number, number]) {
     const [years, months, days] = service;
     const result = runWith(
-      serviceConfig(limit, referenceDate),
+      serviceConfig(limitYears),
       c1({
         sub_category: 'C',
         birth_date: '2000-06-01',
@@ -488,60 +519,38 @@ describe('TC-R1-09-70 compares the service length of min_service as dates', () =
     return rule(result, 'min_service');
   }
 
-  const ONE_YEAR = { years: 1, months: 0, days: 0 };
-
   it.each([
-    [0, 14, 0, 'meets'],
-    [0, 0, 400, 'meets'],
-    [0, 0, 365, 'meets'],
-    [0, 0, 364, 'does_not_meet'],
-    [0, 11, 30, 'does_not_meet'],
-    [0, 10, 0, 'does_not_meet'],
-  ])('service %i/%i/%i against 1/0/0 gives %s', (years, months, days, outcome) => {
-    expect(minService(ONE_YEAR, '2024-01-01', [years, months, days])).toEqual({
+    [1, 0, 0, 'meets'],
+    [1, 11, 29, 'meets'],
+    [0, 14, 0, 'does_not_meet'],
+    [0, 0, 400, 'does_not_meet'],
+    [0, 11, 29, 'does_not_meet'],
+  ])('service %i/%i/%i against 1 year gives %s', (years, months, days, outcome) => {
+    expect(minService(1, [years, months, days])).toEqual({
       ruleId: 'min_service',
       outcome,
-      value: { years, months, days },
-      limits: ONE_YEAR,
+      value: { years },
+      limits: { years: 1, months: 0, days: 0 },
     });
   });
 
   it('a negative service value gives unknown for both service rules, with the value', () => {
     const result = runWith(
-      serviceConfig(ONE_YEAR),
+      serviceConfig(1),
       c1({
         sub_category: 'C',
         birth_date: '2000-06-01',
-        service_years: 2,
-        service_months: -1,
+        service_years: -1,
+        service_months: 0,
         service_days: 0,
       }),
     );
     expect(rule(result, 'min_service')).toEqual({
       ruleId: 'min_service',
       outcome: 'unknown',
-      value: { years: 2, months: -1, days: 0 },
-      limits: ONE_YEAR,
+      value: { years: -1 },
+      limits: { years: 1, months: 0, days: 0 },
     });
     expect(rule(result, 'min_age_after_service')).toMatchObject({ outcome: 'unknown' });
   });
-
-  // The limit side: a limit with months or days, and a reference date at the end of a month.
-  it.each([
-    ['2024-01-01', [1, 6, 0], [1, 6, 0], 'meets'],
-    ['2024-01-01', [1, 6, 0], [1, 5, 30], 'does_not_meet'],
-    ['2024-01-01', [1, 6, 0], [0, 18, 0], 'meets'],
-    ['2023-03-01', [0, 0, 29], [0, 1, 0], 'does_not_meet'],
-    ['2023-03-01', [0, 0, 29], [0, 0, 29], 'meets'],
-    ['2023-03-01', [0, 0, 29], [0, 0, 28], 'does_not_meet'],
-    ['2024-03-31', [0, 1, 0], [0, 0, 31], 'meets'],
-    ['2024-03-31', [0, 1, 0], [0, 0, 30], 'does_not_meet'],
-    ['2024-03-31', [0, 1, 0], [0, 1, 0], 'meets'],
-  ] as [string, [number, number, number], [number, number, number], string][])(
-    'reference %s, limit %j, service %j gives %s',
-    (referenceDate, [ly, lm, ld], service, outcome) => {
-      const limit = { years: ly, months: lm, days: ld };
-      expect(minService(limit, referenceDate, service)).toMatchObject({ outcome, limits: limit });
-    },
-  );
 });

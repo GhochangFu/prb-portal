@@ -4016,9 +4016,7 @@
               "ruleId": "min_service",
               "outcome": "meets",
               "value": {
-                "years": 10,
-                "months": 0,
-                "days": 0
+                "years": 10
               },
               "limits": {
                 "years": 3,
@@ -4031,7 +4029,7 @@
               "outcome": "does_not_meet",
               "value": {
                 "birthDate": "2000-06-15",
-                "serviceStart": "2014-01-01"
+                "serviceYears": 10
               },
               "limits": {
                 "minYears": 18,

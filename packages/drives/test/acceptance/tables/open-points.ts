@@ -469,9 +469,10 @@ export const TC_88_A_DAYS = [0, 28, 29] as const;
 
 /**
  * TC-R1-10-88 (b): a test-only copy of exam 34 with the reference 2024-03-31 (O12). A, F, 36,
- * service H 3/1/0. The service start 2024-03-31 − 3 years 1 month = 2021-02-31 goes back to
- * 2021-02-28, thus `min_age_after_service` has `bornOnOrBefore` 2003-02-28. Legacy (whole years):
- * born 2003-03-01 is 21 on 2024-03-31; 21 − 3 = 18: eligible.
+ * service H 3/1/0. O12 follows the owner decision O4 (2026-12-08): whole years. The month of the
+ * service does not count, so `min_age_after_service` has `bornOnOrBefore` 2024-03-31 − 21 years =
+ * 2003-03-31. Legacy: born 2003-03-01 is 21 on 2024-03-31; 21 − 3 = 18: eligible. Born 2003-04-01
+ * is 20; 20 − 3 = 17: not eligible.
  */
 export const TC_88_B_REFERENCE = '2024-03-31';
 
@@ -499,7 +500,7 @@ function case88b(born: string, outcome: 'meets' | 'does_not_meet'): CopyCase {
         {
           ruleId: 'min_age_after_service',
           outcome,
-          limits: { minYears: 18, bornOnOrBefore: '2003-02-28' },
+          limits: { minYears: 18, bornOnOrBefore: '2003-03-31' },
         },
         { ruleId: 'service_group_wb', outcome: 'meets' },
       ],
@@ -511,7 +512,12 @@ function case88b(born: string, outcome: 'meets' | 'does_not_meet'): CopyCase {
 
 export const TC_88_B: readonly CopyCase[] = [
   case88b('2003-02-28', 'meets'),
-  { ...case88b('2003-03-01', 'does_not_meet'), legacy: { overall: 'eligible' }, openPoint: 'O12' },
+  { ...case88b('2003-03-01', 'meets'), legacy: { overall: 'eligible' }, openPoint: 'O12' },
+  {
+    ...case88b('2003-04-01', 'does_not_meet'),
+    legacy: { overall: 'not_eligible' },
+    openPoint: 'O12',
+  },
 ];
 
 /** The candidates with an open point that run only on a test-only copy (TC-R1-10-87 (b), -88 (b)). */
