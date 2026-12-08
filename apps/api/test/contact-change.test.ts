@@ -1493,4 +1493,68 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(w.fs.sent.filter((m) => m.to === '+919876500004')).toEqual([]);
     expectNoSecret(c.logs.text, [gate, tokenOfCookie(cookie)]);
   });
+
+  it('TC-R1-06-121 (f) an error of the release in the branch limited still gives 429', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const cookie = await w.login(c, '9876500001', P1);
+    const tick = ticker(w);
+    const gate = await contactToken(
+      w,
+      sendOf(c),
+      cookie,
+      { channel: 'sms', target: 'old', newValue: '9876500003', to: '9876500001' },
+      tick,
+    );
+    const members = async (): Promise<string[]> => {
+      const keys = await w.keys('contact:*');
+      return (await Promise.all(keys.map((key) => w.redis.smembers(key)))).flat();
+    };
+    // The release of the place that contactValues.take of C gives throws 1 time.
+    const { contactValues } = c.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
+    const take = contactValues.take.bind(contactValues);
+    let failures = 0;
+    contactValues.take = async (...args: Parameters<typeof take>) => {
+      const place = await take(...args);
+      if (!place.allowed) return place;
+      return {
+        allowed: true,
+        release: () => {
+          if (failures > 0) return place.release();
+          failures += 1;
+          return Promise.reject(new Error('release failed'));
+        },
+      };
+    };
+
+    // The R1-05 cooldown of 9876500009 runs: requestOtp gives limited.
+    tick();
+    const direct = await w.otpService().requestOtp({
+      purpose: 'contact_change',
+      channel: 'sms',
+      recipient: '9876500009',
+      ip: IPC,
+    });
+    expect(direct.status).toBe('accepted');
+    const limited = await otpOf(c, cookie, {
+      channel: 'sms',
+      target: 'new',
+      newValue: '9876500009',
+      oldToken: gate,
+    });
+    expect(failures).toBe(1);
+    expectError(limited, 429, 'too_many_requests');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    const lines = eventsOf(c, 'contact_change_otp').filter(
+      (line) => line.requestId === limited.headers['x-request-id'],
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.result).toBe('limited');
+    expect(eventsOf(c, 'contact_change_failed')).toEqual([]);
+    // The release threw: the place stays used until the end of the IST day.
+    expect(await members()).toHaveLength(1);
+    expectNoSecret(c.logs.text, [gate, tokenOfCookie(cookie)]);
+  });
 });
