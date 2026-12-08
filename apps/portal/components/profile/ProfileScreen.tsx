@@ -5,6 +5,7 @@ import {
   Button,
   Icon,
   Identifier,
+  Notice,
   PageHeader,
   formatDate,
   t,
@@ -17,9 +18,13 @@ import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { loadAccount, loadProfile } from '../../lib/candidate-api.server';
 import { logInHref } from '../../lib/profile-paths';
+import { EducationForm } from './EducationForm';
 import { aadhaarMask, addressLine, formatMobile } from './format';
+import { LanguagesForm } from './LanguagesForm';
+import { ABILITY_KEYS, CATEGORY_KEYS, GENDER_KEYS, LANGUAGE_KEYS, LEVEL_KEYS } from './messages';
+import { PersonalForm } from './PersonalForm';
 import { ProfileSummary } from './ProfileSummary';
-import { SectionRead } from './SectionRead';
+import { SectionRead, type EditableSection } from './SectionRead';
 
 const SESSION_COOKIE = '__Host-prb_session';
 
@@ -40,38 +45,6 @@ const SECTION_KEYS: Readonly<Record<SectionName, MessageKey>> = {
   languages: 'shell.language',
 };
 
-const GENDER_KEYS: Readonly<Record<string, MessageKey>> = {
-  male: 'profile.gender.male',
-  female: 'profile.gender.female',
-  transgender: 'profile.gender.transgender',
-};
-
-const CATEGORY_KEYS: Readonly<Record<string, MessageKey>> = {
-  UR: 'profile.category.UR',
-  SC: 'profile.category.SC',
-  ST: 'profile.category.ST',
-  'OBC-A': 'profile.category.OBC-A',
-  'OBC-B': 'profile.category.OBC-B',
-};
-
-const LEVEL_KEYS: Readonly<Record<string, MessageKey>> = {
-  madhyamik: 'profile.education.level.madhyamik',
-  higher_secondary: 'profile.education.level.higher_secondary',
-  graduation: 'profile.education.level.graduation',
-  post_graduation: 'profile.education.level.post_graduation',
-  other: 'profile.education.level.other',
-};
-
-const LANGUAGE_KEYS: Readonly<Record<string, MessageKey>> = {
-  bengali: 'profile.language.bengali',
-  nepali: 'profile.language.nepali',
-};
-
-const ABILITY_KEYS: Readonly<Record<string, MessageKey>> = {
-  read_write_speak: 'profile.ability.read_write_speak',
-  none: 'profile.ability.none',
-};
-
 /**
  * The text of a stored code from a closed list. A code that the list does not have shows as it
  * is (the API checks each code, so this does not occur).
@@ -81,11 +54,34 @@ function choice(lang: Lang, keys: Readonly<Record<string, MessageKey>>, code: st
   return key === undefined ? code : t(lang, key);
 }
 
+// The status text after a save (?saved=<section>).
+const SAVED_KEYS: Readonly<Record<string, MessageKey>> = {
+  personal: 'profile.saved.personal',
+  address: 'profile.saved.address',
+  education: 'profile.saved.education',
+  languages: 'profile.saved.languages',
+  aadhaar: 'profile.saved.aadhaar',
+};
+
+// The sections that have an edit form (?edit=<section>, planner decision P15).
+const EDIT_SECTIONS: readonly EditableSection[] = ['personal', 'education', 'languages'];
+
+export type PageQuery = Promise<Record<string, string | string[] | undefined>>;
+
+function one(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 /**
  * The page /profile or /bn/profile: it reads the session cookie and loads the profile and the
- * account from C. No session: the log-in page.
+ * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
+ * in place of its read view; ?saved=<section> shows the status message of the save.
  */
-export async function profilePage(lang: Lang): Promise<ReactElement> {
+export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactElement> {
+  const params = await query;
+  const editParam = one(params.edit);
+  const edit = EDIT_SECTIONS.find((section) => section === editParam);
+  const saved = one(params.saved);
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const [profile, account] = await Promise.all([loadProfile(token), loadAccount(token)]);
   if (profile.status !== 'ok' || account.status !== 'ok') redirect(logInHref(lang));
@@ -94,6 +90,8 @@ export async function profilePage(lang: Lang): Promise<ReactElement> {
       lang={lang}
       profile={profile.value}
       registrationNumber={account.value.registrationNumber}
+      edit={edit}
+      savedKey={saved === undefined ? undefined : SAVED_KEYS[saved]}
     />
   );
 }
@@ -102,12 +100,18 @@ export interface ProfileScreenProps {
   lang: Lang;
   profile: ProfileView;
   registrationNumber: string;
+  /** The section whose edit form shows in place of its read view. */
+  edit?: EditableSection | undefined;
+  /** The text of the status message after a save. */
+  savedKey?: MessageKey | undefined;
 }
 
 export function ProfileScreen({
   lang,
   profile,
   registrationNumber,
+  edit,
+  savedKey,
 }: ProfileScreenProps): ReactElement {
   const complete = new Set(profile.completeSections);
   const notGiven = t(lang, 'profile.notGiven');
@@ -202,34 +206,47 @@ export function ProfileScreen({
           </ul>
         </nav>
         <div className="rb-app-main">
-          <SectionRead
-            lang={lang}
-            id="personal"
-            edit="personal"
-            title={t(lang, SECTION_KEYS.personal)}
-            rows={[
-              { label: t(lang, 'profile.field.name'), value: personal.name },
-              {
-                label: t(lang, 'profile.field.dateOfBirth'),
-                value: formatDate(personal.dateOfBirth, lang),
-              },
-              { label: t(lang, 'profile.field.fatherName'), value: text(personal.fatherName) },
-              { label: t(lang, 'profile.field.motherName'), value: text(personal.motherName) },
-              {
-                label: t(lang, 'profile.field.gender'),
-                value:
-                  personal.gender === null ? notGiven : choice(lang, GENDER_KEYS, personal.gender),
-              },
-              {
-                label: t(lang, 'frame.category'),
-                value:
-                  personal.category === null
-                    ? notGiven
-                    : choice(lang, CATEGORY_KEYS, personal.category),
-              },
-              { label: aadhaarLabel, value: aadhaar },
-            ]}
-          />
+          {savedKey === undefined ? null : (
+            <Notice tone="success" announce>
+              {t(lang, savedKey)}
+            </Notice>
+          )}
+          {edit === 'personal' ? (
+            <div id="personal">
+              <PersonalForm lang={lang} version={profile.version} personal={personal} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="personal"
+              edit="personal"
+              title={t(lang, SECTION_KEYS.personal)}
+              rows={[
+                { label: t(lang, 'profile.field.name'), value: personal.name },
+                {
+                  label: t(lang, 'profile.field.dateOfBirth'),
+                  value: formatDate(personal.dateOfBirth, lang),
+                },
+                { label: t(lang, 'profile.field.fatherName'), value: text(personal.fatherName) },
+                { label: t(lang, 'profile.field.motherName'), value: text(personal.motherName) },
+                {
+                  label: t(lang, 'profile.field.gender'),
+                  value:
+                    personal.gender === null
+                      ? notGiven
+                      : choice(lang, GENDER_KEYS, personal.gender),
+                },
+                {
+                  label: t(lang, 'frame.category'),
+                  value:
+                    personal.category === null
+                      ? notGiven
+                      : choice(lang, CATEGORY_KEYS, personal.category),
+                },
+                { label: aadhaarLabel, value: aadhaar },
+              ]}
+            />
+          )}
           <SectionRead
             lang={lang}
             id="contact"
@@ -252,20 +269,32 @@ export function ProfileScreen({
               { label: t(lang, 'profile.field.communicationAddress'), value: communication() },
             ]}
           />
-          <SectionRead
-            lang={lang}
-            id="education"
-            edit="education"
-            title={t(lang, SECTION_KEYS.education)}
-            rows={education}
-          />
-          <SectionRead
-            lang={lang}
-            id="languages"
-            edit="languages"
-            title={t(lang, SECTION_KEYS.languages)}
-            rows={languages}
-          />
+          {edit === 'education' ? (
+            <div id="education">
+              <EducationForm lang={lang} version={profile.version} items={profile.education} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="education"
+              edit="education"
+              title={t(lang, SECTION_KEYS.education)}
+              rows={education}
+            />
+          )}
+          {edit === 'languages' ? (
+            <div id="languages">
+              <LanguagesForm lang={lang} version={profile.version} items={profile.languages} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="languages"
+              edit="languages"
+              title={t(lang, SECTION_KEYS.languages)}
+              rows={languages}
+            />
+          )}
         </div>
       </div>
     </>
