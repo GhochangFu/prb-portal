@@ -1,9 +1,12 @@
 // The password change of a candidate with a session (design 16, owner answer Q9). A wrong current
-// password uses the counter of the login lock (the subject of the account). The write changes the
-// hash only when the stored hash is still the hash that the check verified, in withAudit (the audit
-// trigger writes the marker, never the hash). After the commit the other sessions end, the current
-// session gets a new token, and the security notice goes to the mobile number. The log lines have
-// the account ID, the IP address and the request ID only: never a password, a hash or a token.
+// password uses the counter of the login lock (the subject of the account). A new password equal to
+// the current password gives 422 password_same, and an account has at most 3 changes in 1 IST day
+// (owner review 2 I1). The write changes the hash only when the stored hash is still the hash that
+// a check verified, in withAudit (the audit trigger writes the marker, never the hash); after a
+// login rehash the check runs 1 more time on the new hash (gate run 3 G1). After the commit the
+// other sessions end, the current session gets a new token, and the security notice goes to the
+// mobile number. The log lines have the account ID, the IP address and the request ID only: never
+// a password, a hash or a token.
 import {
   HttpException,
   Inject,
@@ -37,8 +40,9 @@ export interface ChangeInput {
   newPassword: string;
 }
 
-// The stored hash changed between the check and the write (a newer password won): no row changed.
-// The error rolls back the audit row too.
+// The stored hash changed between the check and the write: no row changed. The cause is a newer
+// password, or a login rehash of the same password (a new hash with the settings). The error rolls
+// back the audit row too.
 class ChangeRefused extends Error {
   override readonly name = 'ChangeRefused';
 }
@@ -93,7 +97,7 @@ export class PasswordService {
 
   // The checks and the write of the change. It resolves only when the change committed.
   private async commit(input: ChangeInput, req: Request, account: CandidateAccount): Promise<void> {
-    const { db, hasher, attempts, now } = this.runtime;
+    const { db, hasher, attempts } = this.runtime;
     const subject = accountSubject(account.id);
     // The try is taken before the hash: a locked account runs no hash.
     const take = await attempts.take(subject);
@@ -121,25 +125,51 @@ export class PasswordService {
       return normal;
     });
     const passwordHash = await hasher.hash(password);
+    if (await this.write(req, account.id, passwordHash, account.passwordHash)) return;
+    // The stored hash changed after the check (gate run 3 G1). A login rehash of the same password
+    // also changes it: the account is read again, and when the given current password verifies
+    // against the new stored hash, the write runs 1 more time with that hash as the expected hash.
+    const fresh = await findAccountById(db, account.id);
+    if (
+      fresh !== undefined &&
+      (await hasher.verify(fresh.passwordHash, current)) &&
+      (await this.write(req, account.id, passwordHash, fresh.passwordHash))
+    ) {
+      return;
+    }
+    // The given current password is no longer the stored one (a newer password won). No try is
+    // counted.
+    throw currentPasswordWrong();
+  }
+
+  // The write of the new hash, in withAudit, only when the stored hash is still `expected`. Gives
+  // false when no row changed (the audit row rolls back too).
+  private async write(
+    req: Request,
+    id: string,
+    passwordHash: string,
+    expected: string,
+  ): Promise<boolean> {
+    const { db, now } = this.runtime;
     const context = auditContextOf(req, {
       action: 'account.password_change',
       objectType: ACCOUNT_OBJECT_TYPE,
-      objectId: account.id,
+      objectId: id,
     });
     try {
       await withAudit(db, context, async (trx) => {
         const changed = await updatePasswordHash(trx, {
-          id: account.id,
+          id,
           passwordHash,
           now: now(),
-          expected: { passwordHash: account.passwordHash },
+          expected: { passwordHash: expected },
           setChangedAt: true,
         });
         if (!changed) throw new ChangeRefused();
       });
+      return true;
     } catch (error) {
-      // The given current password is no longer the stored one. No try is counted.
-      if (error instanceof ChangeRefused) throw currentPasswordWrong();
+      if (error instanceof ChangeRefused) return false;
       throw error;
     }
   }
