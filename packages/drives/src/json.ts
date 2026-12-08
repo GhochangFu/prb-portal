@@ -147,8 +147,13 @@ class Parser {
       }
     }
     const value = Number(this.text.slice(start, this.pos));
-    // A number that is not finite (for example 1e400) has no canonical text.
-    return Number.isFinite(value) ? value : this.fail(start);
+    // A number that is not finite (for example 1e400) has no canonical text. An integer outside
+    // the safe range (for example 9007199254740993) cannot be held exactly: the canonical text and
+    // the content hash would show another value than the file.
+    if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
+      return this.fail(start);
+    }
+    return value;
   }
 
   /** Reads 1 or more digits. False when there is no digit. */

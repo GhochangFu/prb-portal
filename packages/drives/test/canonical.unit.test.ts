@@ -43,9 +43,12 @@ describe('canonicalText (RFC 8785)', () => {
     expect(canonicalText(value)).toBe(
       '{"":7,"B":6,"__proto__":9,"a":2,"aa":8,"b":1,"é":3,"😀":4,"Ａ":5}',
     );
-    expect(canonicalText(valueOf('[1e21, 1e-7, -0, 0.1, 100, 1E2, 5e-324]'))).toBe(
-      '[1e+21,1e-7,0,0.1,100,100,5e-324]',
+    expect(canonicalText(valueOf('[1e-7, -0, 0.1, 100, 1E2, 5e-324]'))).toBe(
+      '[1e-7,0,0.1,100,100,5e-324]',
     );
+    // TC-R1-10-91 (owner fix F2): the parser refuses 1e21 (an integer outside the safe range), so
+    // the number form of a large value is checked on a value made in the test.
+    expect(canonicalText([1e21])).toBe('[1e+21]');
     expect(canonicalText(valueOf('"a\\u0000\\u001f\\"\\\\\\/\\t\\u2028"'))).toBe(
       '"a\\u0000\\u001f\\"\\\\/\\t "',
     );
