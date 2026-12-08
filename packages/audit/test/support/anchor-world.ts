@@ -247,10 +247,11 @@ export function anchorsOf(objects: readonly AnchorObject[]): AnchorView[] {
       const { seq, hash, database, table } = anchor;
       expect(seq === null || seq instanceof JsonNumber).toBe(true);
       expect(hash === null || typeof hash === 'string').toBe(true);
+      expect(typeof database === 'string' && typeof table === 'string').toBe(true);
       return {
         key: object.key,
-        database: String(database),
-        table: String(table),
+        database: typeof database === 'string' ? database : '',
+        table: typeof table === 'string' ? table : '',
         seq: seq instanceof JsonNumber ? seq.source : null,
         hash: typeof hash === 'string' ? hash : null,
       };
@@ -265,7 +266,8 @@ export interface Linked {
   hash: string | null;
 }
 
-// The seq and the hash of the last linked row of the table, as admin.
+// The seq and the hash of the last linked row of the table, as admin. The order is by the column
+// t.seq (a bigint), not by the output name seq (a text).
 export async function lastLinked(
   world: AuditWorld,
   database: string,
@@ -275,10 +277,10 @@ export async function lastLinked(
     const result =
       table === 'audit_event'
         ? await admin.query<{ seq: string; hash: string }>(
-            'select seq::text as seq, hash from audit_event where seq is not null order by seq desc limit 1',
+            'select t.seq::text as seq, t.hash from audit_event t where t.seq is not null order by t.seq desc limit 1',
           )
         : await admin.query<{ seq: string; hash: string }>(
-            'select seq::text as seq, hash from audit_change where seq is not null order by seq desc limit 1',
+            'select t.seq::text as seq, t.hash from audit_change t where t.seq is not null order by t.seq desc limit 1',
           );
     const row = result.rows[0];
     return row === undefined ? { seq: null, hash: null } : { seq: row.seq, hash: row.hash };

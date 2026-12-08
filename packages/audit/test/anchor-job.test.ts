@@ -467,7 +467,7 @@ describe('runAuditAnchor', () => {
       check.entries?.find((e) => e.database === DRIVE_N && e.table === 'audit_event'),
     ).toMatchObject({ status: 'ok', checkedRows: 0 });
 
-    await withAudit(world.appDb(DRIVE_N), CTX1, async () => undefined);
+    await withAudit(world.appDb(DRIVE_N), CTX1, () => Promise.resolve());
     await world.link();
     const second = track(await runAnchor(world, store, T11));
 
@@ -1029,7 +1029,7 @@ describe('runAuditAnchor', () => {
     await world.stateA();
     const start = BigInt((await lastLinked(world, DRIVE_A, 'audit_change')).seq ?? '0');
     await seedRange(world, DRIVE_A, 'audit_change', Number(start) + 1, 2000, () => NINE);
-    let done = false;
+    const loop = { done: false };
     const linkErrors: unknown[] = [];
 
     const inserts = [0, 1, 2, 3, 4].map(async (p) => {
@@ -1040,7 +1040,7 @@ describe('runAuditAnchor', () => {
       }
     });
     const links = (async () => {
-      while (!done) {
+      while (!loop.done) {
         try {
           await runAuditLink({
             centralDatabaseUrl: world.appUrl,
@@ -1059,7 +1059,7 @@ describe('runAuditAnchor', () => {
       }
     })();
     const results = await Promise.allSettled([...inserts, anchoring]);
-    done = true;
+    loop.done = true;
     await links;
 
     expect(results.map((r) => (r.status === 'rejected' ? String(r.reason) : 'ok'))).toEqual(

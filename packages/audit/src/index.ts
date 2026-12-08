@@ -27,6 +27,8 @@ export type { AuditChainCheckDeps, AuditChainCheckEntry } from './jobs/chain-che
 export { runAuditDailyCopy } from './jobs/daily-copy.js';
 export { errorFields } from './jobs/failures.js';
 export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
+export { AUDIT_ANCHOR_JOB, AUDIT_ANCHOR_QUEUE, runAuditAnchor } from './jobs/anchor.js';
+export type { AuditAnchorDeps, AuditAnchorEntry } from './jobs/anchor.js';
 export { MAX_COPY_OBJECT_BYTES, createS3AuditStore } from './store.js';
 export type {
   AuditS3Config,

@@ -32,7 +32,8 @@ import { readLinkedRows, type LinkedRow } from '../rows.js';
 import { isStorageError, storage, type AuditStore } from '../store.js';
 import { withAudit } from '../with-audit.js';
 import { logTableFailed } from './failures.js';
-import type { AuditJobDeps, AuditLogger } from './link.js';
+import { checkStore } from './store-check.js';
+import type { AuditJobDeps } from './link.js';
 
 export interface AuditCopyEntry {
   database: string;
@@ -330,23 +331,6 @@ async function copyAll(
     entries.push(...(await copyDatabase(databases, ref, deps, last)));
   }
   return entries;
-}
-
-// The store is checked first: a bucket without Object Lock (or a store that does not answer) gives
-// 1 error line and the run fails before any copy.
-async function checkStore(store: AuditStore, logger: AuditLogger): Promise<void> {
-  try {
-    await store.assertWriteOnce();
-  } catch (error) {
-    logger.error(
-      {
-        event: 'audit_store_check_failed',
-        reason: error instanceof AuditJobError ? error.code : 'store_error',
-      },
-      'audit store check failed',
-    );
-    throw error;
-  }
 }
 
 // Each pool of the run is closed, also on an error. An error of the close does not hide the error
