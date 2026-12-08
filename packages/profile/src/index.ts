@@ -28,3 +28,8 @@ export type { MasterItem } from './masters/store.js';
 export { MasterLoadError, loadMasters } from './masters/loader.js';
 export type { MasterLoadErrorCode, MasterLoadResult } from './masters/loader.js';
 export { runProfileCli } from './run-cli.js';
+// The profile row, the masters of a stored address and the profile view.
+export { readAddressMasters, readProfileRow } from './profile/store.js';
+export type { AddressMasters, MasterView, ProfileRow } from './profile/store.js';
+export { buildProfileView } from './profile/view.js';
+export type { AddressView, ProfileView, SectionName } from './profile/view.js';

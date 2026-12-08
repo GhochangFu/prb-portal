@@ -66,6 +66,7 @@ const ALL_ROUTES = [
   'GET /candidate/v1/masters/districts',
   'GET /candidate/v1/masters/districts/:code/subdivisions',
   'GET /candidate/v1/masters/subdivisions/:code/police-stations',
+  'GET /candidate/v1/profile',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -155,7 +156,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(21);
+    expect(routes).toHaveLength(22);
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([]);
     expect(routesOf(m.app)).toEqual(['GET /admin/v1/meta', 'GET /health']);
 
