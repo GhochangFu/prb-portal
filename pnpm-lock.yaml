@@ -430,6 +430,13 @@ importers:
       '@prb/rules':
         specifier: workspace:*
         version: link:../rules
+    devDependencies:
+      '@vitest/browser-playwright':
+        specifier: 5.1.2
+        version: 5.1.2(playwright@1.65.1)(vite@8.4.0(@types/node@24.19.4)(yaml@2.9.1))(vitest@5.1.2)
+      playwright:
+        specifier: 1.65.1
+        version: 1.65.1
 
   packages/http:
     dependencies:
