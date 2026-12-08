@@ -2,7 +2,8 @@
 // The frame of 1 edit form of the profile: the error summary, the notice of a failed save, and
 // the panel with the fields, Cancel and Save (ux §5.2: "Edit" opens the same fields as the
 // application form). The browser does not check the fields itself (noValidate): the rules of
-// @prb/profile/rules run at Save.
+// @prb/profile/rules run at Save. The method is post: a Save before the script runs must not put
+// the values of the fields (for example the Aadhaar number) in the URL.
 import {
   ErrorSummary,
   FormSection,
@@ -36,7 +37,7 @@ export function SectionForm({
     save.submit(event.currentTarget);
   };
   return (
-    <form noValidate onSubmit={onSubmit} aria-busy={save.busy ? 'true' : undefined}>
+    <form method="post" noValidate onSubmit={onSubmit} aria-busy={save.busy ? 'true' : undefined}>
       <ErrorSummary lang={lang} errors={save.errors} />
       {save.notice === undefined ? null : (
         <Notice tone="danger" announce>
