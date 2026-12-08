@@ -107,8 +107,9 @@ export class ContactChangeService {
 
   // The OTP request for the old value (target old) or the new value (target new). The target new
   // needs oldToken, a valid token of the current value (it is checked, not used), and a place in
-  // the new values of the account of the IST day (owner answer Q18). A taken new value gives the
-  // same answer as a free value. Each request after the checks of the body and of the equal value
+  // the new values of the account of the IST day (owner answer Q18). When requestOtp limits the
+  // request, a place that the request took is given back (owner review 2 M3). A taken new value
+  // gives the same answer as a free value. Each request after the checks of the body and of the equal value
   // gives 1 log line contact_change_otp, with no recipient. Throws BadRequestException (400) for a
   // bad new value or a new value equal to the old value, CodedHttpException (422
   // verification_invalid, 429 too_many_requests).
@@ -133,6 +134,8 @@ export class ContactChangeService {
           'contact change otp',
         );
       };
+      // The place of the new value of the IST day that this request took (target new).
+      let place: { release(): Promise<void> } | undefined;
       if (input.target === 'new') {
         // The body rule makes oldToken a text for the target new.
         const token = input.oldToken ?? '';
@@ -157,6 +160,7 @@ export class ContactChangeService {
             retryAfterSeconds: take.retryAfterSeconds,
           });
         }
+        place = take;
       }
       const result = await otp.requestOtp({
         purpose: PURPOSE,
@@ -165,6 +169,9 @@ export class ContactChangeService {
         ip,
       });
       if (result.status === 'limited') {
+        // No OTP goes to the value, so it takes no place of the day (owner review 2 M3). An error
+        // of Redis here gives 500, as each other error of Redis.
+        await place?.release();
         line('limited');
         throw new CodedHttpException(429, 'too_many_requests', {
           retryAfterSeconds: result.retryAfterSeconds,
