@@ -554,7 +554,14 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
-  packages/profile: {}
+  packages/profile:
+    dependencies:
+      '@prb/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/repo-tests:
     devDependencies:
