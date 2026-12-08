@@ -8,9 +8,13 @@
 
 -- The trigger function of each data table, as in 0005, with 1 change: after v_old and v_new are
 -- set, each column of the redaction list for the table gets the marker. "changed" is true for an
--- INSERT and a DELETE, and for an UPDATE that changes the value. The list is a fixed value in the
--- text (packages/db/src/audit-triggers.ts, AUDIT_REDACTED_COLUMNS, makes the same text). No
--- dynamic SQL. The rights stay as 0002 set them.
+-- INSERT and a DELETE, and for an UPDATE that changes the value. A column that the row does not
+-- have, a null row and a JSON null stay as they are. The list is a fixed value in the text
+-- (packages/db/src/audit-triggers.ts, AUDIT_REDACTED_COLUMNS, makes the same text). No dynamic
+-- SQL. The body has no comment (the comments of 0005 are here): the check makes each newline of
+-- the body 1 space, so code behind a `--` could be moved onto the comment line with the same
+-- digest. As in 0005, there is no key for a TRUNCATE, and none for a table without a primary key
+-- (no argument). The rights stay as 0002 set them.
 create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1
@@ -47,8 +51,6 @@ begin
   if TG_OP in ('INSERT', 'UPDATE') then
     v_new := pg_catalog.to_jsonb(new);
   end if;
-  -- The redaction list (R1-06): a column of the list gets a marker in place of its value.
-  -- A column that the row does not have, a null row and a JSON null stay as they are.
   for v_column in
     select r.column_name
       from (values ('candidate_account', 'password_hash')) as r(table_name, column_name)
@@ -64,7 +66,6 @@ begin
         pg_catalog.jsonb_build_object('redacted', true, 'changed', v_changed));
     end if;
   end loop;
-  -- No key for a TRUNCATE, and none for a table without a primary key (no argument).
   select pg_catalog.jsonb_object_agg(k.name, coalesce(v_new, v_old) -> k.name) into v_key
     from pg_catalog.unnest(TG_ARGV) as k(name)
    where TG_OP <> 'TRUNCATE';
@@ -77,9 +78,11 @@ end $$;
 
 -- The check of 0005, with 1 new part: the problem redaction_list_changed of audit_record_change
 -- when the SHA-256 digest of its body (each run of white space made 1 space, the ends trimmed)
--- is not the fixed value. Thus each change of the body, not only of the list, is a problem. The
--- migration runner runs the same check as a fixed text (audit-triggers.ts): keep the 2 texts the
--- same. The rights stay as 0002 set them.
+-- is not the fixed value, when it is not security definer, or when its settings (search_path,
+-- TimeZone, extra_float_digits) are not the settings above. Thus each change of the body other
+-- than of white space, not only of the list, is a problem. The body has no comment and no text
+-- in which white space has a meaning. The migration runner runs the same check as a fixed text
+-- (audit-triggers.ts): keep the 2 texts the same. The rights stay as 0002 set them.
 create or replace function audit_trigger_problems() returns table (table_name text, problem text)
   language sql stable set search_path = pg_catalog, pg_temp
 as $$
@@ -148,9 +151,12 @@ as $$
     select 'audit_record_change'::text, 'redaction_list_changed'::text
      where not exists (select 1 from pg_proc p
         where p.oid = pg_catalog.to_regprocedure('public.audit_record_change()')
+          and p.prosecdef
+          and p.proconfig = array['search_path=public, pg_temp', 'TimeZone=UTC',
+            'extra_float_digits=1']::text[]
           and pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.btrim(
                 pg_catalog.regexp_replace(p.prosrc, '[[:space:]]+', ' ', 'g')), 'UTF8')), 'hex')
-              = '25f5ffd65bb417ca453b539a2123cef005ddb7d9adc1ab0635f3dab7c8fc9a16')
+              = '8f5dd9d2b8c4a04524eca8a4522207738f70a89a9c1bd6aaf3be5fba322dd7b9')
   ) as r
   order by r.table_name collate "C", r.problem collate "C"
 $$;
