@@ -100,7 +100,7 @@ export async function focusedOutline(page: Page) {
         element.id,
         element.getAttribute('name') ?? '',
         element.getAttribute('value') ?? '',
-        (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40),
+        (element.getAttribute('aria-label') ?? element.textContent).trim().slice(0, 40),
       ].join(' '),
       tag,
       /** A text input, a select or an OTP box: the ring is on the border (offset 0). */

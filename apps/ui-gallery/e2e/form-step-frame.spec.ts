@@ -17,7 +17,7 @@ async function tabThrough(page: Page, label: string): Promise<string[]> {
     const focused = page.locator(':focus');
     if ((await focused.count()) === 0) break;
     const name = await focused.evaluate((element) =>
-      (element.getAttribute('aria-label') ?? element.textContent ?? '').trim(),
+      (element.getAttribute('aria-label') ?? element.textContent).trim(),
     );
     if (names.includes(name) && names[0] === name) break;
     await expect(focused, `${label}: ${name}`).toBeVisible();
@@ -63,11 +63,19 @@ test('TC-R1-38-40 the frame has 3 columns, then 2, then 1 with the progress line
   const main3 = await box(page, '.rb-app-main');
   const aside3 = await box(page, '.rb-aside');
   expect(aside3.y).toBeGreaterThanOrEqual(main3.y + main3.height);
-  const body = await box(page, '.rb-app-main .rb-panel-body');
+  // The content box of the panel body: its width without the padding.
+  const bodyWidth = await page.locator('.rb-app-main .rb-panel-body').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      element.getBoundingClientRect().width -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight)
+    );
+  });
   const save = await box(page, '.rb-app-main button.rb-btn-primary');
   const back = await box(page, '.rb-app-main a.rb-back');
   await expect(page.locator('.rb-app-main button.rb-btn-primary')).toHaveText('Save and continue');
-  expect(Math.abs(save.width - body.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(save.width - bodyWidth)).toBeLessThanOrEqual(1);
   expect(save.y + save.height).toBeLessThanOrEqual(back.y);
   expect((await tabThrough(page, '390')).length).toBeGreaterThan(3);
 });
@@ -82,7 +90,7 @@ async function frameOrder(page: Page) {
       if (element === null || element === document.body) return null;
       const style = getComputedStyle(element);
       return {
-        name: (element.textContent ?? '').trim(),
+        name: element.textContent.trim(),
         inSteps: element.closest('.rb-vsteps') !== null,
         isLink: element.tagName === 'A',
         outline: [

@@ -1,6 +1,7 @@
 // The gallery fixture of the form-step frame (Task 5): form-step-frame.
 // Parameters: `current` (1 to 5, default 2; default 5 when locked) and `locked` (`1`).
-// Task 9 changes the child panel to `FormSection`.
+// The child is a `FormSection` with the back link and `Save and continue` (TC-R1-38-40).
+import { FormSection } from '../form/FormSection.js';
 import { FORM_STEP_KEYS, FormStepFrame } from '../frame/FormStepFrame.js';
 import { loadSiteSettings } from '../text/site-settings.js';
 import { languageHref } from '../text/paths.js';
@@ -79,24 +80,16 @@ export const frameFixtures: FixtureMap = {
           help={text.help}
           settings={SETTINGS}
         >
-          <section className="rb-panel" aria-labelledby="fixture-step-title">
-            <div className="rb-panel-head">
-              <h2 id="fixture-step-title">
-                {t(lang, FORM_STEP_KEYS[current - 1] ?? 'frame.step2')}
-              </h2>
-            </div>
-            <div className="rb-panel-body">
-              <p>{text.body}</p>
-            </div>
-            <div className="rb-panel-foot">
-              <a className="rb-btn rb-btn-tertiary rb-back" href={href('/apply/step-1')}>
-                {text.back}
-              </a>
-              <button className="rb-btn rb-btn-primary" type="button">
-                {text.save}
-              </button>
-            </div>
-          </section>
+          <FormSection
+            title={t(lang, FORM_STEP_KEYS[current - 1] ?? 'frame.step2')}
+            lang={lang}
+            id="fixture-step"
+            backHref={href('/apply/step-1')}
+            backLabel={text.back}
+            primaryLabel={text.save}
+          >
+            <p>{text.body}</p>
+          </FormSection>
         </FormStepFrame>
       );
     },

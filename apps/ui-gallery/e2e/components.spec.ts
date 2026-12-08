@@ -3,8 +3,15 @@
 import { expect, type Page, test } from '@playwright/test';
 import { open, V1280, V320, V390 } from './helpers.js';
 
-/** The family names of the platform fonts of a node (Chrome DevTools Protocol). */
-async function platformFonts(page: Page, selector: string): Promise<string[]> {
+/** The font files of the package, by the start of the family name in the file. */
+const FAMILIES = ['Public Sans', 'Noto Sans Bengali', 'JetBrains Mono'] as const;
+
+/**
+ * The platform fonts of a node (Chrome DevTools Protocol `CSS.getPlatformFontsForNode`): the
+ * family of the package for each font file, with the number of glyphs. The name table of a file
+ * can add the style (`Public Sans Thin`, `JetBrains Mono Medium`).
+ */
+async function platformFonts(page: Page, selector: string): Promise<Record<string, number>> {
   const client = await page.context().newCDPSession(page);
   await client.send('DOM.enable');
   await client.send('CSS.enable');
@@ -13,7 +20,12 @@ async function platformFonts(page: Page, selector: string): Promise<string[]> {
   expect(nodeId, selector).toBeGreaterThan(0);
   const { fonts } = await client.send('CSS.getPlatformFontsForNode', { nodeId });
   await client.detach();
-  return [...new Set(fonts.map((font) => font.familyName))].sort();
+  const glyphs: Record<string, number> = {};
+  for (const font of fonts) {
+    const family = FAMILIES.find((name) => font.familyName.startsWith(name)) ?? font.familyName;
+    glyphs[family] = (glyphs[family] ?? 0) + font.glyphCount;
+  }
+  return glyphs;
 }
 
 test('TC-R1-38-10 the Bengali texts use only Noto Sans Bengali, from the origin of the gallery', async ({
@@ -29,15 +41,26 @@ test('TC-R1-38-10 the Bengali texts use only Noto Sans Bengali, from the origin 
   await page.setViewportSize(V1280);
   await open(page, 'fonts-sample', { lang: 'bn' });
 
+  // Each Bengali character is drawn with Noto Sans Bengali. The Bengali files have no space
+  // (U+0020 is not in their unicode-range), so the next font of the stack, Public Sans, draws
+  // only the spaces: its glyph count is the number of spaces.
   for (const id of ['name-bn', 'conjunct', 'money-bn', 'label-bn']) {
-    expect(await platformFonts(page, `[data-testid="${id}"]`), id).toEqual(['Noto Sans Bengali']);
+    const text = (await page.getByTestId(id).textContent()) ?? '';
+    const spaces = text.split(' ').length - 1;
+    const glyphs = await platformFonts(page, `[data-testid="${id}"]`);
+    const expected: Record<string, number> = {
+      'Noto Sans Bengali': glyphs['Noto Sans Bengali'] ?? 0,
+    };
+    if (spaces > 0) expected['Public Sans'] = spaces;
+    expect(glyphs, id).toEqual(expected);
+    expect(glyphs['Noto Sans Bengali'], id).toBeGreaterThan(0);
   }
   await expect(page.getByTestId('money-bn')).toHaveText('₹১৭০');
-  expect(await platformFonts(page, '[data-testid="name-mixed"]')).toEqual([
+  expect(Object.keys(await platformFonts(page, '[data-testid="name-mixed"]')).sort()).toEqual([
     'Noto Sans Bengali',
     'Public Sans',
   ]);
-  expect(await platformFonts(page, '[data-testid="identifier"] .rb-id')).toEqual([
+  expect(Object.keys(await platformFonts(page, '[data-testid="identifier"] .rb-id'))).toEqual([
     'JetBrains Mono',
   ]);
   await expect(page.getByTestId('label-bn')).toHaveCSS('font-weight', '700');
@@ -78,14 +101,23 @@ test('TC-R1-38-65 the session warning is a modal dialog that keeps and returns t
   );
   await expect(page.getByRole('button', { name: 'Stay logged in' })).toBeFocused();
 
-  // (2) The focus stays inside the dialog.
+  // (2) The focus stays inside the dialog: the page behind it is inert. After the last control
+  // Chromium moves the focus to its own window controls (the document has no focus: body), then
+  // back to the first control of the dialog.
+  const places: string[] = [];
   for (let i = 0; i < 5; i += 1) {
     await page.keyboard.press('Tab');
-    expect(
-      await page.evaluate(() => document.querySelector('dialog')?.contains(document.activeElement)),
-      `Tab ${String(i + 1)}`,
-    ).toBe(true);
+    places.push(
+      await page.evaluate(() => {
+        const element = document.activeElement;
+        if (element === null || element === document.body) return 'browser';
+        return document.querySelector('dialog')?.contains(element) === true ? 'dialog' : 'page';
+      }),
+    );
   }
+  expect(places, places.join(', ')).not.toContain('page');
+  expect(places.filter((place) => place === 'dialog').length).toBeGreaterThanOrEqual(3);
+  await expect(dialog).toBeVisible();
 
   // (3) Escape closes it through `open`, and the focus returns to the opener.
   await page.keyboard.press('Escape');
@@ -186,7 +218,7 @@ async function boxes(page: Page, selector: string) {
     elements
       .map((element) => {
         const box = element.getBoundingClientRect();
-        const name = `${element.tagName.toLowerCase()}.${element.className} ${(element.textContent ?? '').trim().slice(0, 30)}`;
+        const name = `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''} ${element.textContent.trim().slice(0, 30)}`;
         return { name, width: box.width, height: box.height, top: box.top };
       })
       .filter((box) => box.width > 1 && box.height > 1),
