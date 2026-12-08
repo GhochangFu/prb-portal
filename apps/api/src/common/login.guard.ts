@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { errorFields } from '@prb/audit';
-import { LOGGER, cookieValue, requestIdOf } from '@prb/http';
+import { LOGGER, cookieValue, originAllowed, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { attachSession } from '../account/request.js';
@@ -23,13 +23,10 @@ import {
 import { SESSION_CHECK, type SessionCheck } from '../account/tokens.js';
 import { IS_PUBLIC } from './public.decorator.js';
 
-// The methods that change no data. Each other method with a session needs the Origin of the
-// portal (a request from another site gives 403).
-const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-
-// True for a method that changes no data, or for the Origin of the portal.
+// True for a method that changes no data (GET, HEAD, OPTIONS), or for the Origin of the portal:
+// the rule of @prb/http, also used by the OTP service. Else a request gives 403.
 function originOk(req: Request, check: SessionCheck): boolean {
-  return SAFE_METHODS.has(req.method) || req.headers.origin === check.portalOrigin;
+  return originAllowed(req.method, req.headers.origin, check.portalOrigin);
 }
 
 // Deny by default (design 16). In the candidate group (R1-06) each request with a method that

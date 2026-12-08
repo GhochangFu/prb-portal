@@ -5,7 +5,7 @@
 // value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
-import { type AppConfig, ConfigError, loadConfig } from '@prb/config';
+import { type AppConfig, ConfigError, loadConfig, namesOf, portalOriginSchema } from '@prb/config';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
 import { z } from 'zod';
 
@@ -40,8 +40,6 @@ function wholeNumber(min: number, max: number, fallback: number) {
 
 // The settings of the candidate group, in the order of their names in a ConfigError.
 function candidateSchema(env: NodeJS.ProcessEnv) {
-  // https, or http in development and test. An origin has no path, no query and no fragment.
-  const httpAllowed = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
   return z.object({
     SESSION_HMAC_KEY: z.string().min(32),
     SESSION_IDLE_SECONDS: wholeNumber(300, 7200, 1800),
@@ -53,24 +51,9 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
     ARGON2_MEMORY_KIB: wholeNumber(19456, 1048576, 19456),
     ARGON2_TIME_COST: wholeNumber(2, 10, 2),
     ARGON2_PARALLELISM: wholeNumber(1, 8, 1),
-    PORTAL_ORIGIN: z.string().refine((value) => {
-      if (!URL.canParse(value)) return false;
-      const url = new URL(value);
-      if (url.origin !== value) return false;
-      return url.protocol === 'https:' || (url.protocol === 'http:' && httpAllowed);
-    }),
+    // https, or http in development and test; no path, no query and no fragment (@prb/config).
+    PORTAL_ORIGIN: portalOriginSchema(env),
   });
-}
-
-// The names of the bad variables of a loader, or an empty list.
-function namesOf(load: () => unknown): string[] {
-  try {
-    load();
-    return [];
-  } catch (error) {
-    if (error instanceof ConfigError) return error.variables;
-    throw error;
-  }
 }
 
 export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {

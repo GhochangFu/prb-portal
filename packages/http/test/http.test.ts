@@ -13,9 +13,12 @@ import {
   cookieValue,
   createHttpLogger,
   createLogger,
+  isSafeMethod,
   LOGGER,
+  originAllowed,
   PinoNestLogger,
   requestIdOf,
+  SAFE_METHODS,
   SafeErrorFilter,
 } from '../src/index.js';
 import type { HttpErrorCode } from '../src/index.js';
@@ -266,5 +269,23 @@ describe('@prb/http', () => {
     expect(requestIdOf(req({ id: 'req-9' }))).toBe('req-9');
     expect(requestIdOf(req({ id: 9 }))).toBeNull();
     expect(requestIdOf(req({}))).toBeNull();
+  });
+
+  it('TC-R1-06-108 (unit) the Origin rule: a safe method passes, each other method needs the portal Origin', () => {
+    const portal = 'https://portal.example.test';
+    expect([...SAFE_METHODS].sort()).toEqual(['GET', 'HEAD', 'OPTIONS']);
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      expect(isSafeMethod(method)).toBe(true);
+      expect(originAllowed(method, undefined, portal)).toBe(true);
+      expect(originAllowed(method, 'https://evil.example', portal)).toBe(true);
+    }
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'get']) {
+      expect(isSafeMethod(method), method).toBe(false);
+      expect(originAllowed(method, portal, portal), method).toBe(true);
+      expect(originAllowed(method, undefined, portal), method).toBe(false);
+      expect(originAllowed(method, 'https://evil.example', portal), method).toBe(false);
+      expect(originAllowed(method, `${portal}/`, portal), method).toBe(false);
+      expect(originAllowed(method, 'null', portal), method).toBe(false);
+    }
   });
 });

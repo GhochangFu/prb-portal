@@ -6,7 +6,7 @@
 // prb_otp_dir. Its port comes from OTP_PORT, so that 1 .env file serves the API and the OTP
 // service (lead change L10).
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
-import { ConfigError } from '@prb/config';
+import { ConfigError, namesOf, portalOriginSchema } from '@prb/config';
 import type { LogLevel } from '@prb/http';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
 import { z } from 'zod';
@@ -27,9 +27,9 @@ export interface OtpAppConfig {
 }
 
 // The same rules as the settings of all services (@prb/config). PORTAL_ORIGIN has the rule of the
-// API: https, or http in development and test, and no path, no query and no fragment.
+// API (portalOriginSchema of @prb/config): https, or http in development and test, and no path, no
+// query and no fragment.
 function schemaOf(env: NodeJS.ProcessEnv) {
-  const httpAllowed = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
   return z.object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
     OTP_PORT: z
@@ -54,24 +54,8 @@ function schemaOf(env: NodeJS.ProcessEnv) {
       .regex(/^[0-9]{1,2}$/)
       .refine((value) => Number(value) <= 10)
       .optional(),
-    PORTAL_ORIGIN: z.string().refine((value) => {
-      if (!URL.canParse(value)) return false;
-      const url = new URL(value);
-      if (url.origin !== value) return false;
-      return url.protocol === 'https:' || (url.protocol === 'http:' && httpAllowed);
-    }),
+    PORTAL_ORIGIN: portalOriginSchema(env),
   });
-}
-
-// The names of the bad variables of a loader, or an empty list.
-function namesOf(load: () => unknown): string[] {
-  try {
-    load();
-    return [];
-  } catch (error) {
-    if (error instanceof ConfigError) return error.variables;
-    throw error;
-  }
 }
 
 export function loadOtpAppConfig(env: NodeJS.ProcessEnv): OtpAppConfig {
