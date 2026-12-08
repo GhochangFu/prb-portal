@@ -336,12 +336,18 @@ compares each anchor with the row at its `seq`. Two more rules (owner answers Q-
 R1-41):
 
 - The 2-hour rule: a table with a linked row needs an anchor at most 2 hours old
-  (`ANCHOR_MAX_AGE_MS`). An anchor of any kind counts, also one with `seq` null. The time of an
-  anchor is the lower of `anchoredAt` and the time the store wrote the object (`LastModified` of its
-  oldest version), so an object with a forged `anchoredAt` in the future does not count longer. The
-  2 hours start at the newest anchor of the table, or at `linked_at` of its first linked row when
-  that is later (a new drive has 2 hours to get its first anchor). A table with no linked row needs
-  no anchor. A table over the limit gets `anchor_missing`.
+  (`ANCHOR_MAX_AGE_MS`). An anchor with `seq` null (an empty anchor) does not count: it is never
+  compared with a row. The time of an anchor is the lower of `anchoredAt` and the time the store
+  wrote the object (`LastModified` of its oldest version), so an object with a forged `anchoredAt`
+  in the future does not count longer. The 2 hours start at the newest anchor of the table, or at
+  `linked_at` of its first linked row when that is later (a new drive has 2 hours to get its first
+  anchor), and end at the time when the check read the anchors (the check time, taken just before
+  it lists them; the run reads them 1 time, so a long run does not make the later tables late). A
+  table with no linked row needs no anchor. A table over the limit gets `anchor_missing`.
+- An empty anchor of a table with a linked row must be older than `linked_at` of its first linked
+  row (5 minutes are allowed for the clocks, `EMPTY_ANCHOR_SKEW_MS`): the job takes `anchoredAt`
+  before its read, and its read saw no linked row. A later empty anchor gets `anchor_mismatch` at
+  the `seq` of the first linked row.
 - An anchor of a database that is not a `ready` database of the check gets 1 entry `anchor_orphan`
   (`seq` null). A `ready` drive that does not answer is `unavailable`, not an orphan.
 
@@ -414,15 +420,19 @@ For `audit_chain_broken`, the field `reason` is one of:
 - `trigger_missing`: a data table has no correct audit trigger. The field `triggerTable` names it.
 - `anchor_mismatch`: the row at an anchored `seq` is missing or has another hash than the anchor,
   or an object under `audit-anchor/` cannot be read (`seq` is null: a bad key, bad JSON, a bad
-  field, or more than 1 048 576 bytes). A person changed rows and calculated the chain again, rows
-  were removed, a database was restored to a time before the anchor, or a person with the store
-  keys put an object. Stop all changes to the records of that table. Tell the project owner. Do
-  not delete an object. After a point-in-time restore of a database, each later check reports
-  `anchor_mismatch` for it: the restore runbook (R1-32, R1-33) must tell how the team records this.
-- `anchor_missing` (`seq` null): the table has a linked row and no anchor of the last 2 hours (the
-  2-hour rule). The anchor job does not run, fails, or cannot read this table. Look for
-  `audit_anchor_run` (its `failedTables`), `audit_table_failed`, `audit_store_check_failed` and
-  `audit_job_failed` with `job` `audit-anchor`, and repair the cause. The next anchor run ends it.
+  field, or more than 1 048 576 bytes), or the table has an empty anchor (`seq` null) more than 5
+  minutes after `linked_at` of its first linked row (`seq` is that of the first linked row: the
+  anchor job did not see linked rows). A person changed rows and calculated the chain again, rows
+  were removed or hidden from the anchor job, a database was restored to a time before the anchor,
+  or a person with the store keys put an object. Stop all changes to the records of that table.
+  Tell the project owner. Do not delete an object. After a point-in-time restore of a database,
+  each later check reports `anchor_mismatch` for it: the restore runbook (R1-32, R1-33) must tell
+  how the team records this.
+- `anchor_missing` (`seq` null): the table has a linked row and no anchor with a `seq` of the last 2
+  hours before the check read the anchors (the 2-hour rule; an empty anchor does not count). The
+  anchor job does not run, fails, or cannot read this table. Look for `audit_anchor_run` (its
+  `failedTables`), `audit_table_failed`, `audit_store_check_failed` and `audit_job_failed` with
+  `job` `audit-anchor`, and repair the cause. The next anchor run ends it.
 - `anchor_orphan` (`seq` null): the store has an anchor of a database that is not a `ready`
   database (the field `database` names it, `table` is the first table with an anchor). The drive
   was removed or set to another state, or a person with the store keys put an object. Check
@@ -458,6 +468,9 @@ a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; 
   of the run.
 - `anchor_too_large`: the anchor object of a run would be over 1 048 576 bytes (about 3 400
   drives). The run puts nothing. Tell the project owner: the layout of the anchors must change.
+- `anchor_database_invalid`: an anchor of a run has a database name that the chain check does not
+  read (not 1 to 63 characters of `a` to `z`, `0` to `9` and `_`). The run puts nothing. A
+  `drive_database` row has a bad `database_name`. Tell the project owner.
 
 ### Dev stack
 

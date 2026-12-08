@@ -24,12 +24,18 @@
 //   another hash, or 2 anchored hashes is an anchor_mismatch at that seq. An anchor or an object
 //   that cannot be read is an anchor_mismatch at its seq, or without a seq. The anchored seqs are
 //   not expected last seqs of step 3;
-// - after the compare, the age of the anchors (owner answer Q-a): a table with a linked row needs an
-//   anchor (of any kind) at most ANCHOR_MAX_AGE_MS old. The start is the later of the newest anchor
-//   time of the table and linked_at of its first linked row (lowest seq); the time of an anchor is
-//   the lower of anchoredAt and the LastModified of its object. When the check time (`now`, else
-//   the database time) is more than the limit after the start, it is an anchor_missing without a
-//   seq. A table with no linked row needs no anchor.
+// - after the compare, the empty anchors (seq null, hash null; item gate of the owner review, round
+//   2): an empty anchor is never compared with a row. When the table has a linked row and its newest
+//   empty anchor is more than EMPTY_ANCHOR_SKEW_MS after linked_at of its first linked row (lowest
+//   seq), it is an anchor_mismatch at the seq of that row;
+// - then the age of the anchors (owner answer Q-a): a table with a linked row needs an anchor that
+//   is not empty at most ANCHOR_MAX_AGE_MS old. The start is the later of the newest time of such
+//   an anchor of the table and linked_at of its first linked row; the time of an anchor is the
+//   lower of anchoredAt and the LastModified of its object. When the time of the read of the
+//   anchors (`readAt` of the AnchorSet: `now`, else the database time of prb_central, taken just
+//   before the listing) is more than the limit after the start, it is an anchor_missing without a
+//   seq. A table with no linked row needs no anchor. The time of the read, not the time after the
+//   chain walk: a job reads the anchors 1 time, and a run can be longer than 1 hour.
 // A problem of step 1 or 2 is the result. Else the problem with the lowest seq of step 3, of the
 // copies and of the anchors is the result (a problem without a known seq after the others; on the
 // same seq, step 3 and the copies before the anchors; anchor_missing after the other problems without
@@ -79,7 +85,9 @@ export interface ChainCheckOptions {
   unlinkedMaxAgeMinutes?: number; // default 60
   store?: AuditStore; // the write-once copies and anchors to compare with; none: no compare
   anchors?: AnchorSet; // the anchors that a job read for the run; none: read with `store`
-  now?: () => Date; // the check time of the coverage and anchor age rules; default: the database time
+  // The check time of the coverage rule, and the read time of the anchors (when the check reads
+  // them); default: the database time.
+  now?: () => Date;
 }
 
 const PAGE_ROWS = 1000;
@@ -92,6 +100,10 @@ const MAX_MANIFEST_BYTES = 4096;
 const DATA_SUFFIX = '.ndjson';
 // The highest age of the newest anchor of a table with a linked row (owner answer Q-a): 2 hours.
 export const ANCHOR_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+// The highest time of an empty anchor after linked_at of the first linked row of its table: the
+// clocks of the worker (anchoredAt) and of the database (linked_at) can differ. 5 minutes is the
+// limit of the link guard (a linked_at at most 5 minutes after the database clock).
+export const EMPTY_ANCHOR_SKEW_MS = 5 * 60 * 1000;
 
 interface Walk {
   checkedRows: number;
@@ -371,8 +383,9 @@ async function compareAnchors(
   return problems;
 }
 
-// The check time: `now` when it is given, else the database time.
-async function checkTime(db: Kysely<unknown>, now: (() => Date) | undefined): Promise<Date> {
+// The check time: `now` when it is given, else the database time. Also the read time of the
+// anchors (with the central database).
+export async function checkTime(db: Kysely<unknown>, now: (() => Date) | undefined): Promise<Date> {
   if (now !== undefined) return now();
   const found = await sql<{
     ms: number;
@@ -386,31 +399,51 @@ function coverageStart(at: Date): Date {
   return endOfIstDay(addDays(istDay(at), -2));
 }
 
-// linked_at of the linked row with the lowest seq in ms, or undefined when no row is linked.
-async function firstLinkedMs(db: Kysely<unknown>, table: AuditTable): Promise<number | undefined> {
+// The seq of the linked row with the lowest seq and its linked_at in ms, or undefined when no row
+// is linked.
+async function firstLinked(
+  db: Kysely<unknown>,
+  table: AuditTable,
+): Promise<{ seq: bigint; ms: number } | undefined> {
   const found =
     table === 'audit_event'
-      ? await sql<{ ms: number }>`select extract(epoch from t.linked_at)::float8 * 1000 as ms
+      ? await sql<{ seq: string; ms: number }>`select t.seq::text as seq,
+          extract(epoch from t.linked_at)::float8 * 1000 as ms
           from public.audit_event t where t.seq is not null order by t.seq limit 1`.execute(db)
-      : await sql<{ ms: number }>`select extract(epoch from t.linked_at)::float8 * 1000 as ms
+      : await sql<{ seq: string; ms: number }>`select t.seq::text as seq,
+          extract(epoch from t.linked_at)::float8 * 1000 as ms
           from public.audit_change t where t.seq is not null order by t.seq limit 1`.execute(db);
-  return found.rows[0]?.ms;
+  const row = found.rows[0];
+  return row === undefined ? undefined : { seq: BigInt(row.seq), ms: row.ms };
 }
 
-// An anchor_missing problem when the table has a linked row and its newest anchor (or its first
-// linked row, when that is later) is more than ANCHOR_MAX_AGE_MS before the check time.
-async function anchorAge(
+// The problems of the times of the anchors of a table with a linked row:
+// - an empty anchor more than EMPTY_ANCHOR_SKEW_MS after linked_at of the first linked row is an
+//   anchor_mismatch at the seq of that row. An honest empty anchor is always before that linked_at:
+//   the job takes anchoredAt before its read, and its read saw no linked row, so the first row was
+//   linked after the read (the skew allows for the clocks of the worker and the database). A later
+//   empty anchor means that the read did not see rows that were linked: for example a superuser
+//   who hid the rows at the time of the read;
+// - anchor_missing when the newest anchor that is not empty (or the first linked row, when that is
+//   later) is more than ANCHOR_MAX_AGE_MS before `readAt`, the time of the read of the anchors.
+async function anchorTimes(
   db: Kysely<unknown>,
   table: AuditTable,
   anchors: TableAnchors,
-  at: Date,
-): Promise<Problem | undefined> {
-  const firstLinked = await firstLinkedMs(db, table);
-  if (firstLinked === undefined) return undefined;
-  const start = Math.max(anchors.newestAt?.getTime() ?? Number.NEGATIVE_INFINITY, firstLinked);
-  return at.getTime() - start > ANCHOR_MAX_AGE_MS
-    ? { reason: 'anchor_missing', seq: null }
-    : undefined;
+  readAt: Date,
+): Promise<Problem[]> {
+  const first = await firstLinked(db, table);
+  if (first === undefined) return [];
+  const problems: Problem[] = [];
+  const emptyAt = anchors.newestEmptyAt?.getTime();
+  if (emptyAt !== undefined && emptyAt > first.ms + EMPTY_ANCHOR_SKEW_MS) {
+    problems.push({ reason: 'anchor_mismatch', seq: first.seq });
+  }
+  const start = Math.max(anchors.newestAt?.getTime() ?? Number.NEGATIVE_INFINITY, first.ms);
+  if (readAt.getTime() - start > ANCHOR_MAX_AGE_MS) {
+    problems.push({ reason: 'anchor_missing', seq: null });
+  }
+  return problems;
 }
 
 // The lowest seq of the linked rows with a seq above `after` and linked_at before `before`.
@@ -468,7 +501,12 @@ async function runSteps(
 
   const { store } = options;
   const manifests = store === undefined ? undefined : await readManifests(store, database, table);
-  const anchorSet = options.anchors ?? (store === undefined ? undefined : await readAnchors(store));
+  // The time of the read of the anchors is taken just before the listing.
+  const anchorSet =
+    options.anchors ??
+    (store === undefined
+      ? undefined
+      : await readAnchors(store, await checkTime(central, options.now)));
   const anchors = anchorSet?.forTable(database, table);
 
   const chainProblem = await walkChain(db, table, walk);
@@ -493,10 +531,9 @@ async function runSteps(
     const uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
     if (uncopied !== undefined) problems.push({ reason: 'copy_mismatch', seq: uncopied });
   }
-  if (anchors !== undefined) {
+  if (anchorSet !== undefined && anchors !== undefined) {
     problems.push(...(await compareAnchors(db, table, anchors)));
-    const missing = await anchorAge(db, table, anchors, await time());
-    if (missing !== undefined) problems.push(missing);
+    problems.push(...(await anchorTimes(db, table, anchors, anchorSet.readAt)));
   }
   const first = lowest(problems);
   if (first !== undefined) {

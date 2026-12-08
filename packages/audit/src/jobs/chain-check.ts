@@ -8,13 +8,20 @@
 // database, and 1 info line. The run does not throw for a failed entry, and not for an error of
 // the close after the rows are written: a retry would write the rows again. A log line holds no
 // value of a row and no URL. With a store, the run reads the anchors of the hourly anchor job 1
-// time, before each chain walk of the run, and gives them to the check of each table. After the
-// ready databases, each database of an anchor that is not a ready database (owner answer Q-c) gets
-// 1 broken entry anchor_orphan (the table: the first audit table with an anchor of it) with 1
+// time, before each chain walk of the run, and gives them to the check of each table. The time of
+// that read (`now`, else the database time of prb_central, taken just before the listing) is the
+// time of the 2-hour rule of anchor_missing for each table. After the ready databases, each
+// database of an anchor that is not a ready database (owner answer Q-c) gets 1 broken entry
+// anchor_orphan (the table: the first audit table with an anchor of it, of any kind) with 1
 // audit_chain_broken line and 1 row. A ready database that does not answer is not an orphan.
 import { sql } from 'kysely';
 import { readAnchors, type AnchorSet } from '../anchors.js';
-import { checkAuditChain, type ChainCheckResult, type ChainReason } from '../chain-check.js';
+import {
+  checkAuditChain,
+  checkTime,
+  type ChainCheckResult,
+  type ChainReason,
+} from '../chain-check.js';
 import { isUnavailable } from '../connection.js';
 import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '../databases.js';
 import type { AuditTable } from '../hash.js';
@@ -71,8 +78,11 @@ function orphanEntries(
   const entries: AuditChainCheckEntry[] = [];
   for (const database of anchors.databases()) {
     if (ready.has(database)) continue;
-    const table =
-      TABLES.find((name) => anchors.forTable(database, name).newestAt !== null) ?? TABLES[0];
+    const has = (name: AuditTable): boolean => {
+      const found = anchors.forTable(database, name);
+      return found.newestAt !== null || found.newestEmptyAt !== null;
+    };
+    const table = TABLES.find(has) ?? TABLES[0];
     const entry = emptyEntry(database, table, 'broken', 'anchor_orphan');
     logBroken(logger, entry);
     entries.push(entry);
@@ -171,7 +181,10 @@ async function checkAll(
   deps: AuditChainCheckDeps,
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
-  const anchors = deps.store === undefined ? undefined : await readAnchors(deps.store);
+  const anchors =
+    deps.store === undefined
+      ? undefined
+      : await readAnchors(deps.store, await checkTime(databases.central, deps.now));
   const ready = new Set<string>();
   for (const ref of await databases.list()) {
     if (ref.state !== 'ready') continue;

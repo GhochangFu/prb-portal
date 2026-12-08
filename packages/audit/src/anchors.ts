@@ -64,8 +64,13 @@ export function anchorRetainUntil(at: Date, retentionDays: number): Date {
 }
 
 // The bytes of the anchor object of a run: canonical JSON, UTF-8. A seq is a JSON number with the
-// digits of the bigint. AuditJobError('anchor_too_large') for a body over MAX_ANCHOR_BYTES.
+// digits of the bigint. AuditJobError('anchor_database_invalid') for a database name that the
+// reader refuses (the check would not read the object), AuditJobError('anchor_too_large') for a
+// body over MAX_ANCHOR_BYTES.
 export function anchorBytes(anchoredAt: Date, anchors: readonly AuditAnchor[]): Buffer {
+  if (anchors.some((anchor) => !DATABASE_NAME.test(anchor.database))) {
+    throw new AuditJobError('anchor_database_invalid');
+  }
   const body = Buffer.from(
     canonicalJson({
       anchoredAt: anchoredAt.toISOString(),
@@ -154,16 +159,22 @@ export interface TableAnchors {
   points: ReadonlyMap<string, ReadonlySet<string>>;
   // 1 item for each anchor problem of the table: the seq of the anchor, or null.
   badSeqs: readonly (bigint | null)[];
-  // The newest time of an anchor of the table (of any kind), or null when the table has none. The
-  // time of an anchor is the lower of anchoredAt of its object and the LastModified of the oldest
-  // version of the object: a person with the store keys can write any anchoredAt.
+  // The newest time of an anchor of the table that is not empty (a point or a bad anchor), or null
+  // when the table has none. The time of an anchor is the lower of anchoredAt of its object and the
+  // LastModified of the oldest version of the object: a person with the store keys can write any
+  // anchoredAt. An empty anchor is never compared with a row, so it does not count here.
   newestAt: Date | null;
+  // The newest time of an empty anchor (seq null, hash null) of the table, or null.
+  newestEmptyAt: Date | null;
 }
 
 export interface AnchorSet {
   forTable(database: string, table: AuditTable): TableAnchors;
   // Each database name of a readable anchor (any kind), in byte order.
   databases(): string[];
+  // The time when the anchors were read: the caller takes it just before the listing. The 2-hour
+  // rule of anchor_missing measures against it (a later anchor is not in the set).
+  readAt: Date;
 }
 
 // The number of anchor objects that readAnchors reads at the same time.
@@ -173,6 +184,13 @@ interface MutableAnchors {
   points: Map<string, Set<string>>;
   badSeqs: (bigint | null)[];
   newestMs: number | null;
+  newestEmptyMs: number | null;
+}
+
+// The later of 2 times in ms (null: none).
+function later(ms: number | null, time: number | null): number | null {
+  if (time === null) return ms;
+  return ms === null || time > ms ? time : ms;
 }
 
 // The time of the anchors of an object in ms: the lower of anchoredAt and LastModified, or null
@@ -186,11 +204,12 @@ function objectTime(anchoredAt: string, lastModified: Date | undefined): number 
 
 // All anchor objects of the store, each in its oldest version, from 1 listing of the versions: a
 // delete marker does not hide a key, and a newer version does not replace the oldest. Each anchor
-// (of any kind) gives its table the time of its object (newestAt) and names its database. An object
+// gives its table the time of its object (newestEmptyAt for an empty anchor, else newestAt) and
+// names its database. `readAt` is the time just before the listing (kept in the set). An object
 // at a key that is not an anchor key, with only delete markers, over MAX_ANCHOR_BYTES (not read)
 // or that readAnchorObject cannot read cannot say its tables: each table then gets 1 problem
 // without a seq. A storage error is thrown.
-export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
+export async function readAnchors(store: AuditStore, readAt: Date): Promise<AnchorSet> {
   const keys = await storage(() => store.listOldest(ANCHOR_PREFIX));
   const tables = new Map<string, MutableAnchors>();
   let unreadable = 0;
@@ -207,7 +226,7 @@ export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
     const name = `${database}/${table}`; // a database name has no '/'
     let found = tables.get(name);
     if (found === undefined) {
-      found = { points: new Map(), badSeqs: [], newestMs: null };
+      found = { points: new Map(), badSeqs: [], newestMs: null, newestEmptyMs: null };
       tables.set(name, found);
     }
     return found;
@@ -227,10 +246,11 @@ export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
       for (const anchor of object.anchors) {
         databases.add(anchor.database);
         const found = tableOf(anchor.database, anchor.table);
-        if (time !== null && (found.newestMs === null || time > found.newestMs)) {
-          found.newestMs = time;
+        if (anchor.kind === 'empty') {
+          found.newestEmptyMs = later(found.newestEmptyMs, time);
+          continue;
         }
-        if (anchor.kind === 'empty') continue;
+        found.newestMs = later(found.newestMs, time);
         if (anchor.kind === 'bad') {
           found.badSeqs.push(anchor.seq);
           continue;
@@ -245,15 +265,18 @@ export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
   return {
     forTable(database, table) {
       const found = tables.get(`${database}/${table}`);
-      const newestMs = found?.newestMs ?? null;
+      const date = (ms: number | null | undefined): Date | null =>
+        ms === null || ms === undefined ? null : new Date(ms);
       return {
         points: found?.points ?? new Map(),
         badSeqs: [...(found?.badSeqs ?? []), ...(unreadable > 0 ? [null] : [])],
-        newestAt: newestMs === null ? null : new Date(newestMs),
+        newestAt: date(found?.newestMs),
+        newestEmptyAt: date(found?.newestEmptyMs),
       };
     },
     databases() {
       return [...databases].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
     },
+    readAt,
   };
 }

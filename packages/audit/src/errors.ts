@@ -30,7 +30,9 @@ export type AuditJobErrorCode =
   // A run in which at least 1 table failed (finding I1): thrown after the info line of the run.
   | 'tables_failed'
   // The anchor object of a run is over MAX_ANCHOR_BYTES: the check would not read it.
-  | 'anchor_too_large';
+  | 'anchor_too_large'
+  // An anchor of a run has a database name that the check would not read (DATABASE_NAME).
+  | 'anchor_database_invalid';
 
 // An error of an audit job. The message is the code: it never holds a key, a URL or a value.
 export class AuditJobError extends Error {
