@@ -1,6 +1,6 @@
 import { parseIsoDate } from './dates.js';
 import { ErrorList, childPath, echo, indexPath } from './errors.js';
-import { COMPARE_OPS, LIMITS, MAX_LIST, MAX_SECTIONS } from './limits.js';
+import { COMPARE_OPS, LIMITS, MAX_LIST, MAX_SECTIONS, SERVICE_KEYS } from './limits.js';
 import { fieldId, isValid, optionCode, otherId } from './leaf.js';
 import type { FieldRecord, SchemaState } from './condition-schema.js';
 import { isSnapObject } from './snapshot.js';
@@ -20,7 +20,6 @@ interface FieldInfo {
 
 type FieldIndex = Map<string, FieldInfo>;
 
-/** The compare operators of a cross-field rule. */
 /** The field types for which each operator of a condition is allowed. */
 const OP_TYPES = new Map<string, readonly string[]>([
   ['eq', ['pick_list', 'yes_no', 'number', 'date']],
@@ -36,7 +35,6 @@ const OP_TYPES = new Map<string, readonly string[]>([
 ]);
 /** The field types that a cross-field rule can compare, for all 6 operators. */
 const CROSS_FIELD_TYPES: readonly string[] = ['number', 'date'];
-const SERVICE_KEYS = ['years', 'months', 'days'];
 
 /** The list at `key`. A list longer than `max` has its own error, so it gives `null`. */
 function listAt(node: Snap | undefined, key: string, max: number): Snap[] | null {

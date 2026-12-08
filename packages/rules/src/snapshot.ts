@@ -133,6 +133,7 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
   for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
     if (budget.left < 0) {
       // The copy is too large. Stop here: the rest of the frames would only add markers.
+      errors.clear();
       return TOO_LARGE;
     }
     const { source, target, path, depth } = frame;
@@ -141,6 +142,7 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
         const childAt = indexPath(path, index);
         const own = ownValue(source, String(index));
         if (!own.found) {
+          budget.left -= 1;
           errors.add(childAt, 'invalid_value');
           target.push(INVALID);
           continue;
@@ -156,6 +158,7 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
         const childAt = keyPath(path, key);
         const own = ownValue(source, key);
         if (!own.found) {
+          budget.left -= 1;
           errors.add(childAt, 'invalid_value');
           define(target, key, INVALID);
           continue;
@@ -168,5 +171,9 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
       }
     }
   }
-  return budget.left < 0 && first.value !== TOO_LARGE ? TOO_LARGE : first.value;
+  if (budget.left < 0) {
+    errors.clear();
+    return TOO_LARGE;
+  }
+  return first.value;
 }

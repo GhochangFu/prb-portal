@@ -14,6 +14,11 @@ export class ErrorList {
     return this.items.length;
   }
 
+  /** Removes all errors. */
+  clear(): void {
+    this.items.length = 0;
+  }
+
   /** Adds all errors of another list. */
   merge(other: ErrorList): void {
     for (const item of other.items) {

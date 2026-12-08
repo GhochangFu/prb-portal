@@ -11,6 +11,7 @@ import {
   MAX_LIST,
   MAX_SECTIONS,
   RESERVED_NAMES,
+  SERVICE_KEYS,
 } from './limits.js';
 import { INVALID, TOO_LARGE, isSnapObject, snapshot } from './snapshot.js';
 import type { Snap, SnapObject } from './snapshot.js';
@@ -37,14 +38,12 @@ const BAND_KEYS = [
   'minAgeAfterService',
   'serviceFields',
 ];
-const SERVICE_KEYS = ['years', 'months', 'days'];
 const FEE_KEYS = ['rows'];
 const ROW_KEYS = ['id', 'when', 'applicationFee', 'processingCharge', 'channels'];
 const DOCUMENT_KEYS = ['id', 'label', 'requiredIf'];
 /** The ids that the engine uses for its own rules. */
 const ENGINE_RULE_IDS = ['age', 'min_service', 'min_age_after_service'];
 
-const MAX_RULES = 200;
 const MAX_CHANNELS = 20;
 const MIN_REFERENCE_YEAR = 1900;
 const MAX_REFERENCE_YEAR = 2200;
@@ -326,7 +325,7 @@ function checkFields(form: SnapObject, state: SchemaState): void {
 
 function checkCrossFieldRules(form: SnapObject, state: SchemaState): void {
   const path = 'form.crossFieldRules';
-  const list = asList(form.crossFieldRules, path, state.errors, 0, MAX_RULES);
+  const list = asList(form.crossFieldRules, path, state.errors, 0, MAX_LIST);
   list?.forEach((entry, index) => {
     const at = indexPath(path, index);
     const rule = asObject(entry, at, state.errors);
@@ -382,7 +381,7 @@ function checkEligibility(root: SnapObject, state: SchemaState): void {
   }
   leaf.checkKeys(eligibility, ['rules'], 'eligibility', state.errors);
   const path = 'eligibility.rules';
-  const list = asList(eligibility.rules, path, state.errors, 0, MAX_RULES);
+  const list = asList(eligibility.rules, path, state.errors, 0, MAX_LIST);
   list?.forEach((entry, index) => {
     const at = indexPath(path, index);
     const rule = asObject(entry, at, state.errors);

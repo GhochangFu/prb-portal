@@ -8,7 +8,8 @@ export type Tri = true | false | null;
 
 type Used = ReadonlyMap<string, UsableValue>;
 
-function compare(op: string, left: UsableValue, right: UsableValue): Tri {
+/** Compares 2 values of the same type. A different type or an unknown operator gives unknown. */
+export function compare(op: string, left: UsableValue, right: UsableValue): Tri {
   if (typeof left !== typeof right) {
     return null;
   }

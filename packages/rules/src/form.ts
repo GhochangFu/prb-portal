@@ -1,4 +1,4 @@
-import { conditionFields, evaluateCondition } from './conditions.js';
+import { compare, conditionFields, evaluateCondition } from './conditions.js';
 import type { UsableValue } from './conditions.js';
 import { ErrorList, keyPath } from './errors.js';
 import { hasIsoDateForm, parseIsoDate } from './dates.js';
@@ -226,23 +226,6 @@ function isMissing(field: FieldConfig, value: unknown): boolean {
   return field.type === 'text' && typeof value === 'string' && value.trim() === '';
 }
 
-function holds(op: string, left: UsableValue, right: UsableValue): boolean {
-  switch (op) {
-    case 'gt':
-      return left > right;
-    case 'gte':
-      return left >= right;
-    case 'lt':
-      return left < right;
-    case 'lte':
-      return left <= right;
-    case 'eq':
-      return left === right;
-    default:
-      return left !== right;
-  }
-}
-
 function checkCrossFieldRules(
   config: RuleConfig,
   used: Map<string, UsableValue>,
@@ -255,7 +238,7 @@ function checkCrossFieldRules(
       continue;
     }
     const shifted = typeof right === 'number' ? right + (rule.offset ?? 0) : right;
-    if (!holds(rule.op, left, shifted)) {
+    if (compare(rule.op, left, shifted) === false) {
       errors.add(`values.${rule.left}`, 'cross_field', { ruleId: rule.id });
     }
   }

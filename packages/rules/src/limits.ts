@@ -61,3 +61,6 @@ export const MAX_SECTIONS = 50;
 
 /** The most entries of a list such as bands, fee rows, documents, rules or cross-field rules. */
 export const MAX_LIST = 200;
+
+/** The keys of a service length. */
+export const SERVICE_KEYS: readonly string[] = ['years', 'months', 'days'];
