@@ -1,8 +1,9 @@
 'use client';
 // The edit form of the address (p11): the permanent address, the question "the same address for
-// communication?", and the address for communication when the answer is No. An empty select gives
-// the code required in the browser (the body needs a master code); then the rules of
-// @prb/profile/rules check the other fields. The API checks the master codes again.
+// communication?", and the address for communication when the answer is No. The first empty
+// select of each address gives the code required in the browser (the body needs a master code);
+// then the rules of @prb/profile/rules check the other fields. The API checks the master codes
+// again.
 import type { ProfileView } from '@prb/profile';
 import { checkAddress, type AddressValues } from '@prb/profile/rules';
 import { ChoiceGroup, t, type Lang } from '@prb/ui';
@@ -49,12 +50,11 @@ export function AddressForm({ lang, version, address }: AddressFormProps): React
         ['permanent', permanent],
         ['communication', communication],
       ];
+      // Only the first empty select of each address: the selects under it are disabled, so a link
+      // of the error summary to them does nothing.
       for (const [prefix, values] of blocks) {
-        for (const field of MASTER_FIELDS) {
-          if (values !== null && values[field] === '') {
-            fields.push({ path: `${prefix}.${field}`, code: 'required' });
-          }
-        }
+        const empty = MASTER_FIELDS.find((field) => values !== null && values[field] === '');
+        if (empty !== undefined) fields.push({ path: `${prefix}.${empty}`, code: 'required' });
       }
       const body = { permanent, communicationSameAsPermanent: sameAsPermanent, communication };
       const checked = checkAddress(body);
