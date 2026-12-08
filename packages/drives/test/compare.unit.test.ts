@@ -196,17 +196,11 @@ describe('compareDriveConfigs', () => {
   });
 
   it('TC-R1-10-24 another drive is refused; Bengali and space variants are not merged', () => {
-    // (a) another drive (a stand-in for exam 34 until its file exists: the drive code differs)
-    const other = loaded(
-      edited(
-        'kp_cons_2024',
-        (config) => {
-          setAt(config, 'driveCode', 'wbp_cons_2024');
-          setAt(config, 'rules.version', 'wbp_cons_2024.v1');
-        },
-        drivePath('wbp_cons_2024'),
-      ),
-    );
+    // (a) the committed file of exam 34
+    const other = loaded({
+      bytes: driveBytes('wbp_cons_2024'),
+      path: drivePath('wbp_cons_2024'),
+    });
     expect(compareDriveConfigs(v1(), other)).toStrictEqual({ ok: false, code: 'different_drive' });
     expect(compareDriveConfigs(other, v1())).toStrictEqual({ ok: false, code: 'different_drive' });
     // (b) `in` with 1 value against `eq`
