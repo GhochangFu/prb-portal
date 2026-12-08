@@ -37,9 +37,11 @@ function tokenNames(): string[] {
 // The texts are made from parts, so that this file does not find itself.
 const FETCH = ['fetch', '('].join('');
 const FIXTURES = ['@prb/ui', 'fixtures'].join('/');
+// The 2 API client files of the portal (R1-12): only they can call the candidate group.
+const API_CLIENTS = new Set(['lib/candidate-api.server.ts', 'lib/candidate-api.client.ts']);
 
 describe('the portal uses @prb/ui', () => {
-  it('TC-R1-38-89 (portal) depends on @prb/ui, imports its styles and has no copy of its tokens or rules', () => {
+  it('TC-R1-38-89 (portal) depends on @prb/ui, imports its styles and has no copy of its tokens or rules; only the 2 API client files have fetch', () => {
     const pkg = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
     };
@@ -63,7 +65,8 @@ describe('the portal uses @prb/ui', () => {
     for (const file of sources) {
       const text = readFileSync(file, 'utf8');
       expect(text, relative(appDir, file)).not.toContain(FIXTURES);
-      expect(text, relative(appDir, file)).not.toContain(FETCH);
+      const name = relative(appDir, file).split('\\').join('/');
+      if (!API_CLIENTS.has(name)) expect(text, name).not.toContain(FETCH);
     }
   });
 });

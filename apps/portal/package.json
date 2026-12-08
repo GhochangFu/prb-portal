@@ -14,6 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@prb/profile": "workspace:*",
     "@prb/ui": "workspace:*",
     "next": "^16.4.6",
     "react": "^19.3.1",
@@ -22,7 +23,21 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "^1.65.1",
+    "@prb/accounts": "workspace:*",
+    "@prb/audit": "workspace:*",
+    "@prb/bot-check": "workspace:*",
+    "@prb/db": "workspace:*",
+    "@prb/notify": "workspace:*",
+    "@prb/test-world": "workspace:*",
+    "@prb/testing": "workspace:*",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "api": "workspace:*",
+    "ioredis": "^6.1.0",
+    "kysely": "^0.29.9",
+    "otp": "workspace:*",
+    "pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
   }
 }

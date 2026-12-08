@@ -19,6 +19,10 @@ import { noStore } from './common/no-store.js';
 import type { ApiConfig } from './config.js';
 
 export type { AccountAppOptions } from './account/account.runtime.js';
+// The entry api/app (in the form of otp/app): the portal e2e setup starts the candidate group in its
+// own process with these 2 functions.
+export { loadApiConfig } from './config.js';
+export type { ApiConfig } from './config.js';
 
 // The largest JSON body of the candidate group, in bytes (R1-12). A larger body gets 413
 // payload_too_large from SafeErrorFilter.
