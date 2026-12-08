@@ -155,30 +155,21 @@ export async function startMastersWorld(): Promise<MastersWorld> {
     rows: () =>
       withAdmin(world, CENTRAL, async (admin) => {
         const result = await admin.query<MasterRow>(
-          `select 'district' as "table", code, null as parent, name_en as "nameEn",
-               name_bn as "nameBn", active from district
-           union all
-           select 'subdivision', code, district_code, name_en, name_bn, active from subdivision
-           union all
-           select 'police_station', code, subdivision_code, name_en, name_bn, active
-             from police_station`,
+          'select \'district\' as "table", code, null as parent, name_en as "nameEn", name_bn as "nameBn", active from district union all select \'subdivision\', code, district_code, name_en, name_bn, active from subdivision union all select \'police_station\', code, subdivision_code, name_en, name_bn, active from police_station',
         );
         return sortRows(result.rows);
       }),
     updatedAt: () =>
       withAdmin(world, CENTRAL, async (admin) => {
         const result = await admin.query<{ key: string; at: string }>(
-          `select 'district:' || code as key, updated_at::text as at from district
-           union all select 'subdivision:' || code, updated_at::text from subdivision
-           union all select 'police_station:' || code, updated_at::text from police_station`,
+          "select 'district:' || code as key, updated_at::text as at from district union all select 'subdivision:' || code, updated_at::text from subdivision union all select 'police_station:' || code, updated_at::text from police_station",
         );
         return Object.fromEntries(result.rows.map((row) => [row.key, row.at]));
       }),
     counts: () =>
       withAdmin(world, CENTRAL, async (admin) => {
         const result = await admin.query<AuditCount>(
-          `select (select count(*)::int from audit_event) as event,
-                  (select count(*)::int from audit_change) as change`,
+          'select (select count(*)::int from audit_event) as event, (select count(*)::int from audit_change) as change',
         );
         const row = result.rows[0];
         if (row === undefined) throw new Error('no count');

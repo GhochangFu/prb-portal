@@ -1,4 +1,5 @@
-// The candidate profile (R1-12): the field rules, the Aadhaar check and the Aadhaar encryption.
+// The candidate profile (R1-12): the field rules, the Aadhaar check, the Aadhaar encryption and the
+// masters.
 export * from './rules/index.js';
 // The key ring and the encryption. The function that gives a key of the ring (ringKey) is not
 // exported: only the code of this package can get a key.
@@ -16,3 +17,14 @@ export {
   encryptAadhaar,
 } from './aadhaar/crypto.js';
 export type { AadhaarCipherText, AadhaarCryptoErrorCode } from './aadhaar/crypto.js';
+// The masters: the read functions, the loader and the lock.
+export {
+  MASTERS_LOCK,
+  listDistricts,
+  listPoliceStations,
+  listSubdivisions,
+} from './masters/store.js';
+export type { MasterItem } from './masters/store.js';
+export { MasterLoadError, loadMasters } from './masters/loader.js';
+export type { MasterLoadErrorCode, MasterLoadResult } from './masters/loader.js';
+export { runProfileCli } from './run-cli.js';

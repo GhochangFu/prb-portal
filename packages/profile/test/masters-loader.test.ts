@@ -95,16 +95,13 @@ interface ChangeRow {
 async function newLoads(afterId: string): Promise<{ event: EventRow; changes: ChangeRow[] }[]> {
   return withAdmin(w.world, CENTRAL, async (admin) => {
     const events = await admin.query<EventRow>(
-      `select id::text, txid::text, action, actor_role, actor_id, host(ip) as ip, reason,
-          object_type, object_id, new_value, request_id
-         from audit_event where id > $1::bigint and action = 'master.load' order by id`,
+      "select id::text, txid::text, action, actor_role, actor_id, host(ip) as ip, reason, object_type, object_id, new_value, request_id from audit_event where id > $1::bigint and action = 'master.load' order by id",
       [afterId],
     );
     const result: { event: EventRow; changes: ChangeRow[] }[] = [];
     for (const event of events.rows) {
       const changes = await admin.query<ChangeRow>(
-        `select table_name, operation, db_user, request_id, row_key, old_row, new_row
-           from audit_change where txid = $1::bigint order by id`,
+        'select table_name, operation, db_user, request_id, row_key, old_row, new_row from audit_change where txid = $1::bigint order by id',
         [event.txid],
       );
       result.push({ event, changes: changes.rows });
