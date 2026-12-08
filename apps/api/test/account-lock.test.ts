@@ -20,12 +20,13 @@ import {
   eventsOf,
   expectError,
   expectNoSecret,
-  sessionCookiesOf,
   sessionTokenOf,
   useAccountWorld,
   type ApiApp,
   type AccountWorld,
   type Row,
+  DEVICE_SET_COOKIE,
+  setCookiesOf,
 } from './account-world.js';
 
 const world = useAccountWorld();
@@ -49,7 +50,8 @@ async function expectWrong(app: ApiApp, login: string, password = P2): Promise<v
 function expectLocked(res: request.Response, retryAfter: number): void {
   expectError(res, 429, 'too_many_requests');
   expect(res.headers['retry-after']).toBe(String(retryAfter));
-  expect(sessionCookiesOf(res)).toEqual([]);
+  // The only cookie is the device cookie of the bot check (a new device): no session cookie.
+  expect(setCookiesOf(res)).toEqual([expect.stringMatching(DEVICE_SET_COOKIE)]);
 }
 
 async function storedOf(
@@ -304,6 +306,45 @@ describe('the login lock', () => {
     expect(eventsOf(c, 'login_locked')).toHaveLength(1);
 
     expectLocked(await loginOf(c, '9876500001', P1), LOCK_SECONDS);
+  });
+
+  it('TC-R1-06-54 (500) tries at the limit with no lock give Retry-After to the end of the window', async () => {
+    const w = world();
+    await w.seedA1();
+    // The verify fails 5 times: each login takes a try and gives 500, with no wrong try counted
+    // and no lock.
+    let failing = 5;
+    const c = await w.c({
+      hasher: (inner: PasswordHasher): PasswordHasher => ({
+        ...inner,
+        hash: (password) => inner.hash(password),
+        verify: (stored, password) => {
+          if (failing > 0) {
+            failing -= 1;
+            return Promise.reject(new Error('verify_failed'));
+          }
+          return inner.verify(stored, password);
+        },
+        needsRehash: (stored) => inner.needsRehash(stored),
+      }),
+    });
+    for (let i = 0; i < 5; i += 1) {
+      w.at(i * 10);
+      expectError(await loginOf(c, '9876500001', P1), 500, 'internal_error');
+    }
+    expect(eventsOf(c, 'login_error')).toHaveLength(5);
+    expect(eventsOf(c, 'login_locked')).toEqual([]);
+
+    // The window started at T0 and ends at T0+900. At T0+100: 429 with Retry-After 800 (not the
+    // lock seconds).
+    w.at(100);
+    expectLocked(await loginOf(c, '9876500001', P1), 800);
+    // At T0+899.5: Retry-After 1 (rounded up).
+    w.at(899.5);
+    expectLocked(await loginOf(c, '9876500001', P1), 1);
+    // At T0+900 the window ends: the login works.
+    w.at(900);
+    expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
   });
 
   it('TC-R1-06-55 a login, a lock and a log out write no PostgreSQL row', async () => {

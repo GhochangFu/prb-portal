@@ -125,5 +125,27 @@ describe('the password hash', () => {
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toBe('password_hash_failed');
     expect(String(failure)).not.toContain(p1);
+
+    // The parameters of a new hash have the bounds of a stored text (m 8p to 1048576, t 1 to 10,
+    // p 1 to 16): a hash that verifyPassword cannot read is never made. No argon2 call.
+    vi.mocked(argon2).mockClear();
+    for (const params of [
+      { ...DEFAULTS, memoryKib: 1_048_577 },
+      { ...DEFAULTS, memoryKib: 15, parallelism: 2 },
+      { ...DEFAULTS, timeCost: 0 },
+      { ...DEFAULTS, timeCost: 11 },
+      { ...DEFAULTS, parallelism: 0 },
+      { ...DEFAULTS, parallelism: 17 },
+      { ...DEFAULTS, timeCost: 1.5 },
+    ]) {
+      const refused = await hashPassword(p1, params).catch((error: unknown) => error);
+      expect(refused, JSON.stringify(params)).toBeInstanceOf(Error);
+      expect((refused as Error).message).toBe('password_hash_failed');
+      expect(String(refused)).not.toContain(p1);
+    }
+    expect(vi.mocked(argon2)).not.toHaveBeenCalled();
+    // The bounds themselves are allowed.
+    const edge = await hashPassword(p1, { memoryKib: 16, timeCost: 1, parallelism: 2 });
+    expect(await verifyPassword(edge, p1)).toBe(true);
   });
 });

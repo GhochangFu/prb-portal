@@ -80,5 +80,22 @@ describe('the password rules', () => {
       () => check('Kantha-ali-777', { ...A1, name: 'ALI' }),
       'password_personal_data',
     );
+
+    // An empty mobile number or a bad date of birth gives no empty part: an empty part is in each
+    // password, so each password would be refused. The other parts still apply.
+    for (const person of [
+      { ...A1, mobile: '' },
+      { ...A1, dateOfBirth: '' },
+      { ...A1, dateOfBirth: '2003' },
+      { ...A1, mobile: '', dateOfBirth: '' },
+    ]) {
+      expect(check('Kantha-nakshi-77', person)).toBe('Kantha-nakshi-77');
+      expectRuleError(() => check('ananyamondal', person), 'password_personal_data');
+    }
+    expectRuleError(
+      () => check('pass9876500001', { ...A1, dateOfBirth: '' }),
+      'password_personal_data',
+    );
+    expectRuleError(() => check('Kantha14082003', { ...A1, mobile: '' }), 'password_personal_data');
   });
 });

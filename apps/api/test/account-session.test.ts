@@ -1,6 +1,7 @@
 // The session of a candidate (R1-06, design 16, owner answer Q3): the login guard reads only the
 // session cookie, the idle end of 1800 s and the absolute end of 28800 s, the log out, and a new
 // token at each login. Redis and the log hold no token.
+import { createHmac } from 'node:crypto';
 import { Controller, Get, Module, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import request from 'supertest';
@@ -11,6 +12,7 @@ import {
   ACCOUNT,
   IPA,
   P1,
+  P2,
   SESSION,
   SESSION_EXTEND,
   T0,
@@ -106,6 +108,28 @@ describe('the session', () => {
     expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
     expect(await w.redis.exists(key)).toBe(0);
     expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+
+    // (g) The same with a Redis error at the end of the session: the session set of A2 becomes a
+    // text (WRONGTYPE). 500, and 1 log line session_end_failed with the name and the code of the
+    // error only.
+    const a2 = await w.seedA2();
+    const k2 = await w.login(c, '9876500002', P2);
+    const sessionSet = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+      .update(`account:${a2.id}`)
+      .digest('hex')}`;
+    await w.redis.set(sessionSet, 'broken');
+    await w.pg.guardOff('prb_central', async (admin) => {
+      await admin.query('delete from public.candidate_account where id = $1::uuid', [a2.id]);
+    });
+    const failed = await c.send('get', ACCOUNT, { cookie: k2 });
+    expectError(failed, 500, 'internal_error');
+    const lines = eventsOf(c, 'session_end_failed');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      errorName: 'ReplyError',
+      requestId: failed.headers['x-request-id'],
+    });
+    expectNoSecret(c.logs.text, ['WRONGTYPE', tokenOfCookie(k2)]);
   });
 
   it('TC-R1-06-59 a candidate session is not valid in the admin group', async () => {
@@ -262,5 +286,21 @@ describe('the session', () => {
     );
     expect((await c.send('get', ACCOUNT, { cookie: `prb_session=${next}` })).status).toBe(200);
     expectNoSecret(c.logs.text, [token, next, v, P1]);
+
+    // The old session ends before the log line login_succeeded: when the end fails (the session
+    // key of the cookie is a text, WRONGTYPE), the answer is 500 with no cookie, 1 log line
+    // session_end_failed, and no log line login_succeeded.
+    const u = randomToken();
+    await w.redis.set(w.sessionKey(u), 'broken');
+    const succeeded = eventsOf(c, 'login_succeeded').length;
+    const broken = await c.send('post', SESSION, {
+      body: { login: '9876500001', password: P1 },
+      cookie: `prb_session=${u}`,
+    });
+    expectError(broken, 500, 'internal_error');
+    expect(setCookiesOf(broken).filter((text) => text.startsWith('prb_session='))).toEqual([]);
+    expect(eventsOf(c, 'session_end_failed')).toHaveLength(1);
+    expect(eventsOf(c, 'login_succeeded')).toHaveLength(succeeded);
+    expectNoSecret(c.logs.text, [u, 'WRONGTYPE']);
   });
 });

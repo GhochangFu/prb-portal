@@ -24,6 +24,7 @@ import {
   eventsOf,
   expectError,
   expectNoSecret,
+  randomToken,
   records,
   sessionCookiesOf,
   setCookiesOf,
@@ -31,6 +32,7 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
+import { CODE_PATTERN } from './account-flows.js';
 import { withoutRequestId } from './registration-helpers.js';
 
 const world = useAccountWorld();
@@ -40,16 +42,16 @@ const RESET_VERIFY = '/candidate/v1/password-reset/verify';
 const RESET_COMPLETE = '/candidate/v1/password-reset/complete';
 const CHALLENGE = '/candidate/v1/bot-check/challenge';
 
-// The defaults of the bot check (owner answer Q4).
+// The free limits of the bot check (owner answer Q4). The difficulty stays at the 8 bits of the
+// test settings: a solve in the test process at 18 bits blocks the event loop of the apps for
+// seconds on a busy CI runner. TC-R1-06-30 pins the default of 18 bits.
 const BOT_CHECK_DEFAULTS = {
   BOT_CHECK_IP_FREE: '10',
   BOT_CHECK_DEVICE_FREE: '5',
-  BOT_CHECK_DIFFICULTY_BITS: '18',
 };
 const REDACTED_CHANGED = { redacted: true, changed: true };
 const SECURITY_DLT_ID = '1007000000000000015';
 const A1_TO = '+919876500001';
-const CODE_PATTERN = /\b([0-9]{6})\b/;
 
 function resetOtp(
   app: ApiApp,
@@ -317,9 +319,10 @@ describe('the password reset', () => {
     await w.idle();
     expect(w.fs.sent).toHaveLength(1);
 
-    // No answer and no log line has a mobile number.
+    // No answer and no log line has a mobile number. The request ID goes out first: a random UUID
+    // can hold 10 digits in a row.
     for (const res of [known, unknown, ananya, free, decoy, right, knownAgain, unknownAgain]) {
-      expect(res.text).not.toMatch(/[6-9][0-9]{9}/);
+      expect(withoutRequestId(res)).not.toMatch(/[6-9][0-9]{9}/);
     }
     expect(c.logs.text).not.toContain('9876500001');
   });
@@ -344,7 +347,8 @@ describe('the password reset', () => {
     // (a) A registration token, (b) the token of A2: 422 verification_invalid.
     expectError(await complete(c, login, tr, P3), 422, 'verification_invalid');
     expectError(await complete(c, login, t2, P3), 422, 'verification_invalid');
-    // (c) The rules run first: 422 password_personal_data, and T1 is not consumed.
+    // (c) T1 is right, so the rules run (checkVerification, then the rules, then
+    // consumeVerification): 422 password_personal_data, and T1 is not consumed.
     expectError(await complete(c, login, t1, 'ananyamondal'), 422, 'password_personal_data');
     expect(await storedHash(w, a1.id)).toBe(original);
 
@@ -490,6 +494,21 @@ describe('the password reset', () => {
     expect(headersOf(r)).toStrictEqual(headersOf(r2));
     await w.idle();
     expect(w.fs.sent).toHaveLength(1);
+
+    // Only the server log has the limit: 1 line password_reset_limited for R, with the IP
+    // address, the request ID and the step, and no recipient.
+    const limited = eventsOf(c, 'password_reset_limited');
+    expect(limited).toHaveLength(1);
+    expect(limited[0]).toMatchObject({
+      ip: IPA,
+      requestId: r.headers['x-request-id'],
+      step: 'otp',
+    });
+    expect(
+      Object.keys(limited[0] ?? {}).filter((key) => /recipient|mobile|login/i.test(key)),
+    ).toEqual([]);
+    expect(c.logs.text).not.toContain('9876500001');
+    expect(c.logs.text).not.toContain('98******01');
   });
 
   it('TC-R1-06-104 the token is checked before the password rules, so a wrong token shows no account data', async () => {
@@ -502,13 +521,18 @@ describe('the password reset', () => {
     // (a) A wrong token with a password that has the mobile number of A1: the same 422
     // verification_invalid for the 2 logins of A1, a mobile number and a registration number
     // with no account.
+    // The wrong tokens: a short text, and a text of the form of a token (43 characters of
+    // base64url) that the OTP service did not make.
     const probe = '9876500001ab';
     const answers = [];
-    for (const login of ['9876500001', 'WBPRB26R0000001', '9876500099', 'WBPRB26R0009999']) {
-      const res = await complete(c, login, 'x', probe);
-      expectError(res, 422, 'verification_invalid');
-      answers.push(withoutRequestId(res));
+    for (const token of ['x', randomToken()]) {
+      for (const login of ['9876500001', 'WBPRB26R0000001', '9876500099', 'WBPRB26R0009999']) {
+        const res = await complete(c, login, token, probe);
+        expectError(res, 422, 'verification_invalid');
+        answers.push(withoutRequestId(res));
+      }
     }
+    expect(answers).toHaveLength(8);
     expect(new Set(answers).size).toBe(1);
 
     // (b) A right token with a password that is too short: 422 password_too_short, and the
@@ -547,5 +571,16 @@ describe('the password reset', () => {
     expect(headersOf(answers[2] as request.Response)).toStrictEqual(
       headersOf(answers[0] as request.Response),
     );
+
+    // Only the server log has the limit: 1 line password_reset_limited for the 3rd verify.
+    const limited = eventsOf(c, 'password_reset_limited');
+    expect(limited).toHaveLength(1);
+    expect(limited[0]).toMatchObject({
+      ip: IPA,
+      requestId: answers[2]?.headers['x-request-id'],
+      step: 'verify',
+    });
+    expect(c.logs.text).not.toContain('9876500001');
+    expect(c.logs.text).not.toContain(code);
   });
 });
