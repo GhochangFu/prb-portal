@@ -148,4 +148,31 @@ describe('the password hash', () => {
     const edge = await hashPassword(p1, { memoryKib: 16, timeCost: 1, parallelism: 2 });
     expect(await verifyPassword(edge, p1)).toBe(true);
   });
+
+  it('TC-R1-06-42 (argon2 error) an argon2 failure is wrapped as password_hash_failed', async () => {
+    const p1 = testPassword('candidate');
+    // The parameters are in the limits: the error comes from argon2 of node:crypto itself, (a) in
+    // the callback and (b) thrown at once.
+    const inner = new Error('argon2 failed');
+    const fails: ((...args: Parameters<typeof argon2>) => void)[] = [
+      (_algorithm, _parameters, callback) => {
+        callback(inner, Buffer.alloc(0));
+      },
+      () => {
+        throw inner;
+      },
+    ];
+    for (const fail of fails) {
+      vi.mocked(argon2).mockClear();
+      vi.mocked(argon2).mockImplementationOnce(fail);
+      const failure = await hashPassword(p1, DEFAULTS).catch((error: unknown) => error);
+      expect(vi.mocked(argon2)).toHaveBeenCalledTimes(1);
+      expect(failure).toBeInstanceOf(Error);
+      expect((failure as Error).message).toBe('password_hash_failed');
+      expect((failure as Error).cause).toBe(inner);
+      expect(String(failure)).not.toContain(p1);
+    }
+    // The mock is used up: the next hash is real.
+    expect(await verifyPassword(await hashPassword(p1, DEFAULTS), p1)).toBe(true);
+  });
 });
