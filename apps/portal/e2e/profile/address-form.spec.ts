@@ -111,6 +111,40 @@ test.describe('the edit form of the address', () => {
     expect(await world.profileRow(account.id)).toEqual(before);
   });
 
+  test('TC-R1-12-69 (load failure) a list that does not load shows a notice and its select stays disabled', async ({
+    page,
+    world,
+  }) => {
+    await world.seedAccount(A2);
+    await world.logIn(page, A2);
+    expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
+    const notice = page.getByRole('main').getByRole('alert');
+
+    // (a) The list of the districts.
+    await page.route('**/candidate/v1/masters/districts', (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal"}' }),
+    );
+    await page.goto('/profile?edit=address');
+    await expect(notice).toHaveText(EN['profile.mastersFailed'] ?? '');
+    expect(EN['profile.mastersFailed']).toBe('We could not load the list. Reload the page.');
+    await expect(page.getByLabel('District')).toBeDisabled();
+    await expect(page.getByLabel('Subdivision')).toBeDisabled();
+    await expect(page.getByLabel('Police station')).toBeDisabled();
+    await page.unrouteAll();
+
+    // (b) The list of the subdivisions of a district.
+    await page.route('**/candidate/v1/masters/districts/*/subdivisions', (route) =>
+      route.abort('failed'),
+    );
+    await page.goto('/profile?edit=address');
+    await expect(notice).toHaveCount(0);
+    await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
+    await expect(notice).toHaveText('We could not load the list. Reload the page.');
+    await expect(page.getByLabel('District')).toBeEnabled();
+    await expect(page.getByLabel('Subdivision')).toBeDisabled();
+    await expect(page.getByLabel('Police station')).toBeDisabled();
+  });
+
   test('TC-R1-12-69 the 3 selects depend on each other and work with the keyboard', async ({
     page,
     world,

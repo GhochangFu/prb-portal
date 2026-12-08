@@ -99,4 +99,10 @@ describe('the error texts of the profile forms', () => {
       text('permanent.districtCode', 'master_inactive'),
     );
   });
+
+  it('TC-R1-12-69 (texts) the notice of a list that does not load is in en and bn', () => {
+    expect(en['profile.mastersFailed']).toBe('We could not load the list. Reload the page.');
+    expect(bn['profile.mastersFailed']).toBeTruthy();
+    expect(bn['profile.mastersFailed']).not.toMatch(/[A-Za-z]/);
+  });
 });
