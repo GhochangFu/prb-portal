@@ -5,7 +5,7 @@
 // staff list shows no hash, no secret and no recovery code.
 import { randomUUID } from 'node:crypto';
 import { FIRST_PASSWORD_ALPHABET } from '@prb/staff';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PD, PW } from './staff-probes.js';
 import {
   D1,
@@ -79,6 +79,15 @@ function at(list: readonly string[], index: number): string {
 
 async function accountCount(w: StaffWorld): Promise<number> {
   return (await staffRows(w)).length;
+}
+
+// The first end of the sessions of a change fails (an error of Redis): the change gives 500.
+function failFirstEndAll(m: ApiApp): () => void {
+  const { sessions } = m.runtime();
+  const spy = vi.spyOn(sessions, 'endAll').mockRejectedValueOnce(new Error('redis down'));
+  return () => {
+    spy.mockRestore();
+  };
 }
 
 // The token of a session cookie (the Cookie header text).
@@ -324,6 +333,28 @@ describe('disable and enable', () => {
     expectError(await m.send('get', ME, { cookie: s1 }), 401, 'unauthorized');
     expectError(await m.send('get', ME, { cookie: s2 }), 401, 'unauthorized');
     expect((await m.send('get', ME, { cookie })).status).toBe(200);
+  });
+
+  it('TC-R1-07-70 (retry) when the end of the sessions fails, a retry of the disable ends them', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    await w.login(m, pu1, { ip: IPB });
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    expect(await staffSessionKeys(w)).toHaveLength(2);
+    const path = `${STAFF}/${pu1.account.id}/disable`;
+
+    const restore = failFirstEndAll(m);
+    const first = await m.send('post', path, { cookie, body: { reason: 'Left the board' } });
+    restore();
+    expectError(first, 500, 'internal_error');
+    expect(await staffSessionKeys(w)).toHaveLength(2);
+
+    const again = await m.send('post', path, { cookie, body: { reason: 'Left the board' } });
+    expectError(again, 409, 'no_change');
+    // Only the session of SA1 stays in Redis.
+    expect(await staffSessionKeys(w)).toHaveLength(1);
   });
 
   it('TC-R1-07-71 an enable does not give back the ended sessions', async () => {
@@ -582,6 +613,31 @@ describe('the role', () => {
     expectError(await m.send('get', ME, { cookie: cPa1, ip: IPB }), 401, 'unauthorized');
   });
 
+  it('TC-R1-07-74 (vle_operator retry) when the end of the sessions fails, a retry of the role change ends them', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pa1 = await w.seed('PA1');
+    const m = await w.m();
+    await w.login(m, pa1, { ip: IPB });
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    expect(await staffSessionKeys(w)).toHaveLength(2);
+    const send = () =>
+      m.send('put', `${STAFF}/${pa1.account.id}/role`, {
+        cookie,
+        body: { role: 'vle_operator', reason: 'Order 15/2026' },
+      });
+
+    const restore = failFirstEndAll(m);
+    const first = await send();
+    restore();
+    expectError(first, 500, 'internal_error');
+    expect(await staffSessionKeys(w)).toHaveLength(2);
+
+    expectError(await send(), 409, 'no_change');
+    // Only the session of SA1 stays in Redis.
+    expect(await staffSessionKeys(w)).toHaveLength(1);
+  });
+
   it('TC-R1-07-75 the errors of the role change', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
@@ -681,6 +737,34 @@ describe('the 2FA reset', () => {
       409,
       'enrolment_required',
     );
+  });
+  it('TC-R1-07-80 (2FA reset retry) when the end of the sessions fails, a retry of the 2FA reset ends them', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const session = await w.login(m, pu1, { ip: IPB });
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    expect(await staffSessionKeys(w)).toHaveLength(2);
+    const send = () =>
+      m.send('post', `${STAFF}/${pu1.account.id}/totp-reset`, {
+        cookie,
+        body: { reason: 'Phone lost, ticket 4411' },
+      });
+
+    const restore = failFirstEndAll(m);
+    const first = await send();
+    restore();
+    expectError(first, 500, 'internal_error');
+    // The 2FA reset is in the database, but the sessions did not end.
+    expect(await staffRow(w, pu1.account.id)).toMatchObject({ totp_secret_enc: null });
+    expect(await staffSessionKeys(w)).toHaveLength(2);
+
+    expectError(await send(), 409, 'no_change');
+    // Only the session of SA1 stays in Redis.
+    expect(await staffSessionKeys(w)).toHaveLength(1);
+    expectError(await m.send('get', ME, { cookie: session, ip: IPB }), 401, 'unauthorized');
+    expect(await w.auditEvents('staff.totp_reset')).toHaveLength(1);
   });
 });
 
