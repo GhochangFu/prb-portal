@@ -211,6 +211,20 @@ describe('POST /candidate/v1/otp/verify', () => {
     expectVerified(await app.post(VERIFY, right, IPB));
   });
 
+  it('TC-R1-06-02 a code is valid until second 599 and refused at second 600', async () => {
+    const w = world();
+    const app = await w.candidate();
+    const codes = new Map<string, string>();
+    for (const mobile of ['9876500003', '9876500004']) {
+      expectAccepted(await app.post(REQUEST, sms(mobile), IPA));
+      codes.set(mobile, w.codeOf(await w.jobOf(mobile)));
+    }
+    w.at(599);
+    expectVerified(await app.post(VERIFY, verifyBody('9876500003', codes.get('9876500003')), IPA));
+    w.at(600);
+    expectInvalid(await app.post(VERIFY, verifyBody('9876500004', codes.get('9876500004')), IPA));
+  });
+
   it('TC-R1-05-34 the limits refuse after the configured count; an expired code is refused', async () => {
     const w = world();
     w.configure({

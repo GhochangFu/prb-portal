@@ -19,7 +19,7 @@ import type { CandidateApp, OtpApiWorld, Row } from './otp-world.js';
 const world = useOtpApiWorld({ postgres: true });
 
 const SMS_TEXT =
-  ' is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB';
+  ' is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB';
 
 async function onlyJobId(w: OtpApiWorld): Promise<string> {
   const jobs = await w.jobs();

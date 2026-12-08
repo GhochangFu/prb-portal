@@ -43,7 +43,7 @@ export const T0 = Date.parse('2026-12-07T10:00:00.000Z');
 export const IPA = '203.0.113.7';
 export const IPB = '203.0.113.8';
 // The body of an accepted request with the default settings.
-export const ACC = '{"status":"accepted","expiresInSeconds":300,"resendAfterSeconds":60}';
+export const ACC = '{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}';
 export const REQUEST = '/candidate/v1/otp/request';
 export const VERIFY = '/candidate/v1/otp/verify';
 

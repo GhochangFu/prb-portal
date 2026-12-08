@@ -55,7 +55,7 @@ describe('loadOtpAppConfig', () => {
     expect(production.nodeEnv).toBe('production');
     expect(production.otp.otpHmacKey).toBe(k.OTP_HMAC_KEY);
     expect(production.otp.notifyJobKey.toString('base64')).toBe(k.NOTIFY_JOB_KEY);
-    expect(production.otp.otpTtlSeconds).toBe(300);
+    expect(production.otp.otpTtlSeconds).toBe(600);
   });
 
   it('TC-R1-05-73 (a) the settings of the OTP service', () => {

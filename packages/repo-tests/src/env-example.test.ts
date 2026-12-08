@@ -74,7 +74,7 @@ describe('.env.example', () => {
     // The 13 numeric settings are comment lines with their defaults.
     const lines = text.split('\n');
     for (const line of [
-      '# OTP_TTL_SECONDS=300',
+      '# OTP_TTL_SECONDS=600',
       '# OTP_MAX_TRIES=5',
       '# OTP_RESEND_COOLDOWN_SECONDS=60',
       '# OTP_RECIPIENT_LIMIT=5',

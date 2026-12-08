@@ -25,7 +25,7 @@ vi.mock('node:crypto', async (importOriginal) => {
 
 const world = useOtpWorld();
 
-const ACCEPTED = { status: 'accepted', expiresInSeconds: 300, resendAfterSeconds: 60 };
+const ACCEPTED = { status: 'accepted', expiresInSeconds: 600, resendAfterSeconds: 60 };
 const NOT_VERIFIED = { verified: false };
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -224,13 +224,13 @@ describe('the OTP service on Redis', () => {
     nextCode(482913);
     nextCode(105267);
     await request();
-    w.at(299.999);
+    w.at(599.999);
     expectVerified(await verify('482913'));
 
     const other = { recipient: '9876500003' };
     w.at(0);
     await request(other);
-    w.at(300);
+    w.at(600);
     expect(await verify('105267', other)).toEqual(NOT_VERIFIED);
     expect(await state('9876500003')).toEqual({});
   });
