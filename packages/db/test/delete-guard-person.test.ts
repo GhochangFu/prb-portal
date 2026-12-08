@@ -487,7 +487,9 @@ describe('R1-42 each audited table records the person', () => {
       expect(await rowCount(CENTRAL, table)).toBe(0);
     }
     const rows = await changesAfter(CENTRAL, before);
-    expect(rows.map((r) => r.table_name).sort()).toEqual(tables);
+    // R1-07: the foreign key of staff_permission_grant to drive_database: the CASCADE also
+    // truncates the grants (no row here), and the trigger records it.
+    expect(rows.map((r) => r.table_name).sort()).toEqual([...tables, 'staff_permission_grant']);
     for (const row of rows) {
       expect(row).toMatchObject({
         operation: 'TRUNCATE',

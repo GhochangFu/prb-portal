@@ -143,21 +143,13 @@ function oneSpace(text: string): string {
   return text.replace(/[ \t\n\r\f\v]+/g, ' ').trim();
 }
 
-const ID_QUERIES: Record<string, string> = {
-  staff_account: 'select id::text as id from staff_account order by id',
-  staff_permission_grant: 'select id::text as id from staff_permission_grant order by id',
-  staff_recovery_code: 'select id::text as id from staff_recovery_code order by id',
-};
-
 // The ids of the rows of the 3 staff tables, read as the superuser.
 async function staffRows(): Promise<Record<string, string[]>> {
   return withAdmin(world, CENTRAL, async (client) => {
-    const out: Record<string, string[]> = {};
-    for (const [table, query] of Object.entries(ID_QUERIES)) {
-      const result = await client.query<{ id: string }>(query);
-      out[table] = result.rows.map((r) => r.id);
-    }
-    return out;
+    const result = await client.query<{ name: string; ids: string[] }>(
+      "select 'staff_account' as name, array(select id::text from staff_account order by id) as ids union all select 'staff_permission_grant', array(select id::text from staff_permission_grant order by id) union all select 'staff_recovery_code', array(select id::text from staff_recovery_code order by id)",
+    );
+    return Object.fromEntries(result.rows.map((r) => [r.name, r.ids]));
   });
 }
 
@@ -368,15 +360,13 @@ as $$${auditRecordChangeSource(REDACTION_STEPS[0]?.columns)}$$;`;
 
     // (c) A member of prb_read: no secret column; the other columns.
     await withLogin(world, SQL_USER_1, CENTRAL, async (client) => {
-      for (const query of [
-        'select password_hash from staff_account',
-        'select totp_secret_enc from staff_account',
-        'select code_hash from staff_recovery_code',
-      ]) {
-        const refused = await failure(client.query(query));
-        expect(refused.code, query).toBe('42501');
-        texts.push(refused.text);
-      }
+      const refused = [
+        await failure(client.query('select password_hash from staff_account')),
+        await failure(client.query('select totp_secret_enc from staff_account')),
+        await failure(client.query('select code_hash from staff_recovery_code')),
+      ];
+      expect(refused.map((r) => r.code)).toEqual(['42501', '42501', '42501']);
+      texts.push(...refused.map((r) => r.text));
       const rows = await client.query('select email, role, status from staff_account');
       expect(rows.rows).toHaveLength(2);
     });

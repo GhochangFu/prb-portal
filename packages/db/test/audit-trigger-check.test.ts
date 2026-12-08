@@ -4,7 +4,11 @@
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { auditRecordChangeSource, auditTriggerProblems } from '../src/audit-triggers.js';
+import {
+  auditRecordChangeSource,
+  auditTriggerProblems,
+  REDACTION_STEPS,
+} from '../src/audit-triggers.js';
 import { executeMigrationSql } from '../src/migration-sql.js';
 import {
   DRIVE_BROKEN,
@@ -69,6 +73,8 @@ const FOREIGN_KEY_TO_AUDIT: BrokenState = {
 // 1 space), and the header (security definer, the settings). Each other change of the body or
 // of the header is the problem redaction_list_changed; a change of white space only is no
 // problem.
+// R1-07: the states are applied to a drive database, which keeps the list of 0006 (step 0).
+const DRIVE_COLUMNS = REDACTION_STEPS[0]?.columns ?? [];
 const RECORD_CHANGE_PROBLEM = [
   { table_name: 'audit_record_change', problem: 'redaction_list_changed' },
 ];
@@ -92,37 +98,37 @@ function behindComment(source: string, first: string, last: string): string {
 }
 const RECORD_CHANGE_LOOP_IN_COMMENT: BrokenState = {
   file: '9250_test_record_change_loop_in_comment',
-  sql: `${RECORD_CHANGE_HEAD}${behindComment(auditRecordChangeSource(), 'for v_column in', 'end loop;')}$$;`,
+  sql: `${RECORD_CHANGE_HEAD}${behindComment(auditRecordChangeSource(DRIVE_COLUMNS), 'for v_column in', 'end loop;')}$$;`,
   problems: RECORD_CHANGE_PROBLEM,
   detail: '',
 };
 const RECORD_CHANGE_INSERT_IN_COMMENT: BrokenState = {
   file: '9251_test_record_change_insert_in_comment',
-  sql: `${RECORD_CHANGE_HEAD}${behindComment(auditRecordChangeSource(), 'select pg_catalog.jsonb_object_agg', 'return null;')}$$;`,
+  sql: `${RECORD_CHANGE_HEAD}${behindComment(auditRecordChangeSource(DRIVE_COLUMNS), 'select pg_catalog.jsonb_object_agg', 'return null;')}$$;`,
   problems: RECORD_CHANGE_PROBLEM,
   detail: '',
 };
 const RECORD_CHANGE_NOT_DEFINER: BrokenState = {
   file: '9252_test_record_change_not_definer',
-  sql: `${RECORD_CHANGE_HEAD.replace(' security definer', '')}${auditRecordChangeSource()}$$;`,
+  sql: `${RECORD_CHANGE_HEAD.replace(' security definer', '')}${auditRecordChangeSource(DRIVE_COLUMNS)}$$;`,
   problems: RECORD_CHANGE_PROBLEM,
   detail: '',
 };
 const RECORD_CHANGE_OTHER_PATH: BrokenState = {
   file: '9253_test_record_change_other_path',
-  sql: `${RECORD_CHANGE_HEAD.replace('search_path = public, pg_temp', 'search_path = pg_temp, public')}${auditRecordChangeSource()}$$;`,
+  sql: `${RECORD_CHANGE_HEAD.replace('search_path = public, pg_temp', 'search_path = pg_temp, public')}${auditRecordChangeSource(DRIVE_COLUMNS)}$$;`,
   problems: RECORD_CHANGE_PROBLEM,
   detail: '',
 };
 const RECORD_CHANGE_EDITED: BrokenState = {
   file: '9248_test_record_change_edited',
-  sql: `${RECORD_CHANGE_HEAD}${auditRecordChangeSource()}-- edited\n$$;`,
+  sql: `${RECORD_CHANGE_HEAD}${auditRecordChangeSource(DRIVE_COLUMNS)}-- edited\n$$;`,
   problems: RECORD_CHANGE_PROBLEM,
   detail: '',
 };
 const RECORD_CHANGE_SPACES: BrokenState = {
   file: '9249_test_record_change_spaces',
-  sql: `${RECORD_CHANGE_HEAD}\n\t ${auditRecordChangeSource().replaceAll(' ', '  \t')}\n\n$$;`,
+  sql: `${RECORD_CHANGE_HEAD}\n\t ${auditRecordChangeSource(DRIVE_COLUMNS).replaceAll(' ', '  \t')}\n\n$$;`,
   problems: [],
   detail: '',
 };

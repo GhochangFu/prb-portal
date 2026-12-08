@@ -9,6 +9,7 @@ import {
   auditTriggerProblems,
   DELETE_GUARD_MIGRATION,
   REDACTION_MIGRATION,
+  STAFF_ACCOUNT_MIGRATION,
 } from '../src/audit-triggers.js';
 import { createDriveDatabase, migrateAllDrives, migrateCentral } from '../src/index.js';
 import { executeMigrationSql } from '../src/migration-sql.js';
@@ -325,6 +326,7 @@ describe('R1-42 the migration runner', () => {
         '0006_audit_anchor',
         REDACTION_MIGRATION,
         '0007_candidate_account',
+        STAFF_ACCOUNT_MIGRATION,
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

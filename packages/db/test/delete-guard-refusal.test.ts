@@ -379,6 +379,9 @@ describe('R1-42 all audited tables (the guard)', () => {
         'drive_statistic_run',
         'notification_log',
         'schema_migration',
+        'staff_account',
+        'staff_permission_grant',
+        'staff_recovery_code',
       ],
       [DRIVE_A]: [
         'application',

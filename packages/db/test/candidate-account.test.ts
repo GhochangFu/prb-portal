@@ -7,7 +7,11 @@ import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import pg from 'pg';
 import { testPassword } from '@prb/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AUDIT_REDACTED_COLUMNS, auditTriggerProblems } from '../src/audit-triggers.js';
+import {
+  AUDIT_REDACTED_COLUMNS,
+  auditTriggerProblems,
+  STAFF_ACCOUNT_MIGRATION,
+} from '../src/audit-triggers.js';
 import { bootstrapRoles, migrateCentral } from '../src/index.js';
 import { inCandidateActor, withTestActor } from './support/actor.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
@@ -164,7 +168,12 @@ describe('R1-06 the central table candidate_account', () => {
     });
     await migrateCentral({ url: world.migratorUrl, migrationsDir: upTo0005 });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0006_audit_anchor', '0006_audit_redaction', '0007_candidate_account'],
+      applied: [
+        '0006_audit_anchor',
+        '0006_audit_redaction',
+        '0007_candidate_account',
+        STAFF_ACCOUNT_MIGRATION,
+      ],
     });
 
     await withAdmin(world, CENTRAL, async (client) => {

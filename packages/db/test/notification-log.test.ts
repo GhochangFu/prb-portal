@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { auditTriggerProblems } from '../src/audit-triggers.js';
+import { auditTriggerProblems, STAFF_ACCOUNT_MIGRATION } from '../src/audit-triggers.js';
 import { migrateCentral } from '../src/index.js';
 import { inTestActor } from './support/actor.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
@@ -238,6 +238,7 @@ describe('the central table notification_log', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
+        STAFF_ACCOUNT_MIGRATION,
       ],
     });
     await withClient(async (client) => {

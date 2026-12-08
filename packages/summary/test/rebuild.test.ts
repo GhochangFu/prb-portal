@@ -6,7 +6,13 @@
 // it calculates the statistics of the drive again. It does not write to a drive database.
 import { createServer } from 'node:net';
 import { withAudit } from '@prb/audit';
-import { bootstrapRoles, createDriveDatabase, migrateAllDrives, migrateCentral } from '@prb/db';
+import {
+  bootstrapRoles,
+  createDriveDatabase,
+  migrateAllDrives,
+  migrateCentral,
+  STAFF_ACCOUNT_MIGRATION,
+} from '@prb/db';
 import {
   APP_PASSWORD,
   CTX_C,
@@ -1384,6 +1390,7 @@ describe('runSummaryRebuild', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
+        STAFF_ACCOUNT_MIGRATION,
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

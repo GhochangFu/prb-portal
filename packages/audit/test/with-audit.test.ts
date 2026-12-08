@@ -182,6 +182,10 @@ describe('withAudit', () => {
         drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
         notification_log: both,
         schema_migration: [],
+        // R1-07: UPDATE only on some columns of the staff tables (TC-R1-07-07 in @prb/db).
+        staff_account: both,
+        staff_permission_grant: both,
+        staff_recovery_code: both,
       },
       prb_read: {
         audit_chain_check: [],
@@ -197,6 +201,10 @@ describe('withAudit', () => {
         drive_statistic_run: [],
         notification_log: [],
         schema_migration: [],
+        // R1-07: column rights only on the 2 tables with a secret column.
+        staff_account: [],
+        staff_permission_grant: ['SELECT'],
+        staff_recovery_code: [],
       },
     });
     expect(await rights(DRIVE)).toEqual({

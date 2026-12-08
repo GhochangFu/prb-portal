@@ -3,6 +3,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import pg from 'pg';
+import { STAFF_ACCOUNT_MIGRATION } from '@prb/db';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -89,6 +90,7 @@ describe('the support of the test world', () => {
       '0006_audit_anchor',
       '0006_audit_redaction',
       '0007_candidate_account',
+      STAFF_ACCOUNT_MIGRATION,
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

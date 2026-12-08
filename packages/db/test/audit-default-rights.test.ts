@@ -7,6 +7,7 @@ import {
   migrateCentral,
   type MigrationOptions,
 } from '../src/index.js';
+import { STAFF_ACCOUNT_MIGRATION } from '../src/audit-triggers.js';
 import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { sqlState } from './support/errors.js';
 import { testFolder } from './support/folders.js';
@@ -137,6 +138,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
+        STAFF_ACCOUNT_MIGRATION,
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });

@@ -4,7 +4,11 @@
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { auditRecordChangeSource, auditTriggerProblems } from '../src/audit-triggers.js';
+import {
+  auditRecordChangeSource,
+  auditTriggerProblems,
+  REDACTION_STEPS,
+} from '../src/audit-triggers.js';
 import { MigrationError } from '../src/errors.js';
 import { migrateAllDrives, migrateCentral } from '../src/index.js';
 import { executeMigrationSql } from '../src/migration-sql.js';
@@ -52,6 +56,11 @@ function adminUrl(database: string): string {
   const url = new URL(world.adminUrl);
   url.pathname = `/${database}`;
   return url.toString();
+}
+
+// Each run of ASCII white space made 1 space, no space at the ends (the rule of the check).
+function oneSpace(text: string): string {
+  return text.replace(/[ \t\n\r\f\v]+/g, ' ').trim();
 }
 
 interface Problem {
@@ -116,9 +125,12 @@ describe('R1-06 the redaction of the audit trigger', () => {
     for (const database of [CENTRAL, DRIVE_A]) {
       expect(await bothChecks(database, ''), database).toEqual({ runner: [], fn: [] });
     }
+    // R1-07: the central database has the longer list of the staff file; the drive keeps 0006.
     const central = await functionSource(CENTRAL);
-    expect(central).toContain("(values ('candidate_account', 'password_hash'))");
-    expect(await functionSource(DRIVE_A)).toBe(central);
+    expect(central).toContain("(values ('candidate_account', 'password_hash'), ");
+    const drive = await functionSource(DRIVE_A);
+    expect(drive).toContain("(values ('candidate_account', 'password_hash'))");
+    expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(REDACTION_STEPS[0]?.columns)));
   });
 
   it('TC-R1-06-10 (b) a function without the pair gives the problem redaction_list_changed', async () => {
