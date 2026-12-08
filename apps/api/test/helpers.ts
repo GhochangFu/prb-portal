@@ -1,4 +1,6 @@
 import { Writable } from 'node:stream';
+import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { ApiGroup } from '@prb/config';
 import { accountTestEnv, notifyTestEnv } from '@prb/testing';
 import { loadApiConfig, type ApiConfig } from '../src/config.js';
@@ -48,4 +50,24 @@ export class LogCapture extends Writable {
   get text(): string {
     return this.lines.join('\n');
   }
+}
+
+interface RouteLayer {
+  route?: { path: string; methods: Record<string, boolean> };
+}
+
+// The routes of the Express router of the app, as "METHOD /path", sorted.
+export function routesOf(app: INestApplication): string[] {
+  // The types of Express 5 do not name the field methods of a route.
+  const express = (app as NestExpressApplication).getHttpAdapter().getInstance() as unknown as {
+    router: { stack: RouteLayer[] };
+  };
+  const routes: string[] = [];
+  for (const layer of express.router.stack) {
+    if (layer.route === undefined) continue;
+    for (const [method, on] of Object.entries(layer.route.methods)) {
+      if (on) routes.push(`${method.toUpperCase()} ${layer.route.path}`);
+    }
+  }
+  return routes.sort();
 }

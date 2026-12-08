@@ -3,14 +3,13 @@
 // admin group reads none.
 import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigError, type ApiGroup } from '@prb/config';
 import { accountTestEnv, notifyTestEnv } from '@prb/testing';
 import request from 'supertest';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/app.factory.js';
 import { loadApiConfig } from '../src/config.js';
-import { LogCapture, UUID_V4, testConfig } from './helpers.js';
+import { LogCapture, UUID_V4, routesOf, testConfig } from './helpers.js';
 
 const urls = { postgresUrl: inject('postgresUrl'), redisUrl: inject('redisUrl') };
 const open: INestApplication[] = [];
@@ -18,26 +17,6 @@ const open: INestApplication[] = [];
 afterEach(async () => {
   await Promise.all(open.splice(0).map((a) => a.close()));
 });
-
-interface RouteLayer {
-  route?: { path: string; methods: Record<string, boolean> };
-}
-
-// The routes of the Express router of the app, as "METHOD /path", sorted.
-function routesOf(app: INestApplication): string[] {
-  // The types of Express 5 do not name the field methods of a route.
-  const express = (app as NestExpressApplication).getHttpAdapter().getInstance() as unknown as {
-    router: { stack: RouteLayer[] };
-  };
-  const routes: string[] = [];
-  for (const layer of express.router.stack) {
-    if (layer.route === undefined) continue;
-    for (const [method, on] of Object.entries(layer.route.methods)) {
-      if (on) routes.push(`${method.toUpperCase()} ${layer.route.path}`);
-    }
-  }
-  return routes.sort();
-}
 
 async function start(group: ApiGroup): Promise<INestApplication> {
   const app = await createApp(testConfig(group, urls), { logStream: new LogCapture() });
