@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { PageHeader } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 describe('PageHeader', () => {
   it('TC-R1-38-43 (a) one h1, the meta line and the lead after it, 1 primary and 1 secondary action', () => {
@@ -62,7 +62,7 @@ describe('PageHeader', () => {
   });
 
   it('TC-R1-38-43 (fixture) the page-header fixture', () => {
-    const host = markup(contentFixtures['page-header']?.render(query()) ?? null);
+    const host = markup(contentFixtures['page-header']?.render(fixtureQuery()) ?? null);
     expect(host.querySelectorAll('h1')).toHaveLength(1);
     expect(host.querySelectorAll('.rb-btn-primary').length).toBeLessThanOrEqual(1);
   });

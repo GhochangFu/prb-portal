@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { STATUSES, StatusBadge, type Status } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query } from '../support/content-dom.js';
+import { fixtureQuery, markup } from '../support/content-dom.js';
 
 const TONES: readonly [Status, string, string][] = [
   ['Draft', 'neutral', 'খসড়া'],
@@ -44,7 +44,7 @@ describe('StatusBadge', () => {
   });
 
   it('TC-R1-38-61 (fixture) the status-badge fixture shows the 10 badges', () => {
-    const host = markup(contentFixtures['status-badge']?.render(query()) ?? null);
+    const host = markup(contentFixtures['status-badge']?.render(fixtureQuery()) ?? null);
     expect(host.querySelectorAll('span.rb-badge')).toHaveLength(10);
     expect(host.textContent).not.toMatch(/withdraw/i);
   });

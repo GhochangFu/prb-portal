@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { EmptyState } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const title = 'You have no admit card yet';
 const body = 'Your admit card shows here when the Board issues it.';
@@ -37,7 +37,7 @@ describe('EmptyState', () => {
   });
 
   it('TC-R1-38-66 (fixture) the empty-state fixture', () => {
-    const host = markup(contentFixtures['empty-state']?.render(query()) ?? null);
+    const host = markup(contentFixtures['empty-state']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('.rb-empty h3')).not.toBeNull();
     expect(host.querySelector('img')).toBeNull();
   });

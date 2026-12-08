@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AcknowledgementSlip } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
 import { S } from '../../src/fixtures/sample.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 afterEach(() => {
   cleanup();
@@ -115,7 +115,7 @@ describe('AcknowledgementSlip', () => {
   });
 
   it('TC-R1-38-58 (fixture) the acknowledgement-slip fixture', () => {
-    const host = markup(contentFixtures['acknowledgement-slip']?.render(query()) ?? null);
+    const host = markup(contentFixtures['acknowledgement-slip']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('.rb-ack svg.rb-seal[role="img"]')).not.toBeNull();
     expect(host.querySelector('.rb-ack-number .rb-id')?.textContent).toBe(S.applicationNumber);
   });

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { EligibilityList } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const rows = [
   {
@@ -59,7 +59,7 @@ describe('EligibilityList', () => {
   });
 
   it('TC-R1-38-73 (fixture) the eligibility-list fixture', () => {
-    const host = markup(contentFixtures['eligibility-list']?.render(query()) ?? null);
+    const host = markup(contentFixtures['eligibility-list']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('dl .rb-rule-ok')).not.toBeNull();
     expect(host.querySelector('dl .rb-rule-no')).not.toBeNull();
     expect(host.querySelector('.rb-badge')).toBeNull();

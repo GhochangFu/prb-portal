@@ -3,15 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { ApplicationCard, STATUSES, type Status } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
 import { S } from '../../src/fixtures/sample.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const pay = { label: 'Pay ₹170 fee', href: '/applications/1/pay' };
 
-function card(status: Status, applicationNo: string | undefined = S.applicationNumber) {
+/** `null`: a draft with no application number. */
+function card(status: Status, applicationNo: string | null = S.applicationNumber) {
   return markup(
     <ApplicationCard
       post={S.post}
-      applicationNo={applicationNo}
+      {...(applicationNo === null ? {} : { applicationNo })}
       status={status}
       next="Pay the fee by 15 January 2027"
       action={pay}
@@ -45,7 +46,7 @@ describe('ApplicationCard', () => {
   });
 
   it('TC-R1-38-60 (d) a draft with no application number says Not submitted yet', () => {
-    const host = card('Draft', undefined);
+    const host = card('Draft', null);
     expect(host.querySelector('.rb-id')).toBeNull();
     expect(host.textContent).toContain('Not submitted yet');
   });
@@ -69,7 +70,7 @@ describe('ApplicationCard', () => {
   });
 
   it('TC-R1-38-60 (fixture) the application-card fixture', () => {
-    const host = markup(contentFixtures['application-card']?.render(query()) ?? null);
+    const host = markup(contentFixtures['application-card']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('.rb-card h3')).not.toBeNull();
     expect(host.querySelector('.rb-badge')).not.toBeNull();
     expect(host.textContent).not.toMatch(/withdraw/i);

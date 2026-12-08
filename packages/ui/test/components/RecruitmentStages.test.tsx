@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RecruitmentStages } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 type State = 'done' | 'current' | 'upcoming' | 'failed';
 
@@ -85,7 +85,7 @@ describe('RecruitmentStages', () => {
   });
 
   it('TC-R1-38-62 (fixture) the recruitment-stages fixture: a title, 2 meta lines, Qualified', () => {
-    const host = markup(contentFixtures['recruitment-stages']?.render(query()) ?? null);
+    const host = markup(contentFixtures['recruitment-stages']?.render(fixtureQuery()) ?? null);
     const withBadge = [...host.querySelectorAll('li.rb-stage')].find(
       (li) => textOf(li.querySelector(':scope > .rb-badge')) === 'Qualified',
     );

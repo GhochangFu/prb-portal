@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApplicationStepper } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 describe('ApplicationStepper', () => {
   const stepper = (
@@ -64,7 +64,7 @@ describe('ApplicationStepper', () => {
   });
 
   it('TC-R1-38-55 (fixture) the application-stepper fixture', () => {
-    const host = markup(contentFixtures['application-stepper']?.render(query()) ?? null);
+    const host = markup(contentFixtures['application-stepper']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('ol.rb-stepper[aria-label]')).not.toBeNull();
     expect(host.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
   });

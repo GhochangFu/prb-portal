@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ReviewList } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const rows = [
   { label: 'Name', value: 'ANANYA MONDAL' },
@@ -55,7 +55,7 @@ describe('ReviewList', () => {
   });
 
   it('TC-R1-38-56 (fixture) the review-list fixture', () => {
-    const host = markup(contentFixtures['review-list']?.render(query()) ?? null);
+    const host = markup(contentFixtures['review-list']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('section.rb-review h2')).not.toBeNull();
     expect(host.querySelector('a[aria-label^="Change "]')).not.toBeNull();
     expect(host.textContent).not.toMatch(/withdraw/i);

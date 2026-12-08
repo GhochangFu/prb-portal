@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { DataTable, isNew, NewMark } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -119,9 +119,9 @@ describe('DataTable', () => {
   });
 
   it('TC-R1-38-63 (fixture) the data-table and data-table-stack fixtures', () => {
-    const plain = markup(contentFixtures['data-table']?.render(query()) ?? null);
+    const plain = markup(contentFixtures['data-table']?.render(fixtureQuery()) ?? null);
     expect(plain.querySelector('.rb-table-wrap[role="region"][tabindex="0"]')).not.toBeNull();
-    const stack = markup(contentFixtures['data-table-stack']?.render(query()) ?? null);
+    const stack = markup(contentFixtures['data-table-stack']?.render(fixtureQuery()) ?? null);
     expect([...stack.querySelectorAll('th')].map((th) => textOf(th))).toEqual([
       'Post',
       'Stage',

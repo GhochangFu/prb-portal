@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Notice } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
 import { Icon, type IconName } from '../../src/primitives/index.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const TONES = [
   ['info', 'info', 'status'],
@@ -54,7 +54,7 @@ describe('Notice', () => {
   });
 
   it('TC-R1-38-64 (fixture) the notice fixture has the 5 tones', () => {
-    const host = markup(contentFixtures.notice?.render(query()) ?? null);
+    const host = markup(contentFixtures.notice?.render(fixtureQuery()) ?? null);
     for (const [tone] of TONES) {
       expect(host.querySelector(`.rb-notice.rb-notice-${tone}`)).not.toBeNull();
     }

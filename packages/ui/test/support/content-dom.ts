@@ -16,7 +16,7 @@ export function textOf(node: Element | null | undefined): string {
 }
 
 /** The fixture query of the gallery for a language. */
-export function query(lang: 'en' | 'bn' = 'en'): {
+export function fixtureQuery(lang: 'en' | 'bn' = 'en'): {
   lang: 'en' | 'bn';
   params: Readonly<Record<string, string | undefined>>;
 } {

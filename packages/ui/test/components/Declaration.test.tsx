@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Declaration } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const statements = [
   'All the information I have given in this application is true and complete.',
@@ -87,7 +87,7 @@ describe('Declaration', () => {
   });
 
   it('TC-R1-38-57 (fixture) the declaration fixture', () => {
-    const host = markup(contentFixtures.declaration?.render(query()) ?? null);
+    const host = markup(contentFixtures.declaration?.render(fixtureQuery()) ?? null);
     expect(
       host.querySelector('section.rb-declare input[type="checkbox"][required]'),
     ).not.toBeNull();

@@ -4,7 +4,7 @@ import { VacancyCard } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
 import { S } from '../../src/fixtures/sample.js';
 import { daysLeft } from '../../src/text/index.js';
-import { markup, query, textOf } from '../support/content-dom.js';
+import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
 
 const L = S.lastDate;
 const SECOND = 1000;
@@ -82,7 +82,7 @@ describe('VacancyCard', () => {
   });
 
   it('TC-R1-38-59 (fixture) the vacancy-card fixture', () => {
-    const host = markup(contentFixtures['vacancy-card']?.render(query()) ?? null);
+    const host = markup(contentFixtures['vacancy-card']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('.rb-card h3 + .rb-card-meta')).not.toBeNull();
     expect(textOf(host.querySelector('.rb-deadline'))).toContain('Last date: ');
   });

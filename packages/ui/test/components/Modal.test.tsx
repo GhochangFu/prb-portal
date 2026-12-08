@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Modal } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
-import { query } from '../support/content-dom.js';
+import { fixtureQuery } from '../support/content-dom.js';
 
 const proto = HTMLDialogElement.prototype;
 const original = {
@@ -143,7 +143,7 @@ describe('Modal', () => {
   });
 
   it('TC-R1-38-65 (fixture) the modal fixture opens the session warning and closes it', () => {
-    const { container } = render(contentFixtures.modal?.render(query()) ?? <></>);
+    const { container } = render(contentFixtures.modal?.render(fixtureQuery()) ?? <></>);
     const dialog = dialogOf(container);
     expect(dialog.hasAttribute('open')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Show session warning' }));
