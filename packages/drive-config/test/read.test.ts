@@ -239,7 +239,7 @@ describe('read of a recorded configuration version (prb_app)', () => {
   });
 
   it('TC-R1-10-56 each version gives its own version text to the engine', async () => {
-    const texts: string[] = [];
+    const texts: (string | null)[] = [];
     for (const [code, version] of [
       [CODE, 1],
       [CODE, 2],

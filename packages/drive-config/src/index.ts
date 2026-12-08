@@ -5,4 +5,6 @@ export type { DriveFileSet, DriveFilesResult } from './files.js';
 export { collectSecrets, redact } from './redact.js';
 export { recordDriveConfig } from './record.js';
 export type { RecordErrorCode, RecordOptions, RecordResult } from './record.js';
+export { latestConfigVersion, readConfigVersion } from './read.js';
+export type { LatestVersionResult, ReadVersionResult } from './read.js';
 export type { CentralTables, DriveConfigVersionTable, DriveDatabaseTable } from './tables.js';
