@@ -1,0 +1,121 @@
+// The password hash: Argon2id of node:crypto (owner decision, design 16.1). No hash library.
+import { argon2, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { testPassword } from '@prb/testing';
+import { describe, expect, it, vi } from 'vitest';
+import { hashPassword, needsRehash, verifyPassword } from '../src/index.js';
+import type { Argon2Params } from '../src/index.js';
+
+vi.mock('node:crypto', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:crypto')>();
+  return {
+    ...real,
+    argon2: vi.fn(real.argon2),
+    timingSafeEqual: vi.fn(real.timingSafeEqual),
+  };
+});
+
+const DEFAULTS: Argon2Params = { memoryKib: 19456, timeCost: 2, parallelism: 1 };
+const HASH_PATTERN = /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/;
+const HASH_LIBRARIES = ['argon2', '@node-rs/argon2', 'bcrypt', 'bcryptjs'];
+
+// The lines of the importer packages/accounts in pnpm-lock.yaml.
+function lockImporterLines(): string[] {
+  const lines = readFileSync(new URL('../../../pnpm-lock.yaml', import.meta.url), 'utf8').split(
+    '\n',
+  );
+  const start = lines.indexOf('  packages/accounts:');
+  expect(start).toBeGreaterThan(0);
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^ {0,2}\S/.test(line));
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+describe('the password hash', () => {
+  it('TC-R1-06-42 the hash is Argon2id of node:crypto with a new salt', async () => {
+    const real = await vi.importActual<typeof import('node:crypto')>('node:crypto');
+    expect(typeof real.argon2).toBe('function');
+
+    const p1 = testPassword('candidate');
+    const p2 = testPassword('candidate');
+    const first = await hashPassword(p1, DEFAULTS);
+    const second = await hashPassword(p1, DEFAULTS);
+    expect(first).toMatch(HASH_PATTERN);
+    expect(second).toMatch(HASH_PATTERN);
+    expect(first).not.toBe(second);
+    expect(first).not.toContain(p1);
+
+    // The hash uses argon2 of node:crypto with the parameters.
+    expect(vi.mocked(argon2)).toHaveBeenCalledWith(
+      'argon2id',
+      expect.objectContaining({
+        message: p1,
+        parallelism: 1,
+        tagLength: 32,
+        memory: 19456,
+        passes: 2,
+      }),
+      expect.any(Function),
+    );
+
+    vi.mocked(timingSafeEqual).mockClear();
+    expect(await verifyPassword(first, p1)).toBe(true);
+    expect(vi.mocked(timingSafeEqual)).toHaveBeenCalledTimes(1);
+    expect(await verifyPassword(first, p2)).toBe(false);
+    expect(await verifyPassword(second, p1)).toBe(true);
+
+    // No hash library is a dependency.
+    const manifest = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as Record<string, Record<string, string> | undefined>;
+    const names = [
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.devDependencies ?? {}),
+    ];
+    for (const name of HASH_LIBRARIES) expect(names).not.toContain(name);
+    const importer = lockImporterLines();
+    expect(importer.length).toBeGreaterThan(0);
+    for (const line of importer) {
+      const key = /^\s+'?([^':]+)'?:/.exec(line)?.[1];
+      if (key !== undefined) expect(HASH_LIBRARIES).not.toContain(key);
+    }
+
+    // needsRehash
+    const lowTime = await hashPassword(p1, { ...DEFAULTS, timeCost: 1 });
+    expect(lowTime).toContain('$m=19456,t=1,p=1$');
+    expect(needsRehash(lowTime, DEFAULTS)).toBe(true);
+    expect(needsRehash(first, DEFAULTS)).toBe(false);
+    expect(needsRehash(first, { ...DEFAULTS, memoryKib: 19457 })).toBe(true);
+    expect(needsRehash(first, { ...DEFAULTS, parallelism: 2 })).toBe(true);
+    expect(needsRehash(first, { ...DEFAULTS, memoryKib: 8192, timeCost: 1 })).toBe(false);
+    expect(needsRehash('plain', DEFAULTS)).toBe(true);
+    expect(await verifyPassword(lowTime, p1)).toBe(true);
+
+    // A stored text that is not a full Argon2id text gives false and does not throw.
+    const [, , , , salt = '', hash = ''] = first.split('$');
+    const bad = [
+      '$argon2id$v=19$m=19456,t=2,p=1$',
+      '$argon2i$v=19$m=19456,t=2,p=1$AAAA$AAAA',
+      'plain',
+      '',
+      // A salt of 4 bytes, m=1, a hash of 42 characters (pre-flight S7).
+      `$argon2id$v=19$m=19456,t=2,p=1$AAAAAA$${hash}`,
+      `$argon2id$v=19$m=1,t=2,p=1$${salt}$${hash}`,
+      `$argon2id$v=19$m=19456,t=2,p=1$${salt}$${hash.slice(0, 42)}`,
+      // Other bounds: t=0, p=0, p=17, t=11, m over 1 GiB, version 16, a padded hash.
+      `$argon2id$v=19$m=19456,t=0,p=1$${salt}$${hash}`,
+      `$argon2id$v=19$m=19456,t=2,p=0$${salt}$${hash}`,
+      `$argon2id$v=19$m=19456,t=2,p=17$${salt}$${hash}`,
+      `$argon2id$v=19$m=19456,t=11,p=1$${salt}$${hash}`,
+      `$argon2id$v=19$m=1048577,t=2,p=1$${salt}$${hash}`,
+      `$argon2id$v=16$m=19456,t=2,p=1$${salt}$${hash}`,
+      `$argon2id$v=19$m=19456,t=2,p=1$${salt}$${hash}=`,
+      `${first}\n`,
+    ];
+    vi.mocked(argon2).mockClear();
+    for (const stored of bad) {
+      await expect(verifyPassword(stored, p1)).resolves.toBe(false);
+    }
+    expect(vi.mocked(argon2)).not.toHaveBeenCalled();
+  });
+});
