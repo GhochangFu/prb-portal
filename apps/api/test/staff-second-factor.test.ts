@@ -191,7 +191,8 @@ describe('login step 2', () => {
 
   it('TC-R1-07-31 000000, 666666 and 123456 give no session for any role', async () => {
     const w = world();
-    const names = ['SA1', 'SA2', 'PA1', 'PU1', 'VO1'] as const;
+    // Each role that can log in to the admin group (a vle_operator cannot: TC-R1-07-19).
+    const names = ['SA1', 'SA2', 'PA1', 'PU1'] as const;
     const accounts: Seeded[] = [];
     for (const name of names) accounts.push(await w.seed(name));
     const fixed = ['000000', '666666', '123456'];

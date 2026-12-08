@@ -1305,8 +1305,10 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 
 - `POST /admin/v1/session` (public), body `{ "email", "password" }`: step 1. The e-mail is
   compared in its normal form (no white space at the 2 ends, lower case). A bad e-mail or a
-  password of more than 256 code points gives `400`. A wrong e-mail, a wrong password and a
-  disabled account give the same `401` `unauthorized`, after exactly 1 Argon2 verify. `200`
+  password of more than 256 code points gives `400`. A wrong e-mail, a wrong password, a
+  disabled account and an account with the role `vle_operator` give the same `401`
+  `unauthorized`, after exactly 1 Argon2 verify, and each counts as a failure (design §5.1: the
+  VLE login is in the candidate group, R1-21). `200`
   `{ "next": "totp" | "enrol" }` and only the pending cookie. A lock or the IP limit gives `429`
   `too_many_requests` with `Retry-After`.
 - `POST /admin/v1/session/second-factor` (the pending cookie), body `{ "code" }` (6 digits) or
@@ -1454,12 +1456,12 @@ Each staff account has exactly 1 role. The guard of the admin group reads the ro
 grants from PostgreSQL for each request, so a change applies at the next request of an open
 session. The browser never names the role, the permission or the scope.
 
-| Role           | Permissions                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                             |
-| `prb_admin`    | `dashboard.read`, `results.confirm` and `audit.read` in all drives. No grant.                 |
-| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue. |
-| `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive.                           |
+| Role           | Permissions                                                                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                                                                                           |
+| `prb_admin`    | `dashboard.read`, `results.confirm` and `audit.read` in all drives. No grant.                                                                               |
+| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                               |
+| `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group: R1-21 adds the kiosk login in the candidate group. |
 
 The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/catalogue.ts`. A
 grant always names 1 drive of `drive_database`, and at most 1 board or 1 venue.

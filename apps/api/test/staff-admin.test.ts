@@ -611,7 +611,10 @@ describe('the access to the management routes', () => {
     const pu1 = await w.seed('PU1');
     const vo1 = await w.seed('VO1');
     const m = await w.m();
-    const [cSa1, cPa1, cPu1, cVo1] = await logins(w, m, sa1, pa1, pu1, vo1);
+    const [cSa1, cPa1, cPu1] = await logins(w, m, sa1, pa1, pu1);
+    // A vle_operator cannot log in to the admin group (TC-R1-07-19): its session comes from the
+    // session store, so the guard still refuses the role.
+    const cVo1 = await w.sessionFor(m, vo1);
     const grantId = String((await grantRows(w, pu1.account.id))[0]?.id);
     const before = await w.auditCounts();
     const rows = await staffRows(w);
@@ -762,7 +765,9 @@ describe('the access to the management routes', () => {
     const pu1 = await w.seed('PU1');
     const vo1 = await w.seed('VO1');
     const m = await w.m();
-    const [cSa1, ...others] = await logins(w, m, sa1, pa1, pu1, vo1);
+    const [cSa1, ...others] = await logins(w, m, sa1, pa1, pu1);
+    // A vle_operator cannot log in (TC-R1-07-19): a session from the session store.
+    others.push(await w.sessionFor(m, vo1));
     const before = await w.auditCounts();
     for (const cookie of others) {
       const res = await m.send('get', STAFF, { cookie });

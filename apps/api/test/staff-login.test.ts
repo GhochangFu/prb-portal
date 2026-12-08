@@ -105,6 +105,36 @@ describe('login step 1', () => {
     expect(res.body).toStrictEqual({ next: 'totp' });
   });
 
+  it('TC-R1-07-19 (vle_operator) step 1 refuses a vle_operator account exactly as a wrong password', async () => {
+    const w = world();
+    const vo1 = await w.seed('VO1');
+    const calls = { verify: 0 };
+    const m = await w.m({ hasher: countingHasher(calls) });
+    // The right password: the same answer and the same work as a wrong password (design §5.1: the
+    // VLE requests are in the candidate group).
+    for (let i = 0; i < 5; i += 1) {
+      const before = calls.verify;
+      const { res, pending } = await w.step1(m, vo1);
+      expectError(res, 401, 'unauthorized');
+      expect(pending).toBeUndefined();
+      expect(setCookiesOf(res)).toEqual([]);
+      expect(calls.verify - before).toBe(1);
+    }
+    const failed = await w.auditEvents('staff.login_failed');
+    expect(failed).toHaveLength(5);
+    expect(failed[0]).toMatchObject({
+      actor_id: vo1.account.id,
+      actor_role: 'vle_operator',
+      object_id: vo1.account.id,
+      new_value: { emailMasked: 'vo***@prb.example.test' },
+    });
+    expect(await w.auditEvents('staff.login_locked')).toHaveLength(1);
+    // Each refusal counts as a failure: the 6th try is locked.
+    expectError((await w.step1(m, vo1)).res, 429, 'too_many_requests');
+    expect(await w.auditEvents('staff.login')).toEqual([]);
+    expect(await staffSessionKeys(w)).toEqual([]);
+  });
+
   it('TC-R1-07-20 the bounds of the body of step 1', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
