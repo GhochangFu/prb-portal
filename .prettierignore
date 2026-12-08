@@ -13,3 +13,6 @@ docs/design-system/
 packages/rules/test-vectors/
 # The canonical text (RFC 8785) of a test fixture: no white space, no newline at the end.
 packages/drives/test/fixtures/*.canonical.json
+# The generated candidate files and runner reports of the drives (JSON.stringify text).
+drives/*/*.candidates.json
+drives/*/*.report.json

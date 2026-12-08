@@ -1,0 +1,7557 @@
+{
+  "formatVersion": 1,
+  "driveCode": "kp_cons_2024",
+  "version": 1,
+  "gapFields": [
+    "category",
+    "gender",
+    "domicile_state",
+    "service_group"
+  ],
+  "candidates": [
+    {
+      "id": "c32-61-01-a-minus",
+      "note": "Table 61 row 61-01, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1993-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-01-a",
+      "note": "Table 61 row 61-01, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1994-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-01-a-plus",
+      "note": "Table 61 row 61-01, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1994-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-01-b-minus",
+      "note": "Table 61 row 61-01, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-01-b",
+      "note": "Table 61 row 61-01, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-01-b-plus",
+      "note": "Table 61 row 61-01, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-02-a-minus",
+      "note": "Table 61 row 61-02, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "1993-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-02-a",
+      "note": "Table 61 row 61-02, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "1994-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-02-a-plus",
+      "note": "Table 61 row 61-02, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "1994-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-02-b-minus",
+      "note": "Table 61 row 61-02, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-02-b",
+      "note": "Table 61 row 61-02, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-02-b-plus",
+      "note": "Table 61 row 61-02, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-03-a-minus",
+      "note": "Table 61 row 61-03, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1990-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-03-a",
+      "note": "Table 61 row 61-03, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1991-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-03-a-plus",
+      "note": "Table 61 row 61-03, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1991-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-03-b-minus",
+      "note": "Table 61 row 61-03, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-03-b",
+      "note": "Table 61 row 61-03, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-03-b-plus",
+      "note": "Table 61 row 61-03, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-04-a-minus",
+      "note": "Table 61 row 61-04, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "10",
+        "birth_date": "1990-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-04-a",
+      "note": "Table 61 row 61-04, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "10",
+        "birth_date": "1991-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-04-a-plus",
+      "note": "Table 61 row 61-04, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "10",
+        "birth_date": "1991-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-04-b-minus",
+      "note": "Table 61 row 61-04, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "10",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-04-b",
+      "note": "Table 61 row 61-04, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "10",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-04-b-plus",
+      "note": "Table 61 row 61-04, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "10",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-05-a-minus",
+      "note": "Table 61 row 61-05, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1990-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-05-a",
+      "note": "Table 61 row 61-05, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1991-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-05-a-plus",
+      "note": "Table 61 row 61-05, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1991-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-05-b-minus",
+      "note": "Table 61 row 61-05, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-05-b",
+      "note": "Table 61 row 61-05, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-05-b-plus",
+      "note": "Table 61 row 61-05, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-06-a-minus",
+      "note": "Table 61 row 61-06, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1990-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-06-a",
+      "note": "Table 61 row 61-06, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1991-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-06-a-plus",
+      "note": "Table 61 row 61-06, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1991-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-06-b-minus",
+      "note": "Table 61 row 61-06, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-06-b",
+      "note": "Table 61 row 61-06, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-06-b-plus",
+      "note": "Table 61 row 61-06, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-07-a-minus",
+      "note": "Table 61 row 61-07, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1990-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-07-a",
+      "note": "Table 61 row 61-07, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1991-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-07-a-plus",
+      "note": "Table 61 row 61-07, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1991-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-07-b-minus",
+      "note": "Table 61 row 61-07, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-07-b",
+      "note": "Table 61 row 61-07, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-07-b-plus",
+      "note": "Table 61 row 61-07, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-08-a-minus",
+      "note": "Table 61 row 61-08, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1988-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-08-a",
+      "note": "Table 61 row 61-08, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1989-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-08-a-plus",
+      "note": "Table 61 row 61-08, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1989-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-08-b-minus",
+      "note": "Table 61 row 61-08, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-08-b",
+      "note": "Table 61 row 61-08, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-08-b-plus",
+      "note": "Table 61 row 61-08, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-09-a-minus",
+      "note": "Table 61 row 61-09, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1988-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-09-a",
+      "note": "Table 61 row 61-09, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1989-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-09-a-plus",
+      "note": "Table 61 row 61-09, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1989-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-09-b-minus",
+      "note": "Table 61 row 61-09, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-09-b",
+      "note": "Table 61 row 61-09, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-09-b-plus",
+      "note": "Table 61 row 61-09, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-10-a-minus",
+      "note": "Table 61 row 61-10, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1988-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-10-a",
+      "note": "Table 61 row 61-10, A",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1989-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-10-a-plus",
+      "note": "Table 61 row 61-10, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1989-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-10-b-minus",
+      "note": "Table 61 row 61-10, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-10-b",
+      "note": "Table 61 row 61-10, B",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-61-10-b-plus",
+      "note": "Table 61 row 61-10, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-01-a-minus",
+      "note": "Table 62 row 62-01, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1983-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-01-a",
+      "note": "Table 62 row 62-01, A",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1984-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-01-a-plus",
+      "note": "Table 62 row 62-01, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1984-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-01-b-minus",
+      "note": "Table 62 row 62-01, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-01-b",
+      "note": "Table 62 row 62-01, B",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-01-b-plus",
+      "note": "Table 62 row 62-01, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-02-a-minus",
+      "note": "Table 62 row 62-02, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "1983-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-02-a",
+      "note": "Table 62 row 62-02, A",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "1984-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-02-a-plus",
+      "note": "Table 62 row 62-02, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "1984-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-02-b-minus",
+      "note": "Table 62 row 62-02, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-02-b",
+      "note": "Table 62 row 62-02, B",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-02-b-plus",
+      "note": "Table 62 row 62-02, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-03-a-minus",
+      "note": "Table 62 row 62-03, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1983-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-03-a",
+      "note": "Table 62 row 62-03, A",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1984-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-03-a-plus",
+      "note": "Table 62 row 62-03, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1984-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-03-b-minus",
+      "note": "Table 62 row 62-03, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-03-b",
+      "note": "Table 62 row 62-03, B",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-03-b-plus",
+      "note": "Table 62 row 62-03, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-04-a-minus",
+      "note": "Table 62 row 62-04, A - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1983-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-04-a",
+      "note": "Table 62 row 62-04, A",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1984-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-04-a-plus",
+      "note": "Table 62 row 62-04, A + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1984-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-04-b-minus",
+      "note": "Table 62 row 62-04, B - 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-04-b",
+      "note": "Table 62 row 62-04, B",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-62-04-b-plus",
+      "note": "Table 62 row 62-04, B + 1 day",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "ex",
+        "limits": {
+          "bornOnOrAfter": "1984-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-65-e",
+      "note": "TC-R1-10-65: category E only in exam 33 (doc 07 §2)",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "E",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "unknown",
+        "ageResult": "unknown",
+        "bandId": null,
+        "fieldErrors": [
+          {
+            "path": "values.category",
+            "code": "not_in_list"
+          }
+        ],
+        "fee": {
+          "code": "missing_value",
+          "params": {
+            "fields": [
+              "category"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c32-63-01-a-minus",
+      "note": "Table 63 row 63-01, A - 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1993-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "hg_g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-01-a",
+      "note": "Table 63 row 63-01, A, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1994-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-01-a-plus",
+      "note": "Table 63 row 63-01, A + 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1994-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-01-b-minus",
+      "note": "Table 63 row 63-01, B - 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-01-b",
+      "note": "Table 63 row 63-01, B, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-01-b-plus",
+      "note": "Table 63 row 63-01, B + 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "hg_g_mf",
+        "limits": {
+          "bornOnOrAfter": "1994-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-02-a-minus",
+      "note": "Table 63 row 63-02, A - 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1990-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "hg_g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-02-a",
+      "note": "Table 63 row 63-02, A, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1991-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-02-a-plus",
+      "note": "Table 63 row 63-02, A + 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1991-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-02-b-minus",
+      "note": "Table 63 row 63-02, B - 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-02-b",
+      "note": "Table 63 row 63-02, B, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-02-b-plus",
+      "note": "Table 63 row 63-02, B + 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "hg_g_t",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-03-a-minus",
+      "note": "Table 63 row 63-03, A - 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1990-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "hg_abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-03-a",
+      "note": "Table 63 row 63-03, A, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1991-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-03-a-plus",
+      "note": "Table 63 row 63-03, A + 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1991-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-03-b-minus",
+      "note": "Table 63 row 63-03, B - 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-03-b",
+      "note": "Table 63 row 63-03, B, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-03-b-plus",
+      "note": "Table 63 row 63-03, B + 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "hg_abo",
+        "limits": {
+          "bornOnOrAfter": "1991-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-04-a-minus",
+      "note": "Table 63 row 63-04, A - 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1988-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "hg_ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-04-a",
+      "note": "Table 63 row 63-04, A, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1989-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-04-a-plus",
+      "note": "Table 63 row 63-04, A + 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1989-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-04-b-minus",
+      "note": "Table 63 row 63-04, B - 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-04-b",
+      "note": "Table 63 row 63-04, B, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-63-04-b-plus",
+      "note": "Table 63 row 63-04, B + 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "hg_ct",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-01-a-minus",
+      "note": "Table 64 row 64-01, A - 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1988-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-01-a",
+      "note": "Table 64 row 64-01, A, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1989-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-01-a-plus",
+      "note": "Table 64 row 64-01, A + 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1989-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-01-b-minus",
+      "note": "Table 64 row 64-01, B - 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-01-b",
+      "note": "Table 64 row 64-01, B, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-01-b-plus",
+      "note": "Table 64 row 64-01, B + 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-02-a-minus",
+      "note": "Table 64 row 64-02, A - 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1988-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-02-a",
+      "note": "Table 64 row 64-02, A, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1989-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-02-a-plus",
+      "note": "Table 64 row 64-02, A + 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1989-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-02-b-minus",
+      "note": "Table 64 row 64-02, B - 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-02-b",
+      "note": "Table 64 row 64-02, B, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-02-b-plus",
+      "note": "Table 64 row 64-02, B + 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "O",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-03-a-minus",
+      "note": "Table 64 row 64-03, A - 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1988-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "over_age",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-03-a",
+      "note": "Table 64 row 64-03, A, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1989-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-03-a-plus",
+      "note": "Table 64 row 64-03, A + 1 day, service 5/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1989-01-02"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2001-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-03-b-minus",
+      "note": "Table 64 row 64-03, B - 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2005-12-31"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-03-b",
+      "note": "Table 64 row 64-03, B, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-64-03-b-plus",
+      "note": "Table 64 row 64-03, B + 1 day, service 3/0/0",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "2006-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "under_age",
+        "bandId": "cv",
+        "limits": {
+          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrBefore": "2006-01-01"
+        },
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "does_not_meet"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "age",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        },
+        "requiredDocuments": []
+      }
+    },
+    {
+      "id": "c32-72-01",
+      "note": "Table 72 case 72-01; legacy: 3 ≥ 3; 28 − 3 = 25: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-02",
+      "note": "Table 72 case 72-02; legacy: ExpYY 2 < 3: not eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 2,
+        "service_months": 11,
+        "service_days": 29,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-03"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-03",
+      "note": "Table 72 case 72-03; legacy: 0 < 3: not eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2006-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-04",
+      "note": "Table 72 case 72-04; legacy: 28 − 40 < 18: not eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 40,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "1966-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-05",
+      "note": "Table 72 case 72-05; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2003-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-06",
+      "note": "Table 72 case 72-06; legacy: 20 − 3 = 17: not eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2003-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2003-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-07",
+      "note": "Table 72 case 72-07; legacy: 22 − 4 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 4,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2002-01-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-08",
+      "note": "Table 72 case 72-08; legacy: 21 − 4 = 17: not eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 4,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2002-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-01-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-09",
+      "note": "Table 72 case 72-09; legacy: the form refuses days above 29",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 2,
+        "service_months": 11,
+        "service_days": 30,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "unknown",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "unknown"
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "unknown"
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [
+          "min_service",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [
+          {
+            "path": "values.service_days",
+            "code": "above_max"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-10",
+      "note": "Table 72 case 72-10; legacy: the form refuses months above 11",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 2,
+        "service_months": 12,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "unknown",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "unknown"
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "unknown"
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [
+          "min_service",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [
+          {
+            "path": "values.service_months",
+            "code": "above_max"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-72-11",
+      "note": "Table 72 case 72-11; legacy: the form refuses years above 40",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 41,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "unknown",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "unknown"
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "unknown"
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [
+          "min_service",
+          "min_age_after_service"
+        ],
+        "fieldErrors": [
+          {
+            "path": "values.service_years",
+            "code": "above_max"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-73-01",
+      "note": "Table 73 case 73-01; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 6,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2002-07-01"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-07-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-73-02",
+      "note": "Table 73 case 73-02; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 6,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2002-07-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-07-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-73-03",
+      "note": "Table 73 case 73-03; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 6,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2002-10-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-07-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-73-04",
+      "note": "Table 73 case 73-04; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 6,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2003-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-07-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-73-05",
+      "note": "Table 73 case 73-05; legacy: 20 − 3 = 17: not eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 6,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2003-01-02"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-07-01"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "not_eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-73-06",
+      "note": "Table 73 case 73-06; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 11,
+        "service_days": 29,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2002-01-03"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "meets",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-01-03"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-73-07",
+      "note": "Table 73 case 73-07; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 11,
+        "service_days": 29,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2002-01-04"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-01-03"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-73-08",
+      "note": "Table 73 case 73-08; legacy: 21 − 3 = 18: eligible",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 3,
+        "service_months": 11,
+        "service_days": 29,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "2003-01-01"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "rules": [
+          {
+            "ruleId": "age",
+            "outcome": "meets"
+          },
+          {
+            "ruleId": "min_service",
+            "outcome": "meets",
+            "limits": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            }
+          },
+          {
+            "ruleId": "min_age_after_service",
+            "outcome": "does_not_meet",
+            "limits": {
+              "minYears": 18,
+              "bornOnOrBefore": "2002-01-03"
+            }
+          },
+          {
+            "ruleId": "service_group_wb",
+            "outcome": "meets"
+          }
+        ],
+        "failedRules": [
+          "min_age_after_service"
+        ],
+        "unknownRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      },
+      "legacy": {
+        "overall": "eligible"
+      },
+      "openPoint": "O4"
+    },
+    {
+      "id": "c32-74-03",
+      "note": "Table 74 case 74-03",
+      "values": {
+        "ews": false,
+        "service_group": "V",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "unknown",
+        "ageResult": "unknown",
+        "bandId": null,
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.service_group",
+            "code": "not_in_list"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-74-04",
+      "note": "Table 74 case 74-04",
+      "values": {
+        "ews": false,
+        "service_group": "H",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "10",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "hg_g_mf",
+        "failedRules": [
+          "service_group_wb"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-74-05",
+      "note": "Table 74 case 74-05",
+      "values": {
+        "ews": false,
+        "service_group": "C",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "10",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "cv",
+        "failedRules": [
+          "service_group_wb"
+        ],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-74-06",
+      "note": "Table 74 case 74-06",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "10",
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-74-09",
+      "note": "Table 74 case 74-09",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "departmental": true,
+        "birth_date": "1995-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.departmental",
+            "code": "unknown_field"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-77-g-36",
+      "note": "Table 77, category G, gender M, domicile 36",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-77-g-10",
+      "note": "Table 77, category G, gender M, domicile 10",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "10",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g_mf",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-77-a",
+      "note": "Table 77, category A, gender M, domicile 36",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-77-b",
+      "note": "Table 77, category B, gender M, domicile 36",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "B",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    },
+    {
+      "id": "c32-77-c",
+      "note": "Table 77, category C, gender M, domicile 36",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        }
+      }
+    },
+    {
+      "id": "c32-77-t",
+      "note": "Table 77, category T, gender M, domicile 36",
+      "values": {
+        "ews": false,
+        "service_group": "N",
+        "service_years": 0,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "T",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        }
+      }
+    },
+    {
+      "id": "c32-77-g-relaxed",
+      "note": "Table 77, category G, gender T, domicile 36, relaxed group",
+      "values": {
+        "ews": false,
+        "service_group": "E",
+        "service_years": 5,
+        "service_months": 0,
+        "service_days": 0,
+        "nco": false,
+        "msp": false,
+        "class_x_year": 2015,
+        "hs_passed": true,
+        "hs_year": 2017,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ex",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 17000,
+          "esahaj": 19300
+        }
+      }
+    }
+  ]
+}
