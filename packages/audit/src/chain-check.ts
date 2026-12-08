@@ -517,8 +517,6 @@ async function runSteps(
   if (chainProblem !== undefined) return result(walk, chainProblem);
 
   const problems: Problem[] = [];
-  let at: Date | undefined; // the check time, read once when a rule needs it
-  const time = async (): Promise<Date> => (at ??= await checkTime(db, options.now));
   const checked = await expectedLastSeq(central, database, table);
   const copied = manifests?.lastSeq ?? null;
   const expected = checked === null || (copied !== null && copied > checked) ? copied : checked;
@@ -531,7 +529,8 @@ async function runSteps(
       const problem = await compareCopy(db, store, table, manifest);
       if (problem !== undefined) problems.push(problem);
     }
-    const before = coverageStart(await time());
+    // The coverage rule has its own check time; the anchor rules use the read time of the anchors.
+    const before = coverageStart(await checkTime(db, options.now));
     const uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
     if (uncopied !== undefined) problems.push({ reason: 'copy_mismatch', seq: uncopied });
   }
