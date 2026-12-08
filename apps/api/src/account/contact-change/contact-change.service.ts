@@ -155,7 +155,7 @@ export class ContactChangeService {
     return this.guarded(requestId, async () => {
       const { db, otp, now } = this.runtime;
       const { channel } = input;
-      const target = await this.targetOf(req, channel, input.newValue);
+      const target = await this.changedTarget(req, channel, input.newValue);
       const { account, oldValue, newValue } = target;
       const oldToken = {
         purpose: PURPOSE,
@@ -169,17 +169,6 @@ export class ContactChangeService {
         recipient: newValue,
         token: input.newToken,
       } as const;
-      if (newValue === oldValue) {
-        // The new value is the value of the account. With 2 valid tokens the answer is 400 and
-        // the tokens stay. Else the request is a repeat of a change that is done (its tokens are
-        // used), or has a wrong token: the same 422 as below, and the 2 tokens are used.
-        const oldValid = await otp.checkVerification(oldToken);
-        const newValid = await otp.checkVerification(newToken);
-        if (oldValid && newValid) throw new BadRequestException();
-        await otp.consumeVerification(oldToken);
-        await otp.consumeVerification(newToken);
-        throw verificationInvalid();
-      }
       const field = channel === 'sms' ? 'mobile' : 'email';
       // The context is made before the use of the tokens: a bad req.ip (400) uses up no token.
       const context = auditContextOf(req, {
@@ -217,8 +206,8 @@ export class ContactChangeService {
     });
   }
 
-  // The target of an OTP request or a verify: a new value equal to the old value gives 400, before
-  // any OTP call.
+  // The target of each route: a new value equal to the old value gives 400, before any OTP call
+  // (also for a repeat of a change that is done).
   private async changedTarget(
     req: Request,
     channel: Channel,
