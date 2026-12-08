@@ -398,12 +398,12 @@ describe('the registration complete', () => {
     // session store fails (WRONGTYPE) after the account is committed.
     const sessions = c.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false }).sessions;
     const create = sessions.create.bind(sessions);
-    sessions.create = async (accountId, createdAt) => {
+    sessions.create = async (accountId) => {
       const set = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
         .update(`account:${accountId}`)
         .digest('hex')}`;
       await w.redis.set(set, 'broken');
-      return create(accountId, createdAt);
+      return create(accountId);
     };
 
     w.at(120);

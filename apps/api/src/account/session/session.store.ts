@@ -22,7 +22,8 @@ export interface SessionRecord {
 }
 
 export interface SessionStore {
-  create(accountId: string, createdAt?: number): Promise<{ token: string }>; // 32 random bytes, base64url
+  // A new session: createdAt and lastSeenAt are the clock. The token is 32 random bytes (base64url).
+  create(accountId: string): Promise<{ token: string }>;
   // The session of the token, or undefined when it does not exist or its idle or absolute end is
   // reached (then the key is deleted). touch true sets lastSeenAt to the clock. 1 Lua script.
   use(token: string, options: { touch: boolean }): Promise<SessionRecord | undefined>;
@@ -100,14 +101,14 @@ export function createSessionStore(deps: {
   }
 
   return {
-    async create(accountId, createdAt) {
+    async create(accountId) {
       const token = newToken();
       const at = nowMs();
       await commands.sessionCreate(
         sessionKey(token),
         accountKey(accountId),
         accountId,
-        createdAt ?? at,
+        at,
         at,
         ttlSeconds,
       );
