@@ -123,6 +123,10 @@ describe('styles.css', () => {
 
     expect(declaration('body', 'margin')).toBe('0');
     expect(declaration('body', 'background')).toBe('var(--canvas)');
+    // Text outside .rb-root (a Next.js error page, the route announcer) is also in Public Sans,
+    // and in Noto Sans Bengali on a Bengali page (TC-R1-38-88).
+    expect(declaration('body', 'font-family')).toBe('var(--font-sans)');
+    expect(declaration("html[lang='bn'] body", 'font-family')).toBe('var(--font-bn)');
     expect(declaration("html[data-text-size='90']", 'font-size')).toBe('90%');
     expect(declaration("html[data-text-size='120']", 'font-size')).toBe('120%');
     expect(declaration('.rb-modal-close', 'margin')).toBe('0');

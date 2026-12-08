@@ -91,9 +91,9 @@ describe('PortalShell with user events', () => {
     expect(form?.getAttribute('data-open')).toBe('false');
 
     // (5) A+ 2 times: one call for each click; the click does not submit the form.
-    const sizes = ['Smaller text', 'Normal text size', 'Larger text'];
+    const sizes = ['A- Smaller text', 'A Normal text size', 'A+ Larger text'];
     for (let i = 1; i <= 2; i += 1) {
-      const notCancelled = fireEvent.click(screen.getByRole('button', { name: 'Larger text' }));
+      const notCancelled = fireEvent.click(screen.getByRole('button', { name: 'A+ Larger text' }));
       expect(notCancelled).toBe(false);
       expect(spy).toHaveBeenCalledTimes(i);
       expect(spy).toHaveBeenLastCalledWith({ textSize: 120 });
@@ -111,7 +111,7 @@ describe('PortalShell with user events', () => {
   it('TC-R1-38-24 without onDisplayChange a click on A+ submits the form', () => {
     render(<UtilityBar lang="en" path="/profile" theme="light" textSize={100} />);
     const submitted: { size: string | null; returnTo: string | null }[] = [];
-    const larger = screen.getByRole('button', { name: 'Larger text' });
+    const larger = screen.getByRole('button', { name: 'A+ Larger text' });
     const form = larger.closest('form');
     expect(form).not.toBeNull();
     form?.addEventListener('submit', (event) => {
@@ -127,7 +127,7 @@ describe('PortalShell with user events', () => {
     expect(notCancelled).toBe(true);
     expect(submitted).toEqual([{ size: '120', returnTo: '/profile' }]);
     // The pressed state comes from the server after the 303; the component does not change it.
-    expect(pressed(['Smaller text', 'Normal text size', 'Larger text'])).toEqual([
+    expect(pressed(['A- Smaller text', 'A Normal text size', 'A+ Larger text'])).toEqual([
       'false',
       'true',
       'false',

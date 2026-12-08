@@ -69,10 +69,11 @@ describe('UtilityBar', () => {
     expect(size.querySelector('span')?.textContent).toBe('Text size');
     const sizeButtons = [...size.querySelectorAll('button')];
     expect(texts(sizeButtons)).toEqual(['A-', 'A', 'A+']);
+    // WCAG 2.5.3 (label in name): the name starts with the visible text.
     expect(sizeButtons.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Smaller text',
-      'Normal text size',
-      'Larger text',
+      'A- Smaller text',
+      'A Normal text size',
+      'A+ Larger text',
     ]);
     expect(sizeButtons.map((b) => b.getAttribute('aria-pressed'))).toEqual([
       'false',
@@ -163,9 +164,9 @@ describe('UtilityBar', () => {
     const size = one(host, '[role="group"][aria-label="লেখার আকার"]');
     expect(size.querySelector('span')?.textContent).toBe('লেখার আকার');
     expect([...size.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'লেখা ছোট করুন',
-      'স্বাভাবিক আকার',
-      'লেখা বড় করুন',
+      'A- লেখা ছোট করুন',
+      'A স্বাভাবিক আকার',
+      'A+ লেখা বড় করুন',
     ]);
     const theme = one(host, '[role="group"][aria-label="রঙের থিম"]');
     expect(texts(theme.querySelectorAll('button'))).toEqual(['সাধারণ', 'গাঢ়', 'উচ্চ কনট্রাস্ট']);
