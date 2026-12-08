@@ -928,9 +928,10 @@ describe('the change of the mobile number or the e-mail address', () => {
     const first = await changeOf(c, k1, body);
     expect(first.status).toBe(204);
     const next = newCookieOf(first);
-    // The second request with the new cookie: the tokens are used.
+    // The second request with the new cookie: the new value is already the value of the
+    // account, so the answer is 400 before any OTP call.
     const second = await changeOf(c, next, body);
-    expectError(second, 422, 'verification_invalid');
+    expectError(second, 400, 'bad_request');
     expect(sessionCookiesOf(second)).toEqual([]);
 
     const events = await w.auditEvents('account.contact_change');
