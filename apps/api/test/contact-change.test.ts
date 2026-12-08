@@ -33,6 +33,8 @@ import {
   type ApiApp,
   SESSION_COOKIE,
 } from './account-world.js';
+import type { AccountRuntime } from '../src/account/account.runtime.js';
+import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { CODE_PATTERN, contactToken, sendOf } from './account-flows.js';
 
 const world = useAccountWorld();
@@ -1436,5 +1438,59 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(resultOf(fourth)).toBe('account_limit');
     await w.idle();
     expect(w.fs.sent.filter((m) => m.to === '+919876500009')).toHaveLength(1);
+  });
+
+  it('TC-R1-06-121 (e) an error of the enqueue gives 500, and the place of the day is given back', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const cookie = await w.login(c, '9876500001', P1);
+    const tick = ticker(w);
+    const gate = await contactToken(
+      w,
+      sendOf(c),
+      cookie,
+      { channel: 'sms', target: 'old', newValue: '9876500003', to: '9876500001' },
+      tick,
+    );
+    const requestNew = (newValue: string) =>
+      otpOf(c, cookie, { channel: 'sms', target: 'new', newValue, oldToken: gate });
+    const members = async (): Promise<string[]> => {
+      const keys = await w.keys('contact:*');
+      return (await Promise.all(keys.map((key) => w.redis.smembers(key)))).flat();
+    };
+    // The enqueue of the notifier of C throws 1 time.
+    const { notifier } = c.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
+    const enqueue = notifier.enqueue.bind(notifier);
+    let failures = 0;
+    notifier.enqueue = (...args: Parameters<typeof enqueue>) => {
+      if (failures > 0) return enqueue(...args);
+      failures += 1;
+      return Promise.reject(new Error('enqueue failed'));
+    };
+
+    tick();
+    const failed = await requestNew('9876500004');
+    expect(failures).toBe(1);
+    expectError(failed, 500, 'internal_error');
+    const lines = eventsOf(c, 'contact_change_failed');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      errorName: 'Error',
+      requestId: failed.headers['x-request-id'],
+    });
+    expect(await members()).toEqual([]);
+
+    // The 3 places of the day stayed free.
+    for (const value of ['9876500005', '9876500006', '9876500003']) {
+      tick();
+      const res = await requestNew(value);
+      expect({ status: res.status, text: res.text }).toEqual({ status: 202, text: ACC });
+    }
+    expect(await members()).toHaveLength(3);
+    await w.idle();
+    expect(w.fs.sent.filter((m) => m.to === '+919876500004')).toEqual([]);
+    expectNoSecret(c.logs.text, [gate, tokenOfCookie(cookie)]);
   });
 });

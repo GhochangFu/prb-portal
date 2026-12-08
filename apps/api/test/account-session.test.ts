@@ -611,7 +611,7 @@ describe('the session', () => {
     raceBeforeGeneration(c, raceGeneration);
     const k1 = await w.login(c, '9876500001', P1);
     const token = await resetTokenOfA1(w);
-    const { set } = accountKeys(w, a1.id);
+    const { set, generation } = accountKeys(w, a1.id);
 
     // (a) The reset commits after the login read the account (and its hash of P1).
     let reset: request.Response | undefined;
@@ -671,6 +671,18 @@ describe('the session', () => {
     expectError(await c.send('get', ACCOUNT, { cookie: k2n }), 401, 'unauthorized');
     expect(await w.redis.smembers(set)).toEqual([]);
     expect(await sessionsOf(w, a1.id)).toEqual([]);
+
+    // (d) The generation key has no TTL after the reset of (c), and a rotation removes a TTL of
+    // an earlier version: the generation never goes back to an earlier value.
+    expect(await w.redis.ttl(generation)).toBe(-1);
+    await w.redis.expire(generation, 100);
+    const k4 = await w.login(c, '9876500001', P1);
+    const rotated = await c.send('put', PASSWORD, {
+      body: { currentPassword: P1, newPassword: P3 },
+      cookie: k4,
+    });
+    expect(rotated.status).toBe(204);
+    expect(await w.redis.ttl(generation)).toBe(-1);
     expectNoSecret(c.logs.text, [
       P1,
       P3,
@@ -680,6 +692,7 @@ describe('the session', () => {
       tokenOfCookie(k1),
       tokenOfCookie(k2),
       tokenOfCookie(k2n),
+      tokenOfCookie(k4),
     ]);
   });
 
