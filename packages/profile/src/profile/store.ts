@@ -262,6 +262,44 @@ export async function writeSection(
        returning version`.execute(trx);
     return versionOfResult(result.rows);
   }
+  if (change.section === 'address') {
+    const { permanent: p, communicationSameAsPermanent: same } = change.values;
+    // The address for communication is null when it is the same as the permanent address.
+    const c = change.values.communication;
+    if (expectedVersion === 0) {
+      const result = await sql<{ version: number }>`
+        insert into candidate_profile (account_id, version,
+          perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code,
+          perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm,
+          comm_line, comm_district_code, comm_subdivision_code, comm_police_station_code,
+          comm_post_office, comm_pin_code, comm_railway_station)
+        values (${accountId}, ${FIRST_VERSION},
+          ${p.line}, ${p.districtCode}, ${p.subdivisionCode}, ${p.policeStationCode},
+          ${p.postOffice}, ${p.pinCode}, ${p.railwayStation}, ${same},
+          ${c?.line ?? null}, ${c?.districtCode ?? null}, ${c?.subdivisionCode ?? null},
+          ${c?.policeStationCode ?? null}, ${c?.postOffice ?? null}, ${c?.pinCode ?? null},
+          ${c?.railwayStation ?? null})
+        on conflict (account_id) do nothing
+        returning version`.execute(trx);
+      return versionOfResult(result.rows);
+    }
+    const result = await sql<{ version: number }>`
+      update candidate_profile
+         set perm_line = ${p.line}, perm_district_code = ${p.districtCode},
+             perm_subdivision_code = ${p.subdivisionCode},
+             perm_police_station_code = ${p.policeStationCode},
+             perm_post_office = ${p.postOffice}, perm_pin_code = ${p.pinCode},
+             perm_railway_station = ${p.railwayStation}, comm_same_as_perm = ${same},
+             comm_line = ${c?.line ?? null}, comm_district_code = ${c?.districtCode ?? null},
+             comm_subdivision_code = ${c?.subdivisionCode ?? null},
+             comm_police_station_code = ${c?.policeStationCode ?? null},
+             comm_post_office = ${c?.postOffice ?? null}, comm_pin_code = ${c?.pinCode ?? null},
+             comm_railway_station = ${c?.railwayStation ?? null},
+             version = version + 1, updated_at = now()
+       where account_id = ${accountId} and version = ${expectedVersion}
+       returning version`.execute(trx);
+    return versionOfResult(result.rows);
+  }
   // The statements of the other sections come with their routes.
   throw new Error('profile_section_not_supported');
 }

@@ -6,8 +6,10 @@
 // A change of a section has the steps of planner decision P10: the body form (400), the field
 // rules (422 profile_invalid), the account and the row; then the same values give 200 with no
 // write (a retry after a lost answer), a version that is not the stored version gives 409
-// profile_changed, and else the write in 1 transaction with withAudit. The log lines have the
-// account ID, the section, the result and the request ID only: never a value of the profile.
+// profile_changed, and else the write in 1 transaction with withAudit. The address also has the
+// master checks (422 profile_invalid) after the read of the row, and again in the transaction
+// after the shared lock of the masters (planner decision P11). The log lines have the account ID,
+// the section, the result and the request ID only: never a value of the profile.
 import {
   BadRequestException,
   HttpException,
@@ -19,19 +21,26 @@ import { errorFields, withAudit } from '@prb/audit';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import {
   buildProfileView,
+  checkAddress,
+  checkAddressMasters,
   checkPersonal,
   decryptAadhaar,
+  lockMastersShared,
+  parseAddressForm,
   parsePersonalForm,
   readAddressMasters,
   readProfileRow,
   sectionDiff,
   writeSection,
+  type AddressSection,
+  type FieldError,
   type ProfileRow,
   type ProfileView,
   type SectionChange,
 } from '@prb/profile';
 import type { CandidateAccount } from '@prb/accounts';
 import type { Request } from 'express';
+import type { Kysely, Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
@@ -55,6 +64,35 @@ const OBJECT_TYPE = 'candidate_profile';
 // written. The error rolls back the audit row too.
 class VersionMoved extends Error {
   override readonly name = 'VersionMoved';
+}
+
+// The master checks of a change, with the pool or with the transaction of the write.
+type MasterCheck = (db: Kysely<unknown> | Transaction<unknown>) => Promise<FieldError[]>;
+
+// The master checks in the transaction found an error: a master load changed a row after the first
+// check. The error rolls back the audit row too.
+class MastersRefused extends Error {
+  override readonly name = 'MastersRefused';
+  constructor(readonly fields: FieldError[]) {
+    super('MastersRefused');
+  }
+}
+
+function profileInvalid(fields: FieldError[]): CodedHttpException {
+  return new CodedHttpException(422, 'profile_invalid', { fields });
+}
+
+// The errors of the master codes of the address: the permanent address, then the address for
+// communication when it is not the same.
+async function addressMasterErrors(
+  db: Kysely<unknown> | Transaction<unknown>,
+  values: AddressSection,
+): Promise<FieldError[]> {
+  const fields = await checkAddressMasters(db, 'permanent', values.permanent);
+  if (values.communication !== null) {
+    fields.push(...(await checkAddressMasters(db, 'communication', values.communication)));
+  }
+  return fields;
 }
 
 // A row with no values: the base of the first write of an account.
@@ -127,16 +165,33 @@ export class ProfileService {
     const form = parsePersonalForm(body);
     if (!form.ok) throw new BadRequestException();
     const checked = checkPersonal(form.value);
-    if (!checked.ok) {
-      throw new CodedHttpException(422, 'profile_invalid', { fields: checked.fields });
-    }
+    if (!checked.ok) throw profileInvalid(checked.fields);
     return this.save(req, form.value.version, { section: 'personal', values: checked.value });
   }
 
+  // The address, with the master checks. Throws BadRequestException (400), CodedHttpException
+  // (422 profile_invalid, 409 profile_changed).
+  saveAddress(req: Request, body: unknown): Promise<ProfileView> {
+    const form = parseAddressForm(body);
+    if (!form.ok) throw new BadRequestException();
+    const checked = checkAddress(form.value);
+    if (!checked.ok) throw profileInvalid(checked.fields);
+    const values = checked.value;
+    return this.save(req, form.value.version, { section: 'address', values }, (db) =>
+      addressMasterErrors(db, values),
+    );
+  }
+
   // The common steps of a change after the body form and the field rules (planner decision P10).
-  // An error that is not an HttpException gives 1 log line profile_update_failed (the name and
-  // the code of the error, and changeCommitted) and InternalServerErrorException (500).
-  private async save(req: Request, version: number, change: FormChange): Promise<ProfileView> {
+  // masters: the master checks of the change. An error that is not an HttpException gives 1 log
+  // line profile_update_failed (the name and the code of the error, and changeCommitted) and
+  // InternalServerErrorException (500).
+  private async save(
+    req: Request,
+    version: number,
+    change: FormChange,
+    masters?: MasterCheck,
+  ): Promise<ProfileView> {
     const { db } = this.runtime;
     const requestId = requestIdOf(req);
     const { section } = change;
@@ -147,6 +202,10 @@ export class ProfileService {
       const { account } = await sessionAccountOf(this.runtime, req);
       const row = await readProfileRow(db, account.id);
       const aadhaarLast4 = this.last4Of(account.id, row);
+      if (masters !== undefined) {
+        const fields = await masters(db);
+        if (fields.length > 0) throw profileInvalid(fields);
+      }
 
       const diff = sectionDiff(row, change);
       if (diff === null) return await this.unchanged(req, account, row, aadhaarLast4, section);
@@ -162,11 +221,19 @@ export class ProfileService {
       let written: number | undefined;
       try {
         written = await withAudit(db, context, async (trx) => {
+          if (masters !== undefined) {
+            // The lock comes first: a master load waits for this transaction, or this
+            // transaction waits for the load and checks its rows.
+            await lockMastersShared(trx);
+            const fields = await masters(trx);
+            if (fields.length > 0) throw new MastersRefused(fields);
+          }
           const next = await writeSection(trx, account.id, version, change);
           if (next === undefined) throw new VersionMoved();
           return next;
         });
       } catch (error) {
+        if (error instanceof MastersRefused) throw profileInvalid(error.fields);
         if (!(error instanceof VersionMoved)) throw error;
       }
       if (written === undefined) {

@@ -17,12 +17,14 @@ export {
   encryptAadhaar,
 } from './aadhaar/crypto.js';
 export type { AadhaarCipherText, AadhaarCryptoErrorCode } from './aadhaar/crypto.js';
-// The masters: the read functions, the loader and the lock.
+// The masters: the read functions, the checks of an address, the loader and the lock.
 export {
   MASTERS_LOCK,
+  checkAddressMasters,
   listDistricts,
   listPoliceStations,
   listSubdivisions,
+  lockMastersShared,
 } from './masters/store.js';
 export type { MasterItem } from './masters/store.js';
 export { MasterLoadError, loadMasters } from './masters/loader.js';

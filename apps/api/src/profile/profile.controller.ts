@@ -19,4 +19,9 @@ export class ProfileController {
   personal(@Req() req: Request, @Body() body: unknown): Promise<ProfileView> {
     return this.profiles.savePersonal(req, body);
   }
+
+  @Put('address')
+  address(@Req() req: Request, @Body() body: unknown): Promise<ProfileView> {
+    return this.profiles.saveAddress(req, body);
+  }
 }
