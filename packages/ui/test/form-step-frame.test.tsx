@@ -363,6 +363,18 @@ describe('FormStepFrame', () => {
   });
 });
 
+describe('the steps on a phone (owner answer Q2)', () => {
+  // Owner, 2026-12-08: "On a phone (< 60rem), the step list is visually hidden, as in the mockup,
+  // but a screen reader still reads it. Use a visually-hidden class, not display:none. It must not
+  // use an inline style (CSP)." The CSS check is in styles.test.ts; the browser check is TC-R1-38-40 (320 px)
+  // in the gallery e2e.
+  it('TC-R1-38-40 (Q2) the steps nav has the class rb-sr-narrow and no style attribute', () => {
+    const { html, root } = render(props({ current: 2 }));
+    expect(stepsNav(root).classList.contains('rb-sr-narrow')).toBe(true);
+    expect(html).not.toContain(' style="');
+  });
+});
+
 describe('frameFixtures', () => {
   function fixture(params: Record<string, string | undefined>): Rendered {
     const entry = frameFixtures['form-step-frame'];

@@ -169,4 +169,27 @@ describe('styles.css', () => {
     expect(rulesWith(rules, '.rb-badge-neutral')).toEqual([]);
     expect(rulesWith(rules, '.rb-notice-info')).toEqual([]);
   });
+
+  // Owner answer Q2, 2026-12-08: under 60rem the step list is visually hidden, not display:none,
+  // so a screen reader still reads it. With the focus inside (a done step link), it shows.
+  const phone = (rule: CssRule): boolean => rule.media.some((media) => media.includes('60rem'));
+
+  it('TC-R1-38-40 (Q2) under 60rem rb-sr-narrow hides the box only, and no rule removes the steps', () => {
+    const hide = rulesWith(rules, '.rb-sr-narrow:not(:focus-within)').filter(phone);
+    expect(hide.length).toBeGreaterThan(0);
+    expect(valueOf(hide, 'position')).toBe('absolute');
+    expect(valueOf(hide, 'width')).toBe('1px');
+    expect(valueOf(hide, 'height')).toBe('1px');
+    expect(valueOf(hide, 'overflow')).toBe('hidden');
+    expect(valueOf(hide, 'clip-path')).toBe('inset(50%)');
+    expect(valueOf(hide, 'display')).toBeUndefined();
+    expect(valueOf(hide, 'visibility')).toBeUndefined();
+    for (const selector of ['.rb-vsteps-wrap', '.rb-vsteps', '.rb-sr-narrow']) {
+      const removed = rulesWith(rules, selector).filter(
+        (rule) =>
+          valueOf([rule], 'display') === 'none' || valueOf([rule], 'visibility') === 'hidden',
+      );
+      expect(removed, selector).toEqual([]);
+    }
+  });
 });

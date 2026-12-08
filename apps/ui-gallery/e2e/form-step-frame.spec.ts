@@ -1,7 +1,7 @@
 // The form-step frame in a real Chromium (Task 9 of R1-38): the 3, 2 and 1 column layouts
 // (TC-R1-38-40) and the keyboard order (TC-R1-38-41).
 import { expect, type Page, test } from '@playwright/test';
-import { open, V1100, V1280, V390 } from './helpers.js';
+import { open, runAxe, V1100, V1280, V320, V390 } from './helpers.js';
 
 async function box(page: Page, selector: string) {
   const result = await page.locator(selector).first().boundingBox();
@@ -25,6 +25,36 @@ async function tabThrough(page: Page, label: string): Promise<string[]> {
     names.push(name);
   }
   return names;
+}
+
+/** The step list is not seen (a box of 1 px or less) but it is in the accessibility tree (Q2). */
+async function expectStepsOnlyForScreenReaders(page: Page): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Application steps' });
+  await expect(nav).toHaveCount(1);
+  await expect(nav.getByRole('listitem')).toHaveCount(5);
+  await expect(nav).toMatchAriaSnapshot(`
+    - navigation "Application steps":
+      - list:
+        - listitem:
+          - link "Personal and educational details"
+          - text: Completed
+        - listitem: Communication and other details In progress
+        - listitem: Upload photo and signature Not started
+        - listitem: Preview and declaration Not started
+        - listitem: Payment Not started
+  `);
+  const size = await box(page, '.rb-vsteps-wrap');
+  expect(size.width).toBeLessThanOrEqual(1);
+  expect(size.height).toBeLessThanOrEqual(1);
+  const style = await page.locator('.rb-vsteps-wrap').evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return {
+      display: computed.display,
+      visibility: computed.visibility,
+      inline: element.getAttribute('style'),
+    };
+  });
+  expect(style).toEqual({ display: 'block', visibility: 'visible', inline: null });
 }
 
 test('TC-R1-38-40 the frame has 3 columns, then 2, then 1 with the progress line', async ({
@@ -59,7 +89,7 @@ test('TC-R1-38-40 the frame has 3 columns, then 2, then 1 with the progress line
   await expect(page.locator('.rb-mstep')).toContainText(
     'Step 2 of 5: Communication and other details',
   );
-  await expect(page.locator('.rb-vsteps')).toBeHidden();
+  await expectStepsOnlyForScreenReaders(page);
   const main3 = await box(page, '.rb-app-main');
   const aside3 = await box(page, '.rb-aside');
   expect(aside3.y).toBeGreaterThanOrEqual(main3.y + main3.height);
@@ -136,4 +166,25 @@ test('TC-R1-38-41 (b) no step of a locked application gets the focus', async ({ 
   const order = await frameOrder(page);
   expect(order.map((item) => item.name)).toContain('Help and contact');
   expect(order.filter((item) => item.inSteps)).toEqual([]);
+});
+
+test('TC-R1-38-40 (Q2) at 320 px the step names are for screen readers only; axe passes', async ({
+  page,
+}) => {
+  await page.setViewportSize(V320);
+  await open(page, 'form-step-frame', { params: { current: '2' } });
+  await expect(page.locator('.rb-mstep')).toBeVisible();
+  await expectStepsOnlyForScreenReaders(page);
+
+  // The done step is a link. With the focus on it, the steps show, so the focus is seen (2.4.7).
+  await page.locator('.rb-vsteps a').focus();
+  await expect(page.locator('.rb-vsteps a')).toBeVisible();
+  await expect(page.locator('.rb-vsteps a')).toBeInViewport();
+  const shown = await box(page, '.rb-vsteps-wrap');
+  expect(shown.width).toBeGreaterThan(200);
+  await page.locator('.rb-vsteps a').blur();
+  expect((await box(page, '.rb-vsteps-wrap')).width).toBeLessThanOrEqual(1);
+
+  const result = await runAxe(page);
+  expect(result.violations.map((violation) => violation.id)).toEqual([]);
 });

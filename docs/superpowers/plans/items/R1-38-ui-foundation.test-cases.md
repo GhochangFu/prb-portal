@@ -82,6 +82,21 @@ that the file has the client directive. The same run found that a digit typed in
 box 1 cleared boxes 3 to 6 (TC-R1-38-50 (3b)): only the full code is an autofill. This is a
 decision of the lead agent, not an owner decision.
 
+**Owner repairs (2026-12-08).** The owner answered Q1 to Q8 on PR #32 and asked for 4 repairs.
+The test cases change as follows:
+
+- TC-R1-38-40: at `V390` and at `V320` the step list is not seen (a box of 1 px or less), but the
+  5 step names are in the accessibility tree (owner answer Q2). The class `rb-sr-narrow` hides it
+  visually under 60rem, with no `display: none` and no inline style. With the focus on a done-step
+  link, the list shows (WCAG 2.4.7). axe passes at `V320`.
+- TC-R1-38-50 (7): a paste drops each character that is not a digit, as typing does: `123456\n`,
+  ` 123 456 ` and `123-456` fill the 6 boxes; `48a913` fills boxes 1 to 5. (8): a paste with no
+  digit changes nothing.
+- TC-R1-38-51: when `onResend` fails (a rejected promise or an error), the busy state ends, and the
+  button can be clicked again.
+- TC-R1-38-44 (d): a busy `Button` with `href` has `aria-busy="true"`, `aria-disabled="true"`, the
+  spinner and `busyLabel`; a click on it is cancelled and does not call `onClick`.
+
 This file covers **phase B only**: the package `packages/ui` (tokens, self-hosted fonts, the shell,
 the form-step frame, the components of the mockups) and its use in `apps/portal` and
 `apps/console`. Phase A (UX design and mockups) is done and merged. Its test cases are not here.

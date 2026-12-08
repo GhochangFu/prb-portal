@@ -129,22 +129,37 @@ describe('OtpInput events', () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
-  it('TC-R1-38-50 (7) a paste with a letter changes nothing', () => {
+  it('TC-R1-38-50 (7) a paste drops each character that is not a digit (owner repair 2)', () => {
+    // Owner, 2026-12-08: "Remove each non-digit character, as handleInput does. Then fill the
+    // boxes." A copied code often has a line end, spaces or a dash.
+    for (const pasted of ['123456\n', ' 123 456 ', '123-456']) {
+      const { onComplete } = setup();
+      box(1).focus();
+      paste(box(1), pasted);
+      expect(values(), JSON.stringify(pasted)).toEqual(['1', '2', '3', '4', '5', '6']);
+      expect(document.activeElement).toBe(box(6));
+      expect(onComplete).toHaveBeenCalledTimes(1);
+      expect(onComplete).toHaveBeenCalledWith('123456');
+      cleanup();
+    }
+  });
+
+  it('TC-R1-38-50 (7) a paste of 48a913 keeps the 5 digits in boxes 1 to 5', () => {
     const { onComplete } = setup();
-    fireEvent.input(box(1), { target: { value: '7' } });
     box(1).focus();
     paste(box(1), '48a913');
-    expect(values()).toEqual(['7', '', '', '', '', '']);
-    expect(document.activeElement).toBe(box(1));
+    expect(values()).toEqual(['4', '8', '9', '1', '3', '']);
+    expect(document.activeElement).toBe(box(6));
     expect(onComplete).not.toHaveBeenCalled();
   });
 
-  it('TC-R1-38-50 (8) an empty paste changes nothing', () => {
+  it('TC-R1-38-50 (8) a paste with no digit changes nothing', () => {
     const { onComplete } = setup();
     fireEvent.input(box(1), { target: { value: '7' } });
     box(1).focus();
     paste(box(1), '');
     paste(box(1), '   ');
+    paste(box(1), 'abc-\n');
     expect(values()).toEqual(['7', '', '', '', '', '']);
     expect(document.activeElement).toBe(box(1));
     expect(onComplete).not.toHaveBeenCalled();
@@ -215,5 +230,43 @@ describe('OtpInput events', () => {
     });
     fireEvent.click(button);
     expect(onResend).toHaveBeenCalledTimes(2);
+  });
+
+  it('TC-R1-38-51 a failed resend ends the busy state (owner repair 3)', async () => {
+    // Owner, 2026-12-08: if onResend fails and the host changes neither resendAfter nor
+    // resendToken, the button must not stay disabled. The rejected promise ends the busy state.
+    let reject: (reason: unknown) => void = () => undefined;
+    const onResend = vi.fn(
+      () =>
+        new Promise<void>((_resolve, rejectPromise) => {
+          reject = rejectPromise;
+        }),
+    );
+    render(<OtpInput sentTo="x" resendAfter={0} onResend={onResend} />);
+    const button = screen.getByRole('button');
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    fireEvent.click(button);
+    expect(onResend).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      reject(new Error('network'));
+      await Promise.resolve();
+    });
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(button.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(button);
+    expect(onResend).toHaveBeenCalledTimes(2);
+  });
+
+  it('TC-R1-38-51 a resend that throws ends the busy state', () => {
+    const onResend = vi.fn(() => {
+      throw new Error('network');
+    });
+    render(<OtpInput sentTo="x" resendAfter={0} onResend={onResend} />);
+    const button = screen.getByRole('button');
+    expect(() => {
+      fireEvent.click(button);
+    }).toThrow('network');
+    expect(button.hasAttribute('aria-busy')).toBe(false);
   });
 });

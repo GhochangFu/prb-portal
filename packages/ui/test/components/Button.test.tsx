@@ -62,6 +62,41 @@ describe('Button', () => {
     expect(html).not.toContain('<button');
   });
 
+  it('TC-R1-38-44 (d) a busy link refuses a click (owner repair 4)', () => {
+    // Owner, 2026-12-08: with href, busy had no effect and a click still navigated.
+    const onClick = vi.fn();
+    render(
+      <Button variant="primary" href="/pay" busy busyLabel="Opening…" onClick={onClick}>
+        Pay ₹170 fee
+      </Button>,
+    );
+    const link = screen.getByRole('link');
+    expect(fireEvent.click(link)).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(link.getAttribute('aria-busy')).toBe('true');
+    expect(link.getAttribute('aria-disabled')).toBe('true');
+    expect(link.getAttribute('href')).toBe('/pay');
+    expect(link.querySelector('.rb-spinner')?.getAttribute('aria-hidden')).toBe('true');
+    expect(link.textContent).toBe('Opening…');
+  });
+
+  it('TC-R1-38-44 (d) a link that is not busy navigates and calls onClick', () => {
+    const onClick = vi.fn();
+    render(
+      <Button variant="primary" href="/pay" onClick={onClick}>
+        Pay ₹170 fee
+      </Button>,
+    );
+    const link = screen.getByRole('link');
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+    });
+    fireEvent.click(link);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(link.hasAttribute('aria-busy')).toBe(false);
+    expect(link.hasAttribute('aria-disabled')).toBe(false);
+  });
+
   it('TC-R1-38-44 (b) a busy button calls onClick 1 time and keeps the focus', () => {
     const spy = vi.fn();
     function Host() {
