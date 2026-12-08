@@ -17,7 +17,7 @@ import {
   smallConfig,
   textFields,
 } from './support/fixtures.js';
-import { gettersInput, holesInput } from './support/hostile.js';
+import { fewGettersInput, fewHolesInput, gettersInput, holesInput } from './support/hostile.js';
 import { mulberry32, randomJson } from './support/random.js';
 
 /** Calls `parseRuleConfig` and gives the errors. The test fails when the result is ok. */
@@ -688,12 +688,10 @@ describe('TC-R1-09-19 and TC-R1-09-17 bound the errors of holes and getters', ()
   it.each([
     ['holes', holesInput],
     ['getters', gettersInput],
-  ])('TC-R1-09-19 gives few errors for many %s', (_name, make) => {
-    const result = parseRuleConfig(make());
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.errors.length).toBeLessThanOrEqual(1000);
-    }
+    ['holes (under the copy budget)', fewHolesInput],
+    ['getters (under the copy budget)', fewGettersInput],
+  ])('TC-R1-09-19 gives 1 error for many %s', (_name, make) => {
+    expect(errorsOf(make())).toEqual([error('', 'invalid_value')]);
   });
 });
 
@@ -1080,5 +1078,40 @@ describe('TC-R1-09-20 gives all errors of a large condition', () => {
       rowOf(c, 'F2').channels = { Bad: 'x' };
     });
     expect(errorsOf(config)).toEqual([error('fee.rows[1].channels.Bad', 'invalid_value')]);
+  });
+});
+
+describe('TC-R1-09-19 (marker) a value that is not JSON data gives 1 error', () => {
+  function withCheck(check: unknown): JsonObject {
+    return s1((c) => {
+      listOf(objectOf(c, 'eligibility'), 'rules').push({
+        id: 'extra_rule',
+        kind: 'condition',
+        check,
+      });
+    });
+  }
+
+  it.each([
+    ['value', { op: 'eq', field: 'class_x_percent', value: Number.NaN }, 'value'],
+    ['field', { op: 'eq', field: () => 'a', value: 1 }, 'field'],
+  ])('gives 1 invalid_value for a bad leaf %s', (_name, check, key) => {
+    expect(errorsOf(withCheck(check))).toEqual([
+      error(`eligibility.rules[2].check.${key}`, 'invalid_value'),
+    ]);
+  });
+
+  it('(marker) gives too_deep for an input nested more than 64 levels', () => {
+    const config = s1();
+    let node: Record<string, unknown> = {};
+    objectOf(config, 'form').fields = [node];
+    for (let level = 0; level < 100; level += 1) {
+      const child: Record<string, unknown> = {};
+      node.label = child;
+      node = child;
+    }
+    const errors = errorsOf(config);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ code: 'too_deep' });
   });
 });
