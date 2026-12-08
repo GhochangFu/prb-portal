@@ -5,11 +5,24 @@ import { parseArgs } from 'node:util';
 import { CHECK_ERROR_EXIT, runCheck } from './check-command.js';
 import type { CliIo } from './check-command.js';
 import { DEFAULT_DRIVES_ROOT } from './files.js';
+import { RECORD_ERROR_EXIT, RECORD_USAGE, recordOptions, runRecord } from './record-command.js';
 import { collectSecrets, redact } from './redact.js';
 
 export type { CliIo } from './check-command.js';
 
-const USAGE = 'usage: drive-config check <file> [--root <dir>]';
+const CHECK_USAGE = 'usage: drive-config check <file> [--root <dir>]';
+
+/** The command of the arguments: the first argument that is not an option. */
+function commandOf(args: readonly string[]): string | undefined {
+  return args.find((arg) => !arg.startsWith('-'));
+}
+
+/** The usage line and the exit code of a usage error of the command. */
+function usageOf(command: string | undefined): { line: string; exit: number } {
+  return command === 'record'
+    ? { line: RECORD_USAGE, exit: RECORD_ERROR_EXIT }
+    : { line: CHECK_USAGE, exit: CHECK_ERROR_EXIT };
+}
 
 function isParseArgsError(error: unknown): error is TypeError & { code: string } {
   return (
@@ -27,19 +40,22 @@ function baseFolder(env: NodeJS.ProcessEnv): string {
 }
 
 async function dispatch(
-  argv: readonly string[],
+  args: readonly string[],
   env: NodeJS.ProcessEnv,
   io: CliIo,
 ): Promise<number> {
-  // pnpm can pass a first-level `--`.
-  const args = argv[0] === '--' ? argv.slice(1) : [...argv];
+  const usage = usageOf(commandOf(args));
   let parsed;
   try {
     parsed = parseArgs({
-      args,
+      args: [...args],
       allowPositionals: true,
       strict: true,
-      options: { root: { type: 'string' } },
+      options: {
+        root: { type: 'string' },
+        actor: { type: 'string' },
+        reason: { type: 'string' },
+      },
     });
   } catch (error) {
     if (!isParseArgsError(error)) {
@@ -49,21 +65,30 @@ async function dispatch(
     if (error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
       io.err('unknown option');
     }
-    io.err(USAGE);
-    return CHECK_ERROR_EXIT;
+    io.err(usage.line);
+    return usage.exit;
   }
   const [command, ...rest] = parsed.positionals;
   const [file] = rest;
-  if (command === 'check' && rest.length === 1 && file !== undefined) {
-    const base = baseFolder(env);
-    return runCheck(
-      resolve(base, file),
-      resolve(base, parsed.values.root ?? DEFAULT_DRIVES_ROOT),
-      io,
-    );
+  const { root, actor, reason } = parsed.values;
+  if (rest.length !== 1 || file === undefined) {
+    io.err(usage.line);
+    return usage.exit;
   }
-  io.err(USAGE);
-  return CHECK_ERROR_EXIT;
+  const base = baseFolder(env);
+  const paths = { file: resolve(base, file), root: resolve(base, root ?? DEFAULT_DRIVES_ROOT) };
+  if (command === 'check' && actor === undefined && reason === undefined) {
+    return runCheck(paths.file, paths.root, io);
+  }
+  if (command === 'record') {
+    // The options are checked before any read and any connection.
+    const options = recordOptions(actor, reason);
+    if (options !== null) {
+      return runRecord({ ...paths, ...options }, env, io);
+    }
+  }
+  io.err(usage.line);
+  return usage.exit;
 }
 
 /** Runs the command `drive-config` and gives the exit code. Never throws. */
@@ -81,10 +106,12 @@ export async function runDriveConfigCli(
       io.err(redact(line, secrets));
     },
   };
+  // pnpm can pass a first-level `--`.
+  const args = argv[0] === '--' ? argv.slice(1) : [...argv];
   try {
-    return await dispatch(argv, env, safe);
+    return await dispatch(args, env, safe);
   } catch {
     safe.err('unexpected error');
-    return CHECK_ERROR_EXIT;
+    return usageOf(commandOf(args)).exit;
   }
 }
