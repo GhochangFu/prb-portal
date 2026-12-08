@@ -1,0 +1,156 @@
+// The full flow (TC-R1-12-76): a new account from the registration API fills the whole profile
+// through the screens only, with the real clock.
+import type { Locator, Page } from '@playwright/test';
+import { testPassword } from '@prb/testing';
+import { rowValue } from './page-helpers';
+import { registerAccount } from './registration';
+import { ADDR1, ADDR2, AA1, EDU1, PERS1, spaced, type AccountInput } from './world';
+import { expect, test } from './fixtures';
+
+// The account A3 of TC-R1-12-76.
+const A3: AccountInput = {
+  name: 'অনন্যা মণ্ডল'.normalize('NFC'),
+  dateOfBirth: '2003-08-14',
+  mobile: '9876500003',
+  email: 'm9876500003@example.test',
+  password: testPassword('candidate'),
+};
+
+const PROFILE_ACTIONS = [
+  'profile.personal_update',
+  'profile.aadhaar_set',
+  'profile.address_update',
+  'profile.education_update',
+  'profile.languages_update',
+];
+
+async function save(page: Page, status: string): Promise<void> {
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText(status);
+}
+
+// The fields of 1 address in the group (fieldset) of the legend.
+async function fillAddress(group: Locator, address: typeof ADDR1): Promise<void> {
+  await group.getByLabel('House, street and locality').fill(address.line);
+  const district = group.getByLabel('District');
+  await district.selectOption(address.districtCode);
+  const subdivision = group.getByLabel('Subdivision');
+  await expect(subdivision).toBeEnabled();
+  await expect(subdivision.locator(`option[value="${address.subdivisionCode}"]`)).toHaveCount(1);
+  await subdivision.selectOption(address.subdivisionCode);
+  const station = group.getByLabel('Police station');
+  await expect(station).toBeEnabled();
+  await expect(station.locator(`option[value="${address.policeStationCode}"]`)).toHaveCount(1);
+  await station.selectOption(address.policeStationCode);
+  await group.getByLabel('Post office').fill(address.postOffice);
+  await group.getByLabel('PIN code').fill(address.pinCode);
+  await group.getByLabel('Nearest railway station').fill(address.railwayStation);
+}
+
+test.describe('the full flow of the profile', () => {
+  test('TC-R1-12-76 a new account fills the whole profile through the screens', async ({
+    page,
+    request,
+    world,
+  }) => {
+    test.setTimeout(120_000);
+    const registrationNumber = await registerAccount(request, world, A3);
+    expect(registrationNumber).toBe('WBPRB26R0000001');
+    await world.logIn(page, A3);
+    await page.goto('/profile');
+    await expect(page.locator('.rb-profile-meter')).toContainText('1 of 5 sections complete');
+
+    // The personal details.
+    await page.getByRole('link', { name: 'Edit personal details', exact: true }).click();
+    await page.getByLabel("Father's name").fill(PERS1.fatherName);
+    await page.getByLabel("Mother's name").fill(PERS1.motherName);
+    await page.getByLabel('Gender').selectOption(PERS1.gender);
+    await page.getByLabel('Category').selectOption(PERS1.category);
+    await save(page, 'Personal details saved.');
+
+    // The Aadhaar number.
+    await page.getByRole('link', { name: 'Change Aadhaar number (optional)', exact: true }).click();
+    await page.getByLabel('Aadhaar number (optional)', { exact: true }).fill(spaced(AA1));
+    await save(page, 'Aadhaar number saved.');
+
+    // The address: the permanent address, No, the address for communication.
+    await page.getByRole('link', { name: 'Edit address', exact: true }).click();
+    await fillAddress(page.getByRole('group', { name: 'Permanent address' }), ADDR1);
+    await page
+      .getByRole('group', {
+        name: 'Is your address for communication the same as your permanent address?',
+      })
+      .getByLabel('No', { exact: true })
+      .check();
+    await fillAddress(page.getByRole('group', { name: 'Address for communication' }), ADDR2);
+    await save(page, 'Address saved.');
+
+    // The education.
+    await page.getByRole('link', { name: 'Edit education', exact: true }).click();
+    const add = page.getByRole('button', { name: 'Add a qualification' });
+    for (const [index, item] of EDU1.entries()) {
+      await add.click();
+      const group = page.getByRole('group', { name: `Qualification ${String(index + 1)}` });
+      await group.getByLabel('Level').selectOption(item.level);
+      await group.getByLabel('Board').fill(item.board);
+      await group.getByLabel('Year').fill(String(item.year));
+      await group.getByLabel('Roll number').fill(item.rollNumber ?? '');
+    }
+    await save(page, 'Education saved.');
+
+    // The languages.
+    await page.getByRole('link', { name: 'Edit language', exact: true }).click();
+    await page
+      .getByRole('group', { name: /^Bengali/ })
+      .getByLabel('Read, write and speak')
+      .check();
+    await page
+      .getByRole('group', { name: /^Nepali/ })
+      .getByLabel('No')
+      .check();
+    await save(page, 'Language saved.');
+
+    // Reload the profile.
+    await page.goto('/profile');
+    await page.reload();
+    await expect(page.locator('.rb-profile-meter')).toContainText('5 of 5 sections complete');
+    const rows: [section: string, label: string, value: string][] = [
+      ['personal', "Candidate's name", A3.name],
+      ['personal', 'Date of birth', '14 August 2003'],
+      ['personal', "Father's name", PERS1.fatherName],
+      ['personal', "Mother's name", PERS1.motherName],
+      ['personal', 'Gender', 'Female'],
+      ['personal', 'Category', 'Other Backward Classes (OBC-A)'],
+      [
+        'address',
+        'Permanent address',
+        '12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303',
+      ],
+      ['address', 'Address for communication', `${ADDR2.line}, Kotwali, Nadia ${ADDR2.pinCode}`],
+      ['languages', 'Bengali', 'Read, write and speak'],
+      ['languages', 'Nepali', 'No'],
+    ];
+    for (const [section, label, value] of rows) {
+      await expect(rowValue(page, section, label), label).toHaveText(value);
+    }
+    await expect(rowValue(page, 'personal', 'Aadhaar number (optional)')).toContainText(
+      'XXXX XXXX 2346',
+    );
+    const madhyamik = rowValue(page, 'education', 'Madhyamik');
+    await expect(madhyamik).toContainText('West Bengal Board of Secondary Education, 2019');
+    await expect(madhyamik).toContainText('Roll number 0412 1190 0087');
+    await expect(rowValue(page, 'education', 'Higher Secondary')).toHaveText(
+      'West Bengal Council of Higher Secondary Education, 2021',
+    );
+
+    // The audit events of A3 after the registration.
+    const accountId = await world.accountIdOf(registrationNumber);
+    const actions = (await world.auditEvents(accountId)).map((event) => String(event.action));
+    const registered = actions.indexOf('account.register');
+    expect(registered).toBeGreaterThanOrEqual(0);
+    expect(actions.slice(registered + 1)).toEqual(PROFILE_ACTIONS);
+    const chain = await world.checkChain();
+    expect(chain).toHaveLength(2);
+    for (const result of chain) expect(result).toMatchObject({ status: 'ok', reason: null });
+  });
+});

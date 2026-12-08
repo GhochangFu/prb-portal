@@ -138,6 +138,7 @@ export interface World {
   logIn(page: Requester, input: AccountInput): Promise<void>;
   api(page: Requester): ProfileApi; // the profile PUT routes through page.request
   profileRow(accountId: string): Promise<Row | undefined>; // as prb_migrator
+  accountIdOf(registrationNumber: string): Promise<string>; // the ID of the account
   auditEvents(accountId: string): Promise<Row[]>; // the events of the actor, ordered by id
   checkChain(): Promise<ChainCheckResult[]>; // audit_link, then checkAuditChain of the 2 tables
   messages(): Promise<SentMessage[]>;
@@ -288,6 +289,16 @@ export function createWorld(connections: Connections): World {
         select * from candidate_profile where account_id = ${accountId}`.execute(migratorDb);
       return result.rows[0];
     },
+    accountIdOf: (registrationNumber) =>
+      asAdmin(async (c) => {
+        const result = await c.query<{ id: string }>(
+          'select id::text as id from candidate_account where registration_no = $1',
+          [registrationNumber],
+        );
+        const id = result.rows[0]?.id;
+        if (id === undefined) throw new Error(`no account ${registrationNumber}`);
+        return id;
+      }),
     auditEvents: (accountId) =>
       asAdmin(async (c) => {
         const result = await c.query<Row>(

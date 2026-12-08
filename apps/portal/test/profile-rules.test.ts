@@ -46,6 +46,7 @@ const FORMS: [file: string, check: string][] = [
   ['components/profile/AddressForm.tsx', 'checkAddress'],
   ['components/profile/EducationForm.tsx', 'checkEducation'],
   ['components/profile/LanguagesForm.tsx', 'checkLanguages'],
+  ['components/profile/AadhaarForm.tsx', 'checkAadhaar'],
 ];
 
 describe('the rules of the portal forms', () => {
