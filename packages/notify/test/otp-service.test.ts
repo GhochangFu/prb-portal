@@ -291,6 +291,48 @@ describe('the OTP service on Redis', () => {
     for (const text of tokens) expect(dump.includes(text)).toBe(false);
   });
 
+  it('TC-R1-06-106 a check of a token does not use the token and has the rules of the consume', async () => {
+    const w = world();
+    const b1 = target({ purpose: 'password_reset' });
+    const b2 = target({ recipient: '9876500003' });
+    nextCode(482913);
+    await w.service.requestOtp(b1);
+    const t1 = await token('482913', b1);
+    nextCode(105267);
+    await w.service.requestOtp(b2);
+    const t2 = await token('105267', b2);
+    const check = (item: Target, text: string) =>
+      w.service.checkVerification({ ...item, token: text });
+
+    // Many checks: true each time, and Redis does not change.
+    const before = await w.dump();
+    expect(await check(b1, t1)).toBe(true);
+    expect(await check(b1, t1)).toBe(true);
+    expect(await w.dump()).toBe(before);
+    // Another binding, another purpose, a bad form, an unknown token: false, and no change.
+    expect(await check(b1, t2)).toBe(false);
+    expect(await check(b2, t1)).toBe(false);
+    expect(await check(target(), t1)).toBe(false);
+    expect(await check(b1, 'abc')).toBe(false);
+    expect(await check(b1, 'A'.repeat(43))).toBe(false);
+    expect(await w.dump()).toBe(before);
+    // A wrong check does not remove the token: the consume still uses it 1 time.
+    expect(await w.service.consumeVerification({ ...b1, token: t1 })).toBe(true);
+    expect(await check(b1, t1)).toBe(false);
+    // The end of a token: valid at its last moment, not at its end.
+    w.at(599.999);
+    expect(await check(b2, t2)).toBe(true);
+    w.at(600);
+    expect(await check(b2, t2)).toBe(false);
+    // A bad target throws NotifyError before a Redis command.
+    const error: unknown = await check(target({ channel: 'fax' as 'sms' }), t2).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(NotifyError);
+    expect((error as NotifyError).code).toBe('invalid_channel');
+  });
+
   it('TC-R1-05-28 (service) the cooldown is for all purposes of 1 recipient', async () => {
     const w = world();
     expect(await request()).toEqual(ACCEPTED);

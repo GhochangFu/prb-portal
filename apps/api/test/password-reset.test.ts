@@ -3,6 +3,7 @@
 // the mobile number or the registration number; the OTP goes only to the mobile number of the
 // account. No answer shows whether an account exists. The complete changes the hash 1 time for 1
 // token, writes the audit rows, ends all sessions, removes the lock and sends the security notice.
+import { createHmac } from 'node:crypto';
 import { solveChallenge } from '@prb/bot-check';
 import { verifyPassword } from '@prb/accounts';
 import type request from 'supertest';
@@ -25,6 +26,7 @@ import {
   expectNoSecret,
   records,
   sessionCookiesOf,
+  setCookiesOf,
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
@@ -84,6 +86,15 @@ async function codeAfter(w: AccountWorld, before: number, to = A1_TO): Promise<s
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
   if (code === undefined) throw new Error('no OTP message for the recipient');
   return code;
+}
+
+// The headers of an answer without the values that differ for each request: the request ID, the
+// Date of the wall clock and the ETag (a hash of the body, which has the request ID).
+function headersOf(res: request.Response): Record<string, unknown> {
+  const skipped = new Set(['x-request-id', 'date', 'etag']);
+  return Object.fromEntries(
+    Object.entries(res.headers as Record<string, unknown>).filter(([name]) => !skipped.has(name)),
+  );
 }
 
 // The stored password hash of the account.
@@ -294,14 +305,17 @@ describe('the password reset', () => {
     expect(right.status).toBe(200);
     expect((right.body as { verified: boolean }).verified).toBe(true);
 
-    // A second request at the same clock: 429 with the same Retry-After (the decoy has the same
-    // cooldown).
+    // A second request at the same clock (owner answer Q17): the R1-05 cooldown refuses it, but
+    // the answer is the same 202 ACC, with no Retry-After, and no second message goes out.
     const knownAgain = await resetOtp(c, { login: 'WBPRB26R0000001' });
     const unknownAgain = await resetOtp(c, { login: 'WBPRB26R0009999' });
-    expectError(knownAgain, 429, 'too_many_requests');
-    expectError(unknownAgain, 429, 'too_many_requests');
-    expect(knownAgain.headers['retry-after']).toBe('60');
-    expect(unknownAgain.headers['retry-after']).toBe(knownAgain.headers['retry-after']);
+    for (const res of [knownAgain, unknownAgain]) {
+      expect(res.status).toBe(202);
+      expect(res.text).toBe(ACC);
+      expect(res.headers['retry-after']).toBeUndefined();
+    }
+    await w.idle();
+    expect(w.fs.sent).toHaveLength(1);
 
     // No answer and no log line has a mobile number.
     for (const res of [known, unknown, ananya, free, decoy, right, knownAgain, unknownAgain]) {
@@ -407,5 +421,131 @@ describe('the password reset', () => {
     expect(await verifyPassword(hash, loser)).toBe(false);
     expect(await w.auditEvents('account.password_reset')).toHaveLength(1);
     expect(records(c).filter((line) => line.event === 'password_reset_completed')).toHaveLength(1);
+  });
+
+  it('TC-R1-06-73 (Redis error) after the commit each step runs, and an error gives 500 with passwordChanged', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    await w.login(c, '9876500001', P1);
+    for (let i = 0; i < 5; i += 1) {
+      expectError(await loginOf(c, '9876500001', P2), 401, 'unauthorized');
+    }
+    expect(await w.keys('login:try:*')).toHaveLength(1);
+    const t1 = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
+    // The session set of A1 becomes a text: the end of all sessions fails (WRONGTYPE).
+    const sessionSet = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+      .update(`account:${a1.id}`)
+      .digest('hex')}`;
+    expect(await w.redis.exists(sessionSet)).toBe(1);
+    await w.redis.set(sessionSet, 'broken');
+
+    const res = await complete(c, '9876500001', t1, P3);
+    expectError(res, 500, 'internal_error');
+    // The password changed, and the steps after the end of the sessions ran.
+    expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
+    expect(await w.auditEvents('account.password_reset')).toHaveLength(1);
+    expect(await w.keys('login:try:*')).toEqual([]);
+    await w.idle();
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
+    expect(eventsOf(c, 'password_reset_completed')).toHaveLength(1);
+    const failed = eventsOf(c, 'password_reset_failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({
+      passwordChanged: true,
+      errorName: 'ReplyError',
+      requestId: res.headers['x-request-id'],
+    });
+    expectNoSecret(c.logs.text, [P3, t1, 'WRONGTYPE']);
+  });
+
+  it('TC-R1-06-103 the reset request does not show the limits of R1-05 (owner answer Q17)', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+
+    // A request for the mobile number M of A1 starts the cooldown of M.
+    const first = await resetOtp(c, { login: '9876500001' });
+    expect(first.status).toBe(202);
+    expect(first.text).toBe(ACC);
+    const cookie = setCookiesOf(first)
+      .find((text) => text.startsWith('prb_device='))
+      ?.split(';')[0];
+    if (cookie === undefined) throw new Error('no device cookie');
+    await w.idle();
+    expect(w.fs.sent).toHaveLength(1);
+
+    // Within 60 s, from the same device: R (the registration number of A1, so the cooldown of M)
+    // and R2 (no account) give the same answer.
+    w.at(30);
+    const r = await c.send('post', RESET_OTP, { body: { login: 'WBPRB26R0000001' }, cookie });
+    const r2 = await c.send('post', RESET_OTP, { body: { login: 'WBPRB26R0009999' }, cookie });
+    for (const res of [r, r2]) {
+      expect(res.status).toBe(202);
+      expect(res.text).toBe(ACC);
+      expect(res.headers['retry-after']).toBeUndefined();
+    }
+    expect(headersOf(r)).toStrictEqual(headersOf(r2));
+    await w.idle();
+    expect(w.fs.sent).toHaveLength(1);
+  });
+
+  it('TC-R1-06-104 the token is checked before the password rules, so a wrong token shows no account data', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const original = await storedHash(w, a1.id);
+
+    // (a) A wrong token with a password that has the mobile number of A1: the same 422
+    // verification_invalid for the 2 logins of A1, a mobile number and a registration number
+    // with no account.
+    const probe = '9876500001ab';
+    const answers = [];
+    for (const login of ['9876500001', 'WBPRB26R0000001', '9876500099', 'WBPRB26R0009999']) {
+      const res = await complete(c, login, 'x', probe);
+      expectError(res, 422, 'verification_invalid');
+      answers.push(withoutRequestId(res));
+    }
+    expect(new Set(answers).size).toBe(1);
+
+    // (b) A right token with a password that is too short: 422 password_too_short, and the
+    // token stays. Then the token completes.
+    const t1 = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
+    expectError(await complete(c, '9876500001', t1, 'short'), 422, 'password_too_short');
+    expect(await storedHash(w, a1.id)).toBe(original);
+    const done = await complete(c, '9876500001', t1, P3);
+    expect(done.status).toBe(204);
+    expect(await w.auditEvents('account.password_reset')).toHaveLength(1);
+  });
+
+  it('TC-R1-06-105 a limited verify gives the same answer as a wrong code (owner answer Q17)', async () => {
+    const w = world();
+    w.configure({ OTP_VERIFY_IP_LIMIT: '2' });
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const otp = await resetOtp(c, { login: '9876500001' });
+    expect(otp.text).toBe(ACC);
+    const code = await codeAfter(w, 0);
+    const wrong = code === '000000' ? '111111' : '000000';
+
+    // 2 wrong codes use the IP limit of the verify; the 3rd verify is limited, also with the
+    // right code.
+    const answers = [];
+    for (const value of [wrong, wrong, code]) {
+      const res = await resetVerify(c, { login: '9876500001', code: value });
+      expectError(res, 422, 'otp_invalid');
+      expect(res.headers['retry-after']).toBeUndefined();
+      answers.push(res);
+    }
+    expect(withoutRequestId(answers[2] as request.Response)).toBe(
+      withoutRequestId(answers[0] as request.Response),
+    );
+    expect(headersOf(answers[2] as request.Response)).toStrictEqual(
+      headersOf(answers[0] as request.Response),
+    );
   });
 });
