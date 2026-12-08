@@ -1,0 +1,227 @@
+{
+  "formatVersion": 1,
+  "points": [
+    {
+      "id": "O1",
+      "source": "doc 07 §8 point 1",
+      "drives": ["wbp_si_2024"],
+      "current": "Exam 33 uses the bands of MST_Category (higher limits, with E and O), not MST_Category_OLD_EID33.",
+      "question": "Which age bands did the advertisement of WBP SI 2024 give?",
+      "options": [
+        "A: the bands of MST_Category (G 20 to 30, with E and O).",
+        "B: the bands of MST_Category_OLD_EID33 (G 20 to 27)."
+      ],
+      "recommendation": "A. 13,341 submitted UR applications need the higher bands. The Board confirms with the advertisement."
+    },
+    {
+      "id": "O2",
+      "source": "doc 07 §8 point 2",
+      "drives": ["wbp_si_2024"],
+      "current": "Exam 33: a departmental candidate from another state gets the normal band.",
+      "question": "Does a departmental candidate from another state get the departmental age band?",
+      "options": [
+        "A: no, the normal band (legacy result).",
+        "B: yes, the departmental band for each state."
+      ],
+      "recommendation": "A, until the Board confirms with the advertisement."
+    },
+    {
+      "id": "O3",
+      "source": "doc 07 §8 point 3",
+      "drives": ["kp_cons_2024"],
+      "current": "Exam 32: the Ex band is 18 to 40 (the dates), not MaxAgeEx 33, 36, 38.",
+      "question": "Is the ex-serviceman band of KP Constable 2024 18 to 40 for each category?",
+      "options": [
+        "A: 18 to 40 (the legacy dates and the legacy result).",
+        "B: the MaxAgeEx values 33, 36 and 38."
+      ],
+      "recommendation": "A. The Board confirms with the advertisement."
+    },
+    {
+      "id": "O4",
+      "source": "doc 07 §8 point 4",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "min_age_after_service uses the exact service length; legacy uses whole years. The engine is not changed.",
+      "question": "\"Age minus service is 18 or more\": with the exact service length, or with whole years as legacy?",
+      "options": [
+        "A: the exact length (@prb/rules now; stricter in 5 test cases of each drive).",
+        "B: whole years as legacy (a new option of the part, a developer change of @prb/rules)."
+      ],
+      "recommendation": "B before a real drive uses a service band, as a small item of its own. R1-10 does not change the engine."
+    },
+    {
+      "id": "O5",
+      "source": "doc 07 §8 point 5",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Categories O and E pay the full fee. No legacy result exists.",
+      "question": "Which fee do the categories O (OBC) and E (EWS) pay?",
+      "options": [
+        "A: the full fee, as the legacy form charged.",
+        "B: another fee from the advertisement."
+      ],
+      "recommendation": "A. No legacy application has these categories."
+    },
+    {
+      "id": "O6",
+      "source": "doc 07 §8 point 6",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "Home Guard: exam 32 normal band, exam 34 Ex band.",
+      "question": "Is the Home Guard band different in the 2 constable drives?",
+      "options": [
+        "A: yes, as legacy (exam 32 the normal band, exam 34 the ex-serviceman band).",
+        "B: the same band in both."
+      ],
+      "recommendation": "A, until the Board confirms each advertisement."
+    },
+    {
+      "id": "O7",
+      "source": "doc 07 §8 point 7",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "Ex-servicemen: no minimum service. The service fields show for E.",
+      "question": "Does an ex-serviceman need a minimum service? Does the form ask the service length?",
+      "options": [
+        "A: no minimum; the form asks the length (legacy result).",
+        "B: a minimum of 6 years, as the legacy table says."
+      ],
+      "recommendation": "A."
+    },
+    {
+      "id": "O8",
+      "source": "doc 07 §8 point 8",
+      "drives": ["wbp_si_2024"],
+      "current": "The category change matrix of exam 33 is not in the R1-10 files. The edit item R1-22 configures it.",
+      "question": "Is the category change matrix of exam 33 a copy error (OBC-A to OBC-A not allowed)?",
+      "options": [
+        "A: not in the R1-10 files; the edit item R1-22 configures the matrix.",
+        "B: R1-22 copies the legacy matrix as it is."
+      ],
+      "recommendation": "A. The Board gives the correct matrix for R1-22."
+    },
+    {
+      "id": "O9",
+      "source": "doc 07 §8 point 9",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Class X year: a fixed maximum of 2023 in each file, not \"the current year\".",
+      "question": "How does a drive limit the Class X year?",
+      "options": [
+        "A: a fixed highest year in each file (2023 in the 4 files).",
+        "B: a new part \"not after the year of the reference date\"."
+      ],
+      "recommendation": "A."
+    },
+    {
+      "id": "O10",
+      "source": "doc 07 §8 point 10",
+      "drives": ["kp_si_2023", "wbp_si_2024"],
+      "current": "HS and graduation year checks, and the link of previous attempts to departmental candidates, run on the server too.",
+      "question": "Do the checks \"HS 2 years after Class X\", \"graduation 2 years after HS\" and \"previous attempts only for departmental candidates\" run on the server?",
+      "options": [
+        "A: yes (design §8.2; a direct request with wrong years is refused).",
+        "B: only in the browser, as legacy."
+      ],
+      "recommendation": "A."
+    },
+    {
+      "id": "O11",
+      "source": "R1-09 Q1",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "29 February: bornOnOrBefore goes back to 28 February, bornOnOrAfter goes forward to 1 March.",
+      "question": "Reference date minus N years on 29 February: which limits?",
+      "options": [
+        "A: the rule of R1-09 (born-on-or-before goes back to 28 February, born-on-or-after goes forward to 1 March).",
+        "B: another rule of the Board."
+      ],
+      "recommendation": "A. It agrees with doc 07 §3. No 2023–2024 drive had such a reference date."
+    },
+    {
+      "id": "O12",
+      "source": "R1-09 Q4",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "Service length at the end of a month (date arithmetic of R1-09).",
+      "question": "Service length when the month of the result has no such day (for example 31 March minus 1 month)?",
+      "options": [
+        "A: the date arithmetic of R1-09 (the last day of the month).",
+        "B: whole years only (see O4)."
+      ],
+      "recommendation": "The same decision as O4."
+    },
+    {
+      "id": "O13",
+      "source": "R1-09 Q5",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "A rule whose when is false is not in the rule list.",
+      "question": "Is a rule whose condition does not apply left out of the eligibility list?",
+      "options": ["A: yes (R1-09 now).", "B: it is in the list as \"does not apply\"."],
+      "recommendation": "A. The first screen with the list (R1-13) can ask again."
+    },
+    {
+      "id": "O14",
+      "source": "R1-09 (#29)",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "A fee row with an unknown when gives no fee (missing_value).",
+      "question": "A fee row needs a value that the candidate did not give: which fee shows?",
+      "options": ["A: no fee, with the code missing_value.", "B: the highest fee of the drive."],
+      "recommendation": "A."
+    },
+    {
+      "id": "O15",
+      "source": "doc 07 §4.3, §6",
+      "drives": ["wbp_si_2024"],
+      "current": "Exam 33, category E: not WB is refused (domicile_ur); EWS = Yes is allowed with E.",
+      "question": "Category E: is it for West Bengal only, and can it have EWS = Yes?",
+      "options": [
+        "A: another state is refused (domicile_ur); EWS = Yes is allowed with E.",
+        "B: E is allowed for each state."
+      ],
+      "recommendation": "A (doc 07 §6)."
+    },
+    {
+      "id": "O16",
+      "source": "doc 07 §4.1, §5",
+      "drives": ["kp_si_2023"],
+      "current": "Exam 31: the OA dates of MST_Category are not used (no departmental band).",
+      "question": "Does a departmental candidate of KP SI 2023 get the higher age band?",
+      "options": [
+        "A: no (legacy result; the OA dates of the table were not used).",
+        "B: yes, the OA band."
+      ],
+      "recommendation": "A, until the Board confirms with the advertisement."
+    },
+    {
+      "id": "O17",
+      "source": "doc 07 §7, §7.1",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "No challan channel. Only online and esahaj.",
+      "question": "Is there a challan payment channel?",
+      "options": [
+        "A: no; only online and esahaj (design §13, §8.7).",
+        "B: a challan channel with the bank charge of Rs. 36."
+      ],
+      "recommendation": "A. All legacy payments of the 4 drives were online."
+    },
+    {
+      "id": "O18",
+      "source": "doc 07 §2",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Edit window times 00:00:00 to 23:59:59 IST (doc 07 gives the days only).",
+      "question": "Which times does an edit window have?",
+      "options": [
+        "A: 00:00:00 of the first day to 23:59:59 of the last day, IST.",
+        "B: other times of the Board."
+      ],
+      "recommendation": "A."
+    },
+    {
+      "id": "O19",
+      "source": "doc 07 §6",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Legacy rules that the parts of R1-09 cannot express are in notConfigured of the drive, not in the configuration.",
+      "question": "4 legacy rules need a new part of the library. Are they necessary?",
+      "options": [
+        "A: yes, in a later item: MSP from-year, Class X year not before the birth year, the year of a previous attempt, the language list by district.",
+        "B: no."
+      ],
+      "recommendation": "A. 3 rules need a part \"compare with the year of a date field\"; the language list needs the masters of R1-12."
+    }
+  ]
+}
