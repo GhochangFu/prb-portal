@@ -3,7 +3,7 @@
 // of the second factor; the end of the pending state; the pending state is bound to 1 account; the
 // bounds of the body.
 import { randomBytes } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   IPA,
   IPB,
@@ -14,6 +14,7 @@ import {
   SESSION_SET_COOKIE,
   code,
   eventsOf,
+  records,
   newSecret,
   expectActor,
   expectError,
@@ -88,6 +89,32 @@ describe('login step 2', () => {
     const [event] = events;
     expectActor(event ?? {}, sa1.account, IPA, res);
     expect(event).toMatchObject({ object_type: 'staff_account', object_id: sa1.account.id });
+  });
+
+  it('TC-R1-07-27 (clean-up failure) a failed end of the pending state after the commit gives the session and 1 log line', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const pending = await pendingOf(w, m, sa1);
+    const { pending: store } = m.runtime();
+    const spy = vi.spyOn(store, 'end').mockRejectedValueOnce(new Error('redis down'));
+    const res = await m.send('post', SECOND_FACTOR, {
+      body: { code: code(secretOf(sa1), w.step()) },
+      cookie: pending,
+    });
+    spy.mockRestore();
+    expect(res.status).toBe(204);
+    const token = tokenIn(res, SESSION_SET_COOKIE) ?? '';
+    expect(token).not.toBe('');
+    expect((await m.send('get', ME, { cookie: `__Host-prb_staff=${token}` })).status).toBe(200);
+    expect(await w.auditEvents('staff.login')).toHaveLength(1);
+    const lines = eventsOf(m, 'staff_login_cleanup_failed');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ requestId: res.headers['x-request-id'] });
+    expect(eventsOf(m, 'staff_login_error')).toEqual([]);
+    const text = JSON.stringify(records(m));
+    expect(text).not.toContain(token);
+    expect(text).not.toContain(pending.slice(PENDING_COOKIE.length + 1));
   });
 
   it('TC-R1-07-28 the steps s-1 and s+1 pass, s-2 and s+2 do not', async () => {
