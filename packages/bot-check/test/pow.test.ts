@@ -1,8 +1,16 @@
 // The pow adapter and the gate on a real Redis (owner decision 2026-12-08: an own challenge behind
 // an adapter, a one-time mark in Redis).
 import { describe, expect, it } from 'vitest';
-import { solveChallenge } from '../src/index.js';
-import { IPA, T0, payloadOf, rightNonces, useBotWorld, wrongNonce } from './support/world.js';
+import { createPowAdapter, solveChallenge } from '../src/index.js';
+import {
+  IPA,
+  T0,
+  payloadOf,
+  rightNonces,
+  useBotWorld,
+  wrongNonce,
+  zeroBits,
+} from './support/world.js';
 
 const world = useBotWorld();
 
@@ -78,6 +86,45 @@ describe('the pow adapter', () => {
     });
     expect(none).toMatchObject({ allowed: false, reason: 'required' });
     expect(await w.keys('bot:used:*')).toEqual([]);
+  });
+
+  it('TC-R1-06-32 (bits) a difficulty that is not a multiple of 8 checks the bits of the last byte', async () => {
+    const w = world();
+    for (const bits of [9, 12]) {
+      const adapter = createPowAdapter({
+        redis: w.redis,
+        hmacKey: w.hmacKey,
+        difficultyBits: bits,
+        challengeTtlSeconds: 300,
+        now: w.now,
+      });
+      const x = adapter.issue('otp_request').challenge;
+      expect(payloadOf(x).bits).toBe(bits);
+      // A nonce with exactly bits - 1 zero bits (the full bytes are right, the last bit is not).
+      let edge = '';
+      for (let n = 0; edge === ''; n += 1) {
+        if (zeroBits(x, `e${String(n)}`) === bits - 1) edge = `e${String(n)}`;
+      }
+      expect(await adapter.verify('otp_request', { challenge: x, nonce: edge }), 'edge').toBe(
+        false,
+      );
+      expect(await adapter.verify('otp_request', { challenge: x, nonce: wrongNonce(x) })).toBe(
+        false,
+      );
+      expect(await w.keys('bot:used:*')).toEqual([]);
+      const [right = ''] = rightNonces(x, 1);
+      expect(zeroBits(x, right)).toBeGreaterThanOrEqual(bits);
+      expect(await adapter.verify('otp_request', { challenge: x, nonce: right }), 'right').toBe(
+        true,
+      );
+      // solveChallenge finds a solution of the same difficulty.
+      const y = adapter.issue('otp_request').challenge;
+      expect(zeroBits(y, solveChallenge(y))).toBeGreaterThanOrEqual(bits);
+      expect(await adapter.verify('otp_request', { challenge: y, nonce: solveChallenge(y) })).toBe(
+        true,
+      );
+      await w.redis.flushall();
+    }
   });
 
   it('TC-R1-06-33 a challenge is refused from its last second on', async () => {

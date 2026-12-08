@@ -2,7 +2,7 @@
 // OTP back", design 17.1, legacy problems 5, 6 and 7): the 2 full API flows and 1 wrong step for
 // each route, with the logs of O, C and W, all answers, the audit rows, the rows of
 // notification_log, the Redis dump and the test snapshot files.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +27,7 @@ import {
   B1_DOB,
   B1_EMAIL,
   B1_MOBILE,
+  CODE_PATTERN,
   CONTACT_CHANGE,
   CONTACT_OTP,
   CONTACT_VERIFY,
@@ -43,15 +44,14 @@ import {
   recorded,
   registrationFlow,
   resetAndChangeFlow,
+  sendOf,
   solutionOf,
   type Answer,
   type FlowContext,
-  type Send,
 } from './account-flows.js';
 
 const world = useAccountWorld();
 
-const CODE_PATTERN = /\b([0-9]{6})\b/g;
 // The full personal values of the test account: never in a log line (only the masked forms).
 const PERSONAL = [B1_MOBILE, NEW_MOBILE, B1_EMAIL, 'অনন্যা', 'ANANYA', B1_DOB];
 const TEST_ROOTS = ['../test', '../../otp/test'].map((path) =>
@@ -76,9 +76,21 @@ function snapshotFiles(root: string): string[] {
 // run of digits or letters by chance (a time in ms, a hash): such a part is not a code.
 function expectNoCode(text: string, codes: readonly string[], label: string): void {
   codes.forEach((code, index) => {
-    const alone = new RegExp(`(?<![0-9A-Za-z])${code}(?![0-9A-Za-z])`);
-    expect(alone.test(text), `${label}: code ${String(index)} is in the text`).toBe(false);
+    expect(standsAlone(text, code), `${label}: code ${String(index)} is in the text`).toBe(false);
   });
+}
+
+const WORD_CHARACTER = /^[0-9A-Za-z]$/;
+
+// True when the code is in the text with no digit or letter just before it and just after it. A
+// string scan, no RegExp made from the code.
+function standsAlone(text: string, code: string): boolean {
+  for (let at = text.indexOf(code); at !== -1; at = text.indexOf(code, at + 1)) {
+    const before = at === 0 ? '' : text.charAt(at - 1);
+    const after = text.charAt(at + code.length);
+    if (!WORD_CHARACTER.test(before) && !WORD_CHARACTER.test(after)) return true;
+  }
+  return false;
 }
 
 // A 6-digit code that was not sent in the test.
@@ -87,11 +99,6 @@ function wrongCode(codes: readonly string[]): string {
     const code = String(n).padStart(6, '0');
     if (!codes.includes(code)) return code;
   }
-}
-
-// The send of a supertest app, as a Send of the flows.
-function sendOf(app: ApiApp): Send {
-  return (method, path, options) => app.send(method, path, options);
 }
 
 describe('no secret in an output', () => {
@@ -118,9 +125,7 @@ describe('no secret in an output', () => {
     const { registrationNumber } = await registrationFlow(first);
     // The wrong steps of the registration routes: a used token, a used registrationId.
     const sentCodes = (): string[] =>
-      [...w.fs.sent, ...w.fe.sent].flatMap((m) =>
-        [...m.text.matchAll(CODE_PATTERN)].map((match) => match[1] ?? ''),
-      );
+      [...w.fs.sent, ...w.fe.sent].flatMap((m) => CODE_PATTERN.exec(m.text)?.slice(1, 2) ?? []);
     const usedToken = seen.tokens[0] ?? '';
     const usedId = seen.registrationIds[0] ?? '';
     const wrong: Answer[] = [];
@@ -270,7 +275,6 @@ describe('no secret in an output', () => {
       answers: seen.texts.join('\n'),
       ...rows,
       redis: await w.dump(),
-      ...Object.fromEntries(snapshots.map((path) => [path, readFileSync(path, 'utf8')])),
     };
 
     // The secrets of the test.

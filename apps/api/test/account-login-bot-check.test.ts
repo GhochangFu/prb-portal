@@ -20,14 +20,13 @@ import {
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
+  DEVICE_SET_COOKIE,
 } from './account-world.js';
 
 const world = useAccountWorld();
 
 // The defaults of the bot check (owner answer Q4).
 const DEFAULTS = { BOT_CHECK_IP_FREE: '10', BOT_CHECK_DEVICE_FREE: '5' };
-const DEVICE_SET_COOKIE =
-  /^prb_device=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$/;
 
 interface Issued {
   challenge: string;

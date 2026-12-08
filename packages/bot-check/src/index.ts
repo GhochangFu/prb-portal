@@ -1,5 +1,6 @@
 // The bot check of the OTP request, of the registration and of the login (design 16.1, owner
-// decision 2026-12-08, owner answer Q16): an own proof-of-work challenge behind an adapter, no third party.
+// decision 2026-12-08, owner answer Q16): an own proof-of-work challenge behind an adapter, no
+// third party.
 export { loadBotCheckConfig } from './config.js';
 export type { BotCheckConfig } from './config.js';
 export { BOT_CHECK_ACTIONS } from './challenge.js';

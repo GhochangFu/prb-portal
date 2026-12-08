@@ -21,6 +21,7 @@ import {
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
+  DEVICE_SET_COOKIE,
 } from './account-world.js';
 import { ANANYA, REG_START, draftKeys } from './registration-helpers.js';
 
@@ -32,8 +33,6 @@ const DEFAULTS = {
   BOT_CHECK_DEVICE_FREE: '5',
   BOT_CHECK_DIFFICULTY_BITS: '18',
 };
-const DEVICE_SET_COOKIE =
-  /^prb_device=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$/;
 
 interface Issued {
   challenge: string;

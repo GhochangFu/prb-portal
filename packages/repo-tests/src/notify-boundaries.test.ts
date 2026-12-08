@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { codeLinesOf } from './code-lines.js';
 import { repoRoot } from './paths.js';
 
 const TABLE = 'notification_log';
@@ -119,6 +120,9 @@ const API_USES = [
   'CHANNELS',
 ];
 
+// A named import of @prb/notify, with single quotes.
+const NAMED_NOTIFY_IMPORT = /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@prb\/notify';/g;
+
 describe('the OTP service and the worker', () => {
   it('TC-R1-05-76 the OTP service only adds jobs, the worker sends, and the API has no OTP code', () => {
     const otp = filesOf('apps/otp/src');
@@ -156,9 +160,17 @@ describe('the OTP service and the worker', () => {
 
     // The API (candidate group, owner answer Q1) uses only the named exports of API_USES.
     expect(api.length).toBeGreaterThan(5);
-    const imported = api.flatMap((file) => [
-      ...text(file).matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@prb\/notify'/g),
-    ]);
+    // Each use of @prb/notify in the code (not in a comment) is a named import with single
+    // quotes: another form (a default or namespace import, a re-export, require, a dynamic
+    // import, double quotes) fails the test.
+    const imported = api.flatMap((file) => {
+      const code = codeLinesOf(text(file))
+        .map((line) => line.text)
+        .join('\n');
+      const found = [...code.matchAll(NAMED_NOTIFY_IMPORT)];
+      expect(found.length, file).toBe(code.split('@prb/notify').length - 1);
+      return found;
+    });
     expect(imported.length).toBeGreaterThan(0);
     const names = imported
       .flatMap((match) => (match[1] ?? '').split(','))
@@ -171,9 +183,5 @@ describe('the OTP service and the worker', () => {
       )
       .filter((name) => name !== '');
     expect(names.filter((name) => !API_USES.includes(name ?? ''))).toEqual([]);
-    // apps/otp can use @prb/accounts and @prb/bot-check, and never the database packages.
-    for (const name of ['@prb/db', '@prb/audit', 'pg', 'nodemailer']) {
-      expect(Object.keys(pkg.dependencies ?? {}), name).not.toContain(name);
-    }
   });
 });

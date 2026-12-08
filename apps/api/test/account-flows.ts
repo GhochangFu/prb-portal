@@ -10,6 +10,7 @@ import {
   ACC,
   ACCOUNT,
   CHALLENGE,
+  CODE_PATTERN,
   IPA,
   ORIGIN,
   OTP_REQUEST,
@@ -20,6 +21,7 @@ import {
   SESSION_SET_COOKIE,
   UA,
   type AccountWorld,
+  type ApiApp,
 } from './account-world.js';
 
 export const REG_START = '/candidate/v1/registration/start';
@@ -45,7 +47,8 @@ export const SECURITY_DLT_ID = '1007000000000000015';
 // The resend cooldown of a recipient (60 s) and 1 s more.
 export const COOLDOWN_SECONDS = 61;
 
-const CODE_PATTERN = /\b([0-9]{6})\b/;
+// The 6 digits of an OTP code in a message: the only pattern of a code of the account tests.
+export { CODE_PATTERN };
 
 // An answer of supertest or of fetch: the parts that the flows read.
 export interface Answer {
@@ -60,6 +63,15 @@ export type Send = (
   path: string,
   options?: { body?: unknown; cookie?: string; ip?: string },
 ) => Promise<Answer>;
+
+// The send of a supertest app, as a Send of the flows.
+export function sendOf(app: ApiApp): Send {
+  return (method, path, options) => app.send(method, path, options);
+}
+
+// The routes whose answer gives a verification token: the OTP verify of O, the contact verify and
+// the reset verify.
+const VERIFY_PATHS = new Set([OTP_VERIFY, CONTACT_VERIFY, RESET_VERIFY]);
 
 // The values of the header Set-Cookie of an answer.
 export function setCookies(answer: Answer): string[] {
@@ -147,7 +159,8 @@ export function recorded(send: Send, seen: Seen): Send {
     let body: unknown = answer.body;
     if (answer.status < 300 && typeof body === 'object' && body !== null) {
       const given = { ...(body as Record<string, unknown>) };
-      if (typeof given.verificationToken === 'string') {
+      // Only a verify answer gives a verification token (global constraints).
+      if (VERIFY_PATHS.has(path) && typeof given.verificationToken === 'string') {
         seen.tokens.push(given.verificationToken);
         given.verificationToken = '<given>';
       }
@@ -287,33 +300,42 @@ export async function registrationFlow(ctx: FlowContext): Promise<RegistrationRe
   return { registrationNumber, cookie };
 }
 
-// A contact_change token from the 2 routes of the session: the OTP request, the code from FS,
-// the verify. `to` is the number that gets the code.
-async function contactToken(
-  ctx: FlowContext,
+// A contact_change token from the 2 routes of the session: the OTP request (after `before`, for
+// example 1 step of the clock), the code of the newest OTP message to `to` from FS or FE, the
+// verify. `to` is the normal recipient that gets the code (the value of the account for the target
+// old). The target new needs oldToken, a valid token of the current value (owner answer Q18). The
+// only contact_change token helper of the account tests.
+export async function contactToken(
+  w: AccountWorld,
+  send: Send,
   cookie: string,
-  input: { target: 'old' | 'new'; to: string; oldToken?: string },
+  input: {
+    channel: 'sms' | 'email';
+    target: 'old' | 'new';
+    newValue: string;
+    to: string;
+    oldToken?: string;
+  },
+  before?: () => void,
 ): Promise<string> {
-  const { c, w } = ctx;
-  const before = sentCount(w, 'sms');
-  const requested = await c('post', CONTACT_OTP, {
+  const { channel, target, newValue, oldToken } = input;
+  before?.();
+  const count = sentCount(w, channel);
+  const requested = await send('post', CONTACT_OTP, {
     cookie,
-    body: {
-      channel: 'sms',
-      target: input.target,
-      newValue: NEW_MOBILE,
-      ...(input.oldToken === undefined ? {} : { oldToken: input.oldToken }),
-    },
+    body: { channel, target, newValue, ...(oldToken === undefined ? {} : { oldToken }) },
   });
   expect(requested.status).toBe(202);
   expect(requested.text).toBe(ACC);
-  const code = await codeAfter(w, 'sms', addressOf('sms', input.to), before);
-  const verified = await c('post', CONTACT_VERIFY, {
+  const code = await codeAfter(w, channel, addressOf(channel, input.to), count);
+  const verified = await send('post', CONTACT_VERIFY, {
     cookie,
-    body: { channel: 'sms', target: input.target, newValue: NEW_MOBILE, code },
+    body: { channel, target, newValue, code },
   });
   expect(verified.status).toBe(200);
-  return (verified.body as { verificationToken: string }).verificationToken;
+  const body = verified.body as { verified: unknown; verificationToken: string };
+  expect(body.verified).toBe(true);
+  return body.verificationToken;
 }
 
 export interface ResetAndChangeResult {
@@ -356,8 +378,10 @@ export async function resetAndChangeFlow(
 
   // The reset OTP and the OTP of the old number go to the same number: the cooldown is between.
   await ctx.pause(COOLDOWN_SECONDS);
-  const oldToken = await contactToken(ctx, first, { target: 'old', to: B1_MOBILE });
-  const newToken = await contactToken(ctx, first, {
+  const sms = { channel: 'sms', newValue: NEW_MOBILE } as const;
+  const oldToken = await contactToken(w, c, first, { ...sms, target: 'old', to: B1_MOBILE });
+  const newToken = await contactToken(w, c, first, {
+    ...sms,
     target: 'new',
     to: NEW_MOBILE,
     oldToken,

@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { codeLinesOf } from './code-lines.js';
 import { repoRoot } from './paths.js';
 
 const ACCOUNTS_SOURCE = 'packages/accounts/src/';
@@ -33,13 +34,9 @@ function sourceFiles(): string[] {
   return files;
 }
 
-// The lines of the file, with the number (from 1) of each line. A comment line (it starts with
-// //, /* or *) is not SQL, so the result does not include it.
+// The code lines of the file (codeLinesOf): a comment is not SQL.
 function codeLines(file: string): { line: number; text: string }[] {
-  return readFileSync(join(repoRoot, file), 'utf8')
-    .split('\n')
-    .map((text, index) => ({ line: index + 1, text }))
-    .filter(({ text }) => !/^\s*(\/\/|\/\*|\*)/.test(text));
+  return codeLinesOf(readFileSync(join(repoRoot, file), 'utf8'));
 }
 
 function filesWith(files: readonly string[], word: string): string[] {
@@ -73,6 +70,26 @@ function productionUsersOfTestWorld(): string[] {
 }
 
 describe('the users of candidate_account', () => {
+  it('TC-R1-06-67 (support) the comment filter drops only // lines and /* */ blocks', () => {
+    const source = [
+      '// candidate_account in a line comment',
+      '/* candidate_account in a block',
+      ' * candidate_account in the block',
+      ' */',
+      '/** a doc comment */ const a = 1;',
+      'const b = 2',
+      '  * candidate_account;',
+      "const c = 'candidate_account'; // a trailing comment",
+      '/* 1 line */',
+    ].join('\n');
+    expect(codeLinesOf(source)).toEqual([
+      { line: 5, text: 'const a = 1;' },
+      { line: 6, text: 'const b = 2' },
+      { line: 7, text: '* candidate_account;' },
+      { line: 8, text: "const c = 'candidate_account'; // a trailing comment" },
+    ]);
+  });
+
   it('TC-R1-06-67 (boundary) only packages/accounts/src has SQL for candidate_account', () => {
     const files = sourceFiles();
     expect(files.length).toBeGreaterThan(20);

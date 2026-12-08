@@ -7,7 +7,8 @@ import { createHmac } from 'node:crypto';
 import { hashPassword, verifyPassword } from '@prb/accounts';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import type { PasswordHasher } from '../src/account/account.runtime.js';
+import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
+import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { UUID_V4 } from './helpers.js';
 import {
   ACCOUNT,
@@ -276,6 +277,9 @@ describe('the password change', () => {
     ]) {
       expectError(await change(c, k1, body), 400, 'bad_request');
     }
+    // No 400 took a try: the login deleted the counter, and it is still not there.
+    expect(await w.redis.hget(attemptKey(w, a1.id), 'count')).toBeNull();
+    expect(await w.keys('login:try:*')).toEqual([]);
     // A long new password within 512 units: the rules give 422.
     const long = await change(c, k1, { currentPassword: P1, newPassword: 'x'.repeat(512) });
     expectError(long, 422, 'password_too_long');
@@ -342,9 +346,14 @@ describe('the password change', () => {
     expect(await w.redis.exists(sessionSet)).toBe(1);
     await w.redis.set(sessionSet, 'broken');
 
+    const k1Key = w.sessionKey(tokenOfCookie(k1));
+    const k1Before = await w.redis.hgetall(k1Key);
     const res = await change(c, k1, { currentPassword: P1, newPassword: P3 });
     expectError(res, 500, 'internal_error');
     expect(sessionCookiesOf(res)).toEqual([]);
+    // The rotation and the end of all sessions failed before they deleted a key: the session of
+    // K1 is still there, with the same record.
+    expect(await w.redis.hgetall(k1Key)).toStrictEqual(k1Before);
     // The password changed, and the steps after the rotation ran.
     expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
     expect(await w.auditEvents('account.password_change')).toHaveLength(1);
@@ -359,5 +368,31 @@ describe('the password change', () => {
       requestId: res.headers['x-request-id'],
     });
     expectNoSecret(c.logs.text, [P1, P3, tokenOfCookie(k1), 'WRONGTYPE']);
+  });
+
+  it('TC-R1-06-75 (rotation error) when the rotation fails, all sessions end, and the answer is 500', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const k2 = await w.login(c, '9876500001', P1);
+    // The rotation fails; the end of all sessions works.
+    const sessions = c.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false }).sessions;
+    sessions.rotate = () => Promise.reject(new Error('rotation failed'));
+
+    const res = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expectError(res, 500, 'internal_error');
+    expect(sessionCookiesOf(res)).toEqual([]);
+    expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
+    // The fallback ended all sessions of A1: K1 and K2 give 401.
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+    expectError(await c.send('get', ACCOUNT, { cookie: k2 }), 401, 'unauthorized');
+    expect(await w.keys('sess:*')).toEqual([]);
+    await w.idle();
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
+    const failed = eventsOf(c, 'password_change_failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ changeCommitted: true, errorName: 'Error' });
   });
 });

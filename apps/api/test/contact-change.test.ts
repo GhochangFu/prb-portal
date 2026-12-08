@@ -32,6 +32,7 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
+import { CODE_PATTERN, contactToken, sendOf } from './account-flows.js';
 
 const world = useAccountWorld();
 
@@ -41,7 +42,6 @@ const CONTACT_CHANGE = '/candidate/v1/account/contact-change';
 const CONTACT_OTP_DLT_ID = '1007000000000000013';
 const SECURITY_DLT_ID = '1007000000000000015';
 const SECURITY_SUBJECT = 'WBPRB: your account was changed';
-const CODE_PATTERN = /\b([0-9]{6})\b/;
 // The resend cooldown of a recipient is 60 s: each OTP request of a test is 61 s after the last.
 const STEP_SECONDS = 61;
 
@@ -54,11 +54,6 @@ function ticker(w: AccountWorld, start = 0): () => void {
     seconds += STEP_SECONDS;
     w.at(seconds);
   };
-}
-
-// The address of a message of the fake adapters for a normal recipient.
-function addressOf(channel: Channel, normal: string): string {
-  return channel === 'sms' ? `+91${normal}` : normal;
 }
 
 // The code of the newest OTP message to the address after the first `before` messages.
@@ -94,40 +89,6 @@ function changeOf(
   body: Record<string, unknown>,
 ): Promise<request.Response> {
   return c.send('post', CONTACT_CHANGE, { body, cookie });
-}
-
-// A contact_change token from the 2 routes of the session: the OTP request (after 1 step of the
-// clock), the code from FS or FE, the verify. `to` is the normal recipient that the server gives
-// (the value of the account for the target old). The target new needs oldToken, a valid token of
-// the current value (owner answer Q18).
-async function contactToken(
-  w: AccountWorld,
-  c: ApiApp,
-  cookie: string,
-  tick: () => void,
-  input: { channel: Channel; target: Target; newValue: string; to: string; oldToken?: string },
-): Promise<string> {
-  const { channel, target, newValue, oldToken } = input;
-  tick();
-  const before = (channel === 'sms' ? w.fs.sent : w.fe.sent).length;
-  const requested = await otpOf(c, cookie, {
-    channel,
-    target,
-    newValue,
-    ...(oldToken === undefined ? {} : { oldToken }),
-  });
-  expect(requested.status).toBe(202);
-  expect(requested.text).toBe(ACC);
-  await w.idle();
-  const code = codeAfter(w, channel, addressOf(channel, input.to), before);
-  const verified = await c.send('post', CONTACT_VERIFY, {
-    cookie,
-    body: { channel, target, newValue, code },
-  });
-  expect(verified.status).toBe(200);
-  const body = verified.body as { verified: unknown; verificationToken: string };
-  expect(body.verified).toBe(true);
-  return body.verificationToken;
 }
 
 // The token of a Cookie header text prb_session=<token>.
@@ -386,19 +347,31 @@ describe('the change of the mobile number or the e-mail address', () => {
     const k1 = await w.login(c, '9876500001', P1);
     const k2 = await w.login(c, '9876500001', P1);
     const tick = ticker(w);
-    const to = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'old',
-      newValue: '9876500003',
-      to: '9876500001',
-    });
-    const tn = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'new',
-      newValue: '9876500003',
-      to: '9876500003',
-      oldToken: to,
-    });
+    const to = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'old',
+        newValue: '9876500003',
+        to: '9876500001',
+      },
+      tick,
+    );
+    const tn = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'new',
+        newValue: '9876500003',
+        to: '9876500003',
+        oldToken: to,
+      },
+      tick,
+    );
     const before = await w.auditCounts();
     const seedChanges = (await w.auditChanges('candidate_account')).length;
 
@@ -491,22 +464,34 @@ describe('the change of the mobile number or the e-mail address', () => {
     const k2 = await w.login(c, '9876500002', P2);
     const tick = ticker(w);
     const oldToken = () =>
-      contactToken(w, c, k1, tick, {
-        channel: 'sms',
-        target: 'old',
-        newValue: '9876500003',
-        to: '9876500001',
-      });
+      contactToken(
+        w,
+        sendOf(c),
+        k1,
+        {
+          channel: 'sms',
+          target: 'old',
+          newValue: '9876500003',
+          to: '9876500001',
+        },
+        tick,
+      );
     // The OTP of the new value needs a valid token of the current value (owner answer Q18): a
     // new token of 9876500001 for each, which no change uses.
     const newToken = async () =>
-      contactToken(w, c, k1, tick, {
-        channel: 'sms',
-        target: 'new',
-        newValue: '9876500003',
-        to: '9876500003',
-        oldToken: await oldToken(),
-      });
+      contactToken(
+        w,
+        sendOf(c),
+        k1,
+        {
+          channel: 'sms',
+          target: 'new',
+          newValue: '9876500003',
+          to: '9876500003',
+          oldToken: await oldToken(),
+        },
+        tick,
+      );
     const body = { channel: 'sms', newValue: '9876500003' };
 
     const expectUnchanged = async () => {
@@ -547,12 +532,18 @@ describe('the change of the mobile number or the e-mail address', () => {
       {
         name: '(e) TX and TN',
         make: async () => {
-          const a = await contactToken(w, c, k2, tick, {
-            channel: 'sms',
-            target: 'old',
-            newValue: '9876500003',
-            to: '9876500002',
-          });
+          const a = await contactToken(
+            w,
+            sendOf(c),
+            k2,
+            {
+              channel: 'sms',
+              target: 'old',
+              newValue: '9876500003',
+              to: '9876500002',
+            },
+            tick,
+          );
           const b = await newToken();
           return { old: [a, '9876500002'], fresh: [b, '9876500003'] };
         },
@@ -602,12 +593,18 @@ describe('the change of the mobile number or the e-mail address', () => {
     const k2 = await w.login(c, '9876500001', P1);
     const tick = ticker(w);
     const oldToken = () =>
-      contactToken(w, c, k1, tick, {
-        channel: 'email',
-        target: 'old',
-        newValue: 'free@example.test',
-        to: 'ananya@example.test',
-      });
+      contactToken(
+        w,
+        sendOf(c),
+        k1,
+        {
+          channel: 'email',
+          target: 'old',
+          newValue: 'free@example.test',
+          to: 'ananya@example.test',
+        },
+        tick,
+      );
 
     // The OTP requests for a taken and for a free address give the same answer. They need a
     // token of the current address (owner answer Q18).
@@ -631,9 +628,13 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(taken.text).toBe(ACC);
     expect(free.text).toBe(taken.text);
     await w.idle();
-    const toNew = w.fe.sent.filter((m) => m.to !== 'ananya@example.test');
-    expect(toNew.map((m) => m.to)).toEqual(['rahaman@example.test', 'free@example.test']);
-    expect(toNew.every((m) => CODE_PATTERN.test(m.text))).toBe(true);
+    // The full list: the OTP of the current address (the gate), then 1 OTP for each new address.
+    expect(w.fe.sent.map((m) => m.to)).toEqual([
+      'ananya@example.test',
+      'rahaman@example.test',
+      'free@example.test',
+    ]);
+    expect(w.fe.sent.every((m) => CODE_PATTERN.test(m.text))).toBe(true);
 
     // TN1 from the code of the taken address, TO1 for the old address.
     const verified = await c.send('post', CONTACT_VERIFY, {
@@ -690,13 +691,19 @@ describe('the change of the mobile number or the e-mail address', () => {
 
     // (c) A free address (new tokens): 204, no session changes.
     const to2b = await oldToken();
-    const tn2 = await contactToken(w, c, k1, tick, {
-      channel: 'email',
-      target: 'new',
-      newValue: 'Ananya.M@Example.test',
-      to: 'ananya.m@example.test',
-      oldToken: to2b,
-    });
+    const tn2 = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'email',
+        target: 'new',
+        newValue: 'Ananya.M@Example.test',
+        to: 'ananya.m@example.test',
+        oldToken: to2b,
+      },
+      tick,
+    );
     const done = await changeOf(c, k1, {
       channel: 'email',
       newValue: 'Ananya.M@Example.test',
@@ -758,8 +765,8 @@ describe('the change of the mobile number or the e-mail address', () => {
     const k1 = await w.login(c, '9876500001', P1);
     const k2 = await w.login(c, '9876500002', P2);
     const tick = ticker(w);
-    const token = (cookie: string, input: Parameters<typeof contactToken>[4]) =>
-      contactToken(w, c, cookie, tick, input);
+    const token = (cookie: string, input: Parameters<typeof contactToken>[3]) =>
+      contactToken(w, sendOf(c), cookie, input, tick);
     const answers: request.Response[] = [];
 
     // (a) The number of A2: 409.
@@ -916,20 +923,32 @@ describe('the change of the mobile number or the e-mail address', () => {
     const k1 = await w.login(c, '9876500001', P1);
     const tick = ticker(w);
     const old = (newValue: string) =>
-      contactToken(w, c, k1, tick, {
-        channel: 'email',
-        target: 'old',
-        newValue,
-        to: 'ananya@example.test',
-      });
+      contactToken(
+        w,
+        sendOf(c),
+        k1,
+        {
+          channel: 'email',
+          target: 'old',
+          newValue,
+          to: 'ananya@example.test',
+        },
+        tick,
+      );
     const fresh = (newValue: string, oldToken: string) =>
-      contactToken(w, c, k1, tick, {
-        channel: 'email',
-        target: 'new',
-        newValue,
-        to: newValue,
-        oldToken,
-      });
+      contactToken(
+        w,
+        sendOf(c),
+        k1,
+        {
+          channel: 'email',
+          target: 'new',
+          newValue,
+          to: newValue,
+          oldToken,
+        },
+        tick,
+      );
     const xOld = await old('x@example.test');
     const xNew = await fresh('x@example.test', xOld);
     const yOld = await old('y@example.test');
@@ -971,19 +990,31 @@ describe('the change of the mobile number or the e-mail address', () => {
     const c = await w.c();
     const k1 = await w.login(c, '9876500001', P1);
     const tick = ticker(w);
-    const to = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'old',
-      newValue: '9876500003',
-      to: '9876500001',
-    });
-    const tn = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'new',
-      newValue: '9876500003',
-      to: '9876500003',
-      oldToken: to,
-    });
+    const to = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'old',
+        newValue: '9876500003',
+        to: '9876500001',
+      },
+      tick,
+    );
+    const tn = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'new',
+        newValue: '9876500003',
+        to: '9876500003',
+        oldToken: to,
+      },
+      tick,
+    );
     const body = { channel: 'sms', newValue: '9876500003', oldToken: to, newToken: tn };
 
     const first = await changeOf(c, k1, body);
@@ -1010,19 +1041,31 @@ describe('the change of the mobile number or the e-mail address', () => {
     const c = await w.c();
     const k1 = await w.login(c, '9876500001', P1);
     const tick = ticker(w);
-    const to = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'old',
-      newValue: '9876500003',
-      to: '9876500001',
-    });
-    const tn = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'new',
-      newValue: '9876500003',
-      to: '9876500003',
-      oldToken: to,
-    });
+    const to = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'old',
+        newValue: '9876500003',
+        to: '9876500001',
+      },
+      tick,
+    );
+    const tn = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'new',
+        newValue: '9876500003',
+        to: '9876500003',
+        oldToken: to,
+      },
+      tick,
+    );
     // The session set of A1 becomes a text: the rotation and the end of all sessions fail
     // (WRONGTYPE).
     const sessionSet = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
@@ -1064,19 +1107,31 @@ describe('the change of the mobile number or the e-mail address', () => {
     const c = await w.c();
     const k1 = await w.login(c, '9876500001', P1);
     const tick = ticker(w);
-    const to = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'old',
-      newValue: '9876500003',
-      to: '9876500001',
-    });
-    const tn = await contactToken(w, c, k1, tick, {
-      channel: 'sms',
-      target: 'new',
-      newValue: '9876500003',
-      to: '9876500003',
-      oldToken: to,
-    });
+    const to = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'old',
+        newValue: '9876500003',
+        to: '9876500001',
+      },
+      tick,
+    );
+    const tn = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        channel: 'sms',
+        target: 'new',
+        newValue: '9876500003',
+        to: '9876500003',
+        oldToken: to,
+      },
+      tick,
+    );
     const body = { channel: 'sms', newValue: '9876500003', oldToken: to, newToken: tn };
     // Another Origin or no Origin: 403. Extra keys, a missing key, bad tokens: 400.
     const evil = await c.send('post', CONTACT_CHANGE, {
@@ -1127,12 +1182,18 @@ describe('the change of the mobile number or the e-mail address', () => {
     // The results of the log lines contact_change_otp, in the order of the requests.
     const results: string[] = [];
     const oldToken = async (to: string, newValue: string) => {
-      const token = await contactToken(w, c, cookie, tick, {
-        channel: 'sms',
-        target: 'old',
-        newValue,
-        to,
-      });
+      const token = await contactToken(
+        w,
+        sendOf(c),
+        cookie,
+        {
+          channel: 'sms',
+          target: 'old',
+          newValue,
+          to,
+        },
+        tick,
+      );
       results.push('accepted');
       return token;
     };

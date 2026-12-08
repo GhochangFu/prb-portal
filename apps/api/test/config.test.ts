@@ -141,7 +141,8 @@ describe('loadApiConfig, candidate accounts', () => {
     for (const bad of [String(min - 1), String(max + 1)]) {
       const error = failure(() => loadApiConfig({ ...env, [name]: bad }));
       expect(error.variables).toEqual([name]);
-      expectNoValue(error, secretsOf(env));
+      // The error has not the bad value itself.
+      expectNoValue(error, [bad, ...secretsOf(env)]);
     }
   });
 
@@ -181,6 +182,8 @@ describe('loadApiConfig, candidate accounts', () => {
     ]) {
       const error = failure(() => loadApiConfig({ ...env, PORTAL_ORIGIN: bad }));
       expect(error.variables, bad).toEqual(['PORTAL_ORIGIN']);
+      // The error has not the bad value itself (an empty value is in each text).
+      expectNoValue(error, bad === '' ? secretsOf(env) : [bad, ...secretsOf(env)]);
     }
     for (const nodeEnv of ['development', 'test']) {
       const origin = 'http://localhost:3101';
@@ -191,6 +194,7 @@ describe('loadApiConfig, candidate accounts', () => {
       loadApiConfig({ ...env, NODE_ENV: 'production', PORTAL_ORIGIN: 'http://localhost:3101' }),
     );
     expect(production.variables).toEqual(['PORTAL_ORIGIN']);
+    expectNoValue(production, ['http://localhost:3101', ...secretsOf(env)]);
   });
 
   it('TC-R1-06-03 (order) 1 ConfigError names all bad settings in the order of the plan', () => {

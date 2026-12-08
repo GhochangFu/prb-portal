@@ -4,7 +4,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import {
-  ACC,
   ACCOUNT,
   CHALLENGE,
   IPA,
@@ -18,7 +17,6 @@ import {
   setCookiesOf,
   useAccountWorld,
   type AccountWorld,
-  type ApiApp,
 } from './account-world.js';
 import {
   CONTACT_CHANGE,
@@ -31,6 +29,8 @@ import {
   RESET_COMPLETE,
   RESET_OTP,
   RESET_VERIFY,
+  contactToken,
+  sendOf,
 } from './account-flows.js';
 import { routesOf } from './helpers.js';
 
@@ -140,42 +140,6 @@ async function hashOf(w: AccountWorld, id: string): Promise<string | undefined> 
 async function resetToken(w: AccountWorld, at: number): Promise<string> {
   w.at(at);
   return w.tok('password_reset', 'sms', '9876500001', { direct: true });
-}
-
-// A contact_change token of A1 from the 2 routes of the session, with the OTP request at the clock
-// `at`. `to` is the number that gets the code.
-async function contactToken(
-  w: AccountWorld,
-  c: ApiApp,
-  cookie: string,
-  at: number,
-  input: { target: 'old' | 'new'; to: string; oldToken?: string },
-): Promise<string> {
-  w.at(at);
-  const before = w.fs.sent.length;
-  const requested = await c.send('post', CONTACT_OTP, {
-    cookie,
-    body: {
-      channel: 'sms',
-      target: input.target,
-      newValue: '9876500004',
-      ...(input.oldToken === undefined ? {} : { oldToken: input.oldToken }),
-    },
-  });
-  expect(requested.text).toBe(ACC);
-  await w.idle();
-  const message = w.fs.sent
-    .slice(before)
-    .filter((m) => m.to === `+91${input.to}`)
-    .at(-1);
-  const code = message === undefined ? undefined : /\b([0-9]{6})\b/.exec(message.text)?.[1];
-  if (code === undefined) throw new Error('no OTP message for the recipient');
-  const verified = await c.send('post', CONTACT_VERIFY, {
-    cookie,
-    body: { channel: 'sms', target: input.target, newValue: '9876500004', code },
-  });
-  expect(verified.status).toBe(200);
-  return (verified.body as { verificationToken: string }).verificationToken;
 }
 
 describe('the routes of the candidate group', () => {
@@ -311,12 +275,29 @@ describe('the routes of the candidate group', () => {
     // A1 changes its mobile number to 9876500004 (the routes of the contact change).
     w.at(62);
     const k1 = await w.login(c, '9876500001', P1);
-    const oldToken = await contactToken(w, c, k1, 122, { target: 'old', to: '9876500001' });
-    const newToken = await contactToken(w, c, k1, 123, {
-      target: 'new',
-      to: '9876500004',
-      oldToken,
-    });
+    const sms = { channel: 'sms', newValue: '9876500004' } as const;
+    const oldToken = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      {
+        ...sms,
+        target: 'old',
+        to: '9876500001',
+      },
+      () => {
+        w.at(122);
+      },
+    );
+    const newToken = await contactToken(
+      w,
+      sendOf(c),
+      k1,
+      { ...sms, target: 'new', to: '9876500004', oldToken },
+      () => {
+        w.at(123);
+      },
+    );
     const changed = await c.send('post', CONTACT_CHANGE, {
       cookie: k1,
       body: { channel: 'sms', newValue: '9876500004', oldToken, newToken },

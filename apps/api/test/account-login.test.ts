@@ -17,6 +17,7 @@ import {
   sessionCookiesOf,
   setCookiesOf,
   useAccountWorld,
+  DEVICE_SET_COOKIE,
 } from './account-world.js';
 
 const world = useAccountWorld();
@@ -86,7 +87,8 @@ describe('the login', () => {
     for (const body of cases) {
       const res = await c.send('post', SESSION, { body });
       expectError(res, 401, 'unauthorized');
-      expect(sessionCookiesOf(res)).toEqual([]);
+      // The only cookie is the device cookie of the bot check (a new device): no session cookie.
+      expect(setCookiesOf(res)).toEqual([expect.stringMatching(DEVICE_SET_COOKIE)]);
       headerNames.push(Object.keys(res.headers).sort());
     }
     for (const names of headerNames) expect(names).toEqual(headerNames[0]);

@@ -58,10 +58,13 @@ function pause(seconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 }
 
-// The form of a registration number of the IST year of the clock: ^WBPRB26R[0-9]{7}$ in 2026.
-function registrationPattern(now: Date): RegExp {
+// The form of a registration number. Characters 6 and 7 are the IST year.
+const REGISTRATION_NUMBER = /^WBPRB[0-9]{2}R[0-9]{7}$/;
+
+// The 2 digits of the IST year of the clock: '26' in 2026.
+function istYear(now: Date): string {
   const year = new Date(now.getTime() + IST_OFFSET_MS).getUTCFullYear() % 100;
-  return new RegExp(`^WBPRB${String(year).padStart(2, '0')}R[0-9]{7}$`);
+  return String(year).padStart(2, '0');
 }
 
 // O and C on real ports, and W.
@@ -85,8 +88,11 @@ describe('the account flows over HTTP', () => {
   it('TC-R1-06-88 registration, log out and log in over HTTP (regression guard)', async () => {
     const w = world();
     const ctx = await apps(w);
+    // The IST year is taken before the flow.
+    const year = istYear(w.now());
     const result = await registrationFlow(ctx);
-    expect(result.registrationNumber).toMatch(registrationPattern(w.now()));
+    expect(result.registrationNumber).toMatch(REGISTRATION_NUMBER);
+    expect(result.registrationNumber.slice(5, 7)).toBe(year);
     registrationNumber = result.registrationNumber;
 
     // The 2 OTP messages and the 2 notices with the registration number.

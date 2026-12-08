@@ -295,6 +295,35 @@ describe('the account store', () => {
     ).toBe(false);
     expect(await storedRow(a1.id)).toEqual(stored);
 
+    // An id that is not a UUID changes nothing and gives no database error (no cast of the text).
+    for (const id of ['not-a-uuid', '', `${a1.id}x`]) {
+      expect(
+        await withAudit(world.db, UPDATE_CONTEXT_OF_A1, (trx) =>
+          updatePasswordHash(trx, {
+            id,
+            passwordHash: newHash,
+            now: later,
+            expected: {},
+            setChangedAt: true,
+          }),
+        ),
+        id,
+      ).toBe(false);
+      expect(
+        await withAudit(world.db, UPDATE_CONTEXT_OF_A1, (trx) =>
+          updateContact(trx, {
+            id,
+            channel: 'sms',
+            oldValue: A1.mobile,
+            newValue: '9876500004',
+            now: later,
+          }),
+        ),
+        id,
+      ).toBe(false);
+    }
+    expect(await storedRow(a1.id)).toEqual(stored);
+
     // A rehash keeps password_changed_at; a change of password sets it.
     const rehashAt = new Date(T0.getTime() + 120_000);
     expect(

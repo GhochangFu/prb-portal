@@ -20,6 +20,7 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
+import { CODE_PATTERN } from './account-flows.js';
 import {
   ANANYA,
   REGISTRATION_ID,
@@ -38,7 +39,6 @@ import {
 const world = useAccountWorld();
 
 const MS = 1000;
-const CODE_PATTERN = /\b([0-9]{6})\b/;
 
 function startOf(
   app: ApiApp,
@@ -331,7 +331,7 @@ describe('the registration start and the e-mail step', () => {
       '',
       '   ',
       'Ananya2',
-      'Ananya‮Mondal',
+      'Ananya\u202eMondal',
       'Ananya অনন্যা',
       "Robert'); DROP TABLE candidate_account;--",
     ];

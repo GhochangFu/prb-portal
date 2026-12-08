@@ -47,7 +47,8 @@ import { createApp as createOtpApp } from 'otp/app';
 import type pg from 'pg';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
-import type { PasswordHasher } from '../src/account/account.runtime.js';
+import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
+import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { createApp, type AccountAppOptions } from '../src/app.factory.js';
 import { loadApiConfig } from '../src/config.js';
 import { LogCapture, UUID_V4 } from './helpers.js';
@@ -99,6 +100,13 @@ export const ACCOUNT = '/candidate/v1/account';
 export const CHALLENGE = '/candidate/v1/bot-check/challenge';
 export const OTP_REQUEST = '/candidate/v1/otp/request';
 export const OTP_VERIFY = '/candidate/v1/otp/verify';
+
+// The 6 digits of an OTP code in a message. account-flows.ts exports it to the tests.
+export const CODE_PATTERN = /\b([0-9]{6})\b/;
+
+// The Set-Cookie of a new device of the bot check.
+export const DEVICE_SET_COOKIE =
+  /^prb_device=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$/;
 
 // The Set-Cookie of a new session.
 export const SESSION_SET_COOKIE =
@@ -188,7 +196,6 @@ export interface AccountWorld {
 const CENTRAL = 'prb_central';
 const WAIT_STEP_MS = 50;
 const WAIT_LIMIT_MS = 30_000;
-const CODE_PATTERN = /\b([0-9]{6})\b/;
 
 function ignore(): void {
   // The errors of a closed Redis connection. The client connects again or is closed.
@@ -214,6 +221,19 @@ function logRecorder(): LogRecorder {
     error: keep('error'),
     text: () => JSON.stringify(lines),
   };
+}
+
+// Waits until the Redis client of the account runtime of C is ready and has answered the commands
+// of its start. The queue of C sends INFO when the client is ready; the PING goes after it on the
+// same connection, so its answer comes after the answer of INFO. Without this wait, a test that
+// blocks the event loop (an in-process solve of a challenge) for more than the command timeout
+// (2 s) while that INFO is in flight makes the start of the queue fail, and each later enqueue of
+// C fails too. The meta hash of the queue is no proof: another app with the same prefix (O) can
+// make it.
+async function runtimeIdle(app: INestApplication): Promise<void> {
+  const { redis } = app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
+  await until(() => Promise.resolve(redis.status === 'ready'));
+  await redis.ping();
 }
 
 // The send function of an app (see ApiApp.send).
@@ -451,7 +471,9 @@ export function useAccountWorld(
             ...(appOptions.hasher === undefined ? {} : { hasher: appOptions.hasher }),
           },
         });
-        return started(app, logs, true);
+        const api = await started(app, logs, true);
+        await runtimeIdle(app);
+        return api;
       },
       async m(modules) {
         const config = loadApiConfig(apiEnv('admin', 'test'));
