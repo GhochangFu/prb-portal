@@ -761,6 +761,35 @@ describe('the 2FA reset', () => {
       'enrolment_required',
     );
   });
+  it('TC-R1-07-80 [step after 2FA reset] after a 2FA reset, the first code of the new secret in the same step is accepted', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    // A login of PU1 at step s stores s as the last accepted step of PU1.
+    await w.login(m, pu1, { ip: IPB });
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const reset = await m.send('post', `${STAFF}/${pu1.account.id}/totp-reset`, {
+      cookie,
+      body: { reason: 'Phone lost, ticket 4414' },
+    });
+    expect(reset.status).toBe(204);
+
+    // The same step s: step 1, the enrolment start and the verify with the new secret.
+    const step1 = await w.step1(m, pu1, { ip: IPB });
+    expect(step1.res.body).toStrictEqual({ next: 'enrol' });
+    const pending = step1.pending ?? '';
+    const start = await m.send('post', ENROL, { cookie: pending, ip: IPB });
+    expect(start.status).toBe(200);
+    const { secret } = start.body as { secret: string };
+    const verify = await m.send('post', ENROL_VERIFY, {
+      body: { code: code(secret, w.step()) },
+      cookie: pending,
+      ip: IPB,
+    });
+    expect(verify.status).toBe(200);
+  });
+
   it('TC-R1-07-80 (2FA reset retry) when the end of the sessions fails, a retry of the 2FA reset ends them', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');

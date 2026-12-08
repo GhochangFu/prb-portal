@@ -371,6 +371,22 @@ describe('the last accepted TOTP step', () => {
     }
   });
 
+  it('TC-R1-07-29 [clear] clear removes the stored step of 1 account only', async () => {
+    const steps = createTotpStepStore({ redis, hmacKey });
+    const a = randomUUID();
+    const b = randomUUID();
+    expect(await steps.accept(a, 100)).toBe(true);
+    expect(await steps.accept(b, 100)).toBe(true);
+    await steps.clear(a);
+    expect(await redis.keys('*')).toHaveLength(1);
+    // After clear, the same step of a is accepted again; b keeps its step.
+    expect(await steps.accept(a, 100)).toBe(true);
+    expect(await steps.accept(b, 100)).toBe(false);
+    // A clear with no stored step changes nothing.
+    await steps.clear(randomUUID());
+    expect(await redis.keys('*')).toHaveLength(2);
+  });
+
   it('TC-R1-07-30 (store) 2 accepts of the same step at the same time: exactly 1 is true', async () => {
     const other = newClient();
     try {
