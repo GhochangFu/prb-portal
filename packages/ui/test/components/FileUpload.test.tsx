@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { formFixtures } from '../../src/fixtures/form.js';
+import { FileUpload } from '../../src/form/index.js';
+import { all, one, renderDom, text } from '../support/form-dom.js';
+
+afterEach(cleanup);
+
+const BASE = {
+  kind: 'document',
+  title: 'OBC-A certificate',
+  accept: '.pdf',
+  required: true,
+} as const;
+const FILE = { name: 'obc-a-certificate.pdf', size: 421888 };
+const ERROR = 'This file is 612 KB. Upload a PDF of 500 KB or less.';
+
+describe('FileUpload', () => {
+  it('TC-R1-38-52 (empty) a file input with the visible label Choose file', () => {
+    const { root } = renderDom(<FileUpload {...BASE} state="empty" />);
+    const zone = one(root, '.rb-upload');
+    expect(zone.dataset['state']).toBe('empty');
+    const input = one(root, 'input[type="file"]');
+    expect(input.getAttribute('accept')).toBe('.pdf');
+    expect(input.className).toBe('rb-sr');
+    expect(input.hasAttribute('required')).toBe(true);
+    const label = input.closest('label');
+    expect(label?.className).toBe('rb-btn rb-btn-secondary rb-btn-sm');
+    expect(text(label)).toBe('Choose file');
+    expect(label?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(text(one(root, '.rb-upload-title'))).toBe('OBC-A certificate*');
+    expect(all(root, 'progress')).toHaveLength(0);
+  });
+
+  it('TC-R1-38-52 (empty) the label follows the kind', () => {
+    const photo = renderDom(
+      <FileUpload kind="photo" title="Photograph" accept="image/jpeg" state="empty" />,
+    ).root;
+    expect(text(one(photo, 'label.rb-btn'))).toBe('Choose photo');
+    expect(all(photo, '.rb-upload-thumb-sign')).toHaveLength(0);
+    const sign = renderDom(
+      <FileUpload kind="signature" title="Signature" accept="image/jpeg" state="error" />,
+    ).root;
+    expect(text(one(sign, 'label.rb-btn'))).toBe('Choose signature');
+    expect(all(sign, '.rb-upload-thumb-sign')).toHaveLength(1);
+  });
+
+  it('TC-R1-38-52 (dragover) the zone has the drag-over state and keeps the input', () => {
+    const { root } = renderDom(<FileUpload {...BASE} state="dragover" />);
+    expect(one(root, '.rb-upload').dataset['state']).toBe('dragover');
+    expect(all(root, 'input[type="file"]')).toHaveLength(1);
+  });
+
+  it('TC-R1-38-52 (uploading) a native progress element and no inline style', () => {
+    const { html, root } = renderDom(
+      <FileUpload {...BASE} state="uploading" progress={64} file={FILE} />,
+    );
+    expect(one(root, '.rb-upload').dataset['state']).toBe('uploading');
+    const progress = one(root, 'progress');
+    expect(progress.className).toBe('rb-upload-progress');
+    expect(progress.getAttribute('max')).toBe('100');
+    expect(progress.getAttribute('value')).toBe('64');
+    expect(progress.getAttribute('aria-label')).toBe('Uploading OBC-A certificate');
+    expect(text(one(root, '.rb-upload-file'))).toBe('obc-a-certificate.pdf, 412 KB. Uploading 64%');
+    expect(all(root, '.rb-progress')).toHaveLength(0);
+    expect(all(root, '.rb-progress > span')).toHaveLength(0);
+    expect(all(root, '[style]')).toHaveLength(0);
+    expect(html).not.toContain('style=');
+    expect(all(root, 'input[type="file"]')).toHaveLength(0);
+  });
+
+  it('TC-R1-38-52 (done) the file name and size, Replace and Remove, no Crop', () => {
+    const { html, root } = renderDom(<FileUpload {...BASE} state="done" file={FILE} />);
+    expect(one(root, '.rb-upload').dataset['state']).toBe('done');
+    expect(text(one(root, '.rb-upload-file'))).toBe('obc-a-certificate.pdf, 412 KB');
+    const replace = one(root, 'input[type="file"]').closest('label');
+    expect(replace?.className).toBe('rb-btn rb-btn-secondary rb-btn-sm');
+    expect(text(replace)).toBe('Replace');
+    // A file is there: the replace input is not required.
+    expect(one(root, 'input[type="file"]').hasAttribute('required')).toBe(false);
+    const remove = one(root, 'button');
+    expect(remove.getAttribute('type')).toBe('button');
+    expect(remove.className).toBe('rb-btn rb-btn-tertiary rb-btn-sm');
+    expect(text(remove)).toBe('Remove');
+    expect(html).not.toMatch(/crop/i);
+  });
+
+  it('TC-R1-38-52 (error) the message is under the title, with the error state', () => {
+    const { root } = renderDom(<FileUpload {...BASE} state="error" error={ERROR} />);
+    expect(one(root, '.rb-upload').dataset['state']).toBe('error');
+    const title = one(root, '.rb-upload-title');
+    const error = title.nextElementSibling;
+    expect(error?.className).toBe('rb-error-msg');
+    expect(text(error)).toBe(ERROR);
+    expect(error?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    const input = one(root, 'input[type="file"]');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(error?.id);
+  });
+
+  it('TC-R1-38-52 (boundaries) progress 0 and 100 are accepted; 101 and -1 throw', () => {
+    for (const progress of [0, 100]) {
+      const { root } = renderDom(
+        <FileUpload {...BASE} state="uploading" progress={progress} file={FILE} />,
+      );
+      expect(one(root, 'progress').getAttribute('value')).toBe(String(progress));
+      expect(text(one(root, '.rb-upload-file'))).toBe(
+        `obc-a-certificate.pdf, 412 KB. Uploading ${progress}%`,
+      );
+    }
+    for (const progress of [101, -1, Number.NaN]) {
+      expect(() =>
+        renderDom(<FileUpload {...BASE} state="uploading" progress={progress} file={FILE} />),
+      ).toThrow(new RangeError('progress must be 0 to 100'));
+    }
+  });
+
+  it('TC-R1-38-52 (spec, bn) the rules list and the Bengali texts', () => {
+    const { root } = renderDom(
+      <FileUpload
+        {...BASE}
+        lang="bn"
+        spec={['PDF, up to 500 KB']}
+        state="uploading"
+        progress={64}
+        file={FILE}
+      />,
+    );
+    expect(all(root, '.rb-upload-spec li').map((li) => text(li))).toEqual(['PDF, up to 500 KB']);
+    expect(text(one(root, '.rb-upload-file'))).toBe(
+      'obc-a-certificate.pdf, আকার ৪১২ KB। আপলোড হচ্ছে ৬৪%',
+    );
+    expect(one(root, 'progress').getAttribute('aria-label')).toBe('OBC-A certificate আপলোড হচ্ছে');
+  });
+
+  it('TC-R1-38-52 (events) a chosen file goes to onChoose; Remove calls onRemove', () => {
+    const onChoose = vi.fn();
+    const onRemove = vi.fn();
+    const { rerender } = render(
+      <FileUpload {...BASE} state="empty" onChoose={onChoose} onRemove={onRemove} />,
+    );
+    const file = new File(['%PDF'], 'obc-a-certificate.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Choose file'), { target: { files: [file] } });
+    expect(onChoose).toHaveBeenCalledWith(file);
+    fireEvent.change(screen.getByLabelText('Choose file'), { target: { files: [] } });
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    rerender(
+      <FileUpload {...BASE} state="done" file={FILE} onChoose={onChoose} onRemove={onRemove} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-38-52 (fixture) file-upload shows 5 states, or the state of ?state=', () => {
+    const fixture = formFixtures['file-upload'];
+    if (fixture === undefined) throw new Error('no fixture file-upload');
+    for (const lang of ['en', 'bn'] as const) {
+      const every = renderDom(fixture.render({ lang, params: {} }));
+      expect(every.html).not.toContain(' style="');
+      expect(all(every.root, '.rb-upload').map((z) => z.dataset['state'])).toEqual([
+        'empty',
+        'dragover',
+        'uploading',
+        'done',
+        'error',
+      ]);
+      const uploading = renderDom(fixture.render({ lang, params: { state: 'uploading' } }));
+      expect(all(uploading.root, '.rb-upload')).toHaveLength(1);
+      expect(all(uploading.root, 'progress')).toHaveLength(1);
+      expect(all(uploading.root, '[style]')).toHaveLength(0);
+    }
+  });
+});
