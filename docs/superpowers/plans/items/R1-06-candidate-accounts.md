@@ -43,14 +43,16 @@ library and no CAPTCHA product.
 
 **Spec:** `docs/superpowers/specs/2026-12-05-prb-portal-design.md` §7, §14, §16, §16.1 (and §15,
 §17.1 for Redis and the log rules). Test cases:
-`docs/superpowers/plans/items/R1-06-candidate-accounts.test-cases.md` (86 active cases:
-TC-R1-06-01 to TC-R1-06-89 without the withdrawn TC-R1-06-08 and TC-R1-06-83 to TC-R1-06-86, plus
-TC-R1-06-100 and TC-R1-06-101). The row of a test case in that file is the source of each test:
+`docs/superpowers/plans/items/R1-06-candidate-accounts.test-cases.md` (108 active cases:
+TC-R1-06-01 to TC-R1-06-89 and TC-R1-06-100 to TC-R1-06-123, without the 5 withdrawn cases
+TC-R1-06-08 and TC-R1-06-83 to TC-R1-06-86; TC-R1-06-90 to TC-R1-06-99 are kept and not used). The row of a test case in that file is the source of each test:
 its Given, When and Then. This plan gives the task, the file, the test name and the minimum
 assertions.
 
-**Roadmap:** In `ROADMAP.md`, only the row R1-06 changes (the state, the plan link, the pull
-request link). The lead agent changes it. No task of this plan changes another row.
+**Roadmap:** In `ROADMAP.md`, the row R1-06 changes (the state, the plan link, the pull request
+link). The lead agent changes it. The only other change is the item text of the row R1-12, which
+gets "optional encrypted Aadhaar (last 4 digits shown)" (owner review 2 D2). No task of this plan
+changes another row.
 
 ---
 
@@ -85,6 +87,34 @@ Do not take these back to the owner.
 11. Q6, Q7, Q8, Q11 to Q15 are as in the test-case file.
 12. No secret, OTP, password, hash, token or session ID in a log line, an error or a test snapshot.
 13. Nothing comes from the legacy system.
+14. Q16: the login has the bot check (action `login`, 10 for each IP address and 5 for each device
+    in 600 s).
+15. Q17: the password reset routes hide the R1-05 limits (`202` `ACC` for a limited request,
+    `422` `otp_invalid` for a limited verify).
+16. Q18: the OTP of a new contact value goes out only after the OTP of the current value is
+    verified; at most 3 different new values for each account in 1 IST day.
+17. Q19: the ROADMAP row R1-06 has the state `review`, and its text says that Aadhaar moved to
+    R1-12.
+18. Q20: the TDD-order findings of item gate run 2 are accepted as an owner waiver, with the
+    mutation evidence in the pull request.
+19. D1 (owner review 2): §16 "other sensitive fields are encrypted": the name, date of birth, mobile number and e-mail stay plain text in candidate_account. The managed database encryption at rest, the column rights and the audit log protect them. Field encryption is for Aadhaar and similar fields (R1-12).
+20. D2 (owner review 2): the ROADMAP row R1-12 gets "optional encrypted Aadhaar (last 4 digits
+    shown)"; no other row changes.
+21. Owner review 2 answers:
+    - I1 (a): a new password equal to the current password (after NFC) gives `422`
+      `password_same`, before the new hash.
+    - I1 (b): at most 3 committed password changes for each account in 1 IST day, else `429` with
+      `Retry-After` to the end of the IST day.
+    - I2: `apps/otp` refuses each request that changes data with an `Origin` that is not
+      `PORTAL_ORIGIN` (`403`) or a body that is not JSON (`415`).
+    - M1: `SESSION_CREATE_LUA` removes each member of `sess:acct:<h>` whose key is not there.
+    - M2: a verified right password also removes `lockedUntil`.
+    - M3: a new contact value that an R1-05 limit refuses gives back its place of the IST day.
+    - M4: a session generation for each account; a login during an end of all sessions or a
+      rotation makes no session (`401`).
+    - M5: the cookie names are `__Host-prb_session` and `__Host-prb_device`.
+    - M6: the OTP text gives the whole minutes of `OTP_TTL_SECONDS`.
+    - M7: registration step 3 ends the session of the request cookie.
 
 ## Planner decisions (names and values that the design leaves to the builder)
 
@@ -668,7 +698,7 @@ table name (TC-R1-03-81).
 ```ts
 export const BOT_CHECK_ACTIONS = ['otp_request', 'registration'] as const;
 export type BotCheckAction = (typeof BOT_CHECK_ACTIONS)[number];
-export const DEVICE_COOKIE = 'prb_device';
+export const DEVICE_COOKIE = '__Host-prb_device';
 export const DEVICE_COOKIE_MAX_AGE_SECONDS = 31536000;
 
 export interface BotCheckConfig {
@@ -1403,9 +1433,9 @@ Exact rules of the routes:
   - `packages/http/test/http.test.ts`:
     `it('TC-R1-06-36 (unit) the filter writes each new code, and the cookie helpers', ...)`: for
     each new code, a `CodedHttpException` gives the status and the body `{ error: code, requestId }`.
-    `cookieValue('a=1; prb_device=xyz', 'prb_device')` is `xyz`; `undefined` header gives
-    `undefined`. `cookieText('prb_session', 't')` is
-    `prb_session=t; Path=/; HttpOnly; Secure; SameSite=Strict`; with `maxAgeSeconds: 0` it ends
+    `cookieValue('a=1; __Host-prb_device=xyz', '__Host-prb_device')` is `xyz`; `undefined` header gives
+    `undefined`. `cookieText('__Host-prb_session', 't')` is
+    `__Host-prb_session=t; Path=/; HttpOnly; Secure; SameSite=Strict`; with `maxAgeSeconds: 0` it ends
     with `; Max-Age=0`.
   - `apps/otp/test/bot-check.test.ts`:
     - `it('TC-R1-06-30 the challenge route gives a signed challenge and writes nothing to Redis', ...)`:
@@ -1424,10 +1454,10 @@ Exact rules of the routes:
       `bot_check_required`, `ip` `203.0.113.7` and `action` `otp_request`. In the same test: each
       bad nonce of TC-R1-06-32 ((a) to (e)) gives `428`.
     - `it('TC-R1-06-37 the 6th OTP request of a device needs a solution', ...)`: `D1` is the
-      `prb_device` value of a first answer. 6 requests with `D1` from `203.0.113.20` to
+      `__Host-prb_device` value of a first answer. 6 requests with `D1` from `203.0.113.20` to
       `203.0.113.25`: 1 to 5 give `202`, the 6th `428`. A request without a cookie and a request
-      with `prb_device=bad` each give `202` and
-      `Set-Cookie: prb_device=<43 characters>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`.
+      with `__Host-prb_device=bad` each give `202` and
+      `Set-Cookie: __Host-prb_device=<43 characters>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`.
   - `apps/otp/test/otp-directory.test.ts` (`postgres: true`, the real directory, `W` started):
     - `it('TC-R1-06-12 the OTP request for a taken value gives the same answer', ...)`: `A1`
       seeded. Requests `(registration, sms, 9876500001)`, `(registration, sms, 9876500003)`, and
@@ -1533,7 +1563,7 @@ export interface AccountRuntime {
 }
 
 // apps/api/src/account/session/session.store.ts
-export const SESSION_COOKIE = 'prb_session';
+export const SESSION_COOKIE = '__Host-prb_session';
 export interface SessionRecord {
   accountId: string;
   createdAt: number; // epoch ms of the service clock
@@ -1705,7 +1735,7 @@ Exact rules:
     - `it('TC-R1-06-48 a login with the mobile number or the registration number', ...)`: (a)
       `9876500001`, (b) `+91 98765 00001`, (c) `WBPRB26R0000001`, (d) `wbprb26r0000001`, each with
       `P1`: `200` `{ registrationNumber: 'WBPRB26R0000001' }` and `Set-Cookie` that matches
-      `^prb_session=[A-Za-z0-9_-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict$`. The 4 tokens
+      `^__Host-prb_session=[A-Za-z0-9_-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict$`. The 4 tokens
       differ and each gives `200` on `GET /account`. 4 log lines `login_succeeded` with the
       `accountId` and a `loginMasked`.
     - `it('TC-R1-06-49 one error for a wrong login text and for a wrong password', ...)`: (a)
@@ -1722,7 +1752,7 @@ Exact rules:
   - `apps/api/test/account-session.test.ts`:
     - `it('TC-R1-06-57 each account route needs the session cookie', ...)`: with a test module
       that has 1 protected route that returns `sessionUserOf(req)`: (a) no cookie, (b) a random
-      43-character token, (c) `prb_session=abc`, (e) `Authorization: Bearer <K1>` with no cookie:
+      43-character token, (c) `__Host-prb_session=abc`, (e) `Authorization: Bearer <K1>` with no cookie:
       each `401` `unauthorized` with only `error` and `requestId`. (d) `K1`: the test route gives
       `{ id: <ID of A1>, role: 'candidate' }`; `GET /account` gives exactly the 5 keys with the
       data of `A1`. `GET /health` and `GET /candidate/v1/meta` give `200` with no cookie.
@@ -1739,11 +1769,11 @@ Exact rules:
       `T0+1800` gives `401`. A second login at `T1 = T0+7200`: `POST /session/extend` at `T1+1700`
       gives `204`; then `GET /session` gives `idleExpiresInSeconds` `1800`.
     - `it('TC-R1-06-63 a log out ends 1 session', ...)`: `DELETE /session` with `K1` gives `204`
-      and `Set-Cookie` `prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`; again
+      and `Set-Cookie` `__Host-prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`; again
       with `K1`: `401`; `GET /account` with `K1`: `401`; with `K2`: `200`. The audit counts do not
       change.
     - `it('TC-R1-06-64 a login makes a new token, and Redis and the log hold no token', ...)`:
-      `POST /session` with the cookie `prb_session=<V>`: the new token is not `V`; `V` gives `401`.
+      `POST /session` with the cookie `__Host-prb_session=<V>`: the new token is not `V`; `V` gives `401`.
       `dumpRedis` does not contain the token or `V`; the session hash has `accountId`,
       `createdAt` and `lastSeenAt`. No log line contains the token.
   - Change the R1-05 tests in the same step (see "R1-05 tests that change", rows of Task 9).
@@ -2594,22 +2624,22 @@ and `packages/audit/test/chain-check.test.ts` use them. Copy the options from th
 
 The names of the tests keep their R1-05 IDs. Each change is in the task of the last column.
 
-| R1-05 test                                 | File                                                                                                                  | Change                                                                                                                                                                                                                                                                               | Task |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
-| TC-R1-05-01                                | `packages/notify/test/config.unit.test.ts`, `apps/worker/test/config.test.ts`                                         | The default `otpTtlSeconds` is `600`.                                                                                                                                                                                                                                                | 1    |
-| TC-R1-05-03 (OTP service)                  | `apps/otp/test/config.test.ts`                                                                                        | `production.otp.otpTtlSeconds` is `600`.                                                                                                                                                                                                                                             | 1    |
-| TC-R1-05-03 (.env.example)                 | `packages/repo-tests/src/env-example.test.ts`                                                                         | The line is `# OTP_TTL_SECONDS=600`.                                                                                                                                                                                                                                                 | 1    |
-| TC-R1-05-12 and each test that reads `ACC` | `apps/otp/test/otp-world.ts`, `apps/otp/test/otp-delivery.test.ts`                                                    | `ACC` has `expiresInSeconds` `600`. The texts say "It is valid for 10 minutes."                                                                                                                                                                                                      | 1    |
-| TC-R1-05-23, TC-R1-05-34, TC-R1-05-50      | `packages/notify/test/otp-service.test.ts`, `apps/otp/test/otp-verify.test.ts`, `packages/notify/test/worker.test.ts` | The expiry times move from `T0+300` to `T0+600`. Do not set `OTP_TTL_SECONDS=300` in these tests: the default is the owner value.                                                                                                                                                    | 1    |
-| Template lists                             | `packages/notify/test/templates.unit.test.ts`                                                                         | The registry has 5 SMS and 5 e-mail templates.                                                                                                                                                                                                                                       | 1    |
-| TC-R1-05-73 (a), (b), (c), (d)             | `apps/otp/test/config.test.ts`, `apps/otp/test/timing/main.test.ts`                                                   | (a) the 2 new fields; (b) and (d) the names are `NODE_ENV, OTP_PORT, REDIS_URL, OTP_DIRECTORY_DATABASE_URL, LOG_LEVEL, OTP_HMAC_KEY, NOTIFY_JOB_KEY, BOT_CHECK_ADAPTER`; (c) `O` reads 1 database setting, `OTP_DIRECTORY_DATABASE_URL`, and no `CENTRAL_DATABASE_URL` and no group. | 6    |
-| TC-R1-05-78 (.env.example)                 | `packages/repo-tests/src/env-example.test.ts`                                                                         | The sorted list of the names gets `SESSION_HMAC_KEY`, `BOT_CHECK_ADAPTER`, `BOT_CHECK_HMAC_KEY`, `PORTAL_ORIGIN`, `OTP_DIRECTORY_DATABASE_URL`, `PRB_OTP_DIR_PASSWORD`.                                                                                                              | 6    |
-| TC-R1-05-75 (settings and package)         | `apps/api/test/no-otp.test.ts`                                                                                        | The candidate group reads the OTP settings (`config.candidate.otp`); `apps/api/package.json` has `@prb/notify`. The admin group starts with the R1-01 settings only.                                                                                                                 | 6    |
-| TC-R1-05-76 (package of `apps/otp`)        | `packages/repo-tests/src/notify-boundaries.test.ts`                                                                   | `apps/otp/package.json` still has no `nodemailer`, `pg`, `@prb/db` and `@prb/audit`. It can have `@prb/accounts` and `@prb/bot-check`.                                                                                                                                               | 6    |
-| TC-R1-05-14, TC-R1-05-67                   | `apps/otp/test/otp-request.test.ts`, `apps/otp/test/otp-routes.test.ts`                                               | The body of `/otp/request` can have the key `botCheck`. A `botCheck` that is not an object gives `400`. Each other extra key still gives `400`. The service has the new route `POST /candidate/v1/bot-check/challenge`.                                                              | 8    |
-| TC-R1-05-18, TC-R1-05-91                   | `apps/otp/test/otp-review-focus.test.ts`, `apps/otp/test/timing/otp-enumeration-timing.test.ts`                       | A second run with the real directory (`directory: 'real'`, accounts from `seedCandidateAccount`), with the text `(real directory)` in the name.                                                                                                                                      | 8    |
-| TC-R1-05-66 (API), TC-R1-05-75 (routes)    | `apps/api/test/no-otp.test.ts`                                                                                        | The candidate group has no route `/candidate/v1/otp/request` and `/candidate/v1/otp/verify` (`404`). It has the contact-change OTP routes behind the login and the public password reset routes. The admin group is as before.                                                       | 9    |
-| TC-R1-05-76 (API)                          | `packages/repo-tests/src/notify-boundaries.test.ts`                                                                   | The files of `apps/api/src` can import `@prb/notify`. No file of `apps/api/src` and `apps/otp/src` has a name of `SEND_PARTS`. Only `apps/worker/src` calls `startNotificationWorker(` and `createAdapters(`.                                                                        | 9    |
+| R1-05 test                                 | File                                                                                                                  | Change                                                                                                                                                                                                                                                                                                                                     | Task |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| TC-R1-05-01                                | `packages/notify/test/config.unit.test.ts`, `apps/worker/test/config.test.ts`                                         | The default `otpTtlSeconds` is `600`.                                                                                                                                                                                                                                                                                                      | 1    |
+| TC-R1-05-03 (OTP service)                  | `apps/otp/test/config.test.ts`                                                                                        | `production.otp.otpTtlSeconds` is `600`.                                                                                                                                                                                                                                                                                                   | 1    |
+| TC-R1-05-03 (.env.example)                 | `packages/repo-tests/src/env-example.test.ts`                                                                         | The line is `# OTP_TTL_SECONDS=600`.                                                                                                                                                                                                                                                                                                       | 1    |
+| TC-R1-05-12 and each test that reads `ACC` | `apps/otp/test/otp-world.ts`, `apps/otp/test/otp-delivery.test.ts`                                                    | `ACC` has `expiresInSeconds` `600`. The texts say "It is valid for 10 minutes."                                                                                                                                                                                                                                                            | 1    |
+| TC-R1-05-23, TC-R1-05-34, TC-R1-05-50      | `packages/notify/test/otp-service.test.ts`, `apps/otp/test/otp-verify.test.ts`, `packages/notify/test/worker.test.ts` | The expiry times move from `T0+300` to `T0+600`. Do not set `OTP_TTL_SECONDS=300` in these tests: the default is the owner value. TC-R1-05-34 keeps `OTP_TTL_SECONDS=60` on purpose (its expired code; owner review 2 P2).                                                                                                                 | 1    |
+| Template lists                             | `packages/notify/test/templates.unit.test.ts`                                                                         | The registry has 5 SMS and 5 e-mail templates.                                                                                                                                                                                                                                                                                             | 1    |
+| TC-R1-05-73 (a), (b), (c), (d)             | `apps/otp/test/config.test.ts`, `apps/otp/test/timing/main.test.ts`                                                   | (a) the new fields (`portalOrigin` since owner review 2 I2); (b) and (d) the names are `NODE_ENV, OTP_PORT, REDIS_URL, OTP_DIRECTORY_DATABASE_URL, LOG_LEVEL, PORTAL_ORIGIN, OTP_HMAC_KEY, NOTIFY_JOB_KEY, BOT_CHECK_ADAPTER`; (c) `O` reads 1 database setting, `OTP_DIRECTORY_DATABASE_URL`, and no `CENTRAL_DATABASE_URL` and no group. | 6    |
+| TC-R1-05-78 (.env.example)                 | `packages/repo-tests/src/env-example.test.ts`                                                                         | The sorted list of the names gets `SESSION_HMAC_KEY`, `BOT_CHECK_ADAPTER`, `BOT_CHECK_HMAC_KEY`, `PORTAL_ORIGIN`, `OTP_DIRECTORY_DATABASE_URL`, `PRB_OTP_DIR_PASSWORD`.                                                                                                                                                                    | 6    |
+| TC-R1-05-75 (settings and package)         | `apps/api/test/no-otp.test.ts`                                                                                        | The candidate group reads the OTP settings (`config.candidate.otp`); `apps/api/package.json` has `@prb/notify`. The admin group starts with the R1-01 settings only.                                                                                                                                                                       | 6    |
+| TC-R1-05-76 (package of `apps/otp`)        | `packages/repo-tests/src/notify-boundaries.test.ts`                                                                   | `apps/otp/package.json` still has no `nodemailer`, `pg`, `@prb/db` and `@prb/audit`. It can have `@prb/accounts` and `@prb/bot-check`.                                                                                                                                                                                                     | 6    |
+| TC-R1-05-14, TC-R1-05-67                   | `apps/otp/test/otp-request.test.ts`, `apps/otp/test/otp-routes.test.ts`                                               | The body of `/otp/request` can have the key `botCheck`. A `botCheck` that is not an object gives `400`. Each other extra key still gives `400`. The service has the new route `POST /candidate/v1/bot-check/challenge`.                                                                                                                    | 8    |
+| TC-R1-05-18, TC-R1-05-91                   | `apps/otp/test/otp-review-focus.test.ts`, `apps/otp/test/timing/otp-enumeration-timing.test.ts`                       | A second run with the real directory (`directory: 'real'`, accounts from `seedCandidateAccount`), with the text `(real directory)` in the name.                                                                                                                                                                                            | 8    |
+| TC-R1-05-66 (API), TC-R1-05-75 (routes)    | `apps/api/test/no-otp.test.ts`                                                                                        | The candidate group has no route `/candidate/v1/otp/request` and `/candidate/v1/otp/verify` (`404`). It has the contact-change OTP routes behind the login and the public password reset routes. The admin group is as before.                                                                                                             | 9    |
+| TC-R1-05-76 (API)                          | `packages/repo-tests/src/notify-boundaries.test.ts`                                                                   | The files of `apps/api/src` can import `@prb/notify`. No file of `apps/api/src` and `apps/otp/src` has a name of `SEND_PARTS`. Only `apps/worker/src` calls `startNotificationWorker(` and `createAdapters(`.                                                                                                                              | 9    |
 
 The test-case file names TC-R1-05-01, -12, -23, -34, -50, -18, -91, -73 (c), -75, -76, -66, -14
 and -67. The rows TC-R1-05-03, TC-R1-05-73 (a), (b), (d) and TC-R1-05-78 are more changes that
@@ -2686,3 +2716,4 @@ These differences from the words of the design are owner decisions of 2026-12-08
   history row holds a marker and not the value.
 - §5.2 and R1-05 O1 "the OTP routes are in the OTP service": the candidate group also uses the
   OTP service part for the routes behind the login and for the password reset (owner answer Q1).
+- D1 (owner review 2): §16 "other sensitive fields are encrypted": the name, date of birth, mobile number and e-mail stay plain text in candidate_account. The managed database encryption at rest, the column rights and the audit log protect them. Field encryption is for Aadhaar and similar fields (R1-12).

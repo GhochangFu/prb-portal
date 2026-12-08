@@ -96,14 +96,14 @@ with the apps, and the admin console uses the same tokens.
 
 ## M3 Candidate application
 
-| ID    | Item                                                                                                  | Design            | Depends      | State  | Plan | PR  |
-| ----- | ----------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
-| R1-12 | Profile in the central database, with district, subdivision and police station masters                | §6.2, §7          | R1-06, R1-38 | `todo` |      |     |
-| R1-13 | Drive list with eligibility before the start                                                          | §11.1             | R1-10, R1-12 | `todo` |      |     |
-| R1-14 | Application draft in the drive database, form from the configuration, checks on each save             | §6.2, §8          | R1-13        | `todo` |      |     |
-| R1-15 | Photo, signature and documents: browser crop, signed upload, check after upload, print copy           | §12.1             | R1-14        | `todo` |      |     |
-| R1-16 | Preview, declarations, final submit: lock, profile snapshot, rule version, application number, outbox | §6.2              | R1-04, R1-15 | `todo` |      |     |
-| R1-17 | Templates and PDF renderers, application PDF, confirmation SMS and email                              | §12.2, §12.3, §18 | R1-16, R1-05 | `todo` |      |     |
+| ID    | Item                                                                                                                                     | Design            | Depends      | State  | Plan | PR  |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | ------ | ---- | --- |
+| R1-12 | Profile in the central database, with district, subdivision and police station masters, optional encrypted Aadhaar (last 4 digits shown) | §6.2, §7          | R1-06, R1-38 | `todo` |      |     |
+| R1-13 | Drive list with eligibility before the start                                                                                             | §11.1             | R1-10, R1-12 | `todo` |      |     |
+| R1-14 | Application draft in the drive database, form from the configuration, checks on each save                                                | §6.2, §8          | R1-13        | `todo` |      |     |
+| R1-15 | Photo, signature and documents: browser crop, signed upload, check after upload, print copy                                              | §12.1             | R1-14        | `todo` |      |     |
+| R1-16 | Preview, declarations, final submit: lock, profile snapshot, rule version, application number, outbox                                    | §6.2              | R1-04, R1-15 | `todo` |      |     |
+| R1-17 | Templates and PDF renderers, application PDF, confirmation SMS and email                                                                 | §12.2, §12.3, §18 | R1-16, R1-05 | `todo` |      |     |
 
 ## M4 Payment
 
