@@ -74,6 +74,27 @@ describe('the Aadhaar encryption', () => {
     expect(first.bytes.equals(second.bytes)).toBe(false);
   });
 
+  it('TC-R1-12-04 (length) refuses a value that is not 12 digits', () => {
+    const ring = createAadhaarKeyRing(keys('k1', 'k2'), 'k2');
+    const values = [
+      '',
+      '23412341234',
+      '2341234123460',
+      '2341 2341 2346',
+      '23412341234a',
+      ' 234123412346',
+      '२३४१२३४१२३४६',
+    ];
+    for (const value of values) {
+      expectCryptoError(
+        () => encryptAadhaar(ring, u1, value),
+        'aadhaar_plain_invalid',
+        [value],
+        JSON.stringify(value),
+      );
+    }
+  });
+
   it('TC-R1-12-05 refuses changed bytes, another account and another key', () => {
     const material = keys('k1', 'k2');
     const ring = createAadhaarKeyRing(material, 'k2');
