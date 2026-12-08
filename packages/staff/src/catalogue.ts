@@ -13,7 +13,7 @@ export interface PermissionRule {
 export const PERMISSIONS = {
   'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
   'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
-  'dashboard.read': { scopes: ['all', 'drive'], roles: ['super_admin', 'prb_admin', 'prb_user'] },
+  'dashboard.read': { scopes: ['all', 'drive'], roles: ['super_admin', 'prb_admin'] },
   'results.confirm': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
   'helpdesk.search': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
   'verification.work': { scopes: ['drive', 'board', 'venue'], roles: ['super_admin', 'prb_user'] },

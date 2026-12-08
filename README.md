@@ -1448,20 +1448,20 @@ session. The browser never names the role, the permission or the scope.
 The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/catalogue.ts`. A
 grant always names 1 drive of `drive_database`, and at most 1 board or 1 venue.
 
-| Code                  | Scopes of a grant   | Roles                                  |
-| --------------------- | ------------------- | -------------------------------------- |
-| `staff.manage`        | all (no grant)      | `super_admin`                          |
-| `audit.read`          | all (no grant)      | `super_admin`, `prb_admin`             |
-| `dashboard.read`      | drive               | `super_admin`, `prb_admin`, `prb_user` |
-| `results.confirm`     | drive               | `super_admin`, `prb_admin`             |
-| `helpdesk.search`     | drive               | `super_admin`, `prb_user`              |
-| `verification.work`   | drive, board, venue | `super_admin`, `prb_user`              |
-| `document.check`      | drive, board, venue | `super_admin`, `prb_user`              |
-| `interview.marks`     | drive, venue        | `super_admin`, `prb_user`              |
-| `payment.reconcile`   | drive               | `super_admin`, `prb_user`              |
-| `caste_change.review` | drive               | `super_admin`, `prb_user`              |
-| `duplicate.review`    | drive               | `super_admin`, `prb_user`              |
-| `esahaj.kiosk`        | drive               | `super_admin`, `vle_operator`          |
+| Code                  | Scopes of a grant   | Roles                         |
+| --------------------- | ------------------- | ----------------------------- |
+| `staff.manage`        | all (no grant)      | `super_admin`                 |
+| `audit.read`          | all (no grant)      | `super_admin`, `prb_admin`    |
+| `dashboard.read`      | all (no grant)      | `super_admin`, `prb_admin`    |
+| `results.confirm`     | drive               | `super_admin`, `prb_admin`    |
+| `helpdesk.search`     | drive               | `super_admin`, `prb_user`     |
+| `verification.work`   | drive, board, venue | `super_admin`, `prb_user`     |
+| `document.check`      | drive, board, venue | `super_admin`, `prb_user`     |
+| `interview.marks`     | drive, venue        | `super_admin`, `prb_user`     |
+| `payment.reconcile`   | drive               | `super_admin`, `prb_user`     |
+| `caste_change.review` | drive               | `super_admin`, `prb_user`     |
+| `duplicate.review`    | drive               | `super_admin`, `prb_user`     |
+| `esahaj.kiosk`        | drive               | `super_admin`, `vle_operator` |
 
 ### Routes of the staff management
 
