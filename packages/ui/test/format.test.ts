@@ -53,8 +53,8 @@ describe('numbers, money and file sizes', () => {
     expect(bn.startsWith('৯০')).toBe(true);
     expect(bn).not.toMatch(ASCII_DIGIT);
     expect(bn).toBe('৯০ KB');
-    // From 1,048,576 bytes: one decimal and MB.
-    expect(formatFileSize(1048575)).toBe('1,024 KB');
+    // From 1,024 KB after rounding (1,048,064 bytes): one decimal and MB.
+    expect(formatFileSize(1048575)).toBe('1.0 MB');
     expect(formatFileSize(1048576)).toBe('1.0 MB');
     expect(formatFileSize(1572864, 'bn')).toBe('১.৫ MB');
     expect(() => formatFileSize(-1)).toThrow(RangeError);
