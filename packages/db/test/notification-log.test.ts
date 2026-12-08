@@ -232,7 +232,7 @@ describe('the central table notification_log', () => {
     // (a) All files. The insert of prb_app without an audit context works and writes no
     // audit_change row.
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0004_notification_log', '0005_audit_delete_guard'],
+      applied: ['0004_notification_log', '0005_audit_delete_guard', '0006_audit_anchor'],
     });
     await withClient(async (client) => {
       expect(await triggersOf(client)).toEqual([
