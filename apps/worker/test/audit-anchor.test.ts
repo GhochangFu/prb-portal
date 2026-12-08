@@ -337,7 +337,9 @@ async function expectTrueAnchorObjects(bucket: string, objects: number): Promise
   const expected = DATABASES.flatMap((database) =>
     TABLES.map((table) => {
       const row = last.get(`${database}/${table}`);
-      return { database, table, kind: 'point', seq: row?.seq, hash: row?.hash };
+      return row === undefined || row.seq === null
+        ? { database, table, kind: 'empty' }
+        : { database, table, kind: 'point', seq: row.seq, hash: row.hash };
     }),
   );
   for (const version of anchorVersions) {
