@@ -88,7 +88,7 @@ export function canLogIn(account: StaffAccount | undefined): account is StaffAcc
 }
 
 // The account has a system-made first password whose end is now or earlier.
-function firstPasswordExpired(account: StaffAccount, now: Date): boolean {
+export function firstPasswordExpired(account: StaffAccount, now: Date): boolean {
   const end = account.firstPasswordExpiresAt;
   return account.passwordMustChange && end !== null && end.getTime() <= now.getTime();
 }

@@ -1369,6 +1369,8 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 - A wrong current password gives `422` `current_password_wrong` and counts as a wrong password of
   the login: 5 wrong passwords (`STAFF_LOGIN_MAX_FAILURES`) lock step 1 of the login and the
   password change for `STAFF_LOGIN_LOCK_SECONDS` (`429` `too_many_requests` with `Retry-After`).
+- A first password after its end (`first_password_expires_at`) is a wrong current password: the
+  change gives `422` `current_password_wrong`, counted and audited as above.
 - A change writes the new Argon2id hash, sets `password_must_change` to `false` (and
   `first_password_expires_at` to null) and writes 1 audit
   event `staff.password_change` (the hash only as the redacted marker). Each other session of the

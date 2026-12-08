@@ -2,9 +2,10 @@
 // password, which clears password_must_change. A wrong current password counts in the lock of the
 // login (the subject of the account): it writes 1 audit event staff.password_change_failed and 1
 // log line, and the try that sets the lock also writes staff.login_locked and the log line
-// staff_login_locked, as step 1 of the login does. The new password obeys the staff password rules and is not
-// the current password. The write changes the hash only when the stored hash is still the hash that
-// the check verified, in 1 withAudit with the action staff.password_change (the audit trigger
+// staff_login_locked, as step 1 of the login does. A first password after its end is a wrong
+// current password. The new password obeys the staff password rules and is not the current
+// password. The write changes the hash only when the stored hash is still the hash that the check
+// verified, in 1 withAudit with the action staff.password_change (the audit trigger
 // writes the marker, never the hash). After the commit the other sessions end and the session of
 // the request gets a new token. The log lines have the account ID and the request ID only: never a
 // password, a hash or a token.
@@ -30,6 +31,7 @@ import type { AuditAction } from '../../audit/request-audit.js';
 import type { StaffRequestState } from '../request.js';
 import { staffAccountSubject } from '../session/attempts.store.js';
 import { rotateOrEndAll } from '../session/staff-session.store.js';
+import { firstPasswordExpired } from '../session/staff-login.service.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 
@@ -83,7 +85,10 @@ export class StaffPasswordService {
           retryAfterSeconds: take.retryAfterSeconds,
         });
       }
-      if (!(await hasher.verify(account.passwordHash, current))) {
+      // A first password after its end is refused as a wrong current password, after the same
+      // hash work (as at step 1 of the login).
+      const verified = await hasher.verify(account.passwordHash, current);
+      if (!verified || firstPasswordExpired(account, now())) {
         await this.refuseCurrent(input, subject);
       }
       await passwordTries.succeed(subject);
