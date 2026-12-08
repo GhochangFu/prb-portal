@@ -2,6 +2,7 @@
 // drive (design 8.3, 8.4). The table accepts INSERT only, for each login and also for the owner.
 // prb_app reads it; prb_read has no right. The migration runner adds the audit triggers.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withAdmin } from './support/clients.js';
@@ -382,5 +383,51 @@ describe('the central table drive_config_version', () => {
         },
       ]);
     });
+  });
+
+  it('TC-R1-10-92 the comment names the limit: the table owner can still disable the trigger', async () => {
+    const text = readFileSync(
+      new URL('../migrations/central/0008_drive_config_version.sql', import.meta.url),
+      'utf8',
+    );
+    const comment = text
+      .split('\n')
+      .filter((line) => line.startsWith('--'))
+      .map((line) => line.replace(/^--\s?/, ''))
+      .join(' ');
+    expect(comment).toMatch(/owner \(prb_owner\)[^.]*can still disable the trigger/);
+    expect(comment).not.toMatch(/for each login and also for the owner/);
+
+    const before = await snapshot();
+    // The owner can disable it (the statement runs in a transaction that is rolled back).
+    await asMigrator(async (client) => {
+      await client.query('begin');
+      try {
+        await client.query('set local role prb_owner');
+        await client.query(
+          'alter table drive_config_version disable trigger drive_config_version_insert_only',
+        );
+      } finally {
+        await client.query('rollback');
+      }
+    });
+    // prb_app is not the owner.
+    const refused = await asApp((client) =>
+      failure(
+        client.query(
+          'alter table drive_config_version disable trigger drive_config_version_insert_only',
+        ),
+      ),
+    );
+    expect(refused.code).toBe('42501');
+
+    const enabled = await withCentral(async (client) => {
+      const result = await client.query<{ tgenabled: string }>(
+        "select tgenabled from pg_trigger where tgname = 'drive_config_version_insert_only'",
+      );
+      return result.rows;
+    });
+    expect(enabled).toEqual([{ tgenabled: 'O' }]);
+    expect(await snapshot()).toEqual(before);
   });
 });
