@@ -422,27 +422,21 @@ export function istYearOf(now: Date): number; // the year of now + 5 h 30 min in
 
 // forms.ts: the JSON form of each body (Zod strictObject; types only, no field rule). version is
 // an integer from 0 to 2147483647.
-export function parsePersonalForm(
-  body: unknown,
-): FormResult<{
+export function parsePersonalForm(body: unknown): FormResult<{
   version: number;
   fatherName: string;
   motherName: string;
   gender: string;
   category: string;
 }>;
-export function parseAddressForm(
-  body: unknown,
-): FormResult<
+export function parseAddressForm(body: unknown): FormResult<
   { version: number } & {
     permanent: AddressValues;
     communicationSameAsPermanent: boolean;
     communication: AddressValues | null;
   }
 >;
-export function parseEducationForm(
-  body: unknown,
-): FormResult<{
+export function parseEducationForm(body: unknown): FormResult<{
   version: number;
   items: { level: string; board: string; year: number; rollNumber: string | null }[];
 }>;
