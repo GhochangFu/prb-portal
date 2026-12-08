@@ -91,10 +91,10 @@ function field(path: string, code: FieldError['code']): FieldError[] {
 }
 
 // Each row: the form, then the check. A row without fields and value expects only success.
-function runRows<B, V>(
+function runRows<B>(
   rows: readonly Row[],
   parse: (body: unknown) => { ok: true; value: B } | { ok: false },
-  check: (value: B) => { ok: true; value: V } | { ok: false; fields: FieldError[] },
+  check: (value: B) => { ok: true; value: unknown } | { ok: false; fields: FieldError[] },
 ): void {
   for (const row of rows) {
     const form = parse(row.body);

@@ -2,3 +2,39 @@
 // folder imports a Node module or a database module: the browser can load them.
 export { checkAadhaar } from './aadhaar.js';
 export type { AadhaarCheck } from './aadhaar.js';
+export {
+  ABILITIES,
+  CATEGORIES,
+  EDUCATION_LEVELS,
+  GENDERS,
+  LANGUAGES,
+  LIMITS,
+  MASTER_CODE_PATTERN,
+  PIN_CODE_PATTERN,
+} from './codes.js';
+export type {
+  Ability,
+  Category,
+  EducationLevel,
+  FieldCode,
+  FieldError,
+  FormResult,
+  Gender,
+  Language,
+  RuleResult,
+} from './codes.js';
+export { checkPersonal } from './personal.js';
+export type { PersonalValues } from './personal.js';
+export { checkAddress } from './address.js';
+export type { AddressSection, AddressValues } from './address.js';
+export { checkEducation, istYearOf } from './education.js';
+export type { EducationItem } from './education.js';
+export { checkLanguages } from './languages.js';
+export type { LanguageItem } from './languages.js';
+export {
+  parseAadhaarForm,
+  parseAddressForm,
+  parseEducationForm,
+  parseLanguagesForm,
+  parsePersonalForm,
+} from './forms.js';
