@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { recordRequests } from './page-helpers';
-import { A1, A2, ADDR1, PERS1 } from './world';
+import { A1, A2, ADDR1, ADDR2, PERS1 } from './world';
 import { expect, test } from './fixtures';
 
 const EN = JSON.parse(
@@ -109,6 +109,62 @@ test.describe('the edit form of the address', () => {
       'Select a police station of the chosen subdivision',
     );
     expect(await world.profileRow(account.id)).toEqual(before);
+  });
+
+  test('TC-R1-12-68 (empty selects) the summary links only the first empty select of each address', async ({
+    page,
+    world,
+  }) => {
+    await world.seedAccount(A2);
+    await world.logIn(page, A2);
+    expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
+    await page.goto('/profile?edit=address');
+
+    // The permanent address has no district; the address for communication has a district and
+    // no subdivision.
+    const permanent = page.getByRole('group', { name: 'Permanent address' });
+    await permanent.getByLabel(LINE).fill(ADDR1.line);
+    await expect(permanent.getByLabel('District').locator('option')).toHaveCount(3);
+    await permanent.getByLabel('Post office').fill(ADDR1.postOffice);
+    await permanent.getByLabel('PIN code').fill(ADDR1.pinCode);
+    await permanent.getByLabel('Nearest railway station').fill(ADDR1.railwayStation);
+    await page.getByRole('radio', { name: 'No', exact: true }).check();
+    const communication = page.getByRole('group', { name: 'Address for communication' });
+    await communication.getByLabel(LINE).fill(ADDR2.line);
+    await communication.getByLabel('District').selectOption({ label: 'Nadia' });
+    await expect(communication.getByLabel('Subdivision')).toBeEnabled();
+    await communication.getByLabel('Post office').fill(ADDR2.postOffice);
+    await communication.getByLabel('PIN code').fill(ADDR2.pinCode);
+    await communication.getByLabel('Nearest railway station').fill(ADDR2.railwayStation);
+    const requests = recordRequests(page);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    const box = summary(page);
+    await expect(box.getByRole('heading')).toHaveText('There are 2 problems');
+    await expect(box.getByRole('link')).toHaveText([
+      'Select your district',
+      'Select your subdivision',
+    ]);
+    // Each link goes to a select that is enabled.
+    const fields: [link: string, field: Locator][] = [
+      ['Select your district', permanent.getByLabel('District')],
+      ['Select your subdivision', communication.getByLabel('Subdivision')],
+    ];
+    for (const [text, field] of fields) {
+      await expect(field).toBeEnabled();
+      await box.getByRole('link', { name: text }).click();
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+    }
+    for (const field of [
+      permanent.getByLabel('Subdivision'),
+      permanent.getByLabel('Police station'),
+      communication.getByLabel('Police station'),
+    ]) {
+      await expect(field).toBeDisabled();
+      await expect(field).not.toHaveAttribute('aria-invalid', 'true');
+    }
+    expect(requests.filter((request) => request.method === 'PUT')).toEqual([]);
   });
 
   test('TC-R1-12-69 (load failure) a list that does not load shows a notice and its select stays disabled', async ({
