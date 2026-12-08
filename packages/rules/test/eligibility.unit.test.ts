@@ -232,3 +232,54 @@ describe('the limits of an eligibility rule come from its check', () => {
     ]);
   });
 });
+
+describe('rules with a when that is not true, and a check on a hidden field', () => {
+  const config = parsed(
+    smallConfig(
+      [
+        fieldConfig('p', 'main', 'pick_list', localText('P', 'পি'), false, {
+          options: [optionOf('A', 'A', 'এ'), optionOf('B', 'B', 'বি')],
+        }),
+        fieldConfig('y', 'main', 'yes_no', localText('Y', 'ওয়াই'), false),
+        fieldConfig('n', 'main', 'number', localText('N', 'এন'), false, {
+          min: 0,
+          max: 10,
+          decimals: 0,
+          showIf: { op: 'is_true', field: 'y' },
+        }),
+      ],
+      {
+        eligibility: {
+          rules: [
+            {
+              id: 'r_when',
+              kind: 'condition',
+              when: { op: 'eq', field: 'p', value: 'A' },
+              check: { op: 'gte', field: 'n', value: 1 },
+            },
+          ],
+        },
+      },
+    ),
+  );
+
+  it('leaves out a rule whose when is false', () => {
+    const result = evaluateApplication(config, { p: 'B', y: true, n: 5 });
+    expect(result.eligibility).toEqual({ overall: 'eligible', rules: [] });
+  });
+
+  it('gives unknown for a rule whose when is unknown', () => {
+    const result = evaluateApplication(config, { y: true, n: 5 });
+    expect(result.eligibility.rules).toEqual([
+      { ruleId: 'r_when', outcome: 'unknown', value: 5, limits: { min: 1 } },
+    ]);
+    expect(result.eligibility.overall).toBe('unknown');
+  });
+
+  it('gives unknown and no value when the check field is hidden', () => {
+    const result = evaluateApplication(config, { p: 'A', y: false, n: 5 });
+    expect(result.eligibility.rules).toEqual([
+      { ruleId: 'r_when', outcome: 'unknown', value: null, limits: { min: 1 } },
+    ]);
+  });
+});

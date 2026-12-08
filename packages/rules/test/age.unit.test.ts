@@ -385,3 +385,70 @@ describe('TC-R1-09-53 uses the legacy limits of the service length', () => {
     });
   });
 });
+
+describe('the service rules without a birth date', () => {
+  it('gives min_service on its own and unknown for the age after service', () => {
+    const result = runWith(
+      undefined,
+      c1({ sub_category: 'H', service_years: 10, service_months: 0, service_days: 0 }, [
+        'birth_date',
+      ]),
+    );
+    expect(rule(result, 'min_service')).toMatchObject({ outcome: 'meets' });
+    expect(rule(result, 'min_age_after_service')).toEqual({
+      ruleId: 'min_age_after_service',
+      outcome: 'unknown',
+      value: null,
+      limits: { minYears: 18, bornOnOrBefore: '1996-01-01' },
+    });
+  });
+});
+
+describe('service values that the date arithmetic cannot use', () => {
+  const number = (id: string) =>
+    fieldConfig(id, 'main', 'number', localText(id, id), true, {
+      min: -5,
+      max: 20_000,
+      decimals: 0,
+    });
+  const config = parsed(
+    smallConfig(
+      [
+        fieldConfig('dob', 'main', 'date', localText('Birth', 'জন্ম'), true),
+        number('sy'),
+        number('sm'),
+        number('sd'),
+      ],
+      {
+        age: {
+          birthDateField: 'dob',
+          referenceDate: '1900-01-01',
+          bands: [
+            {
+              id: 'b',
+              minYears: 18,
+              maxYears: 30,
+              minAgeAfterService: 18,
+              serviceFields: { years: 'sy', months: 'sm', days: 'sd' },
+            },
+          ],
+        },
+      },
+    ),
+  );
+  const unknown = {
+    ruleId: 'min_age_after_service',
+    outcome: 'unknown',
+    value: null,
+    limits: { minYears: 18, bornOnOrBefore: null },
+  };
+
+  it.each([
+    ['too many years', 2000, 0, 0],
+    ['a negative number', -1, 0, 0],
+    ['a start before year 1', 1000, 12_000, 0],
+  ])('gives unknown for %s', (_name, sy, sm, sd) => {
+    const result = evaluateApplication(config, { dob: '1850-01-01', sy, sm, sd });
+    expect(rule(result, 'min_age_after_service')).toEqual(unknown);
+  });
+});
