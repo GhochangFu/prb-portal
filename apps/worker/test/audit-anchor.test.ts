@@ -77,9 +77,6 @@ let s3: StartedObjectStore;
 let root: S3Client;
 let buckets = 0;
 const closers: (() => Promise<unknown>)[] = [];
-// The log text, each job result and each failedReason of the tests (TC-R1-41-15 (worker)).
-const recorded: string[] = [];
-const recordedLines: string[] = [];
 
 beforeAll(async () => {
   [redis, world, s3] = await Promise.all([startRedis(), startAuditWorld(), startObjectStore()]);
@@ -157,8 +154,7 @@ interface Setup {
 }
 
 // The workers (each with the same settings, Redis and prefix), the 3 audit queues and their
-// events. All workers write to the same log capture. At the end of the test, the log text goes to
-// the records of TC-R1-41-15.
+// events. All workers write to the same log capture.
 async function setup(
   options: {
     bucket?: string;
@@ -189,11 +185,6 @@ async function setup(
     prefix,
   });
   closers.push(
-    () => {
-      recorded.push(log.text);
-      recordedLines.push(...log.lines);
-      return Promise.resolve();
-    },
     () => connection.quit(),
     () => queue.close(),
     () => linkQueue.close(),
@@ -214,19 +205,12 @@ async function setup(
   return { bucket, config, queue, events, linkQueue, linkEvents, anchorQueue, anchorEvents, log };
 }
 
-// Adds 1 audit-anchor job and waits until it completes. The result goes to the records.
+// Adds 1 audit-anchor job and waits until it completes.
 async function runAnchor(setup_: Setup): Promise<{ entries: AuditAnchorEntry[] }> {
   const job = await setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {});
-  return record(
-    (await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT)) as {
-      entries: AuditAnchorEntry[];
-    },
-  );
-}
-
-function record<T>(result: T): T {
-  recorded.push(JSON.stringify(result));
-  return result;
+  return (await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT)) as {
+    entries: AuditAnchorEntry[];
+  };
 }
 
 function failedLines(log: LogCapture, job?: string): LogLine[] {
@@ -447,7 +431,7 @@ describe('the queue audit-anchor of the worker', () => {
       setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {}),
       setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {}),
     ]);
-    for (const job of jobs) record(await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT));
+    for (const job of jobs) await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT);
     const runs = await Promise.all(jobs.map((job) => setup_.anchorQueue.getJob(job.id ?? '')));
     const times = runs
       .map((job) => [job?.processedOn ?? Number.NaN, job?.finishedOn ?? Number.NaN] as const)
@@ -469,7 +453,6 @@ describe('the queue audit-anchor of the worker', () => {
       await expect(job.waitUntilFinished(events, JOB_TIMEOUT), name).rejects.toThrow('unknown_job');
       const failed = await queue.getJob(job.id ?? '');
       expect(failed?.failedReason, name).toBe('unknown_job');
-      recorded.push(failed?.failedReason ?? '');
     }
     const { versions, markers } = await allVersions(setup_.bucket);
     expect(versions.filter((version) => version.Key?.startsWith('audit-anchor/'))).toEqual([]);
@@ -505,7 +488,6 @@ describe('the queue audit-anchor of the worker', () => {
     // The retry waits for the first exponential backoff: 60 s after the failed attempt.
     expect(job.delay).toBe(60_000);
     const stored = storedError(job);
-    recorded.push(...stored);
     expectNoSecret([...stored, setup_.log.text]);
     expect(lines.map(withoutTime)).toEqual([
       {
@@ -543,7 +525,6 @@ describe('the queue audit-anchor of the worker', () => {
 
     expect(job.failedReason).toBe('bucket_not_write_once');
     expect(job.attemptsMade).toBe(1);
-    recorded.push(...storedError(job));
     expect(await allVersions(bucket)).toEqual({ versions: [], markers: 0 });
   });
 
@@ -587,7 +568,7 @@ describe('the queue audit-anchor of the worker', () => {
       const job = await delayedJob(setup_.anchorQueue, added.id);
       await job.promote();
 
-      expect(record(await job.waitUntilFinished(setup_.anchorEvents, RESTART_TIMEOUT))).toEqual({
+      expect(await job.waitUntilFinished(setup_.anchorEvents, RESTART_TIMEOUT)).toEqual({
         entries: anchoredEntries(last),
       });
       await expectTrueAnchorObjects(setup_.bucket, 1);
@@ -606,11 +587,9 @@ describe('the queue audit-anchor of the worker', () => {
     const setup_ = await setup();
 
     const added = await setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {}, RETRY);
-    const result = record(
-      (await added.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT)) as {
-        entries: AuditAnchorEntry[];
-      },
-    );
+    const result = (await added.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT)) as {
+      entries: AuditAnchorEntry[];
+    };
 
     expect(result.entries.filter((entry) => entry.status !== 'anchored')).toEqual([
       { database: DRIVE_A, table: 'audit_event', status: 'failed', seq: null },
@@ -638,18 +617,15 @@ describe('the queue audit-anchor of the worker', () => {
     );
 
     const last = await lastLinkedRows();
-    for (const result of results)
-      expect(record(result)).toEqual({ entries: anchoredEntries(last) });
+    for (const result of results) expect(result).toEqual({ entries: anchoredEntries(last) });
     await expectTrueAnchorObjects(setup_.bucket, 2);
     expect(failedLines(setup_.log)).toEqual([]);
     expect(setup_.log.text).not.toContain('40P01');
     expect(setup_.log.text).not.toContain('40001');
     const check = await setup_.queue.add(AUDIT_JOBS.chainCheck, {});
-    const checked = record(
-      (await check.waitUntilFinished(setup_.events, JOB_TIMEOUT)) as {
-        entries: AuditChainCheckEntry[];
-      },
-    );
+    const checked = (await check.waitUntilFinished(setup_.events, JOB_TIMEOUT)) as {
+      entries: AuditChainCheckEntry[];
+    };
     expect(checked.entries.map((entry) => [entry.database, entry.table, entry.status])).toEqual(
       DATABASES.flatMap((database) => TABLES.map((table) => [database, table, 'ok'])),
     );
@@ -708,7 +684,7 @@ describe('the queue audit-anchor of the worker', () => {
       await waitFor(() => (waitsOnLock ? true : undefined), 'the anchor job waits on the lock');
       await locker.query('rollback');
       locked = false;
-      record(await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT));
+      await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT);
     } finally {
       if (locked) await locker.query('rollback');
       sampling = false;
@@ -764,12 +740,75 @@ describe('the queue audit-anchor of the worker', () => {
     }
   });
 
-  // The last test: it reads the records of the tests above.
+  // TC-R1-41-15 (worker) does its own jobs (item gate of the owner review, round 3, nit 2): it
+  // passes when it runs alone.
   it('TC-R1-41-15 (worker) no log line, job result or failedReason of the anchor jobs has a secret', async () => {
-    expect(recorded.length).toBeGreaterThan(10);
-    expect(recordedLines.length).toBeGreaterThan(0);
-    expectNoSecret(recorded);
-    for (const line of recordedLines) {
+    const texts: string[] = [];
+    const lines: string[] = [];
+    await world.stateA();
+
+    // (1) A normal job, (2) a job with a failed table and a job with an unknown name.
+    const normal = await setup();
+    texts.push(JSON.stringify(await runAnchor(normal)));
+    await withAdmin(world, DRIVE_A, (admin) =>
+      admin.query('revoke select on audit_event from prb_app'),
+    );
+    const failedTable = await runAnchor(normal);
+    expect(failedTable.entries.filter((entry) => entry.status === 'failed')).toHaveLength(1);
+    texts.push(JSON.stringify(failedTable));
+    await withAdmin(world, DRIVE_A, (admin) =>
+      admin.query('grant select on audit_event to prb_app'),
+    );
+    const unknown = await normal.anchorQueue.add('audit-anchors', {});
+    await expect(unknown.waitUntilFinished(normal.anchorEvents, JOB_TIMEOUT)).rejects.toThrow(
+      'unknown_job',
+    );
+    const unknownJob = await normal.anchorQueue.getJob(unknown.id ?? '');
+    expect(unknownJob).toBeDefined();
+    if (unknownJob !== undefined) texts.push(...storedError(unknownJob));
+
+    // (5) A store whose put fails with a message that holds the secrets.
+    const bucket = await newBucket();
+    const real = realStore(bucket);
+    const message = [
+      'put failed postgres://prb_app:',
+      APP_PASSWORD,
+      '@db:5432/prb_central key ',
+      s3.workerKeys.secretAccessKey,
+    ].join('');
+    const failing = await setup({
+      bucket,
+      store: {
+        ...real,
+        put: () =>
+          Promise.reject(Object.assign(new Error(message), { code: 'XAmzContentSHA256Mismatch' })),
+      },
+    });
+    const put = await failing.anchorQueue.add(AUDIT_ANCHOR_JOB, {}, RETRY);
+    texts.push(...storedError(await delayedJob(failing.anchorQueue, put.id)));
+
+    // (6) A bucket without Object Lock.
+    const unlocked = await setup({ bucket: await newBucket(false) });
+    const check = await unlocked.anchorQueue.add(AUDIT_ANCHOR_JOB, {}, RETRY);
+    texts.push(...storedError(await delayedJob(unlocked.anchorQueue, check.id)));
+
+    for (const setup_ of [normal, failing, unlocked]) {
+      texts.push(setup_.log.text);
+      lines.push(...setup_.log.lines);
+    }
+    // The jobs gave each kind of line: a run, a failed table, a failed job, a failed store check.
+    const events = lines.map((line) => (JSON.parse(line) as LogLine).event);
+    for (const event of [
+      'audit_anchor_run',
+      'audit_table_failed',
+      'audit_job_failed',
+      'audit_store_check_failed',
+    ]) {
+      expect(events, event).toContain(event);
+    }
+    expect(texts.join('\n')).toContain('unknown_job');
+    expectNoSecret(texts);
+    for (const line of lines) {
       expect(line).not.toContain('audit-anchor/');
       expect(line).not.toMatch(/[0-9a-f]{64}/);
     }
@@ -782,5 +821,5 @@ describe('the queue audit-anchor of the worker', () => {
       expect(text, file).not.toMatch(/:\/\/[^\s/:@'"`]+:[^\s/@'"`]+@/);
       expect(text, file).not.toContain(s3.workerKeys.secretAccessKey);
     }
-  });
+  }, 120_000);
 });

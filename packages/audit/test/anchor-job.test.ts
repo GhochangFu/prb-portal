@@ -40,6 +40,7 @@ import {
   type AuditStore,
   type AuditTable,
 } from '../src/index.js';
+import { EMPTY_ANCHOR_SKEW_MS } from '../src/chain-check.js';
 import { CENTRAL, DRIVE_A, DRIVE_B, emptyAuditTables, hashLine } from './support/audit-reset.js';
 import {
   ANCHOR_TABLES,
@@ -61,8 +62,8 @@ import {
   type AnchorObject,
   type AnchorRun,
   type AnchorView,
-  type CheckRun,
   type Linked,
+  type LogLine,
 } from './support/anchor-world.js';
 
 const DATABASES = [CENTRAL, DRIVE_A, DRIVE_B];
@@ -85,11 +86,6 @@ let root: S3Client;
 let worker: S3Client;
 let buckets = 0;
 
-// The texts of the runs of TC-R1-41-01, 03, 08, 09, 10, 11, 12 and 16 (TC-R1-41-15).
-const recorded: string[] = [];
-const recordedLines: string[] = [];
-const recordedObjects: string[] = [];
-
 function s3Client(keys: { accessKeyId: string; secretAccessKey: string }): S3Client {
   return new S3Client({
     endpoint: s3.endpoint,
@@ -111,24 +107,22 @@ afterAll(async () => {
   await Promise.all([s3.stop(), world.stop()]);
 });
 
-// --- records of the runs
+// --- records of the runs (TC-R1-41-15)
 
-function track<T extends AnchorRun | CheckRun>(run: T): T {
-  for (const line of run.lines) {
-    recordedLines.push(JSON.stringify(line));
-    recorded.push(JSON.stringify(line));
-  }
-  if (run.entries === undefined) recorded.push(String(run.error));
-  else recorded.push(JSON.stringify(run.entries));
-  return run;
+interface Records {
+  texts: string[]; // each log line, each result or error, each object
+  lines: string[]; // each log line
+  objects: string[]; // the text of each anchor object
 }
 
-function trackObjects(objects: readonly AnchorObject[]): readonly AnchorObject[] {
-  for (const object of objects) {
-    recordedObjects.push(object.text);
-    recorded.push(object.text);
+function keep(records: Records, run: AnchorRun): AnchorRun {
+  for (const line of run.lines) {
+    records.lines.push(JSON.stringify(line));
+    records.texts.push(JSON.stringify(line));
   }
-  return objects;
+  if (run.entries === undefined) records.texts.push(String(run.error));
+  else records.texts.push(JSON.stringify(run.entries));
+  return run;
 }
 
 // --- the store
@@ -210,6 +204,58 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// --- the advisory locks of the link (audit_link: (7263, 1) audit_event, (7263, 2) audit_change)
+
+// A test session of the database that holds the link locks (7263, n) in an open transaction. The
+// returned function ends the transaction and the session.
+async function holdLinkLocks(
+  database: string,
+  tables: readonly (1 | 2)[],
+): Promise<() => Promise<void>> {
+  const client = await world.admin(database);
+  await client.query('begin');
+  for (const n of tables) {
+    await client.query('select pg_catalog.pg_advisory_xact_lock(7263, $1::int)', [n]);
+  }
+  return async () => {
+    await client.query('rollback');
+    await client.end();
+  };
+}
+
+// The number of requests of a link lock (7263, n) that wait (not granted), in the database or in
+// all databases of the server.
+async function waitingLinkLocks(database?: string): Promise<number> {
+  return withAdmin(world, 'postgres', async (admin) => {
+    const result = await admin.query<{ n: number }>(
+      "select count(*)::int as n from pg_catalog.pg_locks l left join pg_catalog.pg_database d on d.oid = l.database where l.locktype = 'advisory' and not l.granted and l.classid = 7263 and ($1::text is null or d.datname = $1::text)",
+      [database ?? null],
+    );
+    return result.rows[0]?.n ?? 0;
+  });
+}
+
+// The store with a clock that is ms later: the LastModified of each listed version is ms later.
+function later(store: AuditStore, ms: number): AuditStore {
+  return {
+    ...store,
+    listOldest: async (prefix) =>
+      (await store.listOldest(prefix)).map((item) => ({
+        ...item,
+        oldest:
+          item.oldest === undefined
+            ? undefined
+            : {
+                ...item.oldest,
+                lastModified:
+                  item.oldest.lastModified === undefined
+                    ? undefined
+                    : new Date(item.oldest.lastModified.getTime() + ms),
+              },
+      })),
+  };
+}
+
 // --- the entries
 
 function entry(
@@ -265,7 +311,7 @@ async function expectRun01(
 ): Promise<void> {
   expect(run.error).toBeUndefined();
   expect(run.entries).toEqual(k1Entries());
-  const objects = trackObjects(await anchorObjects(root, bucket));
+  const objects = await anchorObjects(root, bucket);
   expect(objects).toHaveLength(1);
   const [object] = objects;
   expect(isAnchorKey(object?.key ?? '')).toBe(true);
@@ -391,7 +437,7 @@ describe('runAuditAnchor', () => {
     await stateK1(world);
     const linked = await lastLinkedAll();
 
-    const run = track(await runAnchor(world, store, T10));
+    const run = await runAnchor(world, store, T10);
 
     await expectRun01(bucket, run, linked);
   });
@@ -442,14 +488,14 @@ describe('runAuditAnchor', () => {
     await world.stateA('drive_n');
     await world.guardOff(DRIVE_N, (admin) => admin.query('truncate audit_event'));
 
-    const first = track(await runAnchor(world, store, T10));
+    const first = await runAnchor(world, store, T10);
 
     expect(first.error).toBeUndefined();
     expect(linesAt(first.lines, 'error')).toEqual([]);
     expect(first.entries?.find((e) => e.database === DRIVE_N && e.table === 'audit_event')).toEqual(
       entry(DRIVE_N, 'audit_event', 'anchored', null),
     );
-    const firstObjects = trackObjects(await anchorObjects(root, bucket));
+    const firstObjects = await anchorObjects(root, bucket);
     const firstAnchors = anchorsOf(firstObjects);
     expect(anchorOf(firstAnchors, DRIVE_N, 'audit_event')).toMatchObject({ seq: null, hash: null });
     await expectTrueAnchors(world, firstAnchors);
@@ -463,12 +509,12 @@ describe('runAuditAnchor', () => {
 
     await withAudit(world.appDb(DRIVE_N), CTX1, () => Promise.resolve());
     await world.link();
-    const second = track(await runAnchor(world, store, T11));
+    const second = await runAnchor(world, store, T11);
 
     expect(second.error).toBeUndefined();
     const row1 = await lastLinked(world, DRIVE_N, 'audit_event');
     expect(row1.seq).toBe('1');
-    const objects = trackObjects(await anchorObjects(root, bucket));
+    const objects = await anchorObjects(root, bucket);
     expect(objects).toHaveLength(2);
     expect(anchorOf(anchorsOf([objects[1] as AnchorObject]), DRIVE_N, 'audit_event')).toMatchObject(
       { seq: '1', hash: row1.hash },
@@ -541,7 +587,7 @@ describe('runAuditAnchor', () => {
     const counts = await allTableCounts();
     const rows = await allAuditRows();
 
-    const run = track(await runAnchor(world, store, T10));
+    const run = await runAnchor(world, store, T10);
 
     expect(run.error).toBeInstanceOf(AuditJobError);
     expect(run.error).toMatchObject({ code: 'bucket_not_write_once' });
@@ -568,7 +614,7 @@ describe('runAuditAnchor', () => {
     await s3.stopServer();
     let first: AnchorRun;
     try {
-      first = track(await runAnchor(world, store, T10));
+      first = await runAnchor(world, store, T10);
     } finally {
       await s3.startServer();
     }
@@ -580,7 +626,7 @@ describe('runAuditAnchor', () => {
     expect(await allTableCounts()).toEqual(counts);
     expect(await allAuditRows()).toEqual(rows);
 
-    const second = track(await runAnchor(world, store, T10));
+    const second = await runAnchor(world, store, T10);
 
     await expectRun01(bucket, second, linked);
   }, 120_000);
@@ -599,16 +645,16 @@ describe('runAuditAnchor', () => {
       },
     };
 
-    const first = track(await runAnchor(world, store, T10));
+    const first = await runAnchor(world, store, T10);
 
     expect(first.error).toBe(slowDown);
     expect((await listVersions(root, bucket)).versions).toEqual([]);
 
-    const second = track(await runAnchor(world, store, T10));
+    const second = await runAnchor(world, store, T10);
 
     expect(second.error).toBeUndefined();
     expect(second.entries).toEqual(k1Entries());
-    const objects = trackObjects(await anchorObjects(root, bucket));
+    const objects = await anchorObjects(root, bucket);
     expect(objects).toHaveLength(1);
     const anchors = anchorsOf(objects);
     expect(anchors).toHaveLength(6);
@@ -641,7 +687,7 @@ describe('runAuditAnchor', () => {
       };
       const started = Date.now();
 
-      const run = track(await runAnchor(world, store, T10));
+      const run = await runAnchor(world, store, T10);
 
       expect(run.error).toBeInstanceOf(Error);
       expect(run.error).not.toBeInstanceOf(AuditJobError);
@@ -677,7 +723,7 @@ describe('runAuditAnchor', () => {
         await seedRange(s2World, DRIVE_BIG, table, 1, 3, () => NINE);
       await s2.stop();
 
-      const first = track(await runAnchor(world, store, T10));
+      const first = await runAnchor(world, store, T10);
 
       expect(first.error).toBeUndefined();
       expect(first.entries).toEqual([
@@ -687,7 +733,7 @@ describe('runAuditAnchor', () => {
         ...both(DRIVE_BIG, 'unavailable', null),
         ...both(DRIVE_C, 'anchored', 3),
       ]);
-      const objects = trackObjects(await anchorObjects(root, bucket));
+      const objects = await anchorObjects(root, bucket);
       expect(objects).toHaveLength(1);
       const anchors = anchorsOf(objects);
       expect(anchors.filter((a) => a.database === DRIVE_BIG)).toEqual([]);
@@ -709,13 +755,12 @@ describe('runAuditAnchor', () => {
       expectNoSecret(first.lines.map((line) => JSON.stringify(line)));
 
       await s2.start();
-      const second = track(await runAnchor(world, store, T11));
+      const second = await runAnchor(world, store, T11);
 
       expect(second.error).toBeUndefined();
       expect(second.entries?.filter((e) => e.database === DRIVE_BIG)).toEqual(
         both(DRIVE_BIG, 'anchored', 3),
       );
-      trackObjects(await anchorObjects(root, bucket));
     } finally {
       await s2.remove();
     }
@@ -730,7 +775,7 @@ describe('runAuditAnchor', () => {
       admin.query('revoke select on audit_event from prb_app'),
     );
 
-    const run = track(await runAnchor(world, store, T10));
+    const run = await runAnchor(world, store, T10);
 
     expect(run.error).toBeUndefined();
     expect(run.entries?.find((e) => e.database === DRIVE_A && e.table === 'audit_event')).toEqual(
@@ -766,7 +811,7 @@ describe('runAuditAnchor', () => {
       },
       message: 'audit anchor run',
     });
-    const objects = trackObjects(await anchorObjects(root, bucket));
+    const objects = await anchorObjects(root, bucket);
     expect(objects).toHaveLength(1);
     const anchors = anchorsOf(objects);
     expect(anchors).toHaveLength(7);
@@ -784,7 +829,7 @@ describe('runAuditAnchor', () => {
       admin.query('revoke select on audit_change from prb_app'),
     );
 
-    const run = track(await runAnchor(world, store, T10));
+    const run = await runAnchor(world, store, T10);
 
     expect(run.error).toBeUndefined();
     expect(run.entries?.map((e) => [e.database, e.table, e.status])).toEqual([
@@ -807,7 +852,7 @@ describe('runAuditAnchor', () => {
     ]);
     const counts = await versionCounts(bucket);
     expect([...counts.values()]).toEqual([1]);
-    const objects = trackObjects(await anchorObjects(root, bucket));
+    const objects = await anchorObjects(root, bucket);
     expect(objects).toHaveLength(1);
     const anchors = anchorsOf(objects);
     expect(anchors.map((a) => `${a.database}/${a.table}`)).toEqual([
@@ -825,7 +870,7 @@ describe('runAuditAnchor', () => {
     url.hostname = '127.0.0.1';
     url.port = String(await closedPort());
 
-    const run = track(await runAnchor(world, store, T10, url.toString()));
+    const run = await runAnchor(world, store, T10, url.toString());
 
     expect(run.error).toMatchObject({ code: 'ECONNREFUSED' });
     expect((await listVersions(root, bucket)).versions).toEqual([]);
@@ -955,10 +1000,10 @@ describe('runAuditAnchor', () => {
       return result.rows[0]?.line ?? '';
     });
 
-    const run = track(await runAnchor(world, store, T10));
+    const run = await runAnchor(world, store, T10);
 
     expect(run.error).toBeUndefined();
-    const objects = trackObjects(await anchorObjects(root, bucket));
+    const objects = await anchorObjects(root, bucket);
     expect(anchorOf(anchorsOf(objects), DRIVE_A, 'audit_change')).toMatchObject({
       seq: m.seq,
       hash: m.hash,
@@ -967,7 +1012,7 @@ describe('runAuditAnchor', () => {
     expect(objects[0]?.text).not.toContain('রহিম');
     expect(objects[0]?.text).not.toContain('Rahaman');
 
-    const check = track(await runCheck(world, store, CHECK_AT));
+    const check = await runCheck(world, store, CHECK_AT);
 
     expect(check.error).toBeUndefined();
     expect(check.entries?.every((e) => e.status === 'ok')).toBe(true);
@@ -1172,24 +1217,282 @@ describe('runAuditAnchor', () => {
     expect(check.entries?.every((e) => e.status === 'ok')).toBe(true);
   }, 300_000);
 
-  // The last test of the file: it reads the records of the tests before.
-  it('TC-R1-41-15 no log line, result, error or object of the runs has a secret, a key, a hash or a row value', () => {
-    expect(recorded.length).toBeGreaterThan(20);
-    expect(recordedObjects.length).toBeGreaterThan(0);
-    expectNoSecret(recorded);
-    for (const line of recordedLines) {
+  // TC-R1-41-15 does its own runs (item gate of the owner review, round 3, nit 2): it passes when
+  // it runs alone.
+  it('TC-R1-41-15 no log line, result, error or object of the runs has a secret, a key, a hash or a row value', async () => {
+    const records: Records = { texts: [], lines: [], objects: [] };
+    await world.stateA('drive_c');
+    await withAudit(world.appDb(DRIVE_A), CTX1, insertApp('A-0081', 'রহিম শেখ'));
+    await world.link();
+    const { bucket, store } = await fresh();
+
+    // (1) A normal run.
+    expect(keep(records, await runAnchor(world, store, T10)).error).toBeUndefined();
+    // (2) A failed table.
+    await withAdmin(world, DRIVE_A, (admin) =>
+      admin.query('revoke select on audit_event from prb_app'),
+    );
+    expect(keep(records, await runAnchor(world, store, T10)).error).toBeUndefined();
+    await withAdmin(world, DRIVE_A, (admin) =>
+      admin.query('grant select on audit_event to prb_app'),
+    );
+    // (3) A ready drive that does not answer.
+    await withLogin(world, MIGRATOR, CENTRAL, async (client) => {
+      await client.query(
+        "insert into drive_database (drive_code, host, port, database_name, state) values ('drive_x', '127.0.0.1', $1, 'prb_drive_drive_x', 'ready')",
+        [await closedPort()],
+      );
+    });
+    expect(keep(records, await runAnchor(world, store, T10)).error).toBeUndefined();
+    await setDriveState(world, 'drive_x', 'failed');
+    // (4) A table with no linked row whose link lock is held longer than the lock timeout.
+    await world.guardOff(DRIVE_C, (admin) => admin.query('truncate audit_change'));
+    const release = await holdLinkLocks(DRIVE_C, [2]);
+    try {
+      const run = keep(
+        records,
+        await runAnchor(world, store, T10, world.appUrl, { emptyReadLockTimeoutMs: 200 }),
+      );
+      expect(run.error).toBeUndefined();
+    } finally {
+      await release();
+    }
+    // (5) A store whose put fails.
+    const slowDown = Object.assign(new Error('slow down'), { name: 'SlowDown' });
+    const failing: AuditStore = { ...store, put: () => Promise.reject(slowDown) };
+    expect(keep(records, await runAnchor(world, failing, T11)).error).toBe(slowDown);
+    // (6) A bucket without Object Lock.
+    const unlocked = await fresh(false);
+    expect(keep(records, await runAnchor(world, unlocked.store, T11)).error).toMatchObject({
+      code: 'bucket_not_write_once',
+    });
+    // (7) A central database that does not answer.
+    const url = new URL(world.appUrl);
+    url.hostname = '127.0.0.1';
+    url.port = String(await closedPort());
+    expect(keep(records, await runAnchor(world, store, T11, url.toString())).error).toMatchObject({
+      code: 'ECONNREFUSED',
+    });
+    for (const object of await anchorObjects(root, bucket)) {
+      records.objects.push(object.text);
+      records.texts.push(object.text);
+    }
+
+    // The runs gave each kind of error line and 4 objects.
+    const errors = records.lines
+      .map((line) => JSON.parse(line) as LogLine)
+      .filter((line) => line.level === 'error')
+      .map((line) => line.fields as Record<string, unknown>);
+    expect(
+      errors.filter((line) => line.event === 'audit_table_failed').map((line) => line.errorCode),
+    ).toEqual(['42501', '55P03']);
+    expect(errors.filter((line) => line.event === 'audit_database_unavailable')).toHaveLength(1);
+    expect(errors.filter((line) => line.event === 'audit_store_check_failed')).toHaveLength(1);
+    expect(records.objects).toHaveLength(4);
+    expectNoSecret(records.texts);
+    for (const line of records.lines) {
       expect(line).not.toContain('audit-anchor/');
       expect(line).not.toMatch(/[0-9a-f]{64}/);
       expect(line).not.toContain(CTX1.ip);
       expect(line).not.toContain(CTX1.actorId);
       expect(line).not.toContain('রহিম');
     }
-    for (const text of recordedObjects) {
+    for (const text of records.objects) {
+      expect(text).not.toContain('রহিম');
       const parsed = JSON.parse(text) as { anchors: object[] };
       expect(Object.keys(parsed).sort()).toEqual(['anchoredAt', 'anchors']);
       for (const anchor of parsed.anchors) {
         expect(Object.keys(anchor).sort()).toEqual(['database', 'hash', 'seq', 'table']);
       }
     }
+  }, 120_000);
+
+  // Item gate of the owner review, round 3: audit_link takes the lock (7263, 2), then gives each
+  // row of its transaction 1 linked_at (L). A run while the first link of a table is open must not
+  // write an empty anchor: the check would give anchor_mismatch for ever when the run is after
+  // L + 5 min.
+  it('TC-R1-41-57 a table whose first link is open during the run gets a point anchor after the commit, and the check is ok', async () => {
+    const { bucket, store } = await fresh();
+    await world.stateA('drive_n');
+    await world.guardOff(DRIVE_N, (admin) => admin.query('truncate audit_change'));
+    await withAudit(world.appDb(DRIVE_N), CTX1, insertApp('N-0001'));
+    const allowed = await withLogin(world, APP, DRIVE_N, async (client) => {
+      const result = await client.query<{ has: boolean }>(
+        "select pg_catalog.has_function_privilege('pg_catalog.pg_advisory_xact_lock(integer, integer)', 'execute') as has",
+      );
+      return result.rows[0]?.has;
+    });
+    expect(allowed).toBe(true);
+    // The clock of the job and of the store: 10 minutes after L.
+    const shift = 10 * 60_000;
+    const at = new Date(Date.now() + shift).toISOString();
+    const linker = await world.as(APP.user, APP.password, DRIVE_N);
+    let open = false;
+    let run: AnchorRun;
+    let waited = false;
+    try {
+      await linker.query('begin');
+      open = true;
+      const linked = await linker.query<{ n: number }>(
+        "select public.audit_link('audit_change')::int as n",
+      );
+      expect(linked.rows[0]?.n).toBeGreaterThan(0);
+
+      const job = { done: false };
+      const running = runAnchor(world, store, at).finally(() => {
+        job.done = true;
+      });
+      const deadline = Date.now() + 20_000;
+      while (!job.done && Date.now() < deadline) {
+        if ((await waitingLinkLocks(DRIVE_N)) > 0) {
+          waited = true;
+          break;
+        }
+        await sleep(50);
+      }
+      await linker.query('commit');
+      open = false;
+      run = await running;
+    } finally {
+      if (open) await linker.query('rollback');
+      await linker.end();
+    }
+
+    expect(run.error).toBeUndefined();
+    const last = await lastLinked(world, DRIVE_N, 'audit_change');
+    expect(last.seq).not.toBeNull();
+    expect(run.entries?.find((e) => e.database === DRIVE_N && e.table === 'audit_change')).toEqual(
+      entry(DRIVE_N, 'audit_change', 'anchored', Number(last.seq)),
+    );
+    const anchors = anchorsOf(await anchorObjects(root, bucket));
+    expect(anchorOf(anchors, DRIVE_N, 'audit_change')).toMatchObject({
+      seq: last.seq,
+      hash: last.hash,
+    });
+    await expectTrueAnchors(world, anchors);
+    expect(linesAt(run.lines, 'error')).toEqual([]);
+    expect(waited).toBe(true);
+    const firstAt = await withAdmin(world, DRIVE_N, async (admin) => {
+      const result = await admin.query<{ ms: number }>(
+        'select extract(epoch from min(linked_at))::float8 * 1000 as ms from audit_change',
+      );
+      return result.rows[0]?.ms ?? Number.NaN;
+    });
+    expect(Date.parse(at) - firstAt).toBeGreaterThan(EMPTY_ANCHOR_SKEW_MS);
+
+    const check = await runCheck(world, later(store, shift), plusMinutes(at, 1));
+
+    expect(check.error).toBeUndefined();
+    expect(check.entries?.map((e) => [e.database, e.table, e.status, e.reason])).toEqual(
+      [CENTRAL, DRIVE_A, DRIVE_B, DRIVE_N].flatMap((database) =>
+        ANCHOR_TABLES.map((table) => [database, table, 'ok', null]),
+      ),
+    );
+  }, 60_000);
+
+  it('TC-R1-41-58 a lock wait longer than the lock timeout gives a failed table, and the other anchors are put', async () => {
+    const { bucket, store } = await fresh();
+    await world.stateA('drive_n');
+    await world.guardOff(DRIVE_N, (admin) => admin.query('truncate audit_change'));
+    const release = await holdLinkLocks(DRIVE_N, [2]);
+    let run: AnchorRun;
+    try {
+      run = await runAnchor(world, store, T10, world.appUrl, { emptyReadLockTimeoutMs: 200 });
+    } finally {
+      await release();
+    }
+
+    expect(run.error).toBeUndefined();
+    expect(run.entries?.map((e) => [e.database, e.table, e.status])).toEqual([
+      ...[CENTRAL, DRIVE_A, DRIVE_B, DRIVE_N]
+        .flatMap((database) => ANCHOR_TABLES.map((table) => [database, table, 'anchored']))
+        .slice(0, 7),
+      [DRIVE_N, 'audit_change', 'failed'],
+    ]);
+    expect(run.entries?.at(-1)).toEqual(entry(DRIVE_N, 'audit_change', 'failed', null));
+    expect(run.entries?.slice(0, 7).every((e) => e.seq !== null)).toBe(true);
+    const errors = linesAt(run.lines, 'error') as Record<string, unknown>[];
+    expect(errors).toHaveLength(1);
+    expect(Object.keys(errors[0] ?? {}).sort()).toEqual([
+      'database',
+      'errorCode',
+      'errorName',
+      'event',
+      'table',
+    ]);
+    expect(errors[0]).toMatchObject({
+      event: 'audit_table_failed',
+      database: DRIVE_N,
+      table: 'audit_change',
+      errorCode: '55P03',
+    });
+    expect(linesAt(run.lines, 'info')).toEqual([
+      {
+        event: 'audit_anchor_run',
+        anchored: 7,
+        skipped: 0,
+        unavailable: 0,
+        failed: 1,
+        failedTables: [`${DRIVE_N}/audit_change`],
+      },
+    ]);
+    const objects = await anchorObjects(root, bucket);
+    expect(objects).toHaveLength(1);
+    const anchors = anchorsOf(objects);
+    expect(anchors).toHaveLength(7);
+    expect(anchorOf(anchors, DRIVE_N, 'audit_change')).toBeUndefined();
+    await expectTrueAnchors(world, anchors);
+
+    // (b) A lock timeout outside the allowed values (an integer from 1 to 600000).
+    for (const value of [0, 600_001, 1.5]) {
+      const bad = await runAnchor(world, store, T11, world.appUrl, {
+        emptyReadLockTimeoutMs: value,
+      });
+      expect(bad.error, String(value)).toBeInstanceOf(AuditJobError);
+      expect(bad.error, String(value)).toMatchObject({ code: 'anchor_lock_timeout_invalid' });
+      expect(bad.lines).toEqual([]);
+    }
+    expect(await anchorObjects(root, bucket)).toHaveLength(1);
+  });
+
+  it('TC-R1-41-59 a table with linked rows takes no advisory lock: a held link lock does not stop the run', async () => {
+    const { bucket, store } = await fresh();
+    await stateK1(world);
+    const linked = await lastLinkedAll();
+    const releases: (() => Promise<void>)[] = [];
+    const loop = { sampling: true };
+    let waiting = 0;
+    let samples = 0;
+    const sampler = (async () => {
+      while (loop.sampling) {
+        waiting = Math.max(waiting, await waitingLinkLocks());
+        samples += 1;
+        await sleep(20);
+      }
+    })();
+    let run: AnchorRun;
+    try {
+      for (const database of DATABASES) releases.push(await holdLinkLocks(database, [1, 2]));
+      run = await runAnchor(world, store, T10, world.appUrl, { emptyReadLockTimeoutMs: 1000 });
+    } finally {
+      loop.sampling = false;
+      await sampler;
+      for (const release of releases) await release();
+    }
+
+    expect(run.error).toBeUndefined();
+    expect(run.entries).toEqual(
+      DATABASES.flatMap((database) =>
+        ANCHOR_TABLES.map((table) =>
+          entry(database, table, 'anchored', Number(linked.get(`${database}/${table}`)?.seq)),
+        ),
+      ),
+    );
+    expect(linesAt(run.lines, 'error')).toEqual([]);
+    const anchors = anchorsOf(await anchorObjects(root, bucket));
+    expect(anchors).toHaveLength(6);
+    await expectTrueAnchors(world, anchors);
+    expect(samples).toBeGreaterThan(0);
+    expect(waiting).toBe(0);
   });
 });

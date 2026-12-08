@@ -77,12 +77,13 @@ export type CheckRun =
   | { entries: AuditChainCheckEntry[]; error?: undefined; lines: LogLine[] }
   | { entries?: undefined; error: unknown; lines: LogLine[] };
 
-// 1 run of the anchor job at the time `at`.
+// 1 run of the anchor job at the time `at` (with `more`: the optional deps of the job).
 export async function runAnchor(
   world: AuditWorld,
   store: AuditStore,
   at: string,
   url = world.appUrl,
+  more: { emptyReadLockTimeoutMs?: number } = {},
 ): Promise<AnchorRun> {
   const log = recorder();
   try {
@@ -92,6 +93,7 @@ export async function runAnchor(
       store,
       retentionDays: RETENTION_DAYS,
       now: () => new Date(at),
+      ...more,
     });
     return { entries: result.entries, lines: log.lines };
   } catch (error) {
