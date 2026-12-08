@@ -8,6 +8,7 @@ import {
   clickAndLoad,
   collectCspMessages,
   normalizeCss,
+  rgbaOf,
   setDisplayCookies,
   THEMES,
   type ThemeName,
@@ -212,7 +213,10 @@ for (const theme of THEMES) {
       );
     }, names);
     for (const name of names) {
-      expect(normalizeCss(values[name] ?? ''), name).toBe(normalizeCss(tokenValue(name, theme)));
+      const actual = values[name] ?? '';
+      const expected = tokenValue(name, theme);
+      // The CSS minifier of next build writes a colour in a shorter form: compare the colours.
+      expect(rgbaOf(actual), name).toEqual(rgbaOf(expected));
     }
     expect(normalizeCss(values['font-sans'] ?? '')).toBe(normalizeCss(FONT_SANS));
 
@@ -245,7 +249,7 @@ test('TC-R1-38-83 (portal) the clicks on the shell give no CSP error and no inli
 
   await openMenu(page);
   await openDisplay(page);
-  await clickAndLoad(page, page.getByRole('button', { name: 'Larger text', exact: true }));
+  await clickAndLoad(page, page.getByRole('button', { name: 'A+ Larger text', exact: true }));
   await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
   await openDisplay(page);
   await clickAndLoad(page, page.getByRole('button', { name: 'High contrast', exact: true }));

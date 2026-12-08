@@ -19,10 +19,10 @@ test('TC-R1-38-27 changes the text size with a session cookie, on each page, wit
   const html = page.locator('html');
 
   // (1)
-  await clickAndLoad(page, page.getByRole('button', { name: 'Larger text', exact: true }));
+  await clickAndLoad(page, page.getByRole('button', { name: 'A+ Larger text', exact: true }));
   await expect(html).toHaveAttribute('data-text-size', '120');
   await expect(html).toHaveCSS('font-size', '19.2px');
-  await expect(page.getByRole('button', { name: 'Larger text', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -36,13 +36,13 @@ test('TC-R1-38-27 changes the text size with a session cookie, on each page, wit
   await expect(html).toHaveCSS('font-size', '19.2px');
 
   // (3)
-  await clickAndLoad(page, page.getByRole('button', { name: 'লেখা ছোট করুন', exact: true }));
+  await clickAndLoad(page, page.getByRole('button', { name: 'A- লেখা ছোট করুন', exact: true }));
   await expect(html).toHaveAttribute('data-text-size', '90');
   await expect(html).toHaveCSS('font-size', '14.4px');
   await expect(page).toHaveURL(`${BASE_URL}/bn`);
 
   // (4)
-  await clickAndLoad(page, page.getByRole('button', { name: 'স্বাভাবিক আকার', exact: true }));
+  await clickAndLoad(page, page.getByRole('button', { name: 'A স্বাভাবিক আকার', exact: true }));
   await expect(html).toHaveCSS('font-size', '16px');
   const size = await html.getAttribute('data-text-size');
   expect(size === null || size === '100').toBe(true);
@@ -53,7 +53,7 @@ test('TC-R1-38-27 changes the text size with a session cookie, on each page, wit
   await freshPage.goto(`${BASE_URL}/`);
   await expect(freshPage.locator('html')).toHaveCSS('font-size', '16px');
   await expect(
-    freshPage.getByRole('button', { name: 'Normal text size', exact: true }),
+    freshPage.getByRole('button', { name: 'A Normal text size', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await fresh.close();
 });
@@ -149,7 +149,7 @@ test('TC-R1-38-29 renders the display settings on the server, also with no JavaS
   const posted = page.waitForResponse(
     (res) => res.url() === `${BASE_URL}/display` && res.request().method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Larger text', exact: true }).click();
+  await page.getByRole('button', { name: 'A+ Larger text', exact: true }).click();
   expect((await posted).status()).toBe(303);
   await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
   await expect(page).toHaveURL(`${BASE_URL}/`);

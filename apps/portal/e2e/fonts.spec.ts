@@ -42,32 +42,33 @@ test('TC-R1-38-09 (portal) serves the 8 font files and the 3 licenses of the pac
 });
 
 for (const viewport of [V1280, V390]) {
-  test(`TC-R1-38-84 (portal) loads each file from the portal, with no third-party host, at ${String(viewport.width)} px`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ viewport });
-    const page = await context.newPage();
-    const urls: string[] = [];
-    const fonts: { url: string; status: number }[] = [];
-    page.on('request', (req) => urls.push(req.url()));
-    page.on('response', (res) => {
-      if (res.request().resourceType() === 'font') {
-        fonts.push({ url: res.url(), status: res.status() });
-      }
-    });
+  for (const path of ['/', '/bn']) {
+    test(`TC-R1-38-84 (portal) ${path} loads each file from the portal, with no third-party host, at ${String(viewport.width)} px`, async ({
+      browser,
+    }) => {
+      // A new context has an empty cache, so each font request gets the file (200, not 304).
+      const context = await browser.newContext({ viewport });
+      const page = await context.newPage();
+      const urls: string[] = [];
+      const fonts: { url: string; status: number }[] = [];
+      page.on('request', (req) => urls.push(req.url()));
+      page.on('response', (res) => {
+        if (res.request().resourceType() === 'font') {
+          fonts.push({ url: res.url(), status: res.status() });
+        }
+      });
 
-    for (const path of ['/', '/bn']) {
       await page.goto(`${BASE_URL}${path}`);
       await page.waitForLoadState('networkidle');
-    }
 
-    expect(urls.length).toBeGreaterThan(0);
-    for (const url of urls) {
-      expect(new URL(url).origin, url).toBe(BASE_URL);
-      expect(url).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
-    }
-    expect(fonts.length).toBeGreaterThan(0);
-    for (const font of fonts) expect(font.status, font.url).toBe(200);
-    await context.close();
-  });
+      expect(urls.length).toBeGreaterThan(0);
+      for (const url of urls) {
+        expect(new URL(url).origin, url).toBe(BASE_URL);
+        expect(url).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
+      }
+      expect(fonts.length).toBeGreaterThan(0);
+      for (const font of fonts) expect(font.status, font.url).toBe(200);
+      await context.close();
+    });
+  }
 }

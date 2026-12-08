@@ -117,8 +117,10 @@ test.describe('the portal shell at 1280 px', () => {
       await expect(links).toHaveText(['English', 'বাংলা']);
       await expect(page.locator('[hreflang="hi"], [lang="hi"]')).toHaveCount(0);
 
+      // U+0964 and U+0965 (danda, double danda) are the full stops of Bengali text too (Unicode
+      // script "Common"); every other character of U+0900 to U+097F is Devanagari only.
       const text = await page.evaluate(() => document.body.innerText);
-      expect(text).not.toMatch(/[ऀ-ॿ]/);
+      expect(text).not.toMatch(/[\u0900-\u0963\u0966-\u097F]/);
       const families = await page.evaluate(() =>
         Array.from(document.fonts).map((font) => font.family.replace(/["']/g, '')),
       );
@@ -171,7 +173,7 @@ test.describe('the portal shell at 390 px', () => {
     }
     await expect(menu).toBeFocused();
 
-    const sizes = ['Smaller text', 'Normal text size', 'Larger text'];
+    const sizes = ['A- Smaller text', 'A Normal text size', 'A+ Larger text'];
     for (const name of sizes) {
       await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
     }

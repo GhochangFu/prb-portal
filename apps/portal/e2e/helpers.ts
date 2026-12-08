@@ -72,3 +72,31 @@ export function backgroundOf(element: Element): string {
 export function normalizeCss(value: string): string {
   return value.replace(/\s+/g, '').replace(/'/g, '"').toLowerCase();
 }
+
+/**
+ * The red, green, blue and alpha parts of `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)` or
+ * `rgba(...)`, with alpha rounded to 2 decimals. The CSS minifier of next build writes a token
+ * colour in a shorter form (`#ffffff` as `#fff`, `rgba(0,0,0,0.7)` as `#000000b3`).
+ */
+export function rgbaOf(value: string): [number, number, number, number] {
+  const text = value.trim().toLowerCase();
+  const hex = /^#([0-9a-f]{3,8})$/.exec(text)?.[1];
+  if (hex !== undefined && [3, 6, 8].includes(hex.length)) {
+    const full =
+      hex.length === 3
+        ? hex
+            .split('')
+            .map((d) => d + d)
+            .join('')
+        : hex;
+    const part = (i: number): number => parseInt(full.slice(i, i + 2), 16);
+    const alpha = full.length === 8 ? part(6) / 255 : 1;
+    return [part(0), part(2), part(4), Math.round(alpha * 100) / 100];
+  }
+  const fn = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(text.replace(/\s+/g, ''));
+  if (fn !== null) {
+    const alpha = fn[4] === undefined ? 1 : Number(fn[4]);
+    return [Number(fn[1]), Number(fn[2]), Number(fn[3]), Math.round(alpha * 100) / 100];
+  }
+  throw new Error(`not a colour: ${value}`);
+}
