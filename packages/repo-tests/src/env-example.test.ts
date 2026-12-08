@@ -65,6 +65,40 @@ const STAFF_NUMERIC = [
   ['STAFF_LOGIN_IP_WINDOW_SECONDS', 600],
 ] as const;
 const STAFF_OTHER = ['CONSOLE_ORIGIN', 'STAFF_SESSION_HMAC_KEY', 'STAFF_TOTP_KEY'] as const;
+// The ranges of the numeric settings of R1-07: [name, lowest, highest].
+const STAFF_RANGES = [
+  ['STAFF_SESSION_IDLE_SECONDS', 300, 3600],
+  ['STAFF_SESSION_ABSOLUTE_SECONDS', 3600, 43200],
+  ['STAFF_PENDING_SECONDS', 60, 600],
+  ['STAFF_LOGIN_MAX_FAILURES', 3, 10],
+  ['STAFF_LOGIN_FAILURE_WINDOW_SECONDS', 60, 86400],
+  ['STAFF_LOGIN_LOCK_SECONDS', 60, 3600],
+  ['STAFF_LOGIN_IP_LIMIT', 5, 1000],
+  ['STAFF_LOGIN_IP_WINDOW_SECONDS', 60, 3600],
+] as const;
+// The error codes of the staff accounts (R1-07): [code, status].
+const STAFF_ERRORS = [
+  ['second_factor_invalid', 401],
+  ['password_change_required', 403],
+  ['staff_not_found', 404],
+  ['grant_not_found', 404],
+  ['enrolment_required', 409],
+  ['enrolment_started', 409],
+  ['already_enrolled', 409],
+  ['staff_email_taken', 409],
+  ['no_change', 409],
+  ['self_change_refused', 409],
+  ['last_super_admin', 409],
+  ['grants_exist', 409],
+  ['grant_exists', 409],
+  ['invalid_role', 422],
+  ['reason_required', 422],
+  ['unknown_permission', 422],
+  ['scope_not_allowed', 422],
+  ['permission_not_allowed', 422],
+  ['role_takes_no_grants', 422],
+  ['unknown_drive', 422],
+] as const;
 
 describe('.env.example', () => {
   it('TC-R1-01-10 is a valid environment with fake values, and no .env file is in git', () => {
@@ -286,5 +320,47 @@ describe('.env.example', () => {
     for (const [name, fallback] of STAFF_NUMERIC) {
       expect(lines, name).toContain(`# ${name}=${String(fallback)}`);
     }
+  });
+
+  it('TC-R1-07-05 (README) each staff setting has its range and default, and the command is there', () => {
+    const text = readFileSync(`${repoRoot}README.md`, 'utf8');
+    const readme = text.split('\n');
+    const rowOf = (name: string): string => {
+      const row = readme.find((line) => line.startsWith(`| \`${name}\``));
+      expect(row, name).toBeDefined();
+      return row ?? '';
+    };
+    // The 11 settings: the 8 numeric ones with the range and the default.
+    for (const name of STAFF_OTHER) rowOf(name);
+    for (const [name, min, max] of STAFF_RANGES) {
+      const fallback = STAFF_NUMERIC.find(([numeric]) => numeric === name)?.[1];
+      const row = rowOf(name);
+      expect(row, name).toContain(`${String(min)} to ${String(max)}`);
+      expect(row, name).toContain(`Default ${String(fallback)}`);
+    }
+    expect(STAFF_RANGES).toHaveLength(STAFF_NUMERIC.length);
+    expect(text).toContain('pnpm --filter @prb/staff cli create-super-admin');
+    // The error codes of the staff accounts, each with its status.
+    for (const [code, status] of STAFF_ERRORS) {
+      expect(rowOf(code), code).toContain(`| ${String(status)} `);
+    }
+    // The runbook points 11 to 14 of R1-07.
+    const runbook = text.slice(text.indexOf('## Database operations (runbook)'));
+    const pointOf = (n: number): string => {
+      const start = runbook.indexOf(`\n${String(n)}. `);
+      expect(start, `runbook ${String(n)}`).toBeGreaterThan(0);
+      const end = runbook.indexOf(`\n${String(n + 1)}. `, start);
+      return runbook.slice(start, end === -1 ? runbook.indexOf('\n## ', start) : end);
+    };
+    expect(pointOf(11)).toContain('create-super-admin');
+    expect(pointOf(12)).toContain('maxmemory-policy noeviction');
+    expect(pointOf(12)).toContain('staff:sess:gen:<h>');
+    expect(pointOf(13)).toContain('STAFF_TOTP_KEY');
+    const order = pointOf(14);
+    const steps = ['migrate', 'STAFF_TOTP_KEY', 'create-super-admin'].map((word) =>
+      order.indexOf(word),
+    );
+    expect(steps.every((at) => at >= 0)).toBe(true);
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
   });
 });

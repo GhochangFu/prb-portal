@@ -29,7 +29,7 @@ import {
 
 const world = useStaffWorld();
 
-const PASSWORD = '/admin/v1/me/password';
+const PASSWORD_ROUTE = '/admin/v1/me/password';
 const PU4_EMAIL = 'pu4@prb.example.test';
 
 // The account of the ID as a Seeded with the password (no 2FA yet).
@@ -75,7 +75,7 @@ function change(
   currentPassword: string,
   newPassword: string,
 ): ReturnType<ApiApp['send']> {
-  return m.send('put', PASSWORD, { cookie, body: { currentPassword, newPassword } });
+  return m.send('put', PASSWORD_ROUTE, { cookie, body: { currentPassword, newPassword } });
 }
 
 // The Cookie header text of the new session cookie of the answer.

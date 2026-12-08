@@ -1,0 +1,329 @@
+// Checks across the routes of the admin group M (R1-07): each route needs a login except a fixed
+// public list (deny by default), and a secret (the TOTP secret, the recovery codes, the first
+// password) is in exactly 1 answer and in no log line.
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it, vi, type MockInstance } from 'vitest';
+import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
+import { StaffPasswordService } from '../src/staff/me/password.service.js';
+import { StaffRouteCheck } from '../src/staff/route-check.js';
+import { EnrolmentService } from '../src/staff/session/enrolment.service.js';
+import { StaffLoginService } from '../src/staff/session/staff-login.service.js';
+import { routesOf } from './helpers.js';
+import { PD, PH, PV, PVD, PW, probeCalls, type ProbeName } from './staff-probes.js';
+import {
+  D1,
+  ENROL,
+  ENROL_VERIFY,
+  ME,
+  PENDING_SET_COOKIE,
+  SECOND_FACTOR,
+  SESSION,
+  SESSION_SET_COOKIE,
+  STAFF,
+  code,
+  expectError,
+  expectNoSecret,
+  newSecret,
+  records,
+  setCookiesOf,
+  tokenIn,
+  useStaffWorld,
+  type ApiApp,
+} from './staff-world.js';
+
+const world = useStaffWorld();
+
+// Each route of M with the probe routes, as routesOf gives it (sorted).
+const ADMIN_ROUTES = [
+  'DELETE /admin/v1/session',
+  'DELETE /admin/v1/staff/:id/permissions/:grantId',
+  'GET /admin/v1/me',
+  'GET /admin/v1/meta',
+  'GET /admin/v1/probe/drives/:d/boards/:b/verification',
+  'GET /admin/v1/probe/drives/:d/dashboard',
+  'GET /admin/v1/probe/drives/:d/helpdesk',
+  'GET /admin/v1/probe/drives/:d/verification',
+  'GET /admin/v1/staff',
+  'GET /admin/v1/staff/:id',
+  'GET /health',
+  'POST /admin/v1/probe/write',
+  'POST /admin/v1/session',
+  'POST /admin/v1/session/enrol',
+  'POST /admin/v1/session/enrol/verify',
+  'POST /admin/v1/session/second-factor',
+  'POST /admin/v1/staff',
+  'POST /admin/v1/staff/:id/disable',
+  'POST /admin/v1/staff/:id/enable',
+  'POST /admin/v1/staff/:id/permissions',
+  'POST /admin/v1/staff/:id/totp-reset',
+  'PUT /admin/v1/me/password',
+  'PUT /admin/v1/staff/:id/role',
+];
+
+const PUBLIC_ROUTES = [
+  'DELETE /admin/v1/session',
+  'GET /admin/v1/meta',
+  'GET /health',
+  'POST /admin/v1/session',
+];
+
+type Method = 'get' | 'post' | 'put' | 'delete';
+
+// A request with a valid body for each route that is not public: [route, method, path, body].
+function protectedCalls(): [string, Method, string, unknown][] {
+  const id = randomUUID();
+  const reason = 'Order 12/2026';
+  const totp = code(newSecret(), 0);
+  return [
+    [
+      'DELETE /admin/v1/staff/:id/permissions/:grantId',
+      'delete',
+      `${STAFF}/${id}/permissions/${randomUUID()}`,
+      { reason },
+    ],
+    ['GET /admin/v1/me', 'get', ME, undefined],
+    ['GET /admin/v1/probe/drives/:d/boards/:b/verification', 'get', PV(D1, 'B1'), undefined],
+    ['GET /admin/v1/probe/drives/:d/dashboard', 'get', PD(D1), undefined],
+    ['GET /admin/v1/probe/drives/:d/helpdesk', 'get', PH(D1), undefined],
+    ['GET /admin/v1/probe/drives/:d/verification', 'get', PVD(D1), undefined],
+    ['GET /admin/v1/staff', 'get', STAFF, undefined],
+    ['GET /admin/v1/staff/:id', 'get', `${STAFF}/${id}`, undefined],
+    ['POST /admin/v1/probe/write', 'post', PW, undefined],
+    ['POST /admin/v1/session/enrol', 'post', ENROL, undefined],
+    ['POST /admin/v1/session/enrol/verify', 'post', ENROL_VERIFY, { code: totp }],
+    ['POST /admin/v1/session/second-factor', 'post', SECOND_FACTOR, { code: totp }],
+    [
+      'POST /admin/v1/staff',
+      'post',
+      STAFF,
+      { email: 'pu7@prb.example.test', name: 'DIPA DEY', role: 'prb_user', reason },
+    ],
+    ['POST /admin/v1/staff/:id/disable', 'post', `${STAFF}/${id}/disable`, { reason }],
+    ['POST /admin/v1/staff/:id/enable', 'post', `${STAFF}/${id}/enable`, { reason }],
+    [
+      'POST /admin/v1/staff/:id/permissions',
+      'post',
+      `${STAFF}/${id}/permissions`,
+      { code: 'helpdesk.search', driveCode: D1, reason },
+    ],
+    ['POST /admin/v1/staff/:id/totp-reset', 'post', `${STAFF}/${id}/totp-reset`, { reason }],
+    [
+      'PUT /admin/v1/me/password',
+      'put',
+      '/admin/v1/me/password',
+      { currentPassword: newSecret(), newPassword: newSecret() },
+    ],
+    ['PUT /admin/v1/staff/:id/role', 'put', `${STAFF}/${id}/role`, { role: 'prb_admin', reason }],
+  ];
+}
+
+// A spy on each method of the prototype of the service of the app.
+function spyAll(service: object, only?: readonly string[]): MockInstance[] {
+  const prototype = Object.getPrototypeOf(service) as Record<string, unknown>;
+  return Object.getOwnPropertyNames(prototype)
+    .filter((name) => name !== 'constructor' && typeof prototype[name] === 'function')
+    .filter((name) => only === undefined || only.includes(name))
+    .map((name) => vi.spyOn(service as Record<string, () => unknown>, name));
+}
+
+describe('the routes of the admin group', () => {
+  it('TC-R1-07-56 each route of the admin group needs a login, except the fixed public list', async () => {
+    const w = world();
+    await w.seed('SA1');
+    const m = await w.m();
+    expect(routesOf(m.app)).toEqual(ADMIN_ROUTES);
+    const checked = m.app.get(StaffRouteCheck).routes();
+    expect(checked.map((route) => `${route.method} ${route.path}`).sort()).toEqual(ADMIN_ROUTES);
+    expect(
+      checked
+        .filter((route) => route.isPublic)
+        .map((route) => `${route.method} ${route.path}`)
+        .sort(),
+    ).toEqual(PUBLIC_ROUTES);
+
+    const spies = [
+      ...spyAll(m.app.get(StaffAdminService)),
+      ...spyAll(m.app.get(StaffPasswordService)),
+      ...spyAll(m.app.get(EnrolmentService)),
+      ...spyAll(m.app.get(StaffLoginService), ['secondFactor']),
+    ];
+    expect(spies.length).toBeGreaterThanOrEqual(10);
+    const calls = protectedCalls();
+    expect(calls.map(([route]) => route).sort()).toEqual(
+      ADMIN_ROUTES.filter((route) => !PUBLIC_ROUTES.includes(route)),
+    );
+    const before = await w.auditCounts();
+    for (const [route, method, path, body] of calls) {
+      const res = await m.send(method, path, body === undefined ? {} : { body });
+      expect(res.status, route).toBe(401);
+      expectError(res, 401, 'unauthorized');
+    }
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    for (const name of Object.keys(probeCalls) as ProbeName[]) expect(probeCalls[name]).toBe(0);
+    expect(await w.auditCounts()).toEqual(before);
+  });
+
+  it('TC-R1-07-36 a secret is in exactly 1 answer, and in no log line', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    // The answers: each with the secrets that it may have.
+    const answers: { res: Awaited<ReturnType<ApiApp['send']>>; allowed: string[] }[] = [];
+    const tokens: string[] = [];
+    const keep = (
+      res: Awaited<ReturnType<ApiApp['send']>>,
+      allowed: string[] = [],
+    ): Awaited<ReturnType<ApiApp['send']>> => {
+      answers.push({ res, allowed });
+      for (const pattern of [PENDING_SET_COOKIE, SESSION_SET_COOKIE]) {
+        const token = tokenIn(res, pattern);
+        if (token !== undefined) tokens.push(token);
+      }
+      return res;
+    };
+    let ip = 10;
+    const nextIp = (): string => `203.0.113.${String((ip += 1))}`;
+    const step1 = async (at: string): Promise<string> => {
+      const res = keep(
+        await m.send('post', SESSION, {
+          body: { email: pu3.account.email, password: pu3.password },
+          ip: at,
+        }),
+      );
+      expect(res.status).toBe(200);
+      return `__Host-prb_staff_pending=${tokenIn(res, PENDING_SET_COOKIE) ?? ''}`;
+    };
+    const cookieOf = (res: Awaited<ReturnType<ApiApp['send']>>): string =>
+      `__Host-prb_staff=${tokenIn(res, SESSION_SET_COOKIE) ?? ''}`;
+    const logout = async (cookie: string, at: string): Promise<void> => {
+      expect(keep(await m.send('delete', SESSION, { cookie, ip: at })).status).toBe(204);
+    };
+
+    // Step 1, the enrolment start and the verify.
+    let at = nextIp();
+    let pending = await step1(at);
+    const start = await m.send('post', ENROL, { cookie: pending, ip: at });
+    expect(start.status).toBe(200);
+    const secret = (start.body as { secret: string }).secret;
+    keep(start, [secret]);
+    const verify = await m.send('post', ENROL_VERIFY, {
+      body: { code: code(secret, w.step()) },
+      cookie: pending,
+      ip: at,
+    });
+    expect(verify.status).toBe(200);
+    const recoveryCodes = (verify.body as { recoveryCodes: string[] }).recoveryCodes;
+    expect(recoveryCodes).toHaveLength(10);
+    keep(verify, recoveryCodes);
+    await logout(cookieOf(verify), at);
+
+    // Step 1 and the second factor with a TOTP code.
+    w.at(30);
+    at = nextIp();
+    pending = await step1(at);
+    const second = keep(
+      await m.send('post', SECOND_FACTOR, {
+        body: { code: code(secret, w.step()) },
+        cookie: pending,
+        ip: at,
+      }),
+    );
+    expect(second.status).toBe(204);
+    await logout(cookieOf(second), at);
+
+    // Step 1 and a recovery code.
+    at = nextIp();
+    pending = await step1(at);
+    const recovery = keep(
+      await m.send('post', SECOND_FACTOR, {
+        body: { recoveryCode: recoveryCodes[0] },
+        cookie: pending,
+        ip: at,
+      }),
+    );
+    expect(recovery.status).toBe(204);
+    await logout(cookieOf(recovery), at);
+
+    // Step 1, 5 wrong codes, then step 1 is locked.
+    at = nextIp();
+    pending = await step1(at);
+    const s = w.step();
+    const accepted = [s - 1, s, s + 1].map((step) => code(secret, step));
+    const wrong: string[] = [];
+    for (let value = 100000; wrong.length < 5; value += 1) {
+      if (!accepted.includes(String(value))) wrong.push(String(value));
+    }
+    for (const value of wrong) {
+      const res = keep(
+        await m.send('post', SECOND_FACTOR, { body: { code: value }, cookie: pending, ip: at }),
+      );
+      expectError(res, 401, 'second_factor_invalid');
+    }
+    at = nextIp();
+    const locked = keep(
+      await m.send('post', SESSION, {
+        body: { email: pu3.account.email, password: pu3.password },
+        ip: at,
+      }),
+    );
+    expectError(locked, 429, 'too_many_requests');
+
+    // SA1 creates pu7: the first password.
+    at = nextIp();
+    const admin = await w.login(m, sa1, { ip: at });
+    const created = await m.send('post', STAFF, {
+      cookie: admin,
+      ip: at,
+      body: {
+        email: 'pu7@prb.example.test',
+        name: 'DIPA DEY',
+        role: 'prb_user',
+        reason: 'Order 12/2026',
+      },
+    });
+    expect(created.status).toBe(201);
+    const firstPassword = (created.body as { initialPassword: string }).initialPassword;
+    expect(firstPassword).toHaveLength(20);
+    keep(created, [firstPassword]);
+
+    // Each secret is only in its own answer: not in another body, not in a header (without the
+    // Set-Cookie of the tokens), not in a log line.
+    const secrets = [secret, ...recoveryCodes, firstPassword, pu3.password, sa1.password];
+    expect(answers).toHaveLength(18);
+    for (const { res, allowed } of answers) {
+      const others = secrets.filter((one) => !allowed.includes(one));
+      expectNoSecret(res.text, others);
+      const headers = { ...(res.headers as Record<string, unknown>) };
+      delete headers['set-cookie'];
+      expectNoSecret(JSON.stringify(headers), secrets);
+      expectNoSecret(setCookiesOf(res).join('\n'), secrets);
+    }
+    expect(tokens).toHaveLength(7);
+    expectNoSecret(m.logs.text, [
+      ...secrets,
+      ...tokens,
+      ...(sa1.totpSecret === null ? [] : [sa1.totpSecret]),
+    ]);
+    // Each staff_* log line names the account or the masked e-mail.
+    const staffLines = records(m).filter(
+      (line) => typeof line.event === 'string' && line.event.startsWith('staff_'),
+    );
+    expect(staffLines.length).toBeGreaterThanOrEqual(10);
+    for (const line of staffLines) {
+      const named =
+        (typeof line.accountId === 'string' && line.accountId !== '') ||
+        (typeof line.emailMasked === 'string' && line.emailMasked !== '');
+      expect(named, String(line.event)).toBe(true);
+    }
+    expect(
+      staffLines.filter((line) => line.accountId === pu3.account.id).map((line) => line.event),
+    ).toEqual(
+      expect.arrayContaining([
+        'staff_login_succeeded',
+        'staff_logout',
+        'staff_second_factor_locked',
+      ]),
+    );
+  });
+});

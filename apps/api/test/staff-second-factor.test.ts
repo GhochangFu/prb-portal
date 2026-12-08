@@ -14,6 +14,7 @@ import {
   SESSION_SET_COOKIE,
   code,
   eventsOf,
+  newSecret,
   expectActor,
   expectError,
   setCookiesOf,
@@ -336,6 +337,9 @@ describe('login step 2', () => {
     const m = await w.m();
     const pending = await pendingOf(w, m, sa1);
     const right = code(secretOf(sa1), w.step());
+    // A text in the form of a recovery code, made at run time (TC-R1-07-05).
+    const shape = newSecret();
+    const recoveryCode = `${shape.slice(0, 4)}-${shape.slice(4, 8)}-${shape.slice(8, 12)}`;
     const bodies: unknown[] = [
       {},
       { code: '' },
@@ -343,7 +347,7 @@ describe('login step 2', () => {
       { code: '1234567' },
       { code: '12a456' },
       { code: 287082 },
-      { code: right, recoveryCode: 'ABCD-EFGH-JKMN' },
+      { code: right, recoveryCode },
       { code: right, role: 'super_admin' },
     ];
     for (const body of bodies) {
