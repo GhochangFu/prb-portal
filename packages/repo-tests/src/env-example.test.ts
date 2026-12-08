@@ -263,3 +263,22 @@ describe('.env.example', () => {
     }
   });
 });
+
+describe('the setting CANDIDATE_API_URL of the portal', () => {
+  it('TC-R1-12-72 (setting) .env.example and the steps of "Run locally" name it', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    // A comment line: the API and the worker do not read it, and the list of the settings does not
+    // change.
+    expect(parseEnv(text).CANDIDATE_API_URL).toBeUndefined();
+    const lines = text.split('\n').filter((line) => line.startsWith('# CANDIDATE_API_URL='));
+    expect(lines).toHaveLength(1);
+    const url = new URL((lines[0] ?? '').slice('# CANDIDATE_API_URL='.length));
+    expect(url.origin).toBe(`http://localhost:${parseEnv(text).PORT ?? ''}`);
+    // The steps tell where the portal server reads the setting (not from the root .env).
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
+    const start = readme.indexOf('## Run locally');
+    const steps = readme.slice(start, readme.indexOf('\n## ', start + 1));
+    expect(steps).toContain('CANDIDATE_API_URL');
+    expect(steps).toContain('apps/portal/.env.local');
+  });
+});
