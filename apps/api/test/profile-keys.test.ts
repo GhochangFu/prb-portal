@@ -10,6 +10,7 @@ import { P1, P2, eventsOf, expectError, expectNoSecret, type ApiApp } from './ac
 import {
   AA2,
   PERS1,
+  expectNoChange,
   baseFieldNames,
   logValues,
   secretTexts,
@@ -224,5 +225,39 @@ describe('the Aadhaar keys of the profile', () => {
       flipped.toString('hex'),
       flipped.toString('base64'),
     ]);
+  });
+
+  it('TC-R1-12-60 (save) a save over a stored number that does not decrypt gives 500 and writes nothing', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    await w.full(k1);
+    // The stored key ID is k9: no key of the ring.
+    await asMigrator(w, (client) =>
+      client.query(
+        "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1::uuid",
+        [a1.id],
+      ),
+    );
+    const bodies = [
+      ['personal', { version: 5, ...PERS1, fatherName: 'SUBRATA KUMAR MONDAL' }],
+      ['aadhaar', { version: 5, aadhaar: null }],
+    ] as const;
+    for (const [section, body] of bodies) {
+      await expectNoChange(w, a1.id, async () => {
+        const res = await w.put(section, k1, body);
+        expect(res.body).toStrictEqual({ error: 'internal_error', requestId: requestIdOf(res) });
+        expectDecryptFailed(c, baseFieldNames(c), res, { accountId: a1.id, keyId: 'k9' });
+        expect(
+          eventsOf(c, 'profile_update_failed').filter(
+            (line) => line.requestId === requestIdOf(res),
+          ),
+        ).toEqual([]);
+      });
+    }
+    expect((await w.profileRow(a1.id))?.version).toBe(5);
+    expect(eventsOf(c, EVENT)).toHaveLength(2);
+    expect(eventsOf(c, 'profile_update_failed')).toEqual([]);
   });
 });
