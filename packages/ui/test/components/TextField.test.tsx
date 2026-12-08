@@ -22,7 +22,7 @@ describe('TextField', () => {
     expect(label.className).toBe('rb-label');
     expect(label.innerHTML).toBe('Mobile number<span class="rb-req" aria-hidden="true">*</span>');
     expect(text(one(root, '#mobile-hint'))).toBe('We send the OTP to this number.');
-    const input = one<HTMLInputElement>(root, 'input#mobile');
+    const input = one(root, 'input#mobile', HTMLInputElement);
     expect(input.hasAttribute('required')).toBe(true);
     expect(input.getAttribute('aria-describedby')).toBe('mobile-hint');
     expect(input.getAttribute('autocomplete')).toBe('tel-national');
@@ -50,7 +50,7 @@ describe('TextField', () => {
     expect(error.className).toBe('rb-error-msg');
     expect(text(error)).toBe('Enter your mobile number as 10 digits');
     expect(isAfter(input, error)).toBe(true);
-    expect(one(error, 'svg').getAttribute('aria-hidden')).toBe('true');
+    expect(one(error, 'svg', SVGElement).getAttribute('aria-hidden')).toBe('true');
     expect(one(root, '.rb-field').classList.contains('rb-field-error')).toBe(true);
   });
 
@@ -77,7 +77,7 @@ describe('TextField', () => {
         readOnly
       />,
     );
-    const input = one<HTMLInputElement>(root, 'input#height');
+    const input = one(root, 'input#height', HTMLInputElement);
     expect(input.className).toBe('rb-input');
     expect(input.getAttribute('name')).toBe('height');
     expect(input.getAttribute('type')).toBe('tel');

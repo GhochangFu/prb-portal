@@ -45,7 +45,7 @@ describe('SelectField', () => {
     expect(OPTIONS).toHaveLength(23);
     const { root } = renderDom(<SelectField {...DISTRICT} />);
     expect(text(one(root, 'label[for="district"]'))).toBe('District*');
-    const select = one<HTMLSelectElement>(root, 'select#district');
+    const select = one(root, 'select#district', HTMLSelectElement);
     expect(select.className).toBe('rb-select');
     expect(select.hasAttribute('required')).toBe(true);
     expect(select.hasAttribute('aria-invalid')).toBe(false);

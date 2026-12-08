@@ -11,10 +11,21 @@ export function renderDom(element: ReactElement): { html: string; root: Document
   return { html, root: template.content };
 }
 
-/** The one element that matches `selector`. It throws when there is none. */
-export function one<T extends Element = HTMLElement>(root: ParentNode, selector: string): T {
-  const found = root.querySelector<T>(selector);
+/** The first element that matches `selector`. It throws when there is none or of another type. */
+export function one(root: ParentNode, selector: string): HTMLElement;
+export function one<T extends Element>(
+  root: ParentNode,
+  selector: string,
+  type: abstract new () => T,
+): T;
+export function one(
+  root: ParentNode,
+  selector: string,
+  type: abstract new () => Element = HTMLElement,
+): Element {
+  const found = root.querySelector(selector);
   if (found === null) throw new Error(`No element matches ${selector}`);
+  if (!(found instanceof type)) throw new Error(`${selector} is not a ${type.name}`);
   return found;
 }
 

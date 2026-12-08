@@ -1,0 +1,183 @@
+'use client';
+// 6 one-digit boxes for the one-time password (design system OtpInput, with the words of ux §5.3).
+// The props have no code, value or default value: the server never sends an OTP back to the
+// browser (design §16). The boxes are not controlled, so the markup never has a `value`.
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactElement,
+  type SyntheticEvent,
+} from 'react';
+import { formatNumber, toBengaliDigits } from '../text/format.js';
+import { t, type Lang } from '../text/i18n.js';
+import { describedBy, ErrorMessage } from './parts.js';
+
+const LENGTH = 6;
+const BOXES = [0, 1, 2, 3, 4, 5] as const;
+const PASTE = /^[0-9 ]*$/;
+
+export interface OtpInputProps {
+  /** The masked number or address that the code went to: "+91 98XXXXX210". */
+  sentTo: string;
+  lang?: Lang | undefined;
+  /** The name of each of the 6 inputs; the server joins the 6 values. */
+  name?: string | undefined;
+  error?: string | undefined;
+  /** Seconds until the candidate can ask for a new code. */
+  resendAfter?: number | undefined;
+  /** The host changes it after each new code: the count starts again. */
+  resendToken?: string | number | undefined;
+  onComplete?: ((code: string) => void) | undefined;
+  onResend?: (() => void) | undefined;
+}
+
+/** `m:ss`, with Bengali digits on a Bengali page. */
+function clock(seconds: number, lang: Lang): string {
+  const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return lang === 'bn' ? toBengaliDigits(text) : text;
+}
+
+export function OtpInput(props: OtpInputProps): ReactElement {
+  const { sentTo, lang = 'en', name, error, resendAfter = 0, resendToken } = props;
+  const { onComplete, onResend } = props;
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const errorId = error === undefined ? undefined : `${id}-error`;
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const [remaining, setRemaining] = useState(resendAfter);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+
+  // A new `resendAfter` or `resendToken` starts the count again and ends the busy state.
+  useEffect(() => {
+    busyRef.current = false;
+    setBusy(false);
+    setRemaining(resendAfter);
+    if (resendAfter <= 0) return undefined;
+    const end = Date.now() + resendAfter * 1000;
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setRemaining(left);
+      if (left === 0) clearInterval(timer);
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [resendAfter, resendToken]);
+
+  function box(index: number): HTMLInputElement | null {
+    return boxes.current[index] ?? null;
+  }
+
+  function code(): string {
+    return BOXES.map((index) => box(index)?.value ?? '').join('');
+  }
+
+  function completeIfFull(): void {
+    const value = code();
+    if (value.length === LENGTH) onComplete?.(value);
+  }
+
+  /** Puts `digits` in the boxes from box `from` on, and the focus on the next empty box. */
+  function fill(digits: string, from: number): void {
+    for (const index of BOXES) {
+      const input = box(index);
+      if (input !== null && index >= from) input.value = digits[index - from] ?? '';
+    }
+    box(Math.min(from + digits.length, LENGTH - 1))?.focus();
+    completeIfFull();
+  }
+
+  // A typed digit moves the focus forward. More digits at once (an autofill of the code) fill the
+  // boxes as a paste does.
+  function handleInput(index: number, event: SyntheticEvent<HTMLInputElement>): void {
+    const input = event.currentTarget;
+    const digits = input.value.replace(/[^0-9]/g, '').slice(0, LENGTH - index);
+    if (digits.length > 1) {
+      fill(digits, index);
+      return;
+    }
+    input.value = digits;
+    if (digits === '') return;
+    box(index + 1)?.focus();
+    completeIfFull();
+  }
+
+  function handleKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key !== 'Backspace' || event.currentTarget.value !== '' || index === 0) return;
+    event.preventDefault();
+    box(index - 1)?.focus();
+  }
+
+  // A paste with only digits and spaces fills the boxes from box 1. Any other paste changes nothing.
+  function handlePaste(event: ClipboardEvent<HTMLInputElement>): void {
+    event.preventDefault();
+    const pasted = event.clipboardData.getData('text');
+    if (!PASTE.test(pasted)) return;
+    const digits = pasted.replace(/ /g, '').slice(0, LENGTH);
+    if (digits !== '') fill(digits, 0);
+  }
+
+  function handleResend(): void {
+    if (busyRef.current || remaining > 0) return;
+    busyRef.current = true;
+    setBusy(true);
+    onResend?.();
+  }
+
+  const total = formatNumber(LENGTH, lang);
+  return (
+    <fieldset className="rb-fieldset">
+      <legend className="rb-legend">{t(lang, 'otp.legend')}</legend>
+      <p className="rb-hint" id={hintId}>
+        {t(lang, 'otp.sentTo', { number: sentTo })}
+      </p>
+      <div className="rb-otp">
+        {BOXES.map((index) => (
+          <input
+            key={index}
+            ref={(element) => {
+              boxes.current[index] = element;
+            }}
+            name={name}
+            aria-label={t(lang, 'otp.digit', { n: formatNumber(index + 1, lang), total })}
+            inputMode="numeric"
+            autoComplete={index === 0 ? 'one-time-code' : undefined}
+            maxLength={1}
+            aria-invalid={error === undefined ? undefined : 'true'}
+            aria-describedby={index === 0 ? describedBy(hintId, errorId) : undefined}
+            onInput={(event) => {
+              handleInput(index, event);
+            }}
+            onKeyDown={(event) => {
+              handleKeyDown(index, event);
+            }}
+            onPaste={handlePaste}
+          />
+        ))}
+      </div>
+      {error === undefined ? null : (
+        <ErrorMessage id={errorId} className="rb-otp-error">
+          {error}
+        </ErrorMessage>
+      )}
+      <div className="rb-otp-meta">
+        <button
+          type="button"
+          className="rb-btn rb-btn-tertiary"
+          disabled={remaining > 0}
+          aria-busy={busy ? 'true' : undefined}
+          onClick={handleResend}
+        >
+          {remaining > 0
+            ? t(lang, 'otp.resendIn', { time: clock(remaining, lang) })
+            : t(lang, 'otp.resend')}
+        </button>
+      </div>
+    </fieldset>
+  );
+}

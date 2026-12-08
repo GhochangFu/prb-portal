@@ -82,6 +82,15 @@ describe('OtpInput events', () => {
     expect(onComplete).toHaveBeenCalledWith('482913');
   });
 
+  it('TC-R1-38-50 (3) an autofill of the 6 digits in box 1 is the same as a paste', () => {
+    const { onComplete } = setup();
+    fireEvent.input(box(1), { target: { value: '482913' } });
+    expect(values()).toEqual(['4', '8', '2', '9', '1', '3']);
+    expect(document.activeElement).toBe(box(6));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith('482913');
+  });
+
   it('TC-R1-38-50 (4) a paste of "482 913" is the same as (3)', () => {
     const { onComplete } = setup();
     paste(box(1), '482 913');
@@ -139,12 +148,18 @@ describe('OtpInput events', () => {
     expect(button.textContent).toBe('Resend OTP in 1:00');
     expect(button.hasAttribute('disabled')).toBe(true);
 
-    act(() => vi.advanceTimersByTime(18_000));
+    act(() => {
+      vi.advanceTimersByTime(18_000);
+    });
     expect(button.textContent).toBe('Resend OTP in 0:42');
-    act(() => vi.advanceTimersByTime(41_000));
+    act(() => {
+      vi.advanceTimersByTime(41_000);
+    });
     expect(button.textContent).toBe('Resend OTP in 0:01');
     expect(button.hasAttribute('disabled')).toBe(true);
-    act(() => vi.advanceTimersByTime(1_000));
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
     expect(button.textContent).toBe('Resend OTP');
     expect(button.hasAttribute('disabled')).toBe(false);
     expect(button.className).toBe('rb-btn rb-btn-tertiary');
@@ -156,7 +171,9 @@ describe('OtpInput events', () => {
     fireEvent.click(button);
     expect(onResend).toHaveBeenCalledTimes(1);
     expect(button.getAttribute('aria-busy')).toBe('true');
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     fireEvent.click(button);
     expect(onResend).toHaveBeenCalledTimes(1);
 
@@ -181,7 +198,9 @@ describe('OtpInput events', () => {
     rerender(<OtpInput sentTo="x" resendAfter={90} onResend={onResend} />);
     expect(button.textContent).toBe('Resend OTP in 1:30');
     expect(button.hasAttribute('aria-busy')).toBe(false);
-    act(() => vi.advanceTimersByTime(90_000));
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
     fireEvent.click(button);
     expect(onResend).toHaveBeenCalledTimes(2);
   });
