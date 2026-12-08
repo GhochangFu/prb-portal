@@ -417,9 +417,25 @@ describe('TC-R1-09-11 checks the operator against the field type', () => {
   it('TC-R1-09-11 (cross) refuses a type that the operator does not allow', () => {
     const config = s1((c) => {
       Object.assign(crossOf(c)[0] as JsonObject, { left: 'full_name', right: 'name_bn' });
-      Object.assign(crossOf(c)[1] as JsonObject, { op: 'eq', left: 'gender', right: 'gender' });
     });
     expect(errorsOf(config)).toEqual([error('form.crossFieldRules[0].left', 'invalid_value')]);
+  });
+
+  it.each([
+    ['gender', 'gender'],
+    ['ews', 'ews'],
+  ])('TC-R1-09-11 (cross) refuses eq on 2 %s fields (number or date only)', (left, right) => {
+    const config = s1((c) => {
+      Object.assign(crossOf(c)[1] as JsonObject, { op: 'eq', left, right });
+    });
+    expect(errorsOf(config)).toEqual([error('form.crossFieldRules[1].left', 'invalid_value')]);
+  });
+
+  it('TC-R1-09-11 (cross) refuses a pick_list field against a number for ne', () => {
+    const config = s1((c) => {
+      Object.assign(crossOf(c)[1] as JsonObject, { op: 'ne', left: 'gender', right: 'hs_year' });
+    });
+    expect(errorsOf(config)).toEqual([error('form.crossFieldRules[1].left', 'invalid_value')]);
   });
 
   it('TC-R1-09-11 (cross) allows an offset only for number fields', () => {

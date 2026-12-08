@@ -509,6 +509,13 @@ describe('TC-R1-09-17 refuses a very large configuration', () => {
     ]);
   });
 
+  it('c: stops fast when 20,001 fields share one array of 20,001 numbers', () => {
+    const inner = Array<number>(20_001).fill(0);
+    const config = { form: { fields: Array<number[]>(20_001).fill(inner) } };
+    const result = timed(() => parseRuleConfig(config));
+    expect(result.ok).toBe(false);
+  });
+
   it('d: accepts a Bengali label of 200 code points', () => {
     const config = s1((c) => {
       fieldOf(c, 'religion').label = { en: 'Religion', bn: 'অ'.repeat(200) };
@@ -598,6 +605,11 @@ describe('TC-R1-09-17 refuses a very large configuration', () => {
 describe('TC-R1-09-18 has no prototype pollution', () => {
   const before = Object.getOwnPropertyNames(Object.prototype);
 
+  function expectPrototypeClean(): void {
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(before);
+  }
+
   function withProtoKey(target: JsonObject): void {
     Object.defineProperty(target, '__proto__', {
       value: { polluted: 'yes' },
@@ -623,6 +635,7 @@ describe('TC-R1-09-18 has no prototype pollution', () => {
     for (const e of errorsOf(config)) {
       expect(e).toMatchObject({ code: 'unknown_key', params: {} });
     }
+    expectPrototypeClean();
   });
 
   it('a: reads the same from a JSON text', () => {
@@ -630,6 +643,7 @@ describe('TC-R1-09-18 has no prototype pollution', () => {
     expect(plain.startsWith('{')).toBe(true);
     const text = `{"__proto__":{"polluted":"yes"},${plain.slice(1)}`;
     expect(errorsOf(JSON.parse(text))).toEqual([error('__proto__', 'unknown_key')]);
+    expectPrototypeClean();
   });
 
   it('b: gives unknown_key for constructor at the root', () => {
@@ -642,6 +656,7 @@ describe('TC-R1-09-18 has no prototype pollution', () => {
       });
     });
     expect(errorsOf(config)).toEqual([error('constructor', 'unknown_key')]);
+    expectPrototypeClean();
   });
 
   function withNewField(id: string): JsonObject {
@@ -679,11 +694,6 @@ describe('TC-R1-09-18 has no prototype pollution', () => {
     expect(errorsOf(config)).toEqual([
       error('eligibility.rules[2].id', 'reserved_id', { id: 'min_service' }),
     ]);
-  });
-
-  it('leaves Object.prototype as it was', () => {
-    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-    expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(before);
   });
 });
 

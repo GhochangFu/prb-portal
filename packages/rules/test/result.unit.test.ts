@@ -293,4 +293,14 @@ describe('TC-R1-09-65 never throws on random values', () => {
     expect(first).toHaveLength(1000);
     expect(second).toEqual(first);
   });
+
+  it('TC-R1-09-65 (shared arrays) gives invalid_config fast and does not throw', () => {
+    const inner = Array<number>(20_001).fill(0);
+    const config = { form: { fields: Array<number[]>(20_001).fill(inner) } };
+    const start = performance.now();
+    const result = evaluateApplication(config, {});
+    expect(performance.now() - start).toBeLessThan(2000);
+    expect(result.fieldErrors).toEqual([err('config', 'invalid_config')]);
+    expect(result.fee).toEqual({ ok: false, code: 'invalid_config', params: {} });
+  });
 });

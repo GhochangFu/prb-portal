@@ -331,6 +331,17 @@ describe('TC-R1-09-34 counts the length of a name after NFC and changes no text'
     expect(result.valuesUsed.name_bn).toBe(word);
   });
 
+  it.each([
+    ['one code point', 'ন\u09BF\u09DF\u09CB\u0997'],
+    ['two code points', 'ন\u09BF\u09AF\u09BC\u09CB\u0997'],
+  ])('TC-R1-09-34 gives the same length result for the word with %s', (_name, word) => {
+    // Both words have 5 code points after NFC. 40 more letters give 45 (right), 41 give 46.
+    expect(errorsFor(run(c1({ name_bn: `${word}${'ক'.repeat(40)}` })), 'name_bn')).toEqual([]);
+    expect(errorsFor(run(c1({ name_bn: `${word}${'ক'.repeat(41)}` })), 'name_bn')).toEqual([
+      err('name_bn', 'too_long', { max: 45 }),
+    ]);
+  });
+
   it('counts code points after NFC', () => {
     expect(errorsFor(run(c1({ name_bn: 'ক'.repeat(45) })), 'name_bn')).toEqual([]);
     expect(errorsFor(run(c1({ name_bn: 'ক'.repeat(46) })), 'name_bn')).toEqual([
@@ -347,6 +358,11 @@ describe('TC-R1-09-34 counts the length of a name after NFC and changes no text'
 });
 
 describe('TC-R1-09-35 does not guess a spelling or a code', () => {
+  it('TC-R1-09-35 refuses a K that is U+212A (KELVIN SIGN) in an English name', () => {
+    const result = run(c1({ full_name: '\u212Aumar' }));
+    expect(errorsFor(result, 'full_name')).toEqual([err('full_name', 'format')]);
+  });
+
   it('keeps "Shaikh Rahman" as given', () => {
     const result = run(c1({ full_name: 'Shaikh Rahman' }));
     expect(errorsFor(result, 'full_name')).toEqual([]);
@@ -441,18 +457,18 @@ describe('TC-R1-09-36 has safe formats', () => {
   });
 
   it.each([
-    ['name_en', 'a '],
-    ['name_bn', 'a '],
-    ['mobile_in', 'a.'],
-    ['pin_in', 'a.'],
-    ['email', 'a.'],
-  ])('ends fast for a text that is made to cause backtracking in %s', (format, unit) => {
+    ['name_en', 'a ', 'a!'],
+    ['name_bn', 'ক ', 'ক!'],
+    ['mobile_in', 'a.', 'a!'],
+    ['pin_in', 'a.', 'a!'],
+    ['email', 'a.', 'a!'],
+  ])('ends fast for a text that is made to cause backtracking in %s', (format, unit, tail) => {
     const config = parsed(
       smallConfig([
         fieldConfig('t', 'main', 'text', localText('T', 'টি'), false, { maxLength: 2000, format }),
       ]),
     );
-    const t = `${unit.repeat(999)}a!`;
+    const t = `${unit.repeat(999)}${tail}`;
     expect(t).toHaveLength(2000);
     const start = performance.now();
     const result = evaluateApplication(config, { t });
