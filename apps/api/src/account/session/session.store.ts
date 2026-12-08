@@ -1,0 +1,169 @@
+// The sessions of the candidates in Redis (design 15, 16; owner answer Q3; planner decision P13).
+// A token is 32 random bytes (base64url). Redis holds only the keyed hash of a token, never the
+// token: sess:<h> is a hash with accountId, createdAt and lastSeenAt, and sess:acct:<h> is the set
+// of the session keys of 1 account. The clock of the service decides each end.
+import { createHmac, randomBytes } from 'node:crypto';
+import type { Redis } from 'ioredis';
+import {
+  SESSION_CREATE_LUA,
+  SESSION_END_LUA,
+  SESSION_REPLACE_ALL_LUA,
+  SESSION_USE_LUA,
+} from './session.scripts.js';
+
+export const SESSION_COOKIE = 'prb_session';
+// The form of a token: 43 characters of base64url (32 bytes).
+export const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+export interface SessionRecord {
+  accountId: string;
+  createdAt: number; // epoch ms of the service clock
+  lastSeenAt: number;
+}
+
+export interface SessionStore {
+  create(accountId: string, createdAt?: number): Promise<{ token: string }>; // 32 random bytes, base64url
+  // The session of the token, or undefined when it does not exist or its idle or absolute end is
+  // reached (then the key is deleted). touch true sets lastSeenAt to the clock. 1 Lua script.
+  use(token: string, options: { touch: boolean }): Promise<SessionRecord | undefined>;
+  end(token: string): Promise<boolean>; // true when a session was deleted
+  endAll(accountId: string): Promise<void>;
+  // Ends all sessions of the account and makes 1 new session with the same createdAt.
+  rotate(current: SessionRecord): Promise<{ token: string }>;
+}
+
+type ScriptArg = string | number;
+
+// The commands that defineCommand adds to the Redis client.
+interface SessionCommands {
+  sessionCreate(...args: ScriptArg[]): Promise<unknown>;
+  sessionUse(...args: ScriptArg[]): Promise<unknown>;
+  sessionEnd(...args: ScriptArg[]): Promise<unknown>;
+  sessionEndAll(...args: ScriptArg[]): Promise<unknown>;
+  sessionRotate(...args: ScriptArg[]): Promise<unknown>;
+}
+
+const TOKEN_BYTES = 32;
+// The extra life of a key after the absolute end. Only for the clean-up of Redis.
+const CLEAN_UP_SECONDS = 60;
+const MS = 1000;
+
+function defineSessionCommands(redis: Redis): SessionCommands {
+  redis.defineCommand('sessionCreate', { numberOfKeys: 2, lua: SESSION_CREATE_LUA });
+  redis.defineCommand('sessionUse', { numberOfKeys: 1, lua: SESSION_USE_LUA });
+  redis.defineCommand('sessionEnd', { numberOfKeys: 1, lua: SESSION_END_LUA });
+  redis.defineCommand('sessionEndAll', { numberOfKeys: 1, lua: SESSION_REPLACE_ALL_LUA });
+  redis.defineCommand('sessionRotate', { numberOfKeys: 2, lua: SESSION_REPLACE_ALL_LUA });
+  return redis as unknown as SessionCommands;
+}
+
+// An unexpected result of a script. The message is a code.
+function badResult(): Error {
+  return new Error('unexpected_redis_result');
+}
+
+function text(value: unknown): string {
+  if (typeof value !== 'string') throw badResult();
+  return value;
+}
+
+function time(value: unknown): number {
+  const result = Number(text(value));
+  if (!Number.isSafeInteger(result)) throw badResult();
+  return result;
+}
+
+export function createSessionStore(deps: {
+  redis: Redis;
+  hmacKey: string;
+  idleSeconds: number;
+  absoluteSeconds: number;
+  now: () => Date;
+}): SessionStore {
+  const { redis, hmacKey } = deps;
+  const commands = defineSessionCommands(redis);
+  const idleMs = deps.idleSeconds * MS;
+  const absoluteMs = deps.absoluteSeconds * MS;
+  const ttlSeconds = deps.absoluteSeconds + CLEAN_UP_SECONDS;
+
+  const keyedHash = (value: string): string =>
+    createHmac('sha256', hmacKey).update(value).digest('hex');
+  const sessionKey = (token: string): string => `sess:${keyedHash(`session:${token}`)}`;
+  const accountKey = (accountId: string): string =>
+    `sess:acct:${keyedHash(`account:${accountId}`)}`;
+  const newToken = (): string => randomBytes(TOKEN_BYTES).toString('base64url');
+  const nowMs = (): number => deps.now().getTime();
+
+  // Removes the key of an ended session from the set of its account.
+  async function forget(accountId: string, key: string): Promise<void> {
+    await redis.srem(accountKey(accountId), key);
+  }
+
+  return {
+    async create(accountId, createdAt) {
+      const token = newToken();
+      const at = nowMs();
+      await commands.sessionCreate(
+        sessionKey(token),
+        accountKey(accountId),
+        accountId,
+        createdAt ?? at,
+        at,
+        ttlSeconds,
+      );
+      return { token };
+    },
+
+    async use(token, options) {
+      // A value of another form is never a token: no Redis call.
+      if (!SESSION_TOKEN_PATTERN.test(token)) return undefined;
+      const key = sessionKey(token);
+      const result = await commands.sessionUse(
+        key,
+        nowMs(),
+        idleMs,
+        absoluteMs,
+        options.touch ? 1 : 0,
+      );
+      if (!Array.isArray(result)) throw badResult();
+      const [state, accountId, createdAt, lastSeenAt] = result as unknown[];
+      if (state === 'none') return undefined;
+      if (state === 'ended') {
+        await forget(text(accountId), key);
+        return undefined;
+      }
+      if (state !== 'ok') throw badResult();
+      return {
+        accountId: text(accountId),
+        createdAt: time(createdAt),
+        lastSeenAt: time(lastSeenAt),
+      };
+    },
+
+    async end(token) {
+      if (!SESSION_TOKEN_PATTERN.test(token)) return false;
+      const key = sessionKey(token);
+      const accountId = await commands.sessionEnd(key);
+      if (accountId === null) return false;
+      await forget(text(accountId), key);
+      return true;
+    },
+
+    async endAll(accountId) {
+      await commands.sessionEndAll(accountKey(accountId));
+    },
+
+    async rotate(current) {
+      const token = newToken();
+      await commands.sessionRotate(
+        accountKey(current.accountId),
+        sessionKey(token),
+        current.accountId,
+        current.createdAt,
+        nowMs(),
+        ttlSeconds,
+      );
+      return { token };
+    },
+  };
+}

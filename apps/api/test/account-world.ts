@@ -230,8 +230,8 @@ function sender(server: Server): ApiApp['send'] {
 // The values of the header Set-Cookie of an answer (an empty list when it has none).
 export function setCookiesOf(res: request.Response): string[] {
   const value = res.headers['set-cookie'] as unknown;
-  if (value === undefined) return [];
-  return Array.isArray(value) ? (value as string[]) : [String(value)];
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? (value as string[]) : [];
 }
 
 // The token of the session cookie of an answer. The answer must set exactly 1 session cookie.

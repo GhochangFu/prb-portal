@@ -1,0 +1,115 @@
+// The session routes of the candidate group (design 16, owner answer Q3): the login (public), the
+// times of the session, the extension of the idle end, and the log out. The session cookie is
+// HttpOnly, Secure and SameSite=Strict. A cookie of the request is never used as a new token.
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { AccountRuleError, PASSWORD_MAX, parseLogin, type LoginId } from '@prb/accounts';
+import { LOGGER, cookieText } from '@prb/http';
+import type { Request, Response } from 'express';
+import type { Logger } from 'pino';
+import { Public } from '../../common/public.decorator.js';
+import type { AccountRuntime } from '../account.runtime.js';
+import { clientIpOf, requestIdOf, sessionOf } from '../request.js';
+import { ACCOUNT_RUNTIME } from '../tokens.js';
+import { LoginService } from './login.service.js';
+import { NoSessionTouch } from './no-touch.decorator.js';
+import { LoginDto } from './session.dto.js';
+import { SESSION_COOKIE } from './session.store.js';
+
+export interface SessionTimes {
+  idleExpiresInSeconds: number;
+  absoluteExpiresInSeconds: number;
+}
+
+const MS = 1000;
+
+// The login text, or 400 when it is not a mobile number or a registration number.
+function loginOf(value: string): LoginId {
+  try {
+    return parseLogin(value);
+  } catch (error) {
+    if (error instanceof AccountRuleError) throw new BadRequestException();
+    throw error;
+  }
+}
+
+@Controller('candidate/v1/session')
+export class SessionController {
+  constructor(
+    @Inject(LoginService) private readonly logins: LoginService,
+    @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
+  ) {}
+
+  // The checks of the body come before any hash: a bad login text or a password of more than 128
+  // code points in NFC gives 400.
+  @Public()
+  @Post()
+  @HttpCode(200)
+  async login(
+    @Body() body: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ registrationNumber: string }> {
+    const login = loginOf(body.login);
+    if (Array.from(body.password.normalize('NFC')).length > PASSWORD_MAX) {
+      throw new BadRequestException();
+    }
+    const ip = clientIpOf(req);
+    const result = await this.logins.login({
+      login,
+      password: body.password,
+      ip,
+      requestId: requestIdOf(req),
+    });
+    // append, not setHeader: an answer can set more than 1 cookie.
+    res.append('Set-Cookie', cookieText(SESSION_COOKIE, result.token));
+    return { registrationNumber: result.registrationNumber };
+  }
+
+  // The times to the idle end and to the absolute end, in whole seconds (rounded up). The route
+  // does not move the idle end.
+  @NoSessionTouch()
+  @Get()
+  times(@Req() req: Request): SessionTimes {
+    const { record } = sessionOf(req);
+    const { config } = this.runtime;
+    const now = this.runtime.now().getTime();
+    const idleEnd = record.lastSeenAt + config.sessionIdleSeconds * MS;
+    const absoluteEnd = record.createdAt + config.sessionAbsoluteSeconds * MS;
+    return {
+      idleExpiresInSeconds: Math.ceil((idleEnd - now) / MS),
+      absoluteExpiresInSeconds: Math.ceil((absoluteEnd - now) / MS),
+    };
+  }
+
+  // LoginGuard already moved the idle end of the session.
+  @Post('extend')
+  @HttpCode(204)
+  extend(): void {
+    // Nothing more to do.
+  }
+
+  @Delete()
+  @HttpCode(204)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    const { token, record } = sessionOf(req);
+    const ip = clientIpOf(req);
+    await this.runtime.sessions.end(token);
+    res.append('Set-Cookie', cookieText(SESSION_COOKIE, '', { maxAgeSeconds: 0 }));
+    this.logger.info(
+      { event: 'logout', accountId: record.accountId, ip, requestId: requestIdOf(req) },
+      'logout',
+    );
+  }
+}
