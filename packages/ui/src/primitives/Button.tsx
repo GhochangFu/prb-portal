@@ -33,7 +33,8 @@ function classes({ variant, size, block }: ButtonProps): string {
 
 /**
  * A busy button has `aria-busy`, the spinner and `busyLabel`. It is not disabled, so it keeps the
- * focus ("Never disable a submit button"), and a click does not call `onClick` again.
+ * focus ("Never disable a submit button"), and a click does not call `onClick` again. A busy
+ * button is `type="button"`, so a second click does not submit its form again (double submit).
  */
 export function Button(props: ButtonProps): ReactElement {
   const {
@@ -62,7 +63,7 @@ export function Button(props: ButtonProps): ReactElement {
   }
   return (
     <button
-      type={type}
+      type={busy ? 'button' : type}
       className={classes(props)}
       name={name}
       value={value}

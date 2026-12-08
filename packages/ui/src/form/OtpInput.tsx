@@ -96,7 +96,8 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   }
 
   // A typed digit moves the focus forward. More digits at once (an autofill of the code) fill the
-  // boxes as a paste does.
+  // boxes as a paste does. Box 1 has maxlength 6 for this: a browser cuts autofill text to the
+  // maxlength.
   function handleInput(index: number, event: SyntheticEvent<HTMLInputElement>): void {
     const input = event.currentTarget;
     const digits = input.value.replace(/[^0-9]/g, '').slice(0, LENGTH - index);
@@ -151,7 +152,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             aria-label={t(lang, 'otp.digit', { n: formatNumber(index + 1, lang), total })}
             inputMode="numeric"
             autoComplete={index === 0 ? 'one-time-code' : undefined}
-            maxLength={1}
+            maxLength={index === 0 ? LENGTH : 1}
             aria-invalid={error === undefined ? undefined : 'true'}
             aria-describedby={index === 0 ? describedBy(hintId, errorId) : undefined}
             onInput={(event) => {
