@@ -227,7 +227,7 @@ export class StaffAdminService {
     return this.guarded(call, async () => {
       notSelf(call, id);
       const why = reasonOf(reason);
-      const { db, now, sessions } = this.runtime;
+      const { db, now } = this.runtime;
       const from: StaffStatus = to === 'disabled' ? 'active' : 'disabled';
       const context = call.auditOf({
         action: to === 'disabled' ? 'staff.disable' : 'staff.enable',
@@ -238,22 +238,24 @@ export class StaffAdminService {
         reason: why,
         reasonRequired: true,
       });
-      await withAudit(db, context, async (trx) => {
-        await lockSuperAdmins(trx);
-        const target = await this.target(trx, id);
-        if (target.status === to) throw noChange();
-        if (
-          to === 'disabled' &&
-          target.role === 'super_admin' &&
-          (await countActiveSuperAdmins(trx)) <= 1
-        ) {
-          throw refused(409, 'last_super_admin');
-        }
-        if (!(await updateStaffStatus(trx, { id, from, to, now: now() }))) {
-          throw new Error('staff_status_not_changed');
-        }
-      });
-      if (to === 'disabled') await sessions.endAll(id);
+      const change = () =>
+        withAudit(db, context, async (trx) => {
+          await lockSuperAdmins(trx);
+          const target = await this.target(trx, id);
+          if (target.status === to) throw noChange();
+          if (
+            to === 'disabled' &&
+            target.role === 'super_admin' &&
+            (await countActiveSuperAdmins(trx)) <= 1
+          ) {
+            throw refused(409, 'last_super_admin');
+          }
+          if (!(await updateStaffStatus(trx, { id, from, to, now: now() }))) {
+            throw new Error('staff_status_not_changed');
+          }
+        });
+      if (to === 'disabled') await this.thenEndSessions(id, change);
+      else await change();
       return { status: to };
     });
   }
@@ -269,8 +271,9 @@ export class StaffAdminService {
       if (!isStaffRole(role)) throw refused(422, 'invalid_role');
       for (let run = 0; run < ROLE_CHANGE_RUNS; run += 1) {
         try {
-          await this.changeRoleOnce(call, id, role, why);
-          if (role === 'vle_operator') await this.runtime.sessions.endAll(id);
+          const change = () => this.changeRoleOnce(call, id, role, why);
+          if (role === 'vle_operator') await this.thenEndSessions(id, change);
+          else await change();
           return;
         } catch (error) {
           if (!(error instanceof StaleTarget)) throw error;
@@ -363,12 +366,13 @@ export class StaffAdminService {
   }
 
   // 404, 409 self_change_refused, 409 no_change (no 2FA), 422 reason_required. The secret and the
-  // recovery codes go, and each session of the account ends. The password does not change.
+  // recovery codes go, and each session of the account ends (also at a 409 no_change: see
+  // thenEndSessions). The password does not change.
   resetTotp(call: AdminCall, id: string, reason?: string): Promise<void> {
     return this.guarded(call, async () => {
       notSelf(call, id);
       const why = reasonOf(reason);
-      const { db, now, sessions } = this.runtime;
+      const { db, now } = this.runtime;
       const context = call.auditOf({
         action: 'staff.totp_reset',
         objectType: STAFF_OBJECT_TYPE,
@@ -376,12 +380,15 @@ export class StaffAdminService {
         reason: why,
         reasonRequired: true,
       });
-      await withAudit(db, context, async (trx) => {
-        const target = await this.target(trx, id);
-        if (target.totpSecretEnc === null && target.totpEnabledAt === null) throw noChange();
-        if (!(await clearTotp(trx, { id, now: now() }))) throw new Error('staff_totp_not_cleared');
-      });
-      await sessions.endAll(id);
+      await this.thenEndSessions(id, () =>
+        withAudit(db, context, async (trx) => {
+          const target = await this.target(trx, id);
+          if (target.totpSecretEnc === null && target.totpEnabledAt === null) throw noChange();
+          if (!(await clearTotp(trx, { id, now: now() }))) {
+            throw new Error('staff_totp_not_cleared');
+          }
+        }),
+      );
     });
   }
 
@@ -460,6 +467,21 @@ export class StaffAdminService {
         throw new StaleTarget();
       }
     });
+  }
+
+  // Runs a change, then ends each session of the account. A change that is already done (409
+  // no_change) can be the retry of a request whose end of the sessions failed after the commit
+  // (500): the sessions end before the 409, so a retry always ends them.
+  private async thenEndSessions(id: string, change: () => Promise<void>): Promise<void> {
+    try {
+      await change();
+    } catch (error) {
+      if (error instanceof CodedHttpException && error.code === 'no_change') {
+        await this.runtime.sessions.endAll(id);
+      }
+      throw error;
+    }
+    await this.runtime.sessions.endAll(id);
   }
 
   // The end of a first password made at `at`.
