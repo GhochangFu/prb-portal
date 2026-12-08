@@ -272,6 +272,37 @@ describe('the password change and the first password', () => {
     expectNoSecret(m.logs.lines.join('\n'), [wrong, Q9]);
   });
 
+  it('TC-R1-07-83 [expired first password] a change with an expired first password is refused as a wrong current password', async () => {
+    const w = world();
+    const m = await w.m();
+    const { seeded, fp, cookie } = await pu4(w, m);
+    // The first password ends now (a direct SQL change): the session stays.
+    await w.asMigrator(async (c) => {
+      await c.query(
+        'update public.staff_account set first_password_expires_at = $2 where id = $1',
+        [seeded.account.id, w.now()],
+      );
+    });
+    const rowBefore = await staffRow(w, seeded.account.id);
+    const before = await w.auditCounts();
+
+    let last;
+    for (let n = 0; n < 5; n += 1) {
+      last = await change(m, cookie, fp, Q9);
+      expectError(last, 422, 'current_password_wrong');
+    }
+    if (last === undefined) throw new Error('no answer');
+    // 5 counted failures and 1 lock, with no data change.
+    expect(await w.auditCounts()).toEqual({ event: before.event + 6, change: before.change });
+    expect(await w.auditEvents('staff.password_change_failed')).toHaveLength(5);
+    expect(await w.auditEvents('staff.login_locked')).toHaveLength(1);
+    expect(eventsOf(m, 'staff_password_change_failed')).toHaveLength(5);
+    const row = await staffRow(w, seeded.account.id);
+    expect(row?.password_hash).toBe(rowBefore?.password_hash);
+    expect(row?.password_must_change).toBe(true);
+    expectError(await change(m, cookie, fp, Q9), 429, 'too_many_requests');
+  });
+
   it('TC-R1-07-83 (error) an error of the password change gives 500 and 1 log line staff_password_change_error', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
