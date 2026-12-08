@@ -20,6 +20,8 @@ import type { ConfigWorld } from './support/world.js';
 
 const BN_CODE = 'test_drive_bn';
 const WBP_CODE = 'wbp_cons_2024';
+/** The drive whose rows the test "(changed)" changes; no other test reads it. */
+const CHANGED_CODE = 'test_changed';
 
 /** The 3 texts of TC-R1-10-55: a Bengali name, a label with SQL text, a help text with EXEC. */
 const TEXTS = [
@@ -259,17 +261,26 @@ describe('read of a recorded configuration version (prb_app)', () => {
     expect(new Set(texts).size).toBe(3);
   });
 
-  // This test changes the rows: it is the last test of the file.
+  // This test changes rows only of its own drive CHANGED_CODE: the other tests do not depend on
+  // the order of the tests.
   it('TC-R1-10-54 (changed) a content of another version or a changed content is refused', async () => {
+    const changedRoot = await tree([{ code: CHANGED_CODE }, corrigendum(2, CHANGED_CODE)]);
+    for (const version of [1, 2]) {
+      const run = await record(world.migratorUrl, changedRoot, CHANGED_CODE, version);
+      expect(run.err).toEqual([]);
+      expect(run.code).toBe(0);
+    }
+    expect(await readConfigVersion(app, CHANGED_CODE, 2)).toMatchObject({ ok: true, version: 2 });
+
     // As prb_migrator: version 8 with the content and the hash of version 1.
-    const first = await versionRow(CODE, 1);
+    const first = await versionRow(CHANGED_CODE, 1);
     await withClient(world.as('prb_migrator', MIGRATOR_PASSWORD, 'prb_central'), (client) =>
       client.query(
         'insert into drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, 8, $2, $3, $4)',
-        [CODE, first.content_hash, first.content, 'kp_cons_2024.v8'],
+        [CHANGED_CODE, first.content_hash, first.content, `${CHANGED_CODE}.v8`],
       ),
     );
-    expect(await readConfigVersion(app, CODE, 8)).toStrictEqual({
+    expect(await readConfigVersion(app, CHANGED_CODE, 8)).toStrictEqual({
       ok: false,
       code: 'invalid_content',
     });
@@ -279,19 +290,22 @@ describe('read of a recorded configuration version (prb_app)', () => {
       await client.query(
         'alter table drive_config_version disable trigger drive_config_version_insert_only',
       );
-      // It is not made again: the changed row does not pass it.
-      await client.query(
-        'alter table drive_config_version drop constraint drive_config_version_content_hash_check',
-      );
-      await client.query(
-        "update drive_config_version set content = overlay(content placing 'X' from 3 for 1) where drive_code = $1 and version = 2",
-        [CODE],
-      );
-      await client.query(
-        'alter table drive_config_version enable trigger drive_config_version_insert_only',
-      );
+      try {
+        // It is not made again: the changed row does not pass it.
+        await client.query(
+          'alter table drive_config_version drop constraint drive_config_version_content_hash_check',
+        );
+        await client.query(
+          "update drive_config_version set content = overlay(content placing 'X' from 3 for 1) where drive_code = $1 and version = 2",
+          [CHANGED_CODE],
+        );
+      } finally {
+        await client.query(
+          'alter table drive_config_version enable trigger drive_config_version_insert_only',
+        );
+      }
     });
-    const changed = await readConfigVersion(app, CODE, 2);
+    const changed = await readConfigVersion(app, CHANGED_CODE, 2);
     expect(changed).toStrictEqual({ ok: false, code: 'content_hash_mismatch' });
     expect(changed).not.toHaveProperty('facts');
     expect(changed).not.toHaveProperty('rules');
