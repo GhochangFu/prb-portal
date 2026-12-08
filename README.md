@@ -1028,8 +1028,10 @@ hash and a new load; codes `drive_not_found`, `version_not_found`, `content_hash
 Each recorded version writes 2 audit rows in the same transaction: the `audit_change` row of the
 trigger `audit_row` (the new row), and 1 `audit_event` row with `action` `drive_config.recorded`,
 `object_type` `drive_config`, `object_id` `<code>/<version>`, `new_value`
-`{ driveCode, version, contentHash }`, `actor_id` from `--actor`, `actor_role` `super_admin` and
-`reason` from `--reason`. A repeated run of the same version writes no row.
+`{ driveCode, version, contentHash }`, `actor_id` from `--actor`, `actor_role` `system` (a
+command-line run with the migration login) and `reason` from `--reason`. Nothing checks the
+`--actor` value until R1-29; the real login is in `db_user` (`prb_migrator`) of the 2 rows. A
+repeated run of the same version writes no row.
 
 ### Limits
 

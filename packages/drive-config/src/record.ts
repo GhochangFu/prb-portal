@@ -155,7 +155,9 @@ async function driveState(
 
 /**
  * Step 6: in 1 transaction, the check of the version and the 2 inserts. The trigger audit_row
- * writes the audit_change row; the audit_event row is written here (see D3 of the plan).
+ * writes the audit_change row; the audit_event row is written here (see D3 of the plan). The
+ * role is `system` (a command-line run with the migration login): nothing checks the `--actor`
+ * value until R1-29; the real login is `db_user` of the row.
  */
 async function insertVersion(
   trx: Transaction<CentralTables>,
@@ -187,7 +189,7 @@ async function insertVersion(
   );
   const newValue = JSON.stringify({ driveCode, version, contentHash });
   await sql`insert into audit_event (actor_id, actor_role, action, object_type, object_id, new_value, reason, ip)
-    values (${options.actor}, 'super_admin', 'drive_config.recorded', 'drive_config',
+    values (${options.actor}, 'system', 'drive_config.recorded', 'drive_config',
       ${`${driveCode}/${String(version)}`}, ${newValue}::jsonb, ${options.reason}, null)`.execute(
     trx,
   );
