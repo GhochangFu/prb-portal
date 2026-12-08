@@ -12,7 +12,9 @@ import { botDeviceCounterKey, botIpCounterKey, createCounter } from './counters.
 import { createFakeAdapter } from './fake.js';
 import { createPowAdapter } from './pow.js';
 
-export const DEVICE_COOKIE = 'prb_device';
+// The prefix __Host- needs Secure, Path=/ and no Domain (owner review 2 M5, ASVS V3.4.4): a host
+// of the parent domain cannot set the cookie.
+export const DEVICE_COOKIE = '__Host-prb_device';
 export const DEVICE_COOKIE_MAX_AGE_SECONDS = 31536000;
 
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
