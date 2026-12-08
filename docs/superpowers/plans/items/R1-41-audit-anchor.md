@@ -1575,3 +1575,112 @@ runbook. `.env.example` does not change (no new setting).
 None. The plan changes no decision of the design. The 3 open questions (Q-a, Q-b, Q-c) are open
 questions for the owner, not conflicts: the build uses the defaults of the table "Open questions
 for the owner".
+
+---
+
+## Owner review of PR #35 (2026-12-08): changes
+
+The owner answered the open questions and asked for 2 repairs. This section changes the decisions
+above where it says so. Each change is built with TDD: the `test(red)` commit comes first.
+
+### Owner answers
+
+| Question | Answer                                                                                                                                           | Change                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Q-a      | Report a gap: new reason `anchor_missing`.                                                                                                       | Task 7. Replaces the default of TC-R1-41-33. |
+| Q-b      | 1 object for each run. Keep it.                                                                                                                  | None (D1 stays).                             |
+| Q-c      | A drive that becomes ready later gets its first anchor in the next run. Keep it. The 2-hour rule starts at its first anchor or first linked row. | Task 7 (the start time of the rule).         |
+| Q4       | Report the anchors of a database that is not ready or not in the drive list: new reason `anchor_orphan`, 1 finding for each such database.       | Task 8.                                      |
+| F1       | `runAuditAnchor` does not throw after a successful put. It throws only when no anchor object was written.                                        | Task 9. Replaces the last rule of the job.   |
+| F2       | An error of `databases.close()` does not stop the put. The job logs it and goes on, as the chain check does.                                     | Task 9.                                      |
+| Cost     | The cost of reading all anchors in the daily check is not in this PR.                                                                            | New ROADMAP row R1-43 (follow-up of R1-41).  |
+
+Migration order: PR #30 is not on `main` (checked 2026-12-08), so the file stays
+`central/0006_audit_anchor.sql`. It is not on `main` and not applied anywhere, so the build edits it:
+the reason list also gets `anchor_missing` and `anchor_orphan`.
+
+### Task 7: the reason `anchor_missing` (TC-R1-41-43 to TC-R1-41-47, TC-R1-41-33 changed)
+
+The rule, for each checked chain table (a ready database, with a store):
+
+- `limit` = 2 hours (`ANCHOR_MAX_AGE_MS = 2 * 60 * 60 * 1000`, a constant of `chain-check.ts`).
+- The table has no linked row: no `anchor_missing`.
+- `firstLinkedAt` = the `linked_at` of the linked row with the lowest `seq` (1 fixed statement for
+  each table, on the index of `seq`).
+- `newestAnchorAt` = the newest time of an anchor of the table, of any kind (a point, an empty
+  anchor or a bad anchor with its names), or none. The time of an anchor is the lower of
+  `anchoredAt` of its object and the `LastModified` of the oldest version of the object (the store
+  sets `LastModified`; a person with the store keys can write any `anchoredAt`). Without a
+  `LastModified`, `anchoredAt` only.
+- `start` = the later of `newestAnchorAt` and `firstLinkedAt` (`firstLinkedAt` when no anchor).
+- `now` = the `now` option of the check, else the database time (as the coverage rule).
+- `now - start > limit` gives the problem `anchor_missing` with seq null. A problem with a seq comes
+  first (rule `lowest`); `anchor_missing` comes before step 4 (`unlinked_row_too_old`).
+
+`AuditStoredVersion` gets `lastModified: Date | undefined` (from `ListObjectVersions`).
+`TableAnchors` gets `newestAt: Date | null`.
+
+Test cases (all integration, `packages/audit/test/anchor-check.test.ts`):
+
+- TC-R1-41-43: a table with linked rows whose newest anchor is 2 h 1 min older than `now` gives
+  `broken`, `anchor_missing`, `firstBrokenSeq` null. The same with 1 h 59 min gives `ok`.
+- TC-R1-41-44: a table with linked rows and no anchor at all: `anchor_missing` when its first
+  linked row is more than 2 h older than `now`; `ok` when it is less than 2 h older. A table with no
+  linked row and no anchor gives `ok`.
+- TC-R1-41-45 (Q-c): a drive that becomes ready after the last anchor run. Its first linked row is
+  1 h old, and the newest anchor of the other databases is 3 h old: `ok`. After 2 h 1 min without an
+  anchor of the drive: `anchor_missing`. When its first anchor is 1 h old: `ok`.
+- TC-R1-41-46: a forged anchor object with an `anchoredAt` 1 day in the future, put with the worker
+  keys 3 h before `now` (by `LastModified`), does not hide the gap: `anchor_missing`.
+- TC-R1-41-47: order of the reasons. A table with a hash mismatch at an anchored seq and an old
+  newest anchor gives `anchor_mismatch` (the problem with a seq). A table with an old newest anchor
+  and an unlinked row that is too old gives `anchor_missing`.
+- TC-R1-41-33 (changed, owner answer Q-a): one hour without an anchor (10:05 missing, 09:05 and
+  11:05 there, `now` 11:30) gives `ok`: the newest anchor is not older than 2 h.
+- TC-R1-41-36 (changed): the constraint accepts `anchor_missing` and `anchor_orphan`.
+
+### Task 8: the reason `anchor_orphan` (TC-R1-41-48 to TC-R1-41-50)
+
+- `AnchorSet` gets `databases(): string[]`: each database name of a readable anchor (any kind),
+  in byte order.
+- `runAuditChainCheck`, with a store: after the checks of the ready databases, each database of
+  `anchors.databases()` that is not in the list of `databases.list()` with state `ready` gives 1
+  entry: `status` `broken`, `reason` `anchor_orphan`, `table` the first table of `TABLES` that has an
+  anchor of that database, `checkedRows` 0, `lastSeq` null, `firstBrokenSeq` null. It gets 1
+  `audit_chain_broken` line (database, table, seq null, reason) and 1 `audit_chain_check` row, as
+  each other entry. A database that is ready but does not answer is not an orphan.
+
+Test cases (integration):
+
+- TC-R1-41-48: a drive with anchors whose state is set to `failed` by an admin with the audit
+  context: 1 `anchor_orphan` entry for it, no other entry for it, its row in `audit_chain_check`,
+  and 1 error line without a URL. The other entries are `ok`.
+- TC-R1-41-49: anchors of a database name that is not in `drive_database` (an object put with the
+  worker keys): 1 `anchor_orphan` entry.
+- TC-R1-41-50: a ready drive that does not answer, with anchors: `unavailable` entries, no
+  `anchor_orphan`.
+
+### Task 9: the repairs F1 and F2 of the job (TC-R1-41-51, TC-R1-41-52, TC-R1-41-11 changed)
+
+- F1: after a successful put, `runAuditAnchor` returns its entries; it does not throw
+  `tables_failed`. Each failed table already has its `audit_table_failed` line (names and codes
+  only); the info line `audit_anchor_run` also gets `failedTables`: a list of `database/table`
+  names (no code, no message). The run throws only when no object was written: an error of the
+  store check, of the central database, or of the put.
+- F2: an error of `databases.close()` after the reads is logged (`audit_close_failed`, name and
+  code only) and the put goes on.
+
+Test cases (integration, `packages/audit/test/anchor-job.test.ts`):
+
+- TC-R1-41-11 (changed): an error of 1 drive table gives a `failed` entry and 1
+  `audit_table_failed` line; the other anchors are put in 1 object; the run does not throw; the
+  info line has `failed: 1` and `failedTables`.
+- TC-R1-41-51: a retry after a run with a failed table does not happen (the run returns), so 1 run
+  puts exactly 1 object. Through the worker (apps/worker test): the job completes on the first
+  attempt, with 1 object.
+- TC-R1-41-52 (unit, new `packages/audit/test/anchor-job.seam.test.ts`, as the seam test of
+  `audit_close_failed` in `chain-check-job.seam.test.ts`): a `close()` that fails gives 1 `audit_close_failed` line, 1 object put
+  and no error of the run.
+
+README: the anchor job does not throw `tables_failed`; the new reasons; `audit_anchor_run` has
+`failedTables`; the 2-hour rule.
