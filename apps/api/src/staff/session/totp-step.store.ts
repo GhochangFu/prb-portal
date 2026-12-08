@@ -8,6 +8,9 @@ import type { Redis } from 'ioredis';
 export interface TotpStepStore {
   // true when step is larger than the stored step (or no step is stored); then step is stored.
   accept(accountId: string, step: number): Promise<boolean>;
+  // Removes the stored step of the account: a new secret (a 2FA reset, an enrolment start) starts
+  // with no step, so its first code is not refused as a replay of a code of the old secret.
+  clear(accountId: string): Promise<void>;
 }
 
 // 1 atomic check and write. Result: 1 (accepted) or 0 (the same or an earlier step).
@@ -45,6 +48,9 @@ export function createTotpStepStore(deps: { redis: Redis; hmacKey: string }): To
       const result = await commands.staffTotpAccept(keyOf(accountId), step, STEP_TTL_SECONDS);
       if (result !== 0 && result !== 1) throw badResult();
       return result === 1;
+    },
+    async clear(accountId) {
+      await redis.del(keyOf(accountId));
     },
   };
 }

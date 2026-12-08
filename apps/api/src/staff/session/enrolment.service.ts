@@ -110,7 +110,7 @@ export class EnrolmentService {
   private async startEnrolment(
     input: { pending: PendingLogin } & StaffLoginContext,
   ): Promise<{ secret: string; otpauthUri: string }> {
-    const { config, db, now, pending } = this.runtime;
+    const { config, db, now, pending, totpSteps } = this.runtime;
     const account = await this.accountOf(input.pending);
     if (account.totpEnabledAt !== null) throw alreadyEnrolled();
     // 1 start for each pending state: a second start would show a second secret.
@@ -124,6 +124,8 @@ export class EnrolmentService {
       objectId: account.id,
     });
     try {
+      // The new secret starts with no stored step (a 2FA reset can leave the step of the old one).
+      await totpSteps.clear(account.id);
       await withAudit(db, context, async (trx) => {
         const changed = await setTotpSecret(trx, {
           id: account.id,

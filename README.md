@@ -1435,16 +1435,16 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 Each key has a keyed hash (HMAC-SHA-256 with `STAFF_SESSION_HMAC_KEY`), never a clear token, ID,
 e-mail or IP address. The clock of the service decides each end; the TTL only removes old keys.
 
-| Key                   | Holds                                                                      |
-| --------------------- | -------------------------------------------------------------------------- |
-| `staff:sess:<h>`      | 1 session: the account ID, the login time and the time of the last request |
-| `staff:sess:acct:<h>` | The session keys of 1 account                                              |
-| `staff:sess:gen:<h>`  | The generation of the sessions of 1 account (no TTL)                       |
-| `staff:pend:<h>`      | 1 pending login between step 1 and step 2                                  |
-| `staff:try:pw:<h>`    | The wrong passwords and the lock of 1 account or e-mail                    |
-| `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account             |
-| `staff:ip:<h>`        | The login requests of 1 IP limit key in the window                         |
-| `staff:totp:step:<h>` | The last accepted TOTP step of 1 account (TTL 600 s)                       |
+| Key                   | Holds                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `staff:sess:<h>`      | 1 session: the account ID, the login time and the time of the last request                         |
+| `staff:sess:acct:<h>` | The session keys of 1 account                                                                      |
+| `staff:sess:gen:<h>`  | The generation of the sessions of 1 account (no TTL)                                               |
+| `staff:pend:<h>`      | 1 pending login between step 1 and step 2                                                          |
+| `staff:try:pw:<h>`    | The wrong passwords and the lock of 1 account or e-mail                                            |
+| `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account                                     |
+| `staff:ip:<h>`        | The login requests of 1 IP limit key in the window                                                 |
+| `staff:totp:step:<h>` | The last accepted TOTP step of 1 account (TTL 600 s); a 2FA reset and an enrolment start remove it |
 
 ### Log events of the staff login
 

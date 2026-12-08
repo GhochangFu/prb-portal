@@ -364,9 +364,9 @@ export class StaffAdminService {
     });
   }
 
-  // 404, 409 self_change_refused, 409 no_change (no 2FA), 422 reason_required. The secret and the
-  // recovery codes go, and each session of the account ends (also at a 409 no_change: see
-  // thenEndSessions). The password does not change.
+  // 404, 409 self_change_refused, 409 no_change (no 2FA), 422 reason_required. The secret, the
+  // recovery codes and the stored TOTP step go, and each session of the account ends (also at a 409
+  // no_change: see thenEndSessions). The password does not change.
   resetTotp(call: AdminCall, id: string, reason?: string): Promise<void> {
     return this.guarded(call, async () => {
       notSelf(call, id);
@@ -388,6 +388,8 @@ export class StaffAdminService {
           }
         }),
       );
+      // The next enrolment starts with no stored TOTP step of the old secret.
+      await this.runtime.totpSteps.clear(id);
     });
   }
 
