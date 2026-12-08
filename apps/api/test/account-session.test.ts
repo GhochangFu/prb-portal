@@ -96,6 +96,16 @@ describe('the session', () => {
       const res = await c.send('get', path);
       expect(res.status, path).toBe(200);
     }
+
+    // (f) A session of an account that is not there: 401, and the session ends.
+    const key = w.sessionKey(tokenOfCookie(k1));
+    expect(await w.redis.exists(key)).toBe(1);
+    await w.pg.guardOff('prb_central', async (admin) => {
+      await admin.query('delete from public.candidate_account where id = $1::uuid', [a1.id]);
+    });
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+    expect(await w.redis.exists(key)).toBe(0);
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
   });
 
   it('TC-R1-06-59 a candidate session is not valid in the admin group', async () => {
@@ -145,6 +155,10 @@ describe('the session', () => {
     expect(extend.status).toBe(204);
     expect(extend.text).toBe('');
     expect((await c.send('get', ACCOUNT, { cookie: k1 })).status).toBe(200);
+    // The idle time is never more than the time to the absolute end.
+    const times = await c.send('get', SESSION, { cookie: k1 });
+    expect(times.status).toBe(200);
+    expect(times.body).toStrictEqual({ idleExpiresInSeconds: 1, absoluteExpiresInSeconds: 1 });
     w.at(28800);
     expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
   });
@@ -230,6 +244,23 @@ describe('the session', () => {
 
     expectError(await c.send('get', ACCOUNT, { cookie: `prb_session=${v}` }), 401, 'unauthorized');
     expect((await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` })).status).toBe(200);
-    expectNoSecret(c.logs.text, [token, v, P1]);
+
+    // A login with a valid session cookie ends that session after the new one (ASVS 3.3).
+    const again = await c.send('post', SESSION, {
+      body: { login: '9876500001', password: P1 },
+      cookie: `prb_session=${token}`,
+    });
+    expect(again.status).toBe(200);
+    const next = sessionTokenOf(again);
+    expect(next).not.toBe(token);
+    expect(await w.redis.exists(key)).toBe(0);
+    expect(await w.redis.exists(w.sessionKey(next))).toBe(1);
+    expectError(
+      await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` }),
+      401,
+      'unauthorized',
+    );
+    expect((await c.send('get', ACCOUNT, { cookie: `prb_session=${next}` })).status).toBe(200);
+    expectNoSecret(c.logs.text, [token, next, v, P1]);
   });
 });

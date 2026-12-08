@@ -50,6 +50,8 @@ describe('the login', () => {
     const a1 = await w.seedA1();
     const c = await w.c();
     const tokens: string[] = [];
+    // A login writes no PostgreSQL row (owner decision: log lines only).
+    const before = await w.auditCounts();
     for (const login of ['9876500001', '+91 98765 00001', 'WBPRB26R0000001', 'wbprb26r0000001']) {
       const res = await c.send('post', SESSION, { body: { login, password: P1 } });
       expect(res.status, login).toBe(200);
@@ -61,6 +63,7 @@ describe('the login', () => {
       tokens.push(match?.[1] ?? '');
     }
     expect(new Set(tokens).size).toBe(4);
+    expect(await w.auditCounts()).toEqual(before);
     for (const token of tokens) {
       const res = await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` });
       expect(res.status).toBe(200);
