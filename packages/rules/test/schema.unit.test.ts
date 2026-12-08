@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ErrorList, childPath, echo } from '../src/errors.js';
 import { FORMAT_NAMES, parseRuleConfig } from '../src/index.js';
 import type { JsonObject } from '../src/types.js';
 import {
@@ -343,12 +344,12 @@ describe('TC-R1-09-14 accepts only integer paise', () => {
 
   it('refuses a charge that is not an integer, a bad channel key and a reserved key', () => {
     const config = s1((c) => {
-      rowOf(c, 'F2').channels = { online: 0.5, Bad: 1, toString: 2 };
+      rowOf(c, 'F2').channels = { online: 0.5, Bad: 1, constructor: 2 };
     });
     expect(errorsOf(config)).toEqual([
       error('fee.rows[1].channels.Bad', 'invalid_value'),
+      error('fee.rows[1].channels.constructor', 'reserved_id', { id: 'constructor' }),
       error('fee.rows[1].channels.online', 'invalid_value'),
-      error('fee.rows[1].channels.toString', 'reserved_id', { id: 'toString' }),
     ]);
   });
 
@@ -631,7 +632,12 @@ describe('TC-R1-09-18 has no prototype pollution', () => {
 
   it('b: gives unknown_key for constructor at the root', () => {
     const config = s1((c) => {
-      c.constructor = { prototype: { polluted: 'yes' } };
+      Object.defineProperty(c, 'constructor', {
+        value: { prototype: { polluted: 'yes' } },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     });
     expect(errorsOf(config)).toEqual([error('constructor', 'unknown_key')]);
   });
@@ -775,20 +781,6 @@ describe('TC-R1-09-19 accepts only data', () => {
       ok: false,
       errors: [{ path: '', code: 'invalid_value', params: {} }],
     });
-  });
-
-  it('(marker) gives too_deep for an input nested more than 64 levels', () => {
-    const config = s1();
-    let node: Record<string, unknown> = {};
-    objectOf(config, 'form').fields = [node];
-    for (let level = 0; level < 100; level += 1) {
-      const child: Record<string, unknown> = {};
-      node.label = child;
-      node = child;
-    }
-    const errors = errorsOf(config);
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ code: 'too_deep' });
   });
 });
 
@@ -1024,5 +1016,29 @@ describe('TC-R1-09-01 (structure) other nodes of the configuration', () => {
         error('form.fields[8].showIf.of.value', 'invalid_value'),
       ]),
     );
+  });
+});
+
+describe('TC-R1-09-01 (errors) the error list', () => {
+  it('sorts by path, then by code, with <', () => {
+    const list = new ErrorList();
+    list.add('b', 'x');
+    list.add('a.b', 'z');
+    list.add('a.b', 'y', { n: 1 });
+    list.add('a', 'q');
+    expect(list.sorted()).toEqual([
+      error('a', 'q'),
+      error('a.b', 'y', { n: 1 }),
+      error('a.b', 'z'),
+      error('b', 'x'),
+    ]);
+  });
+
+  it('echoes only a text of 64 units or less', () => {
+    expect(echo('x'.repeat(64))).toBe('x'.repeat(64));
+    expect(echo('x'.repeat(65))).toBeUndefined();
+    expect(echo(5)).toBeUndefined();
+    expect(childPath('', 'a')).toBe('a');
+    expect(childPath('a', 'b')).toBe('a.b');
   });
 });

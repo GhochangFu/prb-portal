@@ -332,10 +332,7 @@ export const C1: Record<string, string | number | boolean> = {
 /** A copy of C1 with `changes`, and without the keys in `without`. */
 export function c1(changes: Record<string, unknown> = {}, without: string[] = []): JsonObject {
   const values = { ...C1, ...changes } as JsonObject;
-  for (const key of without) {
-    delete values[key];
-  }
-  return values;
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !without.includes(key)));
 }
 
 /** The expected full result of (S1, C1), written by hand. */
