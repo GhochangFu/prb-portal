@@ -15,6 +15,42 @@ function textOf(html: string): string {
 }
 
 describe('Button', () => {
+  it('TC-R1-38-44 (c) a busy submit button does not submit its form again', () => {
+    // The reason for busy is "repeated request (double submit)". A click on a submit button
+    // submits the form with no onClick, so the busy button is type="button".
+    const submits = vi.fn();
+    function Host() {
+      const [busy, setBusy] = useState(false);
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            submits();
+          }}
+        >
+          <Button
+            variant="primary"
+            type="submit"
+            busy={busy}
+            onClick={() => {
+              setBusy(true);
+            }}
+          >
+            Pay ₹170 fee
+          </Button>
+        </form>
+      );
+    }
+    render(<Host />);
+    const button = screen.getByRole('button');
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(submits).toHaveBeenCalledTimes(1);
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+  });
+
   it('TC-R1-38-44 (a) a button with href is a link', () => {
     const html = renderToStaticMarkup(
       <Button variant="primary" href="/apply">

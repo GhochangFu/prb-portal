@@ -21,9 +21,11 @@ describe('OtpInput', () => {
       'Digit 5 of 6',
       'Digit 6 of 6',
     ]);
+    // Box 1 takes the 6 digits of an autofill (a browser cuts autofill text to maxlength), then
+    // fills the boxes; boxes 2 to 6 take 1 digit (lead change L8).
+    expect(inputs.map((i) => i.getAttribute('maxlength'))).toEqual(['6', '1', '1', '1', '1', '1']);
     for (const input of inputs) {
       expect(input.getAttribute('inputmode')).toBe('numeric');
-      expect(input.getAttribute('maxlength')).toBe('1');
       expect(input.hasAttribute('value')).toBe(false);
       expect(input.hasAttribute('aria-invalid')).toBe(false);
     }
