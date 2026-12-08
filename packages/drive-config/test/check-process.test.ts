@@ -3,10 +3,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { reportText, runDrive } from '@prb/drives';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CLI_JS, runProcess } from './support/cli.js';
-import { CODE, configPath, makeTree, passingThree } from './support/trees.js';
+import { CODE, REPO_DRIVES_ROOT, configPath, makeTree, passingThree } from './support/trees.js';
 
 let root: string | undefined;
 
@@ -16,8 +15,7 @@ beforeAll(async () => {
       'Build first: pnpm --filter @prb/drive-config build (pnpm --filter @prb/drive-config test does it)',
     );
   }
-  // The committed exam 32 configuration with a candidate file of the test. (The committed
-  // candidate file and report of exam 32 come with Tasks 6 and 7.)
+  // A tree of the test for the error lines (a path that does not exist in it).
   root = await makeTree([{ candidates: passingThree() }]);
 });
 
@@ -35,22 +33,15 @@ describe('drive-config check as a process', () => {
     return root;
   }
 
-  it('TC-R1-10-35 the report text is the same in 2 time zones', async () => {
-    const root = treeRoot();
-    const args = ['check', configPath(root), '--root', root];
+  it('TC-R1-10-35 the report text is the same in 2 time zones and equals the committed report', async () => {
+    // The committed exam 32 files, with the default drives root of the command.
+    const args = ['check', join(REPO_DRIVES_ROOT, CODE, 'v1.json')];
     const runs = [
       await runProcess(args, { TZ: 'UTC' }),
       await runProcess(args, { TZ: 'UTC' }),
       await runProcess(args, { TZ: 'Asia/Kolkata' }),
     ];
-    const expected = reportText(
-      runDrive({
-        configPath: configPath(root),
-        config: new Uint8Array(readFileSync(configPath(root))),
-        candidates: new Uint8Array(readFileSync(join(root, CODE, 'v1.candidates.json'))),
-        openPoints: null,
-      }),
-    );
+    const expected = readFileSync(join(REPO_DRIVES_ROOT, CODE, 'v1.report.json'), 'utf8');
     for (const run of runs) {
       expect(run.code).toBe(0);
       expect(run.stderr).toBe('');
