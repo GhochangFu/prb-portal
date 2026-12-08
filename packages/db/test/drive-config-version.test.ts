@@ -1,5 +1,6 @@
 // R1-10 central migration drive_config_version: the record of each configuration version of a
-// drive (design 8.3, 8.4). The table accepts INSERT only, for each login and also for the owner.
+// drive (design 8.3, 8.4). The table accepts INSERT only, for each login; the owner can still
+// disable the trigger (TC-R1-10-92).
 // prb_app reads it; prb_read has no right. The migration runner adds the audit triggers.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

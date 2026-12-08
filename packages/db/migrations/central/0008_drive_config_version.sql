@@ -1,5 +1,9 @@
 -- The record of each configuration version of a drive (design 8.3, 8.4). Item R1-10.
--- The table accepts INSERT only, for each login and also for the owner. prb_app reads it.
+-- The table accepts INSERT only: a trigger refuses each UPDATE, DELETE and TRUNCATE, for each login
+-- and also for a statement of the owner. Limit: the table owner (prb_owner) can still disable the
+-- trigger with ALTER TABLE ... DISABLE TRIGGER and then change a row. Only the migration login is a
+-- member of prb_owner. The audit triggers record such a change, unless the owner disables them too.
+-- prb_app reads the table.
 -- The migration runner adds the audit triggers audit_row (drive_code, version), audit_truncate and
 -- audit_delete_guard after this file.
 create table drive_config_version (
