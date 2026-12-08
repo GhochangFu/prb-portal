@@ -164,12 +164,20 @@ export class ContactChangeService {
         }
         place = take;
       }
-      const result = await otp.requestOtp({
-        purpose: PURPOSE,
-        channel,
-        recipient: input.target === 'old' ? target.oldValue : target.newValue,
-        ip,
-      });
+      const result = await otp
+        .requestOtp({
+          purpose: PURPOSE,
+          channel,
+          recipient: input.target === 'old' ? target.oldValue : target.newValue,
+          ip,
+        })
+        .catch(async (error: unknown) => {
+          // An error of requestOtp (of the enqueue or of Redis): no OTP went out, so the place of
+          // the day goes back (item gate run 5 G9). An error of the release does not hide the
+          // error of requestOtp: the place then comes back at the end of the IST day.
+          await place?.release().catch(() => undefined);
+          throw error;
+        });
       if (result.status === 'limited') {
         // No OTP goes to the value, so it takes no place of the day (owner review 2 M3). An error
         // of Redis here gives 500, as each other error of Redis.
