@@ -67,6 +67,11 @@ The integration tests use real PostgreSQL 16 and Redis 7. Without settings, they
 with Testcontainers (Docker must run). To use servers that already run, set `TEST_POSTGRES_URL`
 and `TEST_REDIS_URL` (the CI does this).
 
+`pnpm test:ci` (the CI test job) runs at most 4 package tasks at the same time
+(`turbo run test:ci --concurrency=4`, owner decision of 2026-12-08). In CI all packages share 1
+PostgreSQL and 1 Redis; with all packages in parallel, the database tests came near their 60 s
+limit.
+
 ## Run locally
 
 1. Start the development stack: PostgreSQL 16 (port 5432), Redis 7 (6379), S3 storage (SeaweedFS, 9000, buckets `prb-dev` and `prb-audit-dev`) and Mailpit
