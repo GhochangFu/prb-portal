@@ -559,6 +559,9 @@ importers:
       '@prb/audit':
         specifier: workspace:*
         version: link:../audit
+      '@prb/bot-check':
+        specifier: workspace:*
+        version: link:../bot-check
       '@prb/config':
         specifier: workspace:*
         version: link:../config
