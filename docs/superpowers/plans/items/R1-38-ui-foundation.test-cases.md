@@ -69,6 +69,16 @@ boxes, as a paste does. A typed digit still moves the focus to the next box. The
 run also found that a busy submit button submitted its form again; TC-R1-38-44 (c) checks that a
 busy button is `type="button"`. This is a decision of the lead agent, not an owner decision.
 
+**Lead change L9 (2026-12-08).** The plan said that `Button` has no `'use client'`, and TC-R1-38-44
+(more) checked it. The third item gate run found that a busy guard in the render (no `onClick`, or
+a type that changes to `button`) cannot stop a second submit in all browsers: React can apply the
+new render before the browser submits the first click. `Button` is now a client component: a click
+on a busy button is cancelled at the time of the click, and the type does not change. A server
+page can still render a `Button` with `href` or with no `onClick`. TC-R1-38-44 (more) now checks
+that the file has the client directive. The same run found that a digit typed into a filled OTP
+box 1 cleared boxes 3 to 6 (TC-R1-38-50 (3b)): only the full code is an autofill. This is a
+decision of the lead agent, not an owner decision.
+
 This file covers **phase B only**: the package `packages/ui` (tokens, self-hosted fonts, the shell,
 the form-step frame, the components of the mockups) and its use in `apps/portal` and
 `apps/console`. Phase A (UX design and mockups) is done and merged. Its test cases are not here.
