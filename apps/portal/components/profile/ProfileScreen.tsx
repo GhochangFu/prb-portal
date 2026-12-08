@@ -23,7 +23,14 @@ import { AddressForm } from './AddressForm';
 import { EducationForm } from './EducationForm';
 import { aadhaarMask, addressLine, formatMobile } from './format';
 import { LanguagesForm } from './LanguagesForm';
-import { ABILITY_KEYS, CATEGORY_KEYS, GENDER_KEYS, LANGUAGE_KEYS, LEVEL_KEYS } from './messages';
+import {
+  ABILITY_KEYS,
+  CATEGORY_KEYS,
+  GENDER_KEYS,
+  LANGUAGE_KEYS,
+  LEVEL_KEYS,
+  savedKey as savedKeyOf,
+} from './messages';
 import { PersonalForm } from './PersonalForm';
 import { ProfileSummary } from './ProfileSummary';
 import { SectionRead, type EditableSection } from './SectionRead';
@@ -56,15 +63,6 @@ function choice(lang: Lang, keys: Readonly<Record<string, MessageKey>>, code: st
   return key === undefined ? code : t(lang, key);
 }
 
-// The status text after a save (?saved=<section>).
-const SAVED_KEYS: Readonly<Record<string, MessageKey>> = {
-  personal: 'profile.saved.personal',
-  address: 'profile.saved.address',
-  education: 'profile.saved.education',
-  languages: 'profile.saved.languages',
-  aadhaar: 'profile.saved.aadhaar',
-};
-
 // The forms of the page (?edit=<form>, planner decision P15): the edit form of each section, and
 // the Aadhaar form (in place of the personal details).
 type EditForm = EditableSection | 'aadhaar';
@@ -85,14 +83,13 @@ function one(value: string | string[] | undefined): string | undefined {
 /**
  * The page /profile or /bn/profile: it reads the session cookie and loads the profile and the
  * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
- * in place of its read view; ?saved=<section> shows the status message of the save.
+ * in place of its read view; ?saved=<value> shows the status message of the save.
  */
 export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactElement> {
   const params = await query;
   const editParam = one(params.edit);
   const edit = EDIT_FORMS.find((form) => form === editParam);
   const remove = edit === 'aadhaar' && one(params.remove) === '1';
-  const saved = one(params.saved);
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const [profile, account] = await Promise.all([loadProfile(token), loadAccount(token)]);
   if (profile.status !== 'ok' || account.status !== 'ok') redirect(logInHref(lang));
@@ -103,7 +100,7 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
       registrationNumber={account.value.registrationNumber}
       edit={edit}
       removeAadhaar={remove}
-      savedKey={saved === undefined ? undefined : SAVED_KEYS[saved]}
+      savedKey={savedKeyOf(one(params.saved))}
     />
   );
 }

@@ -37,6 +37,8 @@ export function AadhaarForm({ lang, version, remove }: AadhaarFormProps): ReactE
         : { ok: false, fields: [{ path: FIELD, code: 'invalid' }] };
     },
     onSaved: clear,
+    // The status text of a removal is not the status text of a save.
+    savedAs: remove ? 'aadhaarRemoved' : 'aadhaar',
   });
   // The Aadhaar number is a row of the personal details: the panel has the title of the section.
   // The field adds the text "(optional)" to its label itself.

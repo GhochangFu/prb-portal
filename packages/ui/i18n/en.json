@@ -182,6 +182,7 @@
   "profile.saved.education": "Education saved.",
   "profile.saved.languages": "Language saved.",
   "profile.saved.aadhaar": "Aadhaar number saved.",
+  "profile.saved.aadhaarRemoved": "Aadhaar number removed.",
   "profile.conflict": "Your profile changed in another window. Your changes are not saved. Reload the page to see the new details.",
   "profile.failed": "We could not save your changes. Try again.",
   "profile.mastersFailed": "We could not load the list. Reload the page.",

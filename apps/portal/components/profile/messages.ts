@@ -99,3 +99,22 @@ export function errorKey(section: string, path: string, code: string): MessageKe
   const wanted = `profile.error.${field}.${code}`;
   return ERROR_KEYS.find((key) => key === wanted) ?? 'profile.error.generic';
 }
+
+// The status text after a save (?saved=<value>). The value is the section of the save, or
+// aadhaarRemoved after the removal of the Aadhaar number.
+const SAVED_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
+  ['personal', 'profile.saved.personal'],
+  ['address', 'profile.saved.address'],
+  ['education', 'profile.saved.education'],
+  ['languages', 'profile.saved.languages'],
+  ['aadhaar', 'profile.saved.aadhaar'],
+  ['aadhaarRemoved', 'profile.saved.aadhaarRemoved'],
+]);
+
+/**
+ * The key of the status text of a ?saved= value. A value that is not in the list (for example
+ * `constructor`) gives undefined: the page then shows no status message.
+ */
+export function savedKey(saved: string | undefined): MessageKey | undefined {
+  return saved === undefined ? undefined : SAVED_KEYS.get(saved);
+}

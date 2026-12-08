@@ -2,7 +2,7 @@
 // The save of 1 edit form of the profile (planner decision P15). The form gives a check function:
 // it reads the fields and calls the check function of @prb/profile/rules. Errors: the error
 // summary and the text under each field, and no request. No error: PUT of the section. Saved: the
-// read view with ?saved=<section>.
+// read view with ?saved=<section> (or the savedAs value of the form).
 import { languageHref, PORTAL_ROUTES, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -54,8 +54,10 @@ export function useSectionSave(options: {
   fieldOf?: (path: string) => string;
   /** Runs after a save, before the read view opens (for example to clear the fields). */
   onSaved?: (form: HTMLFormElement) => void;
+  /** The ?saved= value of the read view after a save. Default: the section. */
+  savedAs?: string;
 }): SectionSave {
-  const { lang, section, check, fieldOf = fieldIdOf, onSaved } = options;
+  const { lang, section, check, fieldOf = fieldIdOf, onSaved, savedAs = section } = options;
   const router = useRouter();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
   const [notice, setNotice] = useState<'conflict' | 'failed' | undefined>(undefined);
@@ -86,7 +88,7 @@ export function useSectionSave(options: {
     switch (result.status) {
       case 'saved':
         onSaved?.(form);
-        router.push(`${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${section}`);
+        router.push(`${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${savedAs}`);
         router.refresh();
         return;
       case 'invalid':
