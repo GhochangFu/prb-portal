@@ -124,8 +124,9 @@ export function valueOf(rules: CssRule[], property: string): string | undefined 
   return value;
 }
 
-/** All class names (`.rb-x`) of a style sheet, without comments. */
+/** All class names with the prefix (`.rb-x` for `rb-`) of a style sheet, without comments. */
 export function classNames(css: string, prefix: string): Set<string> {
-  const pattern = new RegExp(`\\.${prefix}[a-z0-9-]*`, 'g');
-  return new Set(stripComments(css).match(pattern) ?? []);
+  // A fixed pattern and a prefix filter: semgrep (CI job sast) refuses a RegExp from an argument.
+  const names = stripComments(css).match(/\.[a-z][a-z0-9-]*/g) ?? [];
+  return new Set(names.filter((name) => name.startsWith(`.${prefix}`)));
 }
