@@ -10,7 +10,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:ci": "turbo run test:ci",
+    "test:ci": "turbo run test:ci --concurrency=4",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
