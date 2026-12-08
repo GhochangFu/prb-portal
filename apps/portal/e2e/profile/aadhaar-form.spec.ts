@@ -2,7 +2,7 @@
 // never gets the full number back (TC-R1-12-71).
 import type { Locator, Page } from '@playwright/test';
 import { recordRequests, rowValue } from './page-helpers';
-import { A1, AA1, PERS1, spaced } from './world';
+import { A1, AA1, ORIGIN, PERS1, spaced } from './world';
 import { expect, test } from './fixtures';
 
 const LABEL = 'Aadhaar number (optional)';
@@ -122,5 +122,29 @@ test.describe('the Aadhaar form', () => {
     const bodies = await recorder.bodies();
     expect(bodies.length).toBeGreaterThan(0);
     expectNoSecret(bodies, 'answer body');
+  });
+  test('TC-R1-12-71 (no script) a Save before the script runs puts no Aadhaar number in the URL', async ({
+    browser,
+    world,
+  }) => {
+    await world.seedAccount(A1);
+    const context = await browser.newContext({ baseURL: ORIGIN, javaScriptEnabled: false });
+    try {
+      const page = await context.newPage();
+      await world.logIn(page, A1);
+      await page.goto('/profile?edit=aadhaar');
+      const form = page.getByRole('main').locator('form');
+      await expect(form).toHaveAttribute('method', 'post');
+      await page.getByLabel(LABEL, { exact: true }).fill(spaced(AA1));
+      await Promise.all([
+        page.waitForLoadState('load'),
+        page.getByRole('button', { name: 'Save', exact: true }).click(),
+      ]);
+      await page.waitForLoadState('load');
+      const url = decodeURIComponent(page.url()).replace(/\+/g, ' ');
+      for (const secret of SECRETS) expect(url.includes(secret), url).toBe(false);
+    } finally {
+      await context.close();
+    }
   });
 });
