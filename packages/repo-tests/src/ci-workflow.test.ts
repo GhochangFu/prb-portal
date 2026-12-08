@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from './paths.js';
@@ -117,5 +118,56 @@ describe('the entry file tests in CI', () => {
       expect(existsSync(`${repoRoot}apps/${app}/${file}`)).toBe(true);
       expect(existsSync(`${repoRoot}apps/${app}/test/main.test.ts`)).toBe(false);
     }
+  });
+});
+
+// Each test file of packages/* and apps/*, with no node_modules, dist or .next.
+function testFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (['node_modules', 'dist', '.next', '.turbo'].includes(entry.name)) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...testFiles(path));
+    else if (entry.name.endsWith('.test.ts')) out.push(path);
+  }
+  return out;
+}
+
+// A call that starts a process with the argument 'lint', for example
+// execFileSync('pnpm', ['--filter', 'x', 'lint']).
+const LINT_RUN =
+  /\b(execFileSync|execSync|spawnSync|spawn|execFile|exec)\s*\([^;]*?['"`]lint['"`]/s;
+
+describe('the lint run in CI', () => {
+  it('TC-R1-01-52 (patterns) the pattern finds a lint run in a test', () => {
+    expect("execFileSync('pnpm', ['--filter', '@prb/summary', 'lint'], {})").toMatch(LINT_RUN);
+    expect('spawnSync("pnpm", ["lint"])').toMatch(LINT_RUN);
+    expect("execFileSync('git', ['ls-files'])").not.toMatch(LINT_RUN);
+    expect("execFileSync('docker', ['run']); const name = 'lint';").not.toMatch(LINT_RUN);
+  });
+
+  it('TC-R1-01-52 no test file runs lint; the lint job runs it for each package', () => {
+    // A lint run in a test takes minutes in the parallel run and can pass the time limit of the
+    // test (TC-R1-04-70 on main 5dd42db: spawnSync pnpm ETIMEDOUT after 180 s).
+    const files = [...testFiles(`${repoRoot}packages`), ...testFiles(`${repoRoot}apps`)];
+    expect(files.length).toBeGreaterThan(50);
+    const running = files
+      // This file holds the samples of the pattern test above.
+      .filter((file) => !file.endsWith(join('repo-tests', 'src', 'ci-workflow.test.ts')))
+      .filter((file) => LINT_RUN.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(repoRoot, file));
+    expect(running).toEqual([]);
+
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const lintRuns = (wf.jobs.lint?.steps ?? []).map((st) => st.run?.trim() ?? '');
+    expect(lintRuns).toContain('pnpm lint');
+    const root = JSON.parse(readFileSync(`${repoRoot}package.json`, 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(root.scripts.lint).toBe('turbo run lint');
+    const summary = JSON.parse(
+      readFileSync(`${repoRoot}packages/summary/package.json`, 'utf8'),
+    ) as { scripts: Record<string, string> };
+    expect(summary.scripts.lint).toBe('eslint .');
   });
 });
