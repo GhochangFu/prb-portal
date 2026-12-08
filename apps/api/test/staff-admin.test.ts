@@ -22,6 +22,7 @@ import {
   STAFF,
   STAFF_COOKIE,
   code,
+  eventsOf,
   expectActor,
   expectError,
   expectNoSecret,
@@ -355,6 +356,28 @@ describe('disable and enable', () => {
     expectError(again, 409, 'no_change');
     // Only the session of SA1 stays in Redis.
     expect(await staffSessionKeys(w)).toHaveLength(1);
+  });
+
+  it('TC-R1-07-70 [error log] the log line staff_admin_error has the request ID of the answer', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const restore = failFirstEndAll(m);
+    const res = await m.send('post', `${STAFF}/${pu1.account.id}/disable`, {
+      cookie,
+      body: { reason: 'Left the board' },
+    });
+    restore();
+    expectError(res, 500, 'internal_error');
+    const lines = eventsOf(m, 'staff_admin_error');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      accountId: sa1.account.id,
+      requestId: res.headers['x-request-id'],
+    });
+    expect(typeof lines[0]?.requestId).toBe('string');
   });
 
   it('TC-R1-07-71 an enable does not give back the ended sessions', async () => {
