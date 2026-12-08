@@ -2,7 +2,7 @@ import type { FieldConfig, RuleConfig, RuleError } from '@prb/rules';
 import { ErrorList, childPath, failure, keyPath } from './errors.js';
 import { checkFormatVersion, checkKeys, isIntegerIn, isObject, required } from './facts.js';
 import type { JsonObject } from './facts.js';
-import { gapCombinations } from './gaps.js';
+import { bandAndFeeFields, gapCombinations } from './gaps.js';
 import { checkText, readJsonObject } from './json-file.js';
 import type { Json } from './json.js';
 import { DRIVE_LIMITS } from './limits.js';
@@ -365,7 +365,14 @@ function checkGapFields(root: JsonObject, rules: RuleConfig, errors: ErrorList):
       seen.add(field.id);
     }
   }
-  if (ok && gapCombinations(rules, [...seen]) > DRIVE_LIMITS.gapCombinations) {
+  if (!ok) {
+    return;
+  }
+  const missing = bandAndFeeFields(rules).filter((field) => !seen.has(field));
+  for (const field of missing) {
+    errors.add('gapFields', 'gap_field_missing', { field });
+  }
+  if (missing.length === 0 && gapCombinations(rules, [...seen]) > DRIVE_LIMITS.gapCombinations) {
     errors.add('gapFields', 'too_large', { max: DRIVE_LIMITS.gapCombinations });
   }
 }

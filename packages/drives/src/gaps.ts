@@ -71,6 +71,43 @@ export function gapValues(rules: RuleConfig, fieldId: string): (string | boolean
   return values;
 }
 
+/** The field ids that a condition names, with the conditions inside it. An explicit stack is used. */
+function fieldsOf(conditions: Condition[]): Set<string> {
+  const fields = new Set<string>();
+  const stack = [...conditions];
+  for (let condition = stack.pop(); condition !== undefined; condition = stack.pop()) {
+    switch (condition.op) {
+      case 'all':
+      case 'any':
+        stack.push(...condition.of);
+        break;
+      case 'not':
+        stack.push(condition.of);
+        break;
+      default:
+        fields.add(condition.field);
+    }
+  }
+  return fields;
+}
+
+/**
+ * The pick-list and yes/no fields that the `when` of an age band or of a fee row names, in form
+ * order. The gap check must vary each of them (TC-R1-10-90): a field left out hides a gap.
+ */
+export function bandAndFeeFields(rules: RuleConfig): string[] {
+  const named = fieldsOf(
+    [
+      ...(rules.age?.bands ?? []).map((band) => band.when),
+      ...rules.fee.rows.map((row) => row.when),
+    ].filter((condition) => condition !== undefined),
+  );
+  return rules.form.fields
+    .filter((field) => named.has(field.id))
+    .filter((field) => field.type === 'pick_list' || field.type === 'yes_no')
+    .map((field) => field.id);
+}
+
 /** The number of combinations of the gap check. */
 export function gapCombinations(rules: RuleConfig, gapFields: readonly string[]): number {
   return gapFields.reduce((count, field) => count * gapValues(rules, field).length, 1);

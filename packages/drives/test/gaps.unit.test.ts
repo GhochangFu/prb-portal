@@ -98,7 +98,8 @@ describe('the gap check', () => {
     const report = runGaps(committedFile());
     expect(report.status).toBe('passed');
     expect(report.gaps).toEqual([]);
-    const yesNo = runGaps(committedFile(), ['ews', 'nco', 'category']);
+    // TC-R1-10-90 (owner fix F1): the list holds each field of a band or fee `when`.
+    const yesNo = runGaps(committedFile(), ['ews', 'nco', 'category', 'gender', 'service_group']);
     expect(yesNo.status).toBe('passed');
   });
 

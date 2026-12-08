@@ -39,17 +39,12 @@ export function committed32(): JsonObject {
 }
 
 /**
- * The `gapFields` of the committed candidate file of each acceptance drive. Each field of a band or
- * fee `when` must be in the list (TC-R1-10-90).
+ * The `gapFields` of the committed exam 32 candidate file. Each configuration of a tree is a copy of
+ * exam 32, so each field of a band or fee `when` is in the list (TC-R1-10-90).
  */
-const COMMITTED_GAP_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  kp_si_2023: ['category', 'gender', 'domicile_state', 'departmental'],
-  kp_cons_2024: ['category', 'gender', 'domicile_state', 'service_group'],
-  wbp_si_2024: ['category', 'gender', 'domicile_state', 'departmental'],
-  wbp_cons_2024: ['category', 'gender', 'domicile_state', 'service_group'],
-};
+const GAP_FIELDS_32: readonly string[] = ['category', 'gender', 'domicile_state', 'service_group'];
 
-/** The text of a candidate file (the committed `gapFields` of the drive unless `more` gives them). */
+/** The text of a candidate file (the `gapFields` of exam 32 unless `more` gives them). */
 export function candidateText(
   code: string,
   version: number,
@@ -60,7 +55,7 @@ export function candidateText(
     formatVersion: 1,
     driveCode: code,
     version,
-    gapFields: COMMITTED_GAP_FIELDS[code] ?? [],
+    gapFields: GAP_FIELDS_32,
     candidates,
     ...more,
   };
