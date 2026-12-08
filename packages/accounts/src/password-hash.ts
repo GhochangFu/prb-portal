@@ -26,6 +26,14 @@ interface StoredHash extends Argon2Params {
   hash: Buffer;
 }
 
+// true when the parameters are integers in the limits of a stored text.
+function inLimits({ memoryKib, timeCost, parallelism }: Argon2Params): boolean {
+  if (![memoryKib, timeCost, parallelism].every(Number.isInteger)) return false;
+  if (parallelism < 1 || parallelism > PARALLELISM_MAX) return false;
+  if (timeCost < 1 || timeCost > TIME_MAX) return false;
+  return memoryKib >= 8 * parallelism && memoryKib <= MEMORY_MAX_KIB;
+}
+
 // The parts of a stored text, or null when it is not a full Argon2id text in the limits.
 function parseStored(stored: string): StoredHash | null {
   const match = STORED_PATTERN.exec(stored);
@@ -34,9 +42,7 @@ function parseStored(stored: string): StoredHash | null {
   const memoryKib = Number(memory);
   const timeCost = Number(time);
   const parallelism = Number(lanes);
-  if (parallelism < 1 || parallelism > PARALLELISM_MAX) return null;
-  if (timeCost < 1 || timeCost > TIME_MAX) return null;
-  if (memoryKib < 8 * parallelism || memoryKib > MEMORY_MAX_KIB) return null;
+  if (!inLimits({ memoryKib, timeCost, parallelism })) return null;
   return {
     memoryKib,
     timeCost,
@@ -80,8 +86,10 @@ function derive(password: string, salt: Buffer, params: Argon2Params): Promise<B
 }
 
 // '$argon2id$v=19$m=<m>,t=<t>,p=<p>$<salt>$<hash>': a new random salt of 16 bytes and a hash of 32
-// bytes, each as standard base64 without '='.
+// bytes, each as standard base64 without '='. Parameters out of the limits of a stored text reject
+// with 'password_hash_failed' before argon2: verifyPassword could not read such a hash.
 export async function hashPassword(password: string, params: Argon2Params): Promise<string> {
+  if (!inLimits(params)) throw new Error('password_hash_failed');
   const salt = randomBytes(SALT_BYTES);
   const hash = await derive(password, salt, params);
   const { memoryKib, timeCost, parallelism } = params;

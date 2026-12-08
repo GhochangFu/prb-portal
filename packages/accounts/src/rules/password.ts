@@ -10,6 +10,7 @@ export const PASSWORD_MAX = 128;
 const RAW_UNITS_MAX = 4096;
 // The name rule applies only when the name has 3 letters or more (planner decision P9).
 const NAME_LETTERS_MIN = 3;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 // The NFC form. Throws 'password_too_short' (fewer than 10 code points) or 'password_too_long'
 // (more than 128). A value that is not a string is too short.
@@ -30,14 +31,16 @@ export function checkPasswordRules(
 ): void {
   const text = password.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const name = person.name.toLowerCase().replace(/[^\p{L}]/gu, '');
-  const [year = '', month = '', day = ''] = person.dateOfBirth.split('-');
-  // The mobile number, and the date as DDMMYYYY, YYYYMMDD and DDMMYY.
-  const parts = [
-    person.mobile,
-    `${day}${month}${year}`,
-    `${year}${month}${day}`,
-    `${day}${month}${year.slice(2)}`,
-  ];
+  // The mobile number, and the date as DDMMYYYY, YYYYMMDD and DDMMYY. An empty part is in each
+  // text, so an empty mobile number gives no part, and the date gives parts only in the form
+  // YYYY-MM-DD.
+  const parts: string[] = [];
+  if (person.mobile !== '') parts.push(person.mobile);
+  const date = DATE_PATTERN.exec(person.dateOfBirth);
+  if (date !== null) {
+    const [, year = '', month = '', day = ''] = date;
+    parts.push(`${day}${month}${year}`, `${year}${month}${day}`, `${day}${month}${year.slice(2)}`);
+  }
   if (Array.from(name).length >= NAME_LETTERS_MIN) parts.push(name);
   if (parts.some((part) => text.includes(part))) {
     throw new AccountRuleError('password_personal_data');
