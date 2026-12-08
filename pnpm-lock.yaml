@@ -516,6 +516,12 @@ importers:
       '@prb/db':
         specifier: workspace:*
         version: link:../db
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../drive-config
+      '@prb/drives':
+        specifier: workspace:*
+        version: link:../drives
       '@prb/notify':
         specifier: workspace:*
         version: link:../notify

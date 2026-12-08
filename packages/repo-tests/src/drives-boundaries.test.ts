@@ -1,0 +1,133 @@
+// R1-10 (design §16, C10): only the command `drive-config record` with the migration login creates
+// a drive or records a configuration version. The API, OTP and worker sources use at most the read
+// subpath `@prb/drive-config/read`. The rule package `@prb/drives` does not use the database.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { loadConfig } from '@prb/config';
+import { testPassword } from '@prb/testing';
+import { describe, expect, it } from 'vitest';
+import { repoRoot } from './paths.js';
+
+// The words that only the record code uses.
+const FORBIDDEN_WORDS = [
+  'recordDriveConfig',
+  'runDriveConfigCli',
+  'drive_config_version',
+  'drive-config record',
+  'createDriveDatabase',
+  'MIGRATION_DATABASE_URL',
+];
+
+// An import of @prb/drive-config without the subpath /read (also another subpath).
+const FULL_IMPORT = /@prb\/drive-config(?!\/read['"`])/;
+
+// The route decorators of NestJS and the text in their brackets.
+const ROUTE_DECORATOR = /@(?:Controller|Get|Post|Put|Patch|Delete|All|Options|Head)\(([^)]*)\)/g;
+const ROUTE_WORDS = /drive-config|config-version/i;
+
+// Each source file (.ts, .tsx, .js, .mjs) under a folder of the repository, with / as separator.
+function sourceFiles(dir: string): string[] {
+  const root = join(repoRoot, dir);
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((name) => /\.(?:ts|tsx|js|mjs)$/.test(name))
+    .map((name) => relative(repoRoot, join(root, name)).split('\\').join('/'));
+}
+
+function textOf(file: string): string {
+  return readFileSync(join(repoRoot, file), 'utf8');
+}
+
+// The route paths of each NestJS decorator of a file.
+function routePaths(text: string): string[] {
+  return [...text.matchAll(ROUTE_DECORATOR)].map((match) => match[1] ?? '');
+}
+
+// Each key of a value, at each level.
+function keysOf(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) => [key, ...keysOf(item)]);
+}
+
+// The module name of each static import or export (`from '...'`, `import '...'`) and of each
+// dynamic import.
+const MODULE_NAME = /\b(?:from|import)\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g;
+const FORBIDDEN_MODULE = /^(?:@prb\/db|@prb\/audit|pg|kysely)(?:\/|$)|^node:/;
+
+const APP_SOURCES = ['apps/api/src', 'apps/otp/src', 'apps/worker/src'];
+
+describe('boundaries of @prb/drives and @prb/drive-config', () => {
+  it('TC-R1-10-46 (b) no API, OTP or worker source creates a drive or records a configuration version', () => {
+    const files = APP_SOURCES.flatMap(sourceFiles);
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) {
+      const text = textOf(file);
+      for (const word of FORBIDDEN_WORDS) {
+        expect(text, `${file}: ${word}`).not.toContain(word);
+      }
+      expect(text, `${file}: import of @prb/drive-config`).not.toMatch(FULL_IMPORT);
+    }
+
+    // No route of the API has a path for a configuration version.
+    const controllers = sourceFiles('apps/api/src').filter((file) =>
+      textOf(file).includes('@Controller('),
+    );
+    const paths = controllers.flatMap((file) => routePaths(textOf(file)));
+    // The scan finds the routes (the meta route of R1-01).
+    expect(paths).toContain("'candidate/v1/meta'");
+    expect(paths.filter((path) => ROUTE_WORDS.test(path))).toEqual([]);
+
+    // The settings of the API and the worker give no migration login.
+    const secret = testPassword('mig');
+    const config = loadConfig({
+      NODE_ENV: 'test',
+      API_GROUP: 'candidate',
+      PORT: '3000',
+      CENTRAL_DATABASE_URL: 'postgres://u:p@localhost:5432/prb_central',
+      REDIS_URL: 'redis://localhost:6379',
+      LOG_LEVEL: 'info',
+      MIGRATION_DATABASE_URL: `postgres://prb_migrator:${secret}@localhost:5432/prb_central`,
+    });
+    expect(keysOf(config).filter((key) => /migration/i.test(key))).toEqual([]);
+    expect(JSON.stringify(config)).not.toContain(secret);
+  });
+
+  it('TC-R1-10-46 (read) the subpath @prb/drive-config/read exports only the 2 read functions', async () => {
+    const read: Record<string, unknown> = await import('@prb/drive-config/read');
+    expect(Object.keys(read).sort()).toEqual(['latestConfigVersion', 'readConfigVersion']);
+    expect(typeof read.readConfigVersion).toBe('function');
+    expect(typeof read.latestConfigVersion).toBe('function');
+  });
+
+  it('TC-R1-10-07 (repo) @prb/drives does not use the database', () => {
+    const manifest = JSON.parse(textOf('packages/drives/package.json')) as Record<string, unknown>;
+    const dependencies = [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+    ].flatMap((group) => Object.keys((manifest[group] ?? {}) as Record<string, string>));
+    expect(dependencies).toContain('@prb/rules');
+    for (const name of ['@prb/db', '@prb/audit', 'pg', 'kysely']) {
+      expect(dependencies).not.toContain(name);
+    }
+
+    const files = sourceFiles('packages/drives/src');
+    expect(files.length).toBeGreaterThan(5);
+    const all: string[] = [];
+    for (const file of files) {
+      const text = textOf(file);
+      // The module names of the imports and exports: a comment may name @prb/db (limits.ts names
+      // the pattern of it), and a parameter `node: JsonObject` is not a Node API.
+      const modules = [...text.matchAll(MODULE_NAME)].map((match) => match[1] ?? match[2] ?? '');
+      all.push(...modules);
+      expect(
+        modules.filter((name) => FORBIDDEN_MODULE.test(name)),
+        file,
+      ).toEqual([]);
+      expect(text, file).not.toMatch(/\brequire\s*\(/);
+    }
+    // The scan finds the imports.
+    expect(all).toContain('@prb/rules');
+  });
+});

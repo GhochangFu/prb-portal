@@ -16,6 +16,8 @@
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/db": "workspace:*",
+    "@prb/drive-config": "workspace:*",
+    "@prb/drives": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/summary": "workspace:*",
     "@prb/testing": "workspace:*",
