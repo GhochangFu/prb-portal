@@ -6,8 +6,10 @@ import type { AddressValues } from '../rules/address.js';
 import type { FieldCode, FieldError } from '../rules/codes.js';
 
 // The advisory lock of the masters (planner decision P11). The loader takes it exclusive, an
-// address save takes it shared. Each takes it before each other lock of its transaction.
-export const MASTERS_LOCK = [7265, 1] as const;
+// address save takes it shared. Each takes it before each other lock of its transaction. The
+// keys in use: 7262 the migration runner, 7263 the audit jobs, 7264 the summary, (7265, 1) the
+// staff accounts (R1-07). Thus the masters use (7266, 1).
+export const MASTERS_LOCK = [7266, 1] as const;
 
 export interface MasterItem {
   code: string;
