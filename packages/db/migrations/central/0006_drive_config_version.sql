@@ -27,6 +27,11 @@ create function drive_config_version_insert_only() returns trigger
   language plpgsql set search_path = pg_catalog, pg_temp
 as $$
 begin
+  -- A TRUNCATE of an empty table removes no version record (for example the cascade of a
+  -- TRUNCATE of drive_database in a test system). Each other UPDATE, DELETE and TRUNCATE fails.
+  if tg_op = 'TRUNCATE' and not exists (select from public.drive_config_version) then
+    return null;
+  end if;
   raise exception 'drive_config_version_is_insert_only' using errcode = '42501';
 end $$;
 revoke all on function drive_config_version_insert_only() from public;
