@@ -119,6 +119,14 @@ limit.
 
    Expected: `{"status":"ok","service":"otp","checks":{"redis":"up"}}`.
 
+   The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
+   pages need `CANDIDATE_API_URL`, the origin of the candidate group (see
+   [The profile screens of the portal](#the-profile-screens-of-the-portal)):
+
+   ```sh
+   echo "CANDIDATE_API_URL=http://localhost:3000" > apps/portal/.env.local
+   ```
+
 5. Stop the stack: `docker compose -f infra/dev/docker-compose.yml down`.
 
 ## Settings
