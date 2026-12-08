@@ -1,9 +1,9 @@
 // The enrolment of the authenticator app of a staff account (R1-07, design 10 and 16), between
 // step 1 of the login and the first session. The start makes a new TOTP secret, stores it
 // encrypted (1 audit event staff.totp_enrol_started) and shows it 1 time. The verify of the first
-// code makes the session as step 2 of the login (1 audit event staff.login), then makes the 2FA
-// active and stores the hashes of 10 new recovery codes (1 audit event staff.totp_enrolled). When
-// the session is refused or a write fails, the 2FA stays off. The recovery codes are shown 1 time.
+// code makes the session as step 2 of the login, then in 1 transaction makes the 2FA active and
+// stores the hashes of 10 new recovery codes (1 audit event staff.totp_enrolled, which is also the
+// login event). When the session is refused or a write fails, the 2FA stays off. The recovery codes are shown 1 time.
 // The secret and the codes are in no log line and in no audit value.
 import {
   HttpException,
@@ -142,7 +142,7 @@ export class EnrolmentService {
   private async verifyEnrolment(
     input: { pending: PendingLogin; code: string; previousToken?: string } & StaffLoginContext,
   ): Promise<{ token: string; recoveryCodes: string[] }> {
-    const { config, db, now, secondFactorTries, ipLimit, totpSteps, recoveryKey } = this.runtime;
+    const { config, now, secondFactorTries, ipLimit, totpSteps, recoveryKey } = this.runtime;
     const ipTake = await ipLimit.take(input.ip);
     if (!ipTake.allowed) {
       throw new CodedHttpException(429, 'too_many_requests', {
@@ -176,31 +176,24 @@ export class EnrolmentService {
       if (normal === undefined) throw new Error('recovery_code_form');
       return recoveryCodeHash(recoveryKey, account.id, normal);
     });
-    const context = input.auditOf(account, {
+    // The session comes first: a refused session (401) leaves the 2FA off, so no recovery code is
+    // lost. Then the enrolment and its audit event are 1 transaction, which is also the login
+    // event. When it fails, the new session ends and the pending state stays open.
+    const { token } = await this.logins.completeLogin(account, input, {
       action: 'staff.totp_enrolled',
-      objectType: STAFF_OBJECT_TYPE,
-      objectId: account.id,
-    });
-    // The session and the audit event staff.login come first: a refused session (401) or a
-    // failed write ends the login before the 2FA is active, so no recovery code is lost. When the
-    // write of the enrolment fails, the new session ends.
-    const { token } = await this.logins.completeLogin(account, input, async () => {
-      try {
-        await withAudit(db, context, async (trx) => {
-          const at = now();
-          const enabled = await enableTotp(trx, {
-            id: account.id,
-            expectedSecretEnc: secretEnc,
-            now: at,
-          });
-          // A second verify or a new start came first: no row changes.
-          if (!enabled) throw new AlreadyEnrolled();
-          await insertRecoveryCodes(trx, { accountId: account.id, hashes, now: at });
+      newValue: { login: true, secondFactor: 'totp', enrolled: true },
+      write: async (trx) => {
+        const at = now();
+        const enabled = await enableTotp(trx, {
+          id: account.id,
+          expectedSecretEnc: secretEnc,
+          now: at,
         });
-      } catch (error) {
-        if (error instanceof AlreadyEnrolled) throw alreadyEnrolled();
-        throw error;
-      }
+        // A second verify or a new start came first: no row changes, and the 409 rolls back the
+        // audit row.
+        if (!enabled) throw alreadyEnrolled();
+        await insertRecoveryCodes(trx, { accountId: account.id, hashes, now: at });
+      },
     });
     return { token, recoveryCodes };
   }

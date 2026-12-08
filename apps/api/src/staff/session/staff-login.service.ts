@@ -5,11 +5,11 @@
 // code. Only step 2 makes a session. The lock of the password and the lock of the second factor
 // count the tries of each account (and of an e-mail with no account) in Redis, and the IP limit
 // counts the login requests of 1 IP address. A login writes no PostgreSQL row, except the rehash of
-// an old password hash, the use of a recovery code (after the session and staff.login) and the
-// audit events (design §14 point 1): staff.login, and with no data change staff.login_failed,
-// staff.login_locked and staff.second_factor_failed. A request that the lock or the IP limit
-// refuses writes no row. The
-// log lines and the audit values have the account ID or the masked e-mail, never the password, a
+// an old password hash, the use of a recovery code and the audit events (design §14 point 1). Each
+// session has exactly 1 login event: staff.login for a TOTP code, or the event of the change in
+// the same transaction (staff.recovery_code_used, staff.totp_enrolled). With no data change also
+// staff.login_failed, staff.login_locked and staff.second_factor_failed. A request that the lock
+// or the IP limit refuses writes no row. The log lines and the audit values have the account ID or the masked e-mail, never the password, a
 // code, the hash, a token or the e-mail of a login with no account. It has the shape of
 // LoginService of the candidate accounts (apps/api/src/account/session).
 import {
@@ -34,6 +34,7 @@ import {
   useRecoveryCode,
   type StaffAccount,
 } from '@prb/staff';
+import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
 import type { StaffRuntime } from '../staff.runtime.js';
@@ -67,6 +68,15 @@ class RehashSkipped extends Error {
 // The recovery code is not an unused code of the account: the audit row rolls back.
 class RecoveryCodeRefused extends Error {
   override readonly name = 'RecoveryCodeRefused';
+}
+
+// The 1 audit event of a login, and the change in its transaction. action is staff.login for a
+// TOTP code, else the action of the change, with a newValue that records the login (no secret, no
+// code). write throws to refuse the login: then the transaction rolls back.
+export interface LoginChange {
+  action: 'staff.login' | 'staff.recovery_code_used' | 'staff.totp_enrolled';
+  newValue?: Record<string, unknown>;
+  write?: (trx: Transaction<unknown>) => Promise<void>;
 }
 
 // The login is refused with 429 when the take is not allowed.
@@ -106,15 +116,14 @@ export class StaffLoginService {
     return this.guarded(input, () => this.checkSecondFactor(input));
   }
 
-  // The end of step 2 and of the enrolment verify: the session, the end of the pending state, the
-  // audit event staff.login, then the change (the write of the enrolment, if any), then the end of
-  // the previous session. The session comes before the change, so a refused session (401) writes
-  // no row. When the audit write or the change fails, the new session ends: the answer is the
-  // HttpException of the change, or 500.
+  // The end of step 2 and of the enrolment verify: the session, then 1 withAudit with the change,
+  // then the end of the pending state and of the previous session. The session comes before the
+  // change, so a refused session (401) writes no row. When the transaction fails, the new session
+  // ends and the pending state stays open: the answer is the HttpException of the change, or 500.
   completeLogin(
     account: StaffAccount,
     input: { pending: PendingLogin; previousToken?: string } & StaffLoginContext,
-    change?: () => Promise<void>,
+    change: LoginChange,
   ): Promise<{ token: string }> {
     return this.guarded(input, () => this.complete(account, input, change));
   }
@@ -247,7 +256,7 @@ export class StaffLoginService {
         return this.refuseSecondFactor(account, input);
       }
       await secondFactorTries.succeed(subject);
-      return this.complete(account, input);
+      return this.complete(account, input, { action: 'staff.login' });
     }
     const codeHash = recoveryCodeHash(
       this.runtime.recoveryKey,
@@ -258,13 +267,22 @@ export class StaffLoginService {
       return this.refuseSecondFactor(account, input);
     }
     await secondFactorTries.succeed(subject);
-    // The session and the audit event staff.login come before the use of the code: a refused
-    // session (401) or a failed write ends the login before the code is used, and a failed use
-    // ends the new session. So no code is used without a session.
+    // The session comes first: a refused session (401) uses no code. Then the use of the code and
+    // its audit event are 1 transaction, which is also the login event. A refused use ends the new
+    // session and keeps the pending state. So no code is used without a session, and no login
+    // event exists without a login.
+    const { now } = this.runtime;
     try {
-      return await this.complete(account, input, () => this.useRecovery(account, codeHash, input));
+      return await this.complete(account, input, {
+        action: 'staff.recovery_code_used',
+        newValue: { login: true, secondFactor: 'recovery_code' },
+        write: async (trx) => {
+          const used = await useRecoveryCode(trx, { accountId: account.id, codeHash, now: now() });
+          // Another request used the code after the check: the audit row rolls back.
+          if (!used) throw new RecoveryCodeRefused();
+        },
+      });
     } catch (error) {
-      // Another request used the code after the check.
       if (error instanceof RecoveryCodeRefused) return this.refuseSecondFactor(account, input);
       throw error;
     }
@@ -320,46 +338,44 @@ export class StaffLoginService {
     return totpSteps.accept(accountId, step);
   }
 
-  // The use of the recovery code (the hash of recoveryCodeHash) in 1 withAudit with the action
-  // staff.recovery_code_used. Throws RecoveryCodeRefused when it is not an unused code of the
-  // account (then the audit row rolls back). The audit row has no code.
-  private async useRecovery(
-    account: StaffAccount,
-    codeHash: string,
-    input: StaffLoginContext,
-  ): Promise<void> {
-    const { db, now } = this.runtime;
-    const context = input.auditOf(account, {
-      action: 'staff.recovery_code_used',
-      objectType: STAFF_OBJECT_TYPE,
-      objectId: account.id,
-    });
-    await withAudit(db, context, async (trx) => {
-      const used = await useRecoveryCode(trx, { accountId: account.id, codeHash, now: now() });
-      // No row changed: the error rolls back the audit row too.
-      if (!used) throw new RecoveryCodeRefused();
-    });
-  }
-
+  // (1) The new session with the generation of step 1: 401 and no row when a change of the
+  // account ended its sessions after step 1. (2) 1 withAudit with the login event and the write of
+  // the change. When it fails, the new session ends and the pending state stays open. (3) After the
+  // commit, the end of the pending state and of the previous session.
   private async complete(
     account: StaffAccount,
     input: { pending: PendingLogin; previousToken?: string } & StaffLoginContext,
-    change?: () => Promise<void>,
+    change: LoginChange,
   ): Promise<{ token: string }> {
-    const created = await this.openSession(account, input);
-    return this.finish(account, created, input, change);
-  }
-
-  // The new session with the generation of step 1, and the end of the pending state. Throws 401
-  // when a change of the account ended its sessions after step 1.
-  private async openSession(
-    account: StaffAccount,
-    input: { pending: PendingLogin } & StaffLoginContext,
-  ): Promise<{ token: string }> {
-    const { sessions, pending } = this.runtime;
+    const { db, sessions, pending } = this.runtime;
     const created = await sessions.create(account.id, input.pending.record.generation);
     if (created === undefined) return this.refuseSession(account, input);
+    const context = input.auditOf(account, {
+      action: change.action,
+      objectType: STAFF_OBJECT_TYPE,
+      objectId: account.id,
+      ...(change.newValue === undefined ? {} : { newValue: change.newValue }),
+    });
+    try {
+      await withAudit(db, context, async (trx) => {
+        if (change.write !== undefined) await change.write(trx);
+      });
+    } catch (error) {
+      await sessions.end(created.token);
+      throw error;
+    }
     await pending.end(input.pending.token);
+    // A session cookie of the request is never used again (ASVS 3.3).
+    if (input.previousToken !== undefined) await sessions.end(input.previousToken);
+    this.logger.info(
+      {
+        event: 'staff_login_succeeded',
+        accountId: account.id,
+        ip: input.ip,
+        requestId: input.requestId,
+      },
+      'staff login',
+    );
     return created;
   }
 
@@ -380,41 +396,6 @@ export class StaffLoginService {
       'staff login failed',
     );
     throw new UnauthorizedException();
-  }
-
-  // The audit event staff.login, then the change (if any), then the end of the previous session.
-  // When the audit write or the change fails, the new session ends.
-  private async finish(
-    account: StaffAccount,
-    created: { token: string },
-    input: { previousToken?: string } & StaffLoginContext,
-    change?: () => Promise<void>,
-  ): Promise<{ token: string }> {
-    const { db, sessions } = this.runtime;
-    const context = input.auditOf(account, {
-      action: 'staff.login',
-      objectType: STAFF_OBJECT_TYPE,
-      objectId: account.id,
-    });
-    try {
-      await withAudit(db, context, () => Promise.resolve());
-      if (change !== undefined) await change();
-    } catch (error) {
-      await sessions.end(created.token);
-      throw error;
-    }
-    // A session cookie of the request is never used again (ASVS 3.3).
-    if (input.previousToken !== undefined) await sessions.end(input.previousToken);
-    this.logger.info(
-      {
-        event: 'staff_login_succeeded',
-        accountId: account.id,
-        ip: input.ip,
-        requestId: input.requestId,
-      },
-      'staff login',
-    );
-    return created;
   }
 
   private async end(input: { token: string } & StaffLoginContext): Promise<void> {
