@@ -45,10 +45,11 @@ export interface AuditWorld {
   appDb(database: string, poolMax?: number): Kysely<unknown>;
   // All files: prb_central, the drives drive_a, drive_b and the more drives. Then link().
   stateA(...moreDrives: string[]): Promise<void>;
-  // Only the files 0001 (R1-02): prb_central and prb_drive_drive_a.
+  // Only the files 0001 (R1-02): prb_central and prb_drive_drive_a. A state before 0006 (R1-06):
+  // auditTriggerProblems of @prb/db reports audit_record_change: redaction_list_changed there.
   stateU(): Promise<void>;
   // State P (R1-04): only the files 0001 and 0002 of each folder, prb_central and
-  // prb_drive_drive_a. Then link().
+  // prb_drive_drive_a. Then link(). A state before 0006, as stateU.
   stateP(): Promise<void>;
   // As prb_app: audit_link for audit_event and audit_change. With a database, the keys of the
   // result are the table names; without, each database prb_* is linked and the keys are

@@ -99,16 +99,12 @@ interface ChangeRow {
   row_key: unknown;
   old_row: unknown;
   new_row: unknown;
-  text: string;
 }
 
 async function changesOf(database: string, tables: string[]): Promise<ChangeRow[]> {
   return withAdmin(world, database, async (c) => {
     const r = await c.query<ChangeRow>(
-      `select table_name, operation, row_key, old_row, new_row,
-          coalesce(row_key::text, '') || coalesce(old_row::text, '') || coalesce(new_row::text, '')
-            as text
-         from audit_change where table_name = any($1::text[]) order by id`,
+      'select table_name, operation, row_key, old_row, new_row from audit_change where table_name = any($1::text[]) order by id',
       [tables],
     );
     return r.rows;
@@ -180,7 +176,7 @@ describe('R1-06 the redaction of the audit trigger', () => {
     const changed = { redacted: true, changed: true };
     const same = { redacted: true, changed: false };
     const account = await changesOf(DRIVE_A, ['candidate_account']);
-    expect(account.map(({ text: _text, ...row }) => row)).toEqual([
+    expect(account).toEqual([
       {
         table_name: 'candidate_account',
         operation: 'INSERT',
@@ -210,13 +206,14 @@ describe('R1-06 the redaction of the audit trigger', () => {
         new_row: { id: 1, password_hash: null, note: 'y2' },
       },
     ]);
+    // The JSON text of each value of the rows (row_key, old_row, new_row) has no hash value.
     for (const row of account) {
-      expect(row.text).not.toContain('"x"');
-      expect(row.text).not.toContain('"z"');
+      expect(JSON.stringify(row)).not.toContain('"x"');
+      expect(JSON.stringify(row)).not.toContain('"z"');
     }
 
     const other = await changesOf(DRIVE_A, ['t_redact']);
-    expect(other.map(({ text: _text, ...row }) => row)).toEqual([
+    expect(other).toEqual([
       {
         table_name: 't_redact',
         operation: 'INSERT',
