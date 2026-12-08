@@ -7,6 +7,9 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AccountConflictError,
+  AccountStoreError,
+  accountHasEmail,
+  accountHasMobile,
   findAccountById,
   findAccountByLogin,
   hashPassword,
@@ -326,5 +329,55 @@ describe('the account store', () => {
       passwordHash: a1.passwordHash,
       passwordChangedAt: resetAt,
     });
+  });
+
+  it('TC-R1-06-09 (store) a refused value gives an error with no value; the checks of mobile and e-mail', async () => {
+    await seedAccount(world, A1);
+    expect(await accountHasMobile(world.db, A1.mobile)).toBe(true);
+    expect(await accountHasMobile(world.db, '9876500003')).toBe(false);
+    expect(await accountHasEmail(world.db, A1.email)).toBe(true);
+    expect(await accountHasEmail(world.db, 'm9876500003@example.test')).toBe(false);
+
+    // PostgreSQL gives the values of the row in the detail of a check error, and the value in the
+    // message of a bad date. The store gives none of them.
+    const secretHash = `plain-${A2.password}`;
+    const cases = [
+      { dateOfBirth: '2003-02-30', passwordHash: await hashPassword(A2.password, PARAMS) },
+      { dateOfBirth: '2001-05-20', passwordHash: secretHash },
+    ];
+    const errors: unknown[] = [];
+    for (const values of cases) {
+      errors.push(
+        await rejection(
+          withAudit(world.db, REGISTER_CONTEXT, (trx) =>
+            insertAccount(trx, {
+              name: 'PRIYA SEN',
+              mobile: '9876500003',
+              email: 'm9876500003@example.test',
+              now: T0,
+              ...values,
+            }),
+          ),
+        ),
+      );
+    }
+    expect(errors.map((error) => error instanceof AccountStoreError)).toEqual([true, true]);
+    const [badDate, badHash] = errors as AccountStoreError[];
+    expect(badDate).toMatchObject({ message: 'account_write_refused', sqlState: '22008' });
+    expect(badHash).toMatchObject({
+      message: 'account_write_refused',
+      sqlState: '23514',
+      constraint: 'candidate_account_password_hash_check',
+    });
+    for (const error of errors) {
+      const text = JSON.stringify(error) + String(error) + ((error as Error).stack ?? '');
+      for (const value of ['2003-02-30', 'PRIYA SEN', '9876500003', 'm9876500003', A2.password]) {
+        expect(text).not.toContain(value);
+      }
+      expect(text).not.toContain('$argon2id$');
+      expect('detail' in (error as object)).toBe(false);
+      expect((error as Error).cause).toBeUndefined();
+    }
+    expect(await accountHasMobile(world.db, '9876500003')).toBe(false);
   });
 });
