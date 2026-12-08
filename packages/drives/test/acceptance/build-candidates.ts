@@ -5,7 +5,21 @@
  */
 import { DRIVE_CODE, GAP_FIELDS, baseValues, examOf } from './tables/base.js';
 import type { Exam, Values } from './tables/base.js';
+import { TABLE_75, TABLE_76, TABLE_85, TC_86 } from './tables/eligibility.js';
+import type { AcceptanceCase } from './tables/eligibility.js';
 import { FEE_CASES, feeOf } from './tables/fee.js';
+import { notConfiguredOf } from './tables/not-configured.js';
+import {
+  TC_78,
+  TC_79,
+  TC_80,
+  TC_81,
+  TC_82,
+  TC_83,
+  TC_84,
+  TC_87_A,
+  TC_89,
+} from './tables/open-points.js';
 import { P6_TABLES } from './tables/p6.js';
 import type { BandRow, BandTable } from './tables/p6.js';
 import { AGE_AFTER_SERVICE_LIMIT, P6S_TABLES } from './tables/p6s.js';
@@ -494,6 +508,54 @@ function feeCandidates(exam: Exam): CandidateSource[] {
   });
 }
 
+/** The cases of Tables 75, 76, 85 and of the open points, in this order (TC-R1-10-75 to -89). */
+const TABLE_CASES: readonly AcceptanceCase[] = [
+  ...TABLE_75,
+  ...TABLE_76,
+  ...TABLE_85,
+  ...TC_86,
+  ...TC_78,
+  ...TC_79,
+  ...TC_80,
+  ...TC_81,
+  ...TC_82,
+  ...TC_83,
+  ...TC_84,
+  ...TC_87_A,
+  ...TC_89,
+];
+
+/** The id of the candidate of a table case: `c<exam>-<id>`. */
+export function caseId(entry: AcceptanceCase): string {
+  return `c${String(entry.exam)}-${entry.id}`;
+}
+
+/**
+ * The candidate of a table case: the base values of the exam, then the values of the case, without
+ * the keys of `without`. `expected.fee` comes from Table 77 when the case does not give it.
+ */
+function caseCandidate(entry: AcceptanceCase): CandidateSource {
+  const left = new Set(entry.without ?? []);
+  const values: Values = Object.fromEntries(
+    Object.entries({ ...baseValues(entry.exam), ...entry.values }).filter(
+      ([key]) => !left.has(key),
+    ),
+  );
+  const expected: Record<string, unknown> = { ...entry.expected };
+  if (!Object.hasOwn(expected, 'fee')) {
+    expected.fee = feeOf(entry.exam, String(values.category));
+  }
+  const candidate: CandidateSource =
+    entry.note === undefined
+      ? { id: caseId(entry), values, expected }
+      : { id: caseId(entry), note: entry.note, values, expected };
+  if (entry.openPoint !== undefined) {
+    candidate.legacy = entry.legacy ?? null;
+    candidate.openPoint = entry.openPoint;
+  }
+  return candidate;
+}
+
 /** The candidates of a drive, in a fixed order. */
 export function buildCandidates(driveCode: string): CandidateSource[] {
   const exam = examOf(driveCode);
@@ -524,6 +586,7 @@ export function buildCandidates(driveCode: string): CandidateSource[] {
     found.push(...TABLE_73.map((entry) => serviceCandidate(drive, entry)));
   }
   found.push(...table74Candidates(exam), ...feeCandidates(exam));
+  found.push(...TABLE_CASES.filter((entry) => entry.exam === exam).map(caseCandidate));
   return found;
 }
 
@@ -535,6 +598,7 @@ export function candidateFileText(driveCode: string): string {
     driveCode: DRIVE_CODE[exam],
     version: 1,
     gapFields: GAP_FIELDS[exam],
+    notConfigured: notConfiguredOf(exam),
     candidates: buildCandidates(driveCode),
   };
   return `${JSON.stringify(file, null, 2)}\n`;

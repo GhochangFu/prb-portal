@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadDriveConfig, parseOpenPoints } from '../../src/index.js';
 import type { OpenPoint } from '../../src/index.js';
 import { driveBytes, drivePath, rootBytes } from '../support/files.js';
+import { committedCandidates, committedReport } from './committed.js';
+import { COPY_OPEN_POINT_CASES } from './tables/open-points.js';
 
 const DRIVE_CODES = ['kp_si_2023', 'kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'];
 
@@ -41,5 +43,56 @@ describe('TC-R1-10-36 the committed folder drives/', () => {
       expect(point.current.trim(), point.id).not.toBe('');
     }
     expect(points.find((point) => point.id === 'O8')?.current).toContain('R1-22');
+  });
+
+  it.each(DRIVE_CODES)(
+    'TC-R1-10-36 each committed candidate set passes with 0 mismatches and 0 gaps (%s)',
+    (code) => {
+      const report = committedReport(code);
+      expect(report.errors).toStrictEqual([]);
+      expect(report.mismatches).toStrictEqual([]);
+      expect(report.gaps).toStrictEqual([]);
+      expect(report.status).toBe('passed');
+      expect(report.total).toBe(committedCandidates(code).length);
+      expect(report.passed).toBe(report.total);
+    },
+  );
+
+  it.each(DRIVE_CODES)(
+    'TC-R1-10-34 (acceptance) the 4 acceptance files have no gap (%s)',
+    (code) => {
+      expect(committedReport(code).gaps).toStrictEqual([]);
+    },
+  );
+
+  it('TC-R1-10-36 (open points) each openPoint of a candidate is in the list, and each of O1 to O19 is used', () => {
+    const ids = openPoints().map((point) => point.id);
+    const used = new Map<string, number>(ids.map((id) => [id, 0]));
+    const count = (openPoint: string, where: string) => {
+      expect(ids, where).toContain(openPoint);
+      used.set(openPoint, (used.get(openPoint) ?? 0) + 1);
+    };
+    for (const code of DRIVE_CODES) {
+      for (const candidate of committedCandidates(code)) {
+        if (candidate.openPoint !== undefined) {
+          count(candidate.openPoint, `${code} ${candidate.id}`);
+        }
+      }
+      for (const entry of committedReport(code).notConfigured) {
+        count(entry.openPoint, `${code} ${entry.id}`);
+      }
+    }
+    // The candidates of O11 and O12 run only on a test-only copy of a configuration (TC-R1-10-87
+    // (b), TC-R1-10-88 (b)): they are in the tables, not in the committed files.
+    for (const candidate of COPY_OPEN_POINT_CASES) {
+      if (candidate.openPoint !== undefined) {
+        count(candidate.openPoint, candidate.id);
+      }
+    }
+    // O8 is for the edit item R1-22. O18 is a fact of the configuration (the edit window times,
+    // TC-R1-10-58), not a result of a candidate.
+    const unused = [...used].filter(([, uses]) => uses === 0).map(([id]) => id);
+    expect(unused).toStrictEqual(['O8', 'O18']);
+    expect(openPoints().find((point) => point.id === 'O8')?.current).toContain('R1-22');
   });
 });
