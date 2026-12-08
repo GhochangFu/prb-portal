@@ -200,6 +200,7 @@ describe('candidate app with test routes', () => {
     const { server, logs } = await app('candidate');
     const res = await request(server)
       .post('/candidate/v1/test-log')
+      .set('Origin', ORIGIN)
       .set('Authorization', 'Bearer tok-SECRET-1')
       .set('Cookie', 'sid=SECRET-2')
       .send({
