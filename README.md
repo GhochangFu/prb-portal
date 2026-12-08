@@ -1393,18 +1393,19 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 `password_hash`, `totp_secret_enc` and `code_hash` only as
 `{"redacted":true,"changed":<true or false>}`.
 
-| Action                       | When                                                                                                                                                                |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff.login`                | A session was made (step 2 or the enrolment verify)                                                                                                                 |
-| `staff.logout`               | A log out ended a session                                                                                                                                           |
-| `staff.password_rehash`      | A login made a new hash of an old password hash                                                                                                                     |
-| `staff.password_change`      | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                          |
-| `staff.totp_enrol_started`   | The enrolment start stored a new encrypted secret                                                                                                                   |
-| `staff.totp_enrolled`        | The enrolment verify made the 2FA active and stored 10 recovery codes (after the session and `staff.login`: a refused session or a failed write leaves the 2FA off) |
-| `staff.login_failed`         | Step 1 refused (wrong e-mail or password, not active); `new_value` `{ "emailMasked" }`                                                                              |
-| `staff.login_locked`         | The wrong password (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock                             |
-| `staff.second_factor_failed` | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                    |
-| `staff.recovery_code_used`   | A recovery code was used in the second-factor route (the code is used; the session is made in the same transaction, so a refused session leaves the code unused)    |
+| Action                         | When                                                                                                                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff.login`                  | A session was made (step 2 or the enrolment verify)                                                                                                                         |
+| `staff.logout`                 | A log out ended a session                                                                                                                                                   |
+| `staff.password_rehash`        | A login made a new hash of an old password hash                                                                                                                             |
+| `staff.password_change`        | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                                  |
+| `staff.totp_enrol_started`     | The enrolment start stored a new encrypted secret                                                                                                                           |
+| `staff.totp_enrolled`          | The enrolment verify made the 2FA active and stored 10 recovery codes (after the session and `staff.login`: a refused session or a failed write leaves the 2FA off)         |
+| `staff.login_failed`           | Step 1 refused (wrong e-mail or password, not active); `new_value` `{ "emailMasked" }`                                                                                      |
+| `staff.login_locked`           | The wrong password of step 1 or of the password change (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock |
+| `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                            |
+| `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                            |
+| `staff.recovery_code_used`     | A recovery code was used in the second-factor route (the code is used; the session is made in the same transaction, so a refused session leaves the code unused)            |
 
 ### Redis keys of the staff login
 
@@ -1427,19 +1428,20 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
 `ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
 
-| Event                          | Level | When                                                             |
-| ------------------------------ | ----- | ---------------------------------------------------------------- |
-| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active)            |
-| `staff_login_locked`           | warn  | The wrong password that sets the lock                            |
-| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                         |
-| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                |
-| `staff_login_succeeded`        | info  | A session was made                                               |
-| `staff_logout`                 | info  | A log out ended a session                                        |
-| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)      |
-| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)      |
-| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                        |
-| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                   |
-| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500) |
+| Event                          | Level | When                                                                        |
+| ------------------------------ | ----- | --------------------------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active)                       |
+| `staff_login_locked`           | warn  | The wrong password (of step 1 or of the password change) that sets the lock |
+| `staff_password_change_failed` | info  | The password change refused a wrong current password                        |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                    |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                           |
+| `staff_login_succeeded`        | info  | A session was made                                                          |
+| `staff_logout`                 | info  | A log out ended a session                                                   |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                 |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                 |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                   |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                              |
+| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)            |
 
 ### Roles and permissions
 

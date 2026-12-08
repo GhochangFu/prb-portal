@@ -254,6 +254,30 @@ describe('enrolment and recovery codes', () => {
     expect(verify.status).toBe(200);
   });
 
+  it('TC-R1-07-39 (audit fails) a failed write of the start leaves the pending state open for a new start', async () => {
+    const w = world();
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const pending = await pendingOf(w, m, pu3);
+    const failed = await withBlockedAudit(w, 'staff.totp_enrol_started', () =>
+      m.send('post', ENROL, { cookie: pending }),
+    );
+    expectError(failed, 500, 'internal_error');
+    expect((await accountState(w, pu3.account)).totp_secret_enc).toBeNull();
+    expect(eventsOf(m, 'staff_login_error')).toHaveLength(1);
+    // The same pending state: a new start works.
+    const res = await m.send('post', ENROL, { cookie: pending });
+    expect(res.status).toBe(200);
+    const { secret } = res.body as { secret: string };
+    expect((await accountState(w, pu3.account)).totp_secret_enc).not.toBeNull();
+    expect(await w.auditEvents('staff.totp_enrol_started')).toHaveLength(1);
+    const verify = await m.send('post', ENROL_VERIFY, {
+      body: { code: code(secret, s0) },
+      cookie: pending,
+    });
+    expect(verify.status).toBe(200);
+  });
+
   it('TC-R1-07-40 the verify of the first code makes the 2FA active and shows 10 recovery codes 1 time', async () => {
     const w = world();
     const pu3 = await w.seed('PU3');
@@ -503,6 +527,34 @@ describe('enrolment and recovery codes', () => {
     expect(await w.auditEvents('staff.recovery_code_used')).toEqual([]);
     expect(await w.auditCounts()).toEqual(before);
     expect(await staffSessionKeys(w)).toEqual([]);
+    // The code is still valid.
+    const again = await m.send('post', SECOND_FACTOR, {
+      body: { recoveryCode: r1 },
+      cookie: await pendingOf(w, m, pu3),
+    });
+    expect(again.status).toBe(204);
+    expect(await usedAtOf(w, pu3.account, r1)).not.toBeNull();
+  });
+
+  it('TC-R1-07-44 (audit fails) a failed audit write leaves the recovery code unused and makes no session', async () => {
+    const w = world();
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const { recoveryCodes, cookie } = await w.enrol(m, pu3);
+    expect((await m.send('delete', SESSION, { cookie })).status).toBe(204);
+    const r1 = at(recoveryCodes, 0);
+    for (const action of ['staff.login', 'staff.recovery_code_used'] as const) {
+      const pending = await pendingOf(w, m, pu3);
+      const res = await withBlockedAudit(w, action, () =>
+        m.send('post', SECOND_FACTOR, { body: { recoveryCode: r1 }, cookie: pending }),
+      );
+      expectError(res, 500, 'internal_error');
+      expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
+      expect(await usedAtOf(w, pu3.account, r1)).toBeNull();
+      expect(await w.auditEvents('staff.recovery_code_used')).toEqual([]);
+      expect(await staffSessionKeys(w)).toEqual([]);
+    }
+    expect(eventsOf(m, 'staff_login_error')).toHaveLength(2);
     // The code is still valid.
     const again = await m.send('post', SECOND_FACTOR, {
       body: { recoveryCode: r1 },

@@ -14,6 +14,7 @@ import {
   SESSION_SET_COOKIE,
   STAFF,
   STAFF_COOKIE,
+  eventsOf,
   expectActor,
   expectError,
   expectNoSecret,
@@ -226,5 +227,46 @@ describe('the password change and the first password', () => {
     expect((await staffRow(w, seeded.account.id))?.password_must_change).toBe(false);
     const locked = await w.step1(m, { ...seeded, password: current }, { ip: '203.0.113.24' });
     expectError(locked.res, 429, 'too_many_requests');
+  });
+
+  it('TC-R1-07-84 (audit) each wrong current password writes staff.password_change_failed, and the lock staff.login_locked', async () => {
+    const w = world();
+    const m = await w.m();
+    const { seeded, fp, cookie } = await pu4(w, m);
+    const wrong = `${fp}x`;
+    const before = await w.auditCounts();
+    let last;
+    for (let n = 0; n < 5; n += 1) {
+      last = await change(m, cookie, wrong, Q9);
+      expectError(last, 422, 'current_password_wrong');
+    }
+    if (last === undefined) throw new Error('no answer');
+    // 5 failures and 1 lock, with no data change.
+    expect(await w.auditCounts()).toEqual({ event: before.event + 6, change: before.change });
+    const failed = await w.auditEvents('staff.password_change_failed');
+    expect(failed).toHaveLength(5);
+    for (const event of failed) {
+      expect(event).toMatchObject({
+        actor_id: seeded.account.id,
+        actor_role: 'prb_user',
+        object_type: 'staff_account',
+        object_id: seeded.account.id,
+      });
+    }
+    expectActor(failed[4] ?? {}, seeded.account, IPA, last);
+    const locked = await w.auditEvents('staff.login_locked');
+    expect(locked).toHaveLength(1);
+    expectActor(locked[0] ?? {}, seeded.account, IPA, last);
+    expect(locked[0]).toMatchObject({ object_type: 'staff_account', object_id: seeded.account.id });
+    expect(locked[0]?.new_value).toStrictEqual({ emailMasked: 'pu***@prb.example.test' });
+    // The log lines: 5 failures (info) and 1 lock (warn), with the account ID.
+    const lines = eventsOf(m, 'staff_password_change_failed');
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toMatchObject({ level: 30, accountId: seeded.account.id });
+    const lockLines = eventsOf(m, 'staff_login_locked');
+    expect(lockLines).toHaveLength(1);
+    expect(lockLines[0]).toMatchObject({ level: 40, accountId: seeded.account.id });
+    expectNoSecret(JSON.stringify([await w.auditEvents(), await w.auditChanges()]), [wrong, Q9]);
+    expectNoSecret(m.logs.lines.join('\n'), [wrong, Q9]);
   });
 });
