@@ -9,7 +9,9 @@
 // 1. A lock that did not end: not allowed, the seconds to its end (rounded up).
 // 2. A lock that ended: the 3 fields are deleted.
 // 3. A window that ended: count and windowStart are deleted.
-// 4. count at the limit (wrong tries and tries in flight): not allowed, the lock seconds.
+// 4. count at the limit (wrong tries and tries in flight, or tries that ended in an error and
+//    took no fail): not allowed, the seconds to the end of the window (rounded up), or the lock
+//    seconds when windowStart is not set.
 // 5. count + 1, windowStart is now when it is not set: allowed.
 export const LOGIN_TAKE_LUA = `
 -- KEYS: 1 login:try hash
@@ -33,6 +35,9 @@ if windowStart and windowStart + tonumber(ARGV[3]) <= now then
   windowStart = nil
 end
 if count >= tonumber(ARGV[2]) then
+  if windowStart then
+    return {0, math.ceil((windowStart + tonumber(ARGV[3]) - now) / 1000)}
+  end
   return {0, tonumber(ARGV[4])}
 end
 redis.call('HINCRBY', KEYS[1], 'count', 1)
