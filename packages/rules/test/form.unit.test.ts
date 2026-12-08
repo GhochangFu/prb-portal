@@ -384,13 +384,13 @@ describe('TC-R1-09-69 refuses control characters and permits Bengali joining cha
   });
 
   it('accepts a joining character inside a word', () => {
-    const b = 'র‍্যাব';
+    const b = 'র\u200D্যাব';
     const result = evaluateApplication(config, { b });
     expect(result.fieldErrors).toEqual([]);
     expect(result.valuesUsed.b).toBe(b);
   });
 
-  it.each(['‌রহমান', 'রহমান‍'])('refuses a joining character at the edge of %j', (b) => {
+  it.each(['\u200Cরহমান', 'রহমান\u200D'])('refuses a joining character at the edge of %j', (b) => {
     expect(evaluateApplication(config, { b }).fieldErrors).toEqual([err('b', 'format')]);
   });
 });

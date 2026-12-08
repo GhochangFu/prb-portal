@@ -10,7 +10,7 @@ export function isFormatName(name: string): name is FormatName {
 }
 
 const NAME_EN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
-const NAME_BN = /^[ঀ-৿]+(?:[‌‍][ঀ-৿]+)*(?: [ঀ-৿]+(?:[‌‍][ঀ-৿]+)*)*$/;
+const NAME_BN = /^[ঀ-৿]+(?:[\u200C\u200D][ঀ-৿]+)*(?: [ঀ-৿]+(?:[\u200C\u200D][ঀ-৿]+)*)*$/;
 const MOBILE_IN = /^[6-9][0-9]{9}$/;
 const PIN_IN = /^[1-9][0-9]{5}$/;
 const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
