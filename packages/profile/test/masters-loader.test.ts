@@ -2,7 +2,7 @@
 // `masters load --file <path> --reason <text>` of @prb/profile, on a real PostgreSQL server.
 import { createHash } from 'node:crypto';
 import { checkAuditChain } from '@prb/audit';
-import { withAdmin } from '@prb/test-world';
+import { MIGRATOR, withAdmin, withLogin } from '@prb/test-world';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MasterLoadError, loadMasters } from '../src/index.js';
 import {
@@ -126,6 +126,24 @@ async function expectNoChange(fn: () => Promise<void>): Promise<void> {
   await fn();
   expect(await w.rows()).toEqual(rows);
   expect(await w.counts()).toEqual(counts);
+}
+
+// True when a session waits for the advisory lock of the masters (7265, 1).
+async function loaderWaits(): Promise<boolean> {
+  return withAdmin(w.world, CENTRAL, async (admin) => {
+    const result = await admin.query<{ n: number }>(
+      "select count(*)::int as n from pg_locks where locktype = 'advisory' and classid = 7265 and objid = 1 and objsubid = 2 and not granted",
+    );
+    return (result.rows[0]?.n ?? 0) > 0;
+  });
+}
+
+async function waitUntilLoaderWaits(): Promise<void> {
+  const end = Date.now() + 10_000;
+  while (!(await loaderWaits())) {
+    if (Date.now() > end) throw new Error('the loader does not wait for the lock');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
 }
 
 describe('masters loader', () => {
@@ -363,6 +381,32 @@ describe('masters loader', () => {
       );
       expectFailure(result, 'master_load_failed', null);
     });
+  });
+
+  it('TC-R1-12-19 (lock) the loader waits for the advisory lock of the masters', async () => {
+    const text = JSON.stringify(m1());
+    for (const lock of ['exclusive', 'shared'] as const) {
+      await w.seed();
+      const rows = await w.rows();
+      const counts = await w.counts();
+      const result = await withLogin(w.world, MIGRATOR, CENTRAL, async (client) => {
+        // The session form: the lock stays until the unlock. The shared form is the lock of an
+        // address save (Task 11).
+        if (lock === 'exclusive') await client.query('select pg_advisory_lock(7265, 1)');
+        else await client.query('select pg_advisory_lock_shared(7265, 1)');
+        const load = loadMasters(w.migratorDb, { fileText: text, reason: 'R1-12 test lock' });
+        // No unhandled rejection while the test waits; the result is read below.
+        load.catch(() => undefined);
+        await waitUntilLoaderWaits();
+        expect(await w.rows()).toEqual(rows);
+        expect(await w.counts()).toEqual(counts);
+        if (lock === 'exclusive') await client.query('select pg_advisory_unlock(7265, 1)');
+        else await client.query('select pg_advisory_unlock_shared(7265, 1)');
+        return load;
+      });
+      expect(result).toEqual({ inserted: 1, updated: 2, unchanged: 13 });
+      expect(await w.rows()).toEqual(fileRows(m1()));
+    }
   });
 
   it('TC-R1-12-19 (b) 2 loads at the same time never mix', async () => {
