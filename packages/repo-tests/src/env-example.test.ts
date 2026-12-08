@@ -85,6 +85,7 @@ const STAFF_ERRORS = [
   ['enrolment_required', 409],
   ['enrolment_started', 409],
   ['already_enrolled', 409],
+  ['staff_not_active', 409],
   ['staff_email_taken', 409],
   ['no_change', 409],
   ['self_change_refused', 409],

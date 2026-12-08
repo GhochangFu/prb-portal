@@ -1361,8 +1361,9 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   account ends, and the answer `204` gives the session a new token in the cookie
   `__Host-prb_staff`. When the new session cannot be made, all sessions of the account end and the
   answer clears the cookie: log in again with the new password.
-- R1-07 has no password reset: a super admin makes a new account for a person who forgot the
-  password.
+- A person who forgot the password asks a super admin for a password reset
+  (`POST /admin/v1/staff/:id/password-reset`): a new first password, shown 1 time, with the 2FA
+  kept.
 
 ### Sessions
 
@@ -1519,13 +1520,21 @@ writes no row and no audit row.
 - `POST /admin/v1/staff/:id/totp-reset`, body `{ "reason" }`: `204`. The authenticator secret goes,
   each recovery code becomes unusable, and each session of the account ends. The password does not
   change. The next login enrols the authenticator again. No 2FA gives `409` `no_change`.
-- A super admin cannot disable, change the role of, or reset the 2FA of the own account: `409`
-  `self_change_refused`.
+- `POST /admin/v1/staff/:id/password-reset`, body `{ "reason" }`: `200` `{ "firstPassword" }` with
+  `Cache-Control: no-store`. For a person who forgot the password (design §16). A new random first
+  password (as the create) replaces the password (Argon2id), `password_must_change` becomes `true`,
+  and each session of the account ends. The answer is the only place of the first password. The
+  2FA stays: the next login needs the first password and the code of the authenticator app (the
+  one-time code), then the forced change of the password. A disabled account gives `409`
+  `staff_not_active`.
+- A super admin cannot disable, change the role of, reset the 2FA of, or reset the password of the
+  own account: `409` `self_change_refused`.
 
 The audit actions of these routes are `staff.create` (`new_value` `{ email, name, role }`),
 `staff.disable` and `staff.enable` (`{ status }`), `staff.role_change` (`{ role }`),
 `staff.permission_grant` (`new_value` the grant), `staff.permission_revoke` (`old_value` the
-grant), `staff.totp_reset`, and for the reads `staff.list_read` and `staff.read` (no data change,
+grant), `staff.totp_reset`, `staff.password_reset` (`audit_change` shows `password_hash` only as
+the redacted marker), and for the reads `staff.list_read` and `staff.read` (no data change,
 no reason). The actor is the super admin, with the IP address, the device, the request ID and the
 reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
 An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error)
@@ -1550,6 +1559,7 @@ are used again for the password change. The codes of R1-07:
 | `enrolment_required`       | 409    | Step 2 or the verify of an account with no 2FA, or no enrolment start    |
 | `enrolment_started`        | 409    | A second enrolment start with the same pending state                     |
 | `already_enrolled`         | 409    | The enrolment start of an account with an active 2FA                     |
+| `staff_not_active`         | 409    | A password reset of a disabled account                                   |
 | `staff_email_taken`        | 409    | The e-mail of the new account is in use                                  |
 | `no_change`                | 409    | The status or the role is already the value, or no 2FA to reset          |
 | `self_change_refused`      | 409    | A super admin disables, changes or resets the 2FA of the own account     |

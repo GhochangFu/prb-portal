@@ -603,6 +603,101 @@ describe('the 2FA reset', () => {
   });
 });
 
+describe('the password reset', () => {
+  it('TC-R1-07-80 (password reset) a password reset sets a new first password, ends the sessions and keeps the 2FA', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const session = await w.login(m, pu1, { ip: IPB });
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const rowBefore = await staffRow(w, pu1.account.id);
+    const before = await w.auditCounts();
+
+    const res = await m.send('post', `${STAFF}/${pu1.account.id}/password-reset`, {
+      cookie,
+      body: { reason: 'Password lost, ticket 4412' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const { firstPassword } = res.body as { firstPassword: string };
+    expect(res.body).toStrictEqual({ firstPassword });
+    expect(firstPassword).toMatch(FIRST_PASSWORD);
+
+    const row = await staffRow(w, pu1.account.id);
+    const hash = String(row?.password_hash);
+    expect(hash).toMatch(/^\$argon2id\$/);
+    expect(hash).not.toBe(rowBefore?.password_hash);
+    expect(row?.password_must_change).toBe(true);
+    // The 2FA stays: the next login still needs the code of the authenticator app.
+    expect(row?.totp_secret_enc).toBe(rowBefore?.totp_secret_enc);
+    expect(row?.totp_enabled_at).toEqual(rowBefore?.totp_enabled_at);
+    expectError(await m.send('get', ME, { cookie: session, ip: IPB }), 401, 'unauthorized');
+
+    expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change + 1 });
+    const events = await w.auditEvents('staff.password_reset');
+    expect(events).toHaveLength(1);
+    expectActor(events[0] ?? {}, sa1.account, IPA, res);
+    expect(events[0]).toMatchObject({
+      object_type: 'staff_account',
+      object_id: pu1.account.id,
+      reason: 'Password lost, ticket 4412',
+    });
+    const changes = (await w.auditChanges('staff_account')).filter(
+      (one) => (one.new_row as Row | null)?.id === pu1.account.id && one.operation === 'UPDATE',
+    );
+    expect(changes.at(-1)).toMatchObject({
+      old_row: { password_hash: { redacted: true, changed: true } },
+      new_row: { password_hash: { redacted: true, changed: true }, password_must_change: true },
+    });
+    const secrets = [firstPassword, hash, String(rowBefore?.password_hash)];
+    expectNoSecret(JSON.stringify([await w.auditEvents(), await w.auditChanges()]), secrets);
+    expectNoSecret(m.logs.lines.join('\n'), secrets);
+
+    // The old password is refused. The first password and a TOTP code give a session that must
+    // change the password.
+    w.at(30);
+    expectError((await w.step1(m, pu1, { ip: IPB })).res, 401, 'unauthorized');
+    const step1 = await w.step1(m, pu1, { password: firstPassword, ip: IPB });
+    expect(step1.res.status).toBe(200);
+    expect(step1.res.body).toStrictEqual({ next: 'totp' });
+    const next = await w.login(m, { ...pu1, password: firstPassword }, { ip: IPB });
+    expectError(
+      await m.send('get', STAFF, { cookie: next, ip: IPB }),
+      403,
+      'password_change_required',
+    );
+    const changed = await m.send('put', '/admin/v1/me/password', {
+      cookie: next,
+      ip: IPB,
+      body: { currentPassword: firstPassword, newPassword: Q6 },
+    });
+    expect(changed.status).toBe(204);
+    expect((await staffRow(w, pu1.account.id))?.password_must_change).toBe(false);
+  });
+
+  it('TC-R1-07-80 (password reset errors) the own account, no reason, a disabled or unknown target change nothing', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const pu2 = await w.seed('PU2', { status: 'disabled' });
+    const m = await w.m();
+    const cookie = await w.login(m, sa1);
+    const rows = await staffRows(w);
+    const before = await w.auditCounts();
+    const reset = (id: string, body: object) =>
+      m.send('post', `${STAFF}/${id}/password-reset`, { cookie, body });
+
+    expectError(await reset(sa1.account.id, { reason: 'x' }), 409, 'self_change_refused');
+    expectError(await reset(pu1.account.id, {}), 422, 'reason_required');
+    expectError(await reset(pu1.account.id, { reason: '  ' }), 422, 'reason_required');
+    expectError(await reset(pu2.account.id, { reason: 'x' }), 409, 'staff_not_active');
+    expectError(await reset(randomUUID(), { reason: 'x' }), 404, 'staff_not_found');
+    expect(await staffRows(w)).toEqual(rows);
+    expect(await w.auditCounts()).toEqual(before);
+  });
+});
+
 describe('the access to the management routes', () => {
   it('TC-R1-07-81 only a super admin manages staff accounts, and an unknown target gives 404', async () => {
     const w = world();
@@ -635,6 +730,7 @@ describe('the access to the management routes', () => {
       ],
       ['delete', `${target}/permissions/${grantId}`, reason],
       ['post', `${target}/totp-reset`, reason],
+      ['post', `${target}/password-reset`, reason],
     ];
     for (const cookie of [cPa1, cPu1, cVo1]) {
       for (const [method, path, body] of calls) {
