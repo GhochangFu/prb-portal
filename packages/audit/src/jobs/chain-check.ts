@@ -11,7 +11,7 @@
 // time, before each chain walk of the run, and gives them to the check of each table. The time of
 // that read (`now`, else the database time of prb_central, taken just before the listing) is the
 // time of the 2-hour rule of anchor_missing for each table. After the ready databases, each
-// database of an anchor that is not a ready database (owner answer Q-c) gets 1 broken entry
+// database of an anchor that is not a ready database (owner answer Q4) gets 1 broken entry
 // anchor_orphan (the table: the first audit table with an anchor of it, of any kind) with 1
 // audit_chain_broken line and 1 row. A ready database that does not answer is not an orphan.
 import { sql } from 'kysely';

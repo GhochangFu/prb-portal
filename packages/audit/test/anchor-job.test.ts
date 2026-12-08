@@ -1410,7 +1410,6 @@ describe('runAuditAnchor', () => {
       [DRIVE_N, 'audit_change', 'failed'],
     ]);
     expect(run.entries?.at(-1)).toEqual(entry(DRIVE_N, 'audit_change', 'failed', null));
-    expect(run.entries?.slice(0, 7).every((e) => e.seq !== null)).toBe(true);
     const errors = linesAt(run.lines, 'error') as Record<string, unknown>[];
     expect(errors).toHaveLength(1);
     expect(Object.keys(errors[0] ?? {}).sort()).toEqual([

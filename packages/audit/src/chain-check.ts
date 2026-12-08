@@ -27,7 +27,8 @@
 // - after the compare, the empty anchors (seq null, hash null; item gate of the owner review, round
 //   2): an empty anchor is never compared with a row. When the table has a linked row and its newest
 //   empty anchor is more than EMPTY_ANCHOR_SKEW_MS after linked_at of its first linked row (lowest
-//   seq), it is an anchor_mismatch at the seq of that row;
+//   seq), it is an anchor_mismatch at the seq of that row. The job writes an empty anchor only
+//   after it waited for a link that runs (round 3), so an honest one is before that linked_at;
 // - then the age of the anchors (owner answer Q-a): a table with a linked row needs an anchor that
 //   is not empty at most ANCHOR_MAX_AGE_MS old. The start is the later of the newest time of such
 //   an anchor of the table and linked_at of its first linked row; the time of an anchor is the
@@ -420,10 +421,13 @@ async function firstLinked(
 // The problems of the times of the anchors of a table with a linked row:
 // - an empty anchor more than EMPTY_ANCHOR_SKEW_MS after linked_at of the first linked row is an
 //   anchor_mismatch at the seq of that row. An honest empty anchor is always before that linked_at:
-//   the job takes anchoredAt before its read, and its read saw no linked row, so the first row was
-//   linked after the read (the skew allows for the clocks of the worker and the database). A later
-//   empty anchor means that the read did not see rows that were linked: for example a superuser
-//   who hid the rows at the time of the read;
+//   the job takes anchoredAt before its reads, and it writes an empty anchor only when a read after
+//   the advisory lock of the link of the table (item gate of the owner review, round 3) saw no
+//   linked row. A link that ran at that time was waited for, and its rows were seen (a point
+//   anchor), also when it started more than 5 minutes before. audit_link sets linked_at after it
+//   takes the same lock, so each later link has a linked_at after the read (the skew allows for
+//   the clocks of the worker and the database). A later empty anchor means that the read did not
+//   see rows that were linked: for example a superuser who hid the rows at the time of the read;
 // - anchor_missing when the newest anchor that is not empty (or the first linked row, when that is
 //   later) is more than ANCHOR_MAX_AGE_MS before `readAt`, the time of the read of the anchors.
 async function anchorTimes(

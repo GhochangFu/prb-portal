@@ -32,7 +32,9 @@ export type AuditJobErrorCode =
   // The anchor object of a run is over MAX_ANCHOR_BYTES: the check would not read it.
   | 'anchor_too_large'
   // An anchor of a run has a database name that the check would not read (DATABASE_NAME).
-  | 'anchor_database_invalid';
+  | 'anchor_database_invalid'
+  // The lock timeout of the anchor job is not an integer from 1 to 600000 ms.
+  | 'anchor_lock_timeout_invalid';
 
 // An error of an audit job. The message is the code: it never holds a key, a URL or a value.
 export class AuditJobError extends Error {
