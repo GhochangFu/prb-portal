@@ -101,7 +101,7 @@ test.describe('console shell, signed out', () => {
     const res = await page.goto('/');
     await page.waitForLoadState('networkidle');
     // Each display button posts the form; the page loads again after the 303.
-    for (const name of ['Larger text', 'High contrast']) {
+    for (const name of ['A+ Larger text', 'High contrast']) {
       await Promise.all([
         page.waitForResponse(
           (response) =>

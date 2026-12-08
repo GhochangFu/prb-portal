@@ -88,7 +88,8 @@ export function UtilityBar({
                   name="size"
                   value={size.value}
                   aria-pressed={current.textSize === size.value}
-                  aria-label={t(lang, size.label)}
+                  // WCAG 2.5.3: the name starts with the visible text (A-, A, A+).
+                  aria-label={`${t(lang, size.text)} ${t(lang, size.label)}`}
                   onClick={(event) => {
                     choose(event, { textSize: size.value });
                   }}

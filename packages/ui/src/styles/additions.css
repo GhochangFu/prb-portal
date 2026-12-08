@@ -11,6 +11,10 @@ body {
   margin: 0;
   overflow-x: clip;
   background: var(--canvas);
+  font-family: var(--font-sans);
+}
+html[lang='bn'] body {
+  font-family: var(--font-bn);
 }
 /* Text size A-, A, A+ (GIGW, WCAG 1.4.4): all type is in rem. The server sets data-text-size from
  * the cookie prb_text_size; 100 has no attribute. */
