@@ -740,6 +740,58 @@ describe('TC-R1-10-32 open points', () => {
   });
 });
 
+describe('TC-R1-10-95 an open point can hold the owner decision', () => {
+  const decided = { ...testPoint('O1'), decision: { date: '2026-12-08', text: 'A.' } };
+
+  it('TC-R1-10-95 (list) a point with a decision keeps it; a point without one has none', () => {
+    const result = parseOpenPoints(openPointBytes([decided, testPoint('O2')]));
+    expect(result.ok).toBe(true);
+    const points = result.ok ? result.points : [];
+    expect(points[0]?.decision).toStrictEqual({ date: '2026-12-08', text: 'A.' });
+    expect(points[1] !== undefined && 'decision' in points[1]).toBe(false);
+  });
+
+  it('TC-R1-10-95 (list) a decision that is not valid is refused', () => {
+    const cases: [string, unknown, [string, string][]][] = [
+      ['not an object', 'A.', [['points[0].decision', 'invalid_value']]],
+      ['no date', { text: 'A.' }, [['points[0].decision.date', 'missing']]],
+      ['no text', { date: '2026-12-08' }, [['points[0].decision.text', 'missing']]],
+      [
+        'not a date',
+        { date: '2026-02-30', text: 'A.' },
+        [['points[0].decision.date', 'invalid_date']],
+      ],
+      [
+        'date not text',
+        { date: 20261208, text: 'A.' },
+        [['points[0].decision.date', 'invalid_date']],
+      ],
+      [
+        'empty text',
+        { date: '2026-12-08', text: '' },
+        [['points[0].decision.text', 'invalid_value']],
+      ],
+      [
+        'long text',
+        { date: '2026-12-08', text: 'x'.repeat(1001) },
+        [['points[0].decision.text', 'too_long']],
+      ],
+      [
+        'unknown key',
+        { date: '2026-12-08', text: 'A.', colour: 1 },
+        [['points[0].decision.colour', 'unknown_key']],
+      ],
+    ];
+    for (const [name, decision, errors] of cases) {
+      const result = parseOpenPoints(openPointBytes([{ ...testPoint('O1'), decision }]));
+      expect(result.ok, name).toBe(false);
+      expect(result.ok ? [] : result.errors.map((error) => [error.path, error.code]), name).toEqual(
+        errors,
+      );
+    }
+  });
+});
+
 describe('TC-R1-10-90 gapFields holds each field of a band or fee when', () => {
   const missing = (field: string) => ({
     path: 'gapFields',

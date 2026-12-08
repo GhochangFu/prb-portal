@@ -104,16 +104,16 @@ function committedCandidatesOf(point: string, legacy: 'null' | 'any'): string[] 
 }
 
 describe('drive-config open-points', () => {
-  it('TC-R1-10-36 (owner list) the command prints the 19 open points with options and a recommendation', async () => {
+  it('TC-R1-10-36 (owner list) the command prints the 20 open points with options, a recommendation and the decision', async () => {
     // No --root: the folder drives/ of the repository.
     const run = await cli(['open-points']);
     expect(run.code).toBe(0);
     expect(run.err).toEqual([]);
     const headings = run.out.filter((line) => line.startsWith('### O'));
-    expect(headings).toHaveLength(19);
+    expect(headings).toHaveLength(20);
     const points = committedPoints();
     expect(points.map((point) => point.id)).toEqual(
-      Array.from({ length: 19 }, (_, index) => `O${String(index + 1)}`),
+      Array.from({ length: 20 }, (_, index) => `O${String(index + 1)}`),
     );
     expect(headings).toEqual(points.map((point) => `### ${point.id}: ${point.question}`));
     const parts = partsOf(run.out);
@@ -129,6 +129,8 @@ describe('drive-config open-points', () => {
         expect(option.startsWith(`${'ABCDE'.charAt(index)}: `)).toBe(true);
       });
       expect(lineOf(part, 'Recommendation')).toBe(point.recommendation);
+      expect(point.decision).toBeDefined();
+      expect(lineOf(part, `Decision (${point.decision?.date ?? ''})`)).toBe(point.decision?.text);
       expect(lineOf(part, 'Legacy differences')).toMatch(/^[0-9]+ test candidates?( \(.*\))?$/);
     }
     // The same text with --root.
@@ -183,6 +185,20 @@ describe('drive-config open-points', () => {
         ? '0 test candidates'
         : `${String(withO5.length)} test candidate${withO5.length === 1 ? '' : 's'} (${withO5.join(', ')})`,
     );
+  });
+
+  it('TC-R1-10-95 (owner list) a point shows its decision, or "open" without one', () => {
+    const open = testPoint('O1') as unknown as OpenPoint;
+    const decided: OpenPoint = { ...open, id: 'O2', decision: { date: '2026-12-08', text: 'A.' } };
+    const text = openPointsMarkdown([open, decided], []);
+    const parts = partsOf(text.split('\n'));
+    expect(lineOf(parts.get('O1') ?? [], 'Decision')).toBe('open');
+    expect(lineOf(parts.get('O2') ?? [], 'Decision (2026-12-08)')).toBe('A.');
+    // The decision comes after the recommendation, before the legacy differences.
+    const part = parts.get('O2') ?? [];
+    const at = (prefix: string) => part.findIndex((line) => line.startsWith(prefix));
+    expect(at('Recommendation: ')).toBeLessThan(at('Decision ('));
+    expect(at('Decision (')).toBeLessThan(at('Legacy differences: '));
   });
 
   it('TC-R1-10-36 (owner list) at most 10 ids, then the number of the others', () => {

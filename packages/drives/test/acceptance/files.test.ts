@@ -25,11 +25,11 @@ describe('TC-R1-10-36 the committed folder drives/', () => {
     },
   );
 
-  it('TC-R1-10-36 (open points) open-points.json holds exactly O1 to O19', () => {
+  it('TC-R1-10-36 (open points) open-points.json holds exactly O1 to O20', () => {
     expect(parseOpenPoints(rootBytes('open-points.json'))).toMatchObject({ ok: true });
     const points = openPoints();
     expect(points.map((point) => point.id)).toStrictEqual(
-      Array.from({ length: 19 }, (_, index) => `O${String(index + 1)}`),
+      Array.from({ length: 20 }, (_, index) => `O${String(index + 1)}`),
     );
     for (const point of points) {
       expect(point.source, point.id).toMatch(/doc 07 §|R1-09/);
@@ -43,6 +43,33 @@ describe('TC-R1-10-36 the committed folder drives/', () => {
       expect(point.current.trim(), point.id).not.toBe('');
     }
     expect(points.find((point) => point.id === 'O8')?.current).toContain('R1-22');
+  });
+
+  it('TC-R1-10-95 (open points) the owner decided each point on 2026-12-08', () => {
+    const points = openPoints();
+    for (const point of points) {
+      expect(point.decision?.date, point.id).toBe('2026-12-08');
+    }
+    const byId = new Map(points.map((point) => [point.id, point]));
+    // O4 is closed with the 2 decisions of the owner; O12 follows O4.
+    const o4 = byId.get('O4')?.decision?.text ?? '';
+    expect(o4).toMatch(/^B\b/);
+    expect(o4).toContain('whole years');
+    expect(o4).toContain('MST_Category');
+    expect(byId.get('O4')?.current).toContain('whole years');
+    expect(byId.get('O12')?.decision?.text).toContain('O4');
+    for (const id of ['O1', 'O2', 'O3', 'O5', 'O6', 'O7', 'O8', 'O9', 'O10', 'O11']) {
+      expect(byId.get(id)?.decision?.text, id).toMatch(/^A\b/);
+    }
+    for (const id of ['O13', 'O14', 'O15', 'O16', 'O17', 'O18', 'O19']) {
+      expect(byId.get(id)?.decision?.text, id).toMatch(/^A\b/);
+    }
+    // O20: eligibility for each vacancy type, for R1-11 and R1-22; R1-10 does not build it.
+    const o20 = byId.get('O20');
+    expect(o20?.drives).toStrictEqual([...DRIVE_CODES]);
+    expect(o20?.current).toContain('vacancy type');
+    expect(o20?.recommendation).toMatch(/R1-11/);
+    expect(o20?.recommendation).toMatch(/R1-22/);
   });
 
   it.each(DRIVE_CODES)(
