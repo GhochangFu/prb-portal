@@ -350,6 +350,8 @@ are part of the test cases. Where a row above and this list differ, this list ap
 - TC-R1-09-69 is new (plan open points O1 and O2, lead call).
 - TC-R1-09-70 is new (lead review of PR #29, 2026-12-08): `min_service` compares service lengths as
   dates, so months above 11 and days above 29 count. A service value that is not safe gives `unknown`.
+  Its unit tests also check a limit with months or days (1/6/0, 0/0/29) and a reference date at
+  the end of a month (`2024-03-31`, limit 0/1/0).
 - TC-R1-09-71 and -72 are new (lead review of PR #29): the 2 repo tests that both had the ID
   TC-R1-09-67 have their own IDs. TC-R1-09-67 is the browser run in Asia/Kolkata only.
 

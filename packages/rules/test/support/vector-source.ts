@@ -1633,7 +1633,6 @@ function serviceVectors(): Vector[] {
       ),
     );
   }
-
   return list;
 }
 
@@ -1791,7 +1790,6 @@ function textVectors(): Vector[] {
   return list;
 }
 
-/** C1 with the category SC, without `ews` (hidden). */
 /** TC-R1-09-70: the service length of `min_service` with values that are not normalised. */
 function serviceLengthVectors(): Vector[] {
   const list: Vector[] = [];
@@ -1863,6 +1861,7 @@ function serviceLengthVectors(): Vector[] {
   return list;
 }
 
+/** C1 with the category SC, without `ews` (hidden). */
 function scNoEws(): JsonObject {
   return c1({ category: 'SC' }, ['ews']);
 }

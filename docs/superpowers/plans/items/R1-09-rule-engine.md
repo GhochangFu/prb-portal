@@ -36,8 +36,9 @@ Chromium.
 **Spec:** `docs/superpowers/specs/2026-12-05-prb-portal-design.md` §8.1 and §8.2, with §6.2
 (final submit checks all rules; the copy records the configuration version), §8.4 item 2, §11.1
 item 4 and §20 (rule format: data only, same result in the browser and on the server, with tests).
-Test cases: `docs/superpowers/plans/items/R1-09-rule-engine.test-cases.md` (69 cases, TC-R1-09-01
-to TC-R1-09-69; TC-R1-09-69 was added by the lead agent after the plan, see Task 4).
+Test cases: `docs/superpowers/plans/items/R1-09-rule-engine.test-cases.md` (72 cases, TC-R1-09-01
+to TC-R1-09-72; TC-R1-09-69 was added by the lead agent after the plan, see Task 4; TC-R1-09-70
+to -72 were added after the lead review of PR #29).
 
 **Owner decisions (fixed):**
 
@@ -74,6 +75,7 @@ designer. They are not owner decisions.
 | TC-R1-09-29 (fee part)                        | 6       | `test/fee.unit.test.ts`                                                            |
 | TC-R1-09-41 to -44                            | 5       | `test/eligibility.unit.test.ts`                                                    |
 | TC-R1-09-45 to -53                            | 5       | `test/age.unit.test.ts`                                                            |
+| TC-R1-09-70                                   | 5, 7    | `test/age.unit.test.ts`; the vectors (`tc-70.json`)                                |
 | TC-R1-09-55 to -57                            | 6       | `test/fee.unit.test.ts`                                                            |
 | TC-R1-09-40, -66                              | 7       | `test/vectors.test.ts`                                                             |
 | TC-R1-09-54                                   | 7       | `test/timezone.test.ts`                                                            |
@@ -83,7 +85,7 @@ designer. They are not owner decisions.
 | TC-R1-09-71, -72                              | 8       | `packages/repo-tests/src/rules-browser.test.ts`                                    |
 | TC-R1-09-68                                   | 8       | `browser/los-angeles.browser.test.ts`                                              |
 
-Count: 69 cases. Each test case has 1 or more tests (`it` or `it.each`). The name of each test
+Count: 72 cases. Each test case has 1 or more tests (`it` or `it.each`). The name of each test
 starts with its ID. When a test case is in 2 or more tasks, each task has its own `it` with the
 same ID and a text in brackets, for example `TC-R1-09-25 (fee) ...`. No test case goes to "Design
 conflicts".
@@ -420,9 +422,13 @@ null }`; stop. No band is true: `{ ruleId: 'age', bandId: null, outcome: 'does_n
 bornOnOrBefore } }`. No usable birth date: `outcome` `unknown`, `value` `null`. Else `meets` when
   `bornOnOrAfter <= birth date <= bornOnOrBefore`.
 - **`min_service`** (only when the band has `minService`): `value` is `{ years, months, days }` of
-  the candidate (the usable values of `serviceFields`), `limits` is the `minService` object. It
-  meets when (years, months, days) of the candidate is equal to or more than the limit, compared
-  in this order. A service value that is not usable: `outcome` `unknown`, `value` `null`.
+  the candidate (the usable values of `serviceFields`), `limits` is the `minService` object. The
+  service start and the limit start are found as for `min_age_after_service` (reference date
+  minus the years, then the months, then the days), so values that are not normalised (14 months,
+  400 days) count. It meets when the service start is on or before the limit start (changed after
+  the lead review of PR #29, TC-R1-09-70). A service value that is not usable: `outcome`
+  `unknown`, `value` `null`. A usable value that is not safe (negative, not whole, too large):
+  `outcome` `unknown`, `value` the candidate's values.
 - **`min_age_after_service`** (only when the band has `minAgeAfterService`): service start =
   reference date minus the years (29 February goes back to 28 February), then minus the months (a
   day that the month does not have goes back to the last day of the month), then minus the days.
