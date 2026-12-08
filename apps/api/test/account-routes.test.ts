@@ -51,7 +51,8 @@ const PUBLIC_ROUTES = [
 ].sort();
 
 // All routes of the candidate group: the public routes and the routes with a session. Pre-flight
-// ruling S5: the list has 18 routes (10 + 8); a new route makes the test fail on purpose.
+// ruling S5: the list has 18 routes (10 + 8); a new route makes the test fail on purpose. R1-12
+// adds the routes of the masters and of the profile.
 const ALL_ROUTES = [
   ...PUBLIC_ROUTES,
   'GET /candidate/v1/session',
@@ -62,6 +63,9 @@ const ALL_ROUTES = [
   'POST /candidate/v1/account/contact-change/otp',
   'POST /candidate/v1/account/contact-change/verify',
   'POST /candidate/v1/account/contact-change',
+  'GET /candidate/v1/masters/districts',
+  'GET /candidate/v1/masters/districts/:code/subdivisions',
+  'GET /candidate/v1/masters/subdivisions/:code/police-stations',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -151,7 +155,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(18);
+    expect(routes).toHaveLength(21);
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([]);
     expect(routesOf(m.app)).toEqual(['GET /admin/v1/meta', 'GET /health']);
 
