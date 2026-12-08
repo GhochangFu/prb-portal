@@ -35,10 +35,14 @@ export async function removeTrees(): Promise<void> {
   }
 }
 
-/** Runs `drive-config <argv>` in the test process with only MIGRATION_DATABASE_URL set. */
-export async function cli(argv: readonly string[], url: string): Promise<RecordRun> {
+/**
+ * Runs `drive-config <argv>` in the test process with only MIGRATION_DATABASE_URL set (`null`: no
+ * setting at all).
+ */
+export async function cli(argv: readonly string[], url: string | null): Promise<RecordRun> {
   const recorded = recordIo();
-  const code = await runDriveConfigCli(argv, { MIGRATION_DATABASE_URL: url }, recorded.io);
+  const env = url === null ? {} : { MIGRATION_DATABASE_URL: url };
+  const code = await runDriveConfigCli(argv, env, recorded.io);
   return { ...recorded, code };
 }
 
@@ -46,7 +50,12 @@ export async function cli(argv: readonly string[], url: string): Promise<RecordR
  * `drive-config record <root>/<code>/v<version>.json --root <root> --actor staff-0001 --reason
  * 'R1-10 test'`.
  */
-export function record(url: string, root: string, code = CODE, version = 1): Promise<RecordRun> {
+export function record(
+  url: string | null,
+  root: string,
+  code = CODE,
+  version = 1,
+): Promise<RecordRun> {
   return cli(
     [
       'record',
