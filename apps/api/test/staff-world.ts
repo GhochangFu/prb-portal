@@ -66,6 +66,8 @@ export const PENDING_COOKIE = '__Host-prb_staff_pending';
 export const ME = '/admin/v1/me';
 export const SESSION = '/admin/v1/session';
 export const SECOND_FACTOR = '/admin/v1/session/second-factor';
+export const ENROL = '/admin/v1/session/enrol';
+export const ENROL_VERIFY = '/admin/v1/session/enrol/verify';
 
 // The Set-Cookie texts of the staff login: 43 characters of base64url.
 export const PENDING_SET_COOKIE =
@@ -222,6 +224,14 @@ export interface StaffWorld {
   // 200 and 204. Gives the Cookie header text of the session cookie. cookie: more cookies of the 2
   // requests (for example a session cookie of an earlier login).
   login(app: ApiApp, seeded: Seeded, options?: { ip?: string; cookie?: string }): Promise<string>;
+  // The enrolment of an account with no 2FA: step 1, the enrolment start, then the verify with
+  // code(secret, step of the clock). Expects 200, 200 and 200. Gives the secret, the 10 recovery
+  // codes and the Cookie header text of the session cookie.
+  enrol(
+    app: ApiApp,
+    seeded: Seeded,
+    options?: { ip?: string },
+  ): Promise<{ secret: string; recoveryCodes: string[]; cookie: string }>;
   // The audit helpers see only the rows of the running test (a watermark, as in account-world).
   auditCounts(): Promise<{ event: number; change: number }>;
   auditEvents(action?: string): Promise<Row[]>; // ordered by id
@@ -555,6 +565,25 @@ export function useStaffWorld(): () => StaffWorld {
         const token = tokenIn(second, SESSION_SET_COOKIE);
         if (token === undefined) throw new Error('no session cookie');
         return `${STAFF_COOKIE}=${token}`;
+      },
+      async enrol(app, seeded, options = {}) {
+        const ip = options.ip ?? IPA;
+        const { res, pending } = await w.step1(app, seeded, { ip });
+        expect(res.status).toBe(200);
+        if (pending === undefined) throw new Error('no pending cookie');
+        const start = await app.send('post', ENROL, { ip, cookie: pending });
+        expect(start.status).toBe(200);
+        const { secret } = start.body as { secret: string };
+        const verify = await app.send('post', ENROL_VERIFY, {
+          body: { code: totpAt(secret, w.step()) },
+          ip,
+          cookie: pending,
+        });
+        expect(verify.status).toBe(200);
+        const token = tokenIn(verify, SESSION_SET_COOKIE);
+        if (token === undefined) throw new Error('no session cookie');
+        const { recoveryCodes } = verify.body as { recoveryCodes: string[] };
+        return { secret, recoveryCodes, cookie: `${STAFF_COOKIE}=${token}` };
       },
       auditCounts: () =>
         withAdmin(audit, CENTRAL, async (c) => {
