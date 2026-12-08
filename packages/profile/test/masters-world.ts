@@ -1,0 +1,194 @@
+// The test world of the masters loader: 1 PostgreSQL server with all files (state A of
+// @prb/test-world), a pool for prb_migrator and a pool for prb_app on prb_central, and the helper
+// run(args), which calls the CLI function with a recorder for stdout and stderr.
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDatabase, parseConnectionUrl } from '@prb/audit';
+import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
+import type { Kysely } from 'kysely';
+import { runProfileCli } from '../src/run-cli.js';
+
+export const CENTRAL = 'prb_central';
+
+export interface MasterFileRow {
+  code: string;
+  nameEn: string;
+  nameBn: string;
+  active: boolean;
+  districtCode?: string;
+  subdivisionCode?: string;
+}
+
+export interface MasterFile {
+  districts: MasterFileRow[];
+  subdivisions: MasterFileRow[];
+  policeStations: MasterFileRow[];
+}
+
+// 1 row of a master table, in the same form for the file and for the database.
+export interface MasterRow {
+  table: 'district' | 'subdivision' | 'police_station';
+  code: string;
+  parent: string | null;
+  nameEn: string;
+  nameBn: string;
+  active: boolean;
+}
+
+export interface RunResult {
+  code: number;
+  out: string[];
+  err: string[];
+}
+
+export interface AuditCount {
+  event: number;
+  change: number;
+}
+
+export interface MastersWorld {
+  world: AuditWorld;
+  migratorDb: Kysely<unknown>;
+  appDb: Kysely<unknown>;
+  m0Text: string;
+  m0(): MasterFile; // a new copy of M0 for each call
+  file(content: MasterFile | string): Promise<string>; // the path of a new file
+  run(args: readonly string[], url?: string): Promise<RunResult>;
+  load(content: MasterFile | string, reason?: string): Promise<RunResult>;
+  reset(): Promise<void>; // empty master tables
+  seed(): Promise<void>; // reset, then M0 with the loader (the state after TC-R1-12-13)
+  rows(): Promise<MasterRow[]>;
+  updatedAt(): Promise<Record<string, string>>;
+  counts(): Promise<AuditCount>;
+  stop(): Promise<void>;
+}
+
+const FIXTURE = new URL('./fixtures/masters-test.json', import.meta.url);
+
+// The rows of a file, sorted by table and code.
+export function fileRows(content: MasterFile): MasterRow[] {
+  const rows: MasterRow[] = [
+    ...content.districts.map((row) => ({ table: 'district' as const, parent: null, ...pick(row) })),
+    ...content.subdivisions.map((row) => ({
+      table: 'subdivision' as const,
+      parent: row.districtCode ?? null,
+      ...pick(row),
+    })),
+    ...content.policeStations.map((row) => ({
+      table: 'police_station' as const,
+      parent: row.subdivisionCode ?? null,
+      ...pick(row),
+    })),
+  ];
+  return sortRows(rows);
+}
+
+function pick(row: MasterFileRow): Pick<MasterRow, 'code' | 'nameEn' | 'nameBn' | 'active'> {
+  return { code: row.code, nameEn: row.nameEn, nameBn: row.nameBn, active: row.active };
+}
+
+function sortRows(rows: MasterRow[]): MasterRow[] {
+  const order = { district: 0, subdivision: 1, police_station: 2 };
+  return [...rows].sort((a, b) =>
+    a.table === b.table
+      ? a.code < b.code
+        ? -1
+        : a.code > b.code
+          ? 1
+          : 0
+      : order[a.table] - order[b.table],
+  );
+}
+
+export async function startMastersWorld(): Promise<MastersWorld> {
+  const world = await startAuditWorld();
+  await world.stateA();
+  const migratorDb = openDatabase<unknown>(parseConnectionUrl(world.migratorUrl), 4);
+  const appDb = world.appDb(CENTRAL);
+  const dir = await mkdtemp(join(tmpdir(), 'prb-masters-'));
+  const m0Text = await readFile(FIXTURE, 'utf8');
+  let files = 0;
+
+  const self: MastersWorld = {
+    world,
+    migratorDb,
+    appDb,
+    m0Text,
+    m0: () => JSON.parse(m0Text) as MasterFile,
+    async file(content) {
+      files += 1;
+      const path = join(dir, `masters-${String(files)}.json`);
+      await writeFile(path, typeof content === 'string' ? content : JSON.stringify(content));
+      return path;
+    },
+    async run(args, url = world.migratorUrl) {
+      const result: RunResult = { code: -1, out: [], err: [] };
+      result.code = await runProfileCli(
+        args,
+        { MIGRATION_DATABASE_URL: url },
+        {
+          out: (line) => result.out.push(line),
+          err: (line) => result.err.push(line),
+        },
+      );
+      return result;
+    },
+    async load(content, reason = 'R1-12 test') {
+      const path = await self.file(content);
+      return self.run(['masters', 'load', '--file', path, '--reason', reason]);
+    },
+    async reset() {
+      // No trigger runs (session_replication_role replica): the test removes the rows of an
+      // earlier test. The audit tables are not changed.
+      await world.guardOff(CENTRAL, async (admin) => {
+        await admin.query('delete from police_station');
+        await admin.query('delete from subdivision');
+        await admin.query('delete from district');
+      });
+    },
+    async seed() {
+      await self.reset();
+      const result = await self.load(m0Text, 'R1-12 test seed');
+      if (result.code !== 0) throw new Error(`seed failed: ${result.err.join(' ')}`);
+    },
+    rows: () =>
+      withAdmin(world, CENTRAL, async (admin) => {
+        const result = await admin.query<MasterRow>(
+          `select 'district' as "table", code, null as parent, name_en as "nameEn",
+               name_bn as "nameBn", active from district
+           union all
+           select 'subdivision', code, district_code, name_en, name_bn, active from subdivision
+           union all
+           select 'police_station', code, subdivision_code, name_en, name_bn, active
+             from police_station`,
+        );
+        return sortRows(result.rows);
+      }),
+    updatedAt: () =>
+      withAdmin(world, CENTRAL, async (admin) => {
+        const result = await admin.query<{ key: string; at: string }>(
+          `select 'district:' || code as key, updated_at::text as at from district
+           union all select 'subdivision:' || code, updated_at::text from subdivision
+           union all select 'police_station:' || code, updated_at::text from police_station`,
+        );
+        return Object.fromEntries(result.rows.map((row) => [row.key, row.at]));
+      }),
+    counts: () =>
+      withAdmin(world, CENTRAL, async (admin) => {
+        const result = await admin.query<AuditCount>(
+          `select (select count(*)::int from audit_event) as event,
+                  (select count(*)::int from audit_change) as change`,
+        );
+        const row = result.rows[0];
+        if (row === undefined) throw new Error('no count');
+        return row;
+      }),
+    async stop() {
+      await migratorDb.destroy();
+      await world.stop();
+      await rm(dir, { recursive: true, force: true });
+    },
+  };
+  return self;
+}

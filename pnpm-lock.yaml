@@ -559,12 +559,25 @@ importers:
       '@prb/accounts':
         specifier: workspace:*
         version: link:../accounts
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../audit
       '@prb/config':
         specifier: workspace:*
         version: link:../config
+      '@prb/db':
+        specifier: workspace:*
+        version: link:../db
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@prb/test-world':
+        specifier: workspace:*
+        version: link:../test-world
 
   packages/repo-tests:
     devDependencies:

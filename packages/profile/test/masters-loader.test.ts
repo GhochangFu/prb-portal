@@ -1,0 +1,404 @@
+// The masters loader (R1-12, planner decisions P3, P4 and P11): the command
+// `masters load --file <path> --reason <text>` of @prb/profile, on a real PostgreSQL server.
+import { createHash } from 'node:crypto';
+import { checkAuditChain } from '@prb/audit';
+import { withAdmin } from '@prb/test-world';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MasterLoadError, loadMasters } from '../src/index.js';
+import {
+  CENTRAL,
+  fileRows,
+  startMastersWorld,
+  type MasterFile,
+  type MastersWorld,
+  type RunResult,
+} from './masters-world.js';
+
+let w: MastersWorld;
+
+beforeAll(async () => {
+  w = await startMastersWorld();
+});
+
+afterAll(async () => {
+  await w.stop();
+});
+
+function loaded(inserted: number, updated: number, unchanged: number): string {
+  return JSON.stringify({ event: 'masters_loaded', inserted, updated, unchanged });
+}
+
+function failed(error: string, row: string | null): string {
+  return JSON.stringify({ event: 'masters_load_failed', error, row });
+}
+
+function sha256(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+function expectFailure(result: RunResult, error: string, row: string | null): void {
+  expect(result).toEqual({ code: 1, out: [], err: [failed(error, row)] });
+}
+
+// M1 of TC-R1-12-15: TP112 with a new nameBn, TP121 inactive, a new row TP113.
+function m1(): MasterFile {
+  const file = w.m0();
+  const tp112 = file.policeStations.find((row) => row.code === 'TP112');
+  const tp121 = file.policeStations.find((row) => row.code === 'TP121');
+  if (tp112 === undefined || tp121 === undefined) throw new Error('M0 is not complete');
+  tp112.nameBn = 'আসানসোল দক্ষিণ';
+  tp121.active = false;
+  file.policeStations.push({
+    code: 'TP113',
+    subdivisionCode: 'TS11',
+    nameEn: 'Asansol (Central)',
+    nameBn: 'আসানসোল (মধ্য)',
+    active: true,
+  });
+  return file;
+}
+
+// M3 of TC-R1-12-19: TD2 with the nameEn "Nadia District".
+function m3(): MasterFile {
+  const file = w.m0();
+  const td2 = file.districts.find((row) => row.code === 'TD2');
+  if (td2 === undefined) throw new Error('M0 is not complete');
+  td2.nameEn = 'Nadia District';
+  return file;
+}
+
+interface EventRow {
+  id: string;
+  txid: string;
+  action: string;
+  actor_role: string;
+  actor_id: string | null;
+  ip: string | null;
+  reason: string | null;
+  object_type: string | null;
+  object_id: string | null;
+  new_value: unknown;
+  request_id: string | null;
+}
+
+interface ChangeRow {
+  table_name: string;
+  operation: string;
+  db_user: string;
+  request_id: string | null;
+  row_key: { code: string };
+  old_row: Record<string, unknown> | null;
+  new_row: Record<string, unknown> | null;
+}
+
+// The master.load events after the id, and the audit_change rows of each by txid.
+async function newLoads(afterId: string): Promise<{ event: EventRow; changes: ChangeRow[] }[]> {
+  return withAdmin(w.world, CENTRAL, async (admin) => {
+    const events = await admin.query<EventRow>(
+      `select id::text, txid::text, action, actor_role, actor_id, host(ip) as ip, reason,
+          object_type, object_id, new_value, request_id
+         from audit_event where id > $1::bigint and action = 'master.load' order by id`,
+      [afterId],
+    );
+    const result: { event: EventRow; changes: ChangeRow[] }[] = [];
+    for (const event of events.rows) {
+      const changes = await admin.query<ChangeRow>(
+        `select table_name, operation, db_user, request_id, row_key, old_row, new_row
+           from audit_change where txid = $1::bigint order by id`,
+        [event.txid],
+      );
+      result.push({ event, changes: changes.rows });
+    }
+    return result;
+  });
+}
+
+async function lastEventId(): Promise<string> {
+  return withAdmin(w.world, CENTRAL, async (admin) => {
+    const result = await admin.query<{ id: string }>(
+      'select coalesce(max(id), 0)::text as id from audit_event',
+    );
+    return result.rows[0]?.id ?? '0';
+  });
+}
+
+// Runs fn and expects that the master rows and the audit counts stay the same.
+async function expectNoChange(fn: () => Promise<void>): Promise<void> {
+  const rows = await w.rows();
+  const counts = await w.counts();
+  await fn();
+  expect(await w.rows()).toEqual(rows);
+  expect(await w.counts()).toEqual(counts);
+}
+
+describe('masters loader', () => {
+  it('TC-R1-12-13 loads the 15 rows with 1 audit event', async () => {
+    await w.reset();
+    const before = await lastEventId();
+    const path = await w.file(w.m0Text);
+
+    const result = await w.run(['masters', 'load', '--file', path, '--reason', 'R1-12 test seed']);
+
+    expect(result).toEqual({ code: 0, out: [loaded(15, 0, 0)], err: [] });
+    expect(await w.rows()).toEqual(fileRows(w.m0()));
+    const loads = await newLoads(before);
+    expect(loads).toHaveLength(1);
+    const [load] = loads;
+    if (load === undefined) throw new Error('no event');
+    expect(load.event).toMatchObject({
+      action: 'master.load',
+      actor_role: 'system',
+      actor_id: null,
+      ip: null,
+      reason: 'R1-12 test seed',
+      object_type: 'master',
+      object_id: null,
+      new_value: { file: sha256(w.m0Text), inserted: 15, updated: 0 },
+    });
+    expect(load.event.request_id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
+    // The R1-03 rule: for a login that is not prb_app, the trigger records only the database user
+    // and the transaction (txid), not the request ID.
+    expect(load.changes).toHaveLength(15);
+    for (const change of load.changes) {
+      expect(change).toMatchObject({ operation: 'INSERT', db_user: 'prb_migrator' });
+      expect(change.request_id).toBeNull();
+    }
+    expect(load.changes.map((change) => change.row_key.code).sort()).toEqual(
+      fileRows(w.m0())
+        .map((row) => row.code)
+        .sort(),
+    );
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const check = await checkAuditChain({ url: w.world.appUrl, database: CENTRAL, table });
+      expect(check.status).toBe('ok');
+    }
+  });
+
+  it('TC-R1-12-14 a second load of the same file writes nothing', async () => {
+    await w.seed();
+    const times = await w.updatedAt();
+    const counts = await w.counts();
+
+    const result = await w.load(w.m0Text, 'R1-12 test seed');
+
+    expect(result).toEqual({ code: 0, out: [loaded(0, 0, 15)], err: [] });
+    expect(await w.updatedAt()).toEqual(times);
+    expect(await w.counts()).toEqual(counts);
+    expect(await w.rows()).toEqual(fileRows(w.m0()));
+  });
+
+  it('TC-R1-12-15 changes a name, makes a row inactive and adds a row', async () => {
+    await w.seed();
+    const before = await lastEventId();
+    const path = await w.file(m1());
+
+    const result = await w.run([
+      'masters',
+      'load',
+      '--file',
+      path,
+      '--reason',
+      'R1-12 test change',
+    ]);
+
+    expect(result).toEqual({ code: 0, out: [loaded(1, 2, 13)], err: [] });
+    expect(await w.rows()).toEqual(fileRows(m1()));
+    const loads = await newLoads(before);
+    expect(loads).toHaveLength(1);
+    const changes = loads[0]?.changes ?? [];
+    expect(changes).toHaveLength(3);
+    const byCode = new Map(changes.map((change) => [change.row_key.code, change]));
+    expect(byCode.get('TP112')).toMatchObject({
+      table_name: 'police_station',
+      operation: 'UPDATE',
+      old_row: { name_bn: 'আসানসোল (দক্ষিণ)' },
+      new_row: { name_bn: 'আসানসোল দক্ষিণ' },
+    });
+    expect(byCode.get('TP121')).toMatchObject({
+      table_name: 'police_station',
+      operation: 'UPDATE',
+      old_row: { active: true },
+      new_row: { active: false },
+    });
+    expect(byCode.get('TP113')).toMatchObject({
+      table_name: 'police_station',
+      operation: 'INSERT',
+      old_row: null,
+      new_row: { code: 'TP113', subdivision_code: 'TS11', active: true },
+    });
+    const rows = await w.rows();
+    expect(rows.filter((row) => row.table === 'district')).toHaveLength(3);
+    expect(rows.filter((row) => row.table === 'subdivision')).toHaveLength(5);
+    expect(rows.filter((row) => row.table === 'police_station')).toHaveLength(8);
+  });
+
+  it('TC-R1-12-16 refuses an unknown parent, a changed parent and a missing row', async () => {
+    await w.seed();
+    const a = w.m0();
+    a.policeStations.push({
+      code: 'TP131',
+      subdivisionCode: 'TS13',
+      nameEn: 'New PS',
+      nameBn: 'নতুন থানা',
+      active: true,
+    });
+    const b = w.m0();
+    const tp111 = b.policeStations.find((row) => row.code === 'TP111');
+    if (tp111 !== undefined) tp111.subdivisionCode = 'TS12';
+    const c = w.m0();
+    const ts12 = c.subdivisions.find((row) => row.code === 'TS12');
+    if (ts12 !== undefined) ts12.districtCode = 'TD2';
+    const d = w.m0();
+    d.policeStations = d.policeStations.filter((row) => row.code !== 'TP112');
+
+    const cases: [MasterFile, string, string][] = [
+      [a, 'master_parent_unknown', 'TP131'],
+      [b, 'master_parent_changed', 'TP111'],
+      [c, 'master_parent_changed', 'TS12'],
+      [d, 'master_row_missing', 'TP112'],
+    ];
+    for (const [file, error, row] of cases) {
+      await expectNoChange(async () => {
+        expectFailure(await w.load(file), error, row);
+      });
+    }
+  });
+
+  it('TC-R1-12-17 refuses a bad file and a missing reason', async () => {
+    await w.seed();
+    const withTd2 = (change: (row: MasterFile['districts'][number]) => void): MasterFile => {
+      const file = w.m0();
+      const td2 = file.districts.find((row) => row.code === 'TD2');
+      if (td2 === undefined) throw new Error('M0 is not complete');
+      change(td2);
+      return file;
+    };
+    const newDistrict = (code: string): MasterFile => {
+      const file = w.m0();
+      file.districts.push({ code, nameEn: 'New District', nameBn: 'নতুন জেলা', active: true });
+      return file;
+    };
+
+    const a = w.m0();
+    a.districts.push({ code: 'TD1', nameEn: 'Again', nameBn: 'আবার', active: true });
+    const b = w.m0();
+    const td1 = b.districts.find((row) => row.code === 'TD1');
+    if (td1 !== undefined) td1.code = 'td1';
+    const h = w.m0() as unknown as { districts: Record<string, unknown>[] };
+    const hRow = h.districts[0];
+    if (hRow !== undefined) hRow.pinCode = '713303';
+    const j = w.m0() as unknown as { districts: Record<string, unknown>[] };
+    const jRow = j.districts[1];
+    if (jRow !== undefined) delete jRow.active;
+
+    const refused: [MasterFile | string, string, string | null][] = [
+      [a, 'master_duplicate', 'TD1'],
+      [b, 'master_code_invalid', 'td1'],
+      [newDistrict('ABCDEFGHIJKLMNOPQ'), 'master_code_invalid', null],
+      [
+        withTd2((row) => {
+          row.nameEn = '';
+        }),
+        'master_name_invalid',
+        'TD2',
+      ],
+      [
+        withTd2((row) => {
+          row.nameBn = 'ক'.repeat(101);
+        }),
+        'master_name_invalid',
+        'TD2',
+      ],
+      [JSON.stringify(h), 'master_file_invalid', null],
+      ['this is not JSON', 'master_file_invalid', null],
+      [JSON.stringify(j), 'master_file_invalid', null],
+    ];
+    for (const [file, error, row] of refused) {
+      await expectNoChange(async () => {
+        expectFailure(await w.load(file), error, row);
+      });
+    }
+    // (k) M0 with no --reason, and with a reason of only spaces.
+    const path = await w.file(w.m0Text);
+    await expectNoChange(async () => {
+      expectFailure(await w.run(['masters', 'load', '--file', path]), 'reason_required', null);
+      expectFailure(
+        await w.run(['masters', 'load', '--file', path, '--reason', '   ']),
+        'reason_required',
+        null,
+      );
+    });
+
+    // (d) a code of 16 characters: 1 row inserted.
+    await w.seed();
+    expect(await w.load(newDistrict('ABCDEFGHIJKLMNOP'))).toEqual({
+      code: 0,
+      out: [loaded(1, 0, 15)],
+      err: [],
+    });
+    // (f) a nameEn of 100 code points: 1 row updated.
+    await w.seed();
+    const long = withTd2((row) => {
+      row.nameEn = 'N'.repeat(100);
+    });
+    expect(await w.load(long)).toEqual({ code: 0, out: [loaded(0, 1, 14)], err: [] });
+    expect(await w.rows()).toEqual(fileRows(long));
+  });
+
+  it('TC-R1-12-19 (a) the login prb_app cannot load', async () => {
+    await w.seed();
+    const text = JSON.stringify(m1());
+    await expectNoChange(async () => {
+      const error: unknown = await loadMasters(w.appDb, {
+        fileText: text,
+        reason: 'R1-12 test change',
+      }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(MasterLoadError);
+      expect(error).toMatchObject({ code: 'master_load_failed', row: null });
+      expect((error as Error).cause).toBeUndefined();
+
+      const path = await w.file(text);
+      const result = await w.run(
+        ['masters', 'load', '--file', path, '--reason', 'R1-12 test change'],
+        w.world.appUrl,
+      );
+      expectFailure(result, 'master_load_failed', null);
+    });
+  });
+
+  it('TC-R1-12-19 (b) 2 loads at the same time never mix', async () => {
+    const m1Rows = fileRows(m1());
+    const m3Rows = fileRows(m3());
+    for (let round = 0; round < 10; round += 1) {
+      await w.seed();
+      const before = await lastEventId();
+      const [p1, p3] = await Promise.all([w.file(m1()), w.file(m3())]);
+
+      const results = await Promise.allSettled([
+        w.run(['masters', 'load', '--file', p1, '--reason', 'R1-12 test change']),
+        w.run(['masters', 'load', '--file', p3, '--reason', 'R1-12 test change']),
+      ]);
+
+      let changed = 0;
+      for (const [index, settled] of results.entries()) {
+        expect(settled.status).toBe('fulfilled');
+        if (settled.status !== 'fulfilled') continue;
+        const result = settled.value;
+        if (result.code === 0) {
+          expect(result.err).toEqual([]);
+          expect(result.out).toHaveLength(1);
+          const line = JSON.parse(result.out[0] ?? '{}') as { inserted: number; updated: number };
+          if (line.inserted + line.updated > 0) changed += 1;
+        } else {
+          expect(index).toBe(1);
+          expectFailure(result, 'master_row_missing', 'TP113');
+        }
+      }
+      const rows = await w.rows();
+      expect([m1Rows, m3Rows]).toContainEqual(rows);
+      expect(await newLoads(before)).toHaveLength(changed);
+    }
+  });
+});
