@@ -1,5 +1,5 @@
 // The encryption of the TOTP secret: AES-256-GCM with STAFF_TOTP_KEY and a new nonce each time.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { decryptTotpSecret, encryptTotpSecret } from '../src/index.js';
 
@@ -32,9 +32,10 @@ describe('the TOTP secret box', () => {
     const KA = randomBytes(32);
     const KB = randomBytes(32);
     const secret = 'JBSWY3DPEHPK3PXP'.repeat(2);
+    const id = randomUUID();
 
-    const first = encryptTotpSecret(KA, secret);
-    const second = encryptTotpSecret(KA, secret);
+    const first = encryptTotpSecret(KA, secret, id);
+    const second = encryptTotpSecret(KA, secret, id);
     expect(first).toMatch(STORED);
     expect(second).toMatch(STORED);
     expect(first).not.toBe(second);
@@ -46,18 +47,28 @@ describe('the TOTP secret box', () => {
       expect(stored).not.toContain(Buffer.from(secret).toString('base64url'));
     }
 
-    expect(decryptTotpSecret(KA, first)).toBe(secret);
-    expect(decryptTotpSecret(KA, second)).toBe(secret);
+    expect(decryptTotpSecret(KA, first, id)).toBe(secret);
+    expect(decryptTotpSecret(KA, second, id)).toBe(secret);
 
     const keys = [KA.toString('base64'), KB.toString('base64'), secret];
-    expectUnreadable(() => decryptTotpSecret(KB, first), keys);
+    expectUnreadable(() => decryptTotpSecret(KB, first, id), keys);
     for (const index of [1, 2, 3]) {
-      expectUnreadable(() => decryptTotpSecret(KA, changeByte(first, index)), keys);
+      expectUnreadable(() => decryptTotpSecret(KA, changeByte(first, index), id), keys);
     }
     for (const bad of ['', first.slice(1), `v2${first.slice(2)}`, `${first}.x`, 'v1...']) {
-      expectUnreadable(() => decryptTotpSecret(KA, bad), keys);
+      expectUnreadable(() => decryptTotpSecret(KA, bad, id), keys);
     }
     // A key that is not 32 bytes cannot read the text.
-    expectUnreadable(() => decryptTotpSecret(KA.subarray(0, 16), first), keys);
+    expectUnreadable(() => decryptTotpSecret(KA.subarray(0, 16), first, id), keys);
+  });
+
+  it('TC-R1-07-09 [account binding] the stored text of 1 account is not readable for another account', () => {
+    const key = randomBytes(32);
+    const secret = randomBytes(20).toString('hex');
+    const owner = randomUUID();
+    const other = randomUUID();
+    const stored = encryptTotpSecret(key, secret, owner);
+    expect(decryptTotpSecret(key, stored, owner)).toBe(secret);
+    expectUnreadable(() => decryptTotpSecret(key, stored, other), [key.toString('base64'), secret]);
   });
 });
