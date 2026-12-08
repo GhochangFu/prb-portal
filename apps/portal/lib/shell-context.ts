@@ -4,6 +4,7 @@
 import {
   type DisplaySettings,
   type Lang,
+  type PortalNavKey,
   langOfPath,
   parseDisplaySettings,
   safePath,
@@ -30,4 +31,10 @@ export function readShellContext(
       [TEXT_SIZE_COOKIE]: cookie(TEXT_SIZE_COOKIE),
     }),
   };
+}
+
+/** `home` on the home page (`/` or `/bn`, with or without a query); no current item elsewhere. */
+export function currentNavOf(path: string): PortalNavKey | undefined {
+  const pathname = path.split(/[?#]/, 1)[0];
+  return pathname === '/' || pathname === '/bn' ? 'home' : undefined;
 }

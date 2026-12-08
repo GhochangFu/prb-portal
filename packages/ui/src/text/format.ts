@@ -42,7 +42,8 @@ const MB = 1024 * 1024;
 /** 1 KB = 1,024 bytes. KB below 1 MB, then MB with one decimal. The unit stays in Latin letters. */
 export function formatFileSize(bytes: number, lang: Lang = 'en'): string {
   assertCount(bytes, 'formatFileSize');
-  if (bytes < MB) return `${formatNumber(Math.round(bytes / KB), lang)} KB`;
+  const kb = Math.round(bytes / KB);
+  if (kb < KB) return `${formatNumber(kb, lang)} KB`;
   return `${digits((bytes / MB).toFixed(1), lang)} MB`;
 }
 
