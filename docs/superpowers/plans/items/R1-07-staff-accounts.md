@@ -1716,7 +1716,9 @@ export class EnrolmentService {
     try in `staff:try:2f:*`; (c) `200`, 10 different texts that match
     `/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/`, `no-store`, the
     session cookie; `totp_enabled_at` is `T0`; 10 rows; 1 `audit_event` `staff.totp_enrolled` with
-    `expectActor(PU3, IPA)` (`actor_role` `prb_user`) and 1 `staff.login`, and no other new event.
+    `expectActor(PU3, IPA)` (`actor_role` `prb_user`) and `new_value`
+    `{ "login": true, "secondFactor": "totp", "enrolled": true }`, no `staff.login` (the login and
+    the enrolment are 1 transaction and 1 event), and no other new event.
   - `it('TC-R1-07-41 the errors of the enrolment routes', ...)`: (a) to (d).
   - `it('TC-R1-07-42 the code of the enrolment is not valid again', ...)`.
   - `it('TC-R1-07-43 the table has only hashes of the recovery codes, and no answer shows them again', ...)`:
@@ -1725,7 +1727,8 @@ export class EnrolmentService {
     Task 10, TC-R1-07-82.)
   - `it('TC-R1-07-44 a recovery code is valid 1 time and writes 1 audit event', ...)`: (a) `204`,
     `used_at` set, 1 `audit_event` `staff.recovery_code_used` with `expectActor(PU3)` and no code
-    in the row, 1 `staff.login`; (b) `401` `second_factor_invalid` and 1 try; (c) `204`.
+    in the row and `new_value` `{ "login": true, "secondFactor": "recovery_code" }`, no
+    `staff.login` (1 transaction and 1 event); (b) `401` `second_factor_invalid` and 1 try; (c) `204`.
   - `it('TC-R1-07-45 2 requests with 1 recovery code: exactly 1 session', ...)`.
   - `it('TC-R1-07-46 a recovery code of another account is refused 5 times, then the account is locked', ...)`:
     `used_at` of `S1` of `SA1` stays null; step 1 of `PU3` → `429`.
@@ -1985,9 +1988,9 @@ in this order (both passwords in NFC):
     - `it('TC-R1-07-86 from the first super admin to a scoped user, with the audit log and the chain check', ...)`:
       the statuses of the flow; `PH(kpsi26)` `200`, `PH(wbpc26)` `403`; the actions of
       `audit_event` in the order of `id` are exactly `staff.bootstrap_super_admin`,
-      `staff.totp_enrol_started`, `staff.totp_enrolled`, `staff.login`, `staff.password_change`,
+      `staff.totp_enrol_started`, `staff.totp_enrolled`, `staff.password_change`,
       `staff.create`, `staff.permission_grant`, `staff.totp_enrol_started`, `staff.totp_enrolled`,
-      `staff.login`, `staff.password_change`, `staff.logout`, `staff.logout`; after `w.pg.link()`,
+      `staff.password_change`, `staff.logout`, `staff.logout`; after `w.pg.link()`,
       `checkAuditChain({ url: w.pg.appUrl, database: 'prb_central', table })` gives no break for
       the 2 tables (Review Focus line 3); `expectNoSecret` on each audit row and each log line.
     - `it('TC-R1-07-87 a lost phone: a recovery code, a 2FA reset and a new enrolment', ...)`.

@@ -10,7 +10,7 @@ import {
   runStaffCli,
   type StaffAccount,
 } from '@prb/staff';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ENROL,
   ENROL_VERIFY,
@@ -321,8 +321,9 @@ describe('enrolment and recovery codes', () => {
     expect(me.status).toBe(200);
     expect((await accountState(w, pu3.account)).totp_enabled_at).toEqual(new Date(T0));
     expect(await codeRows(w, pu3.account)).toHaveLength(10);
-    // staff.second_factor_failed of (b), staff.login and staff.totp_enrolled.
-    expect((await w.auditCounts()).event).toBe(before.event + 3);
+    // staff.second_factor_failed of (b) and staff.totp_enrolled. The login and the enrolment are 1
+    // event: no separate staff.login.
+    expect((await w.auditCounts()).event).toBe(before.event + 2);
     const failed = await w.auditEvents('staff.second_factor_failed');
     expect(failed).toHaveLength(1);
     expectActor(failed[0] ?? {}, pu3.account, IPA, wrong);
@@ -331,7 +332,12 @@ describe('enrolment and recovery codes', () => {
     expect(enrolled).toHaveLength(1);
     expectActor(enrolled[0] ?? {}, pu3.account, IPA, res);
     expect(enrolled[0]).toMatchObject({ actor_role: 'prb_user', object_id: pu3.account.id });
-    expect(await w.auditEvents('staff.login')).toHaveLength(1);
+    expect(enrolled[0]?.new_value).toStrictEqual({
+      login: true,
+      secondFactor: 'totp',
+      enrolled: true,
+    });
+    expect(await w.auditEvents('staff.login')).toEqual([]);
     const audit = JSON.stringify([await w.auditEvents(), await w.auditChanges()]);
     expectNoSecret(audit, [secret, ...recoveryCodes]);
   });
@@ -357,25 +363,28 @@ describe('enrolment and recovery codes', () => {
     await enrolAgain(w, m, pu3);
   });
 
-  it('TC-R1-07-40 (audit fails) a failed audit write at the verify leaves the 2FA off', async () => {
+  it('TC-R1-07-40 (audit fails) a failed audit write at the verify leaves the 2FA off and the pending login open', async () => {
     const w = world();
     const pu3 = await w.seed('PU3');
     const m = await w.m();
-    let n = 0;
-    for (const action of ['staff.login', 'staff.totp_enrolled'] as const) {
-      n += 1;
-      w.at(31 * n);
-      const { pending, secret } = await started(w, m, pu3);
-      const res = await withBlockedAudit(w, action, () =>
-        m.send('post', ENROL_VERIFY, { body: { code: code(secret, w.step()) }, cookie: pending }),
-      );
-      expectError(res, 500, 'internal_error');
-      expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
-      await expectNotEnrolled(w, pu3.account);
-    }
-    expect(eventsOf(m, 'staff_login_error')).toHaveLength(2);
-    w.at(31 * 3);
-    await enrolAgain(w, m, pu3);
+    const { pending, secret } = await started(w, m, pu3);
+    const res = await withBlockedAudit(w, 'staff.totp_enrolled', () =>
+      m.send('post', ENROL_VERIFY, { body: { code: code(secret, w.step()) }, cookie: pending }),
+    );
+    expectError(res, 500, 'internal_error');
+    expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
+    await expectNotEnrolled(w, pu3.account);
+    expect(eventsOf(m, 'staff_login_error')).toHaveLength(1);
+    expect(await w.auditEvents('staff.login')).toEqual([]);
+    // The same pending login: the code of the next step makes the 2FA active.
+    w.at(31);
+    const again = await m.send('post', ENROL_VERIFY, {
+      body: { code: code(secret, w.step()) },
+      cookie: pending,
+    });
+    expect(again.status).toBe(200);
+    expect((await accountState(w, pu3.account)).totp_enabled_at).not.toBeNull();
+    expect(await w.auditEvents('staff.totp_enrolled')).toHaveLength(1);
   });
 
   it('TC-R1-07-41 the errors of the enrolment routes', async () => {
@@ -481,11 +490,13 @@ describe('enrolment and recovery codes', () => {
     const session = tokenIn(first, SESSION_SET_COOKIE);
     expect(session).toBeDefined();
     expect(await usedAtOf(w, pu3.account, r1)).toEqual(new Date(T0));
-    expect((await w.auditCounts()).event).toBe(before.event + 2);
+    // The login and the use of the code are 1 event: no separate staff.login.
+    expect((await w.auditCounts()).event).toBe(before.event + 1);
     const used = await w.auditEvents('staff.recovery_code_used');
     expect(used).toHaveLength(1);
     expectActor(used[0] ?? {}, pu3.account, IPA, first);
-    expect(await w.auditEvents('staff.login')).toHaveLength(2);
+    expect(used[0]?.new_value).toStrictEqual({ login: true, secondFactor: 'recovery_code' });
+    expect(await w.auditEvents('staff.login')).toEqual([]);
     expectNoSecret(JSON.stringify([await w.auditEvents(), await w.auditChanges()]), [
       ...recoveryCodes,
       ...recoveryCodes.map((text) => text.replace(/-/g, '')),
@@ -536,29 +547,28 @@ describe('enrolment and recovery codes', () => {
     expect(await usedAtOf(w, pu3.account, r1)).not.toBeNull();
   });
 
-  it('TC-R1-07-44 (audit fails) a failed audit write leaves the recovery code unused and makes no session', async () => {
+  it('TC-R1-07-44 (audit fails) a failed audit write leaves the recovery code unused, makes no session and keeps the pending login', async () => {
     const w = world();
     const pu3 = await w.seed('PU3');
     const m = await w.m();
     const { recoveryCodes, cookie } = await w.enrol(m, pu3);
     expect((await m.send('delete', SESSION, { cookie })).status).toBe(204);
     const r1 = at(recoveryCodes, 0);
-    for (const action of ['staff.login', 'staff.recovery_code_used'] as const) {
-      const pending = await pendingOf(w, m, pu3);
-      const res = await withBlockedAudit(w, action, () =>
-        m.send('post', SECOND_FACTOR, { body: { recoveryCode: r1 }, cookie: pending }),
-      );
-      expectError(res, 500, 'internal_error');
-      expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
-      expect(await usedAtOf(w, pu3.account, r1)).toBeNull();
-      expect(await w.auditEvents('staff.recovery_code_used')).toEqual([]);
-      expect(await staffSessionKeys(w)).toEqual([]);
-    }
-    expect(eventsOf(m, 'staff_login_error')).toHaveLength(2);
-    // The code is still valid.
+    const pending = await pendingOf(w, m, pu3);
+    const res = await withBlockedAudit(w, 'staff.recovery_code_used', () =>
+      m.send('post', SECOND_FACTOR, { body: { recoveryCode: r1 }, cookie: pending }),
+    );
+    expectError(res, 500, 'internal_error');
+    expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
+    expect(await usedAtOf(w, pu3.account, r1)).toBeNull();
+    expect(await w.auditEvents('staff.recovery_code_used')).toEqual([]);
+    expect(await w.auditEvents('staff.login')).toEqual([]);
+    expect(await staffSessionKeys(w)).toEqual([]);
+    expect(eventsOf(m, 'staff_login_error')).toHaveLength(1);
+    // The code is still valid, and the same pending login can use it.
     const again = await m.send('post', SECOND_FACTOR, {
       body: { recoveryCode: r1 },
-      cookie: await pendingOf(w, m, pu3),
+      cookie: pending,
     });
     expect(again.status).toBe(204);
     expect(await usedAtOf(w, pu3.account, r1)).not.toBeNull();
@@ -584,6 +594,52 @@ describe('enrolment and recovery codes', () => {
     expect(await usedAtOf(w, pu3.account, r3)).not.toBeNull();
     expect((await codeRows(w, pu3.account)).filter((row) => row.used_at !== null)).toHaveLength(1);
     expect(await w.auditEvents('staff.recovery_code_used')).toHaveLength(1);
+  });
+
+  it('TC-R1-07-45 (pending kept) a code that another request used after the check leaves the pending login open', async () => {
+    const w = world();
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const { recoveryCodes, cookie } = await w.enrol(m, pu3);
+    expect((await m.send('delete', SESSION, { cookie })).status).toBe(204);
+    const r1 = at(recoveryCodes, 0);
+    const r2 = at(recoveryCodes, 1);
+    const pending = await pendingOf(w, m, pu3);
+    // Another request uses R1 after the check of this request: the test marks it used while this
+    // request makes its session.
+    const { sessions } = m.runtime();
+    const create = sessions.create.bind(sessions);
+    const spy = vi.spyOn(sessions, 'create').mockImplementationOnce(async (...args) => {
+      await w.asMigrator(async (c) => {
+        await c.query('update staff_recovery_code set used_at = now() where code_hash = $1', [
+          hashOf(w, pu3.account, r1),
+        ]);
+      });
+      return create(...args);
+    });
+    const seen = (await w.auditEvents()).length;
+    const res = await m.send('post', SECOND_FACTOR, {
+      body: { recoveryCode: r1 },
+      cookie: pending,
+    });
+    spy.mockRestore();
+    expectError(res, 401, 'second_factor_invalid');
+    expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
+    expect(await staffSessionKeys(w)).toEqual([]);
+    // Of the account only staff.second_factor_failed: no event of a login that did not happen.
+    const own = (await w.auditEvents())
+      .slice(seen)
+      .filter((event) => event.actor_id === pu3.account.id);
+    expect(own.map((event) => event.action)).toEqual(['staff.second_factor_failed']);
+    expect(await w.auditEvents('staff.login')).toEqual([]);
+    expect(await w.auditEvents('staff.recovery_code_used')).toEqual([]);
+    // The same pending login can try again with another code.
+    const again = await m.send('post', SECOND_FACTOR, {
+      body: { recoveryCode: r2 },
+      cookie: pending,
+    });
+    expect(again.status).toBe(204);
+    expect(await usedAtOf(w, pu3.account, r2)).not.toBeNull();
   });
 
   it('TC-R1-07-46 a recovery code of another account is refused 5 times, then the account is locked', async () => {

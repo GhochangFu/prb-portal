@@ -1379,8 +1379,12 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   (also step 1) for the same time, and end the pending state. The count is for each account, and
   for each e-mail with no account.
 - Each answer of the admin group has `Cache-Control: no-store`.
-- An audit event `staff.login` is written for each session (the actor is the account, with the IP
-  address, the device and the request ID). A failed try and a lock also write 1 audit event each,
+- Each session writes exactly 1 audit event for the login (the actor is the account, with the IP
+  address, the device and the request ID): `staff.login` for a TOTP code. A login with a recovery
+  code or with the enrolment verify is 1 transaction with its change and 1 event: the action of
+  the change (`staff.recovery_code_used` or `staff.totp_enrolled`) with a `new_value` that records
+  the login. The pending state ends only after the commit: when the change is refused or fails, the
+  new session ends, no login event stays, and the same pending state can try again. A failed try and a lock also write 1 audit event each,
   with no data change (design §14 point 1). A request that the lock or the IP limit refuses before
   the hash writes no row. A failed step 1 with no account writes the same event (the same work).
   When the audit write of a failure fails, the answer is `500` with 1 log line `staff_login_error`.
@@ -1396,17 +1400,17 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 
 | Action                         | When                                                                                                                                                                        |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff.login`                  | A session was made (step 2 or the enrolment verify)                                                                                                                         |
+| `staff.login`                  | A session was made with a TOTP code in step 2                                                                                                                               |
 | `staff.logout`                 | A log out ended a session                                                                                                                                                   |
 | `staff.password_rehash`        | A login made a new hash of an old password hash                                                                                                                             |
 | `staff.password_change`        | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                                  |
 | `staff.totp_enrol_started`     | The enrolment start stored a new encrypted secret                                                                                                                           |
-| `staff.totp_enrolled`          | The enrolment verify made the 2FA active and stored 10 recovery codes (after the session and `staff.login`: a refused session or a failed write leaves the 2FA off)         |
+| `staff.totp_enrolled`          | The enrolment verify made a session, the 2FA active and 10 recovery codes in 1 transaction; `new_value` `{ "login": true, "secondFactor": "totp", "enrolled": true }`       |
 | `staff.login_failed`           | Step 1 refused (wrong e-mail or password, not active); `new_value` `{ "emailMasked" }`                                                                                      |
 | `staff.login_locked`           | The wrong password of step 1 or of the password change (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock |
 | `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                            |
 | `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                            |
-| `staff.recovery_code_used`     | A recovery code was used in the second-factor route (after the session and `staff.login`: a refused session or a failed write leaves the code unused)                       |
+| `staff.recovery_code_used`     | A recovery code made a session in the second-factor route, in 1 transaction; `new_value` `{ "login": true, "secondFactor": "recovery_code" }`                               |
 
 ### Redis keys of the staff login
 
