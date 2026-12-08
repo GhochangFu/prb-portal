@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { PD, PW } from './staff-probes.js';
 import {
   D1,
+  ENROL,
+  ENROL_VERIFY,
   IPA,
   IPB,
   ME,
@@ -459,6 +461,59 @@ describe('disable and enable', () => {
     );
     expect(logins).toEqual([]);
   });
+
+  it('TC-R1-07-37 (vle_operator) a role change to vle_operator between step 1 and step 2 gives no session', async () => {
+    const w = world();
+    const pu1 = await w.seed('PU1');
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const one = await w.step1(m, pu1, { ip: IPB });
+    expect(one.res.status).toBe(200);
+    // PU3 has no 2FA: 2 pending logins, and the enrolment start on the first.
+    const first = await w.step1(m, pu3, { ip: IPB });
+    const second = await w.step1(m, pu3, { ip: IPB });
+    expect(first.res.status).toBe(200);
+    expect(second.res.status).toBe(200);
+    const start = await m.send('post', ENROL, { ip: IPB, cookie: first.pending ?? '' });
+    expect(start.status).toBe(200);
+    const { secret } = start.body as { secret: string };
+    // The role changes with no end of the sessions (a direct SQL change): only the checks of the
+    // login refuse the role.
+    await w.asMigrator(async (c) => {
+      await c.query(
+        "update public.staff_account set role = 'vle_operator' where id = any($1::uuid[])",
+        [[pu1.account.id, pu3.account.id]],
+      );
+    });
+    const before = await w.auditCounts();
+    w.at(6);
+
+    // Step 2: 401, and the pending state ends.
+    const body = { code: code(pu1.totpSecret ?? '', w.step()) };
+    const pending = one.pending ?? '';
+    for (let n = 0; n < 2; n += 1) {
+      expectError(
+        await m.send('post', SECOND_FACTOR, { body, cookie: pending, ip: IPB }),
+        401,
+        'unauthorized',
+      );
+    }
+    // The enrolment verify and a new enrolment start: 401.
+    const verify = await m.send('post', ENROL_VERIFY, {
+      body: { code: code(secret, w.step()) },
+      ip: IPB,
+      cookie: first.pending ?? '',
+    });
+    expectError(verify, 401, 'unauthorized');
+    expectError(
+      await m.send('post', ENROL, { ip: IPB, cookie: second.pending ?? '' }),
+      401,
+      'unauthorized',
+    );
+    expect(await staffSessionKeys(w)).toEqual([]);
+    expect((await staffRow(w, pu3.account.id))?.totp_enabled_at).toBeNull();
+    expect(await w.auditCounts()).toEqual(before);
+  });
 });
 
 describe('the role', () => {
@@ -499,6 +554,29 @@ describe('the role', () => {
     const probe = await w.auditEvents('probe.write');
     expect(probe).toHaveLength(1);
     expect(probe[0]).toMatchObject({ actor_id: pa1.account.id, actor_role: 'super_admin' });
+  });
+
+  it('TC-R1-07-74 (vle_operator) a role change to vle_operator ends each session of the account', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pa1 = await w.seed('PA1');
+    const m = await w.m();
+    const cPa1 = await w.login(m, pa1, { ip: IPB });
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    expect(await staffSessionKeys(w)).toHaveLength(2);
+    const before = await w.auditCounts();
+
+    const res = await m.send('put', `${STAFF}/${pa1.account.id}/role`, {
+      cookie,
+      body: { role: 'vle_operator', reason: 'Order 15/2026' },
+    });
+    expect(res.status).toBe(200);
+    expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change + 1 });
+    expect(await w.auditEvents('staff.role_change')).toHaveLength(1);
+    // Only the session of SA1 stays, before any request of PA1.
+    expect(await staffSessionKeys(w)).toHaveLength(1);
+    expect((await m.send('get', ME, { cookie })).status).toBe(200);
+    expectError(await m.send('get', ME, { cookie: cPa1, ip: IPB }), 401, 'unauthorized');
   });
 
   it('TC-R1-07-75 the errors of the role change', async () => {
@@ -708,7 +786,7 @@ describe('the access to the management routes', () => {
     const m = await w.m();
     const [cSa1, cPa1, cPu1] = await logins(w, m, sa1, pa1, pu1);
     // A vle_operator cannot log in to the admin group (TC-R1-07-19): its session comes from the
-    // session store, so the guard still refuses the role.
+    // session store, and the guard ends it (401).
     const cVo1 = await w.sessionFor(m, vo1);
     const grantId = String((await grantRows(w, pu1.account.id))[0]?.id);
     const before = await w.auditCounts();
@@ -738,7 +816,8 @@ describe('the access to the management routes', () => {
           cookie: cookie ?? '',
           ...(body === undefined ? {} : { body }),
         });
-        expectError(res, 403, 'forbidden');
+        if (cookie === cVo1) expectError(res, 401, 'unauthorized');
+        else expectError(res, 403, 'forbidden');
       }
     }
     expect(await w.auditCounts()).toEqual(before);
@@ -862,14 +941,16 @@ describe('the access to the management routes', () => {
     const vo1 = await w.seed('VO1');
     const m = await w.m();
     const [cSa1, ...others] = await logins(w, m, sa1, pa1, pu1);
-    // A vle_operator cannot log in (TC-R1-07-19): a session from the session store.
-    others.push(await w.sessionFor(m, vo1));
+    // A vle_operator cannot log in (TC-R1-07-19): a session from the session store, which the
+    // guard ends (401).
+    const cVo1 = await w.sessionFor(m, vo1);
     const before = await w.auditCounts();
     for (const cookie of others) {
       const res = await m.send('get', STAFF, { cookie });
       expectError(res, 403, 'forbidden');
       expect(res.text).not.toContain('staff.manage');
     }
+    expectError(await m.send('get', STAFF, { cookie: cVo1 }), 401, 'unauthorized');
     expect((await m.send('get', STAFF, { cookie: cSa1 ?? '' })).status).toBe(200);
     // Only the read of the super admin writes 1 audit event (staff.list_read).
     expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change });

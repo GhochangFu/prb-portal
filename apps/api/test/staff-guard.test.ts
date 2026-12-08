@@ -179,11 +179,14 @@ describe('the role, the permission and the scope', () => {
     } = await sessions(w, sa1, pa1, pu1, vo1);
     const before = await w.auditCounts();
 
-    for (const cookie of [cPa1, cPu1, cVo1]) {
+    for (const cookie of [cPa1, cPu1]) {
       const res = await m.send('post', PW, { cookie });
       expectError(res, 403, 'forbidden');
       expect(res.text).not.toContain('staff.manage');
     }
+    // A vle_operator account never has a session in the admin group (design §5.1): the guard ends
+    // its sessions and gives 401.
+    expectError(await m.send('post', PW, { cookie: cVo1 }), 401, 'unauthorized');
     expect(probeCalls.PW).toBe(0);
     expect(await w.auditCounts()).toEqual(before);
 
@@ -328,6 +331,36 @@ describe('the role, the permission and the scope', () => {
     const changes = (await w.auditChanges('staff_account')).slice(seeded);
     expect(changes).toHaveLength(2);
     for (const change of changes) expect(change.db_user).toBe('prb_migrator');
+  });
+
+  it('TC-R1-07-63 (vle_operator) a session of an account with the role vle_operator ends at the next request', async () => {
+    const w = world();
+    const pu1 = await w.seed('PU1');
+    const {
+      m,
+      cookies: [cookie],
+    } = await sessions(w, pu1);
+    expect((await m.send('get', ME, { cookie })).status).toBe(200);
+    const before = await w.auditCounts();
+
+    await w.asMigrator(async (c) => {
+      await c.query("update public.staff_account set role = 'vle_operator' where id = $1", [
+        pu1.account.id,
+      ]);
+    });
+    expectError(await m.send('get', ME, { cookie }), 401, 'unauthorized');
+    expectError(await m.send('get', PH(D1), { cookie }), 401, 'unauthorized');
+    expect(probeCalls.PH).toBe(0);
+    // All sessions of the account ended: the old role again gives no session back.
+    expect(await staffSessionKeys(w)).toEqual([]);
+    await w.asMigrator(async (c) => {
+      await c.query("update public.staff_account set role = 'prb_user' where id = $1", [
+        pu1.account.id,
+      ]);
+    });
+    expectError(await m.send('get', ME, { cookie }), 401, 'unauthorized');
+    // The guard writes no audit row (the 2 changes of the migrator write only audit_change).
+    expect((await w.auditCounts()).event).toBe(before.event);
   });
 
   it('TC-R1-07-64 (guard) an account that must change its password gets 403 password_change_required on a probe', async () => {
