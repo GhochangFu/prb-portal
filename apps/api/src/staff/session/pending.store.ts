@@ -21,6 +21,9 @@ export interface PendingStore {
   read(token: string): Promise<PendingRecord | undefined>;
   // true 1 time: false when it was set before or when the pending is not there. 1 Lua script.
   markEnrolStarted(token: string): Promise<boolean>;
+  // Removes the mark of markEnrolStarted (the write of the start failed), so a new start of the
+  // same pending works. Nothing to do when the pending is not there.
+  clearEnrolStarted(token: string): Promise<void>;
   end(token: string): Promise<void>;
 }
 
@@ -130,6 +133,11 @@ export function createPendingStore(deps: {
       const result = await commands.staffPendingMark(pendingKey(token));
       if (result !== 0 && result !== 1) throw badResult();
       return result === 1;
+    },
+
+    async clearEnrolStarted(token) {
+      if (!STAFF_TOKEN_PATTERN.test(token)) return;
+      await redis.hdel(pendingKey(token), 'enrolStarted');
     },
 
     async end(token) {

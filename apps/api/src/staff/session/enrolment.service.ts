@@ -131,6 +131,8 @@ export class EnrolmentService {
         if (!changed) throw new AlreadyEnrolled();
       });
     } catch (error) {
+      // No secret was stored: a new start of the same pending can store one.
+      await pending.clearEnrolStarted(input.pending.token);
       if (error instanceof AlreadyEnrolled) throw alreadyEnrolled();
       throw error;
     }

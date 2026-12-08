@@ -1319,7 +1319,8 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   characters of base32) and its `otpauth://totp/...` URI for the QR code. The answer is the only
   place of the secret: the database keeps it encrypted with `STAFF_TOTP_KEY`. A second start with
   the same pending state gives `409` `enrolment_started` (step 1 again gives a new pending state
-  and a new secret). An account with an active 2FA gives `409` `already_enrolled`.
+  and a new secret). A start whose write failed (`500`) stores no secret, and a new start with the
+  same pending state works. An account with an active 2FA gives `409` `already_enrolled`.
 - `POST /admin/v1/session/enrol/verify` (the pending cookie), body `{ "code" }` (6 digits): the
   first code of the authenticator app. `200` `{ "recoveryCodes": [10 codes XXXX-XXXX-XXXX] }`, the
   session cookie and the pending cookie with `Max-Age=0`. The 2FA is then active. The answer is the
