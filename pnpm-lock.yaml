@@ -554,6 +554,8 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/profile: {}
+
   packages/repo-tests:
     devDependencies:
       '@prb/audit':
