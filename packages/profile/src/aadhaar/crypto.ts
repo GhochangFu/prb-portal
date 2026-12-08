@@ -11,6 +11,8 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const PLAIN_BYTES = 12;
 export const AADHAAR_CIPHERTEXT_BYTES = IV_BYTES + PLAIN_BYTES + TAG_BYTES;
+// The value to encrypt: exactly 12 ASCII digits (the output of checkAadhaar).
+const PLAIN_FORM = /^[0-9]{12}$/;
 
 // bytes: IV 12 + ciphertext 12 + tag 16 = 40.
 export interface AadhaarCipherText {
@@ -18,7 +20,8 @@ export interface AadhaarCipherText {
   bytes: Buffer;
 }
 
-export type AadhaarCryptoErrorCode = 'aadhaar_decrypt_failed' | 'aadhaar_key_unknown';
+export type AadhaarCryptoErrorCode =
+  'aadhaar_decrypt_failed' | 'aadhaar_key_unknown' | 'aadhaar_plain_invalid';
 
 // The message is the code. The error has no cause: a cause could hold a key or a value.
 export class AadhaarCryptoError extends Error {
@@ -35,12 +38,15 @@ function additionalData(accountId: string, keyId: string): Buffer {
   return Buffer.from(`aadhaar:v1:${accountId}:${keyId}`, 'utf8');
 }
 
-// Encrypts the 12 digits of aadhaar for the account with the active key of the ring.
+// Encrypts the 12 digits of aadhaar for the account with the active key of the ring. A value that
+// is not exactly 12 ASCII digits gives aadhaar_plain_invalid: its ciphertext would not have 40
+// bytes, and decryptAadhaar would always refuse it.
 export function encryptAadhaar(
   ring: AadhaarKeyRing,
   accountId: string,
   aadhaar: string,
 ): AadhaarCipherText {
+  if (!PLAIN_FORM.test(aadhaar)) throw new AadhaarCryptoError('aadhaar_plain_invalid');
   const keyId = ring.activeKeyId;
   const key = ringKey(ring, keyId);
   if (key === undefined) throw new AadhaarCryptoError('aadhaar_key_unknown');
