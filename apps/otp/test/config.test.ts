@@ -98,6 +98,7 @@ describe('loadOtpAppConfig', () => {
       logLevel: 'info',
       trustProxyHops: 0,
       directoryDatabaseUrl: DIRECTORY_URL,
+      portalOrigin: 'https://portal.prb.example.test',
       otp: loadOtpConfig(env),
       botCheck: loadBotCheckConfig(env),
     });
@@ -128,12 +129,13 @@ describe('loadOtpAppConfig', () => {
       'REDIS_URL',
       'OTP_DIRECTORY_DATABASE_URL',
       'LOG_LEVEL',
+      'PORTAL_ORIGIN',
       'OTP_HMAC_KEY',
       'NOTIFY_JOB_KEY',
       'BOT_CHECK_ADAPTER',
     ]);
     expect(error.message).toBe(
-      'Invalid or missing settings: NODE_ENV, OTP_PORT, REDIS_URL, OTP_DIRECTORY_DATABASE_URL, LOG_LEVEL, OTP_HMAC_KEY, NOTIFY_JOB_KEY, BOT_CHECK_ADAPTER',
+      'Invalid or missing settings: NODE_ENV, OTP_PORT, REDIS_URL, OTP_DIRECTORY_DATABASE_URL, LOG_LEVEL, PORTAL_ORIGIN, OTP_HMAC_KEY, NOTIFY_JOB_KEY, BOT_CHECK_ADAPTER',
     );
   });
 
@@ -238,6 +240,38 @@ describe('loadOtpAppConfig', () => {
     ]) {
       expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toContain('AADHAAR');
     }
+  });
+
+  it('TC-R1-06-119 (settings) the OTP service needs PORTAL_ORIGIN, an origin, https, or http in development and test', () => {
+    const env = full();
+    expect(loadOtpAppConfig(env).portalOrigin).toBe('https://portal.prb.example.test');
+    const missing = failure(() => loadOtpAppConfig({ ...env, PORTAL_ORIGIN: undefined }));
+    expect(missing.variables).toEqual(['PORTAL_ORIGIN']);
+    for (const bad of [
+      'http://portal.prb.example.test/',
+      'https://portal.prb.example.test/',
+      'https://portal.prb.example.test/path',
+      'https://portal.prb.example.test?a=1',
+      'https://portal.prb.example.test#a',
+      'ftp://portal.prb.example.test',
+      'portal.prb.example.test',
+      '',
+    ]) {
+      const error = failure(() => loadOtpAppConfig({ ...env, PORTAL_ORIGIN: bad }));
+      expect(error.variables, bad).toEqual(['PORTAL_ORIGIN']);
+      // The error has not the bad value itself (an empty value is in each text).
+      const secrets = [env.OTP_HMAC_KEY, env.NOTIFY_JOB_KEY, env.BOT_CHECK_HMAC_KEY];
+      expectNoValue(error, bad === '' ? secrets : [bad, ...secrets]);
+    }
+    for (const nodeEnv of ['development', 'test']) {
+      const origin = 'http://localhost:3101';
+      const config = loadOtpAppConfig({ ...env, NODE_ENV: nodeEnv, PORTAL_ORIGIN: origin });
+      expect(config.portalOrigin).toBe(origin);
+    }
+    const production = failure(() =>
+      loadOtpAppConfig({ ...env, NODE_ENV: 'production', PORTAL_ORIGIN: 'http://localhost:3101' }),
+    );
+    expect(production.variables).toEqual(['PORTAL_ORIGIN']);
   });
 
   it('TC-R1-06-04 the fake adapter is refused when NODE_ENV is production', () => {

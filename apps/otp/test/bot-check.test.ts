@@ -1,7 +1,7 @@
 // The bot check of the OTP service (R1-06, design 16.1, owner decision 2026-12-08): the challenge
 // route, and the gate on POST /candidate/v1/otp/request for each IP address and for each device.
 import { createHash, createHmac } from 'node:crypto';
-import { solveChallenge } from '@prb/bot-check';
+import { DEVICE_COOKIE, solveChallenge } from '@prb/bot-check';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { UUID_V4 } from './helpers.js';
@@ -22,8 +22,9 @@ const world = useOtpApiWorld({ t0: T0_R106 });
 const sms = (recipient: string) => ({ purpose: 'registration', channel: 'sms', recipient });
 // The defaults of the bot check (owner decision): 10 for each IP address, 5 for each device.
 const DEFAULTS = { BOT_CHECK_IP_FREE: '10', BOT_CHECK_DEVICE_FREE: '5' };
-const DEVICE_SET_COOKIE =
-  /^prb_device=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$/;
+const DEVICE_SET_COOKIE = new RegExp(
+  `^${DEVICE_COOKIE}=([A-Za-z0-9_-]{43}); Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$`,
+);
 
 interface Issued {
   challenge: string;
@@ -224,7 +225,7 @@ describe('the bot check of the OTP service', () => {
     const d1 = deviceOf(first);
 
     w.at(0);
-    const cookie = `prb_device=${d1}`;
+    const cookie = `${DEVICE_COOKIE}=${d1}`;
     for (let i = 0; i < 6; i += 1) {
       const res = await app.post(
         REQUEST,
@@ -249,7 +250,12 @@ describe('the bot check of the OTP service', () => {
 
     // No cookie, and a bad cookie: 202 and a new device cookie.
     const none = await app.post(REQUEST, sms('9876530006'), '203.0.113.26');
-    const badCookie = await app.post(REQUEST, sms('9876530007'), '203.0.113.27', 'prb_device=bad');
+    const badCookie = await app.post(
+      REQUEST,
+      sms('9876530007'),
+      '203.0.113.27',
+      `${DEVICE_COOKIE}=bad`,
+    );
     for (const res of [none, badCookie]) {
       expect({ status: res.status, text: res.text }).toEqual({ status: 202, text: ACC });
       expect(res.headers['set-cookie']).toEqual([expect.stringMatching(DEVICE_SET_COOKIE)]);
@@ -257,5 +263,36 @@ describe('the bot check of the OTP service', () => {
     const devices = [d1, deviceOf(none), deviceOf(badCookie)];
     expect(new Set(devices).size).toBe(3);
     for (const device of devices) expect(app.logs.text).not.toContain(device);
+  });
+
+  it('TC-R1-06-122 (OTP service) the device cookie is __Host-prb_device, with Path=/ and Secure and no Domain', async () => {
+    const w = world();
+    const app = await w.candidate();
+
+    // (a) No device cookie: the answer sets the device cookie with the prefix __Host-.
+    const first = await app.post(REQUEST, sms('9876530010'), '203.0.113.30');
+    expectAccepted(first);
+    expect(DEVICE_COOKIE).toBe('__Host-prb_device');
+    const cookies = first.headers['set-cookie'] as unknown as string[] | undefined;
+    expect(cookies).toHaveLength(1);
+    const text = cookies?.[0] ?? '';
+    const [pair = '', ...attributes] = text.split('; ');
+    const name = pair.slice(0, pair.indexOf('='));
+    const device = pair.slice(pair.indexOf('=') + 1);
+    expect(name).toBe('__Host-prb_device');
+    expect(device).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(attributes).toEqual(expect.arrayContaining(['Path=/', 'Secure']));
+    expect(attributes.filter((a) => a.toLowerCase().startsWith('domain'))).toEqual([]);
+    expect(text).toBe(
+      `__Host-prb_device=${device}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`,
+    );
+
+    // (c) The old name is not read: a new device cookie, with another value.
+    const old = await app.post(REQUEST, sms('9876530011'), '203.0.113.31', `prb_device=${device}`);
+    expectAccepted(old);
+    const again = old.headers['set-cookie'] as unknown as string[] | undefined;
+    expect(again).toHaveLength(1);
+    expect(again?.[0]).toMatch(/^__Host-prb_device=[A-Za-z0-9_-]{43}; /);
+    expect(again?.[0]).not.toContain(device);
   });
 });

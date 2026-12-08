@@ -204,6 +204,7 @@ describe('@prb/http', () => {
       [422, 'password_personal_data'],
       [422, 'current_password_wrong'],
       [422, 'password_same'],
+      [415, 'unsupported_media_type'],
     ];
     for (const [status, code] of codes) {
       const { host, sent } = hostOf(`req-${code}`);
@@ -216,12 +217,15 @@ describe('@prb/http', () => {
     }
     expect(logs.lines).toEqual([]);
 
-    expect(cookieValue('a=1; prb_device=xyz', 'prb_device')).toBe('xyz');
-    expect(cookieValue('prb_device=first; prb_device=second', 'prb_device')).toBe('first');
-    expect(cookieValue('xprb_device=1;prb_device=2', 'prb_device')).toBe('2');
-    expect(cookieValue('a=1', 'prb_device')).toBeUndefined();
-    expect(cookieValue('', 'prb_device')).toBeUndefined();
-    expect(cookieValue(undefined, 'prb_device')).toBeUndefined();
+    const device = '__Host-prb_device';
+    expect(cookieValue(`a=1; ${device}=xyz`, device)).toBe('xyz');
+    expect(cookieValue(`${device}=first; ${device}=second`, device)).toBe('first');
+    expect(cookieValue(`x${device}=1;${device}=2`, device)).toBe('2');
+    // The name without the prefix is another cookie.
+    expect(cookieValue('prb_device=1', device)).toBeUndefined();
+    expect(cookieValue('a=1', device)).toBeUndefined();
+    expect(cookieValue('', device)).toBeUndefined();
+    expect(cookieValue(undefined, device)).toBeUndefined();
 
     expect(cookieText('__Host-prb_session', 't')).toBe(
       '__Host-prb_session=t; Path=/; HttpOnly; Secure; SameSite=Strict',
@@ -229,8 +233,8 @@ describe('@prb/http', () => {
     expect(cookieText('__Host-prb_session', '', { maxAgeSeconds: 0 })).toBe(
       '__Host-prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
     );
-    expect(cookieText('prb_device', 'abc', { maxAgeSeconds: 31536000 })).toMatch(
-      /; Max-Age=31536000$/,
+    expect(cookieText(device, 'abc', { maxAgeSeconds: 31536000 })).toBe(
+      '__Host-prb_device=abc; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000',
     );
     // A value that would add an attribute is refused. The error does not hold the value.
     for (const [name, value] of [

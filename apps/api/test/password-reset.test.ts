@@ -4,7 +4,7 @@
 // account. No answer shows whether an account exists. The complete changes the hash 1 time for 1
 // token, writes the audit rows, ends all sessions, removes the lock and sends the security notice.
 import { createHmac } from 'node:crypto';
-import { solveChallenge } from '@prb/bot-check';
+import { DEVICE_COOKIE, solveChallenge } from '@prb/bot-check';
 import { verifyPassword } from '@prb/accounts';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -476,7 +476,7 @@ describe('the password reset', () => {
     expect(first.status).toBe(202);
     expect(first.text).toBe(ACC);
     const cookie = setCookiesOf(first)
-      .find((text) => text.startsWith('prb_device='))
+      .find((text) => text.startsWith(`${DEVICE_COOKIE}=`))
       ?.split(';')[0];
     if (cookie === undefined) throw new Error('no device cookie');
     await w.idle();

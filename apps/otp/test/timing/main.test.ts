@@ -24,7 +24,7 @@ describe('main.js', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(stdout).toBe('');
     expect(stderr).toBe(
-      'Invalid or missing settings: NODE_ENV, OTP_PORT, REDIS_URL, OTP_DIRECTORY_DATABASE_URL, LOG_LEVEL, OTP_HMAC_KEY, NOTIFY_JOB_KEY, BOT_CHECK_ADAPTER\n',
+      'Invalid or missing settings: NODE_ENV, OTP_PORT, REDIS_URL, OTP_DIRECTORY_DATABASE_URL, LOG_LEVEL, PORTAL_ORIGIN, OTP_HMAC_KEY, NOTIFY_JOB_KEY, BOT_CHECK_ADAPTER\n',
     );
   });
 

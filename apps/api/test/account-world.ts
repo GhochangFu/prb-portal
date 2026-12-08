@@ -14,7 +14,7 @@ import {
   type CandidateAccount,
 } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
-import { loadBotCheckConfig } from '@prb/bot-check';
+import { DEVICE_COOKIE, loadBotCheckConfig } from '@prb/bot-check';
 import {
   createFakeSmsAdapter,
   createMemoryEmailAdapter,
@@ -109,8 +109,9 @@ export const OTP_VERIFY = '/candidate/v1/otp/verify';
 export const CODE_PATTERN = /\b([0-9]{6})\b/;
 
 // The Set-Cookie of a new device of the bot check.
-export const DEVICE_SET_COOKIE =
-  /^prb_device=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$/;
+export const DEVICE_SET_COOKIE = new RegExp(
+  `^${DEVICE_COOKIE}=([A-Za-z0-9_-]{43}); Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$`,
+);
 
 // The Set-Cookie of a new session.
 export const SESSION_SET_COOKIE =
@@ -506,6 +507,7 @@ export function useAccountWorld(
             directoryDatabaseUrl: audit.otpDirUrl,
             logLevel: 'info',
             trustProxyHops: 1,
+            portalOrigin: ORIGIN,
             otp: loadOtpConfig(env),
             botCheck: loadBotCheckConfig(env),
           },

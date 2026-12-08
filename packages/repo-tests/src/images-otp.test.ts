@@ -72,7 +72,8 @@ describe('otp image', () => {
       });
       const res = await call('/candidate/v1/otp/request', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        // A request that changes data needs the Origin of the portal (owner review 2 I2).
+        headers: { 'content-type': 'application/json', origin: account.PORTAL_ORIGIN },
         body: JSON.stringify({ purpose: 'registration', channel: 'sms', recipient: '9876500001' }),
       });
       expect(res.status).toBe(202);

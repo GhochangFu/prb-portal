@@ -39,7 +39,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { createApp } from '../src/app.factory.js';
 import type { OtpAppConfig } from '../src/config.js';
-import { LogCapture, testConfig, UUID_V4 } from './helpers.js';
+import { LogCapture, ORIGIN, testConfig, UUID_V4 } from './helpers.js';
 
 export const T0 = Date.parse('2026-12-07T10:00:00.000Z');
 // T0 of R1-06 (pre-flight ruling M9). The R1-06 test files give it as the option t0.
@@ -154,7 +154,8 @@ export interface CandidateApp {
   server: Server;
   config: OtpConfig;
   logs: LogCapture;
-  // POST with the JSON body, the header X-Forwarded-For: ip, and the header Cookie when given.
+  // POST with the JSON body, the header X-Forwarded-For: ip, the header Origin of the portal, and
+  // the header Cookie when given.
   post(path: string, body: unknown, ip?: string, cookie?: string): Promise<request.Response>;
 }
 
@@ -356,7 +357,10 @@ export function useOtpApiWorld(
           config,
           logs,
           post: (path, body, ip = IPA, cookie) => {
-            const call = request(server).post(path).set('X-Forwarded-For', ip);
+            const call = request(server)
+              .post(path)
+              .set('X-Forwarded-For', ip)
+              .set('Origin', ORIGIN);
             if (cookie !== undefined) call.set('Cookie', cookie);
             return call.send(body as object);
           },

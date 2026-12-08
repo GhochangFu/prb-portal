@@ -1356,4 +1356,80 @@ describe('the change of the mobile number or the e-mail address', () => {
       ...sentCodes(w),
     ]);
   });
+
+  it('TC-R1-06-121 a new value that an R1-05 limit refuses takes no place of the IST day', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const cookie = await w.login(c, '9876500001', P1);
+    const tick = ticker(w);
+    // The end of the IST day of T0 (15:30 IST): 00:00 IST of 2026-12-09.
+    const dayEnd = Date.parse('2026-12-08T18:30:00.000Z');
+    const gate = await contactToken(
+      w,
+      sendOf(c),
+      cookie,
+      { channel: 'sms', target: 'old', newValue: '9876500003', to: '9876500001' },
+      tick,
+    );
+    const requestNew = (newValue: string) =>
+      otpOf(c, cookie, { channel: 'sms', target: 'new', newValue, oldToken: gate });
+    // The result of the 1 log line contact_change_otp of the answer.
+    const resultOf = (res: request.Response): unknown => {
+      const lines = eventsOf(c, 'contact_change_otp').filter(
+        (line) => line.requestId === res.headers['x-request-id'],
+      );
+      expect(lines).toHaveLength(1);
+      return lines[0]?.result;
+    };
+    // The members of the sets contact:new:* (the new values of the IST day).
+    const members = async (): Promise<string[]> => {
+      const keys = await w.keys('contact:*');
+      return (await Promise.all(keys.map((key) => w.redis.smembers(key)))).flat();
+    };
+
+    // (a) The R1-05 cooldown of 9876500009 runs: requestOtp gives limited, and the place that the
+    // request took is given back.
+    tick();
+    const direct = await w.otpService().requestOtp({
+      purpose: 'contact_change',
+      channel: 'sms',
+      recipient: '9876500009',
+      ip: IPC,
+    });
+    expect(direct.status).toBe('accepted');
+    const limited = await requestNew('9876500009');
+    expectError(limited, 429, 'too_many_requests');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    expect(resultOf(limited)).toBe('limited');
+    expect(await members()).toEqual([]);
+
+    // (b) The 3 places of the day stay free: 3 other new values give 202.
+    for (const value of ['9876500004', '9876500005', '9876500003']) {
+      tick();
+      const res = await requestNew(value);
+      expect({ status: res.status, text: res.text }).toEqual({ status: 202, text: ACC });
+      expect(resultOf(res)).toBe('accepted');
+    }
+    expect(await members()).toHaveLength(3);
+
+    // (c) 9876500003 again, in its cooldown: limited. A value that an earlier request of the day
+    // added stays counted.
+    const repeat = await requestNew('9876500003');
+    expectError(repeat, 429, 'too_many_requests');
+    expect(resultOf(repeat)).toBe('limited');
+    expect(await members()).toHaveLength(3);
+
+    // (d) 9876500009 after its cooldown: the 3 places of the day are taken.
+    tick();
+    const fourth = await requestNew('9876500009');
+    expectError(fourth, 429, 'too_many_requests');
+    expect(fourth.headers['retry-after']).toBe(
+      String(Math.ceil((dayEnd - w.now().getTime()) / 1000)),
+    );
+    expect(resultOf(fourth)).toBe('account_limit');
+    await w.idle();
+    expect(w.fs.sent.filter((m) => m.to === '+919876500009')).toHaveLength(1);
+  });
 });

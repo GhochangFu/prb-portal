@@ -8,6 +8,8 @@ export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-
 
 // The URL of the recipient directory that no test connects to.
 const DIRECTORY_URL = 'postgres://prb_otp_dir@127.0.0.1:1/prb_central';
+// The origin of the portal (PORTAL_ORIGIN of S1). Each test request that changes data has it.
+export const ORIGIN = 'https://portal.prb.example.test';
 
 // The settings of the OTP service for a test: the Redis of the test, the OTP settings of S0 and the
 // settings of the bot check, with new keys.
@@ -19,6 +21,7 @@ export function testConfig(redisUrl: string, directoryDatabaseUrl = DIRECTORY_UR
     directoryDatabaseUrl,
     logLevel: 'info',
     trustProxyHops: 0,
+    portalOrigin: ORIGIN,
     otp: loadOtpConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
     botCheck: loadBotCheckConfig({ NODE_ENV: 'test', ...accountTestEnv() }),
   };

@@ -8,6 +8,7 @@ import {
   createFakeSmsAdapter,
   createTemplateRenderer,
   loadOtpConfig,
+  templatesFor,
   validateTemplates,
 } from '../src/index.js';
 import type { SmsTemplate, TemplateRegistry } from '../src/index.js';
@@ -325,5 +326,38 @@ describe('the template registry', () => {
     const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
     expect(ids.account_registered_sms).toBe('1007000000000000014');
     expect(ids.account_security_notice_sms).toBe('1007000000000000015');
+  });
+
+  it('TC-R1-06-123 (templates) each OTP text gives the minutes of OTP_TTL_SECONDS', () => {
+    const all = (registry: TemplateRegistry) => [...registry.sms, ...registry.email];
+    const otpOf = (registry: TemplateRegistry) =>
+      all(registry).filter((template) => template.code.startsWith('otp_'));
+    const othersOf = (registry: TemplateRegistry) =>
+      all(registry).filter((template) => !template.code.startsWith('otp_'));
+    const defaults = new Map(otpOf(TEMPLATES).map((template) => [template.code, template.text]));
+    // English is the only language of the OTP templates. The minutes are the whole minutes of the
+    // life of a code (at least 1), so a text never gives more time than the code has.
+    for (const [ttl, valid] of [
+      [300, 'It is valid for 5 minutes.'],
+      [600, 'It is valid for 10 minutes.'],
+      [60, 'It is valid for 1 minute.'],
+      [119, 'It is valid for 1 minute.'],
+      [900, 'It is valid for 15 minutes.'],
+    ] as const) {
+      const registry = templatesFor(ttl);
+      expect(() => {
+        validateTemplates(registry);
+      }).not.toThrow();
+      const otp = otpOf(registry);
+      expect(otp).toHaveLength(6);
+      for (const template of otp) {
+        const text = defaults.get(template.code) ?? '';
+        expect(template.text, `${template.code} ${String(ttl)}`).toBe(
+          text.replace('It is valid for 10 minutes.', valid),
+        );
+      }
+      expect(othersOf(registry)).toStrictEqual(othersOf(TEMPLATES));
+    }
+    expect(templatesFor(600)).toStrictEqual(TEMPLATES);
   });
 });

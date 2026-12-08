@@ -4,7 +4,7 @@
 // else 428 bot_check_required, and the token is not consumed. The counters are for each action, in
 // fixed windows, and count the address of the last proxy.
 import { createHmac } from 'node:crypto';
-import { solveChallenge } from '@prb/bot-check';
+import { DEVICE_COOKIE, solveChallenge } from '@prb/bot-check';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { UUID_V4 } from './helpers.js';
@@ -161,7 +161,7 @@ describe('the bot check of the registration start', () => {
     expect(await draftKeys(w)).toHaveLength(11);
 
     // (b) With the device cookie D2, from 6 other addresses: starts 1 to 5 give 201, the 6th 428.
-    const cookie = `prb_device=${d2}`;
+    const cookie = `${DEVICE_COOKIE}=${d2}`;
     for (let i = 0; i < 6; i += 1) {
       const res = await startOf(c, body(11 + i), {
         ip: `203.0.113.${String(20 + i)}`,

@@ -1,5 +1,6 @@
 // The way of an OTP from the request route through the queue to the fake adapters and to
 // notification_log, with the notification worker W of @prb/notify (R1-05, item plan P3).
+import { DEVICE_COOKIE } from '@prb/bot-check';
 import { TransientSendError } from '@prb/notify';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -121,7 +122,9 @@ describe('delivery of an OTP', () => {
     // No session cookie. The only cookie is the device cookie of the bot check (R1-06).
     expect(res.headers['set-cookie']).toEqual([
       expect.stringMatching(
-        /^prb_device=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$/,
+        new RegExp(
+          `^${DEVICE_COOKIE}=[A-Za-z0-9_-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$`,
+        ),
       ),
     ]);
     expectAccepted(res);
@@ -414,4 +417,28 @@ describe('delivery of an OTP', () => {
       expect(text.includes(secret)).toBe(false);
     }
   });
+
+  it.each([
+    ['300', 5],
+    ['600', 10],
+  ] as const)(
+    'TC-R1-06-123 with OTP_TTL_SECONDS=%s the SMS and the e-mail say %i minutes',
+    async (ttl, minutes) => {
+      const w = world();
+      w.configure({ OTP_TTL_SECONDS: ttl });
+      await w.startW();
+      const app = await w.candidate();
+      const accepted = `{"status":"accepted","expiresInSeconds":${ttl},"resendAfterSeconds":60}`;
+      expectAccepted(await app.post(REQUEST, sms('9876500003')), accepted);
+      expectAccepted(await app.post(REQUEST, email('m9876500003@example.test')), accepted);
+      await w.idle();
+      const valid = `It is valid for ${String(minutes)} minutes.`;
+      expect(w.fs.sent.map((m) => m.text.slice(6))).toEqual([
+        ` is your OTP for WBPRB registration. ${valid} Do not share it with anyone. - WBPRB`,
+      ]);
+      expect(w.fe.sent.map((m) => m.text.slice(6))).toEqual([
+        ` is your OTP for WBPRB registration. ${valid} Do not share it with anyone.`,
+      ]);
+    },
+  );
 });

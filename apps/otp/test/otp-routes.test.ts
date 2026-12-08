@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { UUID_V4 } from './helpers.js';
+import { ORIGIN, UUID_V4 } from './helpers.js';
 import {
   REQUEST,
   VERIFY,
@@ -104,6 +104,7 @@ describe('the OTP routes', () => {
       const other = `198.51.100.${String(n)}`;
       const call = request(app.server)
         .post(REQUEST)
+        .set('Origin', ORIGIN)
         .set('X-Forwarded-For', '203.0.113.7')
         .set(n % 2 === 0 ? 'X-Real-IP' : 'Forwarded', n % 2 === 0 ? other : `for=${other}`);
       answers.push(await call.send(sms(String(9876530000 + n))));
@@ -113,6 +114,7 @@ describe('the OTP routes', () => {
 
     const res = await request(app.server)
       .post(REQUEST)
+      .set('Origin', ORIGIN)
       .set('X-Forwarded-For', '203.0.113.8')
       .set('X-Request-Id', 'req-attack')
       .send(sms('9876530100'));

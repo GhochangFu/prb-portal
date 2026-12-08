@@ -2,7 +2,7 @@
 // other actions (10 for each IP address and 5 for each device in 600 s). Above a limit, a login
 // needs a solution of a challenge for login, else 428 bot_check_required. A refused login takes no
 // try of the lock, runs no hash and gives the same answer for each login text.
-import { solveChallenge } from '@prb/bot-check';
+import { DEVICE_COOKIE, solveChallenge } from '@prb/bot-check';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import {
@@ -123,7 +123,7 @@ describe('the bot check of the login', () => {
     w.at(-600);
     const first = await loginOf(c, { login: '9876500009', password: P2 }, { ip: IPB });
     expectError(first, 401, 'unauthorized');
-    const cookie = `prb_device=${deviceOf(first)}`;
+    const cookie = `${DEVICE_COOKIE}=${deviceOf(first)}`;
 
     w.at(0);
     for (let i = 0; i < 6; i += 1) {
@@ -135,7 +135,9 @@ describe('the bot check of the login', () => {
       if (i < 5) {
         expect(res.status).toBe(200);
         // A known device gets no new device cookie.
-        expect(setCookiesOf(res).filter((text) => text.startsWith('prb_device='))).toEqual([]);
+        expect(setCookiesOf(res).filter((text) => text.startsWith(`${DEVICE_COOKIE}=`))).toEqual(
+          [],
+        );
       } else {
         expectError(res, 428, 'bot_check_required');
       }
@@ -162,5 +164,41 @@ describe('the bot check of the login', () => {
     expect(known.text.replace(/"requestId":"[^"]*"/, '')).toBe(
       unknown.text.replace(/"requestId":"[^"]*"/, ''),
     );
+  });
+
+  it('TC-R1-06-122 (API) the device cookie is __Host-prb_device, with Path=/ and Secure and no Domain', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    const login = { login: '9876500001', password: P1 };
+    // The cookies of the answer that are not the session cookie.
+    const deviceCookies = (res: request.Response): string[] =>
+      setCookiesOf(res).filter((text) => !text.startsWith('__Host-prb_session='));
+
+    // (b) No device cookie: the answer sets the device cookie with the prefix __Host-.
+    const first = await loginOf(c, login);
+    expect(first.status).toBe(200);
+    expect(DEVICE_COOKIE).toBe('__Host-prb_device');
+    const devices = deviceCookies(first);
+    expect(devices).toHaveLength(1);
+    const text = devices[0] ?? '';
+    const [pair = '', ...attributes] = text.split('; ');
+    const name = pair.slice(0, pair.indexOf('='));
+    const device = pair.slice(pair.indexOf('=') + 1);
+    expect(name).toBe('__Host-prb_device');
+    expect(device).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(attributes).toEqual(expect.arrayContaining(['Path=/', 'Secure']));
+    expect(attributes.filter((a) => a.toLowerCase().startsWith('domain'))).toEqual([]);
+    expect(text).toBe(
+      `__Host-prb_device=${device}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`,
+    );
+
+    // (c) The old name is not read: a new device cookie, with another value.
+    const old = await loginOf(c, login, { cookie: `prb_device=${device}` });
+    expect(old.status).toBe(200);
+    const again = deviceCookies(old);
+    expect(again).toHaveLength(1);
+    expect(again[0]).toMatch(/^__Host-prb_device=[A-Za-z0-9_-]{43}; /);
+    expect(again[0]).not.toContain(device);
   });
 });

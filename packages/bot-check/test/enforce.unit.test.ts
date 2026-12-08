@@ -2,7 +2,7 @@
 // (pre-flight ruling S8 (c)). The gate is a stub: the gate itself has its tests with Redis.
 import { CodedHttpException } from '@prb/http';
 import { describe, expect, it } from 'vitest';
-import { DEVICE_COOKIE_MAX_AGE_SECONDS, enforceBotCheck } from '../src/index.js';
+import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE_SECONDS, enforceBotCheck } from '../src/index.js';
 import type { BotCheckGate, BotCheckResult } from '../src/index.js';
 
 const DEVICE = 'D'.repeat(43);
@@ -100,7 +100,7 @@ describe('enforceBotCheck', () => {
     const allowedNew = stubGate({ allowed: true, deviceId: DEVICE, newDevice: true });
     const a = effectsOf();
     await enforceBotCheck(allowedNew.gate, INPUT, a.effects);
-    const cookie = `prb_device=${DEVICE}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${String(DEVICE_COOKIE_MAX_AGE_SECONDS)}`;
+    const cookie = `${DEVICE_COOKIE}=${DEVICE}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${String(DEVICE_COOKIE_MAX_AGE_SECONDS)}`;
     expect(a.cookies).toEqual([cookie]);
     expect(a.lines).toEqual([]);
 
@@ -122,5 +122,17 @@ describe('enforceBotCheck', () => {
     );
     expect(c.cookies).toEqual([cookie]);
     expect(c.lines).toHaveLength(1);
+  });
+
+  it('TC-R1-06-122 (enforce) the device cookie is __Host-prb_device, with Path=/ and Secure and no Domain', async () => {
+    expect(DEVICE_COOKIE).toBe('__Host-prb_device');
+    const allowedNew = stubGate({ allowed: true, deviceId: DEVICE, newDevice: true });
+    const a = effectsOf();
+    await enforceBotCheck(allowedNew.gate, INPUT, a.effects);
+    expect(a.cookies).toHaveLength(1);
+    const [pair = '', ...attributes] = (a.cookies[0] ?? '').split('; ');
+    expect(pair).toBe(`__Host-prb_device=${DEVICE}`);
+    expect(attributes).toEqual(expect.arrayContaining(['Path=/', 'Secure']));
+    expect(attributes.filter((text) => text.toLowerCase().startsWith('domain'))).toEqual([]);
   });
 });
