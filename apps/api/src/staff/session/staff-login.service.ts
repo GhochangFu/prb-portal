@@ -1,6 +1,6 @@
 // The login of a staff account (R1-07, design 10 and 16) in 2 steps. Step 1: the e-mail and the
-// password. A wrong e-mail, a wrong password and an account that is not active give the same
-// error, after the same hash work: a login with no account verifies the dummy hash. Step 2: a TOTP
+// password. A wrong e-mail, a wrong password, an account that is not active and a vle_operator
+// account (design §5.1) give the same error, after the same hash work: a login with no account verifies the dummy hash. Step 2: a TOTP
 // code of the authenticator app (RFC 6238, the steps s-1 to s+1, each step 1 time) or a recovery
 // code. Only step 2 makes a session. The lock of the password and the lock of the second factor
 // count the tries of each account (and of an e-mail with no account) in Redis, and the IP limit
@@ -197,7 +197,14 @@ export class StaffLoginService {
       account === undefined
         ? await hasher.verify(hasher.dummyHash, password).then(() => false)
         : await hasher.verify(account.passwordHash, password);
-    if (account === undefined || !verified || account.status !== 'active') {
+    // A vle_operator account never logs in to the admin group (design §5.1: the VLE requests are
+    // in the candidate group). It is refused as a wrong password, after the same hash work.
+    if (
+      account === undefined ||
+      !verified ||
+      account.status !== 'active' ||
+      account.role === 'vle_operator'
+    ) {
       const { locked } = await passwordTries.fail(subject);
       const accountField = account === undefined ? {} : { accountId: account.id };
       this.logger.info(
