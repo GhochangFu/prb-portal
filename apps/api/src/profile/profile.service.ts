@@ -326,18 +326,27 @@ export class ProfileService {
       });
       let written: number | undefined;
       try {
-        written = await withAudit(db, context, async (trx) => {
-          if (masters !== undefined) {
-            // The lock comes first: a master load waits for this transaction, or this
-            // transaction waits for the load and checks its rows.
-            await lockMastersShared(trx);
-            const fields = await masters(trx);
-            if (fields.length > 0) throw new MastersRefused(fields);
-          }
-          const next = await writeSection(trx, account.id, version, change);
-          if (next === undefined) throw new VersionMoved();
-          return next;
-        });
+        // Read committed, also when the database default is another level: the check of the
+        // masters after the lock must see a load that committed while the save waited, and a
+        // conditional update that lost the version must change no row (VersionMoved, then 409),
+        // not fail with a serialization error.
+        written = await withAudit(
+          db,
+          context,
+          async (trx) => {
+            if (masters !== undefined) {
+              // The lock comes first: a master load waits for this transaction, or this
+              // transaction waits for the load and checks its rows.
+              await lockMastersShared(trx);
+              const fields = await masters(trx);
+              if (fields.length > 0) throw new MastersRefused(fields);
+            }
+            const next = await writeSection(trx, account.id, version, change);
+            if (next === undefined) throw new VersionMoved();
+            return next;
+          },
+          { isolationLevel: 'read committed' },
+        );
       } catch (error) {
         if (error instanceof MastersRefused) throw profileInvalid(error.fields);
         if (!(error instanceof VersionMoved)) throw error;
