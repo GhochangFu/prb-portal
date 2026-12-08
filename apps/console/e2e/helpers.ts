@@ -71,6 +71,31 @@ export function normalizeCss(value: string): string {
 }
 
 /**
+ * One text for a colour in any of the forms `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`:
+ * `rgba(r,g,b,a)` with the alpha rounded to 2 decimals. The CSS minifier of `next build` writes
+ * `#ffffff` as `#fff` and `rgba(14, 20, 30, 0.56)` as `#0e141e8f`: the same colours. Another value
+ * gives normalizeCss(value).
+ */
+export function canonicalCss(value: string): string {
+  const text = normalizeCss(value);
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(text)?.[1];
+  let parts: number[] | undefined;
+  if (hex !== undefined) {
+    const digits = hex.length <= 4 ? hex.replace(/./g, (digit) => digit + digit) : hex;
+    parts = (digits.match(/../g) ?? []).map((pair) => parseInt(pair, 16));
+    if (parts.length === 4) parts[3] = (parts[3] ?? 255) / 255;
+  }
+  const rgb = /^rgba?\(([\d.]+),([\d.]+),([\d.]+)(?:,([\d.]+))?\)$/.exec(text);
+  if (rgb !== null) {
+    const [, r, g, b, a] = rgb;
+    parts = [r, g, b, a ?? '1'].map(Number);
+  }
+  if (parts === undefined) return text;
+  const [r, g, b, a = 1] = parts;
+  return `rgba(${String(r)},${String(g)},${String(b)},${String(Math.round(a * 100) / 100)})`;
+}
+
+/**
  * The 49 expected values of one theme (TC-R1-38-88): the 48 colour tokens of tokens.json, with
  * each alias `{name}` resolved, and `--font-sans`. The sans stack of tokens.json names Noto Sans
  * Devanagari; owner decision 2 removes it (TC-R1-38-04).
@@ -82,8 +107,8 @@ export function expectedTokenValues(theme: Theme): Record<string, string> {
     return alias === undefined ? value : resolve(byName.get(alias) ?? `missing ${alias}`);
   };
   const expected: Record<string, string> = {};
-  for (const [name, value] of byName) expected[`--${name}`] = normalizeCss(resolve(value));
-  expected['--font-sans'] = normalizeCss(
+  for (const [name, value] of byName) expected[`--${name}`] = canonicalCss(resolve(value));
+  expected['--font-sans'] = canonicalCss(
     '"Public Sans", "Noto Sans Bengali", system-ui, sans-serif',
   );
   return expected;

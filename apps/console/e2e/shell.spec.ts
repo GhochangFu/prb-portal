@@ -2,12 +2,12 @@ import { expect, test } from '@playwright/test';
 import { CONSOLE_FUNCTIONS } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
 import {
+  canonicalCss,
   collectCspMessages,
   countStyledElements,
   displayCookies,
   expectedTokenValues,
   expectNoAxeViolations,
-  normalizeCss,
   THEMES,
   V1280,
   V320,
@@ -113,6 +113,8 @@ test.describe('console shell, signed out', () => {
       ]);
       await page.waitForLoadState('networkidle');
     }
+    await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast');
 
     expect(cspMessages).toEqual([]);
     expect(await countStyledElements(page)).toBe(0);
@@ -149,11 +151,11 @@ test.describe('console shell, signed out', () => {
         return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]));
       }, Object.keys(expected));
       const normalized = Object.fromEntries(
-        Object.entries(actual).map(([name, value]) => [name, normalizeCss(value)]),
+        Object.entries(actual).map(([name, value]) => [name, canonicalCss(value)]),
       );
       expect(normalized, theme).toEqual(expected);
       expect(normalized['--primary']).toBe(
-        { light: '#23407a', dark: '#8fb0ec', contrast: '#ffd23f' }[theme],
+        canonicalCss({ light: '#23407a', dark: '#8fb0ec', contrast: '#ffd23f' }[theme]),
       );
 
       const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);

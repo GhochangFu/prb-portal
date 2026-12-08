@@ -1,8 +1,11 @@
+// The home page of the console. The console shell (app/layout.tsx) gives the `main` element.
+import { PageHeader } from '@prb/ui';
+
 export default function HomePage() {
   return (
-    <main>
-      <h1>WBPRB Admin Console</h1>
-      <p>Admin console of the West Bengal Police Recruitment Board.</p>
-    </main>
+    <PageHeader
+      title="WBPRB Admin Console"
+      lead="Admin console of the West Bengal Police Recruitment Board."
+    />
   );
 }

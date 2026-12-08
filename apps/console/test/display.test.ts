@@ -50,10 +50,8 @@ describe('POST /display of the console', () => {
     await expectNoBody(bad);
     // (7): 2 posts at the same time; each response sets only its own value.
     const [dark, light] = await Promise.all([post('theme=dark'), post('theme=light')]);
-    expect(dark?.headers.getSetCookie()).toEqual([
-      'prb_theme=dark; Path=/; HttpOnly; SameSite=Lax',
-    ]);
-    expect(light?.headers.getSetCookie()).toEqual([
+    expect(dark.headers.getSetCookie()).toEqual(['prb_theme=dark; Path=/; HttpOnly; SameSite=Lax']);
+    expect(light.headers.getSetCookie()).toEqual([
       'prb_theme=light; Path=/; HttpOnly; SameSite=Lax',
     ]);
   });
