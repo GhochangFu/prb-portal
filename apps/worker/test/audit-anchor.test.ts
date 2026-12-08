@@ -596,6 +596,35 @@ describe('the queue audit-anchor of the worker', () => {
     }
   }, 120_000);
 
+  // Owner review of #35, repair F1: a run that put its object does not fail, so BullMQ does not
+  // try it again and does not put a second object.
+  it('TC-R1-41-51 (worker) an anchor job with a failed table completes on its first attempt with 1 object', async () => {
+    await world.stateA();
+    await withAdmin(world, DRIVE_A, (admin) =>
+      admin.query('revoke select on audit_event from prb_app'),
+    );
+    const setup_ = await setup();
+
+    const added = await setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {}, RETRY);
+    const result = record(
+      (await added.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT)) as {
+        entries: AuditAnchorEntry[];
+      },
+    );
+
+    expect(result.entries.filter((entry) => entry.status !== 'anchored')).toEqual([
+      { database: DRIVE_A, table: 'audit_event', status: 'failed', seq: null },
+    ]);
+    const job = await setup_.anchorQueue.getJob(added.id ?? '');
+    expect(job).toBeDefined();
+    expect(await job?.getState()).toBe('completed');
+    expect(job?.attemptsStarted).toBe(1);
+    expect(failedLines(setup_.log)).toEqual([]);
+    const { versions, markers } = await allVersions(setup_.bucket);
+    expect(markers).toBe(0);
+    expect(versions.filter((version) => version.Key?.startsWith('audit-anchor/'))).toHaveLength(1);
+  });
+
   it('TC-R1-41-22 (worker) 2 workers run 2 anchor jobs at the same time', async () => {
     await world.stateA();
     const setup_ = await setup({ workers: 2 });

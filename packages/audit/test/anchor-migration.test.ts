@@ -1,5 +1,5 @@
-// R1-41: the central migration 0006 adds the reason anchor_mismatch to audit_chain_check. The rows
-// and the applied files that exist do not change, and prb_app keeps SELECT and INSERT only.
+// R1-41: the central migration 0006 adds the reasons anchor_mismatch, anchor_missing and
+// anchor_orphan (owner review of #35) to audit_chain_check. The rows and the applied files that exist do not change, and prb_app keeps SELECT and INSERT only.
 import { migrateCentral } from '@prb/db';
 import { sqlState, startAuditWorld, testFolder, withAdmin, type AuditWorld } from '@prb/test-world';
 import { sql } from 'kysely';
@@ -15,6 +15,8 @@ const CTX: AuditContext = {
 };
 const REASONS = [
   'anchor_mismatch',
+  'anchor_missing',
+  'anchor_orphan',
   'hash_mismatch',
   'prev_hash_mismatch',
   'missing_row',
@@ -81,7 +83,7 @@ async function changesAfter(id: number): Promise<Row[]> {
 }
 
 describe('migration 0006_audit_anchor', () => {
-  it('TC-R1-41-36 the migration 0006 adds the reason anchor_mismatch and keeps the rows', async () => {
+  it('TC-R1-41-36 the migration 0006 adds the reasons anchor_mismatch, anchor_missing and anchor_orphan and keeps the rows', async () => {
     await world.stateP();
     const five = await testFolder('central', {}, undefined, {
       only: [

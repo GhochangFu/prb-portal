@@ -11,6 +11,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { createDriveDatabase } from '@prb/db';
+import { createServer } from 'node:net';
 import {
   CTX1,
   MIGRATOR,
@@ -51,7 +52,9 @@ import {
   runAnchor,
   runCheck,
   seedRange,
+  setDriveState,
   stateK,
+  stateK1,
   type AnchorRun,
   type CheckRun,
 } from './support/anchor-world.js';
@@ -59,6 +62,7 @@ import {
 const DATABASES = [CENTRAL, DRIVE_A, DRIVE_B];
 const DRIVE_N = driveDb('drive_n');
 const T1130 = '2026-12-07T11:30:00+05:30';
+const T1200 = '2026-12-07T12:00:00+05:30';
 const T1230 = '2026-12-07T12:30:00+05:30';
 const KEY12 = anchorKey(new Date('2026-12-07T12:05:00+05:30'), 'cd'.repeat(16));
 const ANCHORED_AT_12 = new Date('2026-12-07T12:05:00+05:30').toISOString();
@@ -152,7 +156,10 @@ function anchorText(database: string, table: AuditTable, seq: string, hash: stri
 
 // The text of an anchor object with the true anchors of the 6 tables (the last linked rows). The
 // anchors of CHANGE (drive_a / audit_change) are the texts of `change` when it is given.
-async function objectWith(change?: readonly string[]): Promise<string> {
+async function objectWith(
+  change?: readonly string[],
+  anchoredAt = ANCHORED_AT_12,
+): Promise<string> {
   const anchors: string[] = [];
   for (const database of DATABASES) {
     for (const table of ANCHOR_TABLES) {
@@ -171,7 +178,7 @@ async function objectWith(change?: readonly string[]): Promise<string> {
       );
     }
   }
-  return `{"anchoredAt":"${ANCHORED_AT_12}","anchors":[${anchors.join(',')}]}`;
+  return `{"anchoredAt":"${anchoredAt}","anchors":[${anchors.join(',')}]}`;
 }
 
 // --- the entries
@@ -243,6 +250,35 @@ function mismatch(
   });
 }
 
+// An anchor_missing entry of a table whose chain walk is ok with `rows` rows (owner answer Q-a).
+function missing(database: string, table: AuditTable, rows: number): AuditChainCheckEntry {
+  return broken(database, table, {
+    checkedRows: rows,
+    lastSeq: rows === 0 ? null : rows,
+    reason: 'anchor_missing',
+  });
+}
+
+// The anchor_orphan entry of a database (owner answer Q4).
+function orphan(database: string, table: AuditTable): AuditChainCheckEntry {
+  return broken(database, table, { reason: 'anchor_orphan' });
+}
+
+// The entries of the 6 tables, each anchor_missing (CHANGE with `change` rows), with the given
+// entries in place of the default.
+function allMissing(
+  change: number,
+  ...changed: readonly AuditChainCheckEntry[]
+): AuditChainCheckEntry[] {
+  return DATABASES.flatMap((database) =>
+    ANCHOR_TABLES.map((table) => {
+      const found = changed.find((entry) => entry.database === database && entry.table === table);
+      if (found !== undefined) return found;
+      return missing(database, table, isChange(database, table) ? change : 5);
+    }),
+  );
+}
+
 function entryOf(run: CheckRun, database: string, table: AuditTable): AuditChainCheckEntry {
   const found = run.entries?.find((entry) => entry.database === database && entry.table === table);
   expect(found).toBeDefined();
@@ -296,6 +332,35 @@ function insertApp(applicationNo: string) {
 }
 
 const NOOP_LOGGER = { info: () => undefined, error: () => undefined };
+
+// An unlinked audit_change row of drive_a whose recorded_at is `age` before the database time.
+async function insertUnlinked(age: string): Promise<void> {
+  await world.guardOff(DRIVE_A, (admin) =>
+    admin.query(
+      "insert into audit_change (id, recorded_at, db_user, txid, table_name, operation, new_row) values (nextval('audit_change_id_seq'), now() - $1::interval, 'prb_app', 1, 'application', 'INSERT', '{}'::jsonb)",
+      [age],
+    ),
+  );
+}
+
+async function closedPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  await new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve();
+    });
+  });
+  return port;
+}
+
+// The anchor text of CHANGE with its true last linked row.
+async function trueChange(): Promise<string> {
+  const linked = await lastLinked(world, DRIVE_A, 'audit_change');
+  return anchorText(DRIVE_A, 'audit_change', linked.seq ?? 'null', `"${linked.hash ?? ''}"`);
+}
 
 describe('the chain check with the anchors', () => {
   it('TC-R1-41-24 the check with true anchors is ok for each table', async () => {
@@ -849,45 +914,30 @@ describe('the chain check with the anchors', () => {
     );
   });
 
-  // State K, the rows 41 to 60 of CHANGE (12:00 to 15:00 IST, no anchor run), the anchor run of
-  // 16:05, then the ready drive drive_n with rows and no anchor.
+  // State K with the run of 09:05 in place of the run of 10:05: the rows 21 to 40 of CHANGE
+  // (10:11 to 10:30 IST), no anchor run at 10:05, then the run of 11:05.
   async function state33(): Promise<AuditStore> {
-    const { store } = await fresh();
-    await seedRange(world, DRIVE_A, 'audit_change', 41, 60, (seq) =>
-      plusMinutes('2026-12-07T12:00:00+05:30', (seq - 41) * 9),
+    const store = storeFor(await newBucket());
+    await stateK1(world);
+    expect((await runAnchor(world, store, '2026-12-07T09:05:00+05:30')).error).toBeUndefined();
+    await seedRange(world, DRIVE_A, 'audit_change', 21, 40, (seq) =>
+      plusMinutes('2026-12-07T09:50:00+05:30', seq),
     );
-    expect((await runAnchor(world, store, '2026-12-07T16:05:00+05:30')).error).toBeUndefined();
-    await createDriveDatabase({ code: 'drive_n' }, { url: world.migratorUrl });
-    await world.guardOff(DRIVE_N, (admin) =>
-      admin.query('truncate audit_event, audit_change, audit_copy'),
-    );
-    for (const table of ANCHOR_TABLES) {
-      await seedRange(world, DRIVE_N, table, 1, 3, () => '2026-12-07T16:10:00+05:30');
-    }
+    expect((await runAnchor(world, store, T11)).error).toBeUndefined();
     return store;
   }
 
-  it('TC-R1-41-33 an hour without an anchor and a drive without an anchor are not reported (default until the owner answers Q-a)', async () => {
+  it('TC-R1-41-33 one hour without an anchor is not a gap, and the anchors before it are still compared (owner answer Q-a)', async () => {
     const first = await state33();
 
-    const run = await runCheck(world, first, '2026-12-07T16:30:00+05:30');
-
-    expectEntries(run, [
-      ...expected(60),
-      ok(DRIVE_N, 'audit_event', 3),
-      ok(DRIVE_N, 'audit_change', 3),
-    ]);
+    expectEntries(await runCheck(world, first, T1130), expected(40));
 
     const second = await state33();
-    await recalculateFrom(world, DRIVE_A, 'audit_change', 45);
+    await recalculateFrom(world, DRIVE_A, 'audit_change', 12);
 
-    const after = await runCheck(world, second, '2026-12-07T16:30:00+05:30');
+    const after = await runCheck(world, second, T1130);
 
-    expectEntries(after, [
-      ...expected(60, mismatch(DRIVE_A, 'audit_change', 60, 60)),
-      ok(DRIVE_N, 'audit_event', 3),
-      ok(DRIVE_N, 'audit_change', 3),
-    ]);
+    expectEntries(after, expected(40, mismatch(DRIVE_A, 'audit_change', 20, 40)));
   });
 
   it('TC-R1-41-34 an anchor run during the check gives no false anchor_mismatch', async () => {
@@ -902,7 +952,9 @@ describe('the chain check with the anchors', () => {
     expect((await runAnchor(world, store, T10)).error).toBeUndefined();
     const pools: Kysely<unknown>[] = Array.from({ length: 5 }, () => world.appDb(DRIVE_A, 2));
 
-    const checking = runCheck(world, store, T1230);
+    // 12:00: the anchor of 10:05 is less than 2 hours old, also when the check reads the anchors
+    // before the run of 11:05 puts its object (owner answer Q-a).
+    const checking = runCheck(world, store, T1200);
     const inserts = pools.map(async (db, p) => {
       for (let i = 0; i < 40; i += 1) {
         await withAudit(db, CTX1, insertApp(`Q${String(p)}-${String(i).padStart(3, '0')}`));
@@ -932,7 +984,7 @@ describe('the chain check with the anchors', () => {
     expect(first.entries?.every((entry) => entry.status === 'ok')).toBe(true);
 
     await world.link();
-    const second = await runCheck(world, store, T1230);
+    const second = await runCheck(world, store, T1200);
 
     expect(second.error).toBeUndefined();
     expect(second.entries?.every((entry) => entry.status === 'ok')).toBe(true);
@@ -1016,7 +1068,8 @@ describe('the chain check with the anchors', () => {
       ]);
     }
 
-    const run = await runCheck(world, store, '2026-12-08T02:00:00+05:30');
+    // 01:00: the last anchor (23:05) is less than 2 hours old (owner answer Q-a).
+    const run = await runCheck(world, store, '2026-12-08T01:00:00+05:30');
 
     expect(run.error).toBeUndefined();
     expect(run.entries?.filter((entry) => entry.status === 'broken')).toEqual([]);
@@ -1032,5 +1085,236 @@ describe('the chain check with the anchors', () => {
     for (const key of keys.filter((k) => k.startsWith('audit/'))) {
       expect(isAnchorKey(key), key).toBe(false);
     }
+  });
+  // Owner review of #35, answer Q-a: a gap is reported. The limit is 2 hours.
+  it('TC-R1-41-43 a newest anchor 2 h 1 min old is anchor_missing, and 1 h 59 min old is ok', async () => {
+    const { store } = await fresh();
+
+    expectEntries(await runCheck(world, store, '2026-12-07T13:04:00+05:30'), expected(40));
+
+    const run = await runCheck(world, store, '2026-12-07T13:06:00+05:30');
+
+    expectEntries(run, allMissing(40));
+    expect(linesAt(run.lines, 'error')).toEqual(
+      DATABASES.flatMap((database) =>
+        ANCHOR_TABLES.map((table) => ({
+          event: 'audit_chain_broken',
+          database,
+          table,
+          seq: null,
+          reason: 'anchor_missing',
+        })),
+      ),
+    );
+    const rows = (await checkRows()).slice(-6);
+    expect(rows.map((row) => [row.status, row.reason, row.first_broken_seq])).toEqual(
+      Array(6).fill(['broken', 'anchor_missing', null]),
+    );
+  });
+
+  it('TC-R1-41-44 a table with linked rows and no anchor is anchor_missing after 2 h; a table with no linked row is ok', async () => {
+    const store = storeFor(await newBucket());
+    await stateK1(world);
+    await world.guardOff(DRIVE_B, (admin) => admin.query('truncate audit_event'));
+    const empty = ok(DRIVE_B, 'audit_event', 0);
+
+    expectEntries(await runCheck(world, store, '2026-12-07T10:59:00+05:30'), expected(20, empty));
+
+    const run = await runCheck(world, store, '2026-12-07T11:02:00+05:30');
+
+    expectEntries(run, allMissing(20, empty));
+  });
+
+  it('TC-R1-41-45 the 2 hours of a drive that becomes ready later start at its first linked row or its first anchor (owner answer Q-c)', async () => {
+    const { store } = await fresh();
+    await createDriveDatabase({ code: 'drive_n' }, { url: world.migratorUrl });
+    await world.guardOff(DRIVE_N, (admin) =>
+      admin.query('truncate audit_event, audit_change, audit_copy'),
+    );
+    for (const table of ANCHOR_TABLES) {
+      await seedRange(world, DRIVE_N, table, 1, 3, () => '2026-12-07T13:05:00+05:30');
+    }
+
+    // The first linked row of drive_n is 1 hour old; the newest anchor of the others is 3 hours old.
+    const first = await runCheck(world, store, '2026-12-07T14:05:00+05:30');
+
+    expectEntries(first, [
+      ...allMissing(40),
+      ok(DRIVE_N, 'audit_event', 3),
+      ok(DRIVE_N, 'audit_change', 3),
+    ]);
+
+    const second = await runCheck(world, store, '2026-12-07T15:06:00+05:30');
+
+    expect(second.entries?.filter((entry) => entry.database === DRIVE_N)).toEqual([
+      missing(DRIVE_N, 'audit_event', 3),
+      missing(DRIVE_N, 'audit_change', 3),
+    ]);
+
+    expect((await runAnchor(world, store, '2026-12-07T14:06:00+05:30')).error).toBeUndefined();
+    const third = await runCheck(world, store, '2026-12-07T15:06:00+05:30');
+
+    expectEntries(third, [
+      ...expected(40),
+      ok(DRIVE_N, 'audit_event', 3),
+      ok(DRIVE_N, 'audit_change', 3),
+    ]);
+  });
+
+  it('TC-R1-41-46 an anchoredAt in the future does not hide a gap: the time of an anchor is at most its LastModified', async () => {
+    const bucket = await newBucket();
+    const store = storeFor(bucket);
+    await world.stateA();
+    await emptyAuditTables(world);
+    // All times of this test follow the real clock: the store sets LastModified.
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    for (const database of DATABASES) {
+      for (const table of ANCHOR_TABLES) {
+        const reason = database === DRIVE_B ? 'seed-b' : 'seed';
+        await seedRange(world, database, table, 1, 5, () => hourAgo, reason);
+      }
+    }
+    const forgedAt = new Date(Date.now() + 86_400_000);
+    await worker.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: anchorKey(forgedAt, 'ef'.repeat(16)),
+        Body: await objectWith(undefined, forgedAt.toISOString()),
+      }),
+    );
+    const [version] = (await listVersions(root, bucket, ANCHOR_PREFIX)).versions;
+    const putAt = version?.LastModified?.getTime() ?? Number.NaN;
+    expect(Number.isFinite(putAt)).toBe(true);
+    const after = (hours: number): string => new Date(putAt + hours * 3_600_000).toISOString();
+
+    expectEntries(await runCheck(world, store, after(1)), expected(5));
+
+    const run = await runCheck(world, store, after(3));
+
+    expectEntries(run, allMissing(5));
+  });
+
+  it.each([
+    [
+      '(a) a recalculated chain is anchor_mismatch',
+      () => recalculateFrom(world, DRIVE_A, 'audit_change', 12),
+      mismatch(DRIVE_A, 'audit_change', 20, 40),
+    ],
+    [
+      '(b) an unlinked row that is too old is anchor_missing',
+      () => insertUnlinked('2 hours'),
+      missing(DRIVE_A, 'audit_change', 40),
+    ],
+  ] as const)(
+    'TC-R1-41-47 %s: a problem with a seq comes first, and anchor_missing comes before step 4',
+    async (_, change, entry) => {
+      const { store } = await fresh();
+      await change();
+
+      const run = await runCheck(world, store, '2026-12-07T13:06:00+05:30');
+
+      expectEntries(run, allMissing(40, entry));
+    },
+  );
+
+  // Owner review of #35, answer Q4: the anchors of a database that is not ready or not in the
+  // drive list are reported 1 time for each database.
+  it('TC-R1-41-48 the anchors of a drive that is not ready any more give 1 anchor_orphan entry', async () => {
+    const { store } = await fresh();
+    await setDriveState(world, 'drive_b', 'failed');
+    const before = (await checkRows()).length;
+
+    const run = await runCheck(world, store, T1130);
+
+    expectEntries(run, [
+      ok(CENTRAL, 'audit_event', 5),
+      ok(CENTRAL, 'audit_change', 5),
+      ok(DRIVE_A, 'audit_event', 5),
+      ok(DRIVE_A, 'audit_change', 40),
+      orphan(DRIVE_B, 'audit_event'),
+    ]);
+    expect(linesAt(run.lines, 'error')).toEqual([
+      {
+        event: 'audit_chain_broken',
+        database: DRIVE_B,
+        table: 'audit_event',
+        seq: null,
+        reason: 'anchor_orphan',
+      },
+    ]);
+    expect(JSON.stringify(run.lines)).not.toContain('postgres://');
+    const rows = (await checkRows()).slice(before);
+    expect(rows).toHaveLength(5);
+    expect(rows.at(-1)).toEqual({
+      database_name: DRIVE_B,
+      table_name: 'audit_event',
+      status: 'broken',
+      reason: 'anchor_orphan',
+      first_broken_seq: null,
+      checked_rows: '0',
+      last_seq: null,
+    });
+  });
+
+  it('TC-R1-41-49 the anchors of a database that is not in the drive list give 1 anchor_orphan entry', async () => {
+    const { bucket, store } = await fresh();
+    const ghost = 'prb_drive_drive_ghost';
+    await worker.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: anchorKey(new Date('2026-12-07T11:10:00+05:30'), 'ef'.repeat(16)),
+        Body: await objectWith([
+          await trueChange(),
+          anchorText(ghost, 'audit_change', '7', `"${'a'.repeat(64)}"`),
+        ]),
+      }),
+    );
+
+    const run = await runCheck(world, store, T1130);
+
+    expectEntries(run, [...expected(40), orphan(ghost, 'audit_change')]);
+    expect(linesAt(run.lines, 'error')).toEqual([
+      {
+        event: 'audit_chain_broken',
+        database: ghost,
+        table: 'audit_change',
+        seq: null,
+        reason: 'anchor_orphan',
+      },
+    ]);
+  });
+
+  it('TC-R1-41-50 the anchors of a ready drive that does not answer are not anchor_orphan', async () => {
+    const { bucket, store } = await fresh();
+    const port = await closedPort();
+    await withLogin(world, MIGRATOR, CENTRAL, async (client) => {
+      await client.query(
+        "insert into drive_database (drive_code, host, port, database_name, state) values ('drive_x', '127.0.0.1', $1, 'prb_drive_drive_x', 'ready')",
+        [port],
+      );
+    });
+    const driveX = driveDb('drive_x');
+    await worker.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: anchorKey(new Date('2026-12-07T11:10:00+05:30'), 'ef'.repeat(16)),
+        Body: await objectWith([
+          await trueChange(),
+          anchorText(driveX, 'audit_event', '3', `"${'a'.repeat(64)}"`),
+          anchorText(driveX, 'audit_change', '3', `"${'b'.repeat(64)}"`),
+        ]),
+      }),
+    );
+
+    const run = await runCheck(world, store, T1130);
+
+    expectEntries(run, [
+      ...expected(40),
+      { ...broken(driveX, 'audit_event', {}), status: 'unavailable' },
+      { ...broken(driveX, 'audit_change', {}), status: 'unavailable' },
+    ]);
+    expect(linesAt(run.lines, 'error')).toEqual([
+      { event: 'audit_database_unavailable', database: driveX, drive: 'drive_x' },
+    ]);
   });
 });

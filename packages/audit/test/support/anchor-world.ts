@@ -9,7 +9,7 @@ import {
   type ObjectVersion,
   type S3Client,
 } from '@aws-sdk/client-s3';
-import { seedLinkedRows, withAdmin, type AuditWorld, type SeedRow } from '@prb/test-world';
+import { CTX1, seedLinkedRows, withAdmin, type AuditWorld, type SeedRow } from '@prb/test-world';
 import type pg from 'pg';
 import { expect } from 'vitest';
 import {
@@ -377,6 +377,28 @@ export async function stateK(
   await seedRange(world, DRIVE_A, 'audit_change', 21, 40, (seq) => plusMinutes(NINE_FIFTY, seq));
   const r11 = await runAnchor(world, store, T11);
   return { r10, r11 };
+}
+
+// The state of the drive in drive_database, as admin with the audit context of the test actor.
+export async function setDriveState(world: AuditWorld, code: string, state: string): Promise<void> {
+  await withAdmin(world, CENTRAL, async (admin) => {
+    await admin.query('begin');
+    try {
+      await admin.query(
+        "select pg_catalog.set_config('prb.actor_id', $1, true), pg_catalog.set_config('prb.actor_role', $2, true), pg_catalog.set_config('prb.ip', $3, true)",
+        [CTX1.actorId, CTX1.actorRole, CTX1.ip],
+      );
+      const result = await admin.query(
+        'update drive_database set state = $1 where drive_code = $2',
+        [state, code],
+      );
+      expect(result.rowCount).toBe(1);
+      await admin.query('commit');
+    } catch (error) {
+      await admin.query('rollback');
+      throw error;
+    }
+  });
 }
 
 // --- a recalculation by a superuser

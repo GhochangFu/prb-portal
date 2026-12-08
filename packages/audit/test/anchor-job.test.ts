@@ -56,6 +56,7 @@ import {
   runAnchor,
   runCheck,
   seedRange,
+  setDriveState,
   stateK1,
   type AnchorObject,
   type AnchorRun,
@@ -289,7 +290,14 @@ async function expectRun01(
     [...(await versionCounts(bucket)).keys()].filter((key) => key.startsWith('audit/')),
   ).toEqual([]);
   expect(linesAt(run.lines, 'info')).toEqual([
-    { event: 'audit_anchor_run', anchored: 6, skipped: 0, unavailable: 0, failed: 0 },
+    {
+      event: 'audit_anchor_run',
+      anchored: 6,
+      skipped: 0,
+      unavailable: 0,
+      failed: 0,
+      failedTables: [],
+    },
   ]);
   expect(linesAt(run.lines, 'error')).toEqual([]);
 }
@@ -324,28 +332,6 @@ async function tableCounts(database: string): Promise<{ name: string; n: string 
       "select c.relname as name, (pg_catalog.xpath('/row/n/text()', pg_catalog.query_to_xml(pg_catalog.format('select count(*)::text || '':'' || pg_catalog.md5(coalesce(pg_catalog.string_agg(t::text, pg_catalog.chr(10) order by t::text), '''')) as n from public.%I t', c.relname), false, true, '')))[1]::text as n from pg_catalog.pg_class c join pg_catalog.pg_namespace s on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind in ('r', 'p') order by c.relname",
     );
     return result.rows;
-  });
-}
-
-// The state of the drive in drive_database, as admin with the audit context of the test actor.
-async function setDriveState(code: string, state: string): Promise<void> {
-  await withAdmin(world, CENTRAL, async (admin) => {
-    await admin.query('begin');
-    try {
-      await admin.query(
-        "select pg_catalog.set_config('prb.actor_id', $1, true), pg_catalog.set_config('prb.actor_role', $2, true), pg_catalog.set_config('prb.ip', $3, true)",
-        [CTX1.actorId, CTX1.actorRole, CTX1.ip],
-      );
-      const result = await admin.query(
-        'update drive_database set state = $1 where drive_code = $2',
-        [state, code],
-      );
-      expect(result.rowCount).toBe(1);
-      await admin.query('commit');
-    } catch (error) {
-      await admin.query('rollback');
-      throw error;
-    }
   });
 }
 
@@ -700,7 +686,14 @@ describe('runAuditAnchor', () => {
         { event: 'audit_database_unavailable', database: DRIVE_BIG, drive: 'drive_big' },
       ]);
       expect(linesAt(first.lines, 'info')).toEqual([
-        { event: 'audit_anchor_run', anchored: 8, skipped: 0, unavailable: 2, failed: 0 },
+        {
+          event: 'audit_anchor_run',
+          anchored: 8,
+          skipped: 0,
+          unavailable: 2,
+          failed: 0,
+          failedTables: [],
+        },
       ]);
       expectNoSecret(first.lines.map((line) => JSON.stringify(line)));
 
@@ -717,7 +710,9 @@ describe('runAuditAnchor', () => {
     }
   }, 180_000);
 
-  it('TC-R1-41-11 an error of one drive table gives a failed entry, the other anchors are put, and the run throws tables_failed', async () => {
+  // Owner review of #35, repair F1: after a successful put, the run does not throw. A retry would
+  // put a second object with the same anchors and would not repair the failed table.
+  it('TC-R1-41-11 an error of one drive table gives a failed entry, the other anchors are put, and the run returns', async () => {
     const { bucket, store } = await fresh();
     await world.stateA('drive_c');
     await withAdmin(world, DRIVE_A, (admin) =>
@@ -726,8 +721,11 @@ describe('runAuditAnchor', () => {
 
     const run = track(await runAnchor(world, store, T10));
 
-    expect(run.error).toBeInstanceOf(AuditJobError);
-    expect(run.error).toMatchObject({ code: 'tables_failed' });
+    expect(run.error).toBeUndefined();
+    expect(run.entries?.find((e) => e.database === DRIVE_A && e.table === 'audit_event')).toEqual(
+      entry(DRIVE_A, 'audit_event', 'failed', null),
+    );
+    expect(run.entries?.filter((e) => e.status === 'anchored')).toHaveLength(7);
     const errors = linesAt(run.lines, 'error');
     expect(errors).toHaveLength(1);
     const [line] = errors as Record<string, unknown>[];
@@ -745,15 +743,68 @@ describe('runAuditAnchor', () => {
       errorCode: '42501',
     });
     expect(typeof line?.errorName).toBe('string');
-    expect(run.lines.at(-1)).toMatchObject({
+    expect(run.lines.at(-1)).toEqual({
       level: 'info',
-      fields: { event: 'audit_anchor_run', anchored: 7, skipped: 0, unavailable: 0, failed: 1 },
+      fields: {
+        event: 'audit_anchor_run',
+        anchored: 7,
+        skipped: 0,
+        unavailable: 0,
+        failed: 1,
+        failedTables: [`${DRIVE_A}/audit_event`],
+      },
+      message: 'audit anchor run',
     });
     const objects = trackObjects(await anchorObjects(root, bucket));
     expect(objects).toHaveLength(1);
     const anchors = anchorsOf(objects);
     expect(anchors).toHaveLength(7);
     expect(anchorOf(anchors, DRIVE_A, 'audit_event')).toBeUndefined();
+    await expectTrueAnchors(world, anchors);
+  });
+
+  it('TC-R1-41-51 a run with failed tables returns, so 1 run puts exactly 1 object', async () => {
+    const { bucket, store } = await fresh();
+    await world.stateA();
+    await withAdmin(world, DRIVE_A, (admin) =>
+      admin.query('revoke select on audit_event from prb_app'),
+    );
+    await withAdmin(world, DRIVE_B, (admin) =>
+      admin.query('revoke select on audit_change from prb_app'),
+    );
+
+    const run = track(await runAnchor(world, store, T10));
+
+    expect(run.error).toBeUndefined();
+    expect(run.entries?.map((e) => [e.database, e.table, e.status])).toEqual([
+      [CENTRAL, 'audit_event', 'anchored'],
+      [CENTRAL, 'audit_change', 'anchored'],
+      [DRIVE_A, 'audit_event', 'failed'],
+      [DRIVE_A, 'audit_change', 'anchored'],
+      [DRIVE_B, 'audit_event', 'anchored'],
+      [DRIVE_B, 'audit_change', 'failed'],
+    ]);
+    expect(linesAt(run.lines, 'info')).toEqual([
+      {
+        event: 'audit_anchor_run',
+        anchored: 4,
+        skipped: 0,
+        unavailable: 0,
+        failed: 2,
+        failedTables: [`${DRIVE_A}/audit_event`, `${DRIVE_B}/audit_change`],
+      },
+    ]);
+    const counts = await versionCounts(bucket);
+    expect([...counts.values()]).toEqual([1]);
+    const objects = trackObjects(await anchorObjects(root, bucket));
+    expect(objects).toHaveLength(1);
+    const anchors = anchorsOf(objects);
+    expect(anchors.map((a) => `${a.database}/${a.table}`)).toEqual([
+      `${CENTRAL}/audit_event`,
+      `${CENTRAL}/audit_change`,
+      `${DRIVE_A}/audit_change`,
+      `${DRIVE_B}/audit_event`,
+    ]);
     await expectTrueAnchors(world, anchors);
   });
 
@@ -821,23 +872,30 @@ describe('runAuditAnchor', () => {
     expect(seen.has('prb_drive_drive_f1')).toBe(false);
     expect(linesAt(run.lines, 'error')).toEqual([]);
     expect(linesAt(run.lines, 'info')).toEqual([
-      { event: 'audit_anchor_run', anchored: 6, skipped: 4, unavailable: 0, failed: 0 },
+      {
+        event: 'audit_anchor_run',
+        anchored: 6,
+        skipped: 4,
+        unavailable: 0,
+        failed: 0,
+        failedTables: [],
+      },
     ]);
   });
 
-  it('TC-R1-41-14 a drive that becomes ready during a run gets its first anchor in the next run (default until the owner answers Q-c)', async () => {
+  it('TC-R1-41-14 a drive that becomes ready during a run gets its first anchor in the next run (owner answer Q-c)', async () => {
     const { bucket, store: real } = await fresh();
     await world.stateA('drive_c1');
     await emptyAuditTables(world, [DRIVE_C1]);
     for (const table of ANCHOR_TABLES) await seedRange(world, DRIVE_C1, table, 1, 3, () => NINE);
-    await setDriveState('drive_c1', 'creating');
+    await setDriveState(world, 'drive_c1', 'creating');
     let puts = 0;
     const store: AuditStore = {
       ...real,
       assertWriteOnce: () => real.assertWriteOnce(),
       put: async (key, body, retainUntil) => {
         puts += 1;
-        if (puts === 1) await setDriveState('drive_c1', 'ready');
+        if (puts === 1) await setDriveState(world, 'drive_c1', 'ready');
         await real.put(key, body, retainUntil);
       },
     };
