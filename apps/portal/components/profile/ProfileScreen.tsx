@@ -18,6 +18,7 @@ import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { loadAccount, loadProfile } from '../../lib/candidate-api.server';
 import { logInHref } from '../../lib/profile-paths';
+import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
 import { EducationForm } from './EducationForm';
 import { aadhaarMask, addressLine, formatMobile } from './format';
@@ -64,8 +65,16 @@ const SAVED_KEYS: Readonly<Record<string, MessageKey>> = {
   aadhaar: 'profile.saved.aadhaar',
 };
 
-// The sections that have an edit form (?edit=<section>, planner decision P15).
-const EDIT_SECTIONS: readonly EditableSection[] = ['personal', 'address', 'education', 'languages'];
+// The forms of the page (?edit=<form>, planner decision P15): the edit form of each section, and
+// the Aadhaar form (in place of the personal details).
+type EditForm = EditableSection | 'aadhaar';
+const EDIT_FORMS: readonly EditForm[] = [
+  'personal',
+  'address',
+  'education',
+  'languages',
+  'aadhaar',
+];
 
 export type PageQuery = Promise<Record<string, string | string[] | undefined>>;
 
@@ -81,7 +90,8 @@ function one(value: string | string[] | undefined): string | undefined {
 export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactElement> {
   const params = await query;
   const editParam = one(params.edit);
-  const edit = EDIT_SECTIONS.find((section) => section === editParam);
+  const edit = EDIT_FORMS.find((form) => form === editParam);
+  const remove = edit === 'aadhaar' && one(params.remove) === '1';
   const saved = one(params.saved);
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const [profile, account] = await Promise.all([loadProfile(token), loadAccount(token)]);
@@ -92,6 +102,7 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
       profile={profile.value}
       registrationNumber={account.value.registrationNumber}
       edit={edit}
+      removeAadhaar={remove}
       savedKey={saved === undefined ? undefined : SAVED_KEYS[saved]}
     />
   );
@@ -101,8 +112,10 @@ export interface ProfileScreenProps {
   lang: Lang;
   profile: ProfileView;
   registrationNumber: string;
-  /** The section whose edit form shows in place of its read view. */
-  edit?: EditableSection | undefined;
+  /** The form that shows in place of the read view of its section. */
+  edit?: EditForm | undefined;
+  /** With edit 'aadhaar': the confirmation of the removal of the number. */
+  removeAadhaar?: boolean | undefined;
   /** The text of the status message after a save. */
   savedKey?: MessageKey | undefined;
 }
@@ -112,6 +125,7 @@ export function ProfileScreen({
   profile,
   registrationNumber,
   edit,
+  removeAadhaar = false,
   savedKey,
 }: ProfileScreenProps): ReactElement {
   const complete = new Set(profile.completeSections);
@@ -215,6 +229,10 @@ export function ProfileScreen({
           {edit === 'personal' ? (
             <div id="personal">
               <PersonalForm lang={lang} version={profile.version} personal={personal} />
+            </div>
+          ) : edit === 'aadhaar' ? (
+            <div id="personal">
+              <AadhaarForm lang={lang} version={profile.version} remove={removeAadhaar} />
             </div>
           ) : (
             <SectionRead

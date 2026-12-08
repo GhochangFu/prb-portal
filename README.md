@@ -1446,6 +1446,37 @@ The output is 1 JSON line. On success, exit code 0 and on stdout:
 | `master_parent_changed` | The file gives a row another parent.                                        |
 | `master_load_failed`    | A wrong command, or another error (for example of the database). No detail. |
 
+### The profile screens of the portal
+
+The portal shows the profile at `/profile` and `/bn/profile` (p08). `?edit=<form>` opens a form in
+place of the read view of its section: `personal`, `address`, `education`, `languages` or
+`aadhaar`. `?edit=aadhaar&remove=1` asks the candidate to confirm the removal of the Aadhaar
+number. The Aadhaar field is always empty: the page never gets the full number, and it shows only
+`XXXX XXXX` and the last 4 digits. The browser keeps no Aadhaar number (no `localStorage`, no
+`sessionStorage`, no URL); the form clears the field after a save.
+
+| Variable            | Values                                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CANDIDATE_API_URL` | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it. |
+
+The browser calls the candidate group on the origin of the portal. The CDN or the ingress must send
+each request whose path starts with `/candidate/v1/` to the candidate group, and each other path
+to the portal. So the session cookie `__Host-prb_session` and the `Origin` rule work with 1 origin.
+
+#### The profile browser tests
+
+```sh
+pnpm build
+pnpm --filter portal exec playwright test --project=profile
+```
+
+The project `profile` needs Docker. Its setup project starts PostgreSQL (all central migrations),
+Redis, the candidate group, the OTP service, the notification worker with the fake adapters and a
+proxy of 1 origin on `http://localhost:3100`, which does the work of the CDN. New Aadhaar keys are
+made at each run. The tests run one at a time on 1 database; each test starts with no account and
+the test masters. To use a Chromium that is already installed, set `PLAYWRIGHT_CHROMIUM_PATH`.
+`pnpm --filter portal test:e2e` runs this project with the other browser tests of the portal.
+
 ## Rule engine
 
 `packages/rules` (`@prb/rules`) checks the rules of a drive configuration and applies them to the

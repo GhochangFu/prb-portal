@@ -256,5 +256,10 @@
   "profile.error.postOffice.invalid_character": "Remove the special characters from the post office",
   "profile.error.railwayStation.required": "Enter the nearest railway station",
   "profile.error.railwayStation.too_long": "The railway station must be 100 characters or fewer",
-  "profile.error.railwayStation.invalid_character": "Remove the special characters from the railway station"
+  "profile.error.railwayStation.invalid_character": "Remove the special characters from the railway station",
+  "profile.error.aadhaar.invalid": "Enter a valid 12-digit Aadhaar number",
+  "profile.aadhaar.removeQuestion": "Remove your Aadhaar number from your profile?",
+  "profile.aadhaar.removeConfirm": "Remove Aadhaar number",
+  "profile.aadhaar.label": "Aadhaar number",
+  "profile.aadhaar.hint": "12 digits. We store it encrypted and show only the last 4 digits."
 }

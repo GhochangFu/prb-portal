@@ -90,6 +90,7 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.railwayStation.required',
   'profile.error.railwayStation.too_long',
   'profile.error.railwayStation.invalid_character',
+  'profile.error.aadhaar.invalid',
 ];
 
 /** The text key of a field error. An unknown pair gives the key 'profile.error.generic'. */

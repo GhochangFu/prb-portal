@@ -19,10 +19,18 @@ export interface SectionFormProps {
   lang: Lang;
   title: string;
   save: SectionSave;
+  /** The text of the submit button. Default: Save. */
+  primaryLabel?: string | undefined;
   children: ReactNode;
 }
 
-export function SectionForm({ lang, title, save, children }: SectionFormProps): ReactElement {
+export function SectionForm({
+  lang,
+  title,
+  save,
+  primaryLabel,
+  children,
+}: SectionFormProps): ReactElement {
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     save.submit(event.currentTarget);
@@ -40,7 +48,7 @@ export function SectionForm({ lang, title, save, children }: SectionFormProps): 
         title={title}
         backHref={languageHref(PORTAL_ROUTES.profile, lang)}
         backLabel={t(lang, 'profile.cancel')}
-        primaryLabel={t(lang, 'profile.save')}
+        primaryLabel={primaryLabel ?? t(lang, 'profile.save')}
       >
         {children}
       </FormSection>

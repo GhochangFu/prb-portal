@@ -256,5 +256,10 @@
   "profile.error.postOffice.invalid_character": "ডাকঘরের নাম থেকে বিশেষ চিহ্নগুলি সরান",
   "profile.error.railwayStation.required": "নিকটতম রেল স্টেশনের নাম লিখুন",
   "profile.error.railwayStation.too_long": "রেল স্টেশনের নাম ১০০টি অক্ষর বা তার কম হতে হবে",
-  "profile.error.railwayStation.invalid_character": "রেল স্টেশনের নাম থেকে বিশেষ চিহ্নগুলি সরান"
+  "profile.error.railwayStation.invalid_character": "রেল স্টেশনের নাম থেকে বিশেষ চিহ্নগুলি সরান",
+  "profile.error.aadhaar.invalid": "১২ অঙ্কের সঠিক আধার নম্বর লিখুন",
+  "profile.aadhaar.removeQuestion": "আপনার প্রোফাইল থেকে আধার নম্বর সরাতে চান?",
+  "profile.aadhaar.removeConfirm": "আধার নম্বর সরান",
+  "profile.aadhaar.label": "আধার নম্বর",
+  "profile.aadhaar.hint": "১২টি অঙ্ক। আমরা এটি এনক্রিপ্ট করে রাখি এবং শুধু শেষ ৪টি অঙ্ক দেখাই।"
 }

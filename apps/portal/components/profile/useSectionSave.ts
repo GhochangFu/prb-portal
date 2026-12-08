@@ -49,8 +49,10 @@ export function useSectionSave(options: {
   check: (data: FormData) => CheckResult;
   /** The id of the field of an error path. Default: fieldIdOf. */
   fieldOf?: (path: string) => string;
+  /** Runs after a save, before the read view opens (for example to clear the fields). */
+  onSaved?: (form: HTMLFormElement) => void;
 }): SectionSave {
-  const { lang, section, check, fieldOf = fieldIdOf } = options;
+  const { lang, section, check, fieldOf = fieldIdOf, onSaved } = options;
   const router = useRouter();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
   const [notice, setNotice] = useState<'conflict' | 'failed' | undefined>(undefined);
@@ -76,6 +78,7 @@ export function useSectionSave(options: {
     const result = await saveSection(section, checked.body);
     switch (result.status) {
       case 'saved':
+        onSaved?.(form);
         router.push(`${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${section}`);
         router.refresh();
         return;
@@ -83,7 +86,8 @@ export function useSectionSave(options: {
         show(result.fields);
         break;
       case 'aadhaar_invalid':
-        show([{ path: 'aadhaar', code: 'aadhaar_invalid' }]);
+        // The same text as the browser check of the Aadhaar form.
+        show([{ path: 'aadhaar', code: 'invalid' }]);
         break;
       case 'conflict':
         setNotice('conflict');
