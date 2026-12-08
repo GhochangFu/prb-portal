@@ -1,10 +1,13 @@
 // The settings of the OTP service (loadOtpAppConfig, owner decision O1): the settings of the
-// process and the OTP settings of @prb/notify (item plan P1). A bad setting gives 1 ConfigError
-// that names the variables, never a value. The OTP service reads no database setting, no group
-// and no adapter setting. It reads its port from OTP_PORT (lead change L10).
+// process, the OTP settings of @prb/notify (item plan P1), the bot-check settings and the URL of
+// the recipient directory (R1-06). A bad setting gives 1 ConfigError that names the variables,
+// never a value. The OTP service reads no other database setting, no group and no adapter
+// setting. It reads its port from OTP_PORT (lead change L10).
+import { readFileSync } from 'node:fs';
+import { loadBotCheckConfig } from '@prb/bot-check';
 import { ConfigError } from '@prb/config';
 import { loadOtpConfig } from '@prb/notify';
-import { notifyTestEnv, testPassword } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadOtpAppConfig } from '../src/config.js';
 
@@ -14,14 +17,37 @@ function keys(): { OTP_HMAC_KEY: string; NOTIFY_JOB_KEY: string } {
   return { OTP_HMAC_KEY: env.OTP_HMAC_KEY, NOTIFY_JOB_KEY: env.NOTIFY_JOB_KEY };
 }
 
-// The settings of TC-R1-05-73, without the keys.
+const DIRECTORY_URL = 'postgres://prb_otp_dir@127.0.0.1:5432/prb_central';
+
+// The settings of TC-R1-05-73, without the 2 keys of notifyTestEnv(). The settings of the bot
+// check and the directory URL are in it (R1-06).
 function base(): Record<string, string> {
   return {
     NODE_ENV: 'test',
     OTP_PORT: '3100',
     LOG_LEVEL: 'info',
     REDIS_URL: 'redis://localhost:6379',
+    OTP_DIRECTORY_DATABASE_URL: DIRECTORY_URL,
+    ...accountTestEnv(),
   };
+}
+
+// The 5 numeric settings of the bot check: [name, lowest, highest].
+const NUMERIC = [
+  ['BOT_CHECK_DIFFICULTY_BITS', 8, 28],
+  ['BOT_CHECK_CHALLENGE_TTL_SECONDS', 60, 900],
+  ['BOT_CHECK_IP_FREE', 1, 10000],
+  ['BOT_CHECK_DEVICE_FREE', 1, 10000],
+  ['BOT_CHECK_WINDOW_SECONDS', 60, 86400],
+] as const;
+
+// The error shows no value of the environment.
+function expectNoValue(error: ConfigError, values: (string | undefined)[]): void {
+  for (const text of [error.message, String(error), JSON.stringify(error)]) {
+    for (const value of values) {
+      if (value !== undefined) expect(text).not.toContain(value);
+    }
+  }
 }
 
 function failure(load: () => unknown): ConfigError {
@@ -66,7 +92,9 @@ describe('loadOtpAppConfig', () => {
       redisUrl: 'redis://localhost:6379',
       logLevel: 'info',
       trustProxyHops: 0,
+      directoryDatabaseUrl: DIRECTORY_URL,
       otp: loadOtpConfig(env),
+      botCheck: loadBotCheckConfig(env),
     });
     expect(loadOtpAppConfig({ ...env, TRUST_PROXY_HOPS: '2' }).trustProxyHops).toBe(2);
     // PORT is the port of the API. It does not replace OTP_PORT.
@@ -81,6 +109,7 @@ describe('loadOtpAppConfig', () => {
       ['NODE_ENV', 'staging'],
       ['REDIS_URL', 'http://localhost:6379'],
       ['TRUST_PROXY_HOPS', '11'],
+      ['OTP_DIRECTORY_DATABASE_URL', 'http://localhost:5432/prb_central'],
     ] as const) {
       expect(failure(() => loadOtpAppConfig({ ...env, [name]: bad })).variables).toEqual([name]);
     }
@@ -92,16 +121,18 @@ describe('loadOtpAppConfig', () => {
       'NODE_ENV',
       'OTP_PORT',
       'REDIS_URL',
+      'OTP_DIRECTORY_DATABASE_URL',
       'LOG_LEVEL',
       'OTP_HMAC_KEY',
       'NOTIFY_JOB_KEY',
+      'BOT_CHECK_ADAPTER',
     ]);
     expect(error.message).toBe(
-      'Invalid or missing settings: NODE_ENV, OTP_PORT, REDIS_URL, LOG_LEVEL, OTP_HMAC_KEY, NOTIFY_JOB_KEY',
+      'Invalid or missing settings: NODE_ENV, OTP_PORT, REDIS_URL, OTP_DIRECTORY_DATABASE_URL, LOG_LEVEL, OTP_HMAC_KEY, NOTIFY_JOB_KEY, BOT_CHECK_ADAPTER',
     );
   });
 
-  it('TC-R1-05-73 (c) the OTP service reads no database setting and no group', () => {
+  it('TC-R1-05-73 (c) the OTP service reads 1 database setting, the directory URL, and no group', () => {
     const password = testPassword('app');
     const env = {
       ...base(),
@@ -113,5 +144,103 @@ describe('loadOtpAppConfig', () => {
     expect(config.port).toBe(3100);
     expect(JSON.stringify(config)).not.toContain(password);
     expect('apiGroup' in config || 'centralDatabaseUrl' in config).toBe(false);
+  });
+
+  it('TC-R1-06-03 (a) S1 loads with the defaults', () => {
+    const env = { ...base(), ...keys() };
+    const config = loadOtpAppConfig(env);
+    expect(config.directoryDatabaseUrl).toBe(DIRECTORY_URL);
+    expect(config.botCheck).toStrictEqual(loadBotCheckConfig(env));
+    // The defaults of the bot check, when no setting names a number.
+    const defaults = loadOtpAppConfig({
+      NODE_ENV: 'test',
+      OTP_PORT: '3100',
+      LOG_LEVEL: 'info',
+      REDIS_URL: 'redis://localhost:6379',
+      OTP_DIRECTORY_DATABASE_URL: DIRECTORY_URL,
+      BOT_CHECK_ADAPTER: 'pow',
+      BOT_CHECK_HMAC_KEY: env.BOT_CHECK_HMAC_KEY,
+      ...keys(),
+    });
+    expect(defaults.botCheck).toStrictEqual({
+      adapter: 'pow',
+      hmacKey: env.BOT_CHECK_HMAC_KEY,
+      difficultyBits: 18,
+      challengeTtlSeconds: 300,
+      ipFree: 10,
+      deviceFree: 5,
+      windowSeconds: 600,
+    });
+    expect(defaults.otp.otpTtlSeconds).toBe(600);
+  });
+
+  it.each(NUMERIC)('TC-R1-06-03 (b) the range of %s', (name, min, max) => {
+    const env = { ...base(), ...keys() };
+    expect(loadOtpAppConfig({ ...env, [name]: String(min) }).botCheck).toBeDefined();
+    expect(loadOtpAppConfig({ ...env, [name]: String(max) }).botCheck).toBeDefined();
+    for (const bad of [String(min - 1), String(max + 1)]) {
+      const error = failure(() => loadOtpAppConfig({ ...env, [name]: bad }));
+      expect(error.variables).toEqual([name]);
+      expectNoValue(error, [env.OTP_HMAC_KEY, env.NOTIFY_JOB_KEY, env.BOT_CHECK_HMAC_KEY]);
+    }
+  });
+
+  it('TC-R1-06-03 (c) the bot-check key needs 32 characters', () => {
+    const env = { ...base(), ...keys() };
+    const short = (env.BOT_CHECK_HMAC_KEY ?? '').slice(0, 31);
+    const error = failure(() => loadOtpAppConfig({ ...env, BOT_CHECK_HMAC_KEY: short }));
+    expect(error.variables).toEqual(['BOT_CHECK_HMAC_KEY']);
+    expectNoValue(error, [short, env.OTP_HMAC_KEY, env.NOTIFY_JOB_KEY]);
+  });
+
+  it('TC-R1-06-03 (d) pow needs BOT_CHECK_HMAC_KEY', () => {
+    const env = { ...base(), ...keys() };
+    const without = { ...env, BOT_CHECK_HMAC_KEY: undefined };
+    const error = failure(() => loadOtpAppConfig(without));
+    expect(error.variables).toEqual(['BOT_CHECK_HMAC_KEY']);
+    expectNoValue(error, [env.OTP_HMAC_KEY, env.NOTIFY_JOB_KEY, env.BOT_CHECK_HMAC_KEY]);
+  });
+
+  it('TC-R1-06-03 (e) the OTP service needs OTP_DIRECTORY_DATABASE_URL', () => {
+    const env = { ...base(), ...keys() };
+    const error = failure(() =>
+      loadOtpAppConfig({ ...env, OTP_DIRECTORY_DATABASE_URL: undefined }),
+    );
+    expect(error.variables).toEqual(['OTP_DIRECTORY_DATABASE_URL']);
+    const password = testPassword('otp-dir');
+    const bad = failure(() =>
+      loadOtpAppConfig({
+        ...env,
+        OTP_DIRECTORY_DATABASE_URL: `mysql://prb_otp_dir:${password}@localhost/prb_central`,
+      }),
+    );
+    expect(bad.variables).toEqual(['OTP_DIRECTORY_DATABASE_URL']);
+    expectNoValue(bad, [password, env.OTP_HMAC_KEY, env.NOTIFY_JOB_KEY, env.BOT_CHECK_HMAC_KEY]);
+    for (const scheme of ['postgres', 'postgresql']) {
+      const url = `${scheme}://prb_otp_dir@localhost:5432/prb_central`;
+      expect(
+        loadOtpAppConfig({ ...env, OTP_DIRECTORY_DATABASE_URL: url }).directoryDatabaseUrl,
+      ).toBe(url);
+    }
+  });
+
+  it('TC-R1-06-03 (names) no setting starts with AADHAAR', () => {
+    for (const file of [
+      '../src/config.ts',
+      '../../api/src/config.ts',
+      '../../../packages/bot-check/src/config.ts',
+      '../../../packages/notify/src/config.ts',
+    ]) {
+      expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toContain('AADHAAR');
+    }
+  });
+
+  it('TC-R1-06-04 the fake adapter is refused when NODE_ENV is production', () => {
+    const env = { ...base(), ...keys(), BOT_CHECK_ADAPTER: 'fake' };
+    const error = failure(() => loadOtpAppConfig({ ...env, NODE_ENV: 'production' }));
+    expect(error.variables).toEqual(['BOT_CHECK_ADAPTER']);
+    for (const nodeEnv of ['development', 'test']) {
+      expect(loadOtpAppConfig({ ...env, NODE_ENV: nodeEnv }).botCheck.adapter).toBe('fake');
+    }
   });
 });

@@ -23,6 +23,9 @@ const OUTSIDE_SERVICE = /recaptcha|hcaptcha|turnstile|captcha\.|https:\/\//i;
 const CAPTCHA_PACKAGE = /captcha|altcha/i;
 const KEY_NAME = 'BOT_CHECK_HMAC_KEY';
 const KEY_READER = 'packages/bot-check/src/config.ts';
+// The test settings of @prb/testing name the key too. The path is exact. No app can use this file
+// in production: no app has @prb/testing in its dependencies (checked below).
+const KEY_TEST_ENV = 'packages/testing/src/account-env.ts';
 
 describe('the bot-check source', () => {
   it('TC-R1-06-41 (b) no outside CAPTCHA service, and only the bot-check package reads BOT_CHECK_HMAC_KEY', () => {
@@ -63,7 +66,21 @@ describe('the bot-check source', () => {
       }
     }
     expect(sources.length).toBeGreaterThan(20);
-    expect(sources.filter((file) => text(file).includes(KEY_NAME))).toEqual([KEY_READER]);
+    expect(sources.filter((file) => text(file).includes(KEY_NAME)).sort()).toEqual(
+      [KEY_READER, KEY_TEST_ENV].sort(),
+    );
+    for (const name of readdirSync(join(repoRoot, 'apps'))) {
+      if (!existsSync(join(repoRoot, 'apps', name, 'package.json'))) continue;
+      const pkg = JSON.parse(text(`apps/${name}/package.json`)) as Record<
+        string,
+        Record<string, string> | undefined
+      >;
+      for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+        expect(Object.keys(pkg[field] ?? {}), `apps/${name} ${field}`).not.toContain(
+          '@prb/testing',
+        );
+      }
+    }
   });
 
   it('TC-R1-06-41 (b) (checks) the patterns find each kind of problem', () => {

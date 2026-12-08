@@ -96,6 +96,19 @@ const SEND_PARTS = [
   'decryptJobPayload',
 ];
 
+// The names of @prb/notify that a file of apps/api/src can import (item plan P4, S9).
+const API_USES = [
+  'loadOtpConfig',
+  'createOtpService',
+  'createNotifier',
+  'openNotificationQueue',
+  'normalizeRecipient',
+  'maskRecipient',
+  'ipLimitKey',
+  'windowNumber',
+  'OtpConfig',
+];
+
 describe('the OTP service and the worker', () => {
   it('TC-R1-05-76 the OTP service only adds jobs, the worker sends, and the API has no OTP code', () => {
     const otp = filesOf('apps/otp/src');
@@ -130,7 +143,26 @@ describe('the OTP service and the worker', () => {
       ).toEqual([]);
     }
 
+    // The API (candidate group, owner answer Q1) uses only the named exports of API_USES.
     expect(api.length).toBeGreaterThan(5);
-    expect(api.filter((file) => text(file).includes('@prb/notify'))).toEqual([]);
+    const imported = api.flatMap((file) => [
+      ...text(file).matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@prb\/notify'/g),
+    ]);
+    expect(imported.length).toBeGreaterThan(0);
+    const names = imported
+      .flatMap((match) => (match[1] ?? '').split(','))
+      .map(
+        (name) =>
+          name
+            .trim()
+            .replace(/^type\s+/, '')
+            .split(/\s+as\s+/)[0],
+      )
+      .filter((name) => name !== '');
+    expect(names.filter((name) => !API_USES.includes(name ?? ''))).toEqual([]);
+    // apps/otp can use @prb/accounts and @prb/bot-check, and never the database packages.
+    for (const name of ['@prb/db', '@prb/audit', 'pg', 'nodemailer']) {
+      expect(Object.keys(pkg.dependencies ?? {}), name).not.toContain(name);
+    }
   });
 });
