@@ -1,8 +1,8 @@
 // The settings of the API: the settings of all services (@prb/config) and, for the group
 // candidate, the settings of the candidate accounts (R1-06): the session, the login limits, the
 // Argon2 cost, the portal origin, the OTP settings (owner answer Q1), the bot check, and the
-// Aadhaar key ring of the profile (R1-12, owner decision 2). The admin group reads none of them. A bad setting gives 1 ConfigError that names the variables, never a
-// value: a value can be a key.
+// Aadhaar key ring of the profile (R1-12, owner decision 2). The admin group reads none of them.
+// A bad setting gives 1 ConfigError that names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
 import { type AppConfig, ConfigError, loadConfig, namesOf, portalOriginSchema } from '@prb/config';
@@ -24,7 +24,8 @@ export interface CandidateConfig {
   // 1 to 10, parallelism 1 to 16).
   argon2: Argon2Params;
   portalOrigin: string; // PORTAL_ORIGIN
-  // AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. JSON.stringify and inspect show only the key IDs.
+  // AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. JSON.stringify and inspect show only the key
+  // IDs.
   aadhaarKeys: AadhaarKeyRing;
 }
 
