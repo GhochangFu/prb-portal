@@ -17,6 +17,8 @@ import {
   IPA,
   ORIGIN,
   UA,
+  eventsOf,
+  records,
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
@@ -273,4 +275,24 @@ export function expectFieldErrors(
     requestId: res.headers['x-request-id'],
   });
   expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);
+}
+
+// The names of the base fields of the logger (for example level, time, group, msg): the keys of a
+// line login_succeeded of R1-06 without its own fields. The app must have a login line.
+export function baseFieldNames(c: ApiApp): string[] {
+  const line = eventsOf(c, 'login_succeeded')[0];
+  if (line === undefined) throw new Error('no line login_succeeded');
+  const own = new Set(['accountId', 'loginMasked', 'ip', 'requestId']);
+  return Object.keys(line).filter((key) => !own.has(key));
+}
+
+// Each value of each log line of the apps except time, as text.
+export function logValues(apps: readonly ApiApp[]): string[] {
+  return apps.flatMap((c) =>
+    records(c).flatMap((line) =>
+      Object.entries(line)
+        .filter(([key]) => key !== 'time')
+        .map(([, value]) => (typeof value === 'string' ? value : JSON.stringify(value))),
+    ),
+  );
 }
