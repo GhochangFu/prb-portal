@@ -38,6 +38,9 @@ export interface LoginInput {
   password: string;
   ip: string;
   requestId: string | null;
+  // The session token of the cookie of the request, if any. It is never used again: it ends after
+  // the new session exists (ASVS 3.3).
+  previousToken?: string;
   // The audit context of a write of the account of the login (the rehash). The actor is the
   // account of accountId.
   auditOf: (accountId: string, action: AuditAction) => AuditContext;
@@ -120,8 +123,24 @@ export class LoginService {
     await attempts.succeed(subject);
     await this.rehash(account, password, input);
     const { token } = await sessions.create(account.id);
+    await this.endPrevious(input);
     this.logger.info({ event: 'login_succeeded', accountId: account.id, ...fields }, 'login');
     return { token, registrationNumber: account.registrationNo };
+  }
+
+  // The previous session ends before the log line login_succeeded. An error of Redis gives 1 log
+  // line session_end_failed and 500: the answer sets no new cookie.
+  private async endPrevious(input: LoginInput): Promise<void> {
+    if (input.previousToken === undefined) return;
+    try {
+      await this.runtime.sessions.end(input.previousToken);
+    } catch (error) {
+      this.logger.error(
+        { event: 'session_end_failed', ...errorFields(error), requestId: input.requestId },
+        'session end failed',
+      );
+      throw new InternalServerErrorException();
+    }
   }
 
   // A new hash with the settings when the stored hash has lower settings (owner answer Q13). The

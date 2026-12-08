@@ -65,27 +65,18 @@ export class SessionController {
     const ip = clientIpOf(req);
     const requestId = requestIdOf(req);
     await this.botCheck(req, res, requestId, body.botCheck);
+    // A session cookie of the request is never used again: after the new session exists, the old
+    // session ends on the server (ASVS 3.3), before the log line login_succeeded. An error of
+    // Redis gives 500 and no new cookie.
+    const previous = cookieValue(req.headers.cookie, SESSION_COOKIE);
     const result = await this.logins.login({
       login,
       password: body.password,
       ip,
       requestId,
+      ...(previous === undefined ? {} : { previousToken: previous }),
       auditOf: (accountId, action) => loginAuditContextOf(req, accountId, action),
     });
-    // A session cookie of the request is never used again: after the new session exists, the old
-    // session ends on the server (ASVS 3.3). An error of Redis gives 500 and no new cookie.
-    const previous = cookieValue(req.headers.cookie, SESSION_COOKIE);
-    if (previous !== undefined) {
-      try {
-        await this.runtime.sessions.end(previous);
-      } catch (error) {
-        this.logger.error(
-          { event: 'session_end_failed', ...errorFields(error), requestId },
-          'session end failed',
-        );
-        throw new InternalServerErrorException();
-      }
-    }
     // append, not setHeader: an answer can set more than 1 cookie.
     res.append('Set-Cookie', cookieText(SESSION_COOKIE, result.token));
     return { registrationNumber: result.registrationNumber };
