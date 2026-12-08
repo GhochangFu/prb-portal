@@ -1,7 +1,7 @@
 // R1-06 migration 0006: the audit trigger writes a marker in place of the value of each column of
 // the redaction list (TC-R1-06-10). The trigger check reports a changed function body, and the
 // migration runner stops on it. R1-12 (TC-R1-12-11): the redaction lists with versions. The
-// central database gets the list with 2 pairs (0800_candidate_profile); a drive database keeps
+// central database gets the list with 2 pairs (0008_candidate_profile); a drive database keeps
 // the list of 0006.
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';

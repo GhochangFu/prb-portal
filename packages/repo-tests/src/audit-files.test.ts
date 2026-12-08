@@ -272,7 +272,7 @@ describe('the delete guard in the source files (R1-42)', () => {
     expect([...runner.matchAll(/'[0-9a-f]{64}'/g)]).toHaveLength(REDACTION_LISTS.length);
     expect(REDACTION_LISTS.map((l) => l.migration)).toEqual([
       '0006_audit_redaction',
-      '0800_candidate_profile',
+      '0008_candidate_profile',
     ]);
     for (const list of REDACTION_LISTS) {
       const text = readFileSync(join(repoRoot, listFile(list.migration)), 'utf8');

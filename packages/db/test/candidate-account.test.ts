@@ -124,7 +124,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
-        '0800_candidate_profile',
+        '0008_candidate_profile',
       ],
     });
 

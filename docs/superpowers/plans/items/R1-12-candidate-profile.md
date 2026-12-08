@@ -20,7 +20,7 @@ log. No Aadhaar number and no key is in an audit row, a log line, an answer or R
   the browser, no `node:` import): the field rules, the body forms (Zod) and the Verhoeff check.
   Only this package has SQL for the 4 tables.
 - **`@prb/db` (change).** 1 new central migration file (placeholder name
-  `central/0800_candidate_profile.sql`). The trigger check accepts a list of (migration file,
+  `central/0008_candidate_profile.sql`). The trigger check accepts a list of (migration file,
   digest) pairs: the newest applied file with a redaction list gives the digest. The drive
   databases keep the function body of `0006_audit_redaction`.
 - **`@prb/http` (change).** 3 new error codes, and the key `fields` in the body of
@@ -96,7 +96,7 @@ Then the lead agent tells the test designer.
 | P2  | The name rule comes from `@prb/accounts`. `packages/accounts/package.json` gets the entry `./name` for the file `rules/name.ts` (a file with no `node:` import). `@prb/profile/rules` imports `normalizeName` from `@prb/accounts/name`. No copy of the name rule.                                                                                                                                                                                                                                             |
 | P3  | The masters loader is in `@prb/profile`, not in `@prb/db`. Cause: the loader needs `withAudit` of `@prb/audit`, and `@prb/audit` already depends on `@prb/db` (a cycle). The command is `pnpm --filter @prb/profile cli masters load --file <path> --reason <text>`. It uses the login of the migrations (`prb_migrator`). The test-case notes say "a command of the database CLI": the command words (`masters load --file --reason`) and the outputs are the same.                                           |
 | P4  | The master fixture `M0` is `packages/profile/test/fixtures/masters-test.json` (the test-case file says `packages/db/test/fixtures/`). The loader tests are in `packages/profile/test`.                                                                                                                                                                                                                                                                                                                         |
-| P5  | The migration file has the placeholder name `0800_candidate_profile` (see "Migration number").                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| P5  | The migration file has the placeholder name `0008_candidate_profile` (see "Migration number").                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | P6  | Redaction list: only the new central file replaces `audit_record_change()` and `audit_trigger_problems()`. The drive databases keep the body of `0006_audit_redaction` (see "Redaction list design").                                                                                                                                                                                                                                                                                                          |
 | P7  | The largest JSON body of the candidate group is 16384 bytes (`CANDIDATE_BODY_LIMIT_BYTES`, a constant). The limit is on the JSON parser of the group, so it also applies to the R1-06 routes (their bodies are much smaller). A larger body gives `413` `payload_too_large` before the guard.                                                                                                                                                                                                                  |
 | P8  | `LoginGuard`: in the candidate group, the `Origin` check of a method that changes data runs first, also on a route that needs a session. So a request with no cookie and a wrong `Origin` gives `403` (TC-R1-12-36 (e)), and a request of another site makes no Redis read. Today the guard gives `401` first.                                                                                                                                                                                                 |
@@ -619,7 +619,7 @@ equal to its code and no `cause`.
 
 **Files:**
 
-- Create: `packages/db/migrations/central/0800_candidate_profile.sql`
+- Create: `packages/db/migrations/central/0008_candidate_profile.sql`
 - Modify: `packages/db/src/audit-triggers.ts`, `packages/db/src/migration-runner.ts`
 - Create (tests): `packages/db/test/candidate-profile.test.ts`
 - Modify (tests): `packages/db/test/audit-redaction.test.ts`,
@@ -630,7 +630,7 @@ equal to its code and no `cause`.
 
 ```ts
 // packages/db/src/audit-triggers.ts
-export const CANDIDATE_PROFILE_MIGRATION = '0800_candidate_profile';
+export const CANDIDATE_PROFILE_MIGRATION = '0008_candidate_profile';
 export interface RedactionList {
   migration: string; // the migration file that sets this function body
   columns: readonly (readonly [table: string, column: string])[];
@@ -708,7 +708,7 @@ The planner cannot calculate a SHA-256 value. The unit test below fails when the
 - [ ] **Step 1: Write the failing tests.**
   - `packages/db/test/audit-redaction.unit.test.ts`:
     - `it('TC-R1-12-11 (unit) the function body of the R1-12 file is auditRecordChangeSource()', ...)`:
-      the body of `audit_record_change()` in `central/0800_candidate_profile.sql` (read with the
+      the body of `audit_record_change()` in `central/0008_candidate_profile.sql` (read with the
       helper that the test of `0006` uses) is equal to `auditRecordChangeSource()`.
       `AUDIT_REDACTED_COLUMNS` is
       `[['candidate_account','password_hash'],['candidate_profile','aadhaar_ciphertext']]`. For
@@ -716,7 +716,7 @@ The planner cannot calculate a SHA-256 value. The unit test below fails when the
       is `list.digest`. `REDACTION_LISTS[0].digest` is
       `8f5dd9d2b8c4a04524eca8a4522207738f70a89a9c1bd6aaf3be5fba322dd7b9`.
     - `it('TC-R1-12-11 (unit) no drive file has the name of the central list file', ...)`: no file
-      of `packages/db/migrations/drive` is named `0800_candidate_profile.sql`, and the drive file
+      of `packages/db/migrations/drive` is named `0008_candidate_profile.sql`, and the drive file
       `0006_audit_redaction.sql` still has the body `auditRecordChangeSource(REDACTION_LISTS[0].columns)`.
   - `packages/db/test/audit-redaction.test.ts`:
     - `it('TC-R1-12-11 (a) the digest of 0006 is valid until the new file is applied', ...)`: a
@@ -2090,7 +2090,7 @@ store it encrypted and show only the last 4 digits.".
 
 ## Migration number
 
-The file has the placeholder name `packages/db/migrations/central/0800_candidate_profile.sql`.
+The file has the placeholder name `packages/db/migrations/central/0008_candidate_profile.sql`.
 The name obeys `MIGRATION_NAME_PATTERN` (`^[0-9]{4}_[a-z0-9_]+$`), sorts after each `00NN` file of
 the parallel items (R1-10 and R1-07 each add a central file), and sorts before the `9xxx` files of
 the tests. The lead agent takes the next free central number at the final merge.
@@ -2098,8 +2098,8 @@ the tests. The lead agent takes the next free central number at the final merge.
 The rename (example: to `0010_candidate_profile`):
 
 ```sh
-git mv packages/db/migrations/central/0800_candidate_profile.sql packages/db/migrations/central/0010_candidate_profile.sql
-git grep -l '0800_candidate_profile' | xargs sed -i 's/0800_candidate_profile/0010_candidate_profile/g'
+git mv packages/db/migrations/central/0008_candidate_profile.sql packages/db/migrations/central/0010_candidate_profile.sql
+git grep -l '0008_candidate_profile' | xargs sed -i 's/0008_candidate_profile/0010_candidate_profile/g'
 pnpm --filter @prb/db test && pnpm --filter @prb/audit test && pnpm --filter @prb/summary test && pnpm --filter @prb/test-world test && pnpm --filter @prb/repo-tests test && pnpm --filter api test
 ```
 
@@ -2113,7 +2113,7 @@ have the list of the central files: `packages/audit/test/anchor-migration.test.t
 `packages/repo-tests/src/audit-files.test.ts`, and `README.md`. The rename changes no function
 body, so the digest does not change. The new name must sort after each central file that is
 already applied in a database (the runner gives `migration_order` if not). No database has the
-file `0800` applied before the merge, except test containers.
+file `0800` applied before the merge, except test containers. At the merge the file took the number `0008` (main had 0001 to 0007).
 
 ## Redaction list design (TC-R1-12-11)
 
@@ -2140,7 +2140,7 @@ databases keep the body of `0006_audit_redaction`.
 | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------- |
 | TC-R1-06-10                                                                             | `packages/db/test/audit-redaction.unit.test.ts`, `audit-redaction.test.ts` | The list has 2 pairs. The file text check is for each item of `REDACTION_LISTS`: central `0006` and drive `0006` have the body of list 1; the R1-12 file has the body of list 2. Step (b) removes `candidate_profile.aadhaar_ciphertext` or `candidate_account.password_hash` from the body of a migrated central database: each gives `redaction_list_changed`. | Redaction of Aadhaar     | 4       |
 | TC-R1-42-68                                                                             | `packages/repo-tests/src/audit-files.test.ts`                              | The query text of the runner has a parameter in place of the digest. The test puts each digest of `REDACTION_LISTS` in that place and compares with the body of `audit_trigger_problems()` in the file of that list. The count of digests in the source is the length of `REDACTION_LISTS`.                                                                      | Digest as a parameter    | 4       |
-| Tests with the list of the central migration files                                      | See "Migration number"                                                     | The list gets `0800_candidate_profile`.                                                                                                                                                                                                                                                                                                                          | New file                 | 4       |
+| Tests with the list of the central migration files                                      | See "Migration number"                                                     | The list gets `0008_candidate_profile`.                                                                                                                                                                                                                                                                                                                          | New file                 | 4       |
 | TC-R1-06-03                                                                             | `apps/api/test/config.test.ts`                                             | (a) the expected settings object has `aadhaarKeys` (compare `toJSON()`). (order) the list of names ends with `AADHAAR_ENC_KEYS`, `AADHAAR_ENC_ACTIVE_KEY_ID`. (names) the text "no setting starts with `AADHAAR`" changes: only the candidate group reads the 2 names, and the admin group reads none.                                                           | Owner decision 2         | 6       |
 | TC-R1-06-04                                                                             | `packages/repo-tests/src/env-example.test.ts`                              | Before `loadApiConfig` of the parsed `.env.example`, the test adds the 2 key settings made at run time (the file has them only as comment lines).                                                                                                                                                                                                                | Owner decision 2         | 6       |
 | TC-R1-05-78                                                                             | `packages/repo-tests/src/env-example.test.ts`                              | No change of the sorted list of names: the 2 names are only in comment lines, and the test reads the active lines. See "Notes for the lead agent" point 2.                                                                                                                                                                                                       | TC-R1-12-01              | 6       |
@@ -2209,7 +2209,7 @@ there and tells the lead agent.
    - the loader is a command of `@prb/profile`, not of the database CLI (planner decision P3);
    - `M0` is `packages/profile/test/fixtures/masters-test.json`, and the loader tests are in
      `packages/profile/test` (P4);
-   - the migration name is the placeholder `0800_candidate_profile`, not `0008_candidate_profile`
+   - the migration name is the placeholder `0008_candidate_profile`, not `0008_candidate_profile`
      (P5);
    - the table "tests that change" says that the sorted list of names of TC-R1-05-78 gets the 2
      key names. TC-R1-12-01 says that the 2 names are only in comment lines. Both cannot be

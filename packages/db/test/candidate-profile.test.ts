@@ -1,4 +1,4 @@
-// R1-12 central migration 0800_candidate_profile: the master tables district, subdivision and
+// R1-12 central migration 0008_candidate_profile: the master tables district, subdivision and
 // police_station, and the table candidate_profile with the encrypted Aadhaar columns
 // (TC-R1-12-07, TC-R1-12-08, TC-R1-12-09). packages/db has no API: the rows are made by SQL as
 // prb_migrator with prb.actor_id dba-test and prb.reason test. The masters are the rows of M0
@@ -609,7 +609,7 @@ describe('R1-12 the central tables of the candidate profile', () => {
     expect(await rowState(u2)).toMatchObject({ rows: [] });
 
     // (i) a valid row: 1 row and 1 audit_change row of prb_migrator. The Aadhaar ciphertext is a
-    // marker in the audit row (the redaction list of 0800).
+    // marker in the audit row (the redaction list of 0008).
     await asMigrator((client) =>
       insertProfile(
         client,

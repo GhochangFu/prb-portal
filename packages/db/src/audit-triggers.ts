@@ -3,7 +3,7 @@
 // trigger missing, changed or disabled fails. The SQL functions are in migration 0002. Central
 // migration 0004 replaces audit_ensure_triggers() and audit_trigger_problems() (lead change L9).
 // Migration 0006 (R1-06) replaces audit_record_change() and audit_trigger_problems(): the
-// redaction list. Central migration 0800 (R1-12) replaces them again: the redaction list with 2
+// redaction list. Central migration 0008 (R1-12) replaces them again: the redaction list with 2
 // pairs.
 import { createHash } from 'node:crypto';
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
@@ -19,7 +19,7 @@ export const DELETE_GUARD_MIGRATION = '0005_audit_delete_guard';
 export const REDACTION_MIGRATION = '0006_audit_redaction';
 // The central file of R1-12 (candidate profile). It sets the redaction list with the Aadhaar
 // column. Each other source file uses this constant, not the name.
-export const CANDIDATE_PROFILE_MIGRATION = '0800_candidate_profile';
+export const CANDIDATE_PROFILE_MIGRATION = '0008_candidate_profile';
 
 // A redaction list: fixed pairs of table and column. The trigger writes a marker
 // {"redacted": true, "changed": <boolean>} in old_row and new_row in place of the value.
@@ -156,7 +156,7 @@ export interface TriggerProblem {
 }
 
 // The trigger check (finding I2): one fixed text, the same as the body of audit_trigger_problems()
-// of the file of each redaction list (0006 central and drive, 0800 central; a drive has no table
+// of the file of each redaction list (0006 central and drive, 0008 central; a drive has no table
 // notification_log), with the digest of the list as a parameter in place of the literal. R1-06:
 // the problem redaction_list_changed of audit_record_change when the digest of its body is not
 // the digest of the redaction list of the database, when it is not security definer, or when its

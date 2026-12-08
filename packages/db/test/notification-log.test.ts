@@ -238,7 +238,7 @@ describe('the central table notification_log', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
-        '0800_candidate_profile',
+        '0008_candidate_profile',
       ],
     });
     await withClient(async (client) => {

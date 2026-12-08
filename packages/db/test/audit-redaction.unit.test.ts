@@ -128,7 +128,7 @@ describe('the redaction list of the audit trigger', () => {
 
   it('TC-R1-12-11 (unit) the function body of the R1-12 file is auditRecordChangeSource()', () => {
     const file = migrationFile('central', CANDIDATE_PROFILE_MIGRATION);
-    expect(CANDIDATE_PROFILE_MIGRATION).toBe('0800_candidate_profile');
+    expect(CANDIDATE_PROFILE_MIGRATION).toBe('0008_candidate_profile');
     expect(oneSpace(replacedBody(file, 'audit_record_change'))).toBe(
       oneSpace(auditRecordChangeSource()),
     );
