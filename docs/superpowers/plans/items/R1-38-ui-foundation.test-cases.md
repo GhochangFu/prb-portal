@@ -47,6 +47,9 @@ browser and the font files:
 - TC-R1-38-10: the Bengali font files have no space character, so Public Sans draws the spaces of
   Bengali text. The test checks that Noto Sans Bengali draws each character that is not a space,
   and that Public Sans draws only the spaces.
+- TC-R1-38-40: "Save and continue as wide as the panel body" is measured against the content box
+  of the panel body (its width without the padding), with a tolerance of 1 px. The button is in
+  the content box, so the border box of the panel body is always wider.
 
 This is a decision of the lead agent, not an owner decision.
 
