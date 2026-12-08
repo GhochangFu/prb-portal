@@ -57,7 +57,10 @@ export function defineVectorSuite(options: SuiteOptions): void {
   const { tc } = options;
 
   it(`${tc} the page has the time zone and the locale of the case`, () => {
-    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(options.timeZone);
+    // ICU can give an older name of the same zone (Asia/Calcutta for Asia/Kolkata).
+    const zone = new Intl.DateTimeFormat('en', { timeZone: options.timeZone }).resolvedOptions()
+      .timeZone;
+    expect([options.timeZone, zone]).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone);
     expect(new Date(2024, 0, 1).getTimezoneOffset()).toBe(options.offsetMinutes);
     expect(navigator.language).toBe(options.locale);
     if (options.bengaliDigits) {

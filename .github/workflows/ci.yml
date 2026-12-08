@@ -129,6 +129,7 @@ jobs:
       - name: e2e (Playwright)
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
+          pnpm --filter @prb/rules test:browser
           pnpm turbo run build --filter=portal --filter=console
           pnpm --filter portal --filter console test:e2e
       - name: summary
