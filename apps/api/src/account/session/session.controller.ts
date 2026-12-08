@@ -8,6 +8,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpException,
   Inject,
   InternalServerErrorException,
   Post,
@@ -15,6 +16,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { AccountRuleError, PASSWORD_MAX, parseLogin, type LoginId } from '@prb/accounts';
+import { DEVICE_COOKIE, enforceBotCheck } from '@prb/bot-check';
 import { errorFields } from '@prb/audit';
 import { LOGGER, cookieText, cookieValue } from '@prb/http';
 import type { Request, Response } from 'express';
@@ -55,7 +57,8 @@ export class SessionController {
   ) {}
 
   // The checks of the body come before any hash: a bad login text or a password of more than 128
-  // code points in NFC gives 400.
+  // code points in NFC gives 400. Then the bot check (owner answer Q16): a refused login (428)
+  // reads no account, takes no try of the lock and runs no hash.
   @Public()
   @Post()
   @HttpCode(200)
@@ -70,6 +73,7 @@ export class SessionController {
     }
     const ip = clientIpOf(req);
     const requestId = requestIdOf(req);
+    await this.botCheck(req, res, ip, requestId, body.botCheck);
     const result = await this.logins.login({
       login,
       password: body.password,
@@ -94,6 +98,38 @@ export class SessionController {
     // append, not setHeader: an answer can set more than 1 cookie.
     res.append('Set-Cookie', cookieText(SESSION_COOKIE, result.token));
     return { registrationNumber: result.registrationNumber };
+  }
+
+  // The gate of the bot check, with the action login. A new device gets the device cookie. An
+  // error of the gate (Redis) gives 1 log line and 500.
+  private async botCheck(
+    req: Request,
+    res: Response,
+    ip: string,
+    requestId: string | null,
+    solution: unknown,
+  ): Promise<void> {
+    try {
+      await enforceBotCheck(
+        this.runtime.botCheck,
+        {
+          action: 'login',
+          ip,
+          deviceId: cookieValue(req.headers.cookie, DEVICE_COOKIE),
+          solution,
+        },
+        {
+          requestId,
+          logger: this.logger,
+          // append, not setHeader: the login also sets the session cookie.
+          setCookie: (text) => res.append('Set-Cookie', text),
+        },
+      );
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error({ event: 'login_error', ...errorFields(error), requestId }, 'login error');
+      throw new InternalServerErrorException();
+    }
   }
 
   // The times to the idle end and to the absolute end, in whole seconds (rounded up). The idle

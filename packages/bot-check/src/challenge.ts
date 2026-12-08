@@ -5,7 +5,8 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
 
-export const BOT_CHECK_ACTIONS = ['otp_request', 'registration'] as const;
+// The login has the bot check too (owner answer Q16).
+export const BOT_CHECK_ACTIONS = ['otp_request', 'registration', 'login'] as const;
 export type BotCheckAction = (typeof BOT_CHECK_ACTIONS)[number];
 
 export interface IssuedChallenge {

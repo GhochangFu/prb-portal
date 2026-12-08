@@ -835,7 +835,9 @@ lower settings (1 audit row `account.password_rehash`).
 
 The login lock is only in Redis. It counts the logins of 1 account (with the mobile number or the
 registration number) and, with the same rules, the logins of 1 login text with no account. A try
-counts before the hash, so tries at the same time cannot pass the limit.
+counts before the hash, so tries at the same time cannot pass the limit. The login also has the
+bot check (action `login`, with the same free limits as the OTP request and the registration):
+above a limit, a login without a solution gets `428` before any account is read.
 
 | Variable                          | Values                                                                                                                    |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

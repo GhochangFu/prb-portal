@@ -17,6 +17,7 @@ export { REGISTRATION_NO_PATTERN, registrationNumber } from './registration-numb
 export { hashPassword, needsRehash, verifyPassword } from './password-hash.js';
 export type { Argon2Params } from './password-hash.js';
 export {
+  ACCOUNT_OBJECT_TYPE,
   AccountConflictError,
   AccountStoreError,
   accountHasEmail,

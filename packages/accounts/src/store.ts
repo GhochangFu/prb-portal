@@ -60,6 +60,10 @@ interface AccountRow {
   password_changed_at: Date;
 }
 
+// The objectType of the audit rows of an account (the name of its table). Only this package names
+// the table: the other packages use this constant.
+export const ACCOUNT_OBJECT_TYPE = 'candidate_account';
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFLICT_KEYS: Readonly<Record<string, 'mobile' | 'email'>> = {
   candidate_account_mobile_key: 'mobile',

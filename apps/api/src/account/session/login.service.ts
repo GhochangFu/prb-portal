@@ -13,6 +13,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import {
+  ACCOUNT_OBJECT_TYPE,
   findAccountByLogin,
   updatePasswordHash,
   type CandidateAccount,
@@ -132,13 +133,13 @@ export class LoginService {
     input: LoginInput,
   ): Promise<void> {
     const { hasher, db, now } = this.runtime;
-    if (!hasher.needsRehash(account.passwordHash)) return;
     const fields = { accountId: account.id, requestId: input.requestId };
     try {
+      if (!hasher.needsRehash(account.passwordHash)) return;
       const passwordHash = await hasher.hash(password);
       const context = input.auditOf(account.id, {
         action: 'account.password_rehash',
-        objectType: 'candidate_account',
+        objectType: ACCOUNT_OBJECT_TYPE,
         objectId: account.id,
       });
       await withAudit(db, context, async (trx) => {
