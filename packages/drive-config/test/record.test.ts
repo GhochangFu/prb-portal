@@ -164,11 +164,11 @@ describe('drive-config record', () => {
       {
         operation: 'INSERT',
         db_user: 'prb_migrator',
-        // The run goes through withAudit (gate repair of the owner review): the trigger row has
-        // the same actor context as the audit_event row.
-        actor_id: ACTOR,
-        actor_role: 'system',
-        reason: REASON,
+        // The trigger takes the actor context only from a prb_app session; for the migration
+        // login the row names the login (db_user). The actor is in the audit_event row.
+        actor_id: null,
+        actor_role: null,
+        reason: null,
         row_key: { drive_code: CODE, version: 1 },
         content_hash: hash,
       },
