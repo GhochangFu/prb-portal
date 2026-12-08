@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
   accountTestEnv,
   notifyTestEnv,
+  staffTestEnv,
   startPostgres,
   startRedis,
   type StartedService,
@@ -41,8 +42,9 @@ describe('api image', () => {
   ] as const)('TC-R1-01-37 group %s serves its routes only', async (group, other, port) => {
     const name = `prb-api-test-${group}`;
     // The candidate group reads the OTP settings and the settings of the candidate accounts (R1-06);
-    // the admin group reads none of them. The OTP routes are in the image otp (owner decision O1).
-    const settings = { ...notifyTestEnv(), ...accountTestEnv() };
+    // the admin group reads none of them: it reads the settings of the staff accounts (R1-07). The
+    // OTP routes are in the image otp (owner decision O1).
+    const settings = { ...notifyTestEnv(), ...accountTestEnv(), ...staffTestEnv() };
     execFileSync('docker', [
       'run',
       '--detach',

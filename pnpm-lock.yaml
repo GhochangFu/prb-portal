@@ -76,6 +76,9 @@ importers:
       '@prb/notify':
         specifier: workspace:*
         version: link:../../packages/notify
+      '@prb/staff':
+        specifier: workspace:*
+        version: link:../../packages/staff
       bullmq:
         specifier: ^6.7.10
         version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
@@ -571,6 +574,9 @@ importers:
       '@prb/notify':
         specifier: workspace:*
         version: link:../notify
+      '@prb/staff':
+        specifier: workspace:*
+        version: link:../staff
       '@prb/summary':
         specifier: workspace:*
         version: link:../summary

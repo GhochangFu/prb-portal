@@ -1,12 +1,13 @@
 // The settings of the API: the settings of all services (@prb/config) and, for the group
 // candidate, the settings of the candidate accounts (R1-06): the session, the login limits, the
 // Argon2 cost, the portal origin, the OTP settings (owner answer Q1) and the bot check. The admin
-// group reads none of them. A bad setting gives 1 ConfigError that names the variables, never a
-// value: a value can be a key.
+// group reads none of them: it reads the settings of the staff accounts (R1-07). A bad setting
+// gives 1 ConfigError that names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
 import { type AppConfig, ConfigError, loadConfig, namesOf, portalOriginSchema } from '@prb/config';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
+import { loadStaffConfig, type StaffConfig } from '@prb/staff';
 import { z } from 'zod';
 
 export interface CandidateConfig {
@@ -25,8 +26,9 @@ export interface CandidateConfig {
   portalOrigin: string; // PORTAL_ORIGIN
 }
 
-// candidate is null in the admin group.
-export type ApiConfig = AppConfig & { candidate: CandidateConfig | null };
+// candidate is null in the admin group. staff is there only in the admin group: the candidate
+// group has no staff field.
+export type ApiConfig = AppConfig & { candidate: CandidateConfig | null; staff?: StaffConfig };
 
 // A whole number from min to max (at most 7 digits). No value gives the default.
 function wholeNumber(min: number, max: number, fallback: number) {
@@ -59,8 +61,9 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
 export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
   const names = namesOf(() => loadConfig(env));
   if (env.API_GROUP !== 'candidate') {
+    if (env.API_GROUP === 'admin') names.push(...namesOf(() => loadStaffConfig(env)));
     if (names.length > 0) throw new ConfigError(names);
-    return { ...loadConfig(env), candidate: null };
+    return { ...loadConfig(env), candidate: null, staff: loadStaffConfig(env) };
   }
   const schema = candidateSchema(env);
   const result = schema.safeParse(env);

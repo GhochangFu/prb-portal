@@ -131,12 +131,13 @@ limit.
 | `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database. |
 | `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.            |
 | `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.            |
-| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only the tool of `@prb/db`.          |
+| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.     |
 | `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                      |
 | `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.         |
 | `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).     |
 
-The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts).
+The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
+settings of the staff accounts are in [Staff accounts](#staff-accounts).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
@@ -955,7 +956,8 @@ and `packages/bot-check` (`@prb/bot-check`).
 ### Settings
 
 The candidate group of the API (`apps/api`, `API_GROUP=candidate`) reads the settings of the
-table below, and the OTP settings and the bot-check settings. The admin group reads none of them.
+table below, and the OTP settings and the bot-check settings. The admin group reads none of them,
+except the 3 Argon2 settings (see [Staff accounts](#staff-accounts)).
 The OTP service reads the bot-check settings and `OTP_DIRECTORY_DATABASE_URL`.
 
 The OTP service and the candidate group must have the same `REDIS_URL`, `OTP_HMAC_KEY`,
@@ -1252,6 +1254,37 @@ Q11); the worker sends them. An error of the queue does not fail the answer
 | `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                                                                         |
 | `account_security_notice_sms`   | sms     | `1007000000000000015` | After a password reset or a password change (to the mobile number); after a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number). |
 | `account_security_notice_email` | email   | —                     | After a change of the e-mail address, to the old address.                                                                                                                                             |
+
+## Staff accounts
+
+A staff member has a personal account in the admin group of the API (`API_GROUP=admin`, R1-07).
+The login has 2 steps: a password, then an authenticator code or a recovery code. The code is in
+`apps/api/src/staff` and `packages/staff` (`@prb/staff`).
+
+### Settings
+
+The admin group of the API reads the settings of the table below and the 3 Argon2 settings of
+[Candidate accounts](#settings-2) (the same ranges and defaults). The candidate group reads none of
+them. A bad or missing setting stops the service with exit code 1. The message names the variables
+and never shows a value.
+
+`STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` are secrets. They come from the secret manager into
+the environment. Never put a real key in a file. `STAFF_TOTP_KEY` encrypts the authenticator
+secrets in the database: a new key makes each stored secret unreadable.
+
+| Variable                             | Values                                                                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                         |
+| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                          |
+| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes. |
+| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                          |
+| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                       |
+| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                              |
+| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong tries in 1 window that lock the login of 1 account.                                                                      |
+| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of the wrong tries.                                                                                           |
+| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. Time of a lock.                                                                                                           |
+| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP address in 1 window.                                                                                 |
+| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                               |
 
 ## Rule engine
 

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigError, type ApiGroup } from '@prb/config';
-import { accountTestEnv, notifyTestEnv } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
 import request from 'supertest';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/app.factory.js';
@@ -58,6 +58,7 @@ describe('no OTP route in apps/api', () => {
       CENTRAL_DATABASE_URL: urls.postgresUrl,
       REDIS_URL: urls.redisUrl,
       LOG_LEVEL: 'info',
+      ...staffTestEnv(),
     });
     expect(config.candidate).toBeNull();
     expect('otp' in config).toBe(false);
