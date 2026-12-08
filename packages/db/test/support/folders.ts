@@ -1,5 +1,11 @@
 // A copy of a real migration folder with extra or edited files, for the tests. The copy is in a
 // new directory under the system temp directory.
+// R1-06: a folder with `only` and without 0006_audit_redaction gives a state before 0006. There,
+// the runner query (auditTriggerProblems) reports audit_record_change: redaction_list_changed and
+// the function audit_trigger_problems() of 0005 or older does not; the runner does not fail on it
+// (redactionRequired is false). States before 0006: stateU and stateP (@prb/test-world and
+// summary-migrate.test.ts), the folders up to 0004 or 0005 of delete-guard-runner.test.ts, and
+// the start states of audit-default-rights, notification-log and summary-migrate tests.
 import { copyFile, cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

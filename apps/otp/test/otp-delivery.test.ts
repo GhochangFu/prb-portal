@@ -1,5 +1,6 @@
 // The way of an OTP from the request route through the queue to the fake adapters and to
 // notification_log, with the notification worker W of @prb/notify (R1-05, item plan P3).
+import { DEVICE_COOKIE } from '@prb/bot-check';
 import { TransientSendError } from '@prb/notify';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -19,7 +20,7 @@ import type { CandidateApp, OtpApiWorld, Row } from './otp-world.js';
 const world = useOtpApiWorld({ postgres: true });
 
 const SMS_TEXT =
-  ' is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB';
+  ' is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB';
 
 async function onlyJobId(w: OtpApiWorld): Promise<string> {
   const jobs = await w.jobs();
@@ -61,7 +62,7 @@ function expectVerified(res: request.Response): string {
 
 // The highest TTL in seconds of each kind of OTP key: its life or window plus 60 s.
 const TTL_MAX: [string, number][] = [
-  ['otp:state:', 360],
+  ['otp:state:', 660],
   ['otp:token:', 660],
   ['otp:cooldown:', 120],
   ['otp:rcpt:', 3660],
@@ -118,7 +119,14 @@ describe('delivery of an OTP', () => {
       channel: 'sms',
       recipient: '9876500001',
     });
-    expect(res.headers['set-cookie']).toBeUndefined();
+    // No session cookie. The only cookie is the device cookie of the bot check (R1-06).
+    expect(res.headers['set-cookie']).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^${DEVICE_COOKIE}=[A-Za-z0-9_-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$`,
+        ),
+      ),
+    ]);
     expectAccepted(res);
     await w.idle();
 
@@ -409,4 +417,28 @@ describe('delivery of an OTP', () => {
       expect(text.includes(secret)).toBe(false);
     }
   });
+
+  it.each([
+    ['300', 5],
+    ['600', 10],
+  ] as const)(
+    'TC-R1-06-123 with OTP_TTL_SECONDS=%s the SMS and the e-mail say %i minutes',
+    async (ttl, minutes) => {
+      const w = world();
+      w.configure({ OTP_TTL_SECONDS: ttl });
+      await w.startW();
+      const app = await w.candidate();
+      const accepted = `{"status":"accepted","expiresInSeconds":${ttl},"resendAfterSeconds":60}`;
+      expectAccepted(await app.post(REQUEST, sms('9876500003')), accepted);
+      expectAccepted(await app.post(REQUEST, email('m9876500003@example.test')), accepted);
+      await w.idle();
+      const valid = `It is valid for ${String(minutes)} minutes.`;
+      expect(w.fs.sent.map((m) => m.text.slice(6))).toEqual([
+        ` is your OTP for WBPRB registration. ${valid} Do not share it with anyone. - WBPRB`,
+      ]);
+      expect(w.fe.sent.map((m) => m.text.slice(6))).toEqual([
+        ` is your OTP for WBPRB registration. ${valid} Do not share it with anyone.`,
+      ]);
+    },
+  );
 });

@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { auditTriggerProblems, DELETE_GUARD_MIGRATION } from '../src/audit-triggers.js';
+import {
+  auditTriggerProblems,
+  DELETE_GUARD_MIGRATION,
+  REDACTION_MIGRATION,
+} from '../src/audit-triggers.js';
 import { createDriveDatabase, migrateAllDrives, migrateCentral } from '../src/index.js';
 import { executeMigrationSql } from '../src/migration-sql.js';
 import { releaseClaim } from '../src/registry.js';
@@ -316,14 +320,20 @@ describe('R1-42 the migration runner', () => {
     };
 
     expect(await migrateCentral({ url: world.migratorUrl })).toMatchObject({
-      applied: [DELETE_GUARD_MIGRATION, '0006_drive_config_version'],
+      applied: [
+        DELETE_GUARD_MIGRATION,
+        '0006_audit_anchor',
+        REDACTION_MIGRATION,
+        '0007_candidate_account',
+        '0008_drive_config_version',
+      ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     expect(drives).toMatchObject({
       status: 'ok',
       drives: [
-        { code: 'drive_a', applied: [DELETE_GUARD_MIGRATION] },
-        { code: 'drive_b', applied: [DELETE_GUARD_MIGRATION] },
+        { code: 'drive_a', applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION] },
+        { code: 'drive_b', applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION] },
       ],
     });
     expect(await data()).toEqual(rowsBefore);
@@ -384,8 +394,14 @@ describe('R1-42 the migration runner', () => {
       drives: [{ code: 'drive_o', applied: [DELETE_GUARD_MIGRATION] }],
     });
     expect(await guardOf(CENTRAL, 't_old')).toEqual([{ type: 42, enabled: 'O' }]);
+    // R1-06: a database at 0005 is a state before 0006. The runner query reports the body of
+    // audit_record_change() of 0005, and the 0005 function does not; the runner does not fail on
+    // it before 0006 (redactionRequired is false: the runs above gave no error).
     for (const database of [CENTRAL, driveDb('drive_o')]) {
-      expect(await bothChecks(database, '')).toEqual({ runner: [], fn: [] });
+      expect(await bothChecks(database, '')).toEqual({
+        runner: [{ table_name: 'audit_record_change', problem: 'redaction_list_changed' }],
+        fn: [],
+      });
     }
   });
 });

@@ -1,0 +1,265 @@
+// The password reset with an OTP (design 16, owner answers Q5, Q9, Q12 and Q17): the OTP goes only
+// to the mobile number of the account. The answers do not show whether an account exists (Review
+// Focus 5): a mobile login with no account gets the decoy of the OTP service, a registration number
+// with no account gets a decoy mobile number and the decoy service, and a limit of R1-05 gives the
+// same answer as a request or a verify under the limit (owner answer Q17). The complete checks the
+// token before the rules with the data of the account, changes the hash 1 time for 1 token in
+// withAudit, then ends all sessions, removes the login lock and adds the security notice. The log
+// lines have the account ID, the IP address and the request ID only: never the mobile number, a
+// password, a hash, a code or a token.
+import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  ACCOUNT_OBJECT_TYPE,
+  checkPasswordRules,
+  findAccountByLogin,
+  normalizePassword,
+  updatePasswordHash,
+  type CandidateAccount,
+  type LoginId,
+} from '@prb/accounts';
+import { errorFields, withAudit } from '@prb/audit';
+import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
+import type { OtpService } from '@prb/notify';
+import type { Request } from 'express';
+import type { Logger } from 'pino';
+import { anonymousAuditContextOf } from '../../audit/request-audit.js';
+import type { AccountRuntime } from '../account.runtime.js';
+import { sendNotices } from '../notices.js';
+import { applyPasswordRules } from '../password-rules.js';
+import { accountSubject } from '../session/login-attempts.store.js';
+import { ACCOUNT_RUNTIME } from '../tokens.js';
+import { decoyMobile } from './decoy.js';
+
+// The values of resolve: the mobile number of the OTP calls, the account (when one exists) and the
+// OTP service for the number.
+export interface ResetTarget {
+  mobile: string;
+  account: CandidateAccount | undefined;
+  service: OtpService;
+}
+
+export interface CompleteInput {
+  login: LoginId;
+  verificationToken: string;
+  newPassword: string;
+}
+
+// The answer of each OTP request of the reset (the body ACC).
+export interface ResetOtpAccepted {
+  status: 'accepted';
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+}
+
+export interface ResetVerified {
+  verified: true;
+  verificationToken: string;
+}
+
+const PURPOSE = 'password_reset';
+const CHANNEL = 'sms';
+
+// The stored row changed between the read and the write (another change of the mobile number): no
+// row changed. The error rolls back the audit row too.
+class ResetRefused extends Error {
+  override readonly name = 'ResetRefused';
+}
+
+function verificationInvalid(): CodedHttpException {
+  return new CodedHttpException(422, 'verification_invalid');
+}
+
+@Injectable()
+export class PasswordResetService {
+  constructor(
+    @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
+  ) {}
+
+  // The mobile number that the OTP calls use for a login text, and the service for it.
+  async resolve(login: LoginId): Promise<ResetTarget> {
+    const { db, otp, otpDecoy, config } = this.runtime;
+    const account = await findAccountByLogin(db, login);
+    if (account !== undefined) return { mobile: account.mobile, account, service: otp };
+    // The OTP service makes the decoy of a mobile number with no account.
+    if (login.kind === 'mobile') return { mobile: login.mobile, account: undefined, service: otp };
+    return {
+      mobile: decoyMobile(config.sessionHmacKey, login.registrationNo),
+      account: undefined,
+      service: otpDecoy,
+    };
+  }
+
+  // The OTP request, after the bot check. A limited request gives the same answer as an accepted
+  // request (owner answer Q17): the R1-05 limit still applies, so no message goes out.
+  requestOtp(login: LoginId, req: Request): Promise<ResetOtpAccepted> {
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
+      const { mobile, service } = await this.resolve(login);
+      const ip = clientIpOf(req);
+      const result = await service.requestOtp({
+        purpose: PURPOSE,
+        channel: CHANNEL,
+        recipient: mobile,
+        ip,
+      });
+      if (result.status === 'limited') this.logLimited(ip, requestId, 'otp');
+      // The values of an accepted result of the OTP service.
+      const { otpTtlSeconds, resendCooldownSeconds } = this.runtime.config.otp;
+      return {
+        status: 'accepted',
+        expiresInSeconds: otpTtlSeconds,
+        resendAfterSeconds: resendCooldownSeconds,
+      };
+    });
+  }
+
+  // The verify. A limited verify gives the same 422 otp_invalid as a wrong code (owner answer
+  // Q17). Throws CodedHttpException (422 otp_invalid).
+  verifyOtp(login: LoginId, code: string, req: Request): Promise<ResetVerified> {
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
+      const { mobile, service } = await this.resolve(login);
+      const ip = clientIpOf(req);
+      const result = await service.verifyOtp({
+        purpose: PURPOSE,
+        channel: CHANNEL,
+        recipient: mobile,
+        code,
+        ip,
+      });
+      if ('status' in result) this.logLimited(ip, requestId, 'verify');
+      if (!('verified' in result) || !result.verified) {
+        throw new CodedHttpException(422, 'otp_invalid');
+      }
+      return { verified: true, verificationToken: result.verificationToken };
+    });
+  }
+
+  // The R1-05 limit refused a reset step: a server log line only, with no recipient and no login
+  // text. The answer is the same as for an accepted request or a wrong code (owner answer Q17).
+  private logLimited(ip: string, requestId: string | null, step: 'otp' | 'verify'): void {
+    this.logger.info({ event: 'password_reset_limited', ip, requestId, step }, 'reset limited');
+  }
+
+  // The complete. The order: the length of the password; the token, without its use; the rules
+  // with the data of the account; the use of the token; the write. Thus a wrong token never shows
+  // the data of an account (TC-R1-06-104), and a password that a rule refuses keeps the token.
+  // Throws CodedHttpException: 422 password_too_short | password_too_long |
+  // password_personal_data, 422 verification_invalid.
+  complete(input: CompleteInput, req: Request): Promise<void> {
+    const requestId = requestIdOf(req);
+    const password = applyPasswordRules(() => normalizePassword(input.newPassword));
+    return this.guarded(requestId, async () => {
+      const { hasher, db, now } = this.runtime;
+      const { mobile, account, service } = await this.resolve(input.login);
+      const target = {
+        purpose: PURPOSE,
+        channel: CHANNEL,
+        recipient: mobile,
+        token: input.verificationToken,
+      } as const;
+      if (!(await service.checkVerification(target)) || account === undefined) {
+        throw verificationInvalid();
+      }
+      applyPasswordRules(() => {
+        checkPasswordRules(password, account);
+      });
+      // The context is made before the consume: a bad req.ip (400) uses up no token.
+      const context = anonymousAuditContextOf(req, {
+        action: 'account.password_reset',
+        objectType: ACCOUNT_OBJECT_TYPE,
+        objectId: account.id,
+      });
+      if (!(await service.consumeVerification(target))) throw verificationInvalid();
+
+      const passwordHash = await hasher.hash(password);
+      try {
+        await withAudit(db, context, async (trx) => {
+          const changed = await updatePasswordHash(trx, {
+            id: account.id,
+            passwordHash,
+            now: now(),
+            expected: { mobile: account.mobile },
+            setChangedAt: true,
+          });
+          if (!changed) throw new ResetRefused();
+        });
+      } catch (error) {
+        if (error instanceof ResetRefused) throw verificationInvalid();
+        throw error;
+      }
+      await this.afterReset(account, clientIpOf(req), requestId);
+    });
+  }
+
+  // The steps after the commit (owner answer Q9): the end of all sessions, the removal of the lock,
+  // the notice and the log line. Each step runs, also when an earlier step fails. A failure gives 1
+  // log line password_reset_failed with changeCommitted true (the error of the first failed step)
+  // and InternalServerErrorException (500). The field is not passwordChanged: the logger hides each
+  // key that contains "password".
+  private async afterReset(
+    account: CandidateAccount,
+    ip: string,
+    requestId: string | null,
+  ): Promise<void> {
+    const { sessions, attempts } = this.runtime;
+    const failures: unknown[] = [];
+    const step = async (work: () => Promise<void>): Promise<void> => {
+      try {
+        await work();
+      } catch (error) {
+        failures.push(error);
+      }
+    };
+    await step(() => sessions.endAll(account.id));
+    await step(() => attempts.clear(accountSubject(account.id)));
+    // sendNotices never throws: an error of the queue gives its own log line.
+    await sendNotices(
+      this.runtime,
+      this.logger,
+      [
+        {
+          templateCode: 'account_security_notice_sms',
+          channel: 'sms',
+          recipient: account.mobile,
+          variables: {},
+          purpose: 'account_security_notice',
+        },
+      ],
+      requestId,
+    );
+    this.logger.info(
+      { event: 'password_reset_completed', accountId: account.id, ip, requestId },
+      'password reset completed',
+    );
+    if (failures.length > 0) {
+      this.logger.error(
+        {
+          event: 'password_reset_failed',
+          ...errorFields(failures[0]),
+          changeCommitted: true,
+          requestId,
+        },
+        'password reset failed',
+      );
+      throw new InternalServerErrorException();
+    }
+  }
+
+  // Runs work. An error of Redis, of the store or of the gate gives 1 log line
+  // password_reset_failed (the name and the code of the error) and InternalServerErrorException
+  // (500): its message never goes to the error filter.
+  async guarded<T>(requestId: string | null, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(
+        { event: 'password_reset_failed', ...errorFields(error), requestId },
+        'password reset failed',
+      );
+      throw new InternalServerErrorException();
+    }
+  }
+}

@@ -10,7 +10,7 @@ import { NOTIFICATION_QUEUE } from './job.js';
 import { createNotificationLogStore } from './log-store.js';
 import { createNotificationProcessor } from './processor.js';
 import type { NotifyLogger } from './processor.js';
-import { TEMPLATES, validateTemplates } from './templates.js';
+import { templatesFor, validateTemplates } from './templates.js';
 import type { TemplateRegistry } from './templates.js';
 
 // The pool of the log store: 10 connections.
@@ -31,7 +31,7 @@ export interface NotificationWorkerDeps {
   logger: NotifyLogger;
   sms: SmsAdapter;
   email: EmailAdapter;
-  templates?: TemplateRegistry;
+  templates?: TemplateRegistry; // default: templatesFor(config.otpTtlSeconds)
   now?: () => Date;
 }
 
@@ -40,7 +40,8 @@ export interface NotificationWorkerDeps {
 export async function startNotificationWorker(
   deps: NotificationWorkerDeps,
 ): Promise<{ close(): Promise<void> }> {
-  const templates = deps.templates ?? TEMPLATES;
+  // The OTP texts say the minutes of OTP_TTL_SECONDS of the settings (owner review 2 M6).
+  const templates = deps.templates ?? templatesFor(deps.config.otpTtlSeconds);
   validateTemplates(templates);
   const db = openDatabase<unknown>(parseConnectionUrl(deps.centralDatabaseUrl), LOG_POOL_MAX);
   const processor = createNotificationProcessor({

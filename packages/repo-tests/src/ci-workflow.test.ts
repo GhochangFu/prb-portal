@@ -92,6 +92,21 @@ describe('the timing tests in CI', () => {
   });
 });
 
+describe('the parallel test run in CI', () => {
+  it('TC-R1-06-126 the root test:ci script runs at most 4 package tasks at the same time', () => {
+    const root = JSON.parse(readFileSync(`${repoRoot}package.json`, 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    // All packages share 1 PostgreSQL and 1 Redis in the CI test job: more parallel tasks make the
+    // database tests slow (owner decision of 2026-12-08).
+    expect(root.scripts['test:ci']).toBe('turbo run test:ci --concurrency=4');
+    // The CI step does not change (TC-R1-05-55, TC-R1-01-51).
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run?.trim() ?? '');
+    expect(runs).toContain('pnpm test:ci');
+  });
+});
+
 describe('the entry file tests in CI', () => {
   it('TC-R1-01-51 the entry file tests of api, worker and otp run alone, after all other tests', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;

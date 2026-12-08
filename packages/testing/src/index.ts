@@ -1,5 +1,7 @@
 export { startPostgres, startRedis } from './containers.js';
 export type { StartedService } from './containers.js';
+export { accountTestEnv } from './account-env.js';
+export type { AccountTestEnv } from './account-env.js';
 export { MAILPIT_IMAGE, startMailpit } from './mailpit.js';
 export type { StartedMailpit } from './mailpit.js';
 export { notifyTestEnv } from './notify-env.js';

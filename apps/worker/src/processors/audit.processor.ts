@@ -1,9 +1,13 @@
 // Jobs of the audit queues. The processor only calls the job functions of @prb/audit; the job
 // result is their return value. They get only the central database URL of the settings. A job
-// that is unknown, or that is not a job of the queue of the processor, fails with `unknown_job`. The error of a job function is thrown again as a clean
+// that is unknown, or that is not a job of the queue of the processor, fails with `unknown_job`.
+// The name of the hourly anchor job is an export of @prb/audit (R1-41, decision D10 of its item
+// plan). The error of a job function is thrown again as a clean
 // error (cheap fix 1): BullMQ keeps failedReason and stacktrace in Redis, and the message of the
 // error can hold a URL or a key.
 import {
+  AUDIT_ANCHOR_JOB,
+  runAuditAnchor,
   runAuditChainCheck,
   runAuditDailyCopy,
   runAuditLink,
@@ -46,6 +50,8 @@ export function createAuditProcessor(
         });
       case AUDIT_JOBS.dailyCopy:
         return runAuditDailyCopy({ ...base, store, retentionDays: config.audit.retentionDays });
+      case AUDIT_ANCHOR_JOB:
+        return runAuditAnchor({ ...base, store, retentionDays: config.audit.retentionDays });
       default:
         return undefined;
     }

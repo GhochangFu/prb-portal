@@ -14,6 +14,7 @@ import type { DestinationStream, Logger } from 'pino';
 import { AppModule } from './app.module.js';
 import type { OtpAppConfig } from './config.js';
 import type { OtpAppOptions, OtpRuntime } from './otp/otp.runtime.js';
+import { PortalRequestGuard } from './portal-request.guard.js';
 import { OTP_RUNTIME } from './tokens.js';
 
 export interface CreateAppOptions {
@@ -38,7 +39,8 @@ function sharedModule(logger: Logger, runtime: OtpRuntime): Type {
 }
 
 // The same HTTP set-up as the API (apps/api): the security headers, the strict body, the trusted
-// proxies, the request log, the safe error body and the shutdown hooks.
+// proxies, the request log, the safe error body and the shutdown hooks. Each request that changes
+// data needs the Origin of the portal and a JSON body (PortalRequestGuard, owner review 2 I2).
 export async function createApp(
   config: OtpAppConfig,
   options: CreateAppOptions = {},
@@ -49,7 +51,9 @@ export async function createApp(
   );
   const runtime: OtpRuntime = {
     config: config.otp,
+    botCheck: config.botCheck,
     redisUrl: config.redisUrl,
+    directoryDatabaseUrl: config.directoryDatabaseUrl,
     options: options.otp ?? {},
   };
   const root = AppModule.forRedis(config.redisUrl, [sharedModule(logger, runtime)]);
@@ -64,6 +68,7 @@ export async function createApp(
   app.set('trust proxy', config.trustProxyHops);
   app.use(createHttpLogger(logger));
   app.use(helmet());
+  app.useGlobalGuards(new PortalRequestGuard(config.portalOrigin));
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

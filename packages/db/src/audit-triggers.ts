@@ -2,6 +2,9 @@
 // each migration file: each new data table gets its triggers, and a file that leaves an audit
 // trigger missing, changed or disabled fails. The SQL functions are in migration 0002. Central
 // migration 0004 replaces audit_ensure_triggers() and audit_trigger_problems() (lead change L9).
+// Migration 0006 (R1-06) replaces audit_record_change() and audit_trigger_problems(): the
+// redaction list.
+import { createHash } from 'node:crypto';
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
 import { MigrationError } from './errors.js';
 
@@ -10,6 +13,109 @@ export const AUDIT_MIGRATION = '0002_audit_log';
 // The file that makes the trigger audit_delete_guard (R1-42). From this file on, the check
 // requires the guard on each data table. A file before it does not need the guard.
 export const DELETE_GUARD_MIGRATION = '0005_audit_delete_guard';
+// The file that makes the redaction. From this file on, the check requires the fixed function body
+// and header of audit_record_change().
+export const REDACTION_MIGRATION = '0006_audit_redaction';
+
+// The redaction list: fixed pairs of table and column. The trigger writes a marker
+// {"redacted": true, "changed": <boolean>} in old_row and new_row in place of the value.
+// A later item (for example R1-12, aadhaar) that adds a pair must not only change this list and
+// add a new migration file: the check must then still accept the digest of 0006 on a database
+// whose last applied file is 0006 (for example a list of pairs of migration file and digest, where
+// the newest applied file gives the digest). That is not built yet: now there is 1 digest.
+export const AUDIT_REDACTED_COLUMNS: readonly (readonly [table: string, column: string])[] = [
+  ['candidate_account', 'password_hash'],
+];
+
+// A plain lower-case SQL name. The names go into the function text as literals.
+const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
+
+// The body of public.audit_record_change() (the text between the 2 `$$`), made from the list. An
+// empty list gives the body of 0005 without its comments: no redaction block. Keep it the same as
+// the body in the files 0006 (the unit test compares them). The body has no comment: the digest
+// makes each newline 1 space, so code behind a `--` could be moved onto the comment line with the
+// same digest.
+export function auditRecordChangeSource(
+  columns: readonly (readonly [string, string])[] = AUDIT_REDACTED_COLUMNS,
+): string {
+  for (const [table, column] of columns) {
+    if (!PLAIN_NAME.test(table) || !PLAIN_NAME.test(column)) {
+      throw new Error('audit redaction list: a name is not a plain lower-case SQL name');
+    }
+  }
+  const values = columns.map(([table, column]) => `('${table}', '${column}')`).join(', ');
+  const variables = columns.length === 0 ? '' : '  v_column text;\n  v_changed boolean;\n';
+  const redaction =
+    columns.length === 0
+      ? ''
+      : `  for v_column in
+    select r.column_name
+      from (values ${values}) as r(table_name, column_name)
+     where r.table_name = TG_TABLE_NAME::text
+  loop
+    v_changed := TG_OP <> 'UPDATE' or (v_old -> v_column) is distinct from (v_new -> v_column);
+    if pg_catalog.jsonb_typeof(v_old -> v_column) <> 'null' then
+      v_old := pg_catalog.jsonb_set(v_old, array[v_column],
+        pg_catalog.jsonb_build_object('redacted', true, 'changed', v_changed));
+    end if;
+    if pg_catalog.jsonb_typeof(v_new -> v_column) <> 'null' then
+      v_new := pg_catalog.jsonb_set(v_new, array[v_column],
+        pg_catalog.jsonb_build_object('redacted', true, 'changed', v_changed));
+    end if;
+  end loop;
+`;
+  return `
+declare
+  v_actor_id text;
+  v_actor_role text;
+  v_ip inet;
+  v_device text;
+  v_request_id text;
+  v_reason text;
+  v_order_no text;
+  v_old jsonb;
+  v_new jsonb;
+  v_key jsonb;
+${variables}begin
+  if session_user = 'prb_app' or TG_OP in ('DELETE', 'TRUNCATE') then
+    v_actor_role := nullif(pg_catalog.current_setting('prb.actor_role', true), '');
+    if v_actor_role is null and session_user = 'prb_app' then
+      raise exception 'audit_context_missing' using errcode = '42501';
+    end if;
+    v_actor_id := nullif(pg_catalog.current_setting('prb.actor_id', true), '');
+    v_ip := nullif(pg_catalog.current_setting('prb.ip', true), '')::inet;
+    v_device := nullif(pg_catalog.current_setting('prb.device', true), '');
+    v_request_id := nullif(pg_catalog.current_setting('prb.request_id', true), '');
+    v_reason := nullif(pg_catalog.current_setting('prb.reason', true), '');
+    v_order_no := nullif(pg_catalog.current_setting('prb.order_no', true), '');
+  end if;
+  if TG_OP in ('UPDATE', 'DELETE') then
+    v_old := pg_catalog.to_jsonb(old);
+  end if;
+  if TG_OP in ('INSERT', 'UPDATE') then
+    v_new := pg_catalog.to_jsonb(new);
+  end if;
+${redaction}  select pg_catalog.jsonb_object_agg(k.name, coalesce(v_new, v_old) -> k.name) into v_key
+    from pg_catalog.unnest(TG_ARGV) as k(name)
+   where TG_OP <> 'TRUNCATE';
+  insert into audit_change (request_id, actor_id, actor_role, ip, device, reason, order_no,
+      table_name, operation, row_key, old_row, new_row)
+    values (v_request_id, v_actor_id, v_actor_role, v_ip, v_device, v_reason, v_order_no,
+      TG_TABLE_NAME, TG_OP, v_key, v_old, v_new);
+  return null;
+end `;
+}
+
+// Lower-case hex SHA-256 of the text, with each run of white space made 1 space and the 2 ends
+// trimmed. The same rule as the check query (regexp_replace with [[:space:]]+, then btrim): ASCII
+// white space only.
+export function auditFunctionDigest(source: string): string {
+  const normal = source
+    .replace(/[ \t\n\r\f\v]+/g, ' ')
+    .replace(/^ /, '')
+    .replace(/ $/, '');
+  return createHash('sha256').update(normal, 'utf8').digest('hex');
+}
 
 export interface TriggerProblem {
   table_name: string;
@@ -17,7 +123,10 @@ export interface TriggerProblem {
 }
 
 // The trigger check (finding I2): one fixed text, the same as the body of audit_trigger_problems()
-// of migration 0005 (central and drive; a drive has no table notification_log). R1-42: the trigger
+// of migration 0006 (central and drive; a drive has no table notification_log). R1-06: the
+// problem redaction_list_changed of audit_record_change when the digest of its body is not
+// auditFunctionDigest(auditRecordChangeSource()) (the unit test keeps the value the same), when it
+// is not security definer, or when its settings are not the settings of 0006. R1-42: the trigger
 // audit_delete_guard (before delete or truncate, for each statement) is required on each data
 // table; its problem name is audit_delete_guard. It reads only
 // the catalog, so a migration file cannot switch it off by a change of a function. It runs with
@@ -93,6 +202,16 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
       join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relname in ('audit_event', 'audit_change')
        and c.relkind = 'r'
+    union all
+    select 'audit_record_change'::text, 'redaction_list_changed'::text
+     where not exists (select 1 from pg_proc p
+        where p.oid = pg_catalog.to_regprocedure('public.audit_record_change()')
+          and p.prosecdef
+          and p.proconfig = array['search_path=public, pg_temp', 'TimeZone=UTC',
+            'extra_float_digits=1']::text[]
+          and pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.btrim(
+                pg_catalog.regexp_replace(p.prosrc, '[[:space:]]+', ' ', 'g')), 'UTF8')), 'hex')
+              = '8f5dd9d2b8c4a04524eca8a4522207738f70a89a9c1bd6aaf3be5fba322dd7b9')
   ) as r
   order by r.table_name collate "C", r.problem collate "C"`.execute(db);
   await sql`select pg_catalog.set_config('search_path', ${saved.rows[0]?.path ?? ''}, true)`.execute(
@@ -107,11 +226,15 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
 // `guardRequired`: the same for DELETE_GUARD_MIGRATION. Before it, the problem audit_delete_guard
 // of a data table is not a failure (the query text stays the same as the function body). The
 // problem of a trigger audit_delete_guard on an audit table is always a failure.
+// `redactionRequired`: the same for REDACTION_MIGRATION. Before it, the problem
+// redaction_list_changed is not a failure: the body of audit_record_change() is the body of an
+// earlier file.
 export async function ensureAuditTriggers(
   trx: Transaction<unknown>,
   migration: string,
   required: boolean,
   guardRequired: boolean,
+  redactionRequired: boolean,
 ): Promise<void> {
   if (!required) return;
   const found = await sql<{
@@ -128,7 +251,9 @@ export async function ensureAuditTriggers(
   await sql`select public.audit_ensure_triggers()`.execute(trx);
   const audit = new Set(['audit_event', 'audit_change']);
   const problems = (await auditTriggerProblems(trx)).filter(
-    (p) => guardRequired || p.problem !== 'audit_delete_guard' || audit.has(p.table_name),
+    (p) =>
+      (guardRequired || p.problem !== 'audit_delete_guard' || audit.has(p.table_name)) &&
+      (redactionRequired || p.problem !== 'redaction_list_changed'),
   );
   if (problems.length > 0) {
     // The names come from the catalog. The CLI redacts each line as for a PostgreSQL message.

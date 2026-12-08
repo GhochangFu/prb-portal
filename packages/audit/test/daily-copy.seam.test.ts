@@ -83,7 +83,10 @@ function memoryStore(): AuditStore {
         [...objects.entries()]
           .filter(([key]) => key.startsWith(prefix))
           .sort(([a], [b]) => (a < b ? -1 : 1))
-          .map(([key, body]) => ({ key, oldest: { versionId: 'v1', size: body.length } })),
+          .map(([key, body]) => ({
+            key,
+            oldest: { versionId: 'v1', size: body.length, lastModified: undefined },
+          })),
       ),
   };
 }

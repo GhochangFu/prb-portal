@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './index.js';
+import { ConfigError, loadConfig, namesOf, portalOriginSchema } from './index.js';
 
 // Made at run time (no password text in the repository).
 const DB_PASSWORD = `app-${randomBytes(12).toString('hex')}`;
@@ -141,5 +141,44 @@ describe('loadConfig', () => {
         'TRUST_PROXY_HOPS',
       ]);
     }
+  });
+});
+
+describe('the shared rules of the apps', () => {
+  it('TC-R1-06-03 (e) (unit) portalOriginSchema accepts an origin, https, or http in development and test', () => {
+    for (const nodeEnv of ['development', 'test', 'production']) {
+      const schema = portalOriginSchema({ NODE_ENV: nodeEnv });
+      expect(schema.safeParse('https://portal.example.test').success, nodeEnv).toBe(true);
+      expect(schema.safeParse('https://portal.example.test:8443').success, nodeEnv).toBe(true);
+      expect(schema.safeParse('http://localhost:3101').success, nodeEnv).toBe(
+        nodeEnv !== 'production',
+      );
+      for (const bad of [
+        'https://portal.example.test/',
+        'https://portal.example.test/path',
+        'https://portal.example.test?q=1',
+        'https://portal.example.test#f',
+        'ftp://portal.example.test',
+        'portal.example.test',
+        '',
+      ]) {
+        expect(schema.safeParse(bad).success, `${nodeEnv} ${bad}`).toBe(false);
+      }
+    }
+    expect(portalOriginSchema({}).safeParse('http://localhost:3101').success).toBe(false);
+  });
+
+  it('TC-R1-01-08 (unit) namesOf gives the variables of a ConfigError, and no other error', () => {
+    expect(namesOf(() => loadConfig(base))).toEqual([]);
+    expect(namesOf(() => loadConfig({ ...base, PORT: 'x', LOG_LEVEL: 'y' }))).toEqual([
+      'PORT',
+      'LOG_LEVEL',
+    ]);
+    const other = new Error('other');
+    expect(() =>
+      namesOf(() => {
+        throw other;
+      }),
+    ).toThrow(other);
   });
 });

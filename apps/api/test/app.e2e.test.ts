@@ -27,6 +27,9 @@ afterEach(async () => {
 
 const OTHER: Record<ApiGroup, ApiGroup> = { candidate: 'admin', admin: 'candidate' };
 
+// The Origin of the portal: a request of the candidate group that changes data needs it (R1-06).
+const ORIGIN = 'https://portal.prb.example.test';
+
 describe.each(['candidate', 'admin'] as const)('group %s', (group) => {
   it('TC-R1-01-14 health reports up', async () => {
     const { server } = await app(group);
@@ -110,6 +113,7 @@ describe('candidate app with test routes', () => {
     const { server } = await app('candidate');
     const res = await request(server)
       .post('/candidate/v1/test-echo')
+      .set('Origin', ORIGIN)
       .set('Content-Type', 'application/json')
       .send('{"name":');
     expect(res.status).toBe(400);
@@ -126,7 +130,10 @@ describe('candidate app with test routes', () => {
     async (payload) => {
       const { server } = await app('candidate');
       const before = calls.echo;
-      const res = await request(server).post('/candidate/v1/test-echo').send(payload);
+      const res = await request(server)
+        .post('/candidate/v1/test-echo')
+        .set('Origin', ORIGIN)
+        .send(payload);
       expect(res.status).toBe(400);
       expect(Object.keys(res.body as object).sort()).toEqual(['error', 'requestId']);
       expect((res.body as { error: string }).error).toBe('bad_request');
@@ -139,7 +146,10 @@ describe('candidate app with test routes', () => {
     'TC-R1-01-24 keeps the text %j without change',
     async (name) => {
       const { server } = await app('candidate');
-      const res = await request(server).post('/candidate/v1/test-echo').send({ name });
+      const res = await request(server)
+        .post('/candidate/v1/test-echo')
+        .set('Origin', ORIGIN)
+        .send({ name });
       expect(res.status).toBe(200);
       expect((res.body as { name: string }).name).toBe(name);
       expect(Buffer.from((res.body as { name: string }).name, 'utf8')).toEqual(
@@ -190,6 +200,7 @@ describe('candidate app with test routes', () => {
     const { server, logs } = await app('candidate');
     const res = await request(server)
       .post('/candidate/v1/test-log')
+      .set('Origin', ORIGIN)
       .set('Authorization', 'Bearer tok-SECRET-1')
       .set('Cookie', 'sid=SECRET-2')
       .send({

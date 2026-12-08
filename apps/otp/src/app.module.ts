@@ -4,8 +4,9 @@ import { HealthService } from './health/health.service.js';
 import { OtpModule } from './otp/otp.module.js';
 import { REDIS_URL } from './tokens.js';
 
-// The OTP service has 3 routes: the health check and the 2 OTP routes (owner decision O1). All
-// routes are public: a person who registers or resets a password has no session (open point O8).
+// The OTP service has 4 routes: the health check, the 2 OTP routes (owner decision O1) and the
+// challenge route of the bot check (R1-06). All routes are public: a person who registers or
+// resets a password has no session (open point O8).
 @Module({})
 export class AppModule {
   static forRedis(redisUrl: string, extraModules: Type[] = []): DynamicModule {

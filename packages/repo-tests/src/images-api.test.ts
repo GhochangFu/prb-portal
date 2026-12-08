@@ -1,7 +1,13 @@
 // TC-R1-01-37: the api image starts in the group of API_GROUP. Runs only when IMAGES has api
 // (see vitest.images.config.ts). The image must be built first.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { startPostgres, startRedis, type StartedService } from '@prb/testing';
+import {
+  accountTestEnv,
+  notifyTestEnv,
+  startPostgres,
+  startRedis,
+  type StartedService,
+} from '@prb/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { image } from './images.js';
 
@@ -34,7 +40,9 @@ describe('api image', () => {
     ['candidate', 'admin', 3202],
   ] as const)('TC-R1-01-37 group %s serves its routes only', async (group, other, port) => {
     const name = `prb-api-test-${group}`;
-    // The API reads no OTP setting: the OTP routes are in the image otp (owner decision O1).
+    // The candidate group reads the OTP settings and the settings of the candidate accounts (R1-06);
+    // the admin group reads none of them. The OTP routes are in the image otp (owner decision O1).
+    const settings = { ...notifyTestEnv(), ...accountTestEnv() };
     execFileSync('docker', [
       'run',
       '--detach',
@@ -55,6 +63,7 @@ describe('api image', () => {
       `CENTRAL_DATABASE_URL=${postgres.url}`,
       '-e',
       `REDIS_URL=${redis.url}`,
+      ...Object.entries(settings).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
       image('api'),
     ]);
     try {

@@ -2,7 +2,7 @@
 // after the parallel run of all packages (TC-R1-01-51).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { testPassword } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 
 // Made at run time (no password text in the repository).
@@ -33,5 +33,33 @@ describe('main.js', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(stderr).toContain('API_GROUP');
     expect(stderr + stdout).not.toContain(DB_PASSWORD);
+  });
+
+  it('TC-R1-06-03 (main) main.js stops with exit code 1 and writes only the names', async () => {
+    const env = accountTestEnv();
+    const child = spawn(process.execPath, [mainJs], {
+      env: {
+        PATH: process.env.PATH,
+        NODE_ENV: 'test',
+        API_GROUP: 'candidate',
+        PORT: '39124',
+        CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
+        REDIS_URL: 'redis://localhost:6379',
+        LOG_LEVEL: 'info',
+        ...notifyTestEnv(),
+        ...env,
+        // 31 characters: 1 less than the lowest length.
+        SESSION_HMAC_KEY: env.SESSION_HMAC_KEY.slice(0, 31),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
+    child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+    const code = await new Promise<number | null>((resolve) => child.on('exit', resolve));
+    expect(code).toBe(1);
+    expect(stdout).toBe('');
+    expect(stderr).toBe('Invalid or missing settings: SESSION_HMAC_KEY\n');
   });
 });

@@ -1,0 +1,177 @@
+// The runtime of the candidate accounts (R1-06): 1 pool to prb_central with the login prb_app, 1
+// Redis client, the queue `notification`, the notifier and the OTP services of @prb/notify on the
+// same Redis and keys as apps/otp (owner answer Q1), the gate of the bot check, the password hasher,
+// the session store, the login lock, the registration drafts, the limit of new contact values and
+// the day limit of the password change.
+// The group never sends a message: the worker sends (owner decision O2).
+import { randomBytes } from 'node:crypto';
+import type { OnModuleDestroy } from '@nestjs/common';
+import {
+  createStoreRecipientDirectory,
+  hashPassword,
+  needsRehash,
+  verifyPassword,
+  type Argon2Params,
+} from '@prb/accounts';
+import { openDatabase, parseConnectionUrl } from '@prb/audit';
+import { createBotCheckGate, type BotCheckGate } from '@prb/bot-check';
+import {
+  createEmptyRecipientDirectory,
+  createNotifier,
+  createOtpService,
+  openNotificationQueue,
+  type Notifier,
+  type OtpService,
+} from '@prb/notify';
+import { Redis } from 'ioredis';
+import type { Kysely } from 'kysely';
+import type { CandidateConfig } from '../config.js';
+import {
+  createContactValueLimit,
+  type ContactValueLimit,
+} from './contact-change/contact-limit.store.js';
+import {
+  createPasswordChangeLimit,
+  type PasswordChangeLimit,
+} from './password/password-limit.store.js';
+import { createDraftStore, type DraftStore } from './registration/draft.store.js';
+import { createLoginAttempts, type LoginAttempts } from './session/login-attempts.store.js';
+import { createSessionStore, type SessionStore } from './session/session.store.js';
+
+export const ACCOUNT_POOL_MAX = 10;
+
+export interface AccountAppOptions {
+  now?: () => Date; // the clock of the account services
+  queuePrefix?: string; // the BullMQ prefix
+  // Wraps the hash functions (a test counts the calls).
+  hasher?: (inner: PasswordHasher) => PasswordHasher;
+}
+
+export interface PasswordHasher {
+  hash(password: string): Promise<string>; // hashPassword with the settings
+  verify(stored: string, password: string): Promise<boolean>;
+  needsRehash(stored: string): boolean;
+  dummyHash: string; // made 1 time at the start with the settings; for an unknown login
+}
+
+export interface AccountRuntime {
+  config: CandidateConfig;
+  now: () => Date;
+  db: Kysely<unknown>; // prb_central as prb_app
+  redis: Redis;
+  otp: OtpService; // directory: the accounts of the store
+  otpDecoy: OtpService; // directory: the empty directory (planner decision P8)
+  notifier: Notifier;
+  botCheck: BotCheckGate;
+  hasher: PasswordHasher;
+  sessions: SessionStore;
+  attempts: LoginAttempts;
+  drafts: DraftStore; // the registration drafts
+  contactValues: ContactValueLimit; // the new values of a contact change (owner answer Q18)
+  passwordChanges: PasswordChangeLimit; // the password changes of a day (owner review 2 I1)
+}
+
+// The connections of the group (the settings of all services).
+export interface AccountConnections {
+  centralDatabaseUrl: string;
+  redisUrl: string;
+}
+
+// A Redis command that does not get an answer fails after 2 seconds (as in apps/otp).
+const COMMAND_TIMEOUT_MS = 2000;
+const DUMMY_PASSWORD_BYTES = 32;
+
+function ignore(): void {
+  // The health check reports a lost Redis. A command that fails gives its error to the route.
+}
+
+// The hasher with the Argon2id settings. The dummy hash is the hash of a random password that
+// nobody knows: a login with no account verifies it, so the work is the same as for an account.
+async function createPasswordHasher(params: Argon2Params): Promise<PasswordHasher> {
+  const dummyHash = await hashPassword(
+    randomBytes(DUMMY_PASSWORD_BYTES).toString('base64url'),
+    params,
+  );
+  return {
+    hash: (password) => hashPassword(password, params),
+    verify: (stored, password) => verifyPassword(stored, password),
+    needsRehash: (stored) => needsRehash(stored, params),
+    dummyHash,
+  };
+}
+
+// Opens the runtime. The pool and the Redis client connect at their first use: the start does not
+// wait for PostgreSQL or Redis. onModuleDestroy closes the queue, Redis and the pool.
+export async function openAccountRuntime(
+  config: CandidateConfig,
+  connections: AccountConnections,
+  options: AccountAppOptions = {},
+): Promise<AccountRuntime & OnModuleDestroy> {
+  const now = options.now ?? (() => new Date());
+  const inner = await createPasswordHasher(config.argon2);
+  const hasher = options.hasher === undefined ? inner : options.hasher(inner);
+  const db = openDatabase<unknown>(
+    parseConnectionUrl(connections.centralDatabaseUrl),
+    ACCOUNT_POOL_MAX,
+  );
+  const redis = new Redis(connections.redisUrl, {
+    maxRetriesPerRequest: 1,
+    commandTimeout: COMMAND_TIMEOUT_MS,
+  });
+  redis.on('error', ignore);
+  const queue = openNotificationQueue({
+    connection: redis,
+    ...(options.queuePrefix === undefined ? {} : { prefix: options.queuePrefix }),
+  });
+  queue.on('error', ignore);
+  const notifier = createNotifier({
+    queue,
+    jobKey: config.otp.notifyJobKey,
+    attempts: config.otp.attempts,
+    backoffMs: config.otp.backoffMs,
+    now,
+  });
+  const otpDeps = { redis, config: config.otp, notifier, now };
+  return {
+    config,
+    now,
+    db,
+    redis,
+    otp: createOtpService({ ...otpDeps, directory: createStoreRecipientDirectory(db) }),
+    otpDecoy: createOtpService({ ...otpDeps, directory: createEmptyRecipientDirectory() }),
+    notifier,
+    botCheck: createBotCheckGate({ redis, config: config.botCheck, now }),
+    hasher,
+    sessions: createSessionStore({
+      redis,
+      hmacKey: config.sessionHmacKey,
+      idleSeconds: config.sessionIdleSeconds,
+      absoluteSeconds: config.sessionAbsoluteSeconds,
+      now,
+    }),
+    attempts: createLoginAttempts({
+      redis,
+      hmacKey: config.sessionHmacKey,
+      maxFailures: config.loginMaxFailures,
+      lockSeconds: config.loginLockSeconds,
+      windowSeconds: config.loginFailureWindowSeconds,
+      now,
+    }),
+    drafts: createDraftStore({
+      redis,
+      hmacKey: config.sessionHmacKey,
+      ttlSeconds: config.registrationDraftTtlSeconds,
+      now,
+    }),
+    contactValues: createContactValueLimit({ redis, hmacKey: config.sessionHmacKey, now }),
+    passwordChanges: createPasswordChangeLimit({ redis, hmacKey: config.sessionHmacKey, now }),
+    async onModuleDestroy() {
+      try {
+        await queue.close();
+      } finally {
+        redis.disconnect();
+        await db.destroy();
+      }
+    },
+  };
+}

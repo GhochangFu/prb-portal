@@ -61,7 +61,7 @@ function urlWithScheme(schemes: readonly string[]) {
 }
 
 const otpSchema = z.object({
-  OTP_TTL_SECONDS: wholeNumber(60, 900, 300),
+  OTP_TTL_SECONDS: wholeNumber(60, 900, 600),
   OTP_MAX_TRIES: wholeNumber(1, 10, 5),
   OTP_RESEND_COOLDOWN_SECONDS: wholeNumber(30, 600, 60),
   OTP_RECIPIENT_LIMIT: wholeNumber(1, 100, 5),

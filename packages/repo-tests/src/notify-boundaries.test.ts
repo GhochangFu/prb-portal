@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { codeLinesOf } from './code-lines.js';
 import { repoRoot } from './paths.js';
 
 const TABLE = 'notification_log';
@@ -96,6 +97,32 @@ const SEND_PARTS = [
   'decryptJobPayload',
 ];
 
+// The names of @prb/notify that a file of apps/api/src can import (item plan P4, S9).
+const API_USES = [
+  'loadOtpConfig',
+  'createOtpService',
+  'createNotifier',
+  'openNotificationQueue',
+  'normalizeRecipient',
+  'maskRecipient',
+  'ipLimitKey',
+  'windowNumber',
+  'OtpConfig',
+  // The runtime of the candidate group (R1-06): the types of the services and the empty
+  // directory of the decoy (planner decision P8).
+  'Channel',
+  'OtpService',
+  'Notifier',
+  'createEmptyRecipientDirectory',
+  // The registration (R1-06): the error of normalizeRecipient becomes 400.
+  'NotifyError',
+  // The contact change (R1-06): the body rule @IsIn(CHANNELS) of the channel.
+  'CHANNELS',
+];
+
+// A named import of @prb/notify, with single quotes.
+const NAMED_NOTIFY_IMPORT = /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@prb\/notify';/g;
+
 describe('the OTP service and the worker', () => {
   it('TC-R1-05-76 the OTP service only adds jobs, the worker sends, and the API has no OTP code', () => {
     const otp = filesOf('apps/otp/src');
@@ -104,7 +131,8 @@ describe('the OTP service and the worker', () => {
     expect(otp.length).toBeGreaterThanOrEqual(5);
     expect(otp.filter((file) => text(file).includes('@prb/notify')).length).toBeGreaterThan(0);
 
-    const sendUses = otp.flatMap((file) =>
+    // No file of apps/otp/src and apps/api/src names a send part.
+    const sendUses = [...otp, ...api].flatMap((file) =>
       SEND_PARTS.filter((name) => text(file).includes(name)).map((name) => `${file}: ${name}`),
     );
     expect(sendUses).toEqual([]);
@@ -130,7 +158,30 @@ describe('the OTP service and the worker', () => {
       ).toEqual([]);
     }
 
+    // The API (candidate group, owner answer Q1) uses only the named exports of API_USES.
     expect(api.length).toBeGreaterThan(5);
-    expect(api.filter((file) => text(file).includes('@prb/notify'))).toEqual([]);
+    // Each use of @prb/notify in the code (not in a comment) is a named import with single
+    // quotes: another form (a default or namespace import, a re-export, require, a dynamic
+    // import, double quotes) fails the test.
+    const imported = api.flatMap((file) => {
+      const code = codeLinesOf(text(file))
+        .map((line) => line.text)
+        .join('\n');
+      const found = [...code.matchAll(NAMED_NOTIFY_IMPORT)];
+      expect(found.length, file).toBe(code.split('@prb/notify').length - 1);
+      return found;
+    });
+    expect(imported.length).toBeGreaterThan(0);
+    const names = imported
+      .flatMap((match) => (match[1] ?? '').split(','))
+      .map(
+        (name) =>
+          name
+            .trim()
+            .replace(/^type\s+/, '')
+            .split(/\s+as\s+/)[0],
+      )
+      .filter((name) => name !== '');
+    expect(names.filter((name) => !API_USES.includes(name ?? ''))).toEqual([]);
   });
 });

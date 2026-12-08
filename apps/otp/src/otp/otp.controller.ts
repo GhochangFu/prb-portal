@@ -1,22 +1,26 @@
 // The public OTP routes of the OTP service (design 5.2, 7, 16; owner decision O1). A person who
 // registers or resets a password has no session, so the routes are public (open point O8). Their
-// checks on the server are the strict body, the 2 public purposes and the limits in Redis. No log
-// line has the body, the code or the full recipient.
+// checks on the server are the strict body, the 2 public purposes, the bot check of the request
+// (R1-06, design 16.1) and the limits in Redis. No log line has the body, the code, the full
+// recipient, the device ID or the solution of a challenge.
 import {
   BadRequestException,
   Body,
   Controller,
   HttpCode,
+  HttpException,
   Inject,
   InternalServerErrorException,
   Post,
   Req,
+  Res,
 } from '@nestjs/common';
-import { CodedHttpException, LOGGER } from '@prb/http';
+import { DEVICE_COOKIE, enforceBotCheck } from '@prb/bot-check';
+import { CodedHttpException, LOGGER, clientIpOf, cookieValue, requestIdOf } from '@prb/http';
 import { NotifyError, maskRecipient, normalizeRecipient } from '@prb/notify';
-import type { Request } from 'express';
+import type { Channel } from '@prb/notify';
+import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
-import { clientIpOf } from './client-ip.js';
 import { OtpRequestDto, OtpVerifyDto } from './otp.dto.js';
 import { OtpRuntimeService } from './otp.runtime.js';
 
@@ -40,9 +44,15 @@ function errorFields(error: unknown): { errorName: string; errorCode?: string } 
   return { errorName: name, ...(typeof code === 'string' ? { errorCode: code } : {}) };
 }
 
-function requestIdOf(req: Request): string | null {
-  const id: unknown = (req as Request & { id?: unknown }).id;
-  return typeof id === 'string' ? id : null;
+// The masked normal form of the recipient. A recipient that the rules of @prb/notify refuse gives
+// 400, before the bot check counts the request (pre-flight ruling S2, planner decision P10).
+function maskedRecipientOf(channel: Channel, recipient: string): string {
+  try {
+    return maskRecipient(channel, normalizeRecipient(channel, recipient));
+  } catch (error) {
+    if (error instanceof NotifyError) throw new BadRequestException();
+    throw error;
+  }
 }
 
 @Controller('candidate/v1/otp')
@@ -54,14 +64,36 @@ export class OtpController {
 
   @Post('request')
   @HttpCode(202)
-  async request(@Body() body: OtpRequestDto, @Req() req: Request): Promise<OtpAccepted> {
+  async request(
+    @Body() body: OtpRequestDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<OtpAccepted> {
     const ip = clientIpOf(req);
     const requestId = requestIdOf(req);
-    const { purpose, channel, recipient } = body;
+    const { purpose, channel, recipient, botCheck } = body;
+    const recipientMasked = maskedRecipientOf(channel, recipient);
     let result;
     try {
+      // The bot check is before requestOtp: a refused request (428) changes no OTP state and no
+      // OTP limit.
+      await enforceBotCheck(
+        this.otp.botCheck,
+        {
+          action: 'otp_request',
+          ip,
+          deviceId: cookieValue(req.headers.cookie, DEVICE_COOKIE),
+          solution: botCheck,
+        },
+        {
+          requestId,
+          logger: this.logger,
+          setCookie: (text) => res.setHeader('Set-Cookie', text),
+        },
+      );
       result = await this.otp.service.requestOtp({ purpose, channel, recipient, ip });
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       if (error instanceof NotifyError) throw new BadRequestException();
       this.logger.error(
         { event: 'otp_request_failed', ...errorFields(error), requestId },
@@ -69,14 +101,7 @@ export class OtpController {
       );
       throw new InternalServerErrorException();
     }
-    // requestOtp accepted the recipient, so its normal form exists.
-    const fields = {
-      event: 'otp_request',
-      purpose,
-      channel,
-      recipientMasked: maskRecipient(channel, normalizeRecipient(channel, recipient)),
-      ip,
-    };
+    const fields = { event: 'otp_request', purpose, channel, recipientMasked, ip };
     if (result.status === 'limited') {
       this.logger.info({ ...fields, result: 'limited', requestId }, 'otp request');
       throw new CodedHttpException(429, 'too_many_requests', {

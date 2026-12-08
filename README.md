@@ -21,7 +21,7 @@ console.
 | Path                    | Content                                                                                                                             |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api`              | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                   |
-| `apps/otp`              | NestJS OTP service: the 2 OTP routes (request and verify). Redis only; no database.                                                 |
+| `apps/otp`              | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                           |
 | `apps/worker`           | BullMQ worker for the queue jobs.                                                                                                   |
 | `apps/portal`           | Next.js candidate portal.                                                                                                           |
 | `apps/console`          | Next.js admin console.                                                                                                              |
@@ -34,6 +34,8 @@ console.
 | `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).            |
 | `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`) and the read functions of the recorded versions. |
 | `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                         |
+| `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                |
+| `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                         |
 | `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                           |
 | `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                            |
 | `packages/repo-tests`   | Checks of the repository files, the images and the dev stack.                                                                       |
@@ -50,7 +52,7 @@ console.
 | `pnpm typecheck`                                                                 | TypeScript checks.                                                                                         |
 | `pnpm test`                                                                      | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
 | `pnpm format:check`                                                              | Check the formatting.                                                                                      |
-| `pnpm --filter @prb/db cli bootstrap`                                            | Make the 4 roles and `prb_central`. Needs a superuser URL.                                                 |
+| `pnpm --filter @prb/db cli bootstrap`                                            | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
 | `pnpm --filter @prb/db migrate`                                                  | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>`                                  | Make a drive database. `--host` and `--port` for another server.                                           |
 | `pnpm --filter portal test:e2e`                                                  | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
@@ -73,6 +75,11 @@ The integration tests use real PostgreSQL 16 and Redis 7. Without settings, they
 with Testcontainers (Docker must run). To use servers that already run, set `TEST_POSTGRES_URL`
 and `TEST_REDIS_URL` (the CI does this).
 
+`pnpm test:ci` (the CI test job) runs at most 4 package tasks at the same time
+(`turbo run test:ci --concurrency=4`, owner decision of 2026-12-08). In CI all packages share 1
+PostgreSQL and 1 Redis; with all packages in parallel, the database tests came near their 60 s
+limit.
+
 ## Run locally
 
 1. Start the development stack: PostgreSQL 16 (port 5432), Redis 7 (6379), S3 storage (SeaweedFS, 9000, buckets `prb-dev` and `prb-audit-dev`) and Mailpit
@@ -88,8 +95,8 @@ and `TEST_REDIS_URL` (the CI does this).
    cp .env.example .env
    ```
 
-3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`
-   and `prb_read`, and the databases `prb_central` and `prb_drive_dev`. A developer with an old
+3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`,
+   `prb_read` and `prb_otp_dir` (the login of the OTP service to the recipient directory), and the databases `prb_central` and `prb_drive_dev`. A developer with an old
    volume runs `docker compose -f infra/dev/docker-compose.yml down --volumes` first.
 
    ```sh
@@ -134,7 +141,10 @@ and `TEST_REDIS_URL` (the CI does this).
 | `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.            |
 | `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only the tool of `@prb/db`.          |
 | `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                      |
-| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for the 2 roles. Only `cli bootstrap`.                          |
+| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.         |
+| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).     |
+
+The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
@@ -240,8 +250,10 @@ Limits:
 
 ### The jobs
 
-The worker runs 2 audit queues, each 1 job at a time: `audit-link` (only the job `audit-link`) and
-`audit` (`audit-daily-copy` and `audit-chain-check`). The link has its own queue because a chain
+The worker runs 3 audit queues, each 1 job at a time: `audit-link` (only the job `audit-link`),
+`audit` (`audit-daily-copy` and `audit-chain-check`) and `audit-anchor` (only the job
+`audit-anchor`). The anchor has its own queue too, so that a long chain check or daily copy does not
+stop the anchor of an hour. The link has its own queue because a chain
 check or a daily copy can run for a long time: on a shared queue, no row would be linked during that
 time, and the chain check would report rows that only wait for the link (`unlinked_row_too_old`).
 At start, the worker removes a scheduler `audit-link` from the queue `audit` (from an older worker
@@ -250,11 +262,12 @@ version), so that the link does not run twice.
 Each job has 5 attempts. After a failure, BullMQ waits 1 minute before the second attempt, then 2,
 4 and 8 minutes. Times use the zone `Asia/Kolkata`.
 
-| Job                 | When                                           | What it does                                                                                                                                  |
-| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit-link`        | Every `AUDIT_LINK_INTERVAL_SECONDS`            | Gives each new row its place in the hash chain (`seq`, `prev_hash`, `hash`, `linked_at`).                                                     |
-| `audit-daily-copy`  | Every day at 01:00 (`0 1 * * *`, Asia/Kolkata) | Copies each closed day to the write-once bucket. Writes one `audit_copy` row for each table and each closed day.                              |
-| `audit-chain-check` | Every day at 02:00 (`0 2 * * *`, Asia/Kolkata) | Checks the chain and the copies. Writes one `audit_chain_check` row for each database and table entry (also `unavailable`, but not `failed`). |
+| Job                 | When                                               | What it does                                                                                                                                               |
+| ------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit-link`        | Every `AUDIT_LINK_INTERVAL_SECONDS`                | Gives each new row its place in the hash chain (`seq`, `prev_hash`, `hash`, `linked_at`).                                                                  |
+| `audit-daily-copy`  | Every day at 01:00 (`0 1 * * *`, Asia/Kolkata)     | Copies each closed day to the write-once bucket. Writes one `audit_copy` row for each table and each closed day.                                           |
+| `audit-anchor`      | Every hour at minute 5 (`5 * * * *`, Asia/Kolkata) | Writes the last linked `seq` and its `hash` of each audit table to the write-once bucket: 1 object for each run. It writes no database row.                |
+| `audit-chain-check` | Every day at 02:00 (`0 2 * * *`, Asia/Kolkata)     | Checks the chain, the copies and the anchors. Writes one `audit_chain_check` row for each database and table entry (also `unavailable`, but not `failed`). |
 
 The jobs are idempotent: a second run of the same job does no harm. Two workers make each job one
 time, because the job names are fixed.
@@ -274,9 +287,12 @@ server ends a job database session that stays idle in a transaction for 15 minut
 
 At the end of the run, the job writes its info line, with a `failed` count. Then `audit-link` and
 `audit-daily-copy` fail with `AuditJobError` `tables_failed` when an entry is `failed`, so BullMQ
-tries again and `audit_job_failed` shows the failure. `audit-chain-check` does not fail for a
-`failed` entry, because a retry would write the rows of the other entries again. It writes no
-`audit_chain_check` row for a `failed` entry.
+tries again and `audit_job_failed` shows the failure. `audit-anchor` does not fail for a `failed`
+entry: it put the anchors of the other tables, and a retry would put a second object. Its info line
+names each failed table in `failedTables` (`database/table`), and the next hourly run reads the
+table again. It fails only when it wrote no object (the store check, the central database or the
+put). `audit-chain-check` does not fail for a `failed` entry, because a retry would write the rows
+of the other entries again. It writes no `audit_chain_check` row for a `failed` entry.
 
 A drive whose link fails each time (for example a drive without the migration 0002) makes each
 scheduled `audit-link` job fail with `tables_failed` and try again up to 5 times. With the default
@@ -318,6 +334,56 @@ has a `seq` above the highest `lastSeq` of the manifests of the table, the check
 `copy_mismatch` at the lowest such `seq`. This finds a copy job that stopped: a forged
 `audit_copy` row, or a table that fails on each run.
 
+### The anchors
+
+Each hour, `audit-anchor` writes 1 object for the run (design 14.4, revision 3):
+
+- The key is `audit-anchor/YYYY/MM/DD/HH/mmssSSS-<32 hexadecimal characters>.json`, with the IST
+  clock of the job. The last part is random, so no person can put an object at the key of a future
+  run.
+- The body holds `anchoredAt` and the list `anchors`, each `{ database, table, seq, hash }`. `seq`
+  and `hash` are null for a table with no linked row. A drive that did not answer, and a drive
+  that was not `ready` at the start of the run, have no anchor in the object (the drive gets its
+  first anchor in the next run).
+- A table with no linked row at the first read is read again after the job takes the advisory lock
+  of the link of that table (`audit_link` holds it while it links). So the job waits for a link
+  that runs (at most 10 minutes, `lock_timeout`), and then anchors the rows of that link. A table
+  with a linked row takes no lock. When the wait is longer than 10 minutes, the table gets a
+  `failed` entry and 1 `audit_table_failed` line with `errorCode` `55P03` (also for `prb_central`),
+  and no anchor; the job puts the other anchors. The next hourly run reads the table again.
+- The object has mode `COMPLIANCE` and SSE-S3, and is kept `AUDIT_RETENTION_DAYS` days from the end
+  of the IST day of the run. An object is 1 048 576 bytes or less (`MAX_ANCHOR_BYTES`).
+- A retry and 2 workers put 2 objects with 2 keys. This is correct.
+
+On each run, the chain check reads the oldest version of each object under `audit-anchor/` and
+compares each anchor with the row at its `seq`. Two more rules (owner answers Q-a and Q-c of
+R1-41):
+
+- The 2-hour rule: a table with a linked row needs an anchor at most 2 hours old
+  (`ANCHOR_MAX_AGE_MS`). An anchor with `seq` null (an empty anchor) does not count: it is never
+  compared with a row. The time of an anchor is the lower of `anchoredAt` and the time the store
+  wrote the object (`LastModified` of its oldest version), so an object with a forged `anchoredAt`
+  in the future does not count longer. The 2 hours start at the newest anchor of the table, or at
+  `linked_at` of its first linked row when that is later (a new drive has 2 hours to get its first
+  anchor), and end at the time when the check read the anchors (the check time, taken just before
+  it lists them; the run reads them 1 time, so a long run does not make the later tables late). A
+  table with no linked row needs no anchor. A table over the limit gets `anchor_missing`.
+- An empty anchor of a table with a linked row must be older than `linked_at` of its first linked
+  row (5 minutes are allowed for the clocks, `EMPTY_ANCHOR_SKEW_MS`): the job takes `anchoredAt`
+  before its reads, and its read after the link lock saw no linked row (a link that ran was waited
+  for, and each later link sets `linked_at` after the lock). A later empty anchor gets
+  `anchor_mismatch` at the `seq` of the first linked row.
+- An anchor of a database that is not a `ready` database of the check gets 1 entry `anchor_orphan`
+  (`seq` null). A `ready` drive that does not answer is `unavailable`, not an orphan.
+
+The limit: a change after the last anchor, with the chain calculated again before the next anchor
+run, is not found by the anchors (at most 1 hour plus the retries of a run). `pgaudit` (R1-33) is
+the guard for this window.
+
+Release order: run the migration `0006_audit_anchor` before the new worker starts. Without it, the
+chain check run fails when it writes a row with the reason `anchor_mismatch`, `anchor_missing` or
+`anchor_orphan` (SQLSTATE `23514`).
+
 The hash text writes a number the way PostgreSQL `jsonb` does. For example, `1e21` becomes
 `1000000000000000000000`, and `-0` becomes `0`.
 
@@ -355,18 +421,19 @@ care.
 
 The worker writes JSON log lines. A line never holds a URL, a key or a value of a row.
 
-| Event                        | Level | Fields                                                        | What it means and what to do                                                                                                                                                                                                                                                                      |
-| ---------------------------- | ----- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit_link_run`             | info  | `linked`, `skipped`, `unavailable`, `failed`                  | The link job ended. No action.                                                                                                                                                                                                                                                                    |
-| `audit_daily_copy_run`       | info  | `copied`, `alreadyCopied`, `skipped`, `unavailable`, `failed` | The copy job ended. No action.                                                                                                                                                                                                                                                                    |
-| `audit_chain_check_run`      | info  | `ok`, `broken`, `unavailable`, `failed`                       | The check job ended. When `broken` is more than 0, look for `audit_chain_broken` or `audit_unlinked_too_old`. When `failed` is more than 0, look for `audit_table_failed`.                                                                                                                        |
-| `audit_database_unavailable` | error | `database`, `drive`                                           | A drive database did not answer. The job goes on with the other databases. Check the drive database and the network. The next run does the missing work.                                                                                                                                          |
-| `audit_table_failed`         | error | `database`, `table`, `errorName`, `errorCode`                 | One table of one database failed with an error that is not "does not answer" (for example SQLSTATE `42883` on a drive without the audit migration, or an `AuditJobError` code of the copy). The job goes on with the other tables. Find the cause with `errorName` and `errorCode`. See "Errors". |
-| `audit_close_failed`         | error | `errorName`, `errorCode`                                      | The chain check wrote its rows, then the close of a database pool failed. The run does not fail, so the rows are not written again. No action, unless it comes back on each run.                                                                                                                  |
-| `audit_store_check_failed`   | error | `reason`                                                      | The store check failed, and the copy job stopped before any copy. `reason` is `bucket_not_write_once` or `store_error`. See "Errors".                                                                                                                                                             |
-| `audit_job_failed`           | error | `job`, `attempt`, `errorName`, `errorCode`                    | An attempt of a job failed. There is no message, because a message can hold a URL. BullMQ tries again. When all 5 attempts fail, find the cause with `errorName` and `errorCode` (for example `ECONNREFUSED` or a SQLSTATE).                                                                      |
-| `audit_chain_broken`         | error | `database`, `table`, `seq`, `reason`                          | The chain or a copy does not match. Stop all changes to the records of that table. Tell the project owner. See "Reasons of a broken chain".                                                                                                                                                       |
-| `audit_unlinked_too_old`     | error | `database`, `table`, `id`                                     | A row has no link for longer than `AUDIT_UNLINKED_MAX_AGE_MINUTES`. The link job does not run or does not work. Check the worker and the lines `audit_job_failed` and `audit_database_unavailable`.                                                                                               |
+| Event                        | Level | Fields                                                         | What it means and what to do                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | ----- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit_link_run`             | info  | `linked`, `skipped`, `unavailable`, `failed`                   | The link job ended. No action.                                                                                                                                                                                                                                                                                                                                                                             |
+| `audit_daily_copy_run`       | info  | `copied`, `alreadyCopied`, `skipped`, `unavailable`, `failed`  | The copy job ended. No action.                                                                                                                                                                                                                                                                                                                                                                             |
+| `audit_anchor_run`           | info  | `anchored`, `skipped`, `unavailable`, `failed`, `failedTables` | The anchor job ended and put its object. `failedTables` lists each `failed` table as `database/table`; look for its `audit_table_failed` line. When the event is missing for an hour, look for `audit_job_failed` with `job` `audit-anchor`.                                                                                                                                                               |
+| `audit_chain_check_run`      | info  | `ok`, `broken`, `unavailable`, `failed`                        | The check job ended. When `broken` is more than 0, look for `audit_chain_broken` or `audit_unlinked_too_old`. When `failed` is more than 0, look for `audit_table_failed`.                                                                                                                                                                                                                                 |
+| `audit_database_unavailable` | error | `database`, `drive`                                            | A drive database did not answer. The job goes on with the other databases. Check the drive database and the network. The next run does the missing work.                                                                                                                                                                                                                                                   |
+| `audit_table_failed`         | error | `database`, `table`, `errorName`, `errorCode`                  | One table of one database failed with an error that is not "does not answer" (for example SQLSTATE `42883` on a drive without the audit migration, an `AuditJobError` code of the copy, or `55P03` when the anchor job waited more than 10 minutes for the link lock of a table with no linked row). The job goes on with the other tables. Find the cause with `errorName` and `errorCode`. See "Errors". |
+| `audit_close_failed`         | error | `errorName`, `errorCode`                                       | The close of a database pool failed after the chain check wrote its rows, or after the anchor job read the tables (the anchor job still puts its object). The run does not fail. No action, unless it comes back on each run.                                                                                                                                                                              |
+| `audit_store_check_failed`   | error | `reason`                                                       | The store check failed, and the copy job or the anchor job stopped before any put. `reason` is `bucket_not_write_once` or `store_error`. See "Errors".                                                                                                                                                                                                                                                     |
+| `audit_job_failed`           | error | `job`, `attempt`, `errorName`, `errorCode`                     | An attempt of a job failed. There is no message, because a message can hold a URL. BullMQ tries again. When all 5 attempts fail, find the cause with `errorName` and `errorCode` (for example `ECONNREFUSED` or a SQLSTATE).                                                                                                                                                                               |
+| `audit_chain_broken`         | error | `database`, `table`, `seq`, `reason`                           | The chain or a copy does not match. Stop all changes to the records of that table. Tell the project owner. See "Reasons of a broken chain".                                                                                                                                                                                                                                                                |
+| `audit_unlinked_too_old`     | error | `database`, `table`, `id`                                      | A row has no link for longer than `AUDIT_UNLINKED_MAX_AGE_MINUTES`. The link job does not run or does not work. Check the worker and the lines `audit_job_failed` and `audit_database_unavailable`.                                                                                                                                                                                                        |
 
 For `audit_chain_broken`, the field `reason` is one of:
 
@@ -376,13 +443,33 @@ For `audit_chain_broken`, the field `reason` is one of:
 - `copy_mismatch`: a write-once copy does not match the table, a copy object is bigger than 512 MiB,
   or a row older than the day before the check day has no copy (the coverage rule).
 - `trigger_missing`: a data table has no correct audit trigger. The field `triggerTable` names it.
+- `anchor_mismatch`: the row at an anchored `seq` is missing or has another hash than the anchor,
+  or an object under `audit-anchor/` cannot be read (`seq` is null: a bad key, bad JSON, a bad
+  field, or more than 1 048 576 bytes), or the table has an empty anchor (`seq` null) more than 5
+  minutes after `linked_at` of its first linked row (`seq` is that of the first linked row: the
+  anchor job did not see linked rows). A person changed rows and calculated the chain again, rows
+  were removed or hidden from the anchor job, a database was restored to a time before the anchor,
+  or a person with the store keys put an object. Stop all changes to the records of that table.
+  Tell the project owner. Do not delete an object. After a point-in-time restore of a database,
+  each later check reports `anchor_mismatch` for it: the restore runbook (R1-32, R1-33) must tell
+  how the team records this.
+- `anchor_missing` (`seq` null): the table has a linked row and no anchor with a `seq` of the last 2
+  hours before the check read the anchors (the 2-hour rule; an empty anchor does not count). The
+  anchor job does not run, fails, or cannot read this table. Look for `audit_anchor_run` (its
+  `failedTables`), `audit_table_failed`, `audit_store_check_failed` and `audit_job_failed` with
+  `job` `audit-anchor`, and repair the cause. The next anchor run ends it.
+- `anchor_orphan` (`seq` null): the store has an anchor of a database that is not a `ready`
+  database (the field `database` names it, `table` is the first table with an anchor). The drive
+  was removed or set to another state, or a person with the store keys put an object. Check
+  `drive_database` for that database. Tell the project owner. Do not delete an object.
 
 ### Errors
 
 The audit jobs throw `AuditJobError` with one of these codes. A code of one table gives that table
 a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; the run goes on.
 
-- `bucket_not_write_once`: the bucket has no Object Lock. The copy job writes nothing. Use a bucket
+- `bucket_not_write_once`: the bucket has no Object Lock. The copy job and the anchor job write
+  nothing. Use a bucket
   with Object Lock. Then the next run works.
 - `copy_object_differs`: an object of the copy already exists in the store, and its bytes are not
   the bytes that the job made. That table fails on each run; the other tables are copied. Anyone
@@ -401,8 +488,14 @@ a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; 
   row). That table fails on each run. Tell the project owner.
 - `linked_at_invalid`: a linked row has a `linked_at` that a date cannot hold (`infinity`, or a
   year after 9999). A record was changed. Tell the project owner.
-- `tables_failed`: thrown by `audit-link` and `audit-daily-copy` at the end of a run with at least
-  1 `failed` entry, after the info line. Look for the `audit_table_failed` lines of the run.
+- `tables_failed`: thrown by `audit-link` and `audit-daily-copy` (not `audit-anchor`) at the end of
+  a run with at least 1 `failed` entry, after the info line. Look for the `audit_table_failed` lines
+  of the run.
+- `anchor_too_large`: the anchor object of a run would be over 1 048 576 bytes (about 3 400
+  drives). The run puts nothing. Tell the project owner: the layout of the anchors must change.
+- `anchor_database_invalid`: an anchor of a run has a database name that the chain check does not
+  read (not 1 to 63 characters of `a` to `z`, `0` to `9` and `_`). The run puts nothing. A
+  `drive_database` row has a bad `database_name`. Tell the project owner.
 
 ### Dev stack
 
@@ -638,7 +731,9 @@ the job say.
 A person asks for a one-time password (OTP) by SMS or email and then verifies it. The code is in
 `packages/notify` (`@prb/notify`). The OTP service `apps/otp` (its own container, owner decision
 O1) has the 2 routes. It changes only Redis and adds a job to the queue `notification`: it never
-sends (owner decision O2). The API (`apps/api`) has no OTP route. The worker sends the message and writes 1 row of
+sends (owner decision O2). The API (`apps/api`) has no route of the OTP service; its candidate
+group uses the same OTP code for the password reset and the contact change (see
+[Candidate accounts](#candidate-accounts)). The worker sends the message and writes 1 row of
 `notification_log` for each message. This section tells how it works and what an operator must
 do.
 
@@ -647,9 +742,18 @@ do.
 The 2 routes are public (a person who registers or resets a password has no session). The body is
 strict: a body with another key, a missing key or a bad value gives `400` `bad_request`.
 
+Each request of the OTP service with a method other than `GET`, `HEAD` or `OPTIONS` (the 2 routes
+and the challenge route) needs the header `Origin` equal to `PORTAL_ORIGIN`, else `403`
+`forbidden`, and the type `application/json` (a parameter such as `; charset=utf-8` is allowed),
+else `415` `unsupported_media_type` (owner review 2 I2). This is the rule of the candidate group
+(1 copy: `originAllowed` of `@prb/http`, and `portalOriginSchema` of `@prb/config` for the
+setting): a form of another site cannot ask for OTPs from the browsers of its visitors. 1 guard of `apps/otp`
+does both checks before the route: a refused request changes no bot-check counter, no OTP state
+and no limit, and adds no job. `GET /health` needs no `Origin`.
+
 | Route                            | Body                                                                      | Answers                                                                                                                                                                                                      |
 | -------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /candidate/v1/otp/request` | `{ "purpose", "channel", "recipient" }`                                   | `202` `{"status":"accepted","expiresInSeconds":300,"resendAfterSeconds":60}` (the values of the settings). `429` `{"error":"too_many_requests","requestId"}` with `Retry-After` (whole seconds, rounded up). |
+| `POST /candidate/v1/otp/request` | `{ "purpose", "channel", "recipient" }`                                   | `202` `{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}` (the values of the settings). `429` `{"error":"too_many_requests","requestId"}` with `Retry-After` (whole seconds, rounded up). |
 | `POST /candidate/v1/otp/verify`  | `{ "purpose", "channel", "recipient", "code" }`; `code` is 6 ASCII digits | `200` `{"verified":true,"verificationToken":"<43 characters>"}`. `422` `{"error":"otp_invalid","requestId"}` for each failed verify (wrong, expired, used or no code). `429` as above.                       |
 
 - `purpose`: `registration` or `password_reset`. The service also has `contact_change`, but only
@@ -663,13 +767,17 @@ strict: a body with another key, a missing key or a bad value gives `400` `bad_r
   of the same form in Redis, but sends no message. Its stored hash is a random value, so no code
   verifies it. Before R1-06 no account exists: a `password_reset` sends no message.
 - A server error gives `500` `{"error":"internal_error","requestId"}`.
+- R1-06: the body of `/otp/request` can also have `botCheck` (the bot check, action
+  `otp_request`). Above a free limit, a request without a correct solution gets `428`
+  `{"error":"bot_check_required","requestId"}` (see [The bot check](#the-bot-check)).
 
 ### Settings
 
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
 environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
-`NODE_ENV`, `REDIS_URL`, `LOG_LEVEL` and `TRUST_PROXY_HOPS`; it reads no database setting. It uses
-the 2 keys, the 10
+`NODE_ENV`, `REDIS_URL`, `LOG_LEVEL`, `TRUST_PROXY_HOPS` and `PORTAL_ORIGIN`; its only database setting is
+`OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The candidate group
+of the API reads the OTP settings too (owner answer Q1). It uses the 2 keys, the 10
 `OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
 [Adapters](#adapters)).
@@ -679,7 +787,7 @@ uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when bo
 | `OTP_PORT`                     | Required for the OTP service. 1 to 65535. Its HTTP port (`3100` in development). OTP service only.                                   |
 | `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens.                                  |
 | `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                  |
-| `OTP_TTL_SECONDS`              | 60 to 900. Default 300. Life of a code.                                                                                              |
+| `OTP_TTL_SECONDS`              | 60 to 900. Default 600. Life of a code.                                                                                              |
 | `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                                                             |
 | `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                                                       |
 | `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                                                  |
@@ -825,13 +933,333 @@ worker refuse to start when an SMS template has no valid DLT template ID (19 dig
 The entity ID, the header, the template IDs and the texts are **fake**. The Board registers the
 DLT entity, the header and the templates with its SMS provider, in English and Bengali (owner
 decision O6). Put the real values in the registry after the DLT registration. Do not copy a value
-or a secret of the legacy system into the repository. The texts say "5 minutes": keep `OTP_TTL_SECONDS` at 300 until the texts change.
+or a secret of the legacy system into the repository.
+
+The OTP texts give the life of a code from `OTP_TTL_SECONDS` (owner review 2 M6):
+`Math.floor(OTP_TTL_SECONDS / 60)` minutes, at least 1, so a text never gives more time than the
+code has ("1 minute" for 1). The worker makes the texts from its own `OTP_TTL_SECONDS`
+(`templatesFor` of `@prb/notify`), so the OTP service, the candidate group and the worker must
+have the same value. With the default 600 the 3 SMS texts are, for example,
+`{#var#} is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB`.
+A DLT template text is fixed, so register the texts with the minutes of the value that you
+deploy. A change of `OTP_TTL_SECONDS` that changes the minutes needs new registered texts first.
 
 ### Dev emails (Mailpit)
 
 With `.env.example`, the worker sends the emails to Mailpit of the dev stack (SMTP 1025). Open
 `http://127.0.0.1:8025` to read them. The fake SMS adapter keeps the SMS messages in the memory of
 the worker only.
+
+## Candidate accounts
+
+A candidate has 1 account for all drives (R1-06). The account has a registration number, a name,
+a date of birth, a mobile number, an e-mail address and a password. The mobile number and the
+e-mail address are each unique, and each has an OTP. The candidate logs in with the mobile number
+or the registration number. Aadhaar is not in this item: it comes with the profile in R1-12
+(owner answer Q10). The code is in `apps/api/src/account`, `packages/accounts` (`@prb/accounts`:
+the password rules, the Argon2id hash, the name and date rules, the SQL of `candidate_account`)
+and `packages/bot-check` (`@prb/bot-check`).
+
+### Settings
+
+The candidate group of the API (`apps/api`, `API_GROUP=candidate`) reads the settings of the
+table below, and the OTP settings and the bot-check settings. The admin group reads none of them.
+The OTP service reads the bot-check settings and `OTP_DIRECTORY_DATABASE_URL`.
+
+The OTP service and the candidate group must have the same `REDIS_URL`, `OTP_HMAC_KEY`,
+`NOTIFY_JOB_KEY` and `BOT_CHECK_HMAC_KEY`. The Redis of `REDIS_URL` must have the policy
+`noeviction` (`maxmemory-policy noeviction`): it holds the OTP state, the sessions, the drafts, the
+locks and the bot-check marks, and an evicted key would end a session or a lock early. The session
+generation keys `sess:gen:<h>` have no TTL: an evicted generation would let a value come back
+(runbook 10).
+
+`SESSION_HMAC_KEY` and `BOT_CHECK_HMAC_KEY` are secrets. They come from the secret manager into
+the environment. Never put a real key in a file. A bad or missing setting stops the service with
+exit code 1. The message names the variables and never shows a value. The Argon2 settings are
+inside the limits that the verify of a stored hash accepts (memory 8 to 1048576 KiB, time 1 to 10,
+parallelism 1 to 16). A right login makes a new hash with the settings when the stored hash has
+lower settings (1 audit row `account.password_rehash`).
+
+The login lock is only in Redis. It counts the logins of 1 account (with the mobile number or the
+registration number) and, with the same rules, the logins of 1 login text with no account. A try
+counts before the hash, so tries at the same time cannot pass the limit. A try that ends in a
+`500` counts but does not lock: when the window is full with no lock, `Retry-After` gives the
+seconds to the end of the window. A verified right password deletes the count and the lock (owner
+review 2 M2): a wrong try at the same time can set the lock after the right login took its try,
+and the right password removes it. A login that is already locked still gets `429` and runs no
+hash. The login also has the
+bot check (action `login`, with the same free limits as the OTP request and the registration):
+above a limit, a login without a solution gets `428` before any account is read.
+
+| Variable                          | Values                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_HMAC_KEY`                | Required. 32 characters or more. The key of the keyed hash of the session ID.                                                                                       |
+| `SESSION_IDLE_SECONDS`            | 300 to 7200. Default 1800. A session ends after this time with no request.                                                                                          |
+| `SESSION_ABSOLUTE_SECONDS`        | 3600 to 86400. Default 28800. A session ends after this time from the login.                                                                                        |
+| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Wrong logins in 1 window that lock the login (also a login text with no account).                                                               |
+| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. Time of a lock. A locked login gets `429` with `Retry-After` and runs no hash.                                                             |
+| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window starts at the first wrong login. A right login sets the count to 0.                                                            |
+| `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                                                            |
+| `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                                                                    |
+| `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                                                                |
+| `ARGON2_PARALLELISM`              | 1 to 8. Default 1. Argon2id lanes.                                                                                                                                  |
+| `PORTAL_ORIGIN`                   | Required (the candidate group and the OTP service). The origin of the portal: `https://host`, or `http://host` in development and test. No path, query or fragment. |
+| `BOT_CHECK_ADAPTER`               | Required. `pow` or `fake`. `fake` lets each robot through: refused when `NODE_ENV` is not `development` or `test`.                                                  |
+| `BOT_CHECK_HMAC_KEY`              | Required with `pow`. 32 characters or more. The key of the challenge signature and of the keyed hashes.                                                             |
+| `BOT_CHECK_DIFFICULTY_BITS`       | 8 to 28. Default 18. Leading zero bits that the solution needs.                                                                                                     |
+| `BOT_CHECK_CHALLENGE_TTL_SECONDS` | 60 to 900. Default 300. Life of a challenge.                                                                                                                        |
+| `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                                                                        |
+| `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                             |
+| `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                         |
+| `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                    |
+
+`OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1). The OTP
+texts give its whole minutes (see [DLT values](#dlt-values)).
+
+### Routes
+
+All routes are in the candidate group under `/candidate/v1`. The OTP service has the challenge
+route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health` and
+`GET /candidate/v1/meta` are public. Each other route needs a session (deny by default): with no
+valid session cookie it gives `401`. No route takes an account ID or a registration number of
+another account: the account is always the account of the session.
+
+Each body is strict: an unknown key, a missing key or a value of a wrong type gives `400`
+`bad_request`. A token field is a text of 1 to 100 characters; a token of a bad form gives the same
+`422` as a used token. `ACC` is `{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}`.
+
+| Route                                 | Session                          | Body                                                          | Answers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------- | -------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /bot-check/challenge`           | public                           | `{ "action" }`: `otp_request`, `registration` or `login`      | `200` `{ "challenge", "difficultyBits", "expiresInSeconds" }`. Writes nothing to Redis.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `POST /registration/start`            | public; bot check `registration` | `{ name, dateOfBirth, mobile, verificationToken, botCheck? }` | Step 1, with a `registration` token of the mobile number. `201` `{ "registrationId", "expiresInSeconds": 1800 }`. `409` `account_exists` after the token is used when the number has an account. `422` `verification_invalid`. `400` for a bad name, date or number.                                                                                                                                                                                                                                                                |
+| `POST /registration/email`            | public                           | `{ registrationId, email, verificationToken }`                | Step 2, with a `registration` token of the address. `204`. `409` `account_exists` after the token is used when the address has an account. `422` `registration_expired` (no draft), `verification_invalid`.                                                                                                                                                                                                                                                                                                                         |
+| `POST /registration/complete`         | public                           | `{ registrationId, password }`                                | Step 3. `201` `{ "registrationNumber" }` and the session cookie. `422` `registration_expired`, `registration_incomplete` (no step 2), a password code. `409` `account_exists` when another registration took the number or the address in the meantime. The session of the cookie of the request (if any) ends.                                                                                                                                                                                                                     |
+| `POST /session`                       | public; bot check `login`        | `{ login, password, botCheck? }`                              | Log in with the mobile number or the registration number. `200` `{ "registrationNumber" }` and the session cookie. `401` for a wrong login text and for a wrong password (1 error for both). `429` with `Retry-After` when the login is locked.                                                                                                                                                                                                                                                                                     |
+| `GET /session`                        | yes (does not extend)            | —                                                             | `200` `{ "idleExpiresInSeconds", "absoluteExpiresInSeconds" }` (whole seconds, rounded up).                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `POST /session/extend`                | yes                              | —                                                             | `204`. "Stay logged in": the idle end moves.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `DELETE /session`                     | yes                              | —                                                             | `204`. Log out: the session ends and the cookie gets `Max-Age=0`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `GET /account`                        | yes                              | —                                                             | `200` `{ registrationNumber, name, dateOfBirth, mobile, email }`. No hash and no other column.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `PUT /account/password`               | yes                              | `{ currentPassword, newPassword }`                            | `204` and the cookie of a new session token (a cleared cookie when a password reset ended the session first). `422` `current_password_wrong` (it counts as a wrong login), `password_same` (the new password is the current password after NFC), a password code. `429` with `Retry-After` when the login is locked, or after 3 changes of the account in the IST day (to 00:00 IST).                                                                                                                                               |
+| `POST /account/contact-change/otp`    | yes                              | `{ channel, target, newValue, oldToken? }`                    | `202` `ACC`. `target` `old`: the code goes to the current value of the account. `target` `new`: `oldToken` is required, a `contact_change` token of the current value; it is checked and not used. `422` `verification_invalid` for a wrong `oldToken`. `429` for an R1-05 limit, and for a 4th different new value of the account in 1 IST day (`Retry-After` to the end of the IST day). A new value that an R1-05 limit refuses takes no place of the day (owner review 2 M3). `400` for a new value equal to the current value. |
+| `POST /account/contact-change/verify` | yes                              | `{ channel, target, newValue, code }`                         | `200` `{ "verified": true, "verificationToken" }`. `422` `otp_invalid`. `429` for an R1-05 limit.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `POST /account/contact-change`        | yes                              | `{ channel, newValue, oldToken, newToken }`                   | `204`; for the mobile number also the cookie of a new session token (a cleared cookie when a password reset ended the session first). Both tokens are always used. `422` `verification_invalid`. `409` `account_exists` after both tokens are used when another account has the new value.                                                                                                                                                                                                                                          |
+| `POST /password-reset/otp`            | public; bot check `otp_request`  | `{ login, botCheck? }`                                        | `202` `ACC`. The code goes only to the mobile number of the account. The answer is the same with no account and when an R1-05 limit refuses the request (owner answer Q17): then no message goes out.                                                                                                                                                                                                                                                                                                                               |
+| `POST /password-reset/verify`         | public                           | `{ login, code }`                                             | `200` `{ "verified": true, "verificationToken" }`. `422` `otp_invalid`, also when an R1-05 limit refuses the verify (owner answer Q17).                                                                                                                                                                                                                                                                                                                                                                                             |
+| `POST /password-reset/complete`       | public                           | `{ login, verificationToken, newPassword }`                   | `204`. The order of the checks: the body (`400`), the length of the password (`422`), the token without use (`422` `verification_invalid` for a wrong token or no account), the personal-data rule (`422` `password_personal_data`; the token stays), then the use of the token. So a wrong token never shows account data.                                                                                                                                                                                                         |
+
+- A registration number with no account gets a decoy mobile number at `/password-reset/otp`, so
+  its answers and its cooldown are the same as for an account. The decoy gets no message.
+- A token of a mobile number that the account does not have now is refused (`422`
+  `verification_invalid`), also with the registration number (R1-05 O12).
+- The password: 10 to 128 code points after Unicode NFC. It must not contain the name (only its
+  letters, in lower case), the 10 digits of the mobile number, or the date of birth as
+  `DDMMYYYY`, `YYYYMMDD` or `DDMMYY`.
+
+### Error codes
+
+Each error body is exactly `{ "error": <code>, "requestId": <uuid> }`. No answer shows a technical
+detail, a value of a row or whether an account exists (only the person who can read the code
+of a number or an address learns that it has an account).
+
+| Code                      | Status | When                                                                                                                              |
+| ------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `bad_request`             | 400    | A bad body, a bad value, a contact value equal to the current value.                                                              |
+| `unauthorized`            | 401    | No valid session; a wrong login text or a wrong password.                                                                         |
+| `forbidden`               | 403    | A request of the candidate group or of the OTP service that changes data (also with no session), with no `Origin` or another one. |
+| `not_found`               | 404    | No such route.                                                                                                                    |
+| `method_not_allowed`      | 405    | The route has no such method.                                                                                                     |
+| `account_exists`          | 409    | The mobile number or the e-mail address has an account (after its token is used).                                                 |
+| `payload_too_large`       | 413    | The body is too large.                                                                                                            |
+| `unsupported_media_type`  | 415    | The body is not JSON. On the OTP service: each request that changes data with a `Content-Type` that is not `application/json`.    |
+| `otp_invalid`             | 422    | A wrong, expired or used code, or no code.                                                                                        |
+| `verification_invalid`    | 422    | A wrong, used or expired verification token, or a token of another value.                                                         |
+| `registration_expired`    | 422    | The registration draft ended or does not exist.                                                                                   |
+| `registration_incomplete` | 422    | Step 3 before step 2.                                                                                                             |
+| `password_too_short`      | 422    | Less than 10 code points.                                                                                                         |
+| `password_too_long`       | 422    | More than 128 code points.                                                                                                        |
+| `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                                                           |
+| `current_password_wrong`  | 422    | The current password of a password change is wrong.                                                                               |
+| `password_same`           | 422    | The new password of a password change is the current password (after NFC).                                                        |
+| `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).                                               |
+| `too_many_requests`       | 429    | A limit, the login lock or the day limit of the password change. `Retry-After` gives the whole seconds to wait.                   |
+| `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message.                                           |
+
+### Sessions
+
+The session cookie has no `Max-Age` and no `Expires`:
+
+```text
+__Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite=Strict
+```
+
+- The prefix `__Host-` (ASVS V3.4.4) makes the browser keep the cookie only with `Secure`,
+  `Path=/` and no `Domain`: a subdomain cannot set or replace it.
+- The server reads only this cookie, never the header `Authorization`. The session ID is never in
+  a log line or a row: Redis has only its keyed hash.
+- Each answer of the candidate group has `Cache-Control: no-store`, also an error, a `401`, a
+  `403` and a `404`: no browser of a shared computer and no CDN keeps an answer (design §7,
+  §16.1). One middleware of `apps/api` sets it before the guard and the route.
+- A session ends after `SESSION_IDLE_SECONDS` (1800) with no request, and after
+  `SESSION_ABSOLUTE_SECONDS` (28800) from the login (owner answer Q3). Each request with the
+  session moves the idle end, except `GET /session`. The clock of the service decides each end.
+- Each request of the candidate group with a method other than `GET`, `HEAD` or `OPTIONS` needs
+  the header `Origin` equal to `PORTAL_ORIGIN`, else `403` (owner answer Q14). This holds also for
+  the routes with no session (the login, the registration, the password reset, the challenge): a
+  form of another site cannot log a browser in to another account (login CSRF). The check comes
+  before any work of the route: no bot-check count, no OTP, no draft, no cookie. A request with a
+  session and a wrong `Origin` does not move the idle end.
+- A login never uses the cookie of the request as the new token. When the request has a session
+  cookie, that session ends after the new session exists and before the log line
+  `login_succeeded`; an error of that end gives `500` and no cookie. Registration step 3 does the
+  same (owner review 2 M7); an error of that end gives `500` with `changeCommitted` and no cookie.
+- Each account has a session generation `sess:gen:<h>` (owner review 2 M4). The end of all
+  sessions (a password reset) and a rotation (a password change, a change of the mobile number)
+  increase it. A login reads the account 1 time for its ID, then the generation, then the account
+  again: the hash of the second read is the hash that the login verifies (item gate run 4 G4). The
+  new session is made only when the generation did not change in the meantime; else the login
+  gives `401` with no cookie (log line `login_session_refused`). Registration step 3 reads it before the commit of the account; a
+  refusal there gives `401` with no cookie, after the notices.
+- A new session removes from the set `sess:acct:<h>` each session key that is not there now (a
+  session that the Redis TTL ended, owner review 2 M1), so the set does not grow with no limit.
+- After a change (owner answer Q9): a password reset ends all sessions of the account and removes
+  the login lock. A password change and a change of the mobile number end the other sessions; the
+  current session gets a new token (a new `Set-Cookie`). A change of the e-mail address ends no
+  session.
+- A rotation makes the new session only when the session of the request is still there (item gate
+  run 4 G5). When a password reset (or another end of the sessions) came first, the rotation still
+  ends all sessions of the account but makes no session. The change is done: the answer is its
+  normal `204` with a `Set-Cookie` that clears `__Host-prb_session` (`Max-Age=0`), and 1 log line
+  `session_rotate_refused`. The candidate logs in again.
+- A password change (owner review 2 I1): a new password equal to the current password (both in
+  NFC) gives `422` `password_same`, before any hash. An account has at most 3 password changes in
+  1 IST day. A change takes a place of the counter `pwchange:<h>:<IST day>` (1 Lua script) after
+  the session and `Origin` checks and before the check of the current password, so a limited
+  account runs no hash; a change that does not commit gives its place back. The 4th change of the
+  day gives `429` `too_many_requests` with `Retry-After` to 00:00 IST of the next day, and no
+  notice.
+
+### The bot check
+
+An own proof-of-work challenge behind an adapter (owner decision 2026-12-08). No third party gets
+data and the browser loads no outside script. `pow` is the adapter for all systems; `fake` lets
+each robot through and only runs with `NODE_ENV` `development` or `test`.
+
+- The challenge is `<payload>.<signature>`. `payload` is the base64url of the JSON
+  `{"v":1,"id":<uuid v4>,"action":<action>,"exp":<epoch seconds>,"bits":<difficulty>}`.
+  `signature` is the base64url of HMAC-SHA256 with `BOT_CHECK_HMAC_KEY` of the text
+  `bot-check:v1:<payload>`. A challenge is valid `BOT_CHECK_CHALLENGE_TTL_SECONDS` (300).
+- The solution is the body field `botCheck: { "challenge", "nonce" }`. `nonce` is 1 to 32
+  characters of `[A-Za-z0-9]`. The solution is correct when SHA-256 of `<challenge>:<nonce>` starts
+  with `bits` zero bits (`BOT_CHECK_DIFFICULTY_BITS`, 18).
+- The check order: the form, the signature (constant time), the action of the route, `exp` later
+  than the clock of the service, the solution, then the one-time mark in Redis. Each failure gives
+  the same `428` `bot_check_required`.
+- The limits: for each action, 1 counter for each IP address and 1 for each device (the cookie
+  `__Host-prb_device=<43 characters>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`;
+  the prefix `__Host-` needs `Secure`, `Path=/` and no `Domain`, owner review 2 M5), in
+  fixed windows of `BOT_CHECK_WINDOW_SECONDS` (600). Each request counts, also a refused one. When
+  a counter is above its free limit (`BOT_CHECK_IP_FREE` 10, `BOT_CHECK_DEVICE_FREE` 5), the
+  request needs a correct solution. Under the free limits a solution is not checked and gets no
+  mark. A new device gets the device cookie, also with a refusal.
+- The 4 routes with the bot check: `POST /candidate/v1/otp/request` of the OTP service (action
+  `otp_request`), `POST /registration/start` (action `registration`), `POST /password-reset/otp`
+  (action `otp_request`) and `POST /session` (action `login`, owner answer Q16). The check runs
+  after the checks of the body and before the R1-05 limits and before a token is used. A refused
+  request changes no OTP state, no R1-05 counter and no token. A refused login reads no account,
+  takes no try of the lock and runs no hash.
+
+### Redis keys
+
+The account keys use the Redis of `REDIS_URL` (also the R1-05 `otp:*` keys, through the OTP code
+of the candidate group). A key never holds a mobile number, an e-mail address, an account ID, an
+IP address or a token in clear: `<h>` is the hex HMAC-SHA256 with `SESSION_HMAC_KEY` (the `sess`,
+`reg`, `login`, `contact` and `pwchange` keys) or with `BOT_CHECK_HMAC_KEY` (the `bot` keys). The
+clock of the service decides each end (a time in the value); the Redis TTL is for the clean-up only
+(the end plus 60 s).
+
+| Key                             | Content                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sess:<h>`                      | A session: hash with `accountId`, `createdAt`, `lastSeenAt` (epoch ms). `<h>` of `session:<token>`.                                                                                                                                                                                                                                                                           |
+| `sess:acct:<h>`                 | The set of the session keys of 1 account. `<h>` of `account:<account ID>`. A new session removes the members whose key is not there now.                                                                                                                                                                                                                                      |
+| `sess:gen:<h>`                  | The session generation of 1 account (a number; not there is `0`). The end of all sessions and a rotation increase it. `<h>` as `sess:acct:<h>`. No TTL: the key never expires, so the generation never goes back to an earlier value (item gate run 5 G8). Each increase also removes a TTL of an earlier version. 1 small key for each account that had a reset or a change. |
+| `reg:draft:<h>`                 | A registration draft: JSON `{ name, dateOfBirth, mobile, email?, expiresAt }`. The name, the date and the number are in clear in the value. `<h>` of `registration:<registrationId>`.                                                                                                                                                                                         |
+| `login:try:<h>`                 | The login lock: hash with `count`, `windowStart`, `lockedUntil`. `<h>` of `login-subject:account:<account ID>`, or of `login-subject:login:<text>` (the 10 digits or the registration number) with no account.                                                                                                                                                                |
+| `contact:new:<h>:<IST day>`     | The set of the keyed hashes of the new contact values of 1 account in 1 IST day (at most 3, owner answer Q18). `<h>` of `contact-account:<account ID>`. A request that added a value removes it again when an R1-05 limit refuses its OTP (owner review 2 M3) or when `requestOtp` fails (item gate run 5 G9).                                                                |
+| `pwchange:<h>:<IST day>`        | The count of the password changes of 1 account in 1 IST day (at most 3 committed changes, owner review 2 I1). `<h>` of `pwchange-account:<account ID>`.                                                                                                                                                                                                                       |
+| `bot:ip:<action>:<h>:<window>`  | The requests of 1 IP address for 1 action in 1 window. `<h>` of `ip:<IP limit key>`.                                                                                                                                                                                                                                                                                          |
+| `bot:dev:<action>:<h>:<window>` | The requests of 1 device for 1 action in 1 window. `<h>` of `device:<device ID>`.                                                                                                                                                                                                                                                                                             |
+| `bot:used:<h>`                  | The one-time mark of a challenge, until `exp` plus 60 s. `<h>` of `used:<challenge id>`.                                                                                                                                                                                                                                                                                      |
+
+### Audit actions
+
+Each write of `candidate_account` is in `withAudit`: 1 `audit_event` row and the `audit_change`
+rows of the trigger, in 1 transaction. The trigger writes the marker
+`{"redacted":true,"changed":true}` (or `false`) for `password_hash`, never the hash. No code
+deletes a row of `candidate_account`. A login, a failed login, a lock and a log out write only log
+lines (owner decision: sessions and counters are in Redis).
+
+| Action                    | Actor                    | When                                                                                                             |
+| ------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `account.register`        | `anonymous`, no actor ID | Step 3 made the account.                                                                                         |
+| `account.password_reset`  | `anonymous`, no actor ID | A password reset.                                                                                                |
+| `account.password_change` | `candidate`, the account | A password change.                                                                                               |
+| `account.password_rehash` | `candidate`, the account | A login made a new hash with higher Argon2 settings.                                                             |
+| `account.contact_change`  | `candidate`, the account | A change of the mobile number or the e-mail address. `old_value` and `new_value` have the old and the new value. |
+
+The object is `candidate_account` with the account ID. `ip`, `device` (the `User-Agent`) and
+`request_id` come from the request.
+
+### Log events
+
+No line holds a name, a date of birth, a full mobile number, a full e-mail address, a password, a
+hash, a code, a token or the message of an error. `loginMasked` is the R1-05 mask of a mobile
+number (`98******01`) or the first 7 characters of a registration number and `*******`. An error
+line has `errorName` and `errorCode` (`errorFields` of `@prb/audit`). When an error comes after the
+commit of a change, the line has `changeCommitted: true`: the change is done, but a step after it
+(the sessions, the notices) failed, and the answer is `500`.
+
+| Event                      | Level | Fields                                                                                                                      | What it means                                                                                                                                                     |
+| -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registration_started`     | info  | `recipientMasked`, `ip`, `requestId`                                                                                        | Step 1 made a draft.                                                                                                                                              |
+| `registration_completed`   | info  | `accountId`, `ip`, `requestId`                                                                                              | Step 3 made the account.                                                                                                                                          |
+| `registration_failed`      | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A registration step gave `500`. Check Redis and PostgreSQL.                                                                                                       |
+| `login_succeeded`          | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A login.                                                                                                                                                          |
+| `login_failed`             | info  | `loginMasked`, `ip`, `requestId`                                                                                            | A wrong login text or password. Many lines for 1 login or 1 `ip` can be an attack.                                                                                |
+| `login_locked`             | warn  | `accountId` (when known), `loginMasked`, `ip`, `requestId`                                                                  | The wrong try that locked the login.                                                                                                                              |
+| `login_session_refused`    | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A right login during a password reset, a password change or a change of mobile: `401`, no session.                                                                |
+| `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login gave `500`.                                                                                                                                             |
+| `session_rotate_refused`   | info  | `accountId`, `requestId`                                                                                                    | A password change or a change of mobile committed, but a password reset ended the current session first: no new session, the answer clears the cookie. No action. |
+| `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                              | A log out.                                                                                                                                                        |
+| `session_check_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login guard could not read the session (Redis): `500`.                                                                                                        |
+| `session_end_failed`       | error | `errorName`, `errorCode`, `requestId`                                                                                       | A login or `GET /account` could not end a session: `500`.                                                                                                         |
+| `account_read_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                       | `GET /account` gave `500`.                                                                                                                                        |
+| `password_rehash_skipped`  | info  | `accountId`, `requestId`                                                                                                    | A newer password won the race; no write. No action.                                                                                                               |
+| `password_rehash_failed`   | error | `accountId`, `requestId`, `errorName`, `errorCode`                                                                          | The new hash at a login failed; the login goes on.                                                                                                                |
+| `password_reset_completed` | info  | `accountId`, `ip`, `requestId`                                                                                              | A password reset.                                                                                                                                                 |
+| `password_reset_limited`   | info  | `ip`, `requestId`, `step` (`otp` or `verify`)                                                                               | The R1-05 limit refused a reset step. The answer does not show it. No recipient.                                                                                  |
+| `password_reset_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A reset gave `500`.                                                                                                                                               |
+| `password_changed`         | info  | `accountId`, `ip`, `requestId`                                                                                              | A password change.                                                                                                                                                |
+| `password_change_failed`   | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A password change gave `500`.                                                                                                                                     |
+| `contact_change_otp`       | info  | `accountId`, `channel`, `target`, `result` (`accepted`, `limited`, `account_limit`, `old_token_invalid`), `ip`, `requestId` | 1 OTP request of a contact change (owner answer Q18). No recipient, also not masked.                                                                              |
+| `contact_changed`          | info  | `accountId`, `channel`, `ip`, `requestId`                                                                                   | A change of the mobile number or the e-mail address.                                                                                                              |
+| `contact_change_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A contact change gave `500`.                                                                                                                                      |
+| `bot_check_required`       | info  | `action`, `ip`, `requestId`                                                                                                 | A request above a free limit with no solution: `428`.                                                                                                             |
+| `bot_check_failed`         | info  | `action`, `ip`, `requestId`                                                                                                 | A wrong, expired, used or other-action solution: `428`. Many lines can be a robot.                                                                                |
+| `notice_enqueue_failed`    | error | `templateCode`, `channel`, `errorName`, `errorCode`, `requestId`                                                            | The change is done, but its notice job was not added: the person gets no notice. Check Redis.                                                                     |
+
+### Notices
+
+After a change the candidate group adds notice jobs to the queue `notification` (owner answer
+Q11); the worker sends them. An error of the queue does not fail the answer
+(`notice_enqueue_failed`). The DLT template IDs are **fake** until the DLT registration (see
+[DLT values](#dlt-values)).
+
+| Template                        | Channel | DLT template ID       | When                                                                                                                                                                                                  |
+| ------------------------------- | ------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account_registered_sms`        | sms     | `1007000000000000014` | After a registration, with the variable `registrationNumber`.                                                                                                                                         |
+| `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                                                                         |
+| `account_security_notice_sms`   | sms     | `1007000000000000015` | After a password reset or a password change (to the mobile number); after a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number). |
+| `account_security_notice_email` | email   | —                     | After a change of the e-mail address, to the old address.                                                                                                                                             |
 
 ## Rule engine
 
@@ -1076,16 +1504,16 @@ of the root is not valid (1 line on stderr for each error).
    - A new view also gets `INSERT`, `UPDATE` and `DELETE` for `prb_app` from the default
      privileges. Revoke them in the same file.
    - No flat view in a file. The tool makes `v_application`.
-4. Roles are per server. Run `cli bootstrap` with the same 2 passwords on each server that holds a
+4. Roles are per server. Run `cli bootstrap` with the same 3 passwords on each server that holds a
    drive database: before `create-drive --host` on that server, and again on each password
-   change. A new password for `prb_app` or `prb_migrator`: run `cli bootstrap` with the new values
+   change. A new password for `prb_app`, `prb_migrator` or `prb_otp_dir`: run `cli bootstrap` with the new values
    on each server, then start the services again with the new URL.
 5. The SQL team (R1-33) uses `v_application` through the role `prb_read`.
 6. A registry row (`drive_database`) can stay in the state `creating` if a process stops between
    the claim and the final state. To see it, select the rows of `drive_database` where `state` is
    `creating`. There is no tool yet to repair or remove such a row. This is an open point for
    R1-10 and R1-32. Do not change the row by hand without the project owner.
-7. `cli bootstrap` sends the 2 passwords as bound parameters of `set_config`; the server builds
+7. `cli bootstrap` sends the 3 passwords as bound parameters of `set_config`; the server builds
    the `ALTER ROLE` statement. In that transaction it turns off `log_statement` and
    `log_min_duration_statement`. When `ALTER ROLE` fails with an error or is cancelled (a password
    policy such as `passwordcheck`, a `statement_timeout`, a wait on another `ALTER ROLE`,
@@ -1132,6 +1560,21 @@ of the root is not valid (1 line on stderr for each error).
    - `drive_exists: <code>` (a `create-drive` of the same drive ran at the same time),
      `record_failed (SQLSTATE <state>)` or `unexpected error`: nothing is recorded. Find the cause
      (the SQLSTATE), then run it again.
+
+10. This release (R1-06) adds the role `prb_otp_dir`. Run `cli bootstrap` with
+    `PRB_OTP_DIR_PASSWORD` **before** `cli migrate`: the migration `0007_candidate_account` grants
+    rights to that role, and `cli bootstrap` fails without the setting.
+
+11. The Redis of `REDIS_URL` that holds the sessions (R1-06) must run with
+    `maxmemory-policy noeviction` (owner review 3 of R1-06). Check it before the first deployment
+    of R1-06: `CONFIG GET maxmemory-policy` (or the setting of the managed service). The session
+    generation keys `sess:gen:<h>` have no TTL. With an evicting policy (`allkeys-*`), Redis can
+    remove a generation key: the generation then starts again at `0`, and a value that it had
+    before can come back. Then a login (or a registration step 3) that read the generation before
+    a password reset or a change could still make a session (owner review 2 M4). The other session
+    keys (`sess:<h>`, `sess:acct:<h>`), the login locks and the OTP state also must not be removed
+    before their end. When the memory is full, `noeviction` makes a write fail with an error and
+    removes no key.
 
 ## Source control
 

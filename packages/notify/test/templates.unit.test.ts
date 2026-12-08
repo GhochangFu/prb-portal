@@ -1,3 +1,4 @@
+import { notifyTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import {
   EMAIL_TEMPLATES,
@@ -6,6 +7,8 @@ import {
   TEMPLATES,
   createFakeSmsAdapter,
   createTemplateRenderer,
+  loadOtpConfig,
+  templatesFor,
   validateTemplates,
 } from '../src/index.js';
 import type { SmsTemplate, TemplateRegistry } from '../src/index.js';
@@ -89,21 +92,29 @@ function variableValues(template: string, text: string): string[] | null {
 
 const SMS_TEXTS: Record<string, string> = {
   otp_registration_sms:
-    '{#var#} is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+    '{#var#} is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
   otp_password_reset_sms:
-    '{#var#} is your OTP for WBPRB password reset. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+    '{#var#} is your OTP for WBPRB password reset. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
   otp_contact_change_sms:
-    '{#var#} is your OTP for a change of your WBPRB contact details. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+    '{#var#} is your OTP for a change of your WBPRB contact details. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
+  account_registered_sms:
+    'Your WBPRB registration number is {#var#}. Keep it for your login. - WBPRB',
+  account_security_notice_sms:
+    'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk. - WBPRB',
 };
 const SMS_IDS: Record<string, string> = {
   otp_registration_sms: '1007000000000000011',
   otp_password_reset_sms: '1007000000000000012',
   otp_contact_change_sms: '1007000000000000013',
+  account_registered_sms: '1007000000000000014',
+  account_security_notice_sms: '1007000000000000015',
 };
 const EMAIL_SUBJECTS: Record<string, string> = {
   otp_registration_email: 'WBPRB: your OTP for registration',
   otp_password_reset_email: 'WBPRB: your OTP for password reset',
   otp_contact_change_email: 'WBPRB: your OTP for a change of contact details',
+  account_registered_email: 'WBPRB: your registration number',
+  account_security_notice_email: 'WBPRB: your account was changed',
 };
 
 const BN_TEXT = 'আপনার পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ OTP হল {#var#}। এটি ৫ মিনিট বৈধ।';
@@ -208,7 +219,7 @@ describe('the template registry', () => {
   it('TC-R1-05-40 renderSms fills only the variable', () => {
     const renderer = createTemplateRenderer({ entityId: ENTITY_ID });
     expect(renderer.renderSms('otp_registration_sms', { code: '482913' })).toStrictEqual({
-      text: '482913 is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+      text: '482913 is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
       dltTemplateId: '1007000000000000011',
       header: 'WBPRBT',
       entityId: '1001000000000000001',
@@ -281,16 +292,72 @@ describe('the template registry', () => {
       expect(Object.keys(template)).not.toContain('header');
       expect(Object.keys(template)).not.toContain('entityId');
       expect(template.subject).toBe(EMAIL_SUBJECTS[template.code]);
-      // The body is the SMS text of the same purpose, with {{code}} and without ' - WBPRB'.
+      // The body is the SMS text of the same purpose, with {{name}} and without ' - WBPRB'.
       const smsCode = template.code.slice(0, -'_email'.length) + '_sms';
       const smsText = SMS_TEXTS[smsCode] ?? '';
-      expect(template.text).toBe(smsText.split(VAR).join('{{code}}').split(' - WBPRB').join(''));
-      const rendered = renderer.renderEmail(template.code, { code: '482913' });
+      const name = template.variables[0] ?? 'code';
+      expect(template.text).toBe(smsText.split(VAR).join(`{{${name}}}`).split(' - WBPRB').join(''));
+      const values = Object.fromEntries(template.variables.map((variable) => [variable, '482913']));
+      const rendered = renderer.renderEmail(template.code, values);
       expect(rendered).toStrictEqual({
         subject: template.subject,
-        text: template.text.split('{{code}}').join('482913'),
+        text: template.text.split(`{{${name}}}`).join('482913'),
       });
     }
     expect(TEMPLATES).toStrictEqual({ sms: SMS_TEMPLATES, email: EMAIL_TEMPLATES });
+  });
+
+  it('TC-R1-06-01 (templates) each OTP text says the minutes of the default life', () => {
+    const minutes = loadOtpConfig({ NODE_ENV: 'test', ...notifyTestEnv() }).otpTtlSeconds / 60;
+    const otpTexts = [
+      ...SMS_TEMPLATES.filter((template) => template.code.startsWith('otp_')),
+      ...EMAIL_TEMPLATES.filter((template) => template.code.startsWith('otp_')),
+    ];
+    expect(otpTexts).toHaveLength(6);
+    for (const template of otpTexts) {
+      expect(template.text, template.code).toContain(`It is valid for ${String(minutes)} minutes.`);
+      expect(template.text, template.code).not.toContain('5 minutes');
+    }
+    expect(() => {
+      validateTemplates(TEMPLATES);
+    }).not.toThrow();
+    expect(SMS_TEMPLATES).toHaveLength(5);
+    expect(EMAIL_TEMPLATES).toHaveLength(5);
+    const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
+    expect(ids.account_registered_sms).toBe('1007000000000000014');
+    expect(ids.account_security_notice_sms).toBe('1007000000000000015');
+  });
+
+  it('TC-R1-06-123 (templates) each OTP text gives the minutes of OTP_TTL_SECONDS', () => {
+    const all = (registry: TemplateRegistry) => [...registry.sms, ...registry.email];
+    const otpOf = (registry: TemplateRegistry) =>
+      all(registry).filter((template) => template.code.startsWith('otp_'));
+    const othersOf = (registry: TemplateRegistry) =>
+      all(registry).filter((template) => !template.code.startsWith('otp_'));
+    const defaults = new Map(otpOf(TEMPLATES).map((template) => [template.code, template.text]));
+    // English is the only language of the OTP templates. The minutes are the whole minutes of the
+    // life of a code (at least 1), so a text never gives more time than the code has.
+    for (const [ttl, valid] of [
+      [300, 'It is valid for 5 minutes.'],
+      [600, 'It is valid for 10 minutes.'],
+      [60, 'It is valid for 1 minute.'],
+      [119, 'It is valid for 1 minute.'],
+      [900, 'It is valid for 15 minutes.'],
+    ] as const) {
+      const registry = templatesFor(ttl);
+      expect(() => {
+        validateTemplates(registry);
+      }).not.toThrow();
+      const otp = otpOf(registry);
+      expect(otp).toHaveLength(6);
+      for (const template of otp) {
+        const text = defaults.get(template.code) ?? '';
+        expect(template.text, `${template.code} ${String(ttl)}`).toBe(
+          text.replace('It is valid for 10 minutes.', valid),
+        );
+      }
+      expect(othersOf(registry)).toStrictEqual(othersOf(TEMPLATES));
+    }
+    expect(templatesFor(600)).toStrictEqual(TEMPLATES);
   });
 });

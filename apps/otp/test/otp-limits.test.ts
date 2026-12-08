@@ -9,6 +9,7 @@ import {
 } from '@prb/notify';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { ORIGIN } from './helpers.js';
 import {
   IPA,
   IPB,
@@ -129,6 +130,7 @@ describe('limits of POST /candidate/v1/otp/request', () => {
 
     const attack = await request(proxied.server)
       .post(REQUEST)
+      .set('Origin', ORIGIN)
       .set('X-Forwarded-For', "203.0.113.7'; drop table notification_log; --")
       .send(sms('9876540032'));
     expectError(attack, 400, 'bad_request');

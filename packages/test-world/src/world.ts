@@ -17,8 +17,11 @@ function testPassword(label: string): string {
 
 export const MIGRATOR_PASSWORD = testPassword('mig');
 export const APP_PASSWORD = testPassword('app');
+export const OTP_DIR_PASSWORD = testPassword('otpdir');
 export const APP: Login = { user: 'prb_app', password: APP_PASSWORD };
 export const MIGRATOR: Login = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
+// The login of the recipient directory of apps/otp (R1-06): EXECUTE on candidate_has_mobile only.
+export const OTP_DIR: Login = { user: 'prb_otp_dir', password: OTP_DIR_PASSWORD };
 // The logins of the test-case file.
 export const SQL_USER_1: Login = { user: 'sql_user_1', password: testPassword('sql') };
 export const SQL_WRITER_1: Login = { user: 'sql_writer_1', password: testPassword('sqlw') };
@@ -38,6 +41,7 @@ export interface AuditWorld {
   port: number;
   migratorUrl: string; // prb_migrator on prb_central
   appUrl: string; // prb_app on prb_central
+  otpDirUrl: string; // prb_otp_dir on prb_central
   urlFor(user: string, password: string, database: string): string;
   admin(database: string): Promise<pg.Client>; // superuser client, the caller ends it
   as(user: string, password: string, database: string): Promise<pg.Client>;
@@ -45,10 +49,11 @@ export interface AuditWorld {
   appDb(database: string, poolMax?: number): Kysely<unknown>;
   // All files: prb_central, the drives drive_a, drive_b and the more drives. Then link().
   stateA(...moreDrives: string[]): Promise<void>;
-  // Only the files 0001 (R1-02): prb_central and prb_drive_drive_a.
+  // Only the files 0001 (R1-02): prb_central and prb_drive_drive_a. A state before 0006 (R1-06):
+  // auditTriggerProblems of @prb/db reports audit_record_change: redaction_list_changed there.
   stateU(): Promise<void>;
   // State P (R1-04): only the files 0001 and 0002 of each folder, prb_central and
-  // prb_drive_drive_a. Then link().
+  // prb_drive_drive_a. Then link(). A state before 0006, as stateU.
   stateP(): Promise<void>;
   // As prb_app: audit_link for audit_event and audit_change. With a database, the keys of the
   // result are the table names; without, each database prb_* is linked and the keys are
@@ -155,6 +160,7 @@ export async function startAuditWorld(): Promise<AuditWorld> {
     await bootstrapRoles(adminUrl, {
       PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
     });
   };
   const linkOne = async (database: string): Promise<{ event: number; change: number }> => {
@@ -179,6 +185,7 @@ export async function startAuditWorld(): Promise<AuditWorld> {
     port: Number(base.port),
     migratorUrl,
     appUrl: urlFor(APP.user, APP.password, 'prb_central'),
+    otpDirUrl: urlFor(OTP_DIR.user, OTP_DIR.password, 'prb_central'),
     urlFor,
     admin,
     as: (user, password, database) => connect(urlFor(user, password, database)),

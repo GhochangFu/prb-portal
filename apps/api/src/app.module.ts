@@ -9,8 +9,9 @@ import { API_GROUP } from './tokens.js';
 
 @Module({})
 export class AppModule {
-  // The modules of one group, plus the parts that each group has (health, login guard).
-  static forGroup(config: AppConfig, extraModules: Type[] = []): DynamicModule {
+  // The modules of one group, plus the parts that each group has (health, login guard). The extra
+  // modules can be dynamic modules (the account core of the candidate group).
+  static forGroup(config: AppConfig, extraModules: (Type | DynamicModule)[] = []): DynamicModule {
     return {
       module: AppModule,
       imports: [...GROUP_MODULES[config.apiGroup], ...extraModules],

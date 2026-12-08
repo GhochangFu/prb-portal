@@ -28,7 +28,7 @@ vi.mock('node:crypto', async (importOriginal) => {
 
 const world = useWorkerWorld();
 
-const ACCEPTED = { status: 'accepted', expiresInSeconds: 300, resendAfterSeconds: 60 };
+const ACCEPTED = { status: 'accepted', expiresInSeconds: 600, resendAfterSeconds: 60 };
 const SECONDS = 1000;
 
 // The next code of generateOtpCode.
@@ -89,7 +89,7 @@ function payload(change: Partial<JobPayload> = {}): JobPayload {
     recipient: '9876500001',
     variables: { code: '000000' },
     purpose: 'registration',
-    expiresAt: new Date(T0 + 300 * SECONDS).toISOString(),
+    expiresAt: new Date(T0 + 600 * SECONDS).toISOString(),
     queuedAt: new Date(T0).toISOString(),
     ...change,
   };
@@ -453,7 +453,7 @@ describe('the notification worker', () => {
     const w = world();
     await request();
     const job = await onlyJob();
-    await w.startW({ now: () => new Date(T0 + 300 * SECONDS) });
+    await w.startW({ now: () => new Date(T0 + 600 * SECONDS) });
     await w.idle();
 
     expect(w.fs.calls).toBe(0);
@@ -474,7 +474,7 @@ describe('the notification worker', () => {
     w.fs.failNext(1, () => new TransientSendError('timeout'));
     await request();
     const job = await onlyJob();
-    await w.startW({ now: () => new Date(T0 + (w.fs.calls === 0 ? 299 : 300) * SECONDS) });
+    await w.startW({ now: () => new Date(T0 + (w.fs.calls === 0 ? 599 : 600) * SECONDS) });
     await w.idle();
 
     expect(w.fs.calls).toBe(1);
@@ -563,7 +563,7 @@ describe('the notification worker', () => {
     const before = await w.auditCounts();
     await request();
     const job = await onlyJob();
-    await w.startW({ now: () => new Date(T0 + 300 * SECONDS) });
+    await w.startW({ now: () => new Date(T0 + 600 * SECONDS) });
     await w.idle();
 
     await expectNotAudited(String(job.id), before);

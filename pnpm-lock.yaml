@@ -58,15 +58,27 @@ importers:
       '@nestjs/platform-express':
         specifier: ^12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(rxjs@7.8.2)
+      '@prb/accounts':
+        specifier: workspace:*
+        version: link:../../packages/accounts
       '@prb/audit':
         specifier: workspace:*
         version: link:../../packages/audit
+      '@prb/bot-check':
+        specifier: workspace:*
+        version: link:../../packages/bot-check
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
+      '@prb/notify':
+        specifier: workspace:*
+        version: link:../../packages/notify
+      bullmq:
+        specifier: ^6.7.10
+        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -79,6 +91,9 @@ importers:
       ioredis:
         specifier: ^6.1.0
         version: 6.1.0
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -91,7 +106,13 @@ importers:
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1179.0
+        version: 3.1179.0
       '@nestjs/testing':
         specifier: ^12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(@nestjs/platform-express@12.6.3)
@@ -122,9 +143,9 @@ importers:
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
-      kysely:
-        specifier: ^0.29.9
-        version: 0.29.9
+      otp:
+        specifier: workspace:*
+        version: link:../otp
       supertest:
         specifier: ^7.3.2
         version: 7.3.2
@@ -171,6 +192,12 @@ importers:
       '@nestjs/platform-express':
         specifier: ^12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(rxjs@7.8.2)
+      '@prb/accounts':
+        specifier: workspace:*
+        version: link:../../packages/accounts
+      '@prb/bot-check':
+        specifier: workspace:*
+        version: link:../../packages/bot-check
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -326,6 +353,34 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/accounts:
+    dependencies:
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@prb/notify':
+        specifier: workspace:*
+        version: link:../notify
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
+    devDependencies:
+      '@prb/db':
+        specifier: workspace:*
+        version: link:../db
+      '@prb/test-world':
+        specifier: workspace:*
+        version: link:../test-world
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+
   packages/audit:
     dependencies:
       '@aws-sdk/client-s3':
@@ -359,6 +414,37 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+
+  packages/bot-check:
+    dependencies:
+      '@prb/config':
+        specifier: workspace:*
+        version: link:../config
+      '@prb/http':
+        specifier: workspace:*
+        version: link:../http
+      '@prb/notify':
+        specifier: workspace:*
+        version: link:../notify
+      ioredis:
+        specifier: ^6.1.0
+        version: 6.1.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../testing
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
 
   packages/config:
     dependencies:
@@ -517,6 +603,9 @@ importers:
       '@prb/audit':
         specifier: workspace:*
         version: link:../audit
+      '@prb/bot-check':
+        specifier: workspace:*
+        version: link:../bot-check
       '@prb/config':
         specifier: workspace:*
         version: link:../config

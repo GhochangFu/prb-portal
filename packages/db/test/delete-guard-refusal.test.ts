@@ -372,6 +372,7 @@ describe('R1-42 all audited tables (the guard)', () => {
       [CENTRAL]: [
         'audit_chain_check',
         'audit_copy',
+        'candidate_account',
         'candidate_summary',
         'drive_config_version',
         'drive_database',

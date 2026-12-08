@@ -25,6 +25,30 @@ export class ConfigError extends Error {
   }
 }
 
+// The names of the bad variables of a loader, or an empty list. Another error goes to the caller.
+export function namesOf(load: () => unknown): string[] {
+  try {
+    load();
+    return [];
+  } catch (error) {
+    if (error instanceof ConfigError) return error.variables;
+    throw error;
+  }
+}
+
+// The rule of PORTAL_ORIGIN for the API and the OTP service (owner review 2 I2; 1 copy, item gate
+// run 4 G6): an origin with no path, no query and no fragment; https, or http when NODE_ENV is
+// development or test.
+export function portalOriginSchema(env: NodeJS.ProcessEnv) {
+  const httpAllowed = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+  return z.string().refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    if (url.origin !== value) return false;
+    return url.protocol === 'https:' || (url.protocol === 'http:' && httpAllowed);
+  });
+}
+
 function urlWithScheme(schemes: readonly string[]) {
   return z.string().refine((value) => {
     if (!URL.canParse(value)) return false;

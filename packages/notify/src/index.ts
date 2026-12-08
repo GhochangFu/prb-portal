@@ -33,6 +33,7 @@ export {
   TEMPLATES,
   checkTemplateUse,
   createTemplateRenderer,
+  templatesFor,
   validateTemplates,
 } from './templates.js';
 export type {
