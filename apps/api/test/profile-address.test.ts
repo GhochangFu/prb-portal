@@ -96,6 +96,11 @@ function inactive(file: MastersFile, code: string): MastersFile {
   return file;
 }
 
+// Resolves after ms milliseconds.
+function later(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 // The text of an answer without the JSON form of the given value (a value of the address can hold
 // any text).
 function withoutValue(res: request.Response, value: string): string {
@@ -405,7 +410,8 @@ describe('the address of the profile', () => {
     const m0 = w.m0();
     const m4 = inactive(w.m0(), 'TP111');
 
-    for (const word of WORDS) {
+    const statuses: number[] = [];
+    for (const [round, word] of WORDS.entries()) {
       // The start state: M0 and TP112 stored.
       await w.loadFile(m0);
       const stored = (await w.profileRow(id)) as Row;
@@ -415,7 +421,14 @@ describe('the address of the profile', () => {
       version = versionOf(back);
       expect((await w.profileRow(id))?.perm_police_station_code).toBe('TP112');
 
-      const [res, load] = await Promise.all([address(w, cookie, version, ADDR1), w.loadFile(m4)]);
+      // The load starts later in each round (0 ms to 162 ms): without a delay the load always wins
+      // (the PUT reads the session and the row first), so the later rounds reach the case where
+      // the PUT takes the shared lock first.
+      const [res, load] = await Promise.all([
+        address(w, cookie, version, ADDR1),
+        later(2 * round * round).then(() => w.loadFile(m4)),
+      ]);
+      statuses.push(res.status);
       expect(load.updated, word).toBe(1);
       expect([200, 422], word).toContain(res.status);
       if (res.status === 422) {
@@ -432,6 +445,8 @@ describe('the address of the profile', () => {
       expect(BigInt(String(saved.seq)) < BigInt(String(loaded.seq)), word).toBe(true);
     }
     expect(eventsOf(c, 'profile_update_failed')).toEqual([]);
+    // The rounds reached the 2 orders.
+    expect(new Set(statuses)).toStrictEqual(new Set([200, 422]));
   });
 
   it('TC-R1-12-40 a save of 2 sections at the same time: 1 wins', async () => {
