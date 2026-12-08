@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { loadAuditJobsConfig } from '@prb/audit';
@@ -197,7 +198,13 @@ describe('.env.example', () => {
     const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
     const parsed = parseEnv(text);
     const load = await loaders();
-    expect(load.api(parsed).candidate?.portalOrigin).toBe(parsed.PORTAL_ORIGIN);
+    // R1-12: the 2 key settings are only in comment lines (TC-R1-12-01). The test adds them, made
+    // at run time.
+    const keys = {
+      AADHAAR_ENC_KEYS: `k1:${randomBytes(32).toString('base64')}`,
+      AADHAAR_ENC_ACTIVE_KEY_ID: 'k1',
+    };
+    expect(load.api({ ...parsed, ...keys }).candidate?.portalOrigin).toBe(parsed.PORTAL_ORIGIN);
     expect(load.otp(parsed).directoryDatabaseUrl).toBe(parsed.OTP_DIRECTORY_DATABASE_URL);
     for (const name of NEW_OTHER) expect(parsed[name], name).toBeDefined();
     expect(parsed.BOT_CHECK_ADAPTER).toBe('pow');

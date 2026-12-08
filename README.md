@@ -81,10 +81,13 @@ limit.
    docker compose -f infra/dev/docker-compose.yml up -d --wait
    ```
 
-2. Copy the settings. `.env.example` has fake values only. Git ignores `.env`.
+2. Copy the settings. `.env.example` has fake values only. Git ignores `.env`. The candidate group
+   needs an Aadhaar key (see [Aadhaar keys](#aadhaar-keys)): make a new key for your `.env` only.
 
    ```sh
    cp .env.example .env
+   echo "AADHAAR_ENC_KEYS=k1:$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))")" >> .env
+   echo "AADHAAR_ENC_ACTIVE_KEY_ID=k1" >> .env
    ```
 
 3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`,
@@ -1004,9 +1007,33 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                             |
 | `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                         |
 | `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                    |
+| `AADHAAR_ENC_KEYS`                | Required (the candidate group only). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.   |
+| `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group only). The ID of the key that encrypts a new Aadhaar number. It must be an ID of `AADHAAR_ENC_KEYS`.                                  |
 
 `OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1). The OTP
 texts give its whole minutes (see [DLT values](#dlt-values)).
+
+#### Aadhaar keys
+
+`AADHAAR_ENC_KEYS` and `AADHAAR_ENC_ACTIVE_KEY_ID` are secrets of the candidate group only (R1-12).
+They come from the secret manager into the environment. The admin group does not read them.
+`.env.example` has them only in comment lines, with no key. A bad or missing setting stops the
+candidate group with exit code 1; the message names the setting and never shows a key. This
+command makes a new key:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+To change the key (rotation):
+
+1. Make a new key. Add it to `AADHAAR_ENC_KEYS` with a new ID, for example
+   `k1:<old key>,k2:<new key>`.
+2. Set `AADHAAR_ENC_ACTIVE_KEY_ID` to the new ID and restart the candidate group. A new Aadhaar
+   number is encrypted with the new key. A stored number keeps its key ID and decrypts with its
+   old key.
+3. Keep the old key in `AADHAAR_ENC_KEYS` while a row uses it (`aadhaar_key_id` of
+   `candidate_profile`). Remove it only when no row uses it.
 
 ### Routes
 

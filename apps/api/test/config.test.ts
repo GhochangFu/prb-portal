@@ -6,7 +6,7 @@ import { inspect } from 'node:util';
 import { ConfigError } from '@prb/config';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import { loadOtpConfig } from '@prb/notify';
-import { createAadhaarKeyRing, decryptAadhaar, encryptAadhaar } from '@prb/profile';
+import { AadhaarKeyRing, createAadhaarKeyRing, decryptAadhaar, encryptAadhaar } from '@prb/profile';
 import { accountTestEnv, notifyTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
@@ -95,6 +95,7 @@ describe('loadApiConfig, candidate accounts', () => {
       registrationDraftTtlSeconds: 1800,
       argon2: { memoryKib: 19456, timeCost: 2, parallelism: 1 },
       portalOrigin: 'https://portal.prb.example.test',
+      aadhaarKeys: expect.any(AadhaarKeyRing) as unknown,
     });
     expect(config.apiGroup).toBe('candidate');
     // The values of the settings of the candidate group.
@@ -214,6 +215,8 @@ describe('loadApiConfig, candidate accounts', () => {
       'OTP_HMAC_KEY',
       'NOTIFY_JOB_KEY',
       'BOT_CHECK_ADAPTER',
+      'AADHAAR_ENC_KEYS',
+      'AADHAAR_ENC_ACTIVE_KEY_ID',
     ]);
     const bad: Record<string, string> = {};
     for (const [name] of CANDIDATE_NUMERIC) bad[name] = 'x';
@@ -239,9 +242,16 @@ describe('loadApiConfig, candidate accounts', () => {
     expectNoValue(all, secretsOf(env));
   });
 
-  it('TC-R1-06-03 (names) no setting starts with AADHAAR', () => {
+  it('TC-R1-06-03 (names) only the candidate group reads the AADHAAR settings', () => {
+    // R1-12: the candidate group reads AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. The admin
+    // group reads none: a bad value or no value is not seen.
+    const admin = loadApiConfig({
+      ...without(s1(), 'AADHAAR_ENC_ACTIVE_KEY_ID'),
+      API_GROUP: 'admin',
+      AADHAAR_ENC_KEYS: 'x',
+    });
+    expect(admin.candidate).toBeNull();
     for (const file of [
-      '../src/config.ts',
       '../../otp/src/config.ts',
       '../../../packages/bot-check/src/config.ts',
       '../../../packages/notify/src/config.ts',

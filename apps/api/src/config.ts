@@ -1,12 +1,13 @@
 // The settings of the API: the settings of all services (@prb/config) and, for the group
 // candidate, the settings of the candidate accounts (R1-06): the session, the login limits, the
-// Argon2 cost, the portal origin, the OTP settings (owner answer Q1) and the bot check. The admin
-// group reads none of them. A bad setting gives 1 ConfigError that names the variables, never a
+// Argon2 cost, the portal origin, the OTP settings (owner answer Q1), the bot check, and the
+// Aadhaar key ring of the profile (R1-12, owner decision 2). The admin group reads none of them. A bad setting gives 1 ConfigError that names the variables, never a
 // value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
 import { type AppConfig, ConfigError, loadConfig, namesOf, portalOriginSchema } from '@prb/config';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
+import { type AadhaarKeyRing, loadAadhaarKeyRing } from '@prb/profile';
 import { z } from 'zod';
 
 export interface CandidateConfig {
@@ -23,6 +24,19 @@ export interface CandidateConfig {
   // 1 to 10, parallelism 1 to 16).
   argon2: Argon2Params;
   portalOrigin: string; // PORTAL_ORIGIN
+  // AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. JSON.stringify and inspect show only the key IDs.
+  aadhaarKeys: AadhaarKeyRing;
+}
+
+// The 2 settings of the key ring, in the order of their names in a ConfigError.
+const KEY_RING_SETTINGS = ['AADHAAR_ENC_KEYS', 'AADHAAR_ENC_ACTIVE_KEY_ID'] as const;
+
+// The names of the bad key ring settings. The loader stops at the first bad setting: a missing
+// setting is named here first, so that 1 ConfigError names the 2 settings when both are missing.
+function keyRingNames(env: NodeJS.ProcessEnv): string[] {
+  const missing = KEY_RING_SETTINGS.filter((name) => env[name] === undefined);
+  if (missing.length > 0) return missing;
+  return namesOf(() => loadAadhaarKeyRing(env));
 }
 
 // candidate is null in the admin group.
@@ -71,6 +85,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
   }
   names.push(...namesOf(() => loadOtpConfig(env)));
   names.push(...namesOf(() => loadBotCheckConfig(env)));
+  names.push(...keyRingNames(env));
   if (names.length > 0 || !result.success) throw new ConfigError(names);
   const s = result.data;
   return {
@@ -91,6 +106,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
         parallelism: s.ARGON2_PARALLELISM,
       },
       portalOrigin: s.PORTAL_ORIGIN,
+      aadhaarKeys: loadAadhaarKeyRing(env),
     },
   };
 }
