@@ -4,7 +4,7 @@
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { auditTriggerProblems } from '../src/audit-triggers.js';
+import { auditRecordChangeSource, auditTriggerProblems } from '../src/audit-triggers.js';
 import { executeMigrationSql } from '../src/migration-sql.js';
 import {
   DRIVE_BROKEN,
@@ -65,8 +65,29 @@ const FOREIGN_KEY_TO_AUDIT: BrokenState = {
   detail: '',
 };
 
+// R1-06: the check compares a digest of the full body of audit_record_change() (white space made
+// 1 space). Each other change of the body is the problem redaction_list_changed; a change of
+// white space only is no problem.
+const RECORD_CHANGE_HEAD = `create or replace function audit_record_change() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
+  set extra_float_digits = 1 as $$`;
+const RECORD_CHANGE_EDITED: BrokenState = {
+  file: '9248_test_record_change_edited',
+  sql: `${RECORD_CHANGE_HEAD}${auditRecordChangeSource()}-- edited\n$$;`,
+  problems: [{ table_name: 'audit_record_change', problem: 'redaction_list_changed' }],
+  detail: '',
+};
+const RECORD_CHANGE_SPACES: BrokenState = {
+  file: '9249_test_record_change_spaces',
+  sql: `${RECORD_CHANGE_HEAD}\n\t ${auditRecordChangeSource().replaceAll(' ', '  \t')}\n\n$$;`,
+  problems: [],
+  detail: '',
+};
+
 const STATES = [
   NO_CHANGE,
+  RECORD_CHANGE_EDITED,
+  RECORD_CHANGE_SPACES,
   FOREIGN_KEY_TO_AUDIT,
   DISABLE_ALL,
   WRONG_KEY,

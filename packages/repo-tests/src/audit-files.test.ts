@@ -196,6 +196,12 @@ const GUARD_MIGRATIONS = [
   'packages/db/migrations/drive/0005_audit_delete_guard.sql',
 ];
 
+// R1-06: the files 0006_audit_redaction (central and drive).
+const REDACTION_MIGRATIONS = [
+  'packages/db/migrations/central/0006_audit_redaction.sql',
+  'packages/db/migrations/drive/0006_audit_redaction.sql',
+];
+
 // The body of a function of a 0005 file: the text between the first 2 `$$` after its
 // `create function` or `create or replace function` line.
 function anyFunctionBody(text: string, name: string): string {
@@ -228,12 +234,17 @@ describe('the delete guard in the source files (R1-42)', () => {
     }
   });
 
+  // R1-06: the files 0006 replace audit_trigger_problems(). The runner query is the body of 0006.
   it('TC-R1-42-68 the 0005 files have the same audit text, and the runner query is the function body', () => {
-    for (const migration of GUARD_MIGRATIONS)
+    for (const migration of [...GUARD_MIGRATIONS, ...REDACTION_MIGRATIONS])
       expect(existsSync(join(repoRoot, migration))).toBe(true);
     const [central, drive] = GUARD_MIGRATIONS.map((m) => readFileSync(join(repoRoot, m), 'utf8'));
     expect(commonPart(central ?? '')).toBe(commonPart(drive ?? ''));
-    const fn = anyFunctionBody(commonPart(central ?? ''), 'audit_trigger_problems');
+    const [central6, drive6] = REDACTION_MIGRATIONS.map((m) =>
+      readFileSync(join(repoRoot, m), 'utf8'),
+    );
+    expect(commonPart(central6 ?? '')).toBe(commonPart(drive6 ?? ''));
+    const fn = anyFunctionBody(commonPart(central6 ?? ''), 'audit_trigger_problems');
     const runner = readFileSync(join(repoRoot, 'packages/db/src/audit-triggers.ts'), 'utf8');
     const head = 'const result = await sql<TriggerProblem>`';
     const start = runner.indexOf(head);
@@ -241,5 +252,30 @@ describe('the delete guard in the source files (R1-42)', () => {
     const query = runner.slice(start + head.length, runner.indexOf('`', start + head.length));
     expect(oneSpace(query)).toBe(oneSpace(fn));
     expect(query).toContain("('data', 'audit_delete_guard', 'public.audit_require_context()', 42)");
+  });
+});
+
+describe('the redaction of the audit trigger in the source files (R1-06)', () => {
+  it('TC-R1-06-10 (files) the 0006 files have the same audit text and no dynamic SQL in audit_record_change', () => {
+    for (const migration of REDACTION_MIGRATIONS)
+      expect(existsSync(join(repoRoot, migration))).toBe(true);
+    const [central, drive] = REDACTION_MIGRATIONS.map((m) =>
+      readFileSync(join(repoRoot, m), 'utf8'),
+    );
+    expect(commonPart(central ?? '')).toBe(commonPart(drive ?? ''));
+    for (const [migration, text] of [
+      [REDACTION_MIGRATIONS[0], central],
+      [REDACTION_MIGRATIONS[1], drive],
+    ] as const) {
+      const body = anyFunctionBody(commonPart(text ?? ''), 'audit_record_change');
+      expect(body.toLowerCase(), migration).not.toMatch(/\bexecute\b/);
+      expect(body.toLowerCase(), migration).not.toMatch(/\bformat\s*\(/);
+      expect(body, migration).toContain("(values ('candidate_account', 'password_hash'))");
+      expect(oneSpace(body), migration).toContain(
+        "pg_catalog.jsonb_build_object('redacted', true, 'changed', v_changed)",
+      );
+      // The file changes only the 2 functions; it makes no table and no trigger.
+      expect(text?.toLowerCase(), migration).not.toMatch(/\bcreate\s+(table|trigger)\b/);
+    }
   });
 });
