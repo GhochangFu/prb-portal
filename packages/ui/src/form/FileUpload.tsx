@@ -1,0 +1,156 @@
+'use client';
+
+// The upload zone for the photograph, the signature and the certificates (design system
+// FileUpload). The host owns the state and the upload. The progress is a native `progress`
+// element: a bar with an inline width breaks the Content-Security-Policy (ux §12).
+import { useId, type ChangeEvent, type ReactElement } from 'react';
+import { Icon, type IconName } from '../primitives/Icon.js';
+import { formatFileSize, formatNumber } from '../text/format.js';
+import { t, type Lang, type MessageKey } from '../text/i18n.js';
+import { describedBy, ErrorMessage } from './parts.js';
+
+export type FileUploadKind = 'photo' | 'signature' | 'document';
+export type FileUploadState = 'empty' | 'dragover' | 'uploading' | 'done' | 'error';
+
+export interface FileUploadProps {
+  kind: FileUploadKind;
+  /** "Photograph", "Signature", "OBC-A certificate". */
+  title: string;
+  lang?: Lang | undefined;
+  /** The rules of the advertisement: format, size, dimensions, background. */
+  spec?: readonly string[] | undefined;
+  accept: string;
+  required?: boolean | undefined;
+  name?: string | undefined;
+  state: FileUploadState;
+  file?: { name: string; size: number } | undefined;
+  /** 0 to 100. Another value throws `RangeError`. */
+  progress?: number | undefined;
+  error?: string | undefined;
+  onChoose?: ((file: File) => void) | undefined;
+  onRemove?: (() => void) | undefined;
+}
+
+const CHOOSE: Readonly<Record<FileUploadKind, MessageKey>> = {
+  photo: 'upload.choosePhoto',
+  signature: 'upload.chooseSignature',
+  document: 'upload.chooseFile',
+};
+
+const THUMB: Readonly<Record<FileUploadKind, IconName>> = {
+  photo: 'user',
+  signature: 'pen',
+  document: 'file',
+};
+
+export function FileUpload(props: FileUploadProps): ReactElement {
+  const { kind, title, lang = 'en', spec, accept, required = false, name, state, file } = props;
+  const { progress, error, onChoose, onRemove } = props;
+  const id = useId();
+  if (progress !== undefined && !(progress >= 0 && progress <= 100)) {
+    throw new RangeError('progress must be 0 to 100');
+  }
+  const titleId = `${id}-title`;
+  const errorId = state === 'error' && error !== undefined ? `${id}-error` : undefined;
+  const size = file === undefined ? '' : formatFileSize(file.size, lang);
+
+  function choose(event: ChangeEvent<HTMLInputElement>): void {
+    const chosen = event.currentTarget.files?.[0];
+    if (chosen !== undefined) onChoose?.(chosen);
+  }
+
+  const chooser = (label: string, needed: boolean): ReactElement => (
+    <label className="rb-btn rb-btn-secondary rb-btn-sm">
+      <Icon name="upload" />
+      {label}
+      <input
+        type="file"
+        accept={accept}
+        className="rb-sr"
+        name={name}
+        required={needed}
+        aria-invalid={errorId === undefined ? undefined : 'true'}
+        aria-describedby={describedBy(titleId, errorId)}
+        onChange={choose}
+      />
+    </label>
+  );
+
+  let status: ReactElement | null = null;
+  let actions: ReactElement | null = null;
+  if (state === 'uploading') {
+    const percent = Math.round(progress ?? 0);
+    status = (
+      <>
+        {file === undefined ? null : (
+          <p className="rb-upload-file">
+            {t(lang, 'upload.uploading', {
+              name: file.name,
+              size,
+              percent: formatNumber(percent, lang),
+            })}
+          </p>
+        )}
+        <progress
+          className="rb-upload-progress"
+          max={100}
+          value={percent}
+          aria-label={t(lang, 'upload.progressLabel', { title })}
+        >
+          {formatNumber(percent, lang)}%
+        </progress>
+      </>
+    );
+  } else if (state === 'done') {
+    status =
+      file === undefined ? null : (
+        <p className="rb-upload-file">
+          <Icon name="check" />
+          <span>{t(lang, 'upload.fileLine', { name: file.name, size })}</span>
+        </p>
+      );
+    actions = (
+      <div className="rb-actions">
+        {chooser(t(lang, 'upload.replace'), false)}
+        <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRemove}>
+          {t(lang, 'upload.remove')}
+        </button>
+      </div>
+    );
+  } else {
+    actions = <div className="rb-actions">{chooser(t(lang, CHOOSE[kind]), required)}</div>;
+  }
+
+  return (
+    <div className="rb-upload" data-state={state}>
+      <div
+        className={
+          kind === 'signature' ? 'rb-upload-thumb rb-upload-thumb-sign' : 'rb-upload-thumb'
+        }
+        aria-hidden="true"
+      >
+        <Icon name={THUMB[kind]} />
+      </div>
+      <div className="rb-upload-body">
+        <p className="rb-upload-title" id={titleId}>
+          {title}
+          {required ? (
+            <span className="rb-req" aria-hidden="true">
+              *
+            </span>
+          ) : null}
+        </p>
+        {errorId === undefined ? null : <ErrorMessage id={errorId}>{error ?? ''}</ErrorMessage>}
+        {status}
+        {spec === undefined || spec.length === 0 ? null : (
+          <ul className="rb-upload-spec">
+            {spec.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
+        {actions}
+      </div>
+    </div>
+  );
+}

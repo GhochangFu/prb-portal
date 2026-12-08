@@ -18,6 +18,8 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=build /repo/apps/console/.next/standalone ./
 COPY --from=build /repo/apps/console/.next/static ./apps/console/.next/static
+# The self-hosted fonts and the logo, copied into public by packages/ui/scripts/copy-assets.mjs.
+COPY --from=build /repo/apps/console/public ./apps/console/public
 USER node
 EXPOSE 3000
 CMD ["node", "apps/console/server.js"]

@@ -18,22 +18,24 @@ console.
 
 ## Layout
 
-| Path                  | Content                                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `apps/api`            | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                     |
-| `apps/otp`            | NestJS OTP service: the 2 OTP routes (request and verify). Redis only; no database.                   |
-| `apps/worker`         | BullMQ worker for the queue jobs.                                                                     |
-| `apps/portal`         | Next.js candidate portal.                                                                             |
-| `apps/console`        | Next.js admin console.                                                                                |
-| `packages/config`     | `loadConfig()`: typed and validated settings.                                                         |
-| `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool. |
-| `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                               |
-| `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).          |
-| `packages/rules`      | `@prb/rules`: the rule engine of a drive configuration (browser and server).                          |
-| `packages/http`       | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.           |
-| `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                              |
-| `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                         |
-| `infra/dev`           | Local development stack (Docker Compose).                                                             |
+| Path                  | Content                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `apps/api`            | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                         |
+| `apps/otp`            | NestJS OTP service: the 2 OTP routes (request and verify). Redis only; no database.                       |
+| `apps/worker`         | BullMQ worker for the queue jobs.                                                                         |
+| `apps/portal`         | Next.js candidate portal.                                                                                 |
+| `apps/console`        | Next.js admin console.                                                                                    |
+| `apps/ui-gallery`     | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                 |
+| `packages/config`     | `loadConfig()`: typed and validated settings.                                                             |
+| `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.     |
+| `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                   |
+| `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).              |
+| `packages/rules`      | `@prb/rules`: the rule engine of a drive configuration (browser and server).                              |
+| `packages/http`       | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.               |
+| `packages/ui`         | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`. |
+| `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                                  |
+| `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                             |
+| `infra/dev`           | Local development stack (Docker Compose).                                                                 |
 
 ## Commands
 
@@ -48,8 +50,10 @@ console.
 | `pnpm --filter @prb/db cli bootstrap`           | Make the 4 roles and `prb_central`. Needs a superuser URL.                                                 |
 | `pnpm --filter @prb/db migrate`                 | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>` | Make a drive database. `--host` and `--port` for another server.                                           |
-| `pnpm --filter portal test:e2e`                 | Browser test of the portal (after `pnpm build`). Also `console`.                                           |
+| `pnpm --filter portal test:e2e`                 | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
 | `pnpm --filter @prb/rules test:browser`         | The rule engine vectors in headless Chromium (2 time zones).                                               |
+| `pnpm --filter ui-gallery dev`                  | The component gallery on port 3103. One page for each fixture.                                             |
+| `node packages/ui/scripts/generate-tokens.mjs`  | Write `packages/ui/src/styles/tokens.css` again from `docs/design-system/tokens.json` (after the build).   |
 | `pnpm --filter @prb/repo-tests test:images`     | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
 | `pnpm --filter @prb/repo-tests test:dev-stack`  | Starts the dev stack and checks it, then stops it.                                                         |
 
@@ -129,6 +133,17 @@ drive database.
 
 A bad or missing setting stops the service with exit code 1. The message names the variables and
 never shows a value.
+
+### Display and site settings of the portal and the console
+
+- `packages/ui/site-settings.json`: the address, the helpline, the hours and the e-mail address of
+  the Board, in the footer. The Board gives the helpline, the hours and the e-mail address. An
+  empty value is not shown.
+- `packages/ui/i18n/en.json` and `packages/ui/i18n/bn.json`: the English and Bengali texts. A
+  Bengali reader of the Board must check `bn.json`. Each key must be in the 2 files.
+- 2 session cookies keep the display settings: `prb_text_size` (`90`, `100` or `120`) and
+  `prb_theme` (`light`, `dark` or `contrast`). They are `HttpOnly` and `SameSite=Lax`, and `Secure` when `NODE_ENV` is `production`.
+  The route `POST /display` of each app sets them and answers `303`.
 
 ## Audit log
 

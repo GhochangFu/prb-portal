@@ -1,0 +1,65 @@
+import { NextRequest } from 'next/server';
+import { describe, expect, it } from 'vitest';
+import { currentNavOf, readShellContext } from '../lib/shell-context.js';
+import { proxy } from '../proxy.js';
+
+function headerOf(values: Readonly<Record<string, string>>): (name: string) => string | null {
+  return (name) => values[name] ?? null;
+}
+
+function cookieOf(values: Readonly<Record<string, string>>): (name: string) => string | undefined {
+  return (name) => values[name];
+}
+
+describe('the path, the language and the display settings of a request', () => {
+  it('TC-R1-38-29 (proxy) puts the path and query of the request in x-prb-path, never the browser value', () => {
+    const res = proxy(
+      new NextRequest('http://localhost/bn/profile?tab=2', { headers: { 'x-prb-path': '/evil' } }),
+    );
+    expect(res.headers.get('x-middleware-request-x-prb-path')).toBe('/bn/profile?tab=2');
+    // The Content-Security-Policy does not change.
+    expect(res.headers.get('Content-Security-Policy')).toContain("style-src 'self' 'nonce-");
+  });
+
+  it('TC-R1-38-29 (context) reads the language from the path and the display settings from the cookies', () => {
+    expect(
+      readShellContext(
+        headerOf({ 'x-prb-path': '/bn/profile?tab=2' }),
+        cookieOf({ prb_theme: 'contrast', prb_text_size: '120' }),
+      ),
+    ).toEqual({
+      lang: 'bn',
+      path: '/bn/profile?tab=2',
+      display: { theme: 'contrast', textSize: 120 },
+    });
+
+    expect(readShellContext(headerOf({}), cookieOf({}))).toEqual({
+      lang: 'en',
+      path: '/',
+      display: { theme: 'light', textSize: 100 },
+    });
+
+    expect(
+      readShellContext(headerOf({ 'x-prb-path': '//evil.example/x' }), cookieOf({})).path,
+    ).toBe('/');
+
+    expect(
+      readShellContext(
+        headerOf({ 'x-prb-path': '/' }),
+        cookieOf({ prb_theme: 'hindi', prb_text_size: '150' }),
+      ).display,
+    ).toEqual({ theme: 'light', textSize: 100 });
+
+    expect(readShellContext(headerOf({ 'x-prb-path': '/hi' }), cookieOf({})).lang).toBe('en');
+  });
+
+  it('TC-R1-38-20 (current) marks Home as the current page only on the home page', () => {
+    // A screen reader must not hear "current page" on Home on the 404 page.
+    expect(currentNavOf('/')).toBe('home');
+    expect(currentNavOf('/?x=1')).toBe('home');
+    expect(currentNavOf('/bn')).toBe('home');
+    expect(currentNavOf('/bn?x=1')).toBe('home');
+    expect(currentNavOf('/no-such-page')).toBeUndefined();
+    expect(currentNavOf('/bn/no-such-page')).toBeUndefined();
+  });
+});

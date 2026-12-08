@@ -132,8 +132,8 @@ jobs:
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
           pnpm --filter @prb/rules test:browser
-          pnpm turbo run build --filter=portal --filter=console
-          pnpm --filter portal --filter console test:e2e
+          pnpm turbo run build --filter=portal --filter=console --filter=ui-gallery
+          pnpm --filter portal --filter console --filter ui-gallery test:e2e
       - name: summary
         if: always()
         run: node packages/repo-tests/src/test-summary.ts >> "$GITHUB_STEP_SUMMARY"
