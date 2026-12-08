@@ -138,10 +138,13 @@ describe('drive-config record', () => {
       const versionChanges = await client.query<{
         operation: string;
         db_user: string;
+        actor_id: string | null;
+        actor_role: string | null;
+        reason: string | null;
         row_key: unknown;
         content_hash: string;
       }>(
-        "select operation, db_user, row_key, new_row ->> 'content_hash' as content_hash from audit_change where table_name = 'drive_config_version' order by id",
+        "select operation, db_user, actor_id, actor_role, reason, row_key, new_row ->> 'content_hash' as content_hash from audit_change where table_name = 'drive_config_version' order by id",
       );
       const registryChanges = await client.query<{ operation: string; state: string }>(
         "select operation, new_row ->> 'state' as state from audit_change where table_name = 'drive_database' and row_key ->> 'drive_code' = 'kp_cons_2024' order by id",
@@ -161,6 +164,11 @@ describe('drive-config record', () => {
       {
         operation: 'INSERT',
         db_user: 'prb_migrator',
+        // The run goes through withAudit (gate repair of the owner review): the trigger row has
+        // the same actor context as the audit_event row.
+        actor_id: ACTOR,
+        actor_role: 'system',
+        reason: REASON,
         row_key: { drive_code: CODE, version: 1 },
         content_hash: hash,
       },
