@@ -165,6 +165,7 @@ describe('loadOtpAppConfig', () => {
       LOG_LEVEL: 'info',
       REDIS_URL: 'redis://localhost:6379',
       OTP_DIRECTORY_DATABASE_URL: DIRECTORY_URL,
+      PORTAL_ORIGIN: 'https://portal.prb.example.test',
       BOT_CHECK_ADAPTER: 'pow',
       BOT_CHECK_HMAC_KEY: env.BOT_CHECK_HMAC_KEY,
       ...keys(),
