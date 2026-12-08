@@ -2,6 +2,7 @@
 // port, a POST with its answer time, and the median and the percentiles of the times.
 import { randomInt } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import { ORIGIN } from '../helpers.js';
 import type { CandidateApp } from '../otp-world.js';
 
 export interface Timed {
@@ -22,7 +23,8 @@ export async function listen(app: CandidateApp): Promise<string> {
   return app.app.getUrl();
 }
 
-// POST of the JSON body with the header X-Forwarded-For: ip. Measures the answer time.
+// POST of the JSON body with the header X-Forwarded-For: ip and the Origin of the portal (owner
+// review 2 I2). Measures the answer time.
 export async function timedPost(
   url: string,
   path: string,
@@ -32,7 +34,7 @@ export async function timedPost(
   const start = performance.now();
   const res = await fetch(`${url}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, origin: ORIGIN },
     body: JSON.stringify(body),
   });
   const text = await res.text();
