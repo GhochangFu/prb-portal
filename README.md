@@ -41,23 +41,24 @@ console.
 
 ## Commands
 
-| Command                                         | Use                                                                                                        |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                  | Install the dependencies.                                                                                  |
-| `pnpm build`                                    | Build all packages and apps.                                                                               |
-| `pnpm lint`                                     | ESLint.                                                                                                    |
-| `pnpm typecheck`                                | TypeScript checks.                                                                                         |
-| `pnpm test`                                     | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
-| `pnpm format:check`                             | Check the formatting.                                                                                      |
-| `pnpm --filter @prb/db cli bootstrap`           | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
-| `pnpm --filter @prb/db migrate`                 | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
-| `pnpm --filter @prb/db cli create-drive <code>` | Make a drive database. `--host` and `--port` for another server.                                           |
-| `pnpm --filter portal test:e2e`                 | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
-| `pnpm --filter @prb/rules test:browser`         | The rule engine vectors in headless Chromium (2 time zones).                                               |
-| `pnpm --filter ui-gallery dev`                  | The component gallery on port 3103. One page for each fixture.                                             |
-| `node packages/ui/scripts/generate-tokens.mjs`  | Write `packages/ui/src/styles/tokens.css` again from `docs/design-system/tokens.json` (after the build).   |
-| `pnpm --filter @prb/repo-tests test:images`     | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
-| `pnpm --filter @prb/repo-tests test:dev-stack`  | Starts the dev stack and checks it, then stops it.                                                         |
+| Command                                                                         | Use                                                                                                        |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                                                                  | Install the dependencies.                                                                                  |
+| `pnpm build`                                                                    | Build all packages and apps.                                                                               |
+| `pnpm lint`                                                                     | ESLint.                                                                                                    |
+| `pnpm typecheck`                                                                | TypeScript checks.                                                                                         |
+| `pnpm test`                                                                     | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
+| `pnpm format:check`                                                             | Check the formatting.                                                                                      |
+| `pnpm --filter @prb/db cli bootstrap`                                           | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
+| `pnpm --filter @prb/db migrate`                                                 | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
+| `pnpm --filter @prb/db cli create-drive <code>`                                 | Make a drive database. `--host` and `--port` for another server.                                           |
+| `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>` | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 11).                |
+| `pnpm --filter portal test:e2e`                                                 | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
+| `pnpm --filter @prb/rules test:browser`                                         | The rule engine vectors in headless Chromium (2 time zones).                                               |
+| `pnpm --filter ui-gallery dev`                                                  | The component gallery on port 3103. One page for each fixture.                                             |
+| `node packages/ui/scripts/generate-tokens.mjs`                                  | Write `packages/ui/src/styles/tokens.css` again from `docs/design-system/tokens.json` (after the build).   |
+| `pnpm --filter @prb/repo-tests test:images`                                     | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
+| `pnpm --filter @prb/repo-tests test:dev-stack`                                  | Starts the dev stack and checks it, then stops it.                                                         |
 
 The 3 `@prb/db` commands need `pnpm build` first. When `migrate` fails on the central database,
 the output names no drive. Run `cli bootstrap` on each server that holds a drive
@@ -96,6 +97,13 @@ limit.
    pnpm --filter @prb/db cli bootstrap
    pnpm --filter @prb/db migrate
    pnpm --filter @prb/db cli create-drive dev
+   ```
+
+   For the admin group, make the first super admin 1 time. The output shows the first password 1
+   time (runbook 11).
+
+   ```sh
+   pnpm --filter @prb/staff cli create-super-admin --email sa1@prb.example.test --name "Dev Admin"
    ```
 
 4. Start the API (group `candidate`; set `API_GROUP=admin` for the admin group) and check it.
@@ -1433,6 +1441,15 @@ The engine uses these proposals. They are not owner decisions yet.
     keys (`sess:<h>`, `sess:acct:<h>`), the login locks and the OTP state also must not be removed
     before their end. When the memory is full, `noeviction` makes a write fail with an error and
     removes no key.
+
+11. **The first super admin** (R1-07). Run
+    `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>` 1 time, after
+    `migrate`. It uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`) and the `ARGON2_*`
+    settings, and writes 1 audit event `staff.bootstrap_super_admin`. When an active super admin
+    exists, it refuses with exit code 1 and the line `a super admin exists`. The command has no
+    password option: it makes a random first password and shows it 1 time in its output. The
+    person logs in with it, enrols the authenticator and changes the password. Do not keep the
+    output in a ticket, a chat or a log.
 
 ## Source control
 

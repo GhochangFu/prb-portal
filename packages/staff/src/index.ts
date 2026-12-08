@@ -82,3 +82,6 @@ export {
   useRecoveryCode,
 } from './store.js';
 export type { StaffAccount, StaffGrant, StaffStatus } from './store.js';
+export { BOOTSTRAP_ACTION, StaffBootstrapError, bootstrapSuperAdmin } from './bootstrap.js';
+export { runStaffCli } from './run-cli.js';
+export type { StaffCliDeps, StaffCliIo } from './run-cli.js';

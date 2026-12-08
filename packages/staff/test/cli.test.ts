@@ -207,7 +207,7 @@ describe('create-super-admin', () => {
     });
     const old = await seedStaff(world, 'super_admin');
     await world.pg.guardOff(CENTRAL, async (admin) => {
-      await admin.query(`update staff_account set status = 'disabled' where id = $1`, [old.id]);
+      await admin.query('update staff_account set status = $1 where id = $2', ['disabled', old.id]);
     });
     const again = await run(args);
     expect(again.code).toBe(0);
@@ -231,8 +231,8 @@ describe('create-super-admin', () => {
 
     const events = await adminRows((admin) =>
       admin.query<{ action: string }>(
-        `select action from audit_event where id > $1 and action = 'staff.bootstrap_super_admin'`,
-        [before.event],
+        'select action from audit_event where id > $1 and action = $2',
+        [before.event, 'staff.bootstrap_super_admin'],
       ),
     );
     expect(events).toHaveLength(1);
