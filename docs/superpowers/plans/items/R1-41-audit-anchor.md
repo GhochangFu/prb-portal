@@ -1721,3 +1721,40 @@ TDD (the `test(red)` commit first):
 README "Audit log": the 2-hour rule (the time when the anchors are read; empty anchors do not
 count), the reason `anchor_mismatch` (an empty anchor after the first link) and the error
 `anchor_database_invalid`.
+
+### Item gate of the owner review (round 3)
+
+The item gate of the round-2 repairs found 1 important problem and 2 nits. The repairs, built with
+TDD (the `test(red)` commit first):
+
+- **Important, a false `anchor_mismatch` after a long first link (TC-R1-41-57 to TC-R1-41-59).**
+  `audit_link` takes the advisory lock of its table (`(7263, 1)` for `audit_event`, `(7263, 2)` for
+  `audit_change`), then sets `linked_at` 1 time (`L`) for each row of its transaction. When the first
+  link of a table runs longer than 5 minutes, an anchor run at `T0 > L + 5 min` read before the
+  commit, saw no linked row and wrote an empty anchor (locked for the retention). The check then
+  gave `anchor_mismatch` for ever. Now, when the first read of a table finds no linked row, the job
+  reads again in 1 short read-committed transaction: `set_config('lock_timeout', $1, true)` (the
+  value is a parameter), then the advisory lock of the link of that table (1 fixed statement for
+  each table), then the read of the last linked row. The lock waits until a running link commits,
+  so the second read sees its rows (a point anchor). An empty result after the lock is honest: each
+  later link takes the lock after this moment, so its `linked_at` is after `anchoredAt` (taken
+  before the reads). The lock is released at the end of that transaction. A table with a linked row
+  takes no lock. `prb_app` can call `pg_advisory_xact_lock` (`pg_catalog`, `execute` to `public`).
+  - The lock timeout: the optional dep `emptyReadLockTimeoutMs`, default `600000` (10 minutes),
+    allowed values an integer from 1 to 600000; another value makes the run throw
+    `AuditJobError('anchor_lock_timeout_invalid')` before the store check. The worker does not set
+    it.
+  - A wait longer than the lock timeout (SQLSTATE `55P03`) gives the table a `failed` entry and 1
+    `audit_table_failed` line (names and code only), and no anchor; the run puts the other anchors
+    (owner answer F1). This is also so for a table of `prb_central`; each other error of
+    `prb_central` still fails the run.
+  - The comment of the empty-anchor rule in `chain-check.ts` and the header of `jobs/anchor.ts`
+    tell why an honest empty anchor is before the first `linked_at`.
+- **Nit 1.** The comment of `jobs/chain-check.ts` names owner answer Q4 (not Q-c) for the orphan
+  rule.
+- **Nit 2.** TC-R1-41-15 and TC-R1-41-15 (worker) read the records of the tests before them, so
+  they failed when they ran alone. Now each test does its own representative runs (see the
+  test-case file) and passes alone (`-t TC-R1-41-15`).
+
+README "Audit log": the anchor job waits for a running link of a table without a linked row (at
+most 10 minutes; then `audit_table_failed` with `55P03`).
