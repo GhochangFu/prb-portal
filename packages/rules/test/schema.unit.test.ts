@@ -17,6 +17,7 @@ import {
   smallConfig,
   textFields,
 } from './support/fixtures.js';
+import { gettersInput, holesInput } from './support/hostile.js';
 import { mulberry32, randomJson } from './support/random.js';
 
 /** Calls `parseRuleConfig` and gives the errors. The test fails when the result is ok. */
@@ -680,6 +681,19 @@ describe('TC-R1-09-18 has no prototype pollution', () => {
     expect(errorsOf(config)).toEqual([
       error('eligibility.rules[2].id', 'reserved_id', { id: 'min_service' }),
     ]);
+  });
+});
+
+describe('TC-R1-09-19 and TC-R1-09-17 bound the errors of holes and getters', () => {
+  it.each([
+    ['holes', holesInput],
+    ['getters', gettersInput],
+  ])('TC-R1-09-19 gives few errors for many %s', (_name, make) => {
+    const result = parseRuleConfig(make());
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.length).toBeLessThanOrEqual(1000);
+    }
   });
 });
 
