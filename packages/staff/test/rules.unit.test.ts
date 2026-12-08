@@ -102,22 +102,44 @@ describe('the staff rules', () => {
     expect(STAFF_PASSWORD_MIN).toBe(12);
     expect(STAFF_PASSWORD_MAX).toBe(256);
     // 11 code points in 12 UTF-16 units: too short.
-    expectRule(() => checkStaffPassword(`${hex(10)}😀`, PU4), 'password_too_short');
-    expectRule(() => checkStaffPassword(hex(11), PU4), 'password_too_short');
-    expect(() => checkStaffPassword(hex(12), PU4)).not.toThrow();
+    expectRule(() => {
+      checkStaffPassword(`${hex(10)}😀`, PU4);
+    }, 'password_too_short');
+    expectRule(() => {
+      checkStaffPassword(hex(11), PU4);
+    }, 'password_too_short');
+    expect(() => {
+      checkStaffPassword(hex(12), PU4);
+    }).not.toThrow();
     // 256 code points in 257 UTF-16 units: accepted.
-    expect(() => checkStaffPassword(`${hex(255)}😀`, PU4)).not.toThrow();
-    expectRule(() => checkStaffPassword(hex(257), PU4), 'password_too_long');
+    expect(() => {
+      checkStaffPassword(`${hex(255)}😀`, PU4);
+    }).not.toThrow();
+    expectRule(() => {
+      checkStaffPassword(hex(257), PU4);
+    }, 'password_too_long');
 
     // The local part of the e-mail and each word of the name, with no case.
-    expectRule(() => checkStaffPassword(`${hex(10)}pu4${hex(4)}`, PU4), 'password_personal_data');
-    expectRule(() => checkStaffPassword(`${hex(10)}PU4${hex(4)}`, PU4), 'password_personal_data');
-    expectRule(() => checkStaffPassword(`${hex(6)}mONDAL${hex(6)}`, PU4), 'password_personal_data');
-    expectRule(() => checkStaffPassword(`Ritu${hex(12)}`, PU4), 'password_personal_data');
+    expectRule(() => {
+      checkStaffPassword(`${hex(10)}pu4${hex(4)}`, PU4);
+    }, 'password_personal_data');
+    expectRule(() => {
+      checkStaffPassword(`${hex(10)}PU4${hex(4)}`, PU4);
+    }, 'password_personal_data');
+    expectRule(() => {
+      checkStaffPassword(`${hex(6)}mONDAL${hex(6)}`, PU4);
+    }, 'password_personal_data');
+    expectRule(() => {
+      checkStaffPassword(`Ritu${hex(12)}`, PU4);
+    }, 'password_personal_data');
     // A text of fewer than 3 characters is not personal data.
     const short = { email: 'ab@prb.example.test', name: 'Al Bo' };
-    expect(() => checkStaffPassword(`ab${hex(6)}al${hex(4)}bo`, short)).not.toThrow();
-    expect(() => checkStaffPassword(`${hex(12)}prb`, PU4)).not.toThrow();
+    expect(() => {
+      checkStaffPassword(`ab${hex(6)}al${hex(4)}bo`, short);
+    }).not.toThrow();
+    expect(() => {
+      checkStaffPassword(`${hex(12)}prb`, PU4);
+    }).not.toThrow();
   });
 
   it('TC-R1-07-44 (codes) 10 recovery codes, the normal form, and a hash for each account', () => {
@@ -166,7 +188,8 @@ describe('the staff rules', () => {
     expect(FIRST_PASSWORD_ALPHABET).toBe(
       'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',
     );
-    expect(FIRST_PASSWORD_ALPHABET).toHaveLength(56);
+    // 24 + 25 + 8 characters (the plan text says 56, but its alphabet has 57).
+    expect(FIRST_PASSWORD_ALPHABET).toHaveLength(57);
     const first = newFirstPassword();
     const second = newFirstPassword();
     expect(first).not.toBe(second);
@@ -178,9 +201,11 @@ describe('the staff rules', () => {
       for (const char of password) seen.add(char);
     }
     // 4000 characters: each character of the alphabet comes at least 1 time.
-    expect(seen.size).toBe(56);
+    expect(seen.size).toBe(57);
     // A first password obeys the password rules.
     const plain = { email: 'x@prb.example.test', name: 'X' };
-    expect(() => checkStaffPassword(first, plain)).not.toThrow();
+    expect(() => {
+      checkStaffPassword(first, plain);
+    }).not.toThrow();
   });
 });

@@ -1,0 +1,121 @@
+// The staff roles and the permission catalogue (design §10), and the decision function. Deny by
+// default: a role, a code or a scope that the catalogue does not know gives false.
+
+export const STAFF_ROLES = ['super_admin', 'prb_admin', 'prb_user', 'vle_operator'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+export type ScopeKind = 'all' | 'drive' | 'board' | 'venue';
+
+export interface PermissionRule {
+  scopes: readonly ScopeKind[]; // the kinds of scope that a grant or a route can have
+  roles: readonly StaffRole[]; // the roles that can have the permission
+}
+
+export const PERMISSIONS = {
+  'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
+  'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
+  'dashboard.read': { scopes: ['all', 'drive'], roles: ['super_admin', 'prb_admin', 'prb_user'] },
+  'results.confirm': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
+  'helpdesk.search': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+  'verification.work': { scopes: ['drive', 'board', 'venue'], roles: ['super_admin', 'prb_user'] },
+  'document.check': { scopes: ['drive', 'board', 'venue'], roles: ['super_admin', 'prb_user'] },
+  'interview.marks': { scopes: ['drive', 'venue'], roles: ['super_admin', 'prb_user'] },
+  'payment.reconcile': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+  'caste_change.review': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+  'duplicate.review': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+  'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
+} as const satisfies Record<string, PermissionRule>;
+
+export type PermissionCode = keyof typeof PERMISSIONS;
+
+// The built-in permissions of prb_admin, in all drives.
+export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
+  'dashboard.read',
+  'results.confirm',
+  'audit.read',
+];
+
+// The roles that get their permissions only from grants.
+export const GRANT_ROLES: readonly StaffRole[] = ['prb_user', 'vle_operator'];
+
+export function isStaffRole(value: unknown): value is StaffRole {
+  return typeof value === 'string' && (STAFF_ROLES as readonly string[]).includes(value);
+}
+
+// Only the own keys of the catalogue: 'toString' and the other keys of Object are not codes.
+export function isPermissionCode(value: unknown): value is PermissionCode {
+  return typeof value === 'string' && Object.hasOwn(PERMISSIONS, value);
+}
+
+export interface GrantScope {
+  driveCode: string;
+  boardCode: string | null;
+  venueCode: string | null;
+}
+
+export interface GrantView extends GrantScope {
+  code: string;
+  revokedAt: Date | null;
+}
+
+export type Target =
+  | { kind: 'all' }
+  | { kind: 'drive'; driveCode: string }
+  | { kind: 'board'; driveCode: string; boardCode: string }
+  | { kind: 'venue'; driveCode: string; venueCode: string };
+
+// true when the active grant covers the target: the same drive, and the whole drive, or the same
+// board for a board target, or the same venue for a venue target. Each compare is exact.
+function covers(grant: GrantView, target: Target): boolean {
+  if (target.kind === 'all' || grant.revokedAt !== null) return false;
+  if (grant.driveCode !== target.driveCode) return false;
+  if (grant.boardCode === null && grant.venueCode === null) return true;
+  if (target.kind === 'board')
+    return grant.venueCode === null && grant.boardCode === target.boardCode;
+  if (target.kind === 'venue')
+    return grant.boardCode === null && grant.venueCode === target.venueCode;
+  return false;
+}
+
+// Deny by default. false for an unknown role, an unknown code, and a role that is not in the
+// roles of the code. super_admin: true. prb_admin: true only for PRB_ADMIN_PERMISSIONS (each
+// target). prb_user and vle_operator: true only when an active grant of the code covers the
+// target (never for the target `all`).
+export function allows(
+  role: string,
+  grants: readonly GrantView[],
+  code: string,
+  target: Target,
+): boolean {
+  if (!isStaffRole(role) || !isPermissionCode(code)) return false;
+  const rule: PermissionRule = PERMISSIONS[code];
+  if (!rule.roles.includes(role)) return false;
+  if (role === 'super_admin') return true;
+  if (role === 'prb_admin') return PRB_ADMIN_PERMISSIONS.includes(code);
+  return grants.some((grant) => grant.code === code && covers(grant, target));
+}
+
+export type GrantRefusal =
+  'unknown_permission' | 'role_takes_no_grants' | 'permission_not_allowed' | 'scope_not_allowed';
+
+// The kind of the scope of a grant, or undefined when it is not a valid scope: a grant always
+// names 1 drive (planner decision P7), and never both a board and a venue.
+function grantScopeKind(scope: GrantScope): ScopeKind | undefined {
+  if (scope.driveCode === '') return undefined;
+  if (scope.boardCode !== null && scope.venueCode !== null) return undefined;
+  if (scope.boardCode !== null) return 'board';
+  if (scope.venueCode !== null) return 'venue';
+  return 'drive';
+}
+
+// The first refusal in this order, or null: the code is not in the catalogue; the role is not in
+// GRANT_ROLES; the role is not in the roles of the code; the scope is not valid, or its kind is
+// not in the scopes of the code.
+export function checkGrant(role: StaffRole, code: string, scope: GrantScope): GrantRefusal | null {
+  if (!isPermissionCode(code)) return 'unknown_permission';
+  if (!GRANT_ROLES.includes(role)) return 'role_takes_no_grants';
+  const rule: PermissionRule = PERMISSIONS[code];
+  if (!rule.roles.includes(role)) return 'permission_not_allowed';
+  const kind = grantScopeKind(scope);
+  if (kind === undefined || !rule.scopes.includes(kind)) return 'scope_not_allowed';
+  return null;
+}
