@@ -1,8 +1,8 @@
 // The masters read routes (R1-12, planner decisions P13 and P14). They need a session: LoginGuard
 // checks the session cookie (a GET does not need the Origin). Each list has only the active rows
-// whose parents are active, sorted by the English name. A code that does not match
-// MASTER_CODE_PATTERN gives 400. A parent that is not there or is not active gives 404. There is no
-// cache: each request reads the database.
+// whose parents are active, sorted by the English name. A code that does not have the form of a
+// master code (isMasterCode) gives 400. A parent that is not there or is not active gives 404.
+// There is no cache: each request reads the database.
 import {
   BadRequestException,
   Controller,
@@ -16,7 +16,7 @@ import {
 import { errorFields } from '@prb/audit';
 import { LOGGER, requestIdOf } from '@prb/http';
 import {
-  MASTER_CODE_PATTERN,
+  isMasterCode,
   listDistricts,
   listPoliceStations,
   listSubdivisions,
@@ -56,7 +56,7 @@ export class MastersController {
     code: string,
     list: (db: Kysely<unknown>, code: string) => Promise<MasterItem[] | undefined>,
   ): Promise<MasterItem[]> {
-    if (!MASTER_CODE_PATTERN.test(code)) throw new BadRequestException();
+    if (!isMasterCode(code)) throw new BadRequestException();
     const items = await this.read(req, (db) => list(db, code));
     if (items === undefined) throw new NotFoundException();
     return items;

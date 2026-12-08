@@ -11,6 +11,7 @@ export {
   LIMITS,
   MASTER_CODE_PATTERN,
   PIN_CODE_PATTERN,
+  isMasterCode,
 } from './codes.js';
 export type {
   Ability,

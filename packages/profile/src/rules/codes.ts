@@ -45,6 +45,10 @@ export type Language = (typeof LANGUAGES)[number];
 export type Ability = (typeof ABILITIES)[number];
 
 export const MASTER_CODE_PATTERN = /^[A-Z0-9]{1,16}$/;
+// True when the value has the form of a master code (MASTER_CODE_PATTERN).
+export function isMasterCode(value: string): boolean {
+  return MASTER_CODE_PATTERN.test(value);
+}
 export const PIN_CODE_PATTERN = /^[1-9][0-9]{5}$/;
 // The maximum lengths in code points, the maximum number of items and the first year.
 export const LIMITS = {
