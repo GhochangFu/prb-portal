@@ -69,11 +69,12 @@ test.describe('the session of the profile pages', () => {
       headers: { origin: ORIGIN },
     });
     expect(out.status()).toBeLessThan(300);
+    // goBack can return before the redirect of the server: wait for the URL of the log-in page.
     await page.goBack();
-    expect(page.url()).toBe(`${ORIGIN}${LOG_IN_URL}`);
+    await expect(page).toHaveURL(`${ORIGIN}${LOG_IN_URL}`);
     expect(await page.content()).not.toContain('ANANYA MONDAL');
     await page.reload();
-    expect(page.url()).toBe(`${ORIGIN}${LOG_IN_URL}`);
+    await expect(page).toHaveURL(`${ORIGIN}${LOG_IN_URL}`);
     expect(await page.content()).not.toContain('ANANYA MONDAL');
   });
 });
