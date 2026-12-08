@@ -18,6 +18,7 @@ import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { loadAccount, loadProfile } from '../../lib/candidate-api.server';
 import { logInHref } from '../../lib/profile-paths';
+import { AddressForm } from './AddressForm';
 import { EducationForm } from './EducationForm';
 import { aadhaarMask, addressLine, formatMobile } from './format';
 import { LanguagesForm } from './LanguagesForm';
@@ -64,7 +65,7 @@ const SAVED_KEYS: Readonly<Record<string, MessageKey>> = {
 };
 
 // The sections that have an edit form (?edit=<section>, planner decision P15).
-const EDIT_SECTIONS: readonly EditableSection[] = ['personal', 'education', 'languages'];
+const EDIT_SECTIONS: readonly EditableSection[] = ['personal', 'address', 'education', 'languages'];
 
 export type PageQuery = Promise<Record<string, string | string[] | undefined>>;
 
@@ -256,19 +257,25 @@ export function ProfileScreen({
               { label: t(lang, 'profile.field.email'), value: contact.email },
             ]}
           />
-          <SectionRead
-            lang={lang}
-            id="address"
-            edit="address"
-            title={t(lang, SECTION_KEYS.address)}
-            rows={[
-              {
-                label: t(lang, 'profile.field.permanentAddress'),
-                value: address(profile.address?.permanent ?? null),
-              },
-              { label: t(lang, 'profile.field.communicationAddress'), value: communication() },
-            ]}
-          />
+          {edit === 'address' ? (
+            <div id="address">
+              <AddressForm lang={lang} version={profile.version} address={profile.address} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="address"
+              edit="address"
+              title={t(lang, SECTION_KEYS.address)}
+              rows={[
+                {
+                  label: t(lang, 'profile.field.permanentAddress'),
+                  value: address(profile.address?.permanent ?? null),
+                },
+                { label: t(lang, 'profile.field.communicationAddress'), value: communication() },
+              ]}
+            />
+          )}
           {edit === 'education' ? (
             <div id="education">
               <EducationForm lang={lang} version={profile.version} items={profile.education} />

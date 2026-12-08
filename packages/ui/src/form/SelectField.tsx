@@ -15,11 +15,16 @@ export interface SelectFieldProps {
   placeholder?: string | undefined;
   options: readonly { value: string; label: string }[];
   defaultValue?: string | undefined;
+  /** The select has the attribute disabled (for example a dependent select with no parent). */
+  disabled?: boolean | undefined;
+  /** Called at each change event of the select, with the new value. */
+  onValueChange?: ((value: string) => void) | undefined;
 }
 
 /** With a placeholder and no value, the empty first option is selected. */
 export function SelectField(props: SelectFieldProps): ReactElement {
   const { id, label, lang = 'en', hint, error, required = false, placeholder, options } = props;
+  const { onValueChange } = props;
   const hintId = hint === undefined ? undefined : `${id}-hint`;
   const errorId = error === undefined ? undefined : `${id}-error`;
   const defaultValue = props.defaultValue ?? (placeholder === undefined ? undefined : '');
@@ -40,6 +45,14 @@ export function SelectField(props: SelectFieldProps): ReactElement {
         name={props.name}
         required={required}
         defaultValue={defaultValue}
+        disabled={props.disabled}
+        onChange={
+          onValueChange === undefined
+            ? undefined
+            : (event) => {
+                onValueChange(event.currentTarget.value);
+              }
+        }
         aria-invalid={error === undefined ? undefined : 'true'}
         aria-describedby={describedBy(hintId, errorId)}
       >

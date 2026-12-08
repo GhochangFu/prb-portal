@@ -23,9 +23,9 @@ export interface SectionSave {
   notice: 'conflict' | 'failed' | undefined;
   busy: boolean;
   /** The error text of the field with the id, or undefined. */
-  errorOf(field: string): string | undefined;
+  errorOf: (field: string) => string | undefined;
   /** The submit handler of the form. */
-  submit(form: HTMLFormElement): void;
+  submit: (form: HTMLFormElement) => void;
 }
 
 /** The id of the field of a path: permanent.pinCode gives permanent-pinCode. */
