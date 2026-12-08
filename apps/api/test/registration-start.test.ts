@@ -10,6 +10,7 @@ import { UUID_V4 } from './helpers.js';
 import {
   IPA,
   IPC,
+  P1,
   T0,
   eventsOf,
   expectError,
@@ -22,11 +23,14 @@ import {
 import {
   ANANYA,
   REGISTRATION_ID,
+  REG_COMPLETE,
   REG_EMAIL,
   REG_START,
   accountCount,
   draftKeys,
+  draftOf,
   onlyDraft,
+  readyDraft,
   startDraft,
   withoutRequestId,
 } from './registration-helpers.js';
@@ -46,6 +50,10 @@ function startOf(
 
 function emailOf(app: ApiApp, body: Record<string, unknown>): Promise<request.Response> {
   return app.send('post', REG_EMAIL, { body });
+}
+
+function completeOf(app: ApiApp, body: Record<string, unknown>): Promise<request.Response> {
+  return app.send('post', REG_COMPLETE, { body });
 }
 
 // consumeVerification of the OTP service of the world (purpose registration).
@@ -90,7 +98,7 @@ async function smsTokenAt(
   return verified.verificationToken;
 }
 
-// The values of the OTP tokens in Redis.
+// The Redis keys of the OTP tokens.
 async function tokenKeys(w: AccountWorld): Promise<string[]> {
   return w.keys('otp:token:*');
 }
@@ -142,6 +150,7 @@ describe('the registration start and the e-mail step', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
       recipientMasked: '98******03',
+      ip: IPA,
       requestId: res.headers['x-request-id'],
     });
     expect(lines[0]?.requestId).toMatch(UUID_V4);
@@ -360,6 +369,26 @@ describe('the registration start and the e-mail step', () => {
     ];
     for (const body of emailBodies) expectError(await emailOf(c, body), 400, 'bad_request');
     expect(await onlyDraft(w)).toStrictEqual(draft);
+
+    // The complete route, with a draft that has the e-mail step (another address, so T4 stays).
+    const ready = await readyDraft(w, c, { mobile: '9876500005' });
+    const readyBefore = await draftOf(w, ready);
+    expect(readyBefore?.email).toBe('m9876500005@example.test');
+    const complete = { registrationId: ready, password: P1 };
+    // 513 UTF-16 units. 512 units pass the body check, and the password rule refuses them.
+    const tooLong = P1 + 'x'.repeat(513 - P1.length);
+    expect(tooLong).toHaveLength(513);
+    const completeBodies: Record<string, unknown>[] = [
+      ...Object.entries(extras).map(([key, value]) => ({ ...complete, [key]: value })),
+      { ...complete, password: tooLong },
+    ];
+    for (const body of completeBodies) expectError(await completeOf(c, body), 400, 'bad_request');
+    expectError(
+      await completeOf(c, { ...complete, password: tooLong.slice(0, 512) }),
+      422,
+      'password_too_long',
+    );
+    expect(await draftOf(w, ready)).toStrictEqual(readyBefore);
 
     // No account, and each token still consumes.
     expect(await accountCount(w)).toBe(0);

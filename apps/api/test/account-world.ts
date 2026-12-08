@@ -20,12 +20,14 @@ import {
   createMemoryEmailAdapter,
   createNotifier,
   createOtpService,
+  decryptJobPayload,
   loadNotifyConfig,
   loadOtpConfig,
   normalizeRecipient,
   openNotificationQueue,
   startNotificationWorker,
   type Channel,
+  type JobPayload,
   type NotifyLogger,
   type OtpService,
   type Purpose,
@@ -155,6 +157,7 @@ export interface AccountWorld {
   o(): Promise<OtpApp>; // createApp of 'otp/app' with the real directory (world.pg.otpDirUrl)
   startW(): Promise<void>;
   idle(): Promise<void>; // startNotificationWorker of @prb/notify
+  jobPayloads(): Promise<JobPayload[]>; // the decrypted payloads of the jobs of this test
   // Default: request and verify on O from IPC, the code from FS or FE. direct: requestOtp and
   // verifyOtp of an OTP service on the same Redis (no bot-check counter changes).
   tok(
@@ -502,6 +505,11 @@ export function useAccountWorld(options: { realClock?: boolean } = {}): () => Ac
           const counts = await queue.getJobCounts('wait', 'active', 'delayed', 'prioritized');
           return Object.values(counts).every((count) => count === 0);
         }),
+      async jobPayloads() {
+        const key = Buffer.from(w.env.NOTIFY_JOB_KEY ?? '', 'base64');
+        const jobs = await queue.getJobs();
+        return jobs.map((job) => decryptJobPayload(key, String(job.id), job.data as unknown));
+      },
       otpService() {
         if (service !== undefined) return service;
         const config = loadOtpConfig({ ...w.env, NODE_ENV: 'test' });

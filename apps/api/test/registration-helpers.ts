@@ -1,6 +1,8 @@
 // The helpers of the registration tests (R1-06): the routes, a draft from step 1, the e-mail step
-// (step 2), the complete (step 3), and the draft in Redis. The tokens come from the OTP service of
-// the world (`direct`): the helpers change no counter of the bot check of O.
+// (step 2), the complete (step 3), the draft in Redis, the account rows and the notices. The tokens
+// come from the OTP service of the world (`direct`): the helpers change no counter of the bot check
+// of O.
+import { createHmac } from 'node:crypto';
 import type request from 'supertest';
 import { expect } from 'vitest';
 import type { AccountWorld, ApiApp } from './account-world.js';
@@ -68,6 +70,19 @@ export async function emailStep(
   expect(res.status).toBe(204);
 }
 
+// Steps 1 and 2: a draft with the e-mail step done. When no address is given, the address is
+// m<mobile>@example.test (the conventions of the test-case file). Gives the registrationId.
+export async function readyDraft(
+  w: AccountWorld,
+  app: ApiApp,
+  input: DraftInput & { email?: string } = {},
+): Promise<string> {
+  const registrationId = await startDraft(w, app, input);
+  const mobile = input.mobile ?? ANANYA.mobile;
+  await emailStep(w, app, registrationId, input.email ?? `m${mobile}@example.test`);
+  return registrationId;
+}
+
 // Step 3: POST /registration/complete. Gives the answer.
 export function completeDraft(
   app: ApiApp,
@@ -95,6 +110,39 @@ export async function onlyDraft(w: AccountWorld): Promise<DraftValue> {
   return JSON.parse(value) as DraftValue;
 }
 
+// The draft of a registrationId in Redis, or undefined. The key is the keyed hash of the ID.
+export async function draftOf(
+  w: AccountWorld,
+  registrationId: string,
+): Promise<DraftValue | undefined> {
+  const hash = createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+    .update(`registration:${registrationId}`)
+    .digest('hex');
+  const value = await w.redis.get(`reg:draft:${hash}`);
+  return value === null ? undefined : (JSON.parse(value) as DraftValue);
+}
+
+export interface AccountRow {
+  id: string;
+  registrationNo: string;
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  email: string;
+  passwordHash: string;
+  updatedAt: string;
+}
+
+// The candidate accounts, ordered by the registration number.
+export async function accountRows(w: AccountWorld): Promise<AccountRow[]> {
+  return w.central(async (c) => {
+    const result = await c.query<AccountRow>(
+      'select id::text as "id", registration_no as "registrationNo", name, to_char(date_of_birth, \'YYYY-MM-DD\') as "dateOfBirth", mobile, email, password_hash as "passwordHash", updated_at::text as "updatedAt" from public.candidate_account order by registration_no',
+    );
+    return result.rows;
+  });
+}
+
 // The number of candidate accounts.
 export async function accountCount(w: AccountWorld): Promise<number> {
   return w.central(async (c) => {
@@ -108,4 +156,20 @@ export async function accountCount(w: AccountWorld): Promise<number> {
 // The answer text without the request ID, to compare 2 error answers.
 export function withoutRequestId(res: request.Response): string {
   return res.text.replace(/"requestId":"[^"]*"/, '');
+}
+
+// The DLT template ID of the SMS with the registration number, and the subject of the e-mail with
+// the registration number (TC-R1-06-29).
+export const REGISTERED_DLT_ID = '1007000000000000014';
+export const REGISTERED_SUBJECT = 'WBPRB: your registration number';
+
+// The messages with the registration number that the worker sent.
+export function registeredNotices(w: AccountWorld): {
+  sms: { to: string; text: string; dltTemplateId: string }[];
+  email: { to: string; subject: string; text: string }[];
+} {
+  return {
+    sms: w.fs.sent.filter((m) => m.dltTemplateId === REGISTERED_DLT_ID),
+    email: w.fe.sent.filter((m) => m.subject === REGISTERED_SUBJECT),
+  };
 }
