@@ -5,9 +5,10 @@
 // code. Only step 2 makes a session. The lock of the password and the lock of the second factor
 // count the tries of each account (and of an e-mail with no account) in Redis, and the IP limit
 // counts the login requests of 1 IP address. A login writes no PostgreSQL row, except the rehash of
-// an old password hash, the use of a recovery code and the audit events (design §14 point 1):
-// staff.login, and with no data change staff.login_failed, staff.login_locked and
-// staff.second_factor_failed. A request that the lock or the IP limit refuses writes no row. The
+// an old password hash, the use of a recovery code (after the session and staff.login) and the
+// audit events (design §14 point 1): staff.login, and with no data change staff.login_failed,
+// staff.login_locked and staff.second_factor_failed. A request that the lock or the IP limit
+// refuses writes no row. The
 // log lines and the audit values have the account ID or the masked e-mail, never the password, a
 // code, the hash, a token or the e-mail of a login with no account. It has the shape of
 // LoginService of the candidate accounts (apps/api/src/account/session).
@@ -25,6 +26,7 @@ import {
   decryptTotpSecret,
   findStaffByEmail,
   findStaffById,
+  hasUnusedRecoveryCode,
   maskStaffEmail,
   matchTotpStep,
   recoveryCodeHash,
@@ -65,11 +67,6 @@ class RehashSkipped extends Error {
 // The recovery code is not an unused code of the account: the audit row rolls back.
 class RecoveryCodeRefused extends Error {
   override readonly name = 'RecoveryCodeRefused';
-}
-
-// The session store refused the new session: the use of the recovery code rolls back.
-class SessionRefused extends Error {
-  override readonly name = 'SessionRefused';
 }
 
 // The login is refused with 429 when the take is not allowed.
@@ -245,20 +242,32 @@ export class StaffLoginService {
     }
     const subject = staffAccountSubject(account.id);
     enforce(await secondFactorTries.take(subject));
-    // A recovery code makes the session in the transaction of its use.
-    let created: { token: string } | undefined;
-    let valid: boolean;
     if ('code' in input.factor) {
-      valid = await this.checkCode(account.id, secretEnc, input.factor.code);
-    } else {
-      created = await this.useRecovery(account, input.factor.recoveryCode, input);
-      valid = created !== undefined;
+      if (!(await this.checkCode(account.id, secretEnc, input.factor.code))) {
+        return this.refuseSecondFactor(account, input);
+      }
+      await secondFactorTries.succeed(subject);
+      return this.complete(account, input);
     }
-    if (!valid) return this.refuseSecondFactor(account, input);
+    const codeHash = recoveryCodeHash(
+      this.runtime.recoveryKey,
+      account.id,
+      input.factor.recoveryCode,
+    );
+    if (!(await hasUnusedRecoveryCode(db, { accountId: account.id, codeHash }))) {
+      return this.refuseSecondFactor(account, input);
+    }
     await secondFactorTries.succeed(subject);
-    if (created === undefined) return this.complete(account, input);
-    await pending.end(input.pending.token);
-    return this.finish(account, created, input);
+    // The session and the audit event staff.login come before the use of the code: a refused
+    // session (401) or a failed write ends the login before the code is used, and a failed use
+    // ends the new session. So no code is used without a session.
+    try {
+      return await this.complete(account, input, () => this.useRecovery(account, codeHash, input));
+    } catch (error) {
+      // Another request used the code after the check.
+      if (error instanceof RecoveryCodeRefused) return this.refuseSecondFactor(account, input);
+      throw error;
+    }
   }
 
   // A wrong second factor of the account of the pending login (step 2 or the enrolment verify):
@@ -311,39 +320,25 @@ export class StaffLoginService {
     return totpSteps.accept(accountId, step);
   }
 
-  // The recovery code is an unused code of the account: it is used in 1 withAudit with the action
-  // staff.recovery_code_used, and the new session is made in the same transaction, before the
-  // commit. Gives the session, or undefined when the code is not valid. A refused session rolls
-  // back the use of the code (401). When the commit fails, the new session ends. The audit row has
-  // no code.
+  // The use of the recovery code (the hash of recoveryCodeHash) in 1 withAudit with the action
+  // staff.recovery_code_used. Throws RecoveryCodeRefused when it is not an unused code of the
+  // account (then the audit row rolls back). The audit row has no code.
   private async useRecovery(
     account: StaffAccount,
-    normalCode: string,
-    input: { pending: PendingLogin } & StaffLoginContext,
-  ): Promise<{ token: string } | undefined> {
-    const { db, now, recoveryKey, sessions } = this.runtime;
-    const codeHash = recoveryCodeHash(recoveryKey, account.id, normalCode);
+    codeHash: string,
+    input: StaffLoginContext,
+  ): Promise<void> {
+    const { db, now } = this.runtime;
     const context = input.auditOf(account, {
       action: 'staff.recovery_code_used',
       objectType: STAFF_OBJECT_TYPE,
       objectId: account.id,
     });
-    const made: { session?: { token: string } | undefined } = {};
-    try {
-      return await withAudit(db, context, async (trx) => {
-        const used = await useRecoveryCode(trx, { accountId: account.id, codeHash, now: now() });
-        // No row changed: the error rolls back the audit row too.
-        if (!used) throw new RecoveryCodeRefused();
-        made.session = await sessions.create(account.id, input.pending.record.generation);
-        if (made.session === undefined) throw new SessionRefused();
-        return made.session;
-      });
-    } catch (error) {
-      if (error instanceof RecoveryCodeRefused) return undefined;
-      if (made.session !== undefined) await sessions.end(made.session.token);
-      if (error instanceof SessionRefused) await this.refuseSession(account, input);
-      throw error;
-    }
+    await withAudit(db, context, async (trx) => {
+      const used = await useRecoveryCode(trx, { accountId: account.id, codeHash, now: now() });
+      // No row changed: the error rolls back the audit row too.
+      if (!used) throw new RecoveryCodeRefused();
+    });
   }
 
   private async complete(

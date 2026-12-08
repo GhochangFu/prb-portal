@@ -381,6 +381,19 @@ export async function insertRecoveryCodes(
   );
 }
 
+// True when the account has an unused code with the hash. Only a read: the use is
+// useRecoveryCode, which checks used_at again under the row lock.
+export async function hasUnusedRecoveryCode(
+  db: Db,
+  input: { accountId: string; codeHash: string },
+): Promise<boolean> {
+  if (!UUID_PATTERN.test(input.accountId)) return false;
+  const result = await sql<{ id: string }>`select id::text as id from public.staff_recovery_code
+    where account_id = ${input.accountId}::uuid and code_hash = ${input.codeHash}
+      and used_at is null`.execute(db);
+  return result.rows.length > 0;
+}
+
 // Call it inside withAudit. Marks the unused code of the account as used. Returns true when 1 row
 // changed: of 2 calls at the same time, only 1 gives true (the second waits for the row lock and
 // then sees used_at).

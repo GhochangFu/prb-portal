@@ -1405,7 +1405,7 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 | `staff.login_locked`           | The wrong password of step 1 or of the password change (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock |
 | `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                            |
 | `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                            |
-| `staff.recovery_code_used`     | A recovery code was used in the second-factor route (the code is used; the session is made in the same transaction, so a refused session leaves the code unused)            |
+| `staff.recovery_code_used`     | A recovery code was used in the second-factor route (after the session and `staff.login`: a refused session or a failed write leaves the code unused)                       |
 
 ### Redis keys of the staff login
 
