@@ -222,4 +222,21 @@ describe('the queue notification', () => {
       await connection.quit();
     }
   });
+
+  it('TC-R1-06-123 (worker) with OTP_TTL_SECONDS=300 the worker sends the text with 5 minutes', async () => {
+    const w = world();
+    w.configure({ OTP_TTL_SECONDS: '300' });
+    await w.startW();
+    const result = await w.service.requestOtp({
+      purpose: 'registration',
+      channel: 'sms',
+      recipient: '9876500001',
+      ip: IPA,
+    });
+    expect(result).toMatchObject({ status: 'accepted', expiresInSeconds: 300 });
+    await w.idle();
+    expect(w.fs.sent.map((message) => message.text.slice(6))).toEqual([
+      ' is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+    ]);
+  });
 });
