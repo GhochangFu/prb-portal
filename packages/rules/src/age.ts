@@ -58,11 +58,6 @@ function serviceMeets(service: Service, limit: Service): boolean {
   return service.days >= limit.days;
 }
 
-/** Compares 2 ISO dates of the same form as text. */
-function isOnOrBefore(date: string, limit: string): boolean {
-  return date <= limit;
-}
-
 function bandRules(
   band: AgeBand,
   reference: CivilDate,
@@ -78,7 +73,7 @@ function bandRules(
       outcome:
         birthDate === null
           ? 'unknown'
-          : after <= birthDate && isOnOrBefore(birthDate, before)
+          : after <= birthDate && birthDate <= before
             ? 'meets'
             : 'does_not_meet',
       value: birthDate,
@@ -105,6 +100,16 @@ function bandRules(
   return rules;
 }
 
+/** The rule `min_age_after_service` when the service start cannot be found. */
+function unknownAfterService(minYears: number): RuleResult {
+  return {
+    ruleId: 'min_age_after_service',
+    outcome: 'unknown',
+    value: null,
+    limits: { minYears, bornOnOrBefore: null },
+  };
+}
+
 function minAgeAfterService(
   minYears: number,
   reference: CivilDate,
@@ -112,12 +117,7 @@ function minAgeAfterService(
   service: Service | null,
 ): RuleResult {
   if (service === null || !isSafeService(service)) {
-    return {
-      ruleId: 'min_age_after_service',
-      outcome: 'unknown',
-      value: null,
-      limits: { minYears, bornOnOrBefore: null },
-    };
+    return unknownAfterService(minYears);
   }
   const start = minusDays(
     minusMonths(minusYears(reference, service.years, 'back'), service.months),
@@ -125,22 +125,12 @@ function minAgeAfterService(
   );
   const before = minusYears(start, minYears, 'back');
   if (before.y < 1) {
-    return {
-      ruleId: 'min_age_after_service',
-      outcome: 'unknown',
-      value: null,
-      limits: { minYears, bornOnOrBefore: null },
-    };
+    return unknownAfterService(minYears);
   }
   const beforeText = formatIsoDate(before);
   return {
     ruleId: 'min_age_after_service',
-    outcome:
-      birthDate === null
-        ? 'unknown'
-        : isOnOrBefore(birthDate, beforeText)
-          ? 'meets'
-          : 'does_not_meet',
+    outcome: birthDate === null ? 'unknown' : birthDate <= beforeText ? 'meets' : 'does_not_meet',
     value: birthDate === null ? null : { birthDate, serviceStart: formatIsoDate(start) },
     limits: { minYears, bornOnOrBefore: beforeText },
   };
