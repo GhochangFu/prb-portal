@@ -180,8 +180,9 @@ export class ContactChangeService {
         });
       if (result.status === 'limited') {
         // No OTP goes to the value, so it takes no place of the day (owner review 2 M3). An error
-        // of Redis here gives 500, as each other error of Redis.
-        await place?.release();
+        // of the release does not change the 429 into a 500 (owner review 3 item 3): the place
+        // then comes back at the end of the IST day.
+        await place?.release().catch(() => undefined);
         line('limited');
         throw new CodedHttpException(429, 'too_many_requests', {
           retryAfterSeconds: result.retryAfterSeconds,
