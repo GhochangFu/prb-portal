@@ -45,13 +45,15 @@ function routesOf(app: INestApplication): string[] {
 }
 
 describe('the OTP routes', () => {
-  // Owner decision O1: O has exactly 3 routes. The 8 requests go to O.
-  it('TC-R1-05-66 the OTP service has 3 routes, and no route shows an OTP, a message or a log row', async () => {
+  // Owner decision O1: O has exactly 3 routes, and the challenge route of the bot check of R1-06.
+  // The 8 requests go to O.
+  it('TC-R1-05-66 the OTP service has 4 routes, and no route shows an OTP, a message or a log row', async () => {
     const w = world();
     await w.startW();
     const otp = await w.candidate();
     expect(routesOf(otp.app)).toEqual([
       'GET /health',
+      'POST /candidate/v1/bot-check/challenge',
       'POST /candidate/v1/otp/request',
       'POST /candidate/v1/otp/verify',
     ]);

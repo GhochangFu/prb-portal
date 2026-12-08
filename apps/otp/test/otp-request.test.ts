@@ -55,6 +55,12 @@ const BAD_BODIES: [string, unknown][] = [
   ['sms channel with an email address', { ...SMS, recipient: 'known@example.test' }],
   ['the extra key code', { ...VALID, code: '000000' }],
   ['the extra key ip', { ...VALID, ip: '198.51.100.1' }],
+  // R1-06: the key botCheck must be an object. The adapter checks its form (428, not 400).
+  ['botCheck a string', { ...VALID, botCheck: 'x.y' }],
+  ['botCheck a number', { ...VALID, botCheck: 1 }],
+  ['botCheck a list', { ...VALID, botCheck: [{ challenge: 'x.y', nonce: '1' }] }],
+  // S2 of the R1-06 pre-flight: a bad recipient with a botCheck gives 400 before the bot check.
+  ['botCheck with a bad recipient', { ...SMS, recipient: '987650000', botCheck: {} }],
 ];
 
 describe('POST /candidate/v1/otp/request', () => {
@@ -77,6 +83,21 @@ describe('POST /candidate/v1/otp/request', () => {
     expectError(res, 400, 'bad_request');
     expect(await w.dump()).toBe(before);
     expect(await w.jobs()).toHaveLength(0);
+    // A bad body does not count against the bot check (R1-06 planner decision P10).
+    expect(await w.keys('bot:*')).toEqual([]);
+  });
+
+  it('TC-R1-05-14 the body can have the key botCheck, an object', async () => {
+    const w = world();
+    const app = await w.candidate();
+    // Below the free limits, the gate does not check the solution.
+    expectAccepted(
+      await app.post(REQUEST, { ...VALID, botCheck: { challenge: 'x.y', nonce: '1' } }),
+    );
+    expectAccepted(
+      await app.post(REQUEST, { ...EMAIL, recipient: 'known@example.test', botCheck: {} }),
+    );
+    expect(await w.jobs()).toHaveLength(2);
   });
 
   it('TC-R1-05-14 a body of 2 MB gives 413 and changes nothing', async () => {

@@ -1,11 +1,13 @@
 // The world of the OTP route tests: an own Redis for each test file (FLUSHALL before each test),
-// a PostgreSQL in state A for a test file that needs it, the settings S0 with new keys, a fake
-// clock at T0, the directory D, apps of the OTP service O (apps/otp, owner decision O1) on that
-// Redis with a new BullMQ prefix for each test, and the notification worker W of @prb/notify with
-// the fake adapters FS and FE (item plan P2, P3, P6). O itself uses no PostgreSQL: only W and the
-// checks of the test use it.
+// a PostgreSQL in state A for a test file that needs it, the settings S0 and the bot-check
+// settings of S1 with new keys, a fake clock at T0, the directory D, apps of the OTP service O
+// (apps/otp, owner decision O1) on that Redis with a new BullMQ prefix for each test, and the
+// notification worker W of @prb/notify with the fake adapters FS and FE (item plan P2, P3, P6).
+// With the directory D, O uses no PostgreSQL. With the real directory (R1-06), O reads the
+// directory with the login prb_otp_dir.
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { loadBotCheckConfig } from '@prb/bot-check';
 import {
   createFakeSmsAdapter,
   createMemoryEmailAdapter,
@@ -27,10 +29,10 @@ import type {
   RecipientDirectory,
   TemplateRegistry,
 } from '@prb/notify';
-import { startAuditWorld, withAdmin } from '@prb/test-world';
+import { seedCandidateAccount, startAuditWorld, withAdmin } from '@prb/test-world';
 import type { AuditWorld } from '@prb/test-world';
-import { dumpRedis, notifyTestEnv, startOwnRedis } from '@prb/testing';
-import type { NotifyTestEnv, OwnRedis } from '@prb/testing';
+import { accountTestEnv, dumpRedis, notifyTestEnv, startOwnRedis } from '@prb/testing';
+import type { AccountTestEnv, NotifyTestEnv, OwnRedis } from '@prb/testing';
 import type { Job, Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import request from 'supertest';
@@ -40,12 +42,15 @@ import type { OtpAppConfig } from '../src/config.js';
 import { LogCapture, testConfig, UUID_V4 } from './helpers.js';
 
 export const T0 = Date.parse('2026-12-07T10:00:00.000Z');
+// T0 of R1-06 (pre-flight ruling M9). The R1-06 test files give it as the option t0.
+export const T0_R106 = Date.parse('2026-12-08T10:00:00.000Z');
 export const IPA = '203.0.113.7';
 export const IPB = '203.0.113.8';
 // The body of an accepted request with the default settings.
 export const ACC = '{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}';
 export const REQUEST = '/candidate/v1/otp/request';
 export const VERIFY = '/candidate/v1/otp/verify';
+export const CHALLENGE = '/candidate/v1/bot-check/challenge';
 
 // 202 with the body text ACC (or the text of other settings).
 export function expectAccepted(res: request.Response, text = ACC): void {
@@ -135,9 +140,13 @@ export interface AppChanges {
   trustProxyHops?: number; // default 1: X-Forwarded-For of the test is the client address
   templates?: TemplateRegistry;
   logLevel?: OtpAppConfig['logLevel']; // default info
-  // Settings of loadOtpAppConfig. The app uses their nodeEnv, logLevel and otp, with the Redis of
-  // the test. env is then not used.
+  // Settings of loadOtpAppConfig. The app uses their nodeEnv, logLevel, otp, botCheck and
+  // directoryDatabaseUrl, with the Redis of the test. env is then not used.
   settings?: OtpAppConfig;
+  // 'D' (default): the fixed directory D of R1-05. 'real': no directory option, so the app makes
+  // the real directory of R1-06 with the URL of the settings, or with the login prb_otp_dir of the
+  // PostgreSQL of the test file.
+  directory?: 'real' | 'D';
 }
 
 export interface CandidateApp {
@@ -145,12 +154,13 @@ export interface CandidateApp {
   server: Server;
   config: OtpConfig;
   logs: LogCapture;
-  // POST with the JSON body and the header X-Forwarded-For: ip.
-  post(path: string, body: unknown, ip?: string): Promise<request.Response>;
+  // POST with the JSON body, the header X-Forwarded-For: ip, and the header Cookie when given.
+  post(path: string, body: unknown, ip?: string, cookie?: string): Promise<request.Response>;
 }
 
 export interface OtpApiWorld {
-  env: NotifyTestEnv & Record<string, string>; // K1 is env.OTP_HMAC_KEY, J1 is env.NOTIFY_JOB_KEY
+  // K1 is env.OTP_HMAC_KEY, J1 is env.NOTIFY_JOB_KEY. The bot-check settings are of S1.
+  env: NotifyTestEnv & AccountTestEnv & Record<string, string>;
   own: OwnRedis;
   redis: Redis; // a client of the test
   queue: Queue; // the queue `notification` with the prefix of the test
@@ -193,6 +203,17 @@ export interface OtpApiWorld {
   central<T>(fn: (client: Awaited<ReturnType<AuditWorld['admin']>>) => Promise<T>): Promise<T>;
   dump(): Promise<string>;
   keys(pattern: string): Promise<string[]>;
+  // The URL of the login prb_otp_dir on prb_central (only with postgres).
+  otpDirUrl(): string;
+  // An account in candidate_account (seedCandidateAccount of @prb/test-world, only with postgres).
+  seed(input: {
+    mobile: string;
+    email: string;
+    name?: string;
+    dateOfBirth?: string;
+  }): Promise<{ id: string; registrationNo: string }>;
+  // Stops the PostgreSQL of the test file. Then no later test of the file can use it.
+  stopPostgres(): Promise<void>;
 }
 
 const CENTRAL = 'prb_central';
@@ -213,14 +234,17 @@ async function until(check: () => Promise<boolean>): Promise<void> {
 }
 
 // Registers the hooks of the test file. With postgres, the file gets a PostgreSQL in state A, and
-// the apps and W use its login prb_app. With realClock, the apps and W use the real time and at()
-// has no effect. The returned function gives the world of the running test.
+// W uses its login prb_app. With realClock, the apps and W use the real time and at() has no
+// effect. t0 is the time of at(0) (default T0). The returned function gives the world of the
+// running test.
 export function useOtpApiWorld(
-  options: { postgres?: boolean; realClock?: boolean } = {},
+  options: { postgres?: boolean; realClock?: boolean; t0?: number } = {},
 ): () => OtpApiWorld {
+  const t0 = options.t0 ?? T0;
   let own: OwnRedis | undefined;
   let admin: Redis | undefined;
   let pgWorld: AuditWorld | undefined;
+  let pgStopped = false;
   let world: OtpApiWorld | undefined;
   const closers: (() => Promise<unknown>)[] = [];
 
@@ -242,7 +266,7 @@ export function useOtpApiWorld(
   afterAll(async () => {
     admin?.disconnect();
     await own?.stop();
-    await pgWorld?.stop();
+    if (!pgStopped) await pgWorld?.stop();
   });
 
   beforeEach(async () => {
@@ -259,7 +283,7 @@ export function useOtpApiWorld(
       () => queue.close(),
       () => queueConnection.quit(),
     );
-    let current = T0;
+    let current = t0;
     const now = options.realClock === true ? () => new Date() : () => new Date(current);
     const directory = directoryD();
     const fs = createFakeSmsAdapter();
@@ -272,7 +296,7 @@ export function useOtpApiWorld(
     };
 
     const w: OtpApiWorld = {
-      env: { ...notifyTestEnv() },
+      env: { ...notifyTestEnv(), ...accountTestEnv() },
       own: ownRedis,
       redis: client,
       queue,
@@ -282,7 +306,7 @@ export function useOtpApiWorld(
       fe,
       workerLog,
       at(seconds) {
-        current = T0 + seconds * 1000;
+        current = t0 + seconds * 1000;
       },
       now,
       configure(changes) {
@@ -290,24 +314,31 @@ export function useOtpApiWorld(
       },
       async candidate(changes = {}) {
         const settings = changes.settings;
-        const config =
-          settings?.otp ?? loadOtpConfig({ NODE_ENV: 'test', ...w.env, ...changes.env });
+        const env = { NODE_ENV: 'test', ...w.env, ...changes.env };
+        const config = settings?.otp ?? loadOtpConfig(env);
+        const real = changes.directory === 'real';
+        const base = testConfig(ownRedis.url);
+        const directoryDatabaseUrl =
+          settings?.directoryDatabaseUrl ??
+          (real ? needPostgres().otpDirUrl : base.directoryDatabaseUrl);
         const logs = new LogCapture();
         const app = await createApp(
           {
-            ...testConfig(ownRedis.url),
+            ...base,
             ...(settings === undefined
               ? {}
               : { nodeEnv: settings.nodeEnv, logLevel: settings.logLevel }),
             ...(changes.logLevel === undefined ? {} : { logLevel: changes.logLevel }),
             trustProxyHops: changes.trustProxyHops ?? 1,
+            directoryDatabaseUrl,
             otp: config,
+            botCheck: settings?.botCheck ?? loadBotCheckConfig(env),
           },
           {
             logStream: logs,
             otp: {
               now,
-              directory,
+              ...(real ? {} : { directory }),
               queuePrefix: prefix,
               ...(changes.templates === undefined ? {} : { templates: changes.templates }),
             },
@@ -324,11 +355,11 @@ export function useOtpApiWorld(
           server,
           config,
           logs,
-          post: (path, body, ip = IPA) =>
-            request(server)
-              .post(path)
-              .set('X-Forwarded-For', ip)
-              .send(body as object),
+          post: (path, body, ip = IPA, cookie) => {
+            const call = request(server).post(path).set('X-Forwarded-For', ip);
+            if (cookie !== undefined) call.set('Cookie', cookie);
+            return call.send(body as object);
+          },
         };
       },
       async startW() {
@@ -421,6 +452,13 @@ export function useOtpApiWorld(
       dump: () => dumpRedis(client),
       async keys(pattern) {
         return (await client.keys(pattern)).sort();
+      },
+      otpDirUrl: () => needPostgres().otpDirUrl,
+      seed: (input) => seedCandidateAccount(needPostgres(), input),
+      async stopPostgres() {
+        const pg = needPostgres();
+        pgStopped = true;
+        await pg.stop();
       },
     };
     world = w;
