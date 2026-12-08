@@ -117,5 +117,13 @@ describe('the password hash', () => {
       await expect(verifyPassword(stored, p1)).resolves.toBe(false);
     }
     expect(vi.mocked(argon2)).not.toHaveBeenCalled();
+
+    // node:crypto throws at once for a bad parameter: the promise rejects with a code only.
+    const failure = await hashPassword(p1, { ...DEFAULTS, memoryKib: 1 }).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe('password_hash_failed');
+    expect(String(failure)).not.toContain(p1);
   });
 });

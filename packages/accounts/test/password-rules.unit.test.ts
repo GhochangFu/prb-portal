@@ -23,7 +23,7 @@ describe('the password rules', () => {
     expect(check('Kx7#mPq2zW')).toBe('Kx7#mPq2zW');
     // (c)
     const long = `${'Kx7#mPq2zW'.repeat(12)}Kx7#mPq2`;
-    expect([...long]).toHaveLength(128);
+    expect(Array.from(long)).toHaveLength(128);
     expect(check(long)).toBe(long);
     // (d)
     expectRuleError(() => normalizePassword(`${long}W`), 'password_too_long');
@@ -31,12 +31,12 @@ describe('the password rules', () => {
     expectRuleError(() => normalizePassword(''), 'password_too_short');
     // (f)
     const bengali = 'কখগঘঙচছজঝঞ';
-    expect([...bengali]).toHaveLength(10);
+    expect(Array.from(bengali)).toHaveLength(10);
     expect(check(bengali)).toBe(bengali);
     // (g) 10 code points in NFD, 9 in NFC.
     const nfd = 'Kx7#mPq2e\u0301';
-    expect([...nfd]).toHaveLength(10);
-    expect([...nfd.normalize('NFC')]).toHaveLength(9);
+    expect(Array.from(nfd)).toHaveLength(10);
+    expect(Array.from(nfd.normalize('NFC'))).toHaveLength(9);
     expectRuleError(() => normalizePassword(nfd), 'password_too_short');
 
     // The result is the NFC form.
