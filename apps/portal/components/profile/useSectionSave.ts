@@ -6,6 +6,7 @@
 import { languageHref, PORTAL_ROUTES, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { saveSection, type ProfileSection } from '../../lib/candidate-api.client';
 import { logInHref } from '../../lib/profile-paths';
 import { errorKey } from './messages';
@@ -69,13 +70,17 @@ export function useSectionSave(options: {
   };
 
   const run = async (form: HTMLFormElement): Promise<void> => {
-    setNotice(undefined);
+    // The old errors go first, in their own render: the error summary then mounts again and
+    // takes the focus, also when the new errors have the same number.
+    flushSync(() => {
+      setNotice(undefined);
+      setErrors([]);
+    });
     const checked = check(new FormData(form));
     if (!checked.ok) {
       show(checked.fields);
       return;
     }
-    setErrors([]);
     setBusy(true);
     const result = await saveSection(section, checked.body);
     switch (result.status) {
