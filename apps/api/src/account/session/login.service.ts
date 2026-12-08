@@ -1,7 +1,10 @@
 // The login of a candidate (owner decision 9): the login text is the mobile number or the
 // registration number. A wrong login text and a wrong password give the same error, after the same
-// hash work: a login with no account verifies the dummy hash. A login writes no PostgreSQL row: it
-// writes only log lines, with a masked login text, never the password, the hash or the token.
+// hash work: a login with no account verifies the dummy hash. The login lock (owner value: locked
+// 900 s after 5 wrong tries) counts the tries of an account and of a login text with no account in
+// the same way, in Redis. A login writes no PostgreSQL row, except the rehash of an old password
+// hash (owner answer Q13). The log lines have a masked login text, never the password, the hash or
+// the token.
 import {
   HttpException,
   Inject,
@@ -9,22 +12,45 @@ import {
   InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { findAccountByLogin, type LoginId } from '@prb/accounts';
-import { errorFields } from '@prb/audit';
-import { LOGGER } from '@prb/http';
+import {
+  findAccountByLogin,
+  updatePasswordHash,
+  type CandidateAccount,
+  type LoginId,
+} from '@prb/accounts';
+import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import { CodedHttpException, LOGGER } from '@prb/http';
 import { maskRecipient } from '@prb/notify';
 import type { Logger } from 'pino';
+import type { AuditAction } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
+import { accountSubject, loginSubject } from './login-attempts.store.js';
 
 export interface LoginResult {
   token: string;
   registrationNumber: string;
 }
 
+export interface LoginInput {
+  login: LoginId;
+  password: string;
+  ip: string;
+  requestId: string | null;
+  // The audit context of a write of the account of the login (the rehash). The actor is the
+  // account of accountId.
+  auditOf: (accountId: string, action: AuditAction) => AuditContext;
+}
+
 // The characters of a registration number that a log line shows (WBPRB and the year).
 const REGISTRATION_SHOWN = 7;
 const REGISTRATION_HIDDEN = '*******';
+
+// The stored hash changed after the login read it (another change of the password): the rehash
+// does not write over it.
+class RehashSkipped extends Error {
+  override readonly name = 'RehashSkipped';
+}
 
 // The login text for a log line: the masked mobile number (98******01), or the first 7 characters
 // of the registration number and 7 stars.
@@ -41,15 +67,11 @@ export class LoginService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // Throws UnauthorizedException (401) for an unknown login and for a wrong password. An error of
+  // Throws UnauthorizedException (401) for an unknown login and for a wrong password, and
+  // CodedHttpException (429 too_many_requests, with Retry-After) for a locked login. An error of
   // the store or of Redis gives 1 log line (the name and the code of the error) and
   // InternalServerErrorException (500): its message never goes to the error filter.
-  async login(input: {
-    login: LoginId;
-    password: string;
-    ip: string;
-    requestId: string | null;
-  }): Promise<LoginResult> {
+  async login(input: LoginInput): Promise<LoginResult> {
     try {
       return await this.check(input);
     } catch (error) {
@@ -62,13 +84,8 @@ export class LoginService {
     }
   }
 
-  private async check(input: {
-    login: LoginId;
-    password: string;
-    ip: string;
-    requestId: string | null;
-  }): Promise<LoginResult> {
-    const { hasher, sessions } = this.runtime;
+  private async check(input: LoginInput): Promise<LoginResult> {
+    const { hasher, sessions, attempts } = this.runtime;
     // The NFC form, with no length rule (pre-flight ruling S4): a password of another length just
     // does not verify.
     const password = input.password.normalize('NFC');
@@ -78,16 +95,72 @@ export class LoginService {
       requestId: input.requestId,
     };
     const account = await findAccountByLogin(this.runtime.db, input.login);
+    const subject = account === undefined ? loginSubject(input.login) : accountSubject(account.id);
+    // The try is taken before the hash: a locked login runs no hash.
+    const take = await attempts.take(subject);
+    if (!take.allowed) {
+      throw new CodedHttpException(429, 'too_many_requests', {
+        retryAfterSeconds: take.retryAfterSeconds,
+      });
+    }
     const verified =
       account === undefined
         ? await hasher.verify(hasher.dummyHash, password).then(() => false)
         : await hasher.verify(account.passwordHash, password);
     if (account === undefined || !verified) {
+      const { locked } = await attempts.fail(subject);
       this.logger.info({ event: 'login_failed', ...fields }, 'login failed');
+      if (locked) {
+        const known = account === undefined ? {} : { accountId: account.id };
+        this.logger.warn({ event: 'login_locked', ...known, ...fields }, 'login locked');
+      }
       throw new UnauthorizedException();
     }
+    await attempts.succeed(subject);
+    await this.rehash(account, password, input);
     const { token } = await sessions.create(account.id);
     this.logger.info({ event: 'login_succeeded', accountId: account.id, ...fields }, 'login');
     return { token, registrationNumber: account.registrationNo };
+  }
+
+  // A new hash with the settings when the stored hash has lower settings (owner answer Q13). The
+  // write changes the row only when the stored hash is still the hash that the login verified.
+  // password_changed_at does not change. A failure gives 1 log line and does not stop the login.
+  private async rehash(
+    account: CandidateAccount,
+    password: string,
+    input: LoginInput,
+  ): Promise<void> {
+    const { hasher, db, now } = this.runtime;
+    if (!hasher.needsRehash(account.passwordHash)) return;
+    const fields = { accountId: account.id, requestId: input.requestId };
+    try {
+      const passwordHash = await hasher.hash(password);
+      const context = input.auditOf(account.id, {
+        action: 'account.password_rehash',
+        objectType: 'candidate_account',
+        objectId: account.id,
+      });
+      await withAudit(db, context, async (trx) => {
+        const changed = await updatePasswordHash(trx, {
+          id: account.id,
+          passwordHash,
+          now: now(),
+          expected: { passwordHash: account.passwordHash },
+          setChangedAt: false,
+        });
+        // No row changed: the error rolls back the audit row too.
+        if (!changed) throw new RehashSkipped();
+      });
+    } catch (error) {
+      if (error instanceof RehashSkipped) {
+        this.logger.info({ event: 'password_rehash_skipped', ...fields }, 'rehash skipped');
+        return;
+      }
+      this.logger.error(
+        { event: 'password_rehash_failed', ...fields, ...errorFields(error) },
+        'rehash failed',
+      );
+    }
   }
 }

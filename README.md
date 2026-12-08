@@ -830,16 +830,21 @@ and an evicted key would end a session or a lock early.
 the environment. Never put a real key in a file. A bad or missing setting stops the service with
 exit code 1. The message names the variables and never shows a value. The Argon2 settings are
 inside the limits that the verify of a stored hash accepts (memory 8 to 1048576 KiB, time 1 to 10,
-parallelism 1 to 16).
+parallelism 1 to 16). A right login makes a new hash with the settings when the stored hash has
+lower settings (1 audit row `account.password_rehash`).
+
+The login lock is only in Redis. It counts the logins of 1 account (with the mobile number or the
+registration number) and, with the same rules, the logins of 1 login text with no account. A try
+counts before the hash, so tries at the same time cannot pass the limit.
 
 | Variable                          | Values                                                                                                                    |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `SESSION_HMAC_KEY`                | Required. 32 characters or more. The key of the keyed hash of the session ID.                                             |
 | `SESSION_IDLE_SECONDS`            | 300 to 7200. Default 1800. A session ends after this time with no request.                                                |
 | `SESSION_ABSOLUTE_SECONDS`        | 3600 to 86400. Default 28800. A session ends after this time from the login.                                              |
-| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Failed logins in 1 window that lock the account.                                                      |
-| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. Time of a lock.                                                                                  |
-| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window that counts the failed logins.                                                       |
+| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Wrong logins in 1 window that lock the login (also a login text with no account).                     |
+| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. Time of a lock. A locked login gets `429` with `Retry-After` and runs no hash.                   |
+| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window starts at the first wrong login. A right login sets the count to 0.                  |
 | `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                  |
 | `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                          |
 | `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                      |

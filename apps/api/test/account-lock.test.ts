@@ -90,6 +90,8 @@ describe('the rehash at the login', () => {
     expect(a1.passwordHash).toMatch(/^\$argon2id\$v=19\$m=19456,t=1,p=1\$/);
     const before = await storedOf(w, a1.id);
     const counts = await w.auditCounts();
+    // The audit rows of the seed come before the rows of the login.
+    const seedChanges = (await w.auditChanges('candidate_account')).length;
     const c = await w.c();
 
     const res = await loginOf(c, '9876500001', P1);
@@ -119,7 +121,7 @@ describe('the rehash at the login', () => {
       new_value: null,
     });
     expect(events[0]?.request_id).toMatch(UUID_V4);
-    const changes = await w.auditChanges('candidate_account');
+    const changes = (await w.auditChanges('candidate_account')).slice(seedChanges);
     expect(changes).toHaveLength(1);
     const change = changes[0] as {
       operation: string;

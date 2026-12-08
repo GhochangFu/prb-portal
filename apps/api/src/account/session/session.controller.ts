@@ -19,6 +19,7 @@ import { errorFields } from '@prb/audit';
 import { LOGGER, cookieText, cookieValue } from '@prb/http';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
+import { loginAuditContextOf } from '../../audit/request-audit.js';
 import { Public } from '../../common/public.decorator.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { clientIpOf, requestIdOf, sessionOf } from '../request.js';
@@ -69,7 +70,13 @@ export class SessionController {
     }
     const ip = clientIpOf(req);
     const requestId = requestIdOf(req);
-    const result = await this.logins.login({ login, password: body.password, ip, requestId });
+    const result = await this.logins.login({
+      login,
+      password: body.password,
+      ip,
+      requestId,
+      auditOf: (accountId, action) => loginAuditContextOf(req, accountId, action),
+    });
     // A session cookie of the request is never used again: after the new session exists, the old
     // session ends on the server (ASVS 3.3). An error of Redis gives 500 and no new cookie.
     const previous = cookieValue(req.headers.cookie, SESSION_COOKIE);
