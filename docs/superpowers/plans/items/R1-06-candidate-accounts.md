@@ -43,8 +43,8 @@ library and no CAPTCHA product.
 
 **Spec:** `docs/superpowers/specs/2026-12-05-prb-portal-design.md` §7, §14, §16, §16.1 (and §15,
 §17.1 for Redis and the log rules). Test cases:
-`docs/superpowers/plans/items/R1-06-candidate-accounts.test-cases.md` (108 active cases:
-TC-R1-06-01 to TC-R1-06-89 and TC-R1-06-100 to TC-R1-06-123, without the 5 withdrawn cases
+`docs/superpowers/plans/items/R1-06-candidate-accounts.test-cases.md` (110 active cases:
+TC-R1-06-01 to TC-R1-06-89 and TC-R1-06-100 to TC-R1-06-125, without the 5 withdrawn cases
 TC-R1-06-08 and TC-R1-06-83 to TC-R1-06-86; TC-R1-06-90 to TC-R1-06-99 are kept and not used). The row of a test case in that file is the source of each test:
 its Given, When and Then. This plan gives the task, the file, the test name and the minimum
 assertions.
