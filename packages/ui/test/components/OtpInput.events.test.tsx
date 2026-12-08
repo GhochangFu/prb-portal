@@ -91,6 +91,18 @@ describe('OtpInput events', () => {
     expect(onComplete).toHaveBeenCalledWith('482913');
   });
 
+  it('TC-R1-38-50 (3b) a digit typed into a filled box 1 replaces only box 1', () => {
+    // Box 1 has maxlength 6 for an autofill (lead change L8), so it can hold 2 digits after a
+    // typed digit. Only the full code is an autofill; a typed digit changes box 1 only.
+    const { onComplete } = setup();
+    paste(box(1), '482913');
+    box(1).focus();
+    fireEvent.input(box(1), { target: { value: '45' }, data: '5' });
+    expect(values()).toEqual(['5', '8', '2', '9', '1', '3']);
+    expect(document.activeElement).toBe(box(2));
+    expect(onComplete).toHaveBeenLastCalledWith('582913');
+  });
+
   it('TC-R1-38-50 (4) a paste of "482 913" is the same as (3)', () => {
     const { onComplete } = setup();
     paste(box(1), '482 913');

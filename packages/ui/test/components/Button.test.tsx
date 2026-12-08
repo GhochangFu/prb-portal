@@ -16,8 +16,9 @@ function textOf(html: string): string {
 
 describe('Button', () => {
   it('TC-R1-38-44 (c) a busy submit button does not submit its form again', () => {
-    // The reason for busy is "repeated request (double submit)". A click on a submit button
-    // submits the form with no onClick, so the busy button is type="button".
+    // The reason for busy is "repeated request (double submit)". The guard acts at the time of
+    // the click: the type stays "submit", so the first click submits (a type that changes in the
+    // render can change before the browser submits), and a click on a busy button is cancelled.
     const submits = vi.fn();
     function Host() {
       const [busy, setBusy] = useState(false);
@@ -43,11 +44,11 @@ describe('Button', () => {
     }
     render(<Host />);
     const button = screen.getByRole('button');
-    fireEvent.click(button);
-    fireEvent.click(button);
-    fireEvent.click(button);
+    expect(fireEvent.click(button)).toBe(true);
+    expect(fireEvent.click(button)).toBe(false);
+    expect(fireEvent.click(button)).toBe(false);
     expect(submits).toHaveBeenCalledTimes(1);
-    expect(button.getAttribute('type')).toBe('button');
+    expect(button.getAttribute('type')).toBe('submit');
     expect(button.getAttribute('aria-busy')).toBe('true');
   });
 
@@ -134,11 +135,13 @@ describe('Button', () => {
     expect(busy).not.toContain('disabled');
   });
 
-  it('TC-R1-38-44 (more) the source has no client directive', () => {
+  it('TC-R1-38-44 (more) the source has the client directive (lead change L9)', () => {
+    // The busy guard is a click handler, so Button is a client component. A server component can
+    // still render a Button with href or with no onClick.
     // jsdom has its own URL class, which node:fs does not accept: use a plain path.
     const path = join(import.meta.dirname, '../../src/primitives/Button.tsx');
     const source = readFileSync(path, 'utf8');
-    expect(source).not.toMatch(/['"]use client['"]/);
+    expect(source).toMatch(/^'use client';/);
   });
 
   it('TC-R1-38-44 (fixtures) the button and motion fixtures of the gallery', () => {
