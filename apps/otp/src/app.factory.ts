@@ -49,7 +49,9 @@ export async function createApp(
   );
   const runtime: OtpRuntime = {
     config: config.otp,
+    botCheck: config.botCheck,
     redisUrl: config.redisUrl,
+    directoryDatabaseUrl: config.directoryDatabaseUrl,
     options: options.otp ?? {},
   };
   const root = AppModule.forRedis(config.redisUrl, [sharedModule(logger, runtime)]);

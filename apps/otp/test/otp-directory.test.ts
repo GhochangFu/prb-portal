@@ -33,7 +33,7 @@ const otpBody = (purpose: string, channel: string, recipient: string) => ({
 });
 
 function headerNames(res: request.Response): string[] {
-  return Object.keys(res.headers as Record<string, string>).sort();
+  return Object.keys(res.headers).sort();
 }
 
 describe('the real recipient directory', () => {

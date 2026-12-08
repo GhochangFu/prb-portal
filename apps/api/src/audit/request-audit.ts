@@ -3,6 +3,7 @@
 // request ID from the HTTP logger. The body and the headers of the browser never set the actor.
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { isAuditIp, type AuditContext } from '@prb/audit';
+import { requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import { sessionUserOf } from '../common/session-user.js';
 
@@ -28,7 +29,6 @@ export function auditContextOf(req: Request, action: AuditAction): AuditContext 
   const ip = req.ip;
   // The same check as validateAuditContext. ip === undefined only narrows the type.
   if (ip === undefined || !isAuditIp(ip)) throw new BadRequestException();
-  const requestId: unknown = (req as Request & { id?: unknown }).id;
   // The fields after the spread are all the fields of AuditContext that are not in AuditAction,
   // so an action object with more fields cannot set the actor, the address or the request ID.
   return {
@@ -37,6 +37,6 @@ export function auditContextOf(req: Request, action: AuditAction): AuditContext 
     actorRole: user.role,
     ip,
     device: req.get('user-agent') ?? null,
-    requestId: typeof requestId === 'string' ? requestId : null,
+    requestId: requestIdOf(req),
   };
 }

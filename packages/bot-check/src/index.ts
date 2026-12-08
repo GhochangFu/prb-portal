@@ -8,4 +8,6 @@ export { createPowAdapter } from './pow.js';
 export { createFakeAdapter } from './fake.js';
 export { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE_SECONDS, createBotCheckGate } from './gate.js';
 export type { BotCheckGate, BotCheckResult } from './gate.js';
+export { enforceBotCheck } from './enforce.js';
+export type { BotCheckEffects, BotCheckRequest } from './enforce.js';
 export { solveChallenge } from './solve.js';

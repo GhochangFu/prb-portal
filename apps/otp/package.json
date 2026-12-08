@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./app": {
+      "types": "./dist/app.factory.d.ts",
+      "default": "./dist/app.factory.js"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/main.js",
@@ -17,6 +23,7 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@prb/accounts": "workspace:*",
     "@prb/bot-check": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/http": "workspace:*",

@@ -118,7 +118,12 @@ describe('delivery of an OTP', () => {
       channel: 'sms',
       recipient: '9876500001',
     });
-    expect(res.headers['set-cookie']).toBeUndefined();
+    // No session cookie. The only cookie is the device cookie of the bot check (R1-06).
+    expect(res.headers['set-cookie']).toEqual([
+      expect.stringMatching(
+        /^prb_device=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000$/,
+      ),
+    ]);
     expectAccepted(res);
     await w.idle();
 

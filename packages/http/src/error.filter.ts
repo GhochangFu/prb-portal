@@ -15,8 +15,20 @@ const CODES: Record<number, string> = {
 };
 
 // The codes that are not 1 fixed code for each status. otp_invalid (422): the code of a verify is
-// wrong, used or expired, or no OTP exists. The code is the same for each cause.
-export type HttpErrorCode = 'too_many_requests' | 'otp_invalid';
+// wrong, used or expired, or no OTP exists. The code is the same for each cause. The codes of the
+// candidate accounts (R1-06) follow.
+export type HttpErrorCode =
+  | 'too_many_requests'
+  | 'otp_invalid'
+  | 'bot_check_required' // 428: the request needs a solution of a challenge, or it was wrong
+  | 'verification_invalid' // 422
+  | 'registration_expired' // 422
+  | 'registration_incomplete' // 422
+  | 'account_exists' // 409
+  | 'password_too_short' // 422
+  | 'password_too_long' // 422
+  | 'password_personal_data' // 422
+  | 'current_password_wrong'; // 422
 
 // An HttpException with a fixed code. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
