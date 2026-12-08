@@ -20,7 +20,8 @@ export interface ChoiceGroupProps {
 }
 
 /**
- * The ids are `<name>-hint` and `<name>-error`. A required radio group puts `required` on each
+ * The ids are `<name>-hint` and `<name>-error`. The first input has the id `<name>` (the error
+ * summary links to it, ux §10 3.3.1); the next inputs are `<name>-2`, `<name>-3` and so on. A required radio group puts `required` on each
  * radio; a required checkbox group shows the star only, because `required` on a checkbox makes
  * that box required.
  */
@@ -41,12 +42,13 @@ export function ChoiceGroup(props: ChoiceGroupProps): ReactElement {
         </p>
       )}
       <div className={props.inline === true ? 'rb-choices rb-choices-inline' : 'rb-choices'}>
-        {options.map((option) => (
+        {options.map((option, index) => (
           <label
             key={option.value}
             className={option.hint === undefined ? 'rb-choice' : 'rb-choice rb-choice-card'}
           >
             <input
+              id={index === 0 ? name : `${name}-${String(index + 1)}`}
               type={type}
               name={name}
               value={option.value}

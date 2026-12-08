@@ -1,23 +1,24 @@
 // Paths of the portal: the language is in the path (owner answer 14: Bengali pages at /bn/...).
 import type { Lang } from './i18n.js';
 
-/** A control character: U+0000 to U+001F and U+007F. */
-function hasControlCharacter(value: string): boolean {
+/** A character that is not printable ASCII: a control character or U+007F and above. */
+function hasNonPrintable(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) return true;
+    if (code < 0x20 || code >= 0x7f) return true;
   }
   return false;
 }
 
 /**
  * The value when it is a path of this site: it starts with one `/`, the second character is not
- * `/`, and it has no `\` and no control character. If not, `/`. This stops an open redirect.
+ * `/`, and it has only printable ASCII and no `\`. If not, `/`. This stops an open redirect, and
+ * the value can go into a Location header (a browser sends a non-ASCII path percent-encoded).
  */
 export function safePath(value: string | null | undefined): string {
   if (typeof value !== 'string') return '/';
   if (!value.startsWith('/') || value.startsWith('//')) return '/';
-  if (value.includes('\\') || hasControlCharacter(value)) return '/';
+  if (value.includes('\\') || hasNonPrintable(value)) return '/';
   return value;
 }
 

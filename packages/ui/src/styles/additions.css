@@ -315,10 +315,13 @@ progress.rb-upload-progress {
     display: inline-flex;
     text-decoration: underline;
   }
-  .rb-display {
+  /* Only a closed menu is hidden. With no data-open (no JavaScript, or before hydration) the
+   * menu shows and the server hides its toggle (plan Q6). */
+  .rb-display[data-open='false'] {
     display: none;
   }
-  .rb-display[data-open='true'] {
+  .rb-display[data-open='true'],
+  .rb-display:not([data-open]) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
@@ -337,18 +340,21 @@ progress.rb-upload-progress {
   .rb-menu-btn {
     display: inline-flex;
   }
-  .rb-nav {
+  .rb-nav[data-open='false'] {
     display: none;
   }
-  .rb-nav[data-open='true'] {
+  .rb-nav[data-open='true'],
+  .rb-nav:not([data-open]) {
     display: block;
   }
-  .rb-nav[data-open='true'] .rb-nav-in {
+  .rb-nav[data-open='true'] .rb-nav-in,
+  .rb-nav:not([data-open]) .rb-nav-in {
     flex-direction: column;
     gap: 0;
     padding: var(--space-2) var(--space-4);
   }
-  .rb-nav[data-open='true'] a {
+  .rb-nav[data-open='true'] a,
+  .rb-nav:not([data-open]) a {
     align-self: flex-start;
     min-height: var(--control-h);
     display: inline-flex;
@@ -499,11 +505,14 @@ progress.rb-upload-progress {
     grid-template-columns: minmax(0, 1fr);
   }
   .rb-console-side {
-    display: none;
     border-right: 0;
     border-bottom: var(--border-card) solid var(--line);
   }
-  .rb-console-side[data-open='true'] {
+  .rb-console-side[data-open='false'] {
+    display: none;
+  }
+  .rb-console-side[data-open='true'],
+  .rb-console-side:not([data-open]) {
     display: block;
   }
   .rb-console .rb-menu-btn {
@@ -1118,4 +1127,10 @@ dialog.rb-modal {
 }
 dialog.rb-modal::backdrop {
   background: var(--overlay);
+}
+
+/* A toggle that the server hides (no JavaScript yet) stays hidden where the CSS shows it. */
+button.rb-display-toggle[hidden],
+button.rb-menu-btn[hidden] {
+  display: none;
 }

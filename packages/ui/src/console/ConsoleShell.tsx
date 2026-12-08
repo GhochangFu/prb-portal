@@ -8,6 +8,7 @@ import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState }
 import { Button } from '../primitives/Button.js';
 import { MenuButton } from '../shell/MenuButton.js';
 import { type DisplayChange, UtilityBar } from '../shell/UtilityBar.js';
+import { useHydrated } from '../shell/useHydrated.js';
 import type { DisplaySettings } from '../text/display.js';
 import { t } from '../text/i18n.js';
 import { ConsoleSideNav } from './ConsoleSideNav.js';
@@ -80,6 +81,7 @@ export function ConsoleShell({
   const keys = consoleFunctionKeys(items);
   const sideId = useId();
   const [open, setOpen] = useState(false);
+  const hydrated = useHydrated();
   const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -150,6 +152,7 @@ export function ConsoleShell({
                 lang="en"
                 controls={sideId}
                 open={open}
+                hidden={!hydrated}
                 onToggle={() => {
                   setOpen(!open);
                 }}
@@ -159,7 +162,12 @@ export function ConsoleShell({
         </div>
       </header>
       <div className="rb-console-layout">
-        <ConsoleSideNav id={sideId} open={open} items={keys} current={current} />
+        <ConsoleSideNav
+          id={sideId}
+          open={hydrated ? open : undefined}
+          items={keys}
+          current={current}
+        />
         <main id="main" className="rb-console-main" tabIndex={-1}>
           {children}
         </main>

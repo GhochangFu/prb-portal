@@ -13,9 +13,18 @@ export interface MenuButtonProps {
   onToggle: () => void;
   /** The host puts the focus back on the button when Escape closes the menu. */
   ref?: Ref<HTMLButtonElement> | undefined;
+  /** True before hydration: with no JavaScript the button can do nothing, and the menu shows. */
+  hidden?: boolean | undefined;
 }
 
-export function MenuButton({ lang, controls, open, onToggle, ref }: MenuButtonProps): ReactElement {
+export function MenuButton({
+  lang,
+  controls,
+  open,
+  onToggle,
+  ref,
+  hidden,
+}: MenuButtonProps): ReactElement {
   return (
     <button
       ref={ref}
@@ -23,6 +32,7 @@ export function MenuButton({ lang, controls, open, onToggle, ref }: MenuButtonPr
       className="rb-btn rb-btn-secondary rb-btn-sm rb-menu-btn"
       aria-expanded={open}
       aria-controls={controls}
+      hidden={hidden}
       onClick={onToggle}
     >
       <Icon name="menu" />

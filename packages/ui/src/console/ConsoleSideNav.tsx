@@ -6,7 +6,8 @@ import { CONSOLE_FUNCTIONS, CONSOLE_TEXT, type ConsoleFunctionKey } from './text
 
 export interface ConsoleSideNavProps {
   id: string;
-  open: boolean;
+  /** Undefined before hydration: no data-open, so the side nav shows with no JavaScript. */
+  open?: boolean | undefined;
   items: readonly ConsoleFunctionKey[];
   current?: ConsoleFunctionKey | undefined;
 }

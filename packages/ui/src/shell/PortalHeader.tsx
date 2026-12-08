@@ -10,6 +10,7 @@ import { type Lang, type MessageKey, t } from '../text/i18n.js';
 import { languageHref } from '../text/paths.js';
 import { MenuButton } from './MenuButton.js';
 import { PORTAL_ROUTES, type PortalNavKey } from './routes.js';
+import { useHydrated } from './useHydrated.js';
 
 export interface PortalUser {
   name: string;
@@ -101,6 +102,7 @@ export function PortalHeader({
 }: PortalHeaderProps): ReactElement {
   const navId = useId();
   const [open, setOpen] = useState(false);
+  const hydrated = useHydrated();
   const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -132,6 +134,7 @@ export function PortalHeader({
                   lang={lang}
                   controls={navId}
                   open={open}
+                  hidden={!hydrated}
                   onToggle={() => {
                     setOpen(!open);
                   }}
@@ -142,7 +145,12 @@ export function PortalHeader({
         </div>
       </header>
       {flow ? null : (
-        <nav className="rb-nav" id={navId} aria-label={t(lang, 'shell.navLabel')} data-open={open}>
+        <nav
+          className="rb-nav"
+          id={navId}
+          aria-label={t(lang, 'shell.navLabel')}
+          data-open={hydrated ? open : undefined}
+        >
           <div className="rb-nav-in">
             {items.map((key) => (
               <a

@@ -7,6 +7,7 @@ import { type MouseEvent, type ReactElement, useId, useState } from 'react';
 import type { DisplaySettings, TextSize, Theme } from '../text/display.js';
 import { type Lang, type MessageKey, t } from '../text/i18n.js';
 import { languageHref } from '../text/paths.js';
+import { useHydrated } from './useHydrated.js';
 
 export type DisplayChange = { theme: Theme } | { textSize: TextSize };
 
@@ -46,6 +47,7 @@ export function UtilityBar({
 }: UtilityBarProps): ReactElement {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const hydrated = useHydrated();
   const [current, setCurrent] = useState<DisplaySettings>({ theme, textSize });
 
   const choose = (event: MouseEvent<HTMLButtonElement>, change: DisplayChange): void => {
@@ -65,6 +67,7 @@ export function UtilityBar({
             className="rb-display-toggle"
             aria-expanded={open}
             aria-controls={id}
+            hidden={!hydrated}
             onClick={() => {
               setOpen(!open);
             }}
@@ -76,7 +79,7 @@ export function UtilityBar({
             id={id}
             method="post"
             action={displayAction}
-            data-open={open}
+            data-open={hydrated ? open : undefined}
           >
             <input type="hidden" name="returnTo" value={path} />
             <span className="rb-utility-set" role="group" aria-label={t(lang, 'shell.textSize')}>

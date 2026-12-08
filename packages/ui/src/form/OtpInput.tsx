@@ -24,6 +24,8 @@ export interface OtpInputProps {
   /** The masked number or address that the code went to: "+91 98XXXXX210". */
   sentTo: string;
   lang?: Lang | undefined;
+  /** The id of box 1: the error summary links to it (ux §10 3.3.1). Default: a generated id. */
+  id?: string | undefined;
   /** The name of each of the 6 inputs; the server joins the 6 values. */
   name?: string | undefined;
   error?: string | undefined;
@@ -45,6 +47,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const { sentTo, lang = 'en', name, error, resendAfter = 0, resendToken } = props;
   const { onComplete, onResend } = props;
   const id = useId();
+  const firstBoxId = props.id ?? `${id}-1`;
   const hintId = `${id}-hint`;
   const errorId = error === undefined ? undefined : `${id}-error`;
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -143,6 +146,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             ref={(element) => {
               boxes.current[index] = element;
             }}
+            id={index === 0 ? firstBoxId : undefined}
             name={name}
             aria-label={t(lang, 'otp.digit', { n: formatNumber(index + 1, lang), total })}
             inputMode="numeric"
