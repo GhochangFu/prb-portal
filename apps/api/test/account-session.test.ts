@@ -303,4 +303,37 @@ describe('the session', () => {
     expect(eventsOf(c, 'login_succeeded')).toHaveLength(succeeded);
     expectNoSecret(c.logs.text, [u, 'WRONGTYPE']);
   });
+
+  it('TC-R1-06-110 the session cookie has the prefix __Host-: Path=/, Secure and no Domain', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    const res = await c.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
+    expect(res.status).toBe(200);
+    // 1 session cookie with the name __Host-prb_session, and no cookie with the name prb_session.
+    const cookies = setCookiesOf(res).filter((text) => text.startsWith('__Host-prb_session='));
+    expect(cookies).toHaveLength(1);
+    expect(setCookiesOf(res).filter((text) => text.startsWith('prb_session='))).toEqual([]);
+    const [pair = '', ...attributes] = (cookies[0] ?? '').split(';').map((part) => part.trim());
+    expect(attributes).toContain('Path=/');
+    expect(attributes).toContain('Secure');
+    expect(attributes.filter((attribute) => /^domain=/i.test(attribute))).toEqual([]);
+
+    // The guard reads the cookie __Host-prb_session, not a cookie prb_session with the same token.
+    const token = pair.slice('__Host-prb_session='.length);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect((await c.send('get', ACCOUNT, { cookie: pair })).status).toBe(200);
+    expectError(
+      await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` }),
+      401,
+      'unauthorized',
+    );
+
+    // The log out clears the cookie with the same name, Path=/ and Secure.
+    const out = await c.send('delete', SESSION, { cookie: pair });
+    expect(out.status).toBe(204);
+    expect(setCookiesOf(out)).toEqual([
+      '__Host-prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+    ]);
+  });
 });

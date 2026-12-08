@@ -222,6 +222,53 @@ describe('the routes of the candidate group', () => {
     expect(sessionTokenOf(login)).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
+  it('TC-R1-06-111 each answer of the candidate group has Cache-Control no-store', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    const login = await c.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
+    expect(login.status).toBe(200);
+    // The session cookie of the login, as a Cookie header text.
+    const cookie =
+      setCookiesOf(login)
+        .map((text) => text.split(';')[0] ?? '')
+        .find((pair) => pair.includes('session=')) ?? '';
+    expect(cookie).toMatch(/session=[A-Za-z0-9_-]{43}$/);
+
+    // A success, an error of the body, 401, 403, 404 and 422, also before the route runs (the
+    // guard, the Origin rule, no route).
+    const answers: [string, request.Response, number][] = [
+      ['login', login, 200],
+      ['account', await c.send('get', ACCOUNT, { cookie }), 200],
+      ['no cookie', await c.send('get', ACCOUNT), 401],
+      ['bad body', await c.send('post', SESSION, { body: {} }), 400],
+      [
+        'wrong password',
+        await c.send('post', SESSION, { body: { login: '9876500001', password: P3 } }),
+        401,
+      ],
+      [
+        'other Origin',
+        await c.send('post', SESSION, {
+          body: { login: '9876500001', password: P1 },
+          origin: EVIL,
+        }),
+        403,
+      ],
+      ['no route', await c.send('get', '/candidate/v1/no-such-route', { cookie }), 404],
+      [
+        'current password wrong',
+        await c.send('put', PASSWORD, { body: { currentPassword: P3, newPassword: P3 }, cookie }),
+        422,
+      ],
+      ['log out', await c.send('delete', SESSION, { cookie }), 204],
+    ];
+    for (const [name, res, status] of answers) {
+      expect(res.status, name).toBe(status);
+      expect(res.headers['cache-control'], name).toBe('no-store');
+    }
+  });
+
   it('TC-R1-06-66 an ID from the browser has no effect (regression guard)', async () => {
     const w = world();
     await w.seedA1();
