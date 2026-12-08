@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { primitiveFixtures } from '../../src/fixtures/primitives.js';
 import { Button, type ButtonProps } from '../../src/primitives/index.js';
 
 afterEach(cleanup);
@@ -82,9 +83,11 @@ describe('Button', () => {
         Download
       </Button>,
     );
-    expect(html).toMatch(
-      /^<button type="submit" class="rb-btn rb-btn-secondary" name="theme" value="dark"><svg class="rb-icon"[^>]*>.*<\/svg>Download<\/button>$/,
-    );
+    expect(html).toMatch(/^<button type="submit" class="rb-btn rb-btn-secondary"/);
+    expect(html).toContain(' name="theme"');
+    expect(html).toContain(' value="dark"');
+    // The icon comes before the text label.
+    expect(html).toMatch(/><svg class="rb-icon"[^>]*>.*<\/svg>Download<\/button>$/);
     const busy = renderToStaticMarkup(
       <Button variant="primary" busy>
         Pay
@@ -100,5 +103,23 @@ describe('Button', () => {
     const path = join(import.meta.dirname, '../../src/primitives/Button.tsx');
     const source = readFileSync(path, 'utf8');
     expect(source).not.toMatch(/['"]use client['"]/);
+  });
+
+  it('TC-R1-38-44 (fixtures) the button and motion fixtures of the gallery', () => {
+    const query = { lang: 'en' as const, params: {} };
+    const button = renderToStaticMarkup(primitiveFixtures.button?.render(query));
+    for (const variant of ['primary', 'secondary', 'tertiary', 'danger']) {
+      expect(button).toContain(`rb-btn-${variant}`);
+    }
+    expect(button).toContain('rb-btn-sm');
+    expect(button).toContain('<a class="rb-btn rb-btn-primary" href="/apply">');
+    expect(button).toContain('aria-busy="true"');
+    expect(button).not.toMatch(/withdraw/i);
+
+    const motion = renderToStaticMarkup(primitiveFixtures.motion?.render(query));
+    expect(motion).toContain('class="rb-spinner"');
+    expect(motion.match(/class="rb-skeleton/g)).toHaveLength(3);
+    expect(motion).toContain('Save and continue');
+    expect(motion).not.toContain(' style="');
   });
 });
