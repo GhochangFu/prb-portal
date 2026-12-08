@@ -156,6 +156,8 @@ describe('the password change and the first password', () => {
 
     const row = await staffRow(w, seeded.account.id);
     expect(row?.password_must_change).toBe(false);
+    // The own password has no end.
+    expect(row?.first_password_expires_at).toBeNull();
     const hash = String(row?.password_hash);
     expect(hash).toMatch(/^\$argon2id\$/);
     expect(hash).not.toBe(hashBefore);

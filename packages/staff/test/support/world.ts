@@ -69,6 +69,7 @@ export async function seedStaff(
       name: 'Staff Member',
       role,
       passwordHash: fakeHash(),
+      firstPasswordExpiresAt: new Date(T0.getTime() + 259_200_000),
       now: T0,
     }),
   );

@@ -49,6 +49,9 @@ const REDACTED_CHANGED = { redacted: true, changed: true };
 const REDACTED_SAME = { redacted: true, changed: false };
 const T1 = new Date(T0.getTime() + 60_000);
 const T2 = new Date(T0.getTime() + 120_000);
+// The end of a first password: T0 plus the default of STAFF_FIRST_PASSWORD_TTL_SECONDS (72 h).
+const FIRST_END = new Date(T0.getTime() + 259_200_000);
+const FIRST_END_2 = new Date(T2.getTime() + 259_200_000);
 
 let world: StaffWorld;
 
@@ -328,6 +331,7 @@ describe('the staff store', () => {
         name: 'Staff Member',
         role: 'super_admin',
         passwordHash: fakeHash(),
+        firstPasswordExpiresAt: FIRST_END,
         now: T0,
       });
       locked();
@@ -412,6 +416,7 @@ describe('the staff store', () => {
           name: 'Staff Member',
           role: 'prb_user',
           passwordHash: hash1,
+          firstPasswordExpiresAt: FIRST_END,
           now: T0,
         }),
     );
@@ -423,6 +428,7 @@ describe('the staff store', () => {
       status: 'active',
       passwordHash: hash1,
       passwordMustChange: true,
+      firstPasswordExpiresAt: FIRST_END,
       totpSecretEnc: null,
       totpEnabledAt: null,
     });
@@ -514,7 +520,11 @@ describe('the staff store', () => {
         }),
       ),
     ).toBe(true);
-    expect((await findStaffById(world.db, id))?.passwordMustChange).toBe(true);
+    // 'keep' (a rehash) keeps the flag and the end of the first password.
+    expect(await findStaffById(world.db, id)).toMatchObject({
+      passwordMustChange: true,
+      firstPasswordExpiresAt: FIRST_END,
+    });
     const hash3 = fakeHash();
     expect(
       await withAudit(world.db, SEED_CONTEXT, (trx) =>
@@ -532,10 +542,33 @@ describe('the staff store', () => {
     expect(changes[1]?.old_row).toMatchObject({
       password_hash: REDACTED_CHANGED,
       password_must_change: true,
+      first_password_expires_at: FIRST_END.toISOString().replace('Z', '+00:00'),
     });
+    // false (the own password): no end of a first password.
     expect(changes[1]?.new_row).toMatchObject({
       password_hash: REDACTED_CHANGED,
       password_must_change: false,
+      first_password_expires_at: null,
+    });
+    expect((await findStaffById(world.db, id))?.firstPasswordExpiresAt).toBeNull();
+    // true (a new first password, the reset): the flag and the new end.
+    const hash4 = fakeHash();
+    expect(
+      await withAudit(world.db, SEED_CONTEXT, (trx) =>
+        updateStaffPassword(trx, {
+          id,
+          passwordHash: hash4,
+          expectedHash: hash3,
+          mustChange: true,
+          firstPasswordExpiresAt: FIRST_END_2,
+          now: T2,
+        }),
+      ),
+    ).toBe(true);
+    expect(await findStaffById(world.db, id)).toMatchObject({
+      passwordHash: hash4,
+      passwordMustChange: true,
+      firstPasswordExpiresAt: FIRST_END_2,
     });
 
     // The status and the role: only from the expected value.

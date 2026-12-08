@@ -59,6 +59,7 @@ interface AccountRow {
   role: string;
   status: string;
   password_must_change: boolean;
+  first_password_expires_at: Date | null;
   totp_enabled_at: Date | null;
   password_hash: string;
 }
@@ -66,7 +67,7 @@ interface AccountRow {
 async function accounts(): Promise<AccountRow[]> {
   return adminRows((admin) =>
     admin.query<AccountRow>(
-      'select id::text as id, email, name, role, status, password_must_change, totp_enabled_at, password_hash from staff_account order by email',
+      'select id::text as id, email, name, role, status, password_must_change, first_password_expires_at, totp_enabled_at, password_hash from staff_account order by email',
     ),
   );
 }
@@ -98,6 +99,7 @@ function firstPasswordOf(result: Run): string {
 describe('create-super-admin', () => {
   it('TC-R1-07-11 the command makes the first super admin and 1 audit event', async () => {
     const before = await maxIds();
+    const start = Date.now();
     const result = await run([
       'create-super-admin',
       '--email',
@@ -105,13 +107,21 @@ describe('create-super-admin', () => {
       '--name',
       'RINA DAS',
     ]);
+    const end = Date.now();
 
     expect(result.code).toBe(0);
     expect(result.err).toEqual([]);
-    expect(result.out).toHaveLength(2);
+    expect(result.out).toHaveLength(3);
     expect(result.out[0]).toBe('super admin sa1@prb.example.test: created');
     expect(result.out[1]).toMatch(FIRST_PASSWORD_LINE);
     const firstPassword = firstPasswordOf(result);
+    // The first password is a one-time password: it expires after
+    // STAFF_FIRST_PASSWORD_TTL_SECONDS (default 72 h).
+    const expires = /^the first password expires at (\S+Z)$/.exec(result.out[2] ?? '')?.[1];
+    expect(expires).toBeDefined();
+    const expiresAt = Date.parse(expires ?? '');
+    expect(expiresAt).toBeGreaterThanOrEqual(start + 259_200_000 - 1000);
+    expect(expiresAt).toBeLessThanOrEqual(end + 259_200_000);
 
     const rows = await accounts();
     expect(rows).toHaveLength(1);
@@ -125,6 +135,7 @@ describe('create-super-admin', () => {
       password_must_change: true,
       totp_enabled_at: null,
     });
+    expect(row.first_password_expires_at?.getTime()).toBe(expiresAt);
     expect(row.password_hash.startsWith('$argon2id$')).toBe(true);
     expect(await verifyPassword(row.password_hash, firstPassword)).toBe(true);
 

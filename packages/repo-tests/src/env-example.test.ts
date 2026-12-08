@@ -63,6 +63,7 @@ const STAFF_NUMERIC = [
   ['STAFF_LOGIN_LOCK_SECONDS', 900],
   ['STAFF_LOGIN_IP_LIMIT', 20],
   ['STAFF_LOGIN_IP_WINDOW_SECONDS', 600],
+  ['STAFF_FIRST_PASSWORD_TTL_SECONDS', 259200],
 ] as const;
 const STAFF_OTHER = ['CONSOLE_ORIGIN', 'STAFF_SESSION_HMAC_KEY', 'STAFF_TOTP_KEY'] as const;
 // The ranges of the numeric settings of R1-07: [name, lowest, highest].
@@ -75,6 +76,7 @@ const STAFF_RANGES = [
   ['STAFF_LOGIN_LOCK_SECONDS', 60, 3600],
   ['STAFF_LOGIN_IP_LIMIT', 5, 1000],
   ['STAFF_LOGIN_IP_WINDOW_SECONDS', 60, 3600],
+  ['STAFF_FIRST_PASSWORD_TTL_SECONDS', 3600, 604800],
 ] as const;
 // The error codes of the staff accounts (R1-07): [code, status].
 const STAFF_ERRORS = [
@@ -316,7 +318,7 @@ describe('.env.example', () => {
         name,
       ).toEqual(['.env.example']);
     }
-    // The 8 numeric settings are comment lines with their defaults.
+    // The 9 numeric settings are comment lines with their defaults.
     const lines = text.split('\n');
     for (const [name, fallback] of STAFF_NUMERIC) {
       expect(lines, name).toContain(`# ${name}=${String(fallback)}`);
@@ -331,7 +333,7 @@ describe('.env.example', () => {
       expect(row, name).toBeDefined();
       return row ?? '';
     };
-    // The 11 settings: the 8 numeric ones with the range and the default.
+    // The 12 settings: the 9 numeric ones with the range and the default.
     for (const name of STAFF_OTHER) rowOf(name);
     for (const [name, min, max] of STAFF_RANGES) {
       const fallback = STAFF_NUMERIC.find(([numeric]) => numeric === name)?.[1];

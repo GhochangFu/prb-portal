@@ -43,6 +43,8 @@ export const IPA = '203.0.113.7';
 export const IPB = '203.0.113.8';
 export const UA = 'prb-test/1.0';
 export const CONSOLE_ORIGIN = 'https://console.prb.example.test';
+// The default of STAFF_FIRST_PASSWORD_TTL_SECONDS (72 h), in milliseconds.
+export const FIRST_PASSWORD_TTL_MS = 259_200_000;
 // The test passwords: new for each test process (no password text in the repository).
 export const Q1 = testPassword('staff');
 export const Q2 = testPassword('staff');
@@ -493,19 +495,25 @@ export function useStaffWorld(): () => StaffWorld {
       const totpKey = Buffer.from(w.env.STAFF_TOTP_KEY ?? '', 'base64');
       const id = randomUUID();
       await withAudit(appDb, { ...SEED_CONTEXT, objectId: id }, async (trx) => {
+        // A first password ends 72 h after the seed (the default of
+        // STAFF_FIRST_PASSWORD_TTL_SECONDS).
+        const firstPasswordExpiresAt = new Date(at.getTime() + FIRST_PASSWORD_TTL_MS);
         const made = await insertStaffAccount(trx, {
           id,
           email: input.email,
           name: input.name,
           role: input.role,
           passwordHash,
+          firstPasswordExpiresAt,
           now: at,
         });
         await updateStaffPassword(trx, {
           id,
           passwordHash,
           expectedHash: made.passwordHash,
-          mustChange: input.mustChange ?? false,
+          ...(input.mustChange === true
+            ? { mustChange: true, firstPasswordExpiresAt }
+            : { mustChange: false }),
           now: at,
         });
         if (totpSecret !== null) {

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { ConfigError } from '@prb/config';
 import { staffTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
-import { loadArgon2Params, loadStaffConfig } from '../src/index.js';
+import { loadArgon2Params, loadFirstPasswordTtlSeconds, loadStaffConfig } from '../src/index.js';
 
 // S7: the settings of the admin group, with new keys at each call.
 function s7(): Record<string, string> {
@@ -21,6 +21,7 @@ const NUMERIC = [
   ['STAFF_LOGIN_LOCK_SECONDS', 60, 3600],
   ['STAFF_LOGIN_IP_LIMIT', 5, 1000],
   ['STAFF_LOGIN_IP_WINDOW_SECONDS', 60, 3600],
+  ['STAFF_FIRST_PASSWORD_TTL_SECONDS', 3600, 604800],
 ] as const;
 
 function failure(load: () => unknown): ConfigError {
@@ -67,6 +68,7 @@ describe('loadStaffConfig', () => {
       loginLockSeconds: 900,
       loginIpLimit: 20,
       loginIpWindowSeconds: 600,
+      firstPasswordTtlSeconds: 259200,
       argon2: { memoryKib: 19456, timeCost: 2, parallelism: 1 },
     });
     // The values of the settings.
@@ -80,6 +82,7 @@ describe('loadStaffConfig', () => {
       STAFF_LOGIN_LOCK_SECONDS: '120',
       STAFF_LOGIN_IP_LIMIT: '50',
       STAFF_LOGIN_IP_WINDOW_SECONDS: '900',
+      STAFF_FIRST_PASSWORD_TTL_SECONDS: '86400',
       ARGON2_MEMORY_KIB: '65536',
       ARGON2_TIME_COST: '3',
       ARGON2_PARALLELISM: '2',
@@ -93,6 +96,7 @@ describe('loadStaffConfig', () => {
       loginLockSeconds: 120,
       loginIpLimit: 50,
       loginIpWindowSeconds: 900,
+      firstPasswordTtlSeconds: 86400,
       argon2: { memoryKib: 65536, timeCost: 3, parallelism: 2 },
     });
   });
@@ -203,5 +207,19 @@ describe('loadStaffConfig', () => {
       'ARGON2_TIME_COST',
       'ARGON2_PARALLELISM',
     ]);
+  });
+
+  it('TC-R1-07-01 (first password) loadFirstPasswordTtlSeconds reads only STAFF_FIRST_PASSWORD_TTL_SECONDS', () => {
+    expect(loadFirstPasswordTtlSeconds({})).toBe(259200);
+    expect(loadFirstPasswordTtlSeconds({ STAFF_FIRST_PASSWORD_TTL_SECONDS: '3600' })).toBe(3600);
+    expect(loadFirstPasswordTtlSeconds({ STAFF_FIRST_PASSWORD_TTL_SECONDS: '604800' })).toBe(
+      604800,
+    );
+    for (const bad of ['3599', '604801', '', '1e5']) {
+      const error = failure(() =>
+        loadFirstPasswordTtlSeconds({ STAFF_FIRST_PASSWORD_TTL_SECONDS: bad }),
+      );
+      expect(error.variables, bad).toEqual(['STAFF_FIRST_PASSWORD_TTL_SECONDS']);
+    }
   });
 });

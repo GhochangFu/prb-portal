@@ -114,6 +114,9 @@ describe('create an account', () => {
       totp_enabled_at: null,
       totp_secret_enc: null,
     });
+    // The first password is a one-time password: it expires after
+    // STAFF_FIRST_PASSWORD_TTL_SECONDS (default 72 h).
+    expect(row?.first_password_expires_at).toEqual(new Date(w.now().getTime() + 259_200_000));
     expect(String(row?.password_hash)).toMatch(/^\$argon2id\$/);
 
     expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change + 1 });
@@ -707,6 +710,8 @@ describe('the password reset', () => {
     expect(hash).toMatch(/^\$argon2id\$/);
     expect(hash).not.toBe(rowBefore?.password_hash);
     expect(row?.password_must_change).toBe(true);
+    // The new first password expires after STAFF_FIRST_PASSWORD_TTL_SECONDS (default 72 h).
+    expect(row?.first_password_expires_at).toEqual(new Date(w.now().getTime() + 259_200_000));
     // The 2FA stays: the next login still needs the code of the authenticator app.
     expect(row?.totp_secret_enc).toBe(rowBefore?.totp_secret_enc);
     expect(row?.totp_enabled_at).toEqual(rowBefore?.totp_enabled_at);
@@ -751,7 +756,39 @@ describe('the password reset', () => {
       body: { currentPassword: firstPassword, newPassword: Q6 },
     });
     expect(changed.status).toBe(204);
-    expect((await staffRow(w, pu1.account.id))?.password_must_change).toBe(false);
+    expect(await staffRow(w, pu1.account.id)).toMatchObject({
+      password_must_change: false,
+      first_password_expires_at: null,
+    });
+  });
+
+  it('TC-R1-07-80 (password reset expiry) the first password of a reset expires after STAFF_FIRST_PASSWORD_TTL_SECONDS', async () => {
+    const w = world();
+    w.configure({ STAFF_FIRST_PASSWORD_TTL_SECONDS: '3600' });
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const res = await m.send('post', `${STAFF}/${pu1.account.id}/password-reset`, {
+      cookie,
+      body: { reason: 'Password lost, ticket 4413' },
+    });
+    expect(res.status).toBe(200);
+    const { firstPassword } = res.body as { firstPassword: string };
+    expect((await staffRow(w, pu1.account.id))?.first_password_expires_at).toEqual(
+      new Date(w.now().getTime() + 3_600_000),
+    );
+    w.at(3599);
+    expect((await w.step1(m, pu1, { password: firstPassword, ip: IPB })).res.status).toBe(200);
+    w.at(3600);
+    const late = await w.step1(m, pu1, { password: firstPassword, ip: IPB });
+    expectError(late.res, 401, 'unauthorized');
+    expect(late.pending).toBeUndefined();
+    const failed = (await w.auditEvents('staff.login_failed')).at(-1);
+    expect(failed?.new_value).toStrictEqual({
+      emailMasked: 'pu***@prb.example.test',
+      reason: 'first_password_expired',
+    });
   });
 
   it('TC-R1-07-80 (password reset errors) the own account, no reason, a disabled or unknown target change nothing', async () => {

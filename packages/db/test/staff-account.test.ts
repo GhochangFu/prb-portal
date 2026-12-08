@@ -163,6 +163,7 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['status', 'text', false],
     ['password_hash', 'text', false],
     ['password_must_change', 'boolean', false],
+    ['first_password_expires_at', 'timestamp with time zone', true],
     ['totp_secret_enc', 'text', true],
     ['totp_enabled_at', 'timestamp with time zone', true],
     ['created_at', 'timestamp with time zone', false],
@@ -251,6 +252,17 @@ describe('R1-07 the central staff tables', () => {
       expect((await refused(staff({ role: 'candidate' }))).code, '(a)').toBe('23514');
       expect((await refused(staff({ status: 'locked' }))).code, '(b)').toBe('23514');
       expect((await refused(staff({ password_hash: 'plain-text' }))).code, '(c)').toBe('23514');
+      // A first password always has an end, and an own password has none.
+      const firstPassword = (mustChange: boolean, expiresAt: string | null) =>
+        failure(
+          inCandidateActor(app, (trx) =>
+            sql`insert into staff_account (id, email, name, role, status, password_hash, password_must_change, first_password_expires_at, created_at, updated_at) values (${randomUUID()}, 'fp@prb.example.test', 'Staff One', 'prb_user', 'active', ${fakeHash()}, ${mustChange}, ${expiresAt}, now(), now())`.execute(
+              trx,
+            ),
+          ),
+        );
+      expect((await firstPassword(true, null)).code, '(e)').toBe('23514');
+      expect((await firstPassword(false, '2026-12-11T10:00:00Z')).code, '(f)').toBe('23514');
 
       const first = staff({ email: 'sa1@prb.example.test' });
       await inCandidateActor(app, (trx) => insertIn(trx, first));
@@ -367,7 +379,9 @@ as $$${auditRecordChangeSource(REDACTION_STEPS[0]?.columns)}$$;`;
       ];
       expect(refused.map((r) => r.code)).toEqual(['42501', '42501', '42501']);
       texts.push(...refused.map((r) => r.text));
-      const rows = await client.query('select email, role, status from staff_account');
+      const rows = await client.query(
+        'select email, role, status, password_must_change, first_password_expires_at from staff_account',
+      );
       expect(rows.rows).toHaveLength(2);
     });
     expect(await staffRows(), '(c)').toEqual(expected);

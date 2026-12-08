@@ -17,6 +17,7 @@ const ENV = { MIGRATION_DATABASE_URL: 'postgres://prb_migrator:pw-unit@127.0.0.1
 interface BootstrapInput {
   email: string;
   name: string;
+  firstPasswordExpiresAt: Date;
 }
 
 interface Run {
@@ -34,10 +35,17 @@ function fakeBootstrap(
     Promise.resolve({ id: '00000000-0000-4000-8000-000000000001', firstPassword: 'x' }),
 ): Bootstrap {
   return (_db, input) => {
-    calls.push({ email: input.email, name: input.name });
+    calls.push({
+      email: input.email,
+      name: input.name,
+      firstPasswordExpiresAt: input.firstPasswordExpiresAt,
+    });
     return result();
   };
 }
+
+// The clock of the command in these tests.
+const NOW = new Date('2026-12-08T10:00:00.000Z');
 
 async function run(
   args: readonly string[],
@@ -54,7 +62,7 @@ async function run(
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     },
-    { bootstrap: fakeBootstrap(calls, result) },
+    { bootstrap: fakeBootstrap(calls, result), now: () => NOW },
   );
   return { code, out, err, calls };
 }
@@ -203,8 +211,9 @@ describe('runStaffCli', () => {
       );
       expect(result.code).toBe(0);
       expect(result.err).toEqual([]);
-      expect(result.out).toHaveLength(2);
+      expect(result.out).toHaveLength(3);
       expect(result.out[0]).toBe(`super admin ${email}: created`);
+      expect(result.out[2]).toBe('the first password expires at 2026-12-11T10:00:00.000Z');
       const match = /^first password: (.{20})$/.exec(result.out[1] ?? '');
       const password = match?.[1] ?? '';
       expect(password).toHaveLength(20);
@@ -212,5 +221,32 @@ describe('runStaffCli', () => {
       passwords.push(password);
     }
     expect(passwords[0]).not.toBe(passwords[1]);
+  });
+
+  it('TC-R1-07-11 (first password) the first password expires after STAFF_FIRST_PASSWORD_TTL_SECONDS', async () => {
+    const byDefault = await run(command('sa1@prb.example.test', 'RINA DAS'));
+    expect(byDefault.code).toBe(0);
+    expect(byDefault.calls).toEqual([
+      {
+        email: 'sa1@prb.example.test',
+        name: 'RINA DAS',
+        firstPasswordExpiresAt: new Date(NOW.getTime() + 259_200_000),
+      },
+    ]);
+    const set = await run(command('sa1@prb.example.test', 'RINA DAS'), {
+      ...ENV,
+      STAFF_FIRST_PASSWORD_TTL_SECONDS: '3600',
+    });
+    expect(set.code).toBe(0);
+    expect(set.calls[0]?.firstPasswordExpiresAt).toEqual(new Date(NOW.getTime() + 3_600_000));
+    expect(set.out[2]).toBe('the first password expires at 2026-12-08T11:00:00.000Z');
+    const bad = await run(command('sa1@prb.example.test', 'RINA DAS'), {
+      ...ENV,
+      STAFF_FIRST_PASSWORD_TTL_SECONDS: '60',
+    });
+    expect(bad.code).toBe(1);
+    expect(bad.out).toEqual([]);
+    expect(bad.err).toEqual(['Invalid or missing settings: STAFF_FIRST_PASSWORD_TTL_SECONDS']);
+    expect(bad.calls).toEqual([]);
   });
 });

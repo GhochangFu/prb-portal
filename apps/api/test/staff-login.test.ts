@@ -139,6 +139,51 @@ describe('login step 1', () => {
     expect(await staffSessionKeys(w)).toEqual([]);
   });
 
+  it('TC-R1-07-64 (first password expiry) step 1 refuses an expired first password exactly as a wrong password', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1', { mustChange: true });
+    const calls = { verify: 0 };
+    const m = await w.m({ hasher: countingHasher(calls) });
+    // The seed made the first password at T0: it ends at T0 + 72 h (the default of
+    // STAFF_FIRST_PASSWORD_TTL_SECONDS).
+    w.at(259_199);
+    const inTime = await w.step1(m, sa1);
+    expect(inTime.res.status).toBe(200);
+    expect(inTime.res.body).toStrictEqual({ next: 'totp' });
+
+    w.at(259_200);
+    for (let i = 0; i < 5; i += 1) {
+      const before = calls.verify;
+      const { res, pending } = await w.step1(m, sa1);
+      expectError(res, 401, 'unauthorized');
+      expect(pending).toBeUndefined();
+      expect(setCookiesOf(res)).toEqual([]);
+      expect(calls.verify - before).toBe(1);
+    }
+    const failed = await w.auditEvents('staff.login_failed');
+    expect(failed).toHaveLength(5);
+    expect(failed[0]).toMatchObject({
+      actor_id: sa1.account.id,
+      actor_role: 'super_admin',
+      object_type: 'staff_account',
+      object_id: sa1.account.id,
+    });
+    expect(failed[0]?.new_value).toStrictEqual({
+      emailMasked: 'sa***@prb.example.test',
+      reason: 'first_password_expired',
+    });
+    const lines = eventsOf(m, 'staff_login_failed');
+    expect(lines.at(-1)).toMatchObject({
+      accountId: sa1.account.id,
+      reason: 'first_password_expired',
+    });
+    expectNoSecret(m.logs.text, [sa1.password]);
+    // Each refusal counts as a failure: 5 tries write 1 staff.login_locked, the 6th is locked.
+    expect(await w.auditEvents('staff.login_locked')).toHaveLength(1);
+    expectError((await w.step1(m, sa1)).res, 429, 'too_many_requests');
+    expect(await staffSessionKeys(w)).toEqual([]);
+  });
+
   it('TC-R1-07-20 the bounds of the body of step 1', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
