@@ -93,14 +93,17 @@ export class PasswordResetService {
   // The OTP request, after the bot check. A limited request gives the same answer as an accepted
   // request (owner answer Q17): the R1-05 limit still applies, so no message goes out.
   requestOtp(login: LoginId, req: Request): Promise<ResetOtpAccepted> {
-    return this.guarded(requestIdOf(req), async () => {
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
       const { mobile, service } = await this.resolve(login);
-      await service.requestOtp({
+      const ip = clientIpOf(req);
+      const result = await service.requestOtp({
         purpose: PURPOSE,
         channel: CHANNEL,
         recipient: mobile,
-        ip: clientIpOf(req),
+        ip,
       });
+      if (result.status === 'limited') this.logLimited(ip, requestId, 'otp');
       // The values of an accepted result of the OTP service.
       const { otpTtlSeconds, resendCooldownSeconds } = this.runtime.config.otp;
       return {
@@ -114,20 +117,29 @@ export class PasswordResetService {
   // The verify. A limited verify gives the same 422 otp_invalid as a wrong code (owner answer
   // Q17). Throws CodedHttpException (422 otp_invalid).
   verifyOtp(login: LoginId, code: string, req: Request): Promise<ResetVerified> {
-    return this.guarded(requestIdOf(req), async () => {
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
       const { mobile, service } = await this.resolve(login);
+      const ip = clientIpOf(req);
       const result = await service.verifyOtp({
         purpose: PURPOSE,
         channel: CHANNEL,
         recipient: mobile,
         code,
-        ip: clientIpOf(req),
+        ip,
       });
+      if ('status' in result) this.logLimited(ip, requestId, 'verify');
       if (!('verified' in result) || !result.verified) {
         throw new CodedHttpException(422, 'otp_invalid');
       }
       return { verified: true, verificationToken: result.verificationToken };
     });
+  }
+
+  // The R1-05 limit refused a reset step: a server log line only, with no recipient and no login
+  // text. The answer is the same as for an accepted request or a wrong code (owner answer Q17).
+  private logLimited(ip: string, requestId: string | null, step: 'otp' | 'verify'): void {
+    this.logger.info({ event: 'password_reset_limited', ip, requestId, step }, 'reset limited');
   }
 
   // The complete. The order: the length of the password; the token, without its use; the rules
