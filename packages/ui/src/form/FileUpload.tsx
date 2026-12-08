@@ -1,3 +1,5 @@
+'use client';
+
 // The upload zone for the photograph, the signature and the certificates (design system
 // FileUpload). The host owns the state and the upload. The progress is a native `progress`
 // element: a bar with an inline width breaks the Content-Security-Policy (ux §12).
