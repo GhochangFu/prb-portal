@@ -546,3 +546,15 @@ describe('the loader: canonical text and content hash', () => {
     expect(getAt(config, 'rules.fee.rows[1].id')).toBe('fee_full');
   });
 });
+
+describe('TC-R1-10-91 the loader and an integer outside the safe range', () => {
+  it('TC-R1-10-91 version 9007199254740993 gives invalid_json, not invalid_value', () => {
+    const text = driveText(CODE).replace('"version": 1,', '"version": 9007199254740993,');
+    expect(text).toContain('9007199254740993');
+    const result = load(withRaw(text, PATH));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result)).toEqual([
+      { path: '', code: 'invalid_json', params: { line: 4, column: 14 } },
+    ]);
+  });
+});

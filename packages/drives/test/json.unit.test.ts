@@ -190,3 +190,23 @@ describe('parseJson: values', () => {
     }
   });
 });
+
+describe('TC-R1-10-91 an integer outside the safe range', () => {
+  it('TC-R1-10-91 the safe limits and other numbers stay', () => {
+    expect(valueOf('9007199254740991')).toBe(Number.MAX_SAFE_INTEGER);
+    expect(valueOf('-9007199254740991')).toBe(Number.MIN_SAFE_INTEGER);
+    expect(valueOf('1.5')).toBe(1.5);
+    expect(valueOf('1e2')).toBe(100);
+  });
+
+  it.each([
+    ['9007199254740992', 1],
+    ['-9007199254740992', 1],
+    ['9007199254740993', 1],
+    ['12345678901234567890', 1],
+    ['1e16', 1],
+    ['[1, 9007199254740992]', 5],
+  ])('TC-R1-10-91 %s gives invalid_json at the number', (text, column) => {
+    expect(parseJson(text)).toEqual({ ok: false, code: 'invalid_json', line: 1, column });
+  });
+});
