@@ -1809,6 +1809,7 @@ function serviceLengthVectors(): Vector[] {
     ['0-0-365', [0, 0, 365], 'meets', '2023-01-01', '2005-01-01', 'eligible'],
     ['0-0-364', [0, 0, 364], 'does_not_meet', '2023-01-02', '2005-01-02', 'not_eligible'],
     ['0-11-30', [0, 11, 30], 'does_not_meet', '2023-01-02', '2005-01-02', 'not_eligible'],
+    ['0-10-0', [0, 10, 0], 'does_not_meet', '2023-03-01', '2005-03-01', 'not_eligible'],
   ];
   for (const [name, [years, months, days], outcome, start, before, overall] of tc70) {
     const values = serviceValues('C', '2000-06-01', years, months, days);

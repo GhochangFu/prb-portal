@@ -47,15 +47,45 @@ function isSafeService(service: Service): boolean {
   );
 }
 
-/** Service length is equal to or more than the limit, compared as years, months, days. */
-function serviceMeets(service: Service, limit: Service): boolean {
-  if (service.years !== limit.years) {
-    return service.years > limit.years;
+/**
+ * The start of a service of this length: the reference date minus the years, then the months, then
+ * the days. The values need not be normalised (14 months and 400 days are valid).
+ */
+function serviceStart(reference: CivilDate, service: Service): CivilDate {
+  return minusDays(
+    minusMonths(minusYears(reference, service.years, 'back'), service.months),
+    service.days,
+  );
+}
+
+/** True when date `a` is on or before date `b`. */
+function onOrBefore(a: CivilDate, b: CivilDate): boolean {
+  if (a.y !== b.y) {
+    return a.y < b.y;
   }
-  if (service.months !== limit.months) {
-    return service.months > limit.months;
+  if (a.m !== b.m) {
+    return a.m < b.m;
   }
-  return service.days >= limit.days;
+  return a.d <= b.d;
+}
+
+/** The rule `min_service`: the service starts on or before the start of the limit. */
+function minServiceRule(limit: Service, reference: CivilDate, service: Service | null): RuleResult {
+  let outcome: RuleResult['outcome'] = 'unknown';
+  if (service !== null && isSafeService(service)) {
+    outcome = onOrBefore(serviceStart(reference, service), serviceStart(reference, limit))
+      ? 'meets'
+      : 'does_not_meet';
+  }
+  return {
+    ruleId: 'min_service',
+    outcome,
+    value:
+      service === null
+        ? null
+        : { years: service.years, months: service.months, days: service.days },
+    limits: { years: limit.years, months: limit.months, days: limit.days },
+  };
 }
 
 function bandRules(
@@ -82,17 +112,7 @@ function bandRules(
   ];
   const service = readService(band, used);
   if (band.minService !== undefined) {
-    const limit = band.minService;
-    rules.push({
-      ruleId: 'min_service',
-      outcome:
-        service === null ? 'unknown' : serviceMeets(service, limit) ? 'meets' : 'does_not_meet',
-      value:
-        service === null
-          ? null
-          : { years: service.years, months: service.months, days: service.days },
-      limits: { years: limit.years, months: limit.months, days: limit.days },
-    });
+    rules.push(minServiceRule(band.minService, reference, service));
   }
   if (band.minAgeAfterService !== undefined) {
     rules.push(minAgeAfterService(band.minAgeAfterService, reference, birthDate, service));
@@ -119,10 +139,7 @@ function minAgeAfterService(
   if (service === null || !isSafeService(service)) {
     return unknownAfterService(minYears);
   }
-  const start = minusDays(
-    minusMonths(minusYears(reference, service.years, 'back'), service.months),
-    service.days,
-  );
+  const start = serviceStart(reference, service);
   const before = minusYears(start, minYears, 'back');
   if (before.y < 1) {
     return unknownAfterService(minYears);
