@@ -54,3 +54,31 @@ export {
 export { FIRST_PASSWORD_ALPHABET, newFirstPassword } from './first-password.js';
 export { createStaffPasswordHasher } from './password-hasher.js';
 export type { StaffPasswordHasher } from './password-hasher.js';
+export { loadArgon2Params, loadStaffConfig } from './config.js';
+export type { StaffConfig } from './config.js';
+export {
+  STAFF_OBJECT_TYPE,
+  StaffConflictError,
+  StaffStoreError,
+  UNKNOWN_DRIVE_CONSTRAINT,
+  activeGrants,
+  activeGrantsOf,
+  clearTotp,
+  countActiveSuperAdmins,
+  enableTotp,
+  findGrant,
+  findStaffByEmail,
+  findStaffById,
+  insertGrant,
+  insertRecoveryCodes,
+  insertStaffAccount,
+  listStaff,
+  lockSuperAdmins,
+  revokeGrant,
+  setTotpSecret,
+  updateStaffPassword,
+  updateStaffRole,
+  updateStaffStatus,
+  useRecoveryCode,
+} from './store.js';
+export type { StaffAccount, StaffGrant, StaffStatus } from './store.js';

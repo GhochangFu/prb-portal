@@ -12,3 +12,5 @@ export { startOwnRedis } from './own-redis.js';
 export type { OwnRedis } from './own-redis.js';
 export { dumpRedis } from './redis-dump.js';
 export { testPassword } from './secrets.js';
+export { staffTestEnv } from './staff-env.js';
+export type { StaffTestEnv } from './staff-env.js';
