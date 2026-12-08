@@ -18,18 +18,20 @@
 // - The key is different for each run (decision D2), and the job does not read the store before
 //   the put: a retry and 2 workers put 2 objects at 2 keys. No key gets a second version.
 // - The job writes no database row (decision D3): no withAudit and no advisory lock.
-// - After the info line, a run with a failed table throws AuditJobError('tables_failed'), so
-//   BullMQ tries again.
+// - An error of the close after the reads is logged (audit_close_failed, name and code only) and the
+//   put goes on.
+// - A run returns after the put, also with a failed table (owner answer F1): the info line names
+//   each failed table (failedTables, database/table), and the next hourly run reads it again. The
+//   run throws only when no object was written: the store check, the central database or the put.
 // A log line holds no URL, no key, no hash and no value of a row.
 import { randomBytes } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import { anchorBytes, anchorKey, anchorRetainUntil, type AuditAnchor } from '../anchors.js';
 import { isUnavailable } from '../connection.js';
 import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '../databases.js';
-import { AuditJobError } from '../errors.js';
 import type { AuditTable } from '../hash.js';
 import { storage, type AuditStore } from '../store.js';
-import { logTableFailed } from './failures.js';
+import { errorFields, logTableFailed } from './failures.js';
 import type { AuditJobDeps, AuditLogger } from './link.js';
 import { checkStore } from './store-check.js';
 
@@ -144,7 +146,7 @@ async function putAnchors(
 }
 
 // Each pool of the run is closed, also on an error. An error of the close does not hide the error
-// of the run.
+// of the run, and after the reads it does not stop the put.
 export async function runAuditAnchor(
   deps: AuditAnchorDeps,
 ): Promise<{ entries: AuditAnchorEntry[] }> {
@@ -158,7 +160,11 @@ export async function runAuditAnchor(
     await databases.close().catch(() => undefined);
     throw error;
   }
-  await databases.close();
+  try {
+    await databases.close();
+  } catch (error) {
+    deps.logger.error({ event: 'audit_close_failed', ...errorFields(error) }, 'audit close failed');
+  }
   const anchors = reads.flatMap((read) => (read.anchor === undefined ? [] : [read.anchor]));
   await putAnchors(deps.store, now, anchors, deps.retentionDays);
   const entries = reads.map((read) => read.entry);
@@ -171,9 +177,11 @@ export async function runAuditAnchor(
       skipped: count('skipped'),
       unavailable: count('unavailable'),
       failed: count('failed'),
+      failedTables: entries
+        .filter((entry) => entry.status === 'failed')
+        .map((entry) => `${entry.database}/${entry.table}`),
     },
     'audit anchor run',
   );
-  if (count('failed') > 0) throw new AuditJobError('tables_failed');
   return { entries };
 }
