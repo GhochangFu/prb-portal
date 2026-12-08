@@ -14,6 +14,7 @@ import {
   useProfileWorld,
   type ProfileWorld,
 } from './profile-world.js';
+import { untilRowWait, withMigrator, withRepeatableRead } from './profile-locks.js';
 
 const world = useProfileWorld();
 
@@ -464,5 +465,36 @@ describe('the personal details of the profile', () => {
     });
     expect((await w.profileRow(id))?.updated_at).toStrictEqual(updatedAt);
     expect(eventsOf(c, 'profile_conflict')).toHaveLength(1);
+  });
+
+  it('TC-R1-12-38 (repeatable read) a save that loses the version gives 409, not 500', async () => {
+    const w = world();
+    const { id, cookie } = await start(w);
+    expect((await personal(w, cookie, 0)).status).toBe(200);
+
+    await withRepeatableRead(w, async () => {
+      // A new app: its pool opens connections with the default of the role.
+      const c = await w.c();
+      const res = await withMigrator(w, async (holder) => {
+        await holder.query('begin');
+        await holder.query('select 1 from candidate_profile where account_id = $1 for update', [
+          id,
+        ]);
+        const saving = personal(w, cookie, 1, { fatherName: 'FATHER A ONE' });
+        await untilRowWait(w);
+        // Another change wins: the version moves while the save waits for the row.
+        await holder.query(
+          "update candidate_profile set father_name = 'FATHER B ONE', version = version + 1, updated_at = now() where account_id = $1",
+          [id],
+        );
+        await holder.query('commit');
+        return saving;
+      });
+      expectError(res, 409, 'profile_changed');
+      expect(await w.profileRow(id)).toMatchObject({ version: 2, father_name: 'FATHER B ONE' });
+      expect(await w.auditEvents(ACTION)).toHaveLength(1);
+      expect(eventsOf(c, 'profile_update_failed')).toEqual([]);
+      expect(eventsOf(c, 'profile_conflict')).toHaveLength(1);
+    });
   });
 });

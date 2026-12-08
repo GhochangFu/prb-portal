@@ -15,7 +15,12 @@ import {
   type MastersFile,
   type ProfileWorld,
 } from './profile-world.js';
-import { untilAdvisoryWait, untilRowWait, withMigrator } from './profile-locks.js';
+import {
+  untilAdvisoryWait,
+  untilRowWait,
+  withMigrator,
+  withRepeatableRead,
+} from './profile-locks.js';
 
 const world = useProfileWorld();
 
@@ -441,6 +446,17 @@ describe('the address of the profile', () => {
     const started = await startWithAddress(w, { policeStationCode: 'TP112' });
     const res = await loadWinsOnTheLock(w, started);
     await expectLoadWon(w, started, res);
+  });
+
+  it('TC-R1-12-49 (i) repeatable read: the check after the lock sees the load', async () => {
+    const w = world();
+    const started = await startWithAddress(w, { policeStationCode: 'TP112' });
+    await withRepeatableRead(w, async () => {
+      // A new app: its pool opens connections with the default of the role.
+      const c = await w.c();
+      const res = await loadWinsOnTheLock(w, started);
+      await expectLoadWon(w, { ...started, c }, res);
+    });
   });
 
   it('TC-R1-12-49 (ii) the save holds the lock: the load waits, the save comes first', async () => {
