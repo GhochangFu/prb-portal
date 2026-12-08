@@ -1,0 +1,13 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    include: ['test/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['app/**/*.ts', 'proxy.ts'],
+      reporter: ['text', 'json-summary', 'lcov'],
+      thresholds: { lines: 80 },
+    },
+  },
+});
