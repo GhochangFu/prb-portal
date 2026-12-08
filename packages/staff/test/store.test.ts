@@ -216,7 +216,7 @@ describe('the staff store', () => {
           venueCode: null,
           id: randomUUID(),
           accountId: pu.id,
-          code: 'dashboard.read',
+          code: 'helpdesk.search',
           now: T0,
         }),
       ),
@@ -241,7 +241,7 @@ describe('the staff store', () => {
         venueCode: null,
         id: randomUUID(),
         accountId: pu1.id,
-        code: 'dashboard.read',
+        code: 'helpdesk.search',
         now: T0,
       }),
     );

@@ -148,6 +148,23 @@ describe('grant a permission', () => {
     expect(await w.auditCounts()).toEqual(before);
   });
 
+  it('TC-R1-07-77 (dashboard) a grant of dashboard.read to a prb_user gives 422 permission_not_allowed', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1);
+    const before = await w.auditCounts();
+    const rows = await grantCount(w);
+    const res = await m.send('post', `${STAFF}/${pu3.account.id}/permissions`, {
+      cookie,
+      body: { code: 'dashboard.read', driveCode: D1, reason: 'Dashboard' },
+    });
+    expectError(res, 422, 'permission_not_allowed');
+    expect(await grantCount(w)).toBe(rows);
+    expect(await w.auditCounts()).toEqual(before);
+  });
+
   it('TC-R1-07-78 2 equal grants at the same time: exactly 1 active grant', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');

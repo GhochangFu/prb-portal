@@ -140,7 +140,7 @@ describe('the decision function', () => {
     expect(checkGrant('prb_user', 'helpdesk.search', { ...drive, driveCode: '' })).toBe(
       'scope_not_allowed',
     );
-    expect(checkGrant('prb_user', 'dashboard.read', { ...drive, driveCode: '' })).toBe(
+    expect(checkGrant('prb_user', 'interview.marks', { ...drive, driveCode: '' })).toBe(
       'scope_not_allowed',
     );
     // (d)
@@ -167,5 +167,18 @@ describe('the decision function', () => {
     );
     expect(checkGrant('vle_operator', 'esahaj.kiosk', drive)).toBeNull();
     expect(checkGrant('vle_operator', 'helpdesk.search', drive)).toBe('permission_not_allowed');
+  });
+
+  it('TC-R1-07-65 (dashboard) only super_admin and prb_admin have dashboard.read (§10)', () => {
+    const drive = { driveCode: 'kpsi26', boardCode: null, venueCode: null };
+    expect(PERMISSIONS['dashboard.read'].roles).toEqual(['super_admin', 'prb_admin']);
+    expect(checkGrant('prb_user', 'dashboard.read', drive)).toBe('permission_not_allowed');
+    expect(checkGrant('vle_operator', 'dashboard.read', drive)).toBe('permission_not_allowed');
+    // A grant row that the catalogue does not allow gives no permission.
+    expect(allows('prb_user', [grant('dashboard.read', 'kpsi26')], 'dashboard.read', DRIVE)).toBe(
+      false,
+    );
+    expect(allows('prb_admin', [], 'dashboard.read', DRIVE)).toBe(true);
+    expect(allows('super_admin', [], 'dashboard.read', DRIVE)).toBe(true);
   });
 });
