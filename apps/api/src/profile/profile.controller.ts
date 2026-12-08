@@ -24,4 +24,14 @@ export class ProfileController {
   address(@Req() req: Request, @Body() body: unknown): Promise<ProfileView> {
     return this.profiles.saveAddress(req, body);
   }
+
+  @Put('education')
+  education(@Req() req: Request, @Body() body: unknown): Promise<ProfileView> {
+    return this.profiles.saveEducation(req, body);
+  }
+
+  @Put('languages')
+  languages(@Req() req: Request, @Body() body: unknown): Promise<ProfileView> {
+    return this.profiles.saveLanguages(req, body);
+  }
 }

@@ -1,7 +1,6 @@
 // The difference between the stored values of a section and the values of a change (planner
 // decision P12). The audit event of a change holds only the keys that change, with the old and the
 // new value. No difference means that the save writes nothing (a retry after a lost answer).
-import type { AddressValues } from '../rules/address.js';
 import type { ProfileRow, SectionChange } from './store.js';
 
 export interface SectionDiff {
@@ -9,24 +8,34 @@ export interface SectionDiff {
   newValue: Record<string, unknown>;
 }
 
-// The 7 keys of an address, in a fixed order.
-const ADDRESS_KEYS: readonly (keyof AddressValues)[] = [
-  'line',
-  'districtCode',
-  'subdivisionCode',
-  'policeStationCode',
-  'postOffice',
-  'pinCode',
-  'railwayStation',
-];
+type Values = Record<string, unknown>;
 
-function isAddress(value: unknown): value is AddressValues {
-  return typeof value === 'object' && value !== null;
+function isValues(value: unknown): value is Values {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// The same value: the same scalar, or 2 addresses with the same 7 values.
+// 2 objects with the same keys and the same scalar value for each key. The order of the keys is
+// not important: jsonb does not keep it.
+function sameValues(a: Values, b: Values): boolean {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length && keys.every((key) => key in b && a[key] === b[key])
+  );
+}
+
+// The same value: the same scalar, 2 addresses with the same values, or 2 lists of items with the
+// same values in the same order.
 function sameValue(a: unknown, b: unknown): boolean {
-  if (isAddress(a) && isAddress(b)) return ADDRESS_KEYS.every((key) => a[key] === b[key]);
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return (
+      a.length === b.length &&
+      a.every((item: unknown, index) => {
+        const other: unknown = b[index];
+        return isValues(item) && isValues(other) && sameValues(item, other);
+      })
+    );
+  }
+  if (isValues(a) && isValues(b)) return sameValues(a, b);
   return a === b;
 }
 
@@ -70,6 +79,8 @@ export function sectionDiff(
     const next: Record<string, unknown> = { ...change.values };
     return diffOf(stored, next);
   }
-  // The other sections come with their routes.
-  throw new Error('profile_section_not_supported');
+  if (change.section === 'education') {
+    return diffOf({ education: row?.education ?? [] }, { education: change.items });
+  }
+  return diffOf({ languages: row?.languages ?? [] }, { languages: change.items });
 }

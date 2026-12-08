@@ -300,6 +300,41 @@ export async function writeSection(
        returning version`.execute(trx);
     return versionOfResult(result.rows);
   }
-  // The statements of the other sections come with their routes.
+  if (change.section === 'education') {
+    // The list is 1 jsonb parameter.
+    const items = JSON.stringify(change.items);
+    if (expectedVersion === 0) {
+      const result = await sql<{ version: number }>`
+        insert into candidate_profile (account_id, version, education)
+        values (${accountId}, ${FIRST_VERSION}, ${items}::jsonb)
+        on conflict (account_id) do nothing
+        returning version`.execute(trx);
+      return versionOfResult(result.rows);
+    }
+    const result = await sql<{ version: number }>`
+      update candidate_profile
+         set education = ${items}::jsonb, version = version + 1, updated_at = now()
+       where account_id = ${accountId} and version = ${expectedVersion}
+       returning version`.execute(trx);
+    return versionOfResult(result.rows);
+  }
+  if (change.section === 'languages') {
+    const items = JSON.stringify(change.items);
+    if (expectedVersion === 0) {
+      const result = await sql<{ version: number }>`
+        insert into candidate_profile (account_id, version, languages)
+        values (${accountId}, ${FIRST_VERSION}, ${items}::jsonb)
+        on conflict (account_id) do nothing
+        returning version`.execute(trx);
+      return versionOfResult(result.rows);
+    }
+    const result = await sql<{ version: number }>`
+      update candidate_profile
+         set languages = ${items}::jsonb, version = version + 1, updated_at = now()
+       where account_id = ${accountId} and version = ${expectedVersion}
+       returning version`.execute(trx);
+    return versionOfResult(result.rows);
+  }
+  // The statements of the Aadhaar section come with its route.
   throw new Error('profile_section_not_supported');
 }

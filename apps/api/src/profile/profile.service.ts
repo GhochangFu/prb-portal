@@ -23,10 +23,15 @@ import {
   buildProfileView,
   checkAddress,
   checkAddressMasters,
+  checkEducation,
+  checkLanguages,
   checkPersonal,
   decryptAadhaar,
+  istYearOf,
   lockMastersShared,
   parseAddressForm,
+  parseEducationForm,
+  parseLanguagesForm,
   parsePersonalForm,
   readAddressMasters,
   readProfileRow,
@@ -180,6 +185,26 @@ export class ProfileService {
     return this.save(req, form.value.version, { section: 'address', values }, (db) =>
       addressMasterErrors(db, values),
     );
+  }
+
+  // The education list. A year after the year of the service clock in IST is refused. Throws
+  // BadRequestException (400), CodedHttpException (422 profile_invalid, 409 profile_changed).
+  saveEducation(req: Request, body: unknown): Promise<ProfileView> {
+    const form = parseEducationForm(body);
+    if (!form.ok) throw new BadRequestException();
+    const checked = checkEducation(form.value.items, istYearOf(this.runtime.now()));
+    if (!checked.ok) throw profileInvalid(checked.fields);
+    return this.save(req, form.value.version, { section: 'education', items: checked.value });
+  }
+
+  // The language list. Throws BadRequestException (400), CodedHttpException (422 profile_invalid,
+  // 409 profile_changed).
+  saveLanguages(req: Request, body: unknown): Promise<ProfileView> {
+    const form = parseLanguagesForm(body);
+    if (!form.ok) throw new BadRequestException();
+    const checked = checkLanguages(form.value.items);
+    if (!checked.ok) throw profileInvalid(checked.fields);
+    return this.save(req, form.value.version, { section: 'languages', items: checked.value });
   }
 
   // The common steps of a change after the body form and the field rules (planner decision P10).
