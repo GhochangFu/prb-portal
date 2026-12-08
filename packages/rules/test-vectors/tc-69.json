@@ -1,0 +1,715 @@
+[
+  {
+    "id": "tc69-a-u0000",
+    "tc": "TC-R1-09-69",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": []
+    },
+    "values": {
+      "a": "x\u0000y"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {},
+        "visibleFields": [
+          "a",
+          "b"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [
+          {
+            "path": "values.a",
+            "code": "format",
+            "params": {}
+          }
+        ],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc69-a-u001f",
+    "tc": "TC-R1-09-69",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": []
+    },
+    "values": {
+      "a": "x\u001fy"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {},
+        "visibleFields": [
+          "a",
+          "b"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [
+          {
+            "path": "values.a",
+            "code": "format",
+            "params": {}
+          }
+        ],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc69-a-u007f",
+    "tc": "TC-R1-09-69",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": []
+    },
+    "values": {
+      "a": "xy"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {},
+        "visibleFields": [
+          "a",
+          "b"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [
+          {
+            "path": "values.a",
+            "code": "format",
+            "params": {}
+          }
+        ],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc69-a-space",
+    "tc": "TC-R1-09-69",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": []
+    },
+    "values": {
+      "a": "Line one"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "a": "Line one"
+        },
+        "visibleFields": [
+          "a",
+          "b"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc69-b-zwj-inside",
+    "tc": "TC-R1-09-69",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": []
+    },
+    "values": {
+      "b": "র‍্যাব"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "b": "র‍্যাব"
+        },
+        "visibleFields": [
+          "a",
+          "b"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc69-b-zwnj-start",
+    "tc": "TC-R1-09-69",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": []
+    },
+    "values": {
+      "b": "‌রহমান"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {},
+        "visibleFields": [
+          "a",
+          "b"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [
+          {
+            "path": "values.b",
+            "code": "format",
+            "params": {}
+          }
+        ],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc69-b-zwj-end",
+    "tc": "TC-R1-09-69",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": []
+    },
+    "values": {
+      "b": "রহমান‍"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {},
+        "visibleFields": [
+          "a",
+          "b"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [
+          {
+            "path": "values.b",
+            "code": "format",
+            "params": {}
+          }
+        ],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  }
+]

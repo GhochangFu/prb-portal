@@ -1,0 +1,173 @@
+/** JSON data: the only kind of value that the engine accepts. */
+export type Json = null | boolean | number | string | Json[] | JsonObject;
+export interface JsonObject {
+  [key: string]: Json;
+}
+
+/** An error of a check. It has no message text. */
+export interface RuleError {
+  path: string;
+  code: string;
+  params: Record<string, unknown>;
+}
+
+/** A text in English and in Bengali. */
+export interface LocalText {
+  en: string;
+  bn: string;
+}
+
+export type CompareOp = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte';
+
+/** A condition: a leaf on 1 field, or a group of conditions. */
+export type Condition =
+  | {
+      op: 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte';
+      field: string;
+      value: string | number | boolean;
+    }
+  | { op: 'in' | 'not_in'; field: string; values: string[] }
+  | { op: 'is_true' | 'is_set'; field: string }
+  | { op: 'all' | 'any'; of: Condition[] }
+  | { op: 'not'; of: Condition };
+
+export interface SectionConfig {
+  id: string;
+  title: LocalText;
+}
+
+export interface OptionConfig {
+  code: string;
+  label: LocalText;
+}
+
+interface FieldBase {
+  id: string;
+  section: string;
+  label: LocalText;
+  help?: LocalText;
+  required: boolean;
+  showIf?: Condition;
+}
+
+export type FieldConfig =
+  | (FieldBase & { type: 'text'; maxLength: number; format?: string })
+  | (FieldBase & { type: 'number'; min: number; max: number; decimals: number })
+  | (FieldBase & { type: 'pick_list'; options: OptionConfig[] })
+  | (FieldBase & { type: 'date' | 'yes_no' });
+
+export interface CrossFieldRule {
+  id: string;
+  left: string;
+  op: CompareOp;
+  right: string;
+  offset?: number;
+}
+
+export interface EligibilityRule {
+  id: string;
+  kind: 'condition';
+  when?: Condition;
+  check: Condition;
+}
+
+export interface ServiceLength {
+  years: number;
+  months: number;
+  days: number;
+}
+
+export interface ServiceFields {
+  years: string;
+  months: string;
+  days: string;
+}
+
+export interface AgeBand {
+  id: string;
+  when?: Condition;
+  minYears: number;
+  maxYears: number;
+  minService?: ServiceLength;
+  minAgeAfterService?: number;
+  serviceFields?: ServiceFields;
+}
+
+export interface FeeRow {
+  id: string;
+  when?: Condition;
+  applicationFee: number;
+  processingCharge: number;
+  channels: Record<string, number>;
+}
+
+export interface DocumentConfig {
+  id: string;
+  label: LocalText;
+  requiredIf?: Condition;
+}
+
+export interface RuleConfig {
+  schemaVersion: 1;
+  version: string;
+  form: {
+    sections: SectionConfig[];
+    fields: FieldConfig[];
+    crossFieldRules: CrossFieldRule[];
+  };
+  eligibility: { rules: EligibilityRule[] };
+  age?: { birthDateField: string; referenceDate: string; bands: AgeBand[] };
+  fee: { rows: FeeRow[] };
+  documents: DocumentConfig[];
+}
+
+export type ParseResult = { ok: true; config: RuleConfig } | { ok: false; errors: RuleError[] };
+
+/** The private mark that `parseRuleConfig` puts on a configuration (not enumerable). */
+export const CONFIG_MARK: unique symbol = Symbol('rules.config');
+
+export type Outcome = 'meets' | 'does_not_meet' | 'unknown';
+
+/** The result of 1 rule. It has the value of the candidate and the limits of the rule. */
+export interface RuleResult {
+  ruleId: string;
+  /** Only for the rule `age`. */
+  bandId?: string | null;
+  outcome: Outcome;
+  /** Only for the rule `age` when no band applies. */
+  reason?: 'no_band';
+  value: unknown;
+  limits: Record<string, unknown> | null;
+}
+
+export interface EligibilityResult {
+  overall: 'eligible' | 'not_eligible' | 'unknown';
+  rules: RuleResult[];
+}
+
+/** The result of the fee. It has the amounts in paise, or a code when no fee applies. */
+export type FeeResult =
+  | {
+      ok: true;
+      rowId: string;
+      applicationFee: number;
+      processingCharge: number;
+      channels: { channel: string; charge: number; total: number }[];
+    }
+  | {
+      ok: false;
+      code: 'no_fee_rule' | 'missing_value' | 'invalid_config';
+      params: Record<string, unknown>;
+    };
+
+/** The result of `evaluateApplication`. */
+export interface ApplicationResult {
+  configVersion: string | null;
+  valuesUsed: Record<string, string | number | boolean>;
+  visibleFields: string[];
+  requiredFields: string[];
+  fieldErrors: RuleError[];
+  eligibility: EligibilityResult;
+  fee: FeeResult;
+  requiredDocuments: string[];
+}

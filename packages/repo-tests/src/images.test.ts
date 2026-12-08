@@ -26,3 +26,18 @@ describe.each(apps)('image %s', (app) => {
     expect(run(app, 'grep -r probe-value-1 . ; echo done').trim()).toBe('done');
   });
 });
+
+// TC-R1-38-09 (image): the web images serve the self-hosted fonts and the logo from `public`.
+// The app copies them into `public` at build time (packages/ui/scripts/copy-assets.mjs); git
+// ignores the copies. Other apps have no `public` folder, so the list is filtered.
+describe.each(apps.filter((app) => app === 'portal' || app === 'console'))(
+  'web image %s',
+  (app) => {
+    it('TC-R1-38-09 (image) holds the 11 font files and the logo', () => {
+      expect(run(app, `ls apps/${app}/public/fonts | wc -l`).trim()).toBe('11');
+      expect(run(app, `test -f apps/${app}/public/logo/wbprb-logo.png && echo yes`).trim()).toBe(
+        'yes',
+      );
+    });
+  },
+);

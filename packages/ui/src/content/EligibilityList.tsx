@@ -1,0 +1,46 @@
+// The result of the eligibility check: for each rule, a word with an icon and the candidate's own
+// value (owner answer 16). Words with an icon, not status badges (finish review).
+import type { ReactElement } from 'react';
+import { Icon } from '../primitives/Icon.js';
+import { t, type Lang } from '../text/i18n.js';
+
+export interface EligibilityRow {
+  rule: string;
+  result: 'meets' | 'fails';
+  /** The candidate's own value: "You are 23 years 4 months 18 days". */
+  value: string;
+}
+
+/** No rows: nothing renders. */
+export function EligibilityList({
+  lang = 'en',
+  rows,
+}: {
+  lang?: Lang;
+  rows: readonly EligibilityRow[];
+}): ReactElement | null {
+  if (rows.length === 0) return null;
+  return (
+    <dl className="rb-checks">
+      {rows.map((row) => (
+        <div key={row.rule}>
+          <dt>{row.rule}</dt>
+          <dd>
+            {row.result === 'meets' ? (
+              <span className="rb-rule-ok">
+                <Icon name="check" />
+                {t(lang, 'eligible.meets')}
+              </span>
+            ) : (
+              <span className="rb-rule-no">
+                <Icon name="alert" />
+                {t(lang, 'eligible.fails')}
+              </span>
+            )}
+            <span className="rb-small rb-muted">{row.value}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

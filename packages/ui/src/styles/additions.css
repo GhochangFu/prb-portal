@@ -1,0 +1,1151 @@
+/* Additions to the design system for R1-38: the rules of docs/ux/mockups/assets/mockup.css (the
+ * classes ux-* and cx-* renamed to rb-* and rb-console-*), and the corrections that the mockups
+ * found. Every value is a token. recipes.css stays a copy of the design system bundle: a correction
+ * of a recipe is here, after it. tests: test/styles.test.ts (TC-R1-38-05). */
+
+html {
+  overflow-x: clip;
+  scrollbar-color: var(--line-strong) var(--canvas);
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--canvas);
+  font-family: var(--font-sans);
+}
+html[lang='bn'] body {
+  font-family: var(--font-bn);
+}
+/* Text size A-, A, A+ (GIGW, WCAG 1.4.4): all type is in rem. The server sets data-text-size from
+ * the cookie prb_text_size; 100 has no attribute. */
+html[data-text-size='90'] {
+  font-size: 90%;
+}
+html[data-text-size='120'] {
+  font-size: 120%;
+}
+.rb-root h1,
+.rb-root h2,
+.rb-root h3 {
+  text-wrap: balance;
+}
+
+/* ---------- Brand block ---------- */
+.rb-brand .rb-brand-name,
+.rb-brand .rb-brand-sub,
+.rb-console-appname {
+  display: block;
+}
+.rb-brand .rb-brand-sub:lang(en) {
+  font-family: var(--font-sans);
+}
+.rb-console-appname {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--primary-text);
+}
+
+/* ---------- Language switch: links, each language in its own script ---------- */
+.rb-lang-bn {
+  font-family: var(--font-bn);
+}
+.rb-utility-group [aria-current='true'] {
+  color: var(--on-brand-deep);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ---------- Bengali type: body-bn 17/28 and h2-bn 24/36 of the tokens ---------- */
+html[lang='bn'] .rb-root,
+html[lang='bn'] .rb-input,
+html[lang='bn'] .rb-btn {
+  font-family: var(--font-bn);
+}
+html[lang='bn'] .rb-root {
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+}
+html[lang='bn'] .rb-section-head h2,
+html[lang='bn'] .rb-h2 {
+  font-size: 1.5rem;
+  line-height: 2.25rem;
+}
+html[lang='bn'] .rb-pagehead h1 {
+  line-height: 2.75rem;
+}
+
+/* ---------- Page widths ---------- */
+.rb-form {
+  max-width: calc(var(--form-max) + 2 * var(--space-6));
+}
+.rb-narrow {
+  max-width: calc(34rem + 2 * var(--space-6));
+}
+.rb-stack > * + * {
+  margin-top: var(--space-8);
+}
+.rb-h2 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 var(--space-4);
+}
+.rb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-6);
+}
+.rb-lead {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  max-width: var(--measure);
+  margin: 0 0 var(--space-6);
+}
+.rb-measure {
+  max-width: var(--measure);
+}
+.rb-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+.rb-done {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--success-text);
+  font-weight: 600;
+  margin: 0 0 var(--space-6);
+}
+.rb-password-rules {
+  margin: 0;
+  padding-left: var(--space-6);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ink-muted);
+}
+
+/* ---------- Small layout helpers of the mockup pages ---------- */
+.rb-m0 {
+  margin: 0;
+}
+.rb-top {
+  margin-top: var(--space-6);
+}
+.rb-gap-top {
+  margin-top: var(--space-6);
+}
+.rb-h3 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  margin: var(--space-8) 0 var(--space-2);
+}
+.rb-h3-first {
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+}
+.rb-req-note {
+  margin: 0 0 var(--space-6);
+}
+.rb-hint-gap {
+  margin: 0 0 var(--space-2);
+}
+.rb-otp-error {
+  margin-top: var(--space-3);
+}
+.rb-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.rb-choices-w {
+  max-width: 32.5rem;
+}
+.rb-facts-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rb-grow {
+  flex: 1 1 14rem;
+}
+.rb-declare-check {
+  margin-bottom: var(--space-4);
+}
+.rb-q {
+  min-width: min(100%, 26rem);
+}
+.rb-checks {
+  margin: 0 0 var(--space-6);
+}
+.rb-checks > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-checks dt {
+  font-weight: 600;
+}
+.rb-checks dd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  text-align: right;
+}
+.rb-uploads {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-6);
+}
+progress.rb-upload-progress {
+  width: 100%;
+  height: 0.375rem;
+  accent-color: var(--primary);
+}
+.rb-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.rb-side {
+  display: grid;
+  gap: var(--space-6);
+}
+.rb-doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.rb-doc-list a {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.75rem;
+}
+.rb-sk-w {
+  width: 8rem;
+  height: 1rem;
+}
+.rb-sk-n {
+  width: 4rem;
+  height: 1rem;
+  margin-left: auto;
+}
+@media (max-width: 720px) {
+  .rb-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-checks > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-checks dd {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+/* ---------- Reflow at 320px with the largest text size (GIGW, WCAG 1.4.10) ---------- */
+.rb-otp input {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 48px;
+}
+.rb-ack-number {
+  overflow-wrap: anywhere;
+}
+.rb-ack-top > div {
+  min-width: 0;
+}
+.rb-root p,
+.rb-root dd,
+.rb-root li {
+  overflow-wrap: anywhere;
+}
+.rb-card-top {
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .rb-badge,
+  .rb-btn {
+    white-space: normal;
+  }
+  .rb-btn {
+    text-align: center;
+  }
+  .rb-ack dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .rb-ack dd {
+    margin-bottom: var(--space-2);
+  }
+  .rb-ack .rb-id {
+    white-space: normal;
+  }
+}
+
+/* ---------- Phone: display settings and menu ---------- */
+.rb-utility .rb-display-toggle,
+.rb-menu-btn {
+  display: none;
+}
+/* The badge of a stage keeps its own height (the bundle stretches it in the grid row). */
+.rb-stage > .rb-badge {
+  align-self: start;
+}
+.rb-display {
+  display: contents;
+}
+@media (max-width: 720px) {
+  .rb-utility-in {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+  .rb-utility .rb-display-toggle {
+    display: inline-flex;
+    text-decoration: underline;
+  }
+  /* Only a closed menu is hidden. With no data-open (no JavaScript, or before hydration) the
+   * menu shows and the server hides its toggle (plan Q6). */
+  .rb-display[data-open='false'] {
+    display: none;
+  }
+  .rb-display[data-open='true'],
+  .rb-display:not([data-open]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-2) 0;
+  }
+  .rb-display .rb-utility-set + .rb-utility-set {
+    border-left: 0;
+    padding-left: 0;
+    margin-left: 0;
+  }
+  .rb-header-in {
+    padding: var(--space-3) var(--space-4);
+    flex-wrap: wrap;
+  }
+  .rb-menu-btn {
+    display: inline-flex;
+  }
+  .rb-nav[data-open='false'] {
+    display: none;
+  }
+  .rb-nav[data-open='true'],
+  .rb-nav:not([data-open]) {
+    display: block;
+  }
+  .rb-nav[data-open='true'] .rb-nav-in,
+  .rb-nav:not([data-open]) .rb-nav-in {
+    flex-direction: column;
+    gap: 0;
+    padding: var(--space-2) var(--space-4);
+  }
+  .rb-nav[data-open='true'] a,
+  .rb-nav:not([data-open]) a {
+    align-self: flex-start;
+    min-height: var(--control-h);
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+  }
+  .rb-header-user .rb-btn {
+    min-height: var(--control-h-sm);
+  }
+  .rb-actions .rb-btn-primary,
+  .rb-actions .rb-btn-secondary {
+    width: 100%;
+  }
+  .rb-pagehead-actions .rb-btn-tertiary {
+    padding-left: 0;
+  }
+}
+
+/* ---------- Admin console ---------- */
+.rb-console .rb-header-in,
+.rb-console .rb-footer-base {
+  max-width: none;
+}
+.rb-console-header-in {
+  flex-wrap: wrap;
+}
+.rb-console-drive {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.rb-console-select {
+  min-height: var(--control-h-sm);
+  width: auto;
+  min-width: 16rem;
+}
+.rb-console-layout {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  align-items: start;
+  min-height: 70vh;
+}
+.rb-console-side {
+  background: var(--surface);
+  border-right: var(--border-card) solid var(--line);
+  padding: var(--space-4);
+  align-self: stretch;
+}
+.rb-console-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rb-console-side a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-base);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.rb-console-side a:hover {
+  background: var(--surface-hover);
+}
+.rb-console-side a:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.rb-console-side a:active {
+  background: var(--primary-soft);
+}
+.rb-console-side a[aria-current='page'] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.rb-console-side-note {
+  margin: var(--space-4) var(--space-3) 0;
+}
+.rb-console-main {
+  padding: var(--space-8) var(--space-6);
+  min-width: 0;
+}
+.rb-console-main > * {
+  max-width: var(--container-max);
+}
+.rb-console-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0 0 var(--space-8);
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.rb-console-stats > div {
+  padding: var(--space-4) var(--space-6);
+  border-right: var(--border-card) solid var(--line-soft);
+}
+.rb-console-stats > div:last-child {
+  border-right: 0;
+}
+.rb-console-stats dt {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ink-muted);
+}
+.rb-console-stats dd {
+  margin: var(--space-1) 0 0;
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rb-console-stats dd small {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.rb-console-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  margin: 0 0 var(--space-6);
+}
+.rb-console-filters .rb-field {
+  margin: 0;
+}
+.rb-console-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+.rb-console-live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* ux §6 "Under 60rem": the side navigation goes behind the Menu button. */
+@media (width < 60rem) {
+  .rb-console-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-console-side {
+    border-right: 0;
+    border-bottom: var(--border-card) solid var(--line);
+  }
+  .rb-console-side[data-open='false'] {
+    display: none;
+  }
+  .rb-console-side[data-open='true'],
+  .rb-console-side:not([data-open]) {
+    display: block;
+  }
+  .rb-console .rb-menu-btn {
+    display: inline-flex;
+  }
+  .rb-console-drive {
+    margin-left: 0;
+    width: 100%;
+  }
+  .rb-console-select {
+    min-width: 0;
+    flex: 1;
+  }
+  .rb-console-main {
+    padding: var(--space-6) var(--space-4);
+  }
+  .rb-console-stats > div {
+    border-right: 0;
+    border-bottom: var(--border-card) solid var(--line-soft);
+  }
+}
+
+/* ---------- Finish review fixes ---------- */
+/* A plain rule opens a panel that is not a form section: the stitch means progress only. */
+.rb-section > .rb-rule {
+  height: 0;
+  border: 0;
+  border-top: var(--border-card) solid var(--line-soft);
+  margin: 0 0 var(--space-6);
+}
+/* The result of one eligibility rule: a word with an icon, not a status badge. */
+.rb-rule-ok,
+.rb-rule-no {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 600;
+}
+.rb-rule-ok {
+  color: var(--success-text);
+}
+.rb-rule-no {
+  color: var(--danger-text);
+}
+/* OTP digits take the danger border in the error state, as other inputs do. */
+.rb-otp input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.rb-review-row dd > .rb-badge {
+  margin-right: var(--space-2);
+}
+/* Bengali needs one step more size in the small roles, and Noto Sans Bengali has no 600 weight:
+   the labels are set to 700 on purpose. */
+html[lang='bn']
+  .rb-root
+  :is(
+    .rb-hint,
+    .rb-small,
+    .rb-card-meta,
+    .rb-pagehead-lead,
+    .rb-pagehead-meta,
+    .rb-next,
+    .rb-badge,
+    .rb-btn-sm,
+    .rb-stage-meta,
+    .rb-deadline,
+    .rb-table,
+    .rb-footer
+  ) {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+html[lang='bn']
+  .rb-root
+  :is(.rb-label, .rb-legend, .rb-btn, .rb-badge, .rb-notice-title, .rb-stage-title, .rb-card h3) {
+  font-weight: 700;
+}
+/* Phones: a table with an action becomes a list of rows, each cell with its column name. */
+@media (max-width: 35rem) {
+  .rb-table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rb-table-stack,
+  .rb-table-stack caption,
+  .rb-table-stack tbody,
+  .rb-table-stack tr,
+  .rb-table-stack td {
+    display: block;
+  }
+  .rb-table-stack tr {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--border-card) solid var(--line-soft);
+  }
+  .rb-table-stack td {
+    border: 0;
+    padding: var(--space-1) 0;
+  }
+  .rb-table-stack td[data-label]::before {
+    content: attr(data-label) ': ';
+    font-weight: 600;
+  }
+  .rb-stage {
+    grid-template-columns: 24px 1fr;
+  }
+  .rb-stage > .rb-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+@media (max-width: 30rem) {
+  .rb-facts-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rb-textarea {
+  height: auto;
+  min-height: 6rem;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  resize: vertical;
+}
+
+/* ---------- New design for owner review: application form and profile ---------- */
+.rb-apphead {
+  margin-bottom: var(--space-6);
+}
+.rb-apphead h1 {
+  margin: 0 0 var(--space-1);
+  font-size: 2rem;
+  line-height: 2.5rem;
+}
+.rb-nowrap {
+  white-space: nowrap;
+}
+.rb-panel-head-row > .rb-saved {
+  flex: none;
+  margin-top: var(--space-1);
+}
+.rb-app {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 18rem;
+  gap: var(--space-8);
+  align-items: start;
+}
+.rb-app-2 {
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+.rb-app-main {
+  min-width: 0;
+}
+.rb-app-main > .rb-errsum {
+  margin: 0 0 var(--space-6);
+}
+.rb-stack-panels {
+  display: grid;
+  gap: var(--space-6);
+}
+/* Panels: one layer, a head and a foot separated by plain lines. */
+.rb-panel {
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.rb-panel-head {
+  padding: var(--space-6) var(--space-8) var(--space-5);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-panel-head h2 {
+  margin: 0;
+}
+.rb-panel-head p {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.rb-panel-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.rb-panel-body {
+  padding: var(--space-6) var(--space-8);
+}
+.rb-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-8);
+  border-top: var(--border-card) solid var(--line-soft);
+  background: var(--surface-sunken);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.rb-panel-foot-plain {
+  background: none;
+  justify-content: flex-start;
+}
+.rb-panel-tight {
+  padding: var(--space-5);
+}
+.rb-group + .rb-group {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-6);
+}
+.rb-grid-2 .rb-field {
+  margin-bottom: var(--space-6);
+}
+.rb-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+.rb-saved svg {
+  color: var(--success);
+}
+.rb-back {
+  padding-left: 0;
+}
+/* Vertical steps: the Kantha stitch joins the completed steps. */
+.rb-vsteps-wrap {
+  position: sticky;
+  top: var(--space-6);
+}
+.rb-vsteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rb-vsteps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+}
+.rb-vsteps li::before {
+  content: '';
+  position: absolute;
+  left: calc(1rem - 0.5px);
+  top: 2.25rem;
+  bottom: 0.25rem;
+  width: 1px;
+  background: repeating-linear-gradient(180deg, var(--stitch-pending) 0 4px, transparent 4px 8px);
+}
+.rb-vsteps li[data-state='done']::before {
+  left: calc(1rem - 1.5px);
+  width: var(--stitch-weight);
+  background: repeating-linear-gradient(
+    180deg,
+    var(--stitch) 0 var(--stitch-dash),
+    transparent var(--stitch-dash) calc(var(--stitch-dash) + var(--stitch-gap))
+  );
+}
+.rb-vsteps li:last-child::before {
+  display: none;
+}
+.rb-vstep-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  border: var(--border-control) solid var(--line-strong);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+.rb-vstep-mark svg {
+  width: 1rem;
+  height: 1rem;
+}
+.rb-vsteps li[data-state='done'] .rb-vstep-mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.rb-vsteps li[data-state='current'] .rb-vstep-mark {
+  border-color: var(--primary);
+  color: var(--primary-text);
+  box-shadow:
+    0 0 0 3px var(--canvas),
+    0 0 0 5px var(--marigold);
+}
+.rb-vstep-text {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  color: var(--ink);
+  padding-top: var(--space-1);
+}
+.rb-vstep-text a {
+  color: var(--primary-text);
+}
+.rb-vstep-text a:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.rb-vsteps li[data-state='upcoming'] .rb-vstep-text {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.rb-vstep-state {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.rb-mstep {
+  display: none;
+}
+.rb-mstep progress,
+.rb-profile-meter progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--primary);
+}
+/* The summary on the right. */
+.rb-aside {
+  position: sticky;
+  top: var(--space-6);
+  display: grid;
+  gap: var(--space-4);
+}
+.rb-aside-title {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  margin: 0 0 var(--space-3);
+}
+.rb-kv {
+  margin: 0 0 var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+.rb-kv div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.rb-kv dt {
+  color: var(--ink-muted);
+}
+.rb-kv dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.rb-aside .rb-small {
+  margin: 0 0 var(--space-2);
+}
+/* Profile. */
+.rb-profile-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 18rem);
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-6) var(--space-8);
+  margin-bottom: var(--space-8);
+}
+.rb-avatar {
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.rb-profile-id p {
+  margin: 0;
+}
+.rb-profile-name {
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+.rb-verified {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: 0.875rem;
+  color: var(--success-text);
+}
+/* More specific than .rb-profile-id p (margin: 0), so the rule needs no !important. */
+.rb-profile-id .rb-verified {
+  margin-top: var(--space-2);
+}
+.rb-verified span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.rb-verified svg {
+  width: 1rem;
+  height: 1rem;
+}
+.rb-profile-meter p {
+  margin: 0 0 var(--space-2);
+  display: flex;
+  flex-direction: column;
+}
+.rb-secnav {
+  position: sticky;
+  top: var(--space-6);
+}
+.rb-secnav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.rb-secnav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-base);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.rb-secnav a svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--success);
+}
+.rb-secnav a:hover {
+  background: var(--surface-hover);
+}
+.rb-secnav a:active {
+  background: var(--primary-soft);
+}
+.rb-secnav a:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.rb-secnav a[aria-current='true'] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.rb-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-8);
+}
+.rb-dl dt {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ink-muted);
+}
+.rb-dl dd {
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+}
+.rb-dd-sub {
+  display: block;
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+.rb-panel .rb-btn-sm svg {
+  width: 1rem;
+  height: 1rem;
+}
+/* Tablet and phone: one column; the steps become one progress line. */
+@media (max-width: 75rem) {
+  .rb-app {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+  .rb-aside {
+    grid-column: 2;
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 60rem) {
+  .rb-app,
+  .rb-app-2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .rb-aside {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-secnav {
+    display: none;
+  }
+  /* Owner answer Q2: the steps are not seen, but a screen reader reads them. A focused done-step
+     link shows them again, so the focus is seen (WCAG 2.4.7). */
+  .rb-sr-narrow:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rb-vsteps-wrap:focus-within {
+    position: static;
+  }
+  .rb-mstep {
+    display: block;
+    margin-bottom: var(--space-5);
+  }
+  .rb-mstep p {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+  }
+  .rb-mstep span {
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+  }
+  .rb-profile-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .rb-profile-meter {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 40rem) {
+  .rb-panel-head,
+  .rb-panel-body,
+  .rb-panel-foot,
+  .rb-profile-card {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+  .rb-grid-2,
+  .rb-dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-panel-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .rb-panel-foot .rb-btn-primary {
+    width: 100%;
+  }
+  .rb-apphead h1 {
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+  }
+  .rb-panel-head-row:has(> .rb-saved) {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .rb-back {
+    align-self: center;
+  }
+}
+/* The fee in 2 parts, as the legacy form shows it. */
+.rb-fee {
+  margin: 0;
+  max-width: 24rem;
+}
+.rb-fee div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-fee dt {
+  color: var(--ink-muted);
+}
+.rb-fee dd {
+  margin: 0;
+  font-weight: 600;
+}
+.rb-fee .rb-fee-total {
+  border-bottom: 0;
+}
+.rb-fee .rb-fee-total dt {
+  color: var(--ink);
+  font-weight: 700;
+}
+.rb-fee .rb-fee-total dd {
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.rb-stack-panels > .rb-notice {
+  margin: 0;
+}
+
+/* ---------- Corrections of the recipes (phase B) ---------- */
+/* The close button of a modal stays inside the head: no negative margin (TC-R1-38-81). */
+.rb-modal-close {
+  margin: 0;
+}
+/* The modal is a native dialog element: no padding of the browser, and the dialog stays inside the
+ * screen at 320 px. */
+dialog.rb-modal {
+  padding: 0;
+  max-width: min(520px, calc(100vw - 2 * var(--space-4)));
+  color: var(--ink);
+}
+dialog.rb-modal::backdrop {
+  background: var(--overlay);
+}
+
+/* A toggle that the server hides (no JavaScript yet) stays hidden where the CSS shows it. */
+button.rb-display-toggle[hidden],
+button.rb-menu-btn[hidden] {
+  display: none;
+}
