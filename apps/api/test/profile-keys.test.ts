@@ -71,10 +71,11 @@ async function asMigrator(
 }
 
 // The answer is 500 internal_error, and the app wrote exactly 1 line aadhaar_decrypt_failed for
-// the request, with the keys event, accountId, keyId, requestId and the base fields only. No line
-// profile_read_failed.
+// the request, with the keys event, accountId, keyId, requestId and the base fields only (`base`:
+// the names from a login line of R1-06). No line profile_read_failed.
 function expectDecryptFailed(
   c: ApiApp,
+  base: readonly string[],
   res: request.Response,
   expected: { accountId: string; keyId: string },
 ): void {
@@ -83,7 +84,7 @@ function expectDecryptFailed(
   expect(lines).toHaveLength(1);
   const line = lines[0] ?? {};
   expect(Object.keys(line).sort()).toStrictEqual(
-    [...new Set([...baseFieldNames(c), 'event', 'accountId', 'keyId', 'requestId'])].sort(),
+    [...new Set([...base, 'event', 'accountId', 'keyId', 'requestId'])].sort(),
   );
   expect(line).toMatchObject({ event: EVENT, ...expected, requestId: requestIdOf(res) });
   expect(
@@ -143,7 +144,7 @@ describe('the Aadhaar keys of the profile', () => {
     const lost = await w.getProfile(k2);
     expect(lost.status).toBe(500);
     expect(lost.body).toStrictEqual({ error: 'internal_error', requestId: requestIdOf(lost) });
-    expectDecryptFailed(c3, lost, { accountId: a2.id, keyId: 'k1' });
+    expectDecryptFailed(c3, baseFieldNames(c1), lost, { accountId: a2.id, keyId: 'k1' });
     expect(eventsOf(c3, EVENT)).toHaveLength(1);
 
     // No log line of the 3 apps holds a key.
@@ -175,7 +176,7 @@ describe('the Aadhaar keys of the profile', () => {
     );
     const a = await w.getProfile(k2);
     answers.push(a);
-    expectDecryptFailed(c, a, { accountId: a2.id, keyId: 'k2' });
+    expectDecryptFailed(c, baseFieldNames(c), a, { accountId: a2.id, keyId: 'k2' });
 
     // (b) 1 bit of the last byte of u1 changes.
     const flipped = Buffer.from(source.bytes);
@@ -188,7 +189,7 @@ describe('the Aadhaar keys of the profile', () => {
     );
     const b = await w.getProfile(k1);
     answers.push(b);
-    expectDecryptFailed(c, b, { accountId: a1.id, keyId: 'k2' });
+    expectDecryptFailed(c, baseFieldNames(c), b, { accountId: a1.id, keyId: 'k2' });
 
     // (c) The key ID of u1 is k9.
     await asMigrator(w, (client) =>
@@ -199,7 +200,7 @@ describe('the Aadhaar keys of the profile', () => {
     );
     const cc = await w.getProfile(k1);
     answers.push(cc);
-    expectDecryptFailed(c, cc, { accountId: a1.id, keyId: 'k9' });
+    expectDecryptFailed(c, baseFieldNames(c), cc, { accountId: a1.id, keyId: 'k9' });
 
     expect(eventsOf(c, EVENT)).toHaveLength(3);
     for (const res of answers) {
