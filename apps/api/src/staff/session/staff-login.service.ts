@@ -143,7 +143,10 @@ export class StaffLoginService {
   }
 
   // The log out of the session of the token. No session: nothing to do (not an error). Else the
-  // session ends in 1 withAudit with the action staff.logout.
+  // audit event staff.logout commits first, and then the session ends. When the audit write
+  // fails, the session stays and the answer is 500: a retry writes the event and ends the
+  // session. When the end fails after the commit, the answer is 500 too, and a retry ends the
+  // session (with 1 more staff.logout event).
   logout(input: { token: string } & StaffLoginContext): Promise<void> {
     return this.guarded(input, () => this.end(input));
   }
@@ -448,9 +451,8 @@ export class StaffLoginService {
       objectType: STAFF_OBJECT_TYPE,
       objectId: account.id,
     });
-    await withAudit(db, context, async () => {
-      await sessions.end(input.token);
-    });
+    await withAudit(db, context, () => Promise.resolve());
+    await sessions.end(input.token);
     this.logger.info(
       { event: 'staff_logout', accountId: account.id, ip: input.ip, requestId: input.requestId },
       'staff logout',

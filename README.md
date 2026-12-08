@@ -1337,7 +1337,9 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   again: when the codes are used, a super admin resets the 2FA.
 - `DELETE /admin/v1/session` (public; it reads the session cookie): ends the session, writes 1
   audit event `staff.logout`, and gives `204` with the session cookie and `Max-Age=0`. With no
-  session it gives `204` and writes no audit row.
+  session it gives `204` and writes no audit row. The audit event commits before the session ends:
+  when the audit write or the end fails, the answer is `500`, the session can stay, and a retry ends
+  it.
 - `GET /admin/v1/me` (a session): the own account and the own active grants.
 - `PUT /admin/v1/me/password` (a session), body `{ "currentPassword", "newPassword" }` (each 1 to
   1024 characters, else `400`): the password change. See
