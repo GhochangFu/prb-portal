@@ -19,6 +19,17 @@ absolute;">`, and the browser reports no CSP error for it. The tests count the `
 other than `next-route-announcer`, and they also check that the page logs no CSP error. This is a
 decision of the lead agent, not an owner decision.
 
+**Lead change L3 (2026-12-08).** TC-R1-38-86 asks for 0 characters in U+0900 to U+097F. Bengali text
+uses the danda `।` (U+0964) and the double danda `॥` (U+0965) as full stops. Unicode puts them in
+that block, but their script is "Common", not Devanagari. So the test counts the characters of
+U+0900 to U+097F other than U+0964 and U+0965. This is a decision of the lead agent, not an owner
+decision.
+
+**Lead change L4 (2026-12-08).** TC-R1-38-88 compares the token values of the 2 apps. The CSS
+minifier of `next build` writes the same colour in other forms (`#ffffff` as `#fff`,
+`rgba(0,0,0,0.7)` as `#000000b3`). So the test compares each colour as its red, green, blue and
+alpha values, not as text. This is a decision of the lead agent, not an owner decision.
+
 This file covers **phase B only**: the package `packages/ui` (tokens, self-hosted fonts, the shell,
 the form-step frame, the components of the mockups) and its use in `apps/portal` and
 `apps/console`. Phase A (UX design and mockups) is done and merged. Its test cases are not here.
