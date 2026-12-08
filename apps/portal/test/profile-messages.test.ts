@@ -57,4 +57,46 @@ describe('the error texts of the profile forms', () => {
     expect(errorKey('personal', 'fatherName', 'pin_invalid')).toBe(GENERIC);
     expect(errorKey('personal', 'unknown', 'required')).toBe(GENERIC);
   });
+
+  it('TC-R1-12-68 (texts) each field code of the address form has a text in en and bn', () => {
+    const pairs: [path: string, codes: string[]][] = [
+      ['line', TEXT_CODES],
+      ['postOffice', TEXT_CODES],
+      ['railwayStation', TEXT_CODES],
+      ['pinCode', ['required', 'pin_invalid']],
+      ['districtCode', ['required', 'master_unknown', 'master_inactive']],
+      ['subdivisionCode', ['required', 'master_unknown', 'master_inactive', 'master_mismatch']],
+      ['policeStationCode', ['required', 'master_unknown', 'master_inactive', 'master_mismatch']],
+    ];
+    for (const prefix of ['permanent', 'communication']) {
+      for (const [field, codes] of pairs) {
+        for (const code of codes) {
+          const key = errorKey('address', `${prefix}.${field}`, code);
+          const name = `${prefix}.${field} ${code}`;
+          expect(key, name).not.toBe(GENERIC);
+          expect(en[key], name).toBeTruthy();
+          expect(bn[key], name).toBeTruthy();
+        }
+      }
+    }
+    const text = (path: string, code: string): string | undefined =>
+      en[errorKey('address', path, code)];
+    expect(text('permanent.policeStationCode', 'required')).toBe('Select your police station');
+    expect(text('permanent.pinCode', 'pin_invalid')).toBe(
+      'Enter the PIN code as 6 digits, like 713303',
+    );
+    expect(text('permanent.pinCode', 'required')).toBe(text('permanent.pinCode', 'pin_invalid'));
+    expect(text('permanent.policeStationCode', 'master_mismatch')).toBe(
+      'Select a police station of the chosen subdivision',
+    );
+    expect(text('permanent.subdivisionCode', 'master_mismatch')).toBe(
+      'Select a subdivision of the chosen district',
+    );
+    expect(text('permanent.districtCode', 'master_inactive')).toBe(
+      'This district is not in the list now. Select another one.',
+    );
+    expect(text('permanent.districtCode', 'master_unknown')).toBe(
+      text('permanent.districtCode', 'master_inactive'),
+    );
+  });
 });
