@@ -6,6 +6,7 @@ import {
   formatMobile,
   initialsOf,
 } from '../components/profile/format.js';
+import { logInHref } from '../lib/profile-paths.js';
 
 // ADDR1 with the masters of M0 (the test-case file, section "In all sections").
 const ADDR1: AddressView = {
@@ -29,6 +30,11 @@ describe('the formats of the profile read view', () => {
     expect(initialsOf('অনন্যা মণ্ডল')).toBe('অম');
     expect(initialsOf('SK. RAHAMAN')).toBe('SR');
     expect(initialsOf('  RAHAMAN ')).toBe('R');
+    // Each white space between the words: a tab, 2 spaces, a no-break space, a new line.
+    expect(initialsOf('ANANYA\tMONDAL')).toBe('AM');
+    expect(initialsOf('ANANYA  KUMARI\u00a0MONDAL')).toBe('AM');
+    expect(initialsOf('অনন্যা\nমণ্ডল')).toBe('অম');
+    expect(initialsOf(' \t ')).toBe('');
     expect(formatMobile('9876500001')).toBe('+91 98765 00001');
     expect(aadhaarMask('2346')).toBe('XXXX XXXX 2346');
     expect(addressLine(ADDR1, 'en')).toBe(
@@ -37,5 +43,12 @@ describe('the formats of the profile read view', () => {
     expect(addressLine(ADDR1, 'bn')).toBe(
       '12/3 Station Road, Ushagram, আসানসোল (উত্তর), পশ্চিম বর্ধমান 713303',
     );
+  });
+});
+
+describe('the log-in page of the profile page', () => {
+  it('TC-R1-12-72 (paths) the log-in URL has the return path of the profile page in the same language', () => {
+    expect(logInHref('en')).toBe('/log-in?returnTo=%2Fprofile');
+    expect(logInHref('bn')).toBe('/bn/log-in?returnTo=%2Fbn%2Fprofile');
   });
 });

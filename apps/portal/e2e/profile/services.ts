@@ -1,13 +1,14 @@
-// The global setup of the profile tests (planner decisions P16, P17). It starts, in the Playwright
-// process: PostgreSQL of @prb/test-world with all central migrations (state A), a Redis of its
-// own, the candidate group C (api/app) with the settings S2, the OTP service O (otp/app), the
-// notification worker W with the fake SMS adapter and the memory e-mail adapter, and the proxy of
-// the 1 origin. Each message of W is 1 JSON line in a file of a new temporary directory. The test
-// workers get the URLs, the 2 Aadhaar key texts and the path of the message file in the values
-// PRB_E2E_* of process.env. No value goes to a file of the repository.
+// The services of the profile tests (planner decisions P16, P17), in a process of their own: the
+// setup project (services.setup.ts) starts this file with Node.js, and the teardown project
+// (services.teardown.ts) stops it with SIGTERM. The process starts PostgreSQL of @prb/test-world
+// with all central migrations (state A), a Redis of its own, the candidate group C (api/app) with
+// the settings S2, the OTP service O (otp/app), the notification worker W with the fake SMS
+// adapter and the memory e-mail adapter, and the proxy of the 1 origin. Each message of W is 1
+// JSON line in a file of the temporary directory (argument 1). When all services are ready, the
+// process writes the state file (state.ts) with the URLs, the 2 Aadhaar key texts and the path of
+// the message file (the values PRB_E2E_*). No value goes to a file of the repository.
 import { appendFileSync, createWriteStream } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import {
@@ -20,30 +21,16 @@ import {
   type NotifyLogger,
   type SmsAdapter,
 } from '@prb/notify';
-import { startAuditWorld, type AuditWorld } from '@prb/test-world';
-import { accountTestEnv, notifyTestEnv, startOwnRedis, type OwnRedis } from '@prb/testing';
+import { startAuditWorld } from '@prb/test-world';
+import { accountTestEnv, notifyTestEnv, startOwnRedis } from '@prb/testing';
 import { createApp, loadApiConfig } from 'api/app';
 import { Redis } from 'ioredis';
 import { createApp as createOtpApp } from 'otp/app';
-import { API_PORT, E2E_ORIGIN, OTP_PORT, PORTAL_PORT, PROXY_PORT, startProxy } from './proxy';
+import { API_PORT, E2E_ORIGIN, OTP_PORT, PORTAL_PORT, PROXY_PORT, startProxy } from './proxy.ts';
+import { STATE_FILE, type ServicesState } from './state.ts';
 
 // The BullMQ prefix of C, O and W.
 const QUEUE_PREFIX = 'prb-e2e';
-
-// The things that the global teardown stops, in this order.
-export interface E2eServices {
-  stops: (() => Promise<unknown>)[];
-}
-
-const SERVICES = Symbol.for('prb.e2e.profile.services');
-
-export function e2eServices(): E2eServices | undefined {
-  return (globalThis as Record<symbol, E2eServices | undefined>)[SERVICES];
-}
-
-function setServices(services: E2eServices): void {
-  (globalThis as Record<symbol, E2eServices | undefined>)[SERVICES] = services;
-}
 
 function ignore(): void {
   // The errors of a closed Redis connection.
@@ -85,25 +72,23 @@ function fileLogger(file: string): NotifyLogger {
   return { info: line('info'), warn: line('warn'), error: line('error') };
 }
 
-export default async function globalSetup(): Promise<void> {
-  const stops: (() => Promise<unknown>)[] = [];
-  setServices({ stops });
-  const dir = await mkdtemp(join(tmpdir(), 'prb-e2e-'));
-  stops.push(() => rm(dir, { recursive: true, force: true }));
+// Starts each service. Each stop function goes into stops, the last started first.
+async function start(
+  dir: string,
+  stops: (() => Promise<unknown>)[],
+): Promise<Record<string, string>> {
   const messages = join(dir, 'messages.jsonl');
   await writeFile(messages, '');
 
-  let audit: AuditWorld | undefined;
-  let redis: OwnRedis | undefined;
-  try {
-    [audit, redis] = await Promise.all([startAuditWorld(), startOwnRedis()]);
-  } finally {
-    // The containers stop last.
-    stops.unshift(
-      async () => redis?.stop(),
-      async () => audit?.stop(),
-    );
-  }
+  // allSettled: a container that started is stopped also when the other did not start.
+  const [auditStart, redisStart] = await Promise.allSettled([startAuditWorld(), startOwnRedis()]);
+  // The containers stop last.
+  if (redisStart.status === 'fulfilled') stops.unshift(() => redisStart.value.stop());
+  if (auditStart.status === 'fulfilled') stops.unshift(() => auditStart.value.stop());
+  if (auditStart.status === 'rejected') throw auditStart.reason;
+  if (redisStart.status === 'rejected') throw redisStart.reason;
+  const audit = auditStart.value;
+  const redis = redisStart.value;
   await audit.stateA();
 
   // S2: the settings S1 of R1-06 and the Aadhaar key ring, with new keys at each run.
@@ -175,7 +160,7 @@ export default async function globalSetup(): Promise<void> {
   const centralAdmin = new URL(audit.adminUrl);
   centralAdmin.pathname = '/prb_central';
   const keys = (env.AADHAAR_ENC_KEYS ?? '').split(',').map((item) => item.split(':')[1] ?? '');
-  Object.assign(process.env, {
+  return {
     PRB_E2E_ADMIN_URL: centralAdmin.toString(),
     PRB_E2E_APP_URL: audit.appUrl,
     PRB_E2E_MIGRATOR_URL: audit.migratorUrl,
@@ -184,5 +169,54 @@ export default async function globalSetup(): Promise<void> {
     PRB_E2E_KEY2: keys[1] ?? '',
     PRB_E2E_MESSAGES: messages,
     PRB_E2E_OTP_URL: `http://127.0.0.1:${String(OTP_PORT)}`,
-  });
+  };
 }
+
+async function stopAll(stops: (() => Promise<unknown>)[]): Promise<void> {
+  for (const stop of stops.splice(0)) {
+    try {
+      await stop();
+    } catch (error) {
+      process.stderr.write(`stop failed: ${String(error)}\n`);
+    }
+  }
+}
+
+async function main(): Promise<void> {
+  const dir = process.argv[2];
+  if (dir === undefined) throw new Error('usage: node services.ts <temporary directory>');
+  const stops: (() => Promise<unknown>)[] = [];
+  let stopping = false;
+  const stop = (code: number): void => {
+    if (stopping) return;
+    stopping = true;
+    void stopAll(stops)
+      // The teardown (or the setup, after a failed start) removes the directory and its logs.
+      .then(() => rm(STATE_FILE, { force: true }))
+      .finally(() => process.exit(code));
+  };
+  // The listeners stay, so a signal that NestJS sends again after its own shutdown hook does not
+  // end the process before the containers stop.
+  process.on('SIGTERM', () => {
+    stop(0);
+  });
+  process.on('SIGINT', () => {
+    stop(0);
+  });
+  try {
+    const env = await start(dir, stops);
+    const state: ServicesState = { pid: process.pid, dir, env };
+    // Write, then rename: a reader never sees a part of the file. Only this user can read it.
+    const part = `${STATE_FILE}.${String(process.pid)}`;
+    await writeFile(part, JSON.stringify(state), { mode: 0o600 });
+    await rename(part, STATE_FILE);
+    process.stdout.write('services ready\n');
+  } catch (error) {
+    process.stderr.write(
+      `start failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
+    stop(1);
+  }
+}
+
+void main();

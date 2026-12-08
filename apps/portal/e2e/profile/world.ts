@@ -1,6 +1,6 @@
 // The world of the profile tests in the browser (section L of the test-case file): the values of
-// the conventions, and the helpers on the services of the global setup (the values PRB_E2E_* of
-// process.env). Before each test, reset() makes the state E: no account, no profile row, the
+// the conventions, and the helpers on the services of services.ts (the values PRB_E2E_* of the
+// state file). Before each test, reset() makes the state E: no account, no profile row, the
 // masters of M0, an empty Redis.
 import { readFile } from 'node:fs/promises';
 import {
@@ -24,6 +24,7 @@ import { Redis } from 'ioredis';
 import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
 import { E2E_ORIGIN } from './proxy';
+import { readState } from './state';
 
 export const ORIGIN = E2E_ORIGIN;
 export const T0 = new Date('2026-12-08T10:00:00.000Z');
@@ -140,6 +141,9 @@ export interface World {
   auditEvents(accountId: string): Promise<Row[]>; // the events of the actor, ordered by id
   checkChain(): Promise<ChainCheckResult[]>; // audit_link, then checkAuditChain of the 2 tables
   messages(): Promise<SentMessage[]>;
+  // The stored key ID of the Aadhaar number of the account becomes k9 (no key of the ring), so
+  // each read of the profile gives 500 (TC-R1-12-60). No trigger runs.
+  breakStoredAadhaar(accountId: string): Promise<void>;
   // The secret texts: the 5 Aadhaar values, their spaced forms, KEY1, KEY2, and the hex and
   // base64 forms of each stored ciphertext.
   secretTexts(): Promise<string[]>;
@@ -163,10 +167,11 @@ const M0_FILE = new URL(
   import.meta.url,
 );
 
+// A value PRB_E2E_* of the state file of the services.
 function setting(name: string): string {
-  const value = process.env[name];
+  const value = readState()?.env[name];
   if (value === undefined || value === '') {
-    throw new Error(`${name} is not set: the global setup of the profile tests did not run`);
+    throw new Error(`${name} is not set: the setup project of the profile tests did not run`);
   }
   return value;
 }
@@ -307,6 +312,14 @@ export function createWorld(connections: Connections): World {
         .filter((line) => line !== '')
         .map((line) => JSON.parse(line) as SentMessage);
     },
+    breakStoredAadhaar: (accountId) =>
+      asAdmin(async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query(
+          "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1::uuid",
+          [accountId],
+        );
+      }),
     async secretTexts() {
       const stored = await asAdmin(async (c) => {
         const result = await c.query<{ bytes: Buffer }>(

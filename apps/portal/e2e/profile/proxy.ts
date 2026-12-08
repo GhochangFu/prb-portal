@@ -45,6 +45,10 @@ function forward(upstreams: Upstreams, req: IncomingMessage, res: ServerResponse
       headers,
     },
     (answer) => {
+      // An answer that breaks off ends the answer to the browser.
+      answer.on('error', () => {
+        res.destroy();
+      });
       // The raw headers keep each Set-Cookie line and the order of the headers.
       res.writeHead(answer.statusCode ?? 502, answer.statusMessage, answer.rawHeaders);
       answer.pipe(res);
@@ -53,6 +57,14 @@ function forward(upstreams: Upstreams, req: IncomingMessage, res: ServerResponse
   upstream.on('error', () => {
     if (!res.headersSent) res.writeHead(502);
     res.end();
+  });
+  // A browser that stops a request (an abort) must not stop the test runner: each stream error
+  // ends the other side.
+  req.on('error', () => {
+    upstream.destroy();
+  });
+  res.on('error', () => {
+    upstream.destroy();
   });
   req.pipe(upstream);
 }

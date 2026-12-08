@@ -18,10 +18,6 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${String(port)}`,
     trace: 'off',
   },
-  // The services of the profile tests: PostgreSQL, Redis, the candidate group C, the OTP service,
-  // the notification worker and the proxy of 1 origin (planner decisions P16, P17).
-  globalSetup: './e2e/profile/global-setup.ts',
-  globalTeardown: './e2e/profile/global-teardown.ts',
   projects: [
     {
       name: 'chromium',
@@ -29,11 +25,26 @@ export default defineConfig({
       use: browser,
     },
     {
+      // The services of the profile tests: PostgreSQL, Redis, the candidate group C, the OTP
+      // service, the notification worker and the proxy of 1 origin (planner decisions P16, P17).
+      // Only the project `profile` needs them (and Docker).
+      name: 'profile-setup',
+      testDir: 'e2e/profile',
+      testMatch: 'services.setup.ts',
+      teardown: 'profile-teardown',
+    },
+    {
+      name: 'profile-teardown',
+      testDir: 'e2e/profile',
+      testMatch: 'services.teardown.ts',
+    },
+    {
       // The profile screens (R1-12): the browser uses the origin of the proxy, which sends
       // /candidate/v1/* to C and each other path to next start. The tests share 1 database, so
       // they run one at a time.
       name: 'profile',
       testDir: 'e2e/profile',
+      dependencies: ['profile-setup'],
       fullyParallel: false,
       workers: 1,
       use: { ...browser, baseURL: E2E_ORIGIN },
