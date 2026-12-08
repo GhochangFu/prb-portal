@@ -25,7 +25,10 @@ describe('TC-R1-09-54 the age results do not depend on the time zone', () => {
         encoding: 'utf8',
       });
       const output = JSON.parse(text) as Output;
-      expect(output.zone).toBe(zone);
+      // ICU can give an older name of the same zone (Asia/Calcutta for Asia/Kolkata).
+      const canonical = new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions()
+        .timeZone;
+      expect(output.zone).toBe(canonical);
       expect(AGE_VECTORS.length).toBeGreaterThan(0);
       expect(output.results).toHaveLength(AGE_VECTORS.length);
       for (const { id, actual } of output.results) {

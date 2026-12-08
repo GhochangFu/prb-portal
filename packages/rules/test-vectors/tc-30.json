@@ -1,0 +1,147 @@
+[
+  {
+    "id": "tc30-hidden-chain",
+    "tc": "TC-R1-09-30",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "a",
+            "section": "main",
+            "type": "yes_no",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false
+          },
+          {
+            "id": "b",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": false,
+            "options": [
+              {
+                "code": "x",
+                "label": {
+                  "en": "X",
+                  "bn": "এক্স"
+                }
+              },
+              {
+                "code": "y",
+                "label": {
+                  "en": "Y",
+                  "bn": "ওয়াই"
+                }
+              }
+            ],
+            "showIf": {
+              "op": "is_true",
+              "field": "a"
+            }
+          },
+          {
+            "id": "c",
+            "section": "main",
+            "type": "text",
+            "label": {
+              "en": "Label",
+              "bn": "লেবেল"
+            },
+            "required": true,
+            "maxLength": 10,
+            "showIf": {
+              "op": "eq",
+              "field": "b",
+              "value": "x"
+            }
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [
+        {
+          "id": "d1",
+          "label": {
+            "en": "Doc",
+            "bn": "নথি"
+          },
+          "requiredIf": {
+            "op": "eq",
+            "field": "b",
+            "value": "x"
+          }
+        }
+      ]
+    },
+    "values": {
+      "a": false,
+      "b": "x"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "a": false
+        },
+        "visibleFields": [
+          "a"
+        ],
+        "requiredFields": [],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": []
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  }
+]

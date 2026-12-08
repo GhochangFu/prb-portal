@@ -1,0 +1,2050 @@
+[
+  {
+    "id": "tc46-k1",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k1",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k1",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k1",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1994-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc46-k2",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k2",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k2",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k2",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1991-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc46-k3",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k3",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k3",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k3",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1991-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc46-k4",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k4",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k4",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k4",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1989-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc46-k5",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k5",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k5",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k5",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1986-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc46-k6",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k6",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k6",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k6",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1994-01-01",
+                "bornOnOrBefore": "2004-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc46-k7",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k7",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k7",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k7",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1991-01-01",
+                "bornOnOrBefore": "2004-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc46-k8",
+    "tc": "TC-R1-09-46",
+    "config": {
+      "schemaVersion": 1,
+      "version": "small-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "main",
+            "title": {
+              "en": "Main",
+              "bn": "মূল"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "band_key",
+            "section": "main",
+            "type": "pick_list",
+            "label": {
+              "en": "Band",
+              "bn": "ব্যান্ড"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "k1",
+                "label": {
+                  "en": "k1",
+                  "bn": "k1"
+                }
+              },
+              {
+                "code": "k2",
+                "label": {
+                  "en": "k2",
+                  "bn": "k2"
+                }
+              },
+              {
+                "code": "k3",
+                "label": {
+                  "en": "k3",
+                  "bn": "k3"
+                }
+              },
+              {
+                "code": "k4",
+                "label": {
+                  "en": "k4",
+                  "bn": "k4"
+                }
+              },
+              {
+                "code": "k5",
+                "label": {
+                  "en": "k5",
+                  "bn": "k5"
+                }
+              },
+              {
+                "code": "k6",
+                "label": {
+                  "en": "k6",
+                  "bn": "k6"
+                }
+              },
+              {
+                "code": "k7",
+                "label": {
+                  "en": "k7",
+                  "bn": "k7"
+                }
+              },
+              {
+                "code": "k8",
+                "label": {
+                  "en": "k8",
+                  "bn": "k8"
+                }
+              }
+            ]
+          },
+          {
+            "id": "dob",
+            "section": "main",
+            "type": "date",
+            "label": {
+              "en": "Birth",
+              "bn": "জন্ম"
+            },
+            "required": true
+          }
+        ],
+        "crossFieldRules": []
+      },
+      "eligibility": {
+        "rules": []
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F0",
+            "applicationFee": 0,
+            "processingCharge": 0,
+            "channels": {
+              "online": 0
+            }
+          }
+        ]
+      },
+      "documents": [],
+      "age": {
+        "birthDateField": "dob",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "k1",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k1"
+            },
+            "minYears": 18,
+            "maxYears": 30
+          },
+          {
+            "id": "k2",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k2"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k3",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k3"
+            },
+            "minYears": 18,
+            "maxYears": 33
+          },
+          {
+            "id": "k4",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k4"
+            },
+            "minYears": 18,
+            "maxYears": 35
+          },
+          {
+            "id": "k5",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k5"
+            },
+            "minYears": 18,
+            "maxYears": 38
+          },
+          {
+            "id": "k6",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k6"
+            },
+            "minYears": 20,
+            "maxYears": 30
+          },
+          {
+            "id": "k7",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k7"
+            },
+            "minYears": 20,
+            "maxYears": 33
+          },
+          {
+            "id": "k8",
+            "when": {
+              "op": "eq",
+              "field": "band_key",
+              "value": "k8"
+            },
+            "minYears": 20,
+            "maxYears": 35
+          }
+        ]
+      }
+    },
+    "values": {
+      "band_key": "k8",
+      "dob": "2000-01-01"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "small-v1",
+        "valuesUsed": {
+          "band_key": "k8",
+          "dob": "2000-01-01"
+        },
+        "visibleFields": [
+          "band_key",
+          "dob"
+        ],
+        "requiredFields": [
+          "band_key",
+          "dob"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "k8",
+              "outcome": "meets",
+              "value": "2000-01-01",
+              "limits": {
+                "bornOnOrAfter": "1989-01-01",
+                "bornOnOrBefore": "2004-01-01"
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F0",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 0
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  }
+]
