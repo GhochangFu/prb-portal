@@ -62,6 +62,10 @@ export function openPointsMarkdown(points: OpenPoint[], reports: RunnerReport[])
         '',
         `Recommendation: ${point.recommendation}`,
         '',
+        point.decision === undefined
+          ? 'Decision: open'
+          : `Decision (${point.decision.date}): ${point.decision.text}`,
+        '',
         differencesLine(differencesOf(point.id, reports)),
         '',
       ].join('\n'),

@@ -8,7 +8,7 @@ export type { DriveConfigResult, DriveFacts, EditWindowFacts } from './types.js'
 export { compareDriveConfigs } from './compare.js';
 export type { CompareResult, ConfigChange } from './compare.js';
 export { parseOpenPoints } from './open-points.js';
-export type { OpenPoint, OpenPointsResult } from './open-points.js';
+export type { OpenPoint, OpenPointDecision, OpenPointsResult } from './open-points.js';
 export { evaluateCandidate, runDrive } from './runner.js';
 export type { DriveFiles } from './runner.js';
 export { reportText } from './report.js';

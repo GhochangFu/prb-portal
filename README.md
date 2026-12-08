@@ -1340,8 +1340,10 @@ The engine uses these proposals. They are not owner decisions yet.
   Board can confirm the rule of the advertisements.
 - **Q2. No age band.** When no band applies to the candidate, the age rule does not meet, with the
   reason `no_band`. The test candidates of R1-10 must show this configuration gap before publish.
-- **Q4. Service length.** Service start is the reference date minus the years, then the months,
-  then the days. R1-10 compares the 2024 drives with the legacy results.
+- **Q4. Service length.** Owner decision O4 (2026-12-08): whole years, as legacy. `min_service`
+  compares the service years with the limit (a limit has 0 months and 0 days).
+  `min_age_after_service` meets when the candidate is born on or before the reference date minus
+  (the minimum age + the service years). The months and days of the service are not used.
 - **Q5. A rule that does not apply.** An eligibility rule whose `when` is false is not in the
   result list.
 
@@ -1360,7 +1362,7 @@ database, with audit rows.
 | `drives/<driveCode>/v<version>.json`            | The configuration. Written by hand; Prettier format.                                               |
 | `drives/<driveCode>/v<version>.candidates.json` | The made-up test candidates of the version, with the expected result of each. No real person data. |
 | `drives/<driveCode>/v<version>.report.json`     | The committed runner report of the version. The browser test compares with it.                     |
-| `drives/open-points.json`                       | The questions for the owner (O1 to O19): legacy rules that the files do not copy as they are.      |
+| `drives/open-points.json`                       | The questions for the owner (O1 to O20) and the owner decisions.                                   |
 
 The 4 drives of design §11.4 are `kp_si_2023` (exam 31), `kp_cons_2024` (exam 32),
 `wbp_si_2024` (exam 33) and `wbp_cons_2024` (exam 34). Their test candidates are the acceptance
@@ -1476,9 +1478,12 @@ repeated run of the same version writes no row.
 ### Open points
 
 The open points for the owner are in [drives/open-points.json](drives/open-points.json) (O1 to
-O19). Each has the source, the drives, what the files do now, the options and a recommendation of
-the planner. Option A is what the files do now. They are not owner decisions.
-`pnpm --filter @prb/drive-config cli open-points` prints them as Markdown. Each point shows the
+O20). Each has the source, the drives, what the files do now, the options, a recommendation of the
+planner and, once the owner answers, a `decision` (`date` and `text`). The owner decided each point
+on 2026-12-08: O4 = B (whole years of service, see Q4), O12 follows O4, the others A. O20 (the
+eligibility for each vacancy type) is for R1-11 and R1-22.
+`pnpm --filter @prb/drive-config cli open-points` prints them as Markdown, with the line
+`Decision (<date>): <text>` (or `Decision: open`). Each point shows the
 test candidates whose engine result differs from the legacy result (at most 10 ids, then the
 number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
 of the root is not valid (1 line on stderr for each error).

@@ -92,7 +92,7 @@ describe('TC-R1-10-36 the committed folder drives/', () => {
     },
   );
 
-  it('TC-R1-10-36 (open points) each openPoint of a candidate is in the list, and each of O1 to O19 is used', () => {
+  it('TC-R1-10-36 (open points) each openPoint of a candidate is in the list, and each of O1 to O20 is used', () => {
     const ids = openPoints().map((point) => point.id);
     const used = new Map<string, number>(ids.map((id) => [id, 0]));
     const count = (openPoint: string, where: string) => {
@@ -117,9 +117,10 @@ describe('TC-R1-10-36 the committed folder drives/', () => {
       }
     }
     // O8 is for the edit item R1-22. O18 is a fact of the configuration (the edit window times,
-    // TC-R1-10-58), not a result of a candidate.
+    // TC-R1-10-58), not a result of a candidate. O20 (each vacancy type) is for R1-11 and R1-22:
+    // R1-10 has no vacancy type (TC-R1-10-95).
     const unused = [...used].filter(([, uses]) => uses === 0).map(([id]) => id);
-    expect(unused).toStrictEqual(['O8', 'O18']);
+    expect(unused).toStrictEqual(['O8', 'O18', 'O20']);
     expect(openPoints().find((point) => point.id === 'O8')?.current).toContain('R1-22');
   });
 });

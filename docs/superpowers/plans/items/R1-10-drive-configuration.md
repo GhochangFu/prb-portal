@@ -322,9 +322,11 @@ Order and stop rules (they make the "exactly 1 error" results of the test cases)
 ### Open point list `drives/open-points.json`
 
 `{ "formatVersion": 1, "points": [ { "id", "source", "drives", "current", "question", "options",
-"recommendation" } ] }`. `id`: `^O[1-9][0-9]{0,2}$`, unique. `source`, `current`, `question`,
+"recommendation", "decision"? } ] }`. `id`: `^O[1-9][0-9]{0,2}$`, unique. `source`, `current`, `question`,
 `recommendation`: text, 1 to 1,000 code points. `drives`: 1 to 20 drive codes. `options`: 2 to 5
-texts. A missing file is an empty list. The content of O1 to O19 is in "Open points for the owner".
+texts. `decision` (optional, added by the owner review of #36): `{ "date", "text" }`, an ISO date
+and a text of 1 to 1,000 code points; a point without it is open. A missing file is an empty list.
+The content of O1 to O20 is in "Open points for the owner".
 
 ### Runner result and report (`@prb/drives`)
 
@@ -602,7 +604,7 @@ candidate. `gapFields`: exam 31 `category`, `gender`, `domicile_state`, `departm
 
 ```
 drives/
-  open-points.json                          O1 to O19 (hand-written, Prettier)
+  open-points.json                          O1 to O20 (hand-written, Prettier)
   kp_si_2023/v1.json  v1.candidates.json  v1.report.json        exam 31
   kp_cons_2024/v1.json  v1.candidates.json  v1.report.json      exam 32
   wbp_si_2024/v1.json  v1.candidates.json  v1.report.json       exam 33
@@ -2002,6 +2004,16 @@ the planner; it is not an owner decision.
 | O17 | doc 07 §7, §7.1    | 31 to 34 | Is there a challan payment channel?                                                                                                                 | A: no; only `online` and `esahaj` (design §13, §8.7). B: a challan channel with the bank charge of Rs. 36.                                                               | A. All legacy payments of the 4 drives were online.                                                           |
 | O18 | doc 07 §2          | 31 to 34 | Which times does an edit window have?                                                                                                               | A: 00:00:00 of the first day to 23:59:59 of the last day, IST. B: other times of the Board.                                                                              | A.                                                                                                            |
 | O19 | doc 07 §6          | 31 to 34 | 4 legacy rules need a new part of the library. Are they necessary?                                                                                  | A: yes, in a later item: MSP from-year, Class X year not before the birth year, the year of a previous attempt, the language list by district. B: no.                    | A. 3 rules need a part "compare with the year of a date field"; the language list needs the masters of R1-12. |
+
+**Owner decisions (2026-12-08, review of #36).** Each point has a `decision` in
+`drives/open-points.json`. O4 is closed with option B: (1) whole years of service (age = full years
+on the reference date; service = ServiceYear only; pass if ServiceYear >= 3 and age - ServiceYear >=
+18; no exact service start date); (2) the bands come from the configuration with the legacy
+MST_Category values (exam 34: C the OA band, H and V the Ex band; exam 32: C the OA band, H the
+normal band, V the Ex band). R1-10 changes `@prb/rules` for it (TC-R1-10-93). O12 follows O4. O1 to
+O3, O5 to O11 and O13 to O19: option A. New point O20 (source: the related rule of O4, doc 07 §5;
+all 4 drives): a candidate competes for several vacancy types together; R1-11 and R1-22 build the
+eligibility for each vacancy type (decision A); R1-10 does not (TC-R1-10-95).
 
 ## Changes to the test-case proposals
 

@@ -11,7 +11,11 @@
         "A: the bands of MST_Category (G 20 to 30, with E and O).",
         "B: the bands of MST_Category_OLD_EID33 (G 20 to 27)."
       ],
-      "recommendation": "A. 13,341 submitted UR applications need the higher bands. The Board confirms with the advertisement."
+      "recommendation": "A. 13,341 submitted UR applications need the higher bands. The Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O2",
@@ -23,7 +27,11 @@
         "A: no, the normal band (legacy result).",
         "B: yes, the departmental band for each state."
       ],
-      "recommendation": "A, until the Board confirms with the advertisement."
+      "recommendation": "A, until the Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O3",
@@ -35,19 +43,27 @@
         "A: 18 to 40 (the legacy dates and the legacy result).",
         "B: the MaxAgeEx values 33, 36 and 38."
       ],
-      "recommendation": "A. The Board confirms with the advertisement."
+      "recommendation": "A. The Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O4",
       "source": "doc 07 §8 point 4",
       "drives": ["kp_cons_2024", "wbp_cons_2024"],
-      "current": "min_age_after_service uses the exact service length; legacy uses whole years. The engine is not changed.",
+      "current": "min_service and min_age_after_service use whole years of service (owner decision O4, 2026-12-08). R1-10 changed the engine.",
       "question": "\"Age minus service is 18 or more\": with the exact service length, or with whole years as legacy?",
       "options": [
         "A: the exact length (@prb/rules now; stricter in 5 test cases of each drive).",
         "B: whole years as legacy (a new option of the part, a developer change of @prb/rules)."
       ],
-      "recommendation": "B before a real drive uses a service band, as a small item of its own. R1-10 does not change the engine."
+      "recommendation": "B before a real drive uses a service band.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "B: whole years, as legacy. (1) Age is the full years of age on the reference date; the service is ServiceYear only (the months and days are not used); pass if ServiceYear >= MinYrExp (3) and age - ServiceYear >= MinAgeEx (18); no exact service start date. (2) The bands come from the configuration with the legacy MST_Category values (normal, Ex and OA bands), not \"category benefit + service benefit\": exam 34 C uses the OA band, H and V the Ex band (1984-01-01); exam 32 C uses the OA band, H the normal band, V the Ex band. Inside the normal band of the category and gender the service claim does not matter for the age check. O12 follows O4."
+      }
     },
     {
       "id": "O5",
@@ -59,7 +75,11 @@
         "A: the full fee, as the legacy form charged.",
         "B: another fee from the advertisement."
       ],
-      "recommendation": "A. No legacy application has these categories."
+      "recommendation": "A. No legacy application has these categories.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O6",
@@ -71,7 +91,11 @@
         "A: yes, as legacy (exam 32 the normal band, exam 34 the ex-serviceman band).",
         "B: the same band in both."
       ],
-      "recommendation": "A, until the Board confirms each advertisement."
+      "recommendation": "A, until the Board confirms each advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O7",
@@ -83,7 +107,11 @@
         "A: no minimum; the form asks the length (legacy result).",
         "B: a minimum of 6 years, as the legacy table says."
       ],
-      "recommendation": "A."
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O8",
@@ -95,7 +123,11 @@
         "A: not in the R1-10 files; the edit item R1-22 configures the matrix.",
         "B: R1-22 copies the legacy matrix as it is."
       ],
-      "recommendation": "A. The Board gives the correct matrix for R1-22."
+      "recommendation": "A. The Board gives the correct matrix for R1-22.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O9",
@@ -107,7 +139,11 @@
         "A: a fixed highest year in each file (2023 in the 4 files).",
         "B: a new part \"not after the year of the reference date\"."
       ],
-      "recommendation": "A."
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O10",
@@ -119,7 +155,11 @@
         "A: yes (design §8.2; a direct request with wrong years is refused).",
         "B: only in the browser, as legacy."
       ],
-      "recommendation": "A."
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O11",
@@ -131,19 +171,27 @@
         "A: the rule of R1-09 (born-on-or-before goes back to 28 February, born-on-or-after goes forward to 1 March).",
         "B: another rule of the Board."
       ],
-      "recommendation": "A. It agrees with doc 07 §3. No 2023–2024 drive had such a reference date."
+      "recommendation": "A. It agrees with doc 07 §3. No 2023–2024 drive had such a reference date.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O12",
       "source": "R1-09 Q4",
       "drives": ["kp_cons_2024", "wbp_cons_2024"],
-      "current": "Service length at the end of a month (date arithmetic of R1-09).",
+      "current": "Whole years of service (owner decision O4): the months and days of the service are not used, so no date arithmetic is needed.",
       "question": "Service length when the month of the result has no such day (for example 31 March minus 1 month)?",
       "options": [
         "A: the date arithmetic of R1-09 (the last day of the month).",
         "B: whole years only (see O4)."
       ],
-      "recommendation": "The same decision as O4."
+      "recommendation": "The same decision as O4.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "B, as O4: whole years only."
+      }
     },
     {
       "id": "O13",
@@ -152,7 +200,11 @@
       "current": "A rule whose when is false is not in the rule list.",
       "question": "Is a rule whose condition does not apply left out of the eligibility list?",
       "options": ["A: yes (R1-09 now).", "B: it is in the list as \"does not apply\"."],
-      "recommendation": "A. The first screen with the list (R1-13) can ask again."
+      "recommendation": "A. The first screen with the list (R1-13) can ask again.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O14",
@@ -161,7 +213,11 @@
       "current": "A fee row with an unknown when gives no fee (missing_value).",
       "question": "A fee row needs a value that the candidate did not give: which fee shows?",
       "options": ["A: no fee, with the code missing_value.", "B: the highest fee of the drive."],
-      "recommendation": "A."
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O15",
@@ -173,7 +229,11 @@
         "A: another state is refused (domicile_ur); EWS = Yes is allowed with E.",
         "B: E is allowed for each state."
       ],
-      "recommendation": "A (doc 07 §6)."
+      "recommendation": "A (doc 07 §6).",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O16",
@@ -185,7 +245,11 @@
         "A: no (legacy result; the OA dates of the table were not used).",
         "B: yes, the OA band."
       ],
-      "recommendation": "A, until the Board confirms with the advertisement."
+      "recommendation": "A, until the Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O17",
@@ -197,7 +261,11 @@
         "A: no; only online and esahaj (design §13, §8.7).",
         "B: a challan channel with the bank charge of Rs. 36."
       ],
-      "recommendation": "A. All legacy payments of the 4 drives were online."
+      "recommendation": "A. All legacy payments of the 4 drives were online.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O18",
@@ -209,7 +277,11 @@
         "A: 00:00:00 of the first day to 23:59:59 of the last day, IST.",
         "B: other times of the Board."
       ],
-      "recommendation": "A."
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
     },
     {
       "id": "O19",
@@ -221,7 +293,27 @@
         "A: yes, in a later item: MSP from-year, Class X year not before the birth year, the year of a previous attempt, the language list by district.",
         "B: no."
       ],
-      "recommendation": "A. 3 rules need a part \"compare with the year of a date field\"; the language list needs the masters of R1-12."
+      "recommendation": "A. 3 rules need a part \"compare with the year of a date field\"; the language list needs the masters of R1-12.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O20",
+      "source": "owner decision O4 (2026-12-08), related rule; doc 07 §5",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "R1-10 gives 1 result for each candidate and has no vacancy type. A candidate with a service claim is checked with the band of the service group, and the service rules (min_service, min_age_after_service) decide the result.",
+      "question": "A candidate competes for several vacancy types together (for example the general vacancy and the vacancy of the service group). How does the portal give the eligibility for each vacancy type?",
+      "options": [
+        "A: R1-11 adds the vacancy types to the seat matrix, and R1-22 checks each candidate for each vacancy type together. Inside the normal band of the category and gender the service claim does not matter for the general vacancy.",
+        "B: 1 result for each candidate, as R1-10 (a candidate who fails a service rule is eligible for no vacancy)."
+      ],
+      "recommendation": "A, in R1-11 and R1-22. R1-10 does not build vacancy types.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A: the owner rule \"a candidate competes for several vacancy types together\". R1-11 and R1-22 build it; R1-10 does not."
+      }
     }
   ]
 }
