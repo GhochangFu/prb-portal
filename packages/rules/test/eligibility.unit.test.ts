@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateApplication } from '../src/index.js';
+import type { JsonObject } from '../src/types.js';
+import { C1, R1, c1, fieldOf, listOf, objectOf, optionOf, parsed, s1 } from './support/fixtures.js';
+
+const S1P = parsed(s1());
+
+function run(values: unknown) {
+  return evaluateApplication(S1P, values);
+}
+
+function ageOf(result: { eligibility: { rules: { ruleId: string }[] } }) {
+  return result.eligibility.rules.find((rule) => rule.ruleId === 'age');
+}
+
+function firstOf(list: JsonObject[]): JsonObject {
+  const first = list[0];
+  if (first === undefined) {
+    throw new Error('empty list');
+  }
+  return first;
+}
+
+/** S1 with the category codes `CAT_P` and `CAT_Q` only. */
+function s4(): JsonObject {
+  return s1((config) => {
+    fieldOf(config, 'category').options = [
+      optionOf('CAT_P', 'Category P', 'শ্রেণি পি'),
+      optionOf('CAT_Q', 'Category Q', 'শ্রেণি কিউ'),
+    ];
+    fieldOf(config, 'ews').showIf = {
+      op: 'all',
+      of: [
+        { op: 'eq', field: 'category', value: 'CAT_P' },
+        { op: 'eq', field: 'domicile_state', value: 'WB' },
+      ],
+    };
+    const age = objectOf(config, 'age');
+    age.bands = listOf(age, 'bands').filter(
+      (b) => b.id !== 'ur_t' && b.id !== 'obc' && b.id !== 'scst_t' && b.id !== 'scst',
+    );
+    const ur = listOf(age, 'bands').find((b) => b.id === 'ur');
+    if (ur === undefined) {
+      throw new Error('no band ur');
+    }
+    ur.when = { op: 'eq', field: 'category', value: 'CAT_P' };
+    firstOf(listOf(objectOf(config, 'eligibility'), 'rules')).check = {
+      op: 'in',
+      field: 'category',
+      values: ['CAT_P'],
+    };
+    firstOf(listOf(config, 'documents')).requiredIf = {
+      op: 'eq',
+      field: 'category',
+      value: 'CAT_Q',
+    };
+    objectOf(config, 'fee').rows = [
+      {
+        id: 'FP',
+        when: { op: 'eq', field: 'category', value: 'CAT_P' },
+        applicationFee: 4321,
+        processingCharge: 0,
+        channels: { online: 0 },
+      },
+    ];
+  });
+}
+
+describe('TC-R1-09-41 gives each rule with the candidate own value', () => {
+  it('gives the eligibility of R1 and no domicile_category rule', () => {
+    const result = run(C1);
+    expect(result.eligibility).toEqual(R1.eligibility);
+    expect(result.eligibility.rules.map((rule) => rule.ruleId)).not.toContain('domicile_category');
+  });
+});
+
+describe('TC-R1-09-42 checks all rules, not only up to the first failure', () => {
+  it('lists the 3 rules and gives not_eligible', () => {
+    const result = run(c1({ domicile_state: 'OT', category: 'SC' }));
+    expect(result.eligibility.overall).toBe('not_eligible');
+    expect(result.eligibility.rules).toEqual([
+      {
+        ruleId: 'age',
+        bandId: 'scst',
+        outcome: 'meets',
+        value: '2000-06-15',
+        limits: { bornOnOrAfter: '1989-01-01', bornOnOrBefore: '2006-01-01' },
+      },
+      {
+        ruleId: 'domicile_category',
+        outcome: 'does_not_meet',
+        value: 'SC',
+        limits: { values: ['UR'] },
+      },
+      { ruleId: 'min_percent', outcome: 'meets', value: 62.5, limits: { min: 35 } },
+    ]);
+  });
+});
+
+describe('TC-R1-09-43 compares the marks with the limit', () => {
+  it('meets at 35', () => {
+    const result = run(c1({ class_x_percent: 35 }));
+    expect(result.eligibility.rules).toContainEqual({
+      ruleId: 'min_percent',
+      outcome: 'meets',
+      value: 35,
+      limits: { min: 35 },
+    });
+  });
+
+  it('does not meet at 34.99', () => {
+    const result = run(c1({ class_x_percent: 34.99 }));
+    expect(result.eligibility.rules).toContainEqual({
+      ruleId: 'min_percent',
+      outcome: 'does_not_meet',
+      value: 34.99,
+      limits: { min: 35 },
+    });
+    expect(result.eligibility.overall).toBe('not_eligible');
+  });
+});
+
+describe('TC-R1-09-44 has a third outcome for a missing value', () => {
+  it('(a) gives unknown for a missing birth date', () => {
+    const result = run(c1({}, ['birth_date']));
+    expect(ageOf(result)).toEqual({
+      ruleId: 'age',
+      bandId: 'ur',
+      outcome: 'unknown',
+      value: null,
+      limits: { bornOnOrAfter: '1994-01-01', bornOnOrBefore: '2006-01-01' },
+    });
+    expect(result.eligibility.overall).toBe('unknown');
+    expect(result.fieldErrors).toContainEqual({
+      path: 'values.birth_date',
+      code: 'required',
+      params: {},
+    });
+  });
+
+  it('(b) gives unknown and no band for a missing category', () => {
+    const result = run(c1({}, ['category']));
+    expect(ageOf(result)).toEqual({
+      ruleId: 'age',
+      bandId: null,
+      outcome: 'unknown',
+      value: '2000-06-15',
+      limits: null,
+    });
+    expect(result.eligibility.overall).toBe('unknown');
+  });
+
+  it('(c) puts a rule that does not meet before unknown', () => {
+    const result = run(c1({ class_x_percent: 20 }, ['birth_date']));
+    expect(result.eligibility.overall).toBe('not_eligible');
+  });
+});
+
+describe('TC-R1-09-25 (band) takes the band from the configuration', () => {
+  it('gives the band ur for (S4, CAT_P)', () => {
+    const result = evaluateApplication(parsed(s4()), c1({ category: 'CAT_P' }));
+    expect(ageOf(result)).toMatchObject({ bandId: 'ur' });
+  });
+});
+
+describe('TC-R1-09-32 (eligibility) gives unknown for values of the wrong type', () => {
+  it.each([null, [], 'C1'])('gives unknown for %j', (values) => {
+    expect(run(values).eligibility.overall).toBe('unknown');
+  });
+});
