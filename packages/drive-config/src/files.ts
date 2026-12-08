@@ -92,6 +92,35 @@ async function readInside(path: string, realRoot: string, max: number): Promise<
   return readLimited(real, max);
 }
 
+export type OpenPointListResult =
+  | { ok: true; bytes: Uint8Array | null }
+  | { ok: false; code: 'invalid_file_name' | 'file_not_found' };
+
+/**
+ * Reads `<root>/open-points.json` (`bytes` `null`: no file). `file_not_found`: the root does not
+ * exist.
+ */
+export async function readOpenPointList(root: string): Promise<OpenPointListResult> {
+  const rootPath = resolve(root);
+  const realRoot = await realPathOf(rootPath);
+  if (realRoot === null) {
+    return { ok: false, code: 'file_not_found' };
+  }
+  try {
+    const bytes = await readInside(
+      join(rootPath, 'open-points.json'),
+      realRoot,
+      READ_LIMITS.openPoints,
+    );
+    return { ok: true, bytes };
+  } catch (error) {
+    if (error instanceof OutsideRoot) {
+      return { ok: false, code: 'invalid_file_name' };
+    }
+    throw error;
+  }
+}
+
 /** The 2 segments `<folder>/v<n>.json` of the path relative to the root, or `null`. */
 function segmentsOf(file: string, root: string): [string, string] | null {
   const path = relative(root, file);

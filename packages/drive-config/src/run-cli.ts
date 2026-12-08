@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { CHECK_ERROR_EXIT, runCheck } from './check-command.js';
 import type { CliIo } from './check-command.js';
 import { DEFAULT_DRIVES_ROOT } from './files.js';
+import { OPEN_POINTS_ERROR_EXIT, OPEN_POINTS_USAGE, runOpenPoints } from './open-points-command.js';
 import { RECORD_ERROR_EXIT, RECORD_USAGE, recordOptions, runRecord } from './record-command.js';
 import { collectSecrets, redact } from './redact.js';
 
@@ -19,9 +20,13 @@ function commandOf(args: readonly string[]): string | undefined {
 
 /** The usage line and the exit code of a usage error of the command. */
 function usageOf(command: string | undefined): { line: string; exit: number } {
-  return command === 'record'
-    ? { line: RECORD_USAGE, exit: RECORD_ERROR_EXIT }
-    : { line: CHECK_USAGE, exit: CHECK_ERROR_EXIT };
+  if (command === 'record') {
+    return { line: RECORD_USAGE, exit: RECORD_ERROR_EXIT };
+  }
+  if (command === 'open-points') {
+    return { line: OPEN_POINTS_USAGE, exit: OPEN_POINTS_ERROR_EXIT };
+  }
+  return { line: CHECK_USAGE, exit: CHECK_ERROR_EXIT };
 }
 
 function isParseArgsError(error: unknown): error is TypeError & { code: string } {
@@ -71,11 +76,19 @@ async function dispatch(
   const [command, ...rest] = parsed.positionals;
   const [file] = rest;
   const { root, actor, reason } = parsed.values;
+  const base = baseFolder(env);
+  if (
+    command === 'open-points' &&
+    rest.length === 0 &&
+    actor === undefined &&
+    reason === undefined
+  ) {
+    return runOpenPoints(resolve(base, root ?? DEFAULT_DRIVES_ROOT), io);
+  }
   if (rest.length !== 1 || file === undefined) {
     io.err(usage.line);
     return usage.exit;
   }
-  const base = baseFolder(env);
   const paths = { file: resolve(base, file), root: resolve(base, root ?? DEFAULT_DRIVES_ROOT) };
   if (command === 'check' && actor === undefined && reason === undefined) {
     return runCheck(paths.file, paths.root, io);
