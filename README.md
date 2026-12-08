@@ -868,7 +868,10 @@ The login lock is only in Redis. It counts the logins of 1 account (with the mob
 registration number) and, with the same rules, the logins of 1 login text with no account. A try
 counts before the hash, so tries at the same time cannot pass the limit. A try that ends in a
 `500` counts but does not lock: when the window is full with no lock, `Retry-After` gives the
-seconds to the end of the window. The login also has the
+seconds to the end of the window. A verified right password deletes the count and the lock (owner
+review 2 M2): a wrong try at the same time can set the lock after the right login took its try,
+and the right password removes it. A login that is already locked still gets `429` and runs no
+hash. The login also has the
 bot check (action `login`, with the same free limits as the OTP request and the registration):
 above a limit, a login without a solution gets `428` before any account is read.
 
@@ -913,13 +916,13 @@ Each body is strict: an unknown key, a missing key or a value of a wrong type gi
 | `POST /bot-check/challenge`           | public                           | `{ "action" }`: `otp_request`, `registration` or `login`      | `200` `{ "challenge", "difficultyBits", "expiresInSeconds" }`. Writes nothing to Redis.                                                                                                                                                                                                                                                                                                                                                      |
 | `POST /registration/start`            | public; bot check `registration` | `{ name, dateOfBirth, mobile, verificationToken, botCheck? }` | Step 1, with a `registration` token of the mobile number. `201` `{ "registrationId", "expiresInSeconds": 1800 }`. `409` `account_exists` after the token is used when the number has an account. `422` `verification_invalid`. `400` for a bad name, date or number.                                                                                                                                                                         |
 | `POST /registration/email`            | public                           | `{ registrationId, email, verificationToken }`                | Step 2, with a `registration` token of the address. `204`. `409` `account_exists` after the token is used when the address has an account. `422` `registration_expired` (no draft), `verification_invalid`.                                                                                                                                                                                                                                  |
-| `POST /registration/complete`         | public                           | `{ registrationId, password }`                                | Step 3. `201` `{ "registrationNumber" }` and the session cookie. `422` `registration_expired`, `registration_incomplete` (no step 2), a password code. `409` `account_exists` when another registration took the number or the address in the meantime.                                                                                                                                                                                      |
+| `POST /registration/complete`         | public                           | `{ registrationId, password }`                                | Step 3. `201` `{ "registrationNumber" }` and the session cookie. `422` `registration_expired`, `registration_incomplete` (no step 2), a password code. `409` `account_exists` when another registration took the number or the address in the meantime. The session of the cookie of the request (if any) ends.                                                                                                                              |
 | `POST /session`                       | public; bot check `login`        | `{ login, password, botCheck? }`                              | Log in with the mobile number or the registration number. `200` `{ "registrationNumber" }` and the session cookie. `401` for a wrong login text and for a wrong password (1 error for both). `429` with `Retry-After` when the login is locked.                                                                                                                                                                                              |
 | `GET /session`                        | yes (does not extend)            | —                                                             | `200` `{ "idleExpiresInSeconds", "absoluteExpiresInSeconds" }` (whole seconds, rounded up).                                                                                                                                                                                                                                                                                                                                                  |
 | `POST /session/extend`                | yes                              | —                                                             | `204`. "Stay logged in": the idle end moves.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `DELETE /session`                     | yes                              | —                                                             | `204`. Log out: the session ends and the cookie gets `Max-Age=0`.                                                                                                                                                                                                                                                                                                                                                                            |
 | `GET /account`                        | yes                              | —                                                             | `200` `{ registrationNumber, name, dateOfBirth, mobile, email }`. No hash and no other column.                                                                                                                                                                                                                                                                                                                                               |
-| `PUT /account/password`               | yes                              | `{ currentPassword, newPassword }`                            | `204` and the cookie of a new session token. `422` `current_password_wrong` (it counts as a wrong login), a password code. `429` with `Retry-After` when the login is locked.                                                                                                                                                                                                                                                                |
+| `PUT /account/password`               | yes                              | `{ currentPassword, newPassword }`                            | `204` and the cookie of a new session token. `422` `current_password_wrong` (it counts as a wrong login), `password_same` (the new password is the current password after NFC), a password code. `429` with `Retry-After` when the login is locked, or after 3 changes of the account in the IST day (to 00:00 IST).                                                                                                                         |
 | `POST /account/contact-change/otp`    | yes                              | `{ channel, target, newValue, oldToken? }`                    | `202` `ACC`. `target` `old`: the code goes to the current value of the account. `target` `new`: `oldToken` is required, a `contact_change` token of the current value; it is checked and not used. `422` `verification_invalid` for a wrong `oldToken`. `429` for an R1-05 limit, and for a 4th different new value of the account in 1 IST day (`Retry-After` to the end of the IST day). `400` for a new value equal to the current value. |
 | `POST /account/contact-change/verify` | yes                              | `{ channel, target, newValue, code }`                         | `200` `{ "verified": true, "verificationToken" }`. `422` `otp_invalid`. `429` for an R1-05 limit.                                                                                                                                                                                                                                                                                                                                            |
 | `POST /account/contact-change`        | yes                              | `{ channel, newValue, oldToken, newToken }`                   | `204`; for the mobile number also the cookie of a new session token. Both tokens are always used. `422` `verification_invalid`. `409` `account_exists` after both tokens are used when another account has the new value.                                                                                                                                                                                                                    |
@@ -941,27 +944,28 @@ Each error body is exactly `{ "error": <code>, "requestId": <uuid> }`. No answer
 detail, a value of a row or whether an account exists (only the person who can read the code
 of a number or an address learns that it has an account).
 
-| Code                      | Status | When                                                                                    |
-| ------------------------- | ------ | --------------------------------------------------------------------------------------- |
-| `bad_request`             | 400    | A bad body, a bad value, a contact value equal to the current value.                    |
-| `unauthorized`            | 401    | No valid session; a wrong login text or a wrong password.                               |
-| `forbidden`               | 403    | A request that changes data (also with no session), with no `Origin` or another one.    |
-| `not_found`               | 404    | No such route.                                                                          |
-| `method_not_allowed`      | 405    | The route has no such method.                                                           |
-| `account_exists`          | 409    | The mobile number or the e-mail address has an account (after its token is used).       |
-| `payload_too_large`       | 413    | The body is too large.                                                                  |
-| `unsupported_media_type`  | 415    | The body is not JSON.                                                                   |
-| `otp_invalid`             | 422    | A wrong, expired or used code, or no code.                                              |
-| `verification_invalid`    | 422    | A wrong, used or expired verification token, or a token of another value.               |
-| `registration_expired`    | 422    | The registration draft ended or does not exist.                                         |
-| `registration_incomplete` | 422    | Step 3 before step 2.                                                                   |
-| `password_too_short`      | 422    | Less than 10 code points.                                                               |
-| `password_too_long`       | 422    | More than 128 code points.                                                              |
-| `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                 |
-| `current_password_wrong`  | 422    | The current password of a password change is wrong.                                     |
-| `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).     |
-| `too_many_requests`       | 429    | A limit or the login lock. `Retry-After` gives the whole seconds to wait.               |
-| `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message. |
+| Code                      | Status | When                                                                                                            |
+| ------------------------- | ------ | --------------------------------------------------------------------------------------------------------------- |
+| `bad_request`             | 400    | A bad body, a bad value, a contact value equal to the current value.                                            |
+| `unauthorized`            | 401    | No valid session; a wrong login text or a wrong password.                                                       |
+| `forbidden`               | 403    | A request that changes data (also with no session), with no `Origin` or another one.                            |
+| `not_found`               | 404    | No such route.                                                                                                  |
+| `method_not_allowed`      | 405    | The route has no such method.                                                                                   |
+| `account_exists`          | 409    | The mobile number or the e-mail address has an account (after its token is used).                               |
+| `payload_too_large`       | 413    | The body is too large.                                                                                          |
+| `unsupported_media_type`  | 415    | The body is not JSON.                                                                                           |
+| `otp_invalid`             | 422    | A wrong, expired or used code, or no code.                                                                      |
+| `verification_invalid`    | 422    | A wrong, used or expired verification token, or a token of another value.                                       |
+| `registration_expired`    | 422    | The registration draft ended or does not exist.                                                                 |
+| `registration_incomplete` | 422    | Step 3 before step 2.                                                                                           |
+| `password_too_short`      | 422    | Less than 10 code points.                                                                                       |
+| `password_too_long`       | 422    | More than 128 code points.                                                                                      |
+| `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                                         |
+| `current_password_wrong`  | 422    | The current password of a password change is wrong.                                                             |
+| `password_same`           | 422    | The new password of a password change is the current password (after NFC).                                      |
+| `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).                             |
+| `too_many_requests`       | 429    | A limit, the login lock or the day limit of the password change. `Retry-After` gives the whole seconds to wait. |
+| `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message.                         |
 
 ### Sessions
 
@@ -989,11 +993,27 @@ __Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite
   session and a wrong `Origin` does not move the idle end.
 - A login never uses the cookie of the request as the new token. When the request has a session
   cookie, that session ends after the new session exists and before the log line
-  `login_succeeded`; an error of that end gives `500` and no cookie.
+  `login_succeeded`; an error of that end gives `500` and no cookie. Registration step 3 does the
+  same (owner review 2 M7); an error of that end gives `500` with `changeCommitted` and no cookie.
+- Each account has a session generation `sess:gen:<h>` (owner review 2 M4). The end of all
+  sessions (a password reset) and a rotation (a password change, a change of the mobile number)
+  increase it. A login reads it before the hash, and the new session is made only when it did not
+  change in the meantime; else the login gives `401` with no cookie (log line
+  `login_session_refused`). Registration step 3 reads it before the commit of the account; a
+  refusal there gives `401` with no cookie, after the notices.
+- A new session removes from the set `sess:acct:<h>` each session key that is not there now (a
+  session that the Redis TTL ended, owner review 2 M1), so the set does not grow with no limit.
 - After a change (owner answer Q9): a password reset ends all sessions of the account and removes
   the login lock. A password change and a change of the mobile number end the other sessions; the
   current session gets a new token (a new `Set-Cookie`). A change of the e-mail address ends no
   session.
+- A password change (owner review 2 I1): a new password equal to the current password (both in
+  NFC) gives `422` `password_same`, before any hash. An account has at most 3 password changes in
+  1 IST day. A change takes a place of the counter `pwchange:<h>:<IST day>` (1 Lua script) after
+  the session and `Origin` checks and before the check of the current password, so a limited
+  account runs no hash; a change that does not commit gives its place back. The 4th change of the
+  day gives `429` `too_many_requests` with `Retry-After` to 00:00 IST of the next day, and no
+  notice.
 
 ### The bot check
 
@@ -1028,21 +1048,23 @@ each robot through and only runs with `NODE_ENV` `development` or `test`.
 
 The account keys use the Redis of `REDIS_URL` (also the R1-05 `otp:*` keys, through the OTP code
 of the candidate group). A key never holds a mobile number, an e-mail address, an account ID, an
-IP address or a token in clear: `<h>` is the hex HMAC-SHA256 with `SESSION_HMAC_KEY` (the
-`sess`, `reg`, `login` and `contact` keys) or with `BOT_CHECK_HMAC_KEY` (the `bot` keys). The clock
-of the service decides each end (a time in the value); the Redis TTL is for the clean-up only (the
-end plus 60 s).
+IP address or a token in clear: `<h>` is the hex HMAC-SHA256 with `SESSION_HMAC_KEY` (the `sess`,
+`reg`, `login`, `contact` and `pwchange` keys) or with `BOT_CHECK_HMAC_KEY` (the `bot` keys). The
+clock of the service decides each end (a time in the value); the Redis TTL is for the clean-up only
+(the end plus 60 s).
 
-| Key                             | Content                                                                                                                                                                                                        |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sess:<h>`                      | A session: hash with `accountId`, `createdAt`, `lastSeenAt` (epoch ms). `<h>` of `session:<token>`.                                                                                                            |
-| `sess:acct:<h>`                 | The set of the session keys of 1 account. `<h>` of `account:<account ID>`.                                                                                                                                     |
-| `reg:draft:<h>`                 | A registration draft: JSON `{ name, dateOfBirth, mobile, email?, expiresAt }`. The name, the date and the number are in clear in the value. `<h>` of `registration:<registrationId>`.                          |
-| `login:try:<h>`                 | The login lock: hash with `count`, `windowStart`, `lockedUntil`. `<h>` of `login-subject:account:<account ID>`, or of `login-subject:login:<text>` (the 10 digits or the registration number) with no account. |
-| `contact:new:<h>:<IST day>`     | The set of the keyed hashes of the new contact values of 1 account in 1 IST day (at most 3, owner answer Q18). `<h>` of `contact-account:<account ID>`.                                                        |
-| `bot:ip:<action>:<h>:<window>`  | The requests of 1 IP address for 1 action in 1 window. `<h>` of `ip:<IP limit key>`.                                                                                                                           |
-| `bot:dev:<action>:<h>:<window>` | The requests of 1 device for 1 action in 1 window. `<h>` of `device:<device ID>`.                                                                                                                              |
-| `bot:used:<h>`                  | The one-time mark of a challenge, until `exp` plus 60 s. `<h>` of `used:<challenge id>`.                                                                                                                       |
+| Key                             | Content                                                                                                                                                                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sess:<h>`                      | A session: hash with `accountId`, `createdAt`, `lastSeenAt` (epoch ms). `<h>` of `session:<token>`.                                                                                                                                     |
+| `sess:acct:<h>`                 | The set of the session keys of 1 account. `<h>` of `account:<account ID>`. A new session removes the members whose key is not there now.                                                                                                |
+| `sess:gen:<h>`                  | The session generation of 1 account (a number; not there is `0`). The end of all sessions and a rotation increase it. `<h>` as `sess:acct:<h>`. TTL: the TTL of `sess:acct:<h>` (`SESSION_ABSOLUTE_SECONDS` + 60 s) from each increase. |
+| `reg:draft:<h>`                 | A registration draft: JSON `{ name, dateOfBirth, mobile, email?, expiresAt }`. The name, the date and the number are in clear in the value. `<h>` of `registration:<registrationId>`.                                                   |
+| `login:try:<h>`                 | The login lock: hash with `count`, `windowStart`, `lockedUntil`. `<h>` of `login-subject:account:<account ID>`, or of `login-subject:login:<text>` (the 10 digits or the registration number) with no account.                          |
+| `contact:new:<h>:<IST day>`     | The set of the keyed hashes of the new contact values of 1 account in 1 IST day (at most 3, owner answer Q18). `<h>` of `contact-account:<account ID>`.                                                                                 |
+| `pwchange:<h>:<IST day>`        | The count of the password changes of 1 account in 1 IST day (at most 3 committed changes, owner review 2 I1). `<h>` of `pwchange-account:<account ID>`.                                                                                 |
+| `bot:ip:<action>:<h>:<window>`  | The requests of 1 IP address for 1 action in 1 window. `<h>` of `ip:<IP limit key>`.                                                                                                                                                    |
+| `bot:dev:<action>:<h>:<window>` | The requests of 1 device for 1 action in 1 window. `<h>` of `device:<device ID>`.                                                                                                                                                       |
+| `bot:used:<h>`                  | The one-time mark of a challenge, until `exp` plus 60 s. `<h>` of `used:<challenge id>`.                                                                                                                                                |
 
 ### Audit actions
 
@@ -1072,32 +1094,33 @@ line has `errorName` and `errorCode` (`errorFields` of `@prb/audit`). When an er
 commit of a change, the line has `changeCommitted: true`: the change is done, but a step after it
 (the sessions, the notices) failed, and the answer is `500`.
 
-| Event                      | Level | Fields                                                                                                                      | What it means                                                                                 |
-| -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `registration_started`     | info  | `recipientMasked`, `ip`, `requestId`                                                                                        | Step 1 made a draft.                                                                          |
-| `registration_completed`   | info  | `accountId`, `ip`, `requestId`                                                                                              | Step 3 made the account.                                                                      |
-| `registration_failed`      | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A registration step gave `500`. Check Redis and PostgreSQL.                                   |
-| `login_succeeded`          | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A login.                                                                                      |
-| `login_failed`             | info  | `loginMasked`, `ip`, `requestId`                                                                                            | A wrong login text or password. Many lines for 1 login or 1 `ip` can be an attack.            |
-| `login_locked`             | warn  | `accountId` (when known), `loginMasked`, `ip`, `requestId`                                                                  | The wrong try that locked the login.                                                          |
-| `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login gave `500`.                                                                         |
-| `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                              | A log out.                                                                                    |
-| `session_check_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login guard could not read the session (Redis): `500`.                                    |
-| `session_end_failed`       | error | `errorName`, `errorCode`, `requestId`                                                                                       | A login or `GET /account` could not end a session: `500`.                                     |
-| `account_read_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                       | `GET /account` gave `500`.                                                                    |
-| `password_rehash_skipped`  | info  | `accountId`, `requestId`                                                                                                    | A newer password won the race; no write. No action.                                           |
-| `password_rehash_failed`   | error | `accountId`, `requestId`, `errorName`, `errorCode`                                                                          | The new hash at a login failed; the login goes on.                                            |
-| `password_reset_completed` | info  | `accountId`, `ip`, `requestId`                                                                                              | A password reset.                                                                             |
-| `password_reset_limited`   | info  | `ip`, `requestId`, `step` (`otp` or `verify`)                                                                               | The R1-05 limit refused a reset step. The answer does not show it. No recipient.              |
-| `password_reset_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A reset gave `500`.                                                                           |
-| `password_changed`         | info  | `accountId`, `ip`, `requestId`                                                                                              | A password change.                                                                            |
-| `password_change_failed`   | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A password change gave `500`.                                                                 |
-| `contact_change_otp`       | info  | `accountId`, `channel`, `target`, `result` (`accepted`, `limited`, `account_limit`, `old_token_invalid`), `ip`, `requestId` | 1 OTP request of a contact change (owner answer Q18). No recipient, also not masked.          |
-| `contact_changed`          | info  | `accountId`, `channel`, `ip`, `requestId`                                                                                   | A change of the mobile number or the e-mail address.                                          |
-| `contact_change_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A contact change gave `500`.                                                                  |
-| `bot_check_required`       | info  | `action`, `ip`, `requestId`                                                                                                 | A request above a free limit with no solution: `428`.                                         |
-| `bot_check_failed`         | info  | `action`, `ip`, `requestId`                                                                                                 | A wrong, expired, used or other-action solution: `428`. Many lines can be a robot.            |
-| `notice_enqueue_failed`    | error | `templateCode`, `channel`, `errorName`, `errorCode`, `requestId`                                                            | The change is done, but its notice job was not added: the person gets no notice. Check Redis. |
+| Event                      | Level | Fields                                                                                                                      | What it means                                                                                      |
+| -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `registration_started`     | info  | `recipientMasked`, `ip`, `requestId`                                                                                        | Step 1 made a draft.                                                                               |
+| `registration_completed`   | info  | `accountId`, `ip`, `requestId`                                                                                              | Step 3 made the account.                                                                           |
+| `registration_failed`      | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A registration step gave `500`. Check Redis and PostgreSQL.                                        |
+| `login_succeeded`          | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A login.                                                                                           |
+| `login_failed`             | info  | `loginMasked`, `ip`, `requestId`                                                                                            | A wrong login text or password. Many lines for 1 login or 1 `ip` can be an attack.                 |
+| `login_locked`             | warn  | `accountId` (when known), `loginMasked`, `ip`, `requestId`                                                                  | The wrong try that locked the login.                                                               |
+| `login_session_refused`    | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A right login during a password reset, a password change or a change of mobile: `401`, no session. |
+| `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login gave `500`.                                                                              |
+| `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                              | A log out.                                                                                         |
+| `session_check_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login guard could not read the session (Redis): `500`.                                         |
+| `session_end_failed`       | error | `errorName`, `errorCode`, `requestId`                                                                                       | A login or `GET /account` could not end a session: `500`.                                          |
+| `account_read_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                       | `GET /account` gave `500`.                                                                         |
+| `password_rehash_skipped`  | info  | `accountId`, `requestId`                                                                                                    | A newer password won the race; no write. No action.                                                |
+| `password_rehash_failed`   | error | `accountId`, `requestId`, `errorName`, `errorCode`                                                                          | The new hash at a login failed; the login goes on.                                                 |
+| `password_reset_completed` | info  | `accountId`, `ip`, `requestId`                                                                                              | A password reset.                                                                                  |
+| `password_reset_limited`   | info  | `ip`, `requestId`, `step` (`otp` or `verify`)                                                                               | The R1-05 limit refused a reset step. The answer does not show it. No recipient.                   |
+| `password_reset_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A reset gave `500`.                                                                                |
+| `password_changed`         | info  | `accountId`, `ip`, `requestId`                                                                                              | A password change.                                                                                 |
+| `password_change_failed`   | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A password change gave `500`.                                                                      |
+| `contact_change_otp`       | info  | `accountId`, `channel`, `target`, `result` (`accepted`, `limited`, `account_limit`, `old_token_invalid`), `ip`, `requestId` | 1 OTP request of a contact change (owner answer Q18). No recipient, also not masked.               |
+| `contact_changed`          | info  | `accountId`, `channel`, `ip`, `requestId`                                                                                   | A change of the mobile number or the e-mail address.                                               |
+| `contact_change_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A contact change gave `500`.                                                                       |
+| `bot_check_required`       | info  | `action`, `ip`, `requestId`                                                                                                 | A request above a free limit with no solution: `428`.                                              |
+| `bot_check_failed`         | info  | `action`, `ip`, `requestId`                                                                                                 | A wrong, expired, used or other-action solution: `428`. Many lines can be a robot.                 |
+| `notice_enqueue_failed`    | error | `templateCode`, `channel`, `errorName`, `errorCode`, `requestId`                                                            | The change is done, but its notice job was not added: the person gets no notice. Check Redis.      |
 
 ### Notices
 
