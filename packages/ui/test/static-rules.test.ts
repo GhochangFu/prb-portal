@@ -201,7 +201,7 @@ describe('static rules of @prb/ui', () => {
     expect(withStyle).toEqual([]);
     // 37 fixtures in English, and the 16 of the shell, the frame and the form also in Bengali.
     expect(renders).toBe((37 + 16) * PARAMS.length);
-  });
+  }, 60_000); // About 100 renders: 0.7 s alone, more than 5 s when turbo runs all packages at once.
 
   it('TC-R1-38-82 no source file writes an inline style', () => {
     expect(sourceFiles.length).toBeGreaterThan(50);
