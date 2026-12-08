@@ -42,7 +42,7 @@ const EMAIL_VALUE_MAX = 200;
 const SMS_FORBIDDEN = '\n\r\v\f\u0085\u2028\u2029{}';
 
 // The default of OTP_TTL_SECONDS: the life of a code in the texts of TEMPLATES.
-const DEFAULT_OTP_TTL_SECONDS = 600;
+const DEFAULT_CODE_LIFE_SECONDS = 600;
 const SECONDS_PER_MINUTE = 60;
 
 // The sentences after the OTP text: the life of a code and the warning. The minutes are the whole
@@ -149,7 +149,7 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
 }
 
 // The registry with the default OTP_TTL_SECONDS (the texts say 10 minutes).
-export const TEMPLATES: TemplateRegistry = templatesFor(DEFAULT_OTP_TTL_SECONDS);
+export const TEMPLATES: TemplateRegistry = templatesFor(DEFAULT_CODE_LIFE_SECONDS);
 export const SMS_TEMPLATES: readonly SmsTemplate[] = TEMPLATES.sms;
 export const EMAIL_TEMPLATES: readonly EmailTemplate[] = TEMPLATES.email;
 
