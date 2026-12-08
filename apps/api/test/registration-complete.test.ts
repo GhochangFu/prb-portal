@@ -25,6 +25,7 @@ import {
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
+  SESSION_COOKIE,
 } from './account-world.js';
 import {
   REGISTERED_DLT_ID,
@@ -152,7 +153,7 @@ describe('the registration complete', () => {
     ]);
 
     // The session works.
-    const account = await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` });
+    const account = await c.send('get', ACCOUNT, { cookie: `${SESSION_COOKIE}=${token}` });
     expect(account.status).toBe(200);
     expect(account.body).toStrictEqual({
       registrationNumber: 'WBPRB26R0000001',

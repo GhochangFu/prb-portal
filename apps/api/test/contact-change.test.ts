@@ -31,6 +31,7 @@ import {
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
+  SESSION_COOKIE,
 } from './account-world.js';
 import { CODE_PATTERN, contactToken, sendOf } from './account-flows.js';
 
@@ -91,9 +92,9 @@ function changeOf(
   return c.send('post', CONTACT_CHANGE, { body, cookie });
 }
 
-// The token of a Cookie header text prb_session=<token>.
+// The token of a Cookie header text __Host-prb_session=<token>.
 function tokenOfCookie(cookie: string): string {
-  return cookie.slice('prb_session='.length);
+  return cookie.slice(`${SESSION_COOKIE}=`.length);
 }
 
 // Uses a contact_change token with the OTP service on the same Redis: true when it was still valid.
@@ -134,7 +135,7 @@ async function countWith(w: AccountWorld, value: string): Promise<number | undef
 
 // The Cookie header text of the new session of an answer.
 function newCookieOf(res: request.Response): string {
-  return `prb_session=${sessionTokenOf(res)}`;
+  return `${SESSION_COOKIE}=${sessionTokenOf(res)}`;
 }
 
 describe('the change of the mobile number or the e-mail address', () => {

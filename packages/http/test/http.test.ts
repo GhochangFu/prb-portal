@@ -222,25 +222,27 @@ describe('@prb/http', () => {
     expect(cookieValue('', 'prb_device')).toBeUndefined();
     expect(cookieValue(undefined, 'prb_device')).toBeUndefined();
 
-    expect(cookieText('prb_session', 't')).toBe(
-      'prb_session=t; Path=/; HttpOnly; Secure; SameSite=Strict',
+    expect(cookieText('__Host-prb_session', 't')).toBe(
+      '__Host-prb_session=t; Path=/; HttpOnly; Secure; SameSite=Strict',
     );
-    expect(cookieText('prb_session', '', { maxAgeSeconds: 0 })).toBe(
-      'prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+    expect(cookieText('__Host-prb_session', '', { maxAgeSeconds: 0 })).toBe(
+      '__Host-prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
     );
     expect(cookieText('prb_device', 'abc', { maxAgeSeconds: 31536000 })).toMatch(
       /; Max-Age=31536000$/,
     );
     // A value that would add an attribute is refused. The error does not hold the value.
     for (const [name, value] of [
-      ['prb_session', 'x; Domain=evil.test'],
-      ['prb_session', 'a b'],
+      ['__Host-prb_session', 'x; Domain=evil.test'],
+      ['__Host-prb_session', 'a b'],
       ['prb session', 'x'],
       ['', 'x'],
     ] as const) {
       expect(() => cookieText(name, value)).toThrow(/^invalid_cookie$/);
     }
-    expect(() => cookieText('prb_session', 't', { maxAgeSeconds: -1 })).toThrow(/^invalid_cookie$/);
+    expect(() => cookieText('__Host-prb_session', 't', { maxAgeSeconds: -1 })).toThrow(
+      /^invalid_cookie$/,
+    );
   });
 
   it('TC-R1-05-67 (unit) clientIpOf takes req.ip only, and requestIdOf the ID of the HTTP logger', () => {

@@ -36,8 +36,9 @@ function originOk(req: Request, check: SessionCheck): boolean {
 // changes data needs the Origin of the portal, also on a route with @Public() (no login CSRF):
 // else 403, before the route does work. A route with @Public() then passes. In the admin group (no
 // session check; R1-07 adds the staff login) each other route gives 401. In the candidate group
-// the route needs the session cookie: the guard reads only the cookie prb_session, never the
-// header Authorization. A route with @NoSessionTouch() does not move the idle end of the session.
+// the route needs the session cookie: the guard reads only the cookie __Host-prb_session, never
+// the header Authorization. A route with @NoSessionTouch() does not move the idle end of the
+// session.
 @Injectable()
 export class LoginGuard implements CanActivate {
   constructor(

@@ -26,6 +26,7 @@ import {
   type AccountWorld,
   type Row,
   DEVICE_SET_COOKIE,
+  SESSION_COOKIE,
   setCookiesOf,
 } from './account-world.js';
 
@@ -364,7 +365,7 @@ describe('the login lock', () => {
 
     w.at(941);
     const cookie = await w.login(c, '9876500001', P1);
-    tokens.push(cookie.slice('prb_session='.length));
+    tokens.push(cookie.slice(`${SESSION_COOKIE}=`.length));
     expect((await c.send('delete', SESSION, { cookie })).status).toBe(204);
     const endKeys = await w.keys('*');
 

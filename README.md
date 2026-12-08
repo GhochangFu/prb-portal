@@ -968,9 +968,11 @@ of a number or an address learns that it has an account).
 The session cookie has no `Max-Age` and no `Expires`:
 
 ```text
-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite=Strict
+__Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite=Strict
 ```
 
+- The prefix `__Host-` (ASVS V3.4.4) makes the browser keep the cookie only with `Secure`,
+  `Path=/` and no `Domain`: a subdomain cannot set or replace it.
 - The server reads only this cookie, never the header `Authorization`. The session ID is never in
   a log line or a row: Redis has only its keyed hash.
 - A session ends after `SESSION_IDLE_SECONDS` (1800) with no request, and after

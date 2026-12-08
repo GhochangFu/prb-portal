@@ -29,6 +29,7 @@ import {
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
+  SESSION_COOKIE,
 } from './account-world.js';
 
 const world = useAccountWorld();
@@ -70,9 +71,9 @@ async function storedHash(w: AccountWorld, id: string): Promise<string> {
   });
 }
 
-// The token of a Cookie header text prb_session=<token>.
+// The token of a Cookie header text __Host-prb_session=<token>.
 function tokenOfCookie(cookie: string): string {
-  return cookie.slice('prb_session='.length);
+  return cookie.slice(`${SESSION_COOKIE}=`.length);
 }
 
 // The Redis key of the login lock of an account (login:try:<keyed hash of the subject>).
@@ -165,11 +166,11 @@ describe('the password change', () => {
     expect(done.status).toBe(204);
     expect(sessionCookiesOf(done)).toHaveLength(1);
     const next = sessionTokenOf(done);
-    expect(`prb_session=${next}`).not.toBe(k1);
-    expect(`prb_session=${next}`).not.toBe(k2);
+    expect(`${SESSION_COOKIE}=${next}`).not.toBe(k1);
+    expect(`${SESSION_COOKIE}=${next}`).not.toBe(k2);
 
     // K1' gives 200; K1 and K2 give 401.
-    const fresh = await c.send('get', ACCOUNT, { cookie: `prb_session=${next}` });
+    const fresh = await c.send('get', ACCOUNT, { cookie: `${SESSION_COOKIE}=${next}` });
     expect(fresh.status).toBe(200);
     for (const cookie of [k1, k2]) {
       expectError(await c.send('get', ACCOUNT, { cookie }), 401, 'unauthorized');

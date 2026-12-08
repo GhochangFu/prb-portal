@@ -48,6 +48,7 @@ import type pg from 'pg';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
+import { SESSION_COOKIE } from '../src/account/session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { createApp, type AccountAppOptions } from '../src/app.factory.js';
 import { loadApiConfig } from '../src/config.js';
@@ -93,6 +94,9 @@ export const A2: AccountInput = {
   password: P2,
 };
 
+// The name of the session cookie (TC-R1-06-110).
+export { SESSION_COOKIE };
+
 // The routes of the candidate group.
 export const SESSION = '/candidate/v1/session';
 export const SESSION_EXTEND = '/candidate/v1/session/extend';
@@ -110,7 +114,7 @@ export const DEVICE_SET_COOKIE =
 
 // The Set-Cookie of a new session.
 export const SESSION_SET_COOKIE =
-  /^prb_session=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict$/;
+  /^__Host-prb_session=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict$/;
 
 export type FakeSms = ReturnType<typeof createFakeSmsAdapter>;
 export type MemoryEmail = ReturnType<typeof createMemoryEmailAdapter>;
@@ -260,7 +264,7 @@ export function setCookiesOf(res: request.Response): string[] {
 // The session cookies of the header Set-Cookie of an answer. A login can also set the device
 // cookie of the bot check (a new device).
 export function sessionCookiesOf(res: request.Response): string[] {
-  return setCookiesOf(res).filter((text) => text.startsWith('prb_session='));
+  return setCookiesOf(res).filter((text) => text.startsWith(`${SESSION_COOKIE}=`));
 }
 
 // The token of the session cookie of an answer. The answer must set exactly 1 session cookie.
@@ -606,7 +610,7 @@ export function useAccountWorld(
       async login(app, mobile, password, ip = IPA) {
         const res = await app.send('post', SESSION, { body: { login: mobile, password }, ip });
         expect(res.status).toBe(200);
-        return `prb_session=${sessionTokenOf(res)}`;
+        return `${SESSION_COOKIE}=${sessionTokenOf(res)}`;
       },
       auditCounts: () =>
         withAdmin(audit, CENTRAL, async (c) => {

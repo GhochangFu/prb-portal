@@ -14,6 +14,7 @@ import {
   P1,
   P2,
   SESSION,
+  SESSION_COOKIE,
   SESSION_EXTEND,
   T0,
   UA,
@@ -60,7 +61,7 @@ class AdminEchoController {
 class AdminEchoModule {}
 
 function tokenOfCookie(cookie: string): string {
-  return cookie.slice('prb_session='.length);
+  return cookie.slice(`${SESSION_COOKIE}=`.length);
 }
 
 describe('the session', () => {
@@ -73,7 +74,11 @@ describe('the session', () => {
 
     for (const path of routes) {
       // (a) no cookie, (b) a random token, (c) a bad value.
-      for (const cookie of [undefined, `prb_session=${randomToken()}`, 'prb_session=abc']) {
+      for (const cookie of [
+        undefined,
+        `${SESSION_COOKIE}=${randomToken()}`,
+        `${SESSION_COOKIE}=abc`,
+      ]) {
         const res = await c.send('get', path, cookie === undefined ? {} : { cookie });
         expectError(res, 401, 'unauthorized');
       }
@@ -227,7 +232,7 @@ describe('the session', () => {
     const out = await c.send('delete', SESSION, { cookie: k1 });
     expect(out.status).toBe(204);
     expect(setCookiesOf(out)).toEqual([
-      'prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+      `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
     ]);
     expectError(await c.send('delete', SESSION, { cookie: k1 }), 401, 'unauthorized');
     expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
@@ -249,7 +254,7 @@ describe('the session', () => {
     const v = randomToken();
     const res = await c.send('post', SESSION, {
       body: { login: '9876500001', password: P1 },
-      cookie: `prb_session=${v}`,
+      cookie: `${SESSION_COOKIE}=${v}`,
     });
     expect(res.status).toBe(200);
     const token = sessionTokenOf(res);
@@ -266,13 +271,19 @@ describe('the session', () => {
     });
     expect(await w.redis.exists(w.sessionKey(v))).toBe(0);
 
-    expectError(await c.send('get', ACCOUNT, { cookie: `prb_session=${v}` }), 401, 'unauthorized');
-    expect((await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` })).status).toBe(200);
+    expectError(
+      await c.send('get', ACCOUNT, { cookie: `${SESSION_COOKIE}=${v}` }),
+      401,
+      'unauthorized',
+    );
+    expect((await c.send('get', ACCOUNT, { cookie: `${SESSION_COOKIE}=${token}` })).status).toBe(
+      200,
+    );
 
     // A login with a valid session cookie ends that session after the new one (ASVS 3.3).
     const again = await c.send('post', SESSION, {
       body: { login: '9876500001', password: P1 },
-      cookie: `prb_session=${token}`,
+      cookie: `${SESSION_COOKIE}=${token}`,
     });
     expect(again.status).toBe(200);
     const next = sessionTokenOf(again);
@@ -280,11 +291,13 @@ describe('the session', () => {
     expect(await w.redis.exists(key)).toBe(0);
     expect(await w.redis.exists(w.sessionKey(next))).toBe(1);
     expectError(
-      await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` }),
+      await c.send('get', ACCOUNT, { cookie: `${SESSION_COOKIE}=${token}` }),
       401,
       'unauthorized',
     );
-    expect((await c.send('get', ACCOUNT, { cookie: `prb_session=${next}` })).status).toBe(200);
+    expect((await c.send('get', ACCOUNT, { cookie: `${SESSION_COOKIE}=${next}` })).status).toBe(
+      200,
+    );
     expectNoSecret(c.logs.text, [token, next, v, P1]);
 
     // The old session ends before the log line login_succeeded: when the end fails (the session
@@ -295,10 +308,12 @@ describe('the session', () => {
     const succeeded = eventsOf(c, 'login_succeeded').length;
     const broken = await c.send('post', SESSION, {
       body: { login: '9876500001', password: P1 },
-      cookie: `prb_session=${u}`,
+      cookie: `${SESSION_COOKIE}=${u}`,
     });
     expectError(broken, 500, 'internal_error');
-    expect(setCookiesOf(broken).filter((text) => text.startsWith('prb_session='))).toEqual([]);
+    expect(setCookiesOf(broken).filter((text) => text.startsWith(`${SESSION_COOKIE}=`))).toEqual(
+      [],
+    );
     expect(eventsOf(c, 'session_end_failed')).toHaveLength(1);
     expect(eventsOf(c, 'login_succeeded')).toHaveLength(succeeded);
     expectNoSecret(c.logs.text, [u, 'WRONGTYPE']);

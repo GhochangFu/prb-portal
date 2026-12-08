@@ -18,6 +18,7 @@ import {
   setCookiesOf,
   useAccountWorld,
   DEVICE_SET_COOKIE,
+  SESSION_COOKIE,
 } from './account-world.js';
 
 const world = useAccountWorld();
@@ -53,7 +54,7 @@ describe('the login', () => {
     expect(new Set(tokens).size).toBe(4);
     expect(await w.auditCounts()).toEqual(before);
     for (const token of tokens) {
-      const res = await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` });
+      const res = await c.send('get', ACCOUNT, { cookie: `${SESSION_COOKIE}=${token}` });
       expect(res.status).toBe(200);
       expect(res.body).toStrictEqual(A1_DATA);
     }

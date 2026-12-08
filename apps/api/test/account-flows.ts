@@ -22,6 +22,7 @@ import {
   UA,
   type AccountWorld,
   type ApiApp,
+  SESSION_COOKIE,
 } from './account-world.js';
 
 export const REG_START = '/candidate/v1/registration/start';
@@ -87,7 +88,7 @@ export function sessionCookie(answer: Answer): string {
     .map((text) => SESSION_SET_COOKIE.exec(text)?.[1])
     .filter((token) => token !== undefined);
   expect(tokens).toHaveLength(1);
-  return `prb_session=${tokens[0] ?? ''}`;
+  return `${SESSION_COOKIE}=${tokens[0] ?? ''}`;
 }
 
 // A send with fetch to an app that listens on a real port. Each request has X-Forwarded-For (IPA
@@ -149,7 +150,7 @@ export function recorded(send: Send, seen: Seen): Send {
     const answer = await send(method, path, options);
     const headers = { ...answer.headers };
     const cookies = setCookies(answer);
-    const others = cookies.filter((text) => !text.startsWith('prb_session='));
+    const others = cookies.filter((text) => !text.startsWith(`${SESSION_COOKIE}=`));
     for (const text of cookies) {
       const token = SESSION_SET_COOKIE.exec(text)?.[1];
       if (token !== undefined) seen.sessionTokens.push(token);

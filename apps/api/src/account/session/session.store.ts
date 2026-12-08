@@ -11,7 +11,9 @@ import {
   SESSION_USE_LUA,
 } from './session.scripts.js';
 
-export const SESSION_COOKIE = 'prb_session';
+// The prefix __Host- (ASVS V3.4.4): a browser keeps the cookie only with Secure, Path=/ and no
+// Domain, so a subdomain cannot set or replace it. cookieText of @prb/http gives these attributes.
+export const SESSION_COOKIE = '__Host-prb_session';
 // The form of a token: 43 characters of base64url (32 bytes).
 export const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 

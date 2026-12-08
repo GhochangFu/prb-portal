@@ -2,7 +2,14 @@
 // in NFC and comes back as it is; a Latin name is stored in capital letters with its spelling. R1-06
 // does not change a spelling, so that the duplicate check (R1-08) can compare the names.
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT, P1, P2, sessionTokenOf, useAccountWorld } from './account-world.js';
+import {
+  ACCOUNT,
+  P1,
+  P2,
+  SESSION_COOKIE,
+  sessionTokenOf,
+  useAccountWorld,
+} from './account-world.js';
 import {
   ANANYA,
   REG_START,
@@ -40,7 +47,7 @@ describe('the names of a registration', () => {
       const r = await readyDraft(w, c, { mobile, name });
       const res = await completeDraft(c, r, P1);
       expect(res.status).toBe(201);
-      registered.push({ mobile, name, cookie: `prb_session=${sessionTokenOf(res)}` });
+      registered.push({ mobile, name, cookie: `${SESSION_COOKIE}=${sessionTokenOf(res)}` });
     }
 
     const rows = await accountRows(w);
