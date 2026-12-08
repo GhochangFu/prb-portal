@@ -139,7 +139,9 @@ describe('2 identical saves at the same time', () => {
       'UPDATE',
     ]);
     const results = eventsOf(c, 'profile_updated').map((line) => line.result);
-    expect(results).toStrictEqual(['changed', 'changed', 'unchanged']);
+    // The 2 parallel saves can log in either order.
+    expect(results[0]).toBe('changed');
+    expect(results.slice(1).sort()).toStrictEqual(['changed', 'unchanged']);
     expect(eventsOf(c, 'profile_conflict')).toEqual([]);
   });
 });
