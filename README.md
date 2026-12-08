@@ -1282,20 +1282,20 @@ secrets in the database: a new key makes each stored secret unreadable. Each sto
 to its account (AES-256-GCM with the account ID as associated data): a copy in another account row
 cannot be read.
 
-| Variable                             | Values                                                                                                                                                                           |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                                                       |
-| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                                                        |
-| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes.                               |
-| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                                                        |
-| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                                                     |
-| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                                                            |
-| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong tries in 1 window that lock the login of 1 account.                                                                                                    |
-| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of the wrong tries.                                                                                                                         |
-| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. Time of a lock.                                                                                                                                         |
-| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                                                   |
-| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                                             |
-| `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin`, the create and the password reset) expires after this time. The command reads it too. |
+| Variable                             | Values                                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                                   |
+| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                                    |
+| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes.           |
+| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                                    |
+| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                                 |
+| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                                        |
+| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong tries in 1 window that lock the login of 1 account.                                                                                |
+| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of the wrong tries.                                                                                                     |
+| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. Time of a lock.                                                                                                                     |
+| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                               |
+| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                         |
+| `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin` and the create) expires after this time. The command reads it too. |
 
 ### Routes of the login
 
@@ -1347,17 +1347,16 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 
 ### The first password and the password change
 
-- The command `create-super-admin`, `POST /admin/v1/staff` and the password reset make a first
-  password: 20 random characters of `ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789`.
-  It is shown 1 time (the command output, the answer of the create or of the reset). Give it to
-  the person on a safe path.
+- The command `create-super-admin` and `POST /admin/v1/staff` make a first password: 20 random
+  characters of `ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789`. It is shown 1 time
+  (the command output or the answer of the create). Give it to the person on a safe path.
 - A first password is a one-time password: it is valid only until the forced change, and it
   expires `STAFF_FIRST_PASSWORD_TTL_SECONDS` after it was made (default 72 h; the column
   `staff_account.first_password_expires_at`, null for a password that the person chose). Step 1
   with an expired first password gives `401` as a wrong password (the same work, a counted
   failure) and writes `staff.login_failed` with `new_value`
-  `{ "emailMasked", "reason": "first_password_expired" }`. Then a super admin resets the
-  password again.
+  `{ "emailMasked", "reason": "first_password_expired" }`. Then a super admin disables the
+  account and makes a new one.
 - An account with a first password (`passwordMustChange` `true`) logs in and enrols the
   authenticator as usual. Then it can only use `GET /admin/v1/me`,
   `PUT /admin/v1/me/password` and the log out. Each other route gives `403`
@@ -1377,10 +1376,8 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   account ends, and the answer `204` gives the session a new token in the cookie
   `__Host-prb_staff`. When the new session cannot be made, all sessions of the account end and the
   answer clears the cookie: log in again with the new password.
-- A person who forgot the password asks a super admin for a password reset
-  (`POST /admin/v1/staff/:id/password-reset`). The reset gives a one-time password that expires
-  after `STAFF_FIRST_PASSWORD_TTL_SECONDS` and must be changed at the first login. The 2FA is
-  kept: that login also needs the TOTP code of the authenticator app.
+- R1-07 has no staff password reset (design §16 asks for an OTP for a password reset). For a
+  person who forgot the password, a super admin disables the account and makes a new one.
 
 ### Sessions
 
@@ -1540,22 +1537,13 @@ writes no row and no audit row.
 - `POST /admin/v1/staff/:id/totp-reset`, body `{ "reason" }`: `204`. The authenticator secret goes,
   each recovery code becomes unusable, and each session of the account ends. The password does not
   change. The next login enrols the authenticator again. No 2FA gives `409` `no_change`.
-- `POST /admin/v1/staff/:id/password-reset`, body `{ "reason" }`: `200` `{ "firstPassword" }` with
-  `Cache-Control: no-store`. For a person who forgot the password (design §16). The reset gives a
-  one-time password: a new random first password (as the create) replaces the password
-  (Argon2id), `password_must_change` becomes `true`, and the password expires after
-  `STAFF_FIRST_PASSWORD_TTL_SECONDS` (default 72 h). It must be changed at the first login. Each
-  session of the account ends. The answer is the only place of the first password. The 2FA stays:
-  the login also needs the TOTP code of the authenticator app, then the forced change of the
-  password. A disabled account gives `409` `staff_not_active`.
-- A super admin cannot disable, change the role of, reset the 2FA of, or reset the password of the
-  own account: `409` `self_change_refused`.
+- A super admin cannot disable, change the role of, or reset the 2FA of the own account: `409`
+  `self_change_refused`.
 
 The audit actions of these routes are `staff.create` (`new_value` `{ email, name, role }`),
 `staff.disable` and `staff.enable` (`{ status }`), `staff.role_change` (`{ role }`),
 `staff.permission_grant` (`new_value` the grant), `staff.permission_revoke` (`old_value` the
-grant), `staff.totp_reset`, `staff.password_reset` (`audit_change` shows `password_hash` only as
-the redacted marker), and for the reads `staff.list_read` and `staff.read` (no data change,
+grant), `staff.totp_reset`, and for the reads `staff.list_read` and `staff.read` (no data change,
 no reason). The actor is the super admin, with the IP address, the device, the request ID and the
 reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
 An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error,
@@ -1580,7 +1568,6 @@ are used again for the password change. The codes of R1-07:
 | `enrolment_required`       | 409    | Step 2 or the verify of an account with no 2FA, or no enrolment start    |
 | `enrolment_started`        | 409    | A second enrolment start with the same pending state                     |
 | `already_enrolled`         | 409    | The enrolment start of an account with an active 2FA                     |
-| `staff_not_active`         | 409    | A password reset of a disabled account                                   |
 | `staff_email_taken`        | 409    | The e-mail of the new account is in use                                  |
 | `no_change`                | 409    | The status or the role is already the value, or no 2FA to reset          |
 | `self_change_refused`      | 409    | A super admin disables, changes or resets the 2FA of the own account     |

@@ -66,9 +66,9 @@ return accountId
 // (item gate run 5 G8): a key that expired would start again at 0, and an INCR could then give a
 // value that a login read before. PERSIST also removes a TTL that an earlier version set. A
 // rotation (KEYS[3] and KEYS[4]) makes the new session only when the current session KEYS[4] is
-// still there (item gate run 4 G5): when an end of all sessions (a password reset), a rotation or
-// a log out came first, the script still ends all sessions of the account, but it writes no
-// session. Result: the count of the deleted sessions, or -1 (the rotation was refused).
+// still there (item gate run 4 G5): when an end of all sessions (a disable or a 2FA reset), a
+// rotation or a log out came first, the script still ends all sessions of the account, but it
+// writes no session. Result: the count of the deleted sessions, or -1 (the rotation was refused).
 export const STAFF_SESSION_REPLACE_ALL_LUA = `
 -- KEYS: 1 session set of the account, 2 generation of the account; for a rotation also
 --   3 new session, 4 current session
