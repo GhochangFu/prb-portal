@@ -420,7 +420,8 @@ describe('drive-config check', () => {
       expect(run.code).toBe(2);
       expect(run.out).toEqual([]);
       expect(run.err).toEqual(['file not found']);
-      const noRoot = await cli(['check', configPath(root), '--root', join(root, 'nothing')]);
+      const nothing = join(root, 'nothing');
+      const noRoot = await cli(['check', configPath(nothing), '--root', nothing]);
       expect(noRoot.code).toBe(2);
       expect(noRoot.err).toEqual(['file not found']);
       expectNoTechnicalDetail(run);
