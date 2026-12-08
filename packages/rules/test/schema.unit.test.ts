@@ -1042,3 +1042,31 @@ describe('TC-R1-09-01 (errors) the error list', () => {
     expect(childPath('a', 'b')).toBe('a.b');
   });
 });
+
+describe('TC-R1-09-20 gives all errors of a large condition', () => {
+  it('gives the real unknown_key errors for 150,000 unknown keys', () => {
+    const config = s1((c) => {
+      fieldOf(c, 'husband_name').showIf = {
+        op: 'any',
+        of: Array.from({ length: 15_000 }, () => {
+          const node: JsonObject = { op: 'eq', field: 'gender', value: 'F' };
+          for (let key = 0; key < 10; key += 1) {
+            node[`k${String(key)}`] = 1;
+          }
+          return node;
+        }),
+      };
+    });
+    const errors = errorsOf(config);
+    expect(errors).toHaveLength(150_000);
+    expect(errors).toContainEqual(error('form.fields[5].showIf.of[0].k0', 'unknown_key'));
+    expect(errors).not.toContainEqual(error('', 'invalid_value'));
+  });
+
+  it('gives 1 error for a channel with a bad key and a bad value', () => {
+    const config = s1((c) => {
+      rowOf(c, 'F2').channels = { Bad: 'x' };
+    });
+    expect(errorsOf(config)).toEqual([error('fee.rows[1].channels.Bad', 'invalid_value')]);
+  });
+});
