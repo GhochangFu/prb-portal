@@ -11,6 +11,9 @@ export interface Vector {
   expected: { parse: unknown; result?: unknown };
 }
 
+/** The number of vectors in the vector files. The Node tests and the browser tests check it. */
+export const VECTOR_COUNT = 166;
+
 /** The test cases with the mark **[V]** in the test-case file. Each has 1 vector or more. */
 export const V_TEST_CASES: readonly string[] = [
   'TC-R1-09-01',

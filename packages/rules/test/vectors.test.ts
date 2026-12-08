@@ -5,7 +5,7 @@ import { evaluateApplication, parseRuleConfig } from '../src/index.js';
 import { BENGALI_DIGIT, runVector, walkResult } from './support/vector-checks.js';
 import type { Engine } from './support/vector-checks.js';
 import { VECTORS } from './support/vector-source.js';
-import { V_TEST_CASES, loadVectors, vectorFiles } from './support/vectors.js';
+import { VECTOR_COUNT, V_TEST_CASES, loadVectors, vectorFiles } from './support/vectors.js';
 
 const engine: Engine = { parseRuleConfig, evaluateApplication };
 const vectors = loadVectors();
@@ -33,10 +33,21 @@ describe('TC-R1-09-66 the vector files', () => {
     console.log(`vectors: ${String(vectors.length)}`);
     expect(vectors.length).toBeGreaterThan(0);
     expect(vectors).toHaveLength(VECTORS.length);
+    expect(vectors).toHaveLength(VECTOR_COUNT);
     const files = existsSync(VECTOR_DIR)
       ? readdirSync(VECTOR_DIR).filter((name) => name.endsWith('.json'))
       : [];
     expect(files).toHaveLength(Object.keys(vectorFiles()).length);
+    // Each file has 1 vector or more, and all its vectors have the test case of the file name.
+    for (const [path, text] of Object.entries(vectorFiles())) {
+      const name = /tc-([0-9]{2})\.json$/.exec(path);
+      expect(name, path).not.toBeNull();
+      const list = JSON.parse(text) as { tc: unknown }[];
+      expect(list.length, path).toBeGreaterThan(0);
+      for (const vector of list) {
+        expect(vector.tc, path).toBe(`TC-R1-09-${name?.[1] ?? ''}`);
+      }
+    }
     const ids = vectors.map((vector) => vector.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const vector of vectors) {
