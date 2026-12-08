@@ -20,6 +20,11 @@ export function addDays(day: string, n: number): string {
   return new Date(utcStart(day) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
+// The IST wall clock of the time: 'YYYY-MM-DDTHH:mm:ss.SSS'.
+export function istClock(at: Date): string {
+  return new Date(at.getTime() + IST_OFFSET_MS).toISOString().slice(0, 23);
+}
+
 // The end of the day: 00:00 IST of the next day.
 export function endOfIstDay(day: string): Date {
   return new Date(utcStart(day) + DAY_MS - IST_OFFSET_MS);

@@ -36,6 +36,7 @@ import {
   auditLine,
   createS3AuditStore,
   parseAuditLine,
+  runAuditAnchor,
   runAuditChainCheck,
   runAuditDailyCopy,
   withAudit,
@@ -120,8 +121,18 @@ interface Run {
 }
 
 // The chain check run with the store, at a fixed time (default CLOCK, after the copy of D): the
-// results do not depend on the real date.
+// results do not depend on the real date. Before the check, the hourly anchor job (R1-41) puts
+// true anchors of the tables at the same time, as the worker does each hour: without an anchor of
+// the last 2 hours, a table with linked rows is anchor_missing (owner answer Q-a of R1-41). The
+// anchors are true for the rows as they are, so they change no result of the copies.
 async function run(store: AuditStore, at = CLOCK): Promise<Run> {
+  await runAuditAnchor({
+    centralDatabaseUrl: world.appUrl,
+    logger: recorder().logger,
+    store,
+    retentionDays: RETENTION_DAYS,
+    now: () => new Date(at),
+  });
   const log = recorder();
   const result = await runAuditChainCheck({
     centralDatabaseUrl: world.appUrl,
@@ -1115,9 +1126,10 @@ describe('runAuditChainCheck with the write-once copies', () => {
     expect(firstId).toBeTruthy();
 
     expect(await store.list('k/')).toEqual(['k/a', 'k/b', 'k/c']);
+    const anyDate: unknown = expect.any(Date); // LastModified is the time of the store
     expect(await store.listOldest('k/')).toEqual([
-      { key: 'k/a', oldest: { versionId: firstId, size: 5 } },
-      { key: 'k/b', oldest: { versionId: bId, size: 1 } },
+      { key: 'k/a', oldest: { versionId: firstId, size: 5, lastModified: anyDate } },
+      { key: 'k/b', oldest: { versionId: bId, size: 1, lastModified: anyDate } },
       { key: 'k/c', oldest: undefined },
     ]);
     expect(Buffer.from(await store.getVersion('k/a', firstId ?? '')).toString('utf8')).toBe(
