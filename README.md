@@ -1333,6 +1333,33 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   audit event `staff.logout`, and gives `204` with the session cookie and `Max-Age=0`. With no
   session it gives `204` and writes no audit row.
 - `GET /admin/v1/me` (a session): the own account and the own active grants.
+- `PUT /admin/v1/me/password` (a session), body `{ "currentPassword", "newPassword" }` (each 1 to
+  1024 characters, else `400`): the password change. See
+  [The first password and the password change](#the-first-password-and-the-password-change).
+
+### The first password and the password change
+
+- The command `create-super-admin` and `POST /admin/v1/staff` make a first password: 20 random
+  characters of `ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789`. It is shown 1 time
+  (the command output or the answer of the create). Give it to the person on a safe path.
+- An account with a first password (`passwordMustChange` `true`) logs in and enrols the
+  authenticator as usual. Then it can only use `GET /admin/v1/me`,
+  `PUT /admin/v1/me/password` and the log out. Each other route gives `403`
+  `password_change_required` and changes nothing.
+- The password rules: 12 to 256 code points (in NFC), and no part of the e-mail before the `@` and
+  no word of the name of 3 or more code points (case does not matter). A refusal gives `422`
+  `password_too_short`, `password_too_long` or `password_personal_data`. A new password that is
+  the current password gives `422` `password_same`.
+- A wrong current password gives `422` `current_password_wrong` and counts as a wrong password of
+  the login: 5 wrong passwords (`STAFF_LOGIN_MAX_FAILURES`) lock step 1 of the login and the
+  password change for `STAFF_LOGIN_LOCK_SECONDS` (`429` `too_many_requests` with `Retry-After`).
+- A change writes the new Argon2id hash, sets `password_must_change` to `false` and writes 1 audit
+  event `staff.password_change` (the hash only as the redacted marker). Each other session of the
+  account ends, and the answer `204` gives the session a new token in the cookie
+  `__Host-prb_staff`. When the new session cannot be made, all sessions of the account end and the
+  answer clears the cookie: log in again with the new password.
+- R1-07 has no password reset: a super admin makes a new account for a person who forgot the
+  password.
 
 ### Sessions
 
@@ -1365,6 +1392,7 @@ audit value has a password, a secret, a code or a hash: `audit_change` shows `pa
 | `staff.login`              | A session was made (step 2 or the enrolment verify)                    |
 | `staff.logout`             | A log out ended a session                                              |
 | `staff.password_rehash`    | A login made a new hash of an old password hash                        |
+| `staff.password_change`    | The own password was changed (`PUT /admin/v1/me/password`)             |
 | `staff.totp_enrol_started` | The enrolment start stored a new encrypted secret                      |
 | `staff.totp_enrolled`      | The enrolment verify made the 2FA active and stored 10 recovery codes  |
 | `staff.recovery_code_used` | A recovery code was used in the second-factor route (the code is used) |

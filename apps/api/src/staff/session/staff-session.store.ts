@@ -49,6 +49,30 @@ export interface StaffSessionStore {
   rotate(current: StaffSessionRecord, currentToken: string): Promise<StaffRotateResult>;
 }
 
+// The new session after a change of a secret: a rotation of the session of the request. When the
+// rotation fails, all sessions of the account end. Each error goes into failures, in its sequence.
+// Gives the result of the rotation, or undefined when the rotation failed. A refused rotation
+// already ended all sessions: no second end. A staff copy of rotateOrEndAll of
+// apps/api/src/account/session/session.store.ts.
+export async function rotateOrEndAll(
+  sessions: StaffSessionStore,
+  session: { token: string; record: StaffSessionRecord },
+  failures: unknown[],
+): Promise<StaffRotateResult | undefined> {
+  const { token, record } = session;
+  try {
+    return await sessions.rotate(record, token);
+  } catch (error) {
+    failures.push(error);
+    try {
+      await sessions.endAll(record.accountId);
+    } catch (endError) {
+      failures.push(endError);
+    }
+    return undefined;
+  }
+}
+
 type ScriptArg = string | number;
 
 // The commands that defineCommand adds to the Redis client.

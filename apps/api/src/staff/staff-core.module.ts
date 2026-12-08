@@ -8,6 +8,7 @@ import type { StaffConfig } from '@prb/staff';
 import { StaffAdminController } from './admin/staff-admin.controller.js';
 import { StaffAdminService } from './admin/staff-admin.service.js';
 import { MeController } from './me/me.controller.js';
+import { StaffPasswordService } from './me/password.service.js';
 import { StaffRouteCheck } from './route-check.js';
 import { EnrolmentController } from './session/enrolment.controller.js';
 import { EnrolmentService } from './session/enrolment.service.js';
@@ -43,6 +44,7 @@ export class StaffCoreModule {
         StaffLoginService,
         EnrolmentService,
         StaffAdminService,
+        StaffPasswordService,
       ],
       exports: [STAFF_RUNTIME, StaffLoginService],
     };

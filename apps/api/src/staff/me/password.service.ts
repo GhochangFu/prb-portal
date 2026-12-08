@@ -1,0 +1,143 @@
+// The password change of the own staff account (R1-07, design 16): also the change of the first
+// password, which clears password_must_change. A wrong current password counts in the lock of the
+// login (the subject of the account). The new password obeys the staff password rules and is not
+// the current password. The write changes the hash only when the stored hash is still the hash that
+// the check verified, in 1 withAudit with the action staff.password_change (the audit trigger
+// writes the marker, never the hash). After the commit the other sessions end and the session of
+// the request gets a new token. The log lines have the account ID and the request ID only: never a
+// password, a hash or a token.
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import { CodedHttpException, LOGGER } from '@prb/http';
+import {
+  STAFF_OBJECT_TYPE,
+  StaffRuleError,
+  checkStaffPassword,
+  updateStaffPassword,
+} from '@prb/staff';
+import type { Logger } from 'pino';
+import type { AuditAction } from '../../audit/request-audit.js';
+import type { StaffRequestState } from '../request.js';
+import { staffAccountSubject } from '../session/attempts.store.js';
+import { rotateOrEndAll } from '../session/staff-session.store.js';
+import type { StaffRuntime } from '../staff.runtime.js';
+import { STAFF_RUNTIME } from '../tokens.js';
+
+// The stored hash changed between the check and the write: no row changed. The error rolls back
+// the audit row too.
+class ChangeRefused extends Error {
+  override readonly name = 'ChangeRefused';
+}
+
+@Injectable()
+export class StaffPasswordService {
+  constructor(
+    @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
+  ) {}
+
+  // Gives the new session token, or 'clear' when the rotation was refused or failed (then all
+  // sessions of the account ended, and the answer clears the cookie). Throws CodedHttpException
+  // (422 current_password_wrong, password_too_short, password_too_long, password_personal_data,
+  // password_same; 429 too_many_requests with Retry-After), UnauthorizedException (401: the stored
+  // hash changed meanwhile) and InternalServerErrorException (500).
+  change(input: {
+    state: StaffRequestState;
+    currentPassword: string;
+    newPassword: string;
+    auditOf: (action: AuditAction) => AuditContext;
+    requestId: string | null;
+  }): Promise<{ token: string } | 'clear'> {
+    const { account, session } = input.state;
+    const fields = { accountId: account.id, requestId: input.requestId };
+    return this.guarded(fields, async () => {
+      const { db, hasher, now, passwordTries, sessions } = this.runtime;
+      const current = input.currentPassword.normalize('NFC');
+      const password = input.newPassword.normalize('NFC');
+      const subject = staffAccountSubject(account.id);
+      // The try is taken before the hash: a locked account runs no hash.
+      const take = await passwordTries.take(subject);
+      if (!take.allowed) {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: take.retryAfterSeconds,
+        });
+      }
+      if (!(await hasher.verify(account.passwordHash, current))) {
+        await passwordTries.fail(subject);
+        throw new CodedHttpException(422, 'current_password_wrong');
+      }
+      await passwordTries.succeed(subject);
+      try {
+        checkStaffPassword(password, account);
+      } catch (error) {
+        if (error instanceof StaffRuleError) {
+          if (error.code === 'invalid_email' || error.code === 'invalid_name') throw error;
+          throw new CodedHttpException(422, error.code);
+        }
+        throw error;
+      }
+      if (await hasher.verify(account.passwordHash, password)) {
+        throw new CodedHttpException(422, 'password_same');
+      }
+      const passwordHash = await hasher.hash(password);
+      const context = input.auditOf({
+        action: 'staff.password_change',
+        objectType: STAFF_OBJECT_TYPE,
+        objectId: account.id,
+      });
+      try {
+        await withAudit(db, context, async (trx) => {
+          const changed = await updateStaffPassword(trx, {
+            id: account.id,
+            passwordHash,
+            expectedHash: account.passwordHash,
+            mustChange: false,
+            now: now(),
+          });
+          if (!changed) throw new ChangeRefused();
+        });
+      } catch (error) {
+        if (error instanceof ChangeRefused) throw new UnauthorizedException();
+        throw error;
+      }
+      const failures: unknown[] = [];
+      const rotation = await rotateOrEndAll(sessions, session, failures);
+      if (rotation === undefined) {
+        // The change is done. The rotation failed: all sessions of the account end.
+        this.logger.error(
+          { event: 'staff_admin_error', ...errorFields(failures[0]), ...fields },
+          'staff session rotation failed',
+        );
+        // The end of all sessions failed too: a session can still be there.
+        if (failures.length > 1) throw new InternalServerErrorException();
+        return 'clear';
+      }
+      return rotation === 'refused' ? 'clear' : rotation;
+    });
+  }
+
+  // An HttpException goes to the caller. Any other error (the store, Redis, the hasher) gives 1
+  // log line (the name and the code of the error) and 500: its message never goes to the error
+  // filter.
+  private async guarded<T>(
+    fields: { accountId: string; requestId: string | null },
+    run: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(
+        { event: 'staff_admin_error', ...errorFields(error), ...fields },
+        'staff admin error',
+      );
+      throw new InternalServerErrorException();
+    }
+  }
+}
