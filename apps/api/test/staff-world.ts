@@ -64,6 +64,14 @@ export const PENDING_COOKIE = '__Host-prb_staff_pending';
 
 // The routes of the admin group.
 export const ME = '/admin/v1/me';
+export const SESSION = '/admin/v1/session';
+export const SECOND_FACTOR = '/admin/v1/session/second-factor';
+
+// The Set-Cookie texts of the staff login: 43 characters of base64url.
+export const PENDING_SET_COOKIE =
+  /^__Host-prb_staff_pending=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=300$/;
+export const SESSION_SET_COOKIE =
+  /^__Host-prb_staff=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict$/;
 
 export { totpAt as code, newSecret, stepOf };
 
@@ -202,6 +210,18 @@ export interface StaffWorld {
   }): Promise<Seeded>;
   // A session made with the session store of the app (for the tests before the login routes).
   sessionFor(app: ApiApp, seeded: Seeded): Promise<string>; // the Cookie header text
+  // Step 1 of the account (POST /admin/v1/session with its e-mail and password, or the given
+  // password). pending is the Cookie header text of the pending cookie of the answer, or undefined
+  // when the answer has no pending cookie. cookie: more cookies of the request.
+  step1(
+    app: ApiApp,
+    seeded: Seeded,
+    options?: { ip?: string; password?: string; cookie?: string },
+  ): Promise<{ res: request.Response; pending: string | undefined }>;
+  // Log in the account: step 1, then the second factor with code(K, step of the clock). Expects
+  // 200 and 204. Gives the Cookie header text of the session cookie. cookie: more cookies of the 2
+  // requests (for example a session cookie of an earlier login).
+  login(app: ApiApp, seeded: Seeded, options?: { ip?: string; cookie?: string }): Promise<string>;
   // The audit helpers see only the rows of the running test (a watermark, as in account-world).
   auditCounts(): Promise<{ event: number; change: number }>;
   auditEvents(action?: string): Promise<Row[]>; // ordered by id
@@ -250,6 +270,16 @@ export function setCookiesOf(res: request.Response): string[] {
   const value = res.headers['set-cookie'] as unknown;
   if (typeof value === 'string') return [value];
   return Array.isArray(value) ? (value as string[]) : [];
+}
+
+// The token of the cookie of the Set-Cookie texts of an answer that match the pattern, or
+// undefined when no text matches. More than 1 match is an error of the test.
+export function tokenIn(res: request.Response, pattern: RegExp): string | undefined {
+  const matches = setCookiesOf(res)
+    .map((text) => pattern.exec(text))
+    .filter((match) => match !== null);
+  expect(matches.length).toBeLessThanOrEqual(1);
+  return matches[0]?.[1];
 }
 
 // The log lines of an app as objects.
@@ -496,6 +526,35 @@ export function useStaffWorld(): () => StaffWorld {
         const made = await sessions.create(id, await sessions.generation(id));
         if (made === undefined) throw new Error('no session');
         return `${STAFF_COOKIE}=${made.token}`;
+      },
+      async step1(app, seeded, options = {}) {
+        const res = await app.send('post', SESSION, {
+          body: {
+            email: seeded.account.email,
+            password: options.password ?? seeded.password,
+          },
+          ip: options.ip ?? IPA,
+          ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+        });
+        const token = tokenIn(res, PENDING_SET_COOKIE);
+        return { res, pending: token === undefined ? undefined : `${PENDING_COOKIE}=${token}` };
+      },
+      async login(app, seeded, options = {}) {
+        const secret = seeded.totpSecret;
+        if (secret === null) throw new Error('the account has no 2FA');
+        const { res, pending } = await w.step1(app, seeded, options);
+        expect(res.status).toBe(200);
+        if (pending === undefined) throw new Error('no pending cookie');
+        const cookie = options.cookie === undefined ? pending : `${pending}; ${options.cookie}`;
+        const second = await app.send('post', SECOND_FACTOR, {
+          body: { code: totpAt(secret, w.step()) },
+          ip: options.ip ?? IPA,
+          cookie,
+        });
+        expect(second.status).toBe(204);
+        const token = tokenIn(second, SESSION_SET_COOKIE);
+        if (token === undefined) throw new Error('no session cookie');
+        return `${STAFF_COOKIE}=${token}`;
       },
       auditCounts: () =>
         withAdmin(audit, CENTRAL, async (c) => {
