@@ -128,11 +128,11 @@ async function expectNoChange(fn: () => Promise<void>): Promise<void> {
   expect(await w.counts()).toEqual(counts);
 }
 
-// True when a session waits for the advisory lock of the masters (7265, 1).
+// True when a session waits for the advisory lock of the masters (7266, 1).
 async function loaderWaits(): Promise<boolean> {
   return withAdmin(w.world, CENTRAL, async (admin) => {
     const result = await admin.query<{ n: number }>(
-      "select count(*)::int as n from pg_locks where locktype = 'advisory' and classid = 7265 and objid = 1 and objsubid = 2 and not granted",
+      "select count(*)::int as n from pg_locks where locktype = 'advisory' and classid = 7266 and objid = 1 and objsubid = 2 and not granted",
     );
     return (result.rows[0]?.n ?? 0) > 0;
   });
@@ -392,16 +392,16 @@ describe('masters loader', () => {
       const result = await withLogin(w.world, MIGRATOR, CENTRAL, async (client) => {
         // The session form: the lock stays until the unlock. The shared form is the lock of an
         // address save (Task 11).
-        if (lock === 'exclusive') await client.query('select pg_advisory_lock(7265, 1)');
-        else await client.query('select pg_advisory_lock_shared(7265, 1)');
+        if (lock === 'exclusive') await client.query('select pg_advisory_lock(7266, 1)');
+        else await client.query('select pg_advisory_lock_shared(7266, 1)');
         const load = loadMasters(w.migratorDb, { fileText: text, reason: 'R1-12 test lock' });
         // No unhandled rejection while the test waits; the result is read below.
         load.catch(() => undefined);
         await waitUntilLoaderWaits();
         expect(await w.rows()).toEqual(rows);
         expect(await w.counts()).toEqual(counts);
-        if (lock === 'exclusive') await client.query('select pg_advisory_unlock(7265, 1)');
-        else await client.query('select pg_advisory_unlock_shared(7265, 1)');
+        if (lock === 'exclusive') await client.query('select pg_advisory_unlock(7266, 1)');
+        else await client.query('select pg_advisory_unlock_shared(7266, 1)');
         return load;
       });
       expect(result).toEqual({ inserted: 1, updated: 2, unchanged: 13 });

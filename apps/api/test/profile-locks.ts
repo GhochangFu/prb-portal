@@ -19,7 +19,7 @@ export function withMigrator<T>(
   return withLogin(w.pg, MIGRATOR, CENTRAL, fn);
 }
 
-// The number of sessions that wait for the advisory lock of the masters (7265, 1) in the mode:
+// The number of sessions that wait for the advisory lock of the masters (7266, 1) in the mode:
 // ShareLock (an address save) or ExclusiveLock (a master load).
 async function advisoryWaiters(
   w: ProfileWorld,
@@ -27,7 +27,7 @@ async function advisoryWaiters(
 ): Promise<number> {
   return withAdmin(w.pg, CENTRAL, async (admin) => {
     const result = await admin.query<{ n: number }>(
-      "select count(*)::int as n from pg_locks where locktype = 'advisory' and classid = 7265 and objid = 1 and objsubid = 2 and mode = $1 and not granted",
+      "select count(*)::int as n from pg_locks where locktype = 'advisory' and classid = 7266 and objid = 1 and objsubid = 2 and mode = $1 and not granted",
       [mode],
     );
     return result.rows[0]?.n ?? 0;

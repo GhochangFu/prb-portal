@@ -108,7 +108,7 @@ function inactive(file: MastersFile, code: string): MastersFile {
 function loadWinsOnTheLock(w: ProfileWorld, started: Started): Promise<request.Response> {
   return withMigrator(w, async (holder) => {
     await holder.query('begin');
-    await holder.query('select pg_catalog.pg_advisory_xact_lock(7265, 1)');
+    await holder.query('select pg_catalog.pg_advisory_xact_lock(7266, 1)');
     const saving = address(w, started.cookie, 2, ADDR1);
     await untilAdvisoryWait(w, 'ShareLock');
     await holder.query(
