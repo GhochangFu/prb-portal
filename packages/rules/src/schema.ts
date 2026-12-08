@@ -8,6 +8,7 @@ import type { Snap, SnapObject } from './snapshot.js';
 import { CONFIG_MARK } from './types.js';
 import type { ParseResult, RuleConfig } from './types.js';
 import { parseIsoDate } from './dates.js';
+import { checkReferences } from './references.js';
 
 const ROOT_KEYS = ['schemaVersion', 'version', 'form', 'eligibility', 'fee', 'documents', 'age'];
 const FORM_KEYS = ['sections', 'fields', 'crossFieldRules'];
@@ -378,7 +379,7 @@ function checkRuleCheck(rule: SnapObject, path: string, state: SchemaState): voi
     typeof check.op === 'string' &&
     ['all', 'any', 'not', 'is_set'].includes(check.op)
   ) {
-    state.errors.add(childPath(at, 'op'), 'invalid_value');
+    state.errors.add(at, 'invalid_value');
   }
 }
 
@@ -598,6 +599,7 @@ export function parseRuleConfig(input: unknown): ParseResult {
     const root = asObject(copy, '', errors);
     if (root !== null) {
       checkRoot(root, state);
+      checkReferences(root, state);
     }
     if (errors.size > 0) {
       return { ok: false, errors: errors.sorted() };

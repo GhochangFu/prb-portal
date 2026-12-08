@@ -464,6 +464,7 @@ describe('TC-R1-09-11 checks the operator against the field type', () => {
       fieldOf(c, 'service_days').decimals = 1;
     });
     expect(errorsOf(config)).toEqual([
+      error('age.bands[1].serviceFields.days', 'invalid_value'),
       error('age.bands[1].serviceFields.months', 'invalid_value'),
       error('age.bands[1].serviceFields.years', 'invalid_value'),
       error('age.bands[2].serviceFields.days', 'invalid_value'),

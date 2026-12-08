@@ -915,8 +915,8 @@ describe('TC-R1-09-01 (structure) other nodes of the configuration', () => {
     });
     expect(errorsOf(config)).toEqual([
       error('eligibility.rules[0].kind', 'unknown_part', { value: 'script' }),
-      error('eligibility.rules[1].check.op', 'invalid_value'),
-      error('eligibility.rules[2].check.op', 'invalid_value'),
+      error('eligibility.rules[1].check', 'invalid_value'),
+      error('eligibility.rules[2].check', 'invalid_value'),
       error('eligibility.rules[3].check', 'invalid_value'),
       error('eligibility.rules[4].check.values', 'invalid_value'),
       error('eligibility.rules[4].kind', 'invalid_value'),
