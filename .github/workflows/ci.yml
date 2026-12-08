@@ -126,9 +126,12 @@ jobs:
       - run: pnpm --filter otp test:timing:ci
       - run: pnpm --filter api test:timing:ci
       - run: pnpm --filter worker test:timing:ci
+      # The time limits of the rule engine (TC-R1-09-16, -17, -36, -64, -65) run alone too.
+      - run: pnpm --filter @prb/rules test:timing:ci
       - name: e2e (Playwright)
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
+          pnpm --filter @prb/rules test:browser
           pnpm turbo run build --filter=portal --filter=console
           pnpm --filter portal --filter console test:e2e
       - name: summary

@@ -29,6 +29,7 @@ console.
 | `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool. |
 | `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                               |
 | `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).          |
+| `packages/rules`      | `@prb/rules`: the rule engine of a drive configuration (browser and server).                          |
 | `packages/http`       | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.           |
 | `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                              |
 | `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                         |
@@ -48,6 +49,7 @@ console.
 | `pnpm --filter @prb/db migrate`                 | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>` | Make a drive database. `--host` and `--port` for another server.                                           |
 | `pnpm --filter portal test:e2e`                 | Browser test of the portal (after `pnpm build`). Also `console`.                                           |
+| `pnpm --filter @prb/rules test:browser`         | The rule engine vectors in headless Chromium (2 time zones).                                               |
 | `pnpm --filter @prb/repo-tests test:images`     | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
 | `pnpm --filter @prb/repo-tests test:dev-stack`  | Starts the dev stack and checks it, then stops it.                                                         |
 
@@ -807,6 +809,90 @@ or a secret of the legacy system into the repository. The texts say "5 minutes":
 With `.env.example`, the worker sends the emails to Mailpit of the dev stack (SMTP 1025). Open
 `http://127.0.0.1:8025` to read them. The fake SMS adapter keeps the SMS messages in the memory of
 the worker only.
+
+## Rule engine
+
+`packages/rules` (`@prb/rules`) checks the rules of a drive configuration and applies them to the
+values of an application. The browser (the form) and the server use the same code and get the same
+result. The engine has no database, no file access, no network call, no clock and no locale. Its
+only runtime dependency is `zod`. Nothing of a drive is fixed in the code: the categories, the age
+bands and the fees come from the configuration.
+
+### The 2 functions
+
+- `parseRuleConfig(input)` checks a configuration. It returns `{ ok: true, config }` (a frozen
+  copy) or `{ ok: false, errors }`. Each error has only the keys `path`, `code` and `params`. The
+  errors are sorted by `path`, then by `code`.
+- `evaluateApplication(config, values)` applies a configuration to the candidate values. It
+  returns `configVersion`, `valuesUsed`, `visibleFields`, `requiredFields`, `fieldErrors`,
+  `eligibility` (`overall` and 1 entry for each rule, with the outcome, the candidate's value and
+  the limits), `fee` and `requiredDocuments`. It never throws. A configuration that is not valid
+  gives the error `invalid_config`.
+
+### The parts
+
+A configuration uses only these parts. It holds no SQL text, no procedure name and no regular
+expression. A part that is not in this list gives the error `unknown_part`.
+
+- **Field types:** `text`, `number`, `date`, `pick_list`, `yes_no`.
+- **Condition parts:** `eq`, `ne`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `is_true`,
+  `is_set`, `all`, `any`, `not`. A condition is the "show field if" of a field (`showIf`) or the
+  `when` of an eligibility rule, an age band or a fee row.
+- **Named formats** of a text field: `name_en`, `name_bn`, `mobile_in`, `pin_in`, `email`.
+- **Age band table** (`age`): a reference date and bands with a minimum and a maximum age in
+  years. The engine calculates the birth-date limits. The 2 limits are included. A band can also
+  have a minimum service and a minimum age after the service.
+- **Fee rows** (`fee.rows`): the first row whose `when` is true gives the application fee, the
+  processing charge and the charge of each payment channel, in paise.
+- **Cross-field rules** (`form.crossFieldRules`): compare 2 number fields or 2 date fields.
+- **Document required if** (`documents[].requiredIf`).
+
+A result has codes and values only, no display text. The UI shows the labels in English or Bengali
+and formats the digits.
+
+### Limits
+
+`LIMITS` in `packages/rules/src/limits.ts`: condition depth 16, 20,000 condition nodes, 500
+fields, 1,000 options in a pick-list, label 200 code points, help text 2,000 code points,
+`maxLength` 2,000, amount 100,000,000 paise, 1,000 keys in the candidate values, input nesting 64
+levels. An error echoes a text or a key of 64 UTF-16 units or less.
+
+### Test vectors
+
+The shared test vectors are in `packages/rules/test-vectors/` (1 file for each test case). The
+Node tests and the browser test use the same files. To add a vector:
+
+1. Add it to `packages/rules/test/support/vector-source.ts`. Write the expected result by hand. Do
+   not make it with the engine.
+2. Run `pnpm --filter @prb/rules vectors:write`.
+3. Change `VECTOR_COUNT` in `packages/rules/test/support/vectors.ts` to the new number.
+
+### The browser test
+
+`pnpm --filter @prb/rules test:browser` builds the package and runs all vectors in headless
+Chromium 2 times: with the time zone `Asia/Kolkata` and the locale `en-IN`, and with the time zone
+`America/Los_Angeles` and the locale `bn-IN`. The page has no `process` global during the run. The
+report is `packages/rules/reports/e2e-junit.xml`. The CI runs it in the step "e2e (Playwright)".
+
+1. One time: `pnpm --filter portal exec playwright install chromium`.
+2. `pnpm --filter @prb/rules test:browser`.
+
+To use a Chromium that is installed already, set `PLAYWRIGHT_CHROMIUM_PATH` to its executable.
+`pnpm test` and `pnpm test:ci` start no browser.
+
+### Open points
+
+The engine uses these proposals. They are not owner decisions yet.
+
+- **Q1. 29 February.** "Reference date minus N years" on 29 February of a year that is not a leap
+  year: `bornOnOrBefore` goes back to 28 February, `bornOnOrAfter` goes forward to 1 March. The
+  Board can confirm the rule of the advertisements.
+- **Q2. No age band.** When no band applies to the candidate, the age rule does not meet, with the
+  reason `no_band`. The test candidates of R1-10 must show this configuration gap before publish.
+- **Q4. Service length.** Service start is the reference date minus the years, then the months,
+  then the days. R1-10 compares the 2024 drives with the legacy results.
+- **Q5. A rule that does not apply.** An eligibility rule whose `when` is false is not in the
+  result list.
 
 ## Database operations (runbook)
 
