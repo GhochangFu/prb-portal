@@ -14,7 +14,7 @@ import {
   V320,
 } from './helpers';
 
-test('TC-R1-38-29 (console) with no JavaScript at 320 px the display buttons and the side nav show', async ({
+test('TC-R1-38-29 (console) with no JavaScript at 320 px the display buttons show', async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: V320 });
@@ -22,7 +22,9 @@ test('TC-R1-38-29 (console) with no JavaScript at 320 px the display buttons and
   await page.goto(`${BASE_URL}/`);
   await expect(page.locator('.rb-display-toggle')).toBeHidden();
   await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Console' })).toBeVisible();
+  // Signed out, the console has no side nav (TC-R1-38-70); the unit and CSS tests cover the
+  // side nav with no JavaScript.
+  await expect(page.locator('.rb-menu-btn')).toHaveCount(0);
   await context.close();
 });
 
