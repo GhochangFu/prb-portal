@@ -1,7 +1,7 @@
 // The address of the profile (R1-12, Task 11): PUT /candidate/v1/profile/address. The typed master
 // columns, the address for communication, the master checks (unknown, mismatch, inactive), the
 // limits of the free text and of the PIN code, and the shared lock of the masters (planner
-// decision P11) against a master load at the same time.
+// decision P11) against a master load at the same time (in a fixed order with held locks).
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { P1, eventsOf, expectError, type ApiApp, type Row } from './account-world.js';
@@ -15,6 +15,7 @@ import {
   type MastersFile,
   type ProfileWorld,
 } from './profile-world.js';
+import { untilAdvisoryWait, untilRowWait, withMigrator } from './profile-locks.js';
 
 const world = useProfileWorld();
 
@@ -96,9 +97,40 @@ function inactive(file: MastersFile, code: string): MastersFile {
   return file;
 }
 
-// Resolves after ms milliseconds.
-function later(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+// Case (i) of TC-R1-12-49: a connection holds the exclusive lock of the masters (as a load); the
+// save of ADDR1 (TP111) waits for the shared lock; then the connection makes TP111 inactive (the
+// change of M4) and commits. The answer of the save.
+function loadWinsOnTheLock(w: ProfileWorld, started: Started): Promise<request.Response> {
+  return withMigrator(w, async (holder) => {
+    await holder.query('begin');
+    await holder.query('select pg_catalog.pg_advisory_xact_lock(7265, 1)');
+    const saving = address(w, started.cookie, 2, ADDR1);
+    await untilAdvisoryWait(w, 'ShareLock');
+    await holder.query(
+      "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'R1-12 test', true)",
+    );
+    await holder.query(
+      "update police_station set active = false, updated_at = now() where code = 'TP111'",
+    );
+    await holder.query('commit');
+    return saving;
+  });
+}
+
+// The save of case (i) lost: 422 master_inactive, no audit event of the save, the old address,
+// and no log line profile_update_failed (never a 500).
+async function expectLoadWon(
+  w: ProfileWorld,
+  started: Started,
+  res: request.Response,
+): Promise<void> {
+  expect(res.status).not.toBe(500);
+  expectFieldErrors(res, [{ path: 'permanent.policeStationCode', code: 'master_inactive' }]);
+  // Only the event of the address of the start.
+  expect(await w.auditEvents(ACTION)).toHaveLength(1);
+  const row = await w.profileRow(started.id);
+  expect(row).toMatchObject({ version: 2, perm_police_station_code: 'TP112' });
+  expect(eventsOf(started.c, 'profile_update_failed')).toEqual([]);
 }
 
 // The text of an answer without the JSON form of the given value (a value of the address can hold
@@ -404,49 +436,53 @@ describe('the address of the profile', () => {
     for (const res of answers) expect(res.text).not.toMatch(TECHNICAL);
   });
 
-  it('TC-R1-12-49 a save and a master load at the same time', async () => {
+  it('TC-R1-12-49 (i) the load commits while the save waits for the lock: 422', async () => {
+    const w = world();
+    const started = await startWithAddress(w, { policeStationCode: 'TP112' });
+    const res = await loadWinsOnTheLock(w, started);
+    await expectLoadWon(w, started, res);
+  });
+
+  it('TC-R1-12-49 (ii) the save holds the lock: the load waits, the save comes first', async () => {
     const w = world();
     const { c, id, cookie } = await startWithAddress(w, { policeStationCode: 'TP112' });
-    const m0 = w.m0();
     const m4 = inactive(w.m0(), 'TP111');
 
-    const statuses: number[] = [];
-    for (const [round, word] of WORDS.entries()) {
-      // The start state: M0 and TP112 stored.
-      await w.loadFile(m0);
-      const stored = (await w.profileRow(id)) as Row;
-      let version = stored.version as number;
-      const back = await address(w, cookie, version, { ...ADDR1, policeStationCode: 'TP112' });
-      expect(back.status, word).toBe(200);
-      version = versionOf(back);
-      expect((await w.profileRow(id))?.perm_police_station_code).toBe('TP112');
+    const [res, load] = await withMigrator(w, async (holder) => {
+      // The row is locked: the save takes the shared lock of the masters, then waits for the row.
+      await holder.query('begin');
+      await holder.query('select 1 from candidate_profile where account_id = $1 for update', [id]);
+      const saving = address(w, cookie, 2, ADDR1);
+      await untilRowWait(w);
+      const loading = w.loadFile(m4);
+      loading.catch(() => undefined);
+      await untilAdvisoryWait(w, 'ExclusiveLock');
+      await holder.query('commit');
+      return Promise.all([saving, loading]);
+    });
+    expect(res.status).toBe(200);
+    expect(versionOf(res)).toBe(3);
+    expect(load.updated).toBe(1);
+    expect((await w.profileRow(id))?.perm_police_station_code).toBe('TP111');
 
-      // The load starts later in each round (0 ms to 162 ms): without a delay the load always wins
-      // (the PUT reads the session and the row first), so the later rounds reach the case where
-      // the PUT takes the shared lock first.
-      const [res, load] = await Promise.all([
-        address(w, cookie, version, ADDR1),
-        later(2 * round * round).then(() => w.loadFile(m4)),
-      ]);
-      statuses.push(res.status);
-      expect(load.updated, word).toBe(1);
-      expect([200, 422], word).toContain(res.status);
-      if (res.status === 422) {
-        expectFieldErrors(res, [{ path: 'permanent.policeStationCode', code: 'master_inactive' }]);
-        expect((await w.profileRow(id))?.perm_police_station_code).toBe('TP112');
-        continue;
-      }
-      expect(versionOf(res)).toBe(version + 1);
-      await w.pg.link();
-      const requestId = res.headers['x-request-id'] as string;
-      const saved = (await w.auditEvents(ACTION)).find((row) => row.request_id === requestId);
-      const loaded = (await w.auditEvents('master.load')).at(-1);
-      if (saved === undefined || loaded === undefined) throw new Error('no audit event');
-      expect(BigInt(String(saved.seq)) < BigInt(String(loaded.seq)), word).toBe(true);
-    }
+    await w.pg.link();
+    const requestId = res.headers['x-request-id'] as string;
+    const saved = (await w.auditEvents(ACTION)).find((row) => row.request_id === requestId);
+    const loaded = (await w.auditEvents('master.load')).at(-1);
+    if (saved === undefined || loaded === undefined) throw new Error('no audit event');
+    expect(BigInt(String(saved.seq)) < BigInt(String(loaded.seq))).toBe(true);
     expect(eventsOf(c, 'profile_update_failed')).toEqual([]);
-    // The rounds reached the 2 orders.
-    expect(new Set(statuses)).toStrictEqual(new Set([200, 422]));
+  });
+
+  it('TC-R1-12-49 (iii) the load first, then the save: 422', async () => {
+    const w = world();
+    const { c, id, cookie } = await startWithAddress(w, { policeStationCode: 'TP112' });
+    await w.loadFile(inactive(w.m0(), 'TP111'));
+    await expectNoChange(w, id, async () => {
+      const res = await address(w, cookie, 2, ADDR1);
+      expectFieldErrors(res, [{ path: 'permanent.policeStationCode', code: 'master_inactive' }]);
+    });
+    expect(eventsOf(c, 'profile_update_failed')).toEqual([]);
   });
 
   it('TC-R1-12-40 a save of 2 sections at the same time: 1 wins', async () => {
