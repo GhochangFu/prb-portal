@@ -316,7 +316,7 @@ describe('R1-42 the migration runner', () => {
     };
 
     expect(await migrateCentral({ url: world.migratorUrl })).toMatchObject({
-      applied: [DELETE_GUARD_MIGRATION],
+      applied: [DELETE_GUARD_MIGRATION, '0006_drive_config_version'],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     expect(drives).toMatchObject({

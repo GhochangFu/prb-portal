@@ -373,6 +373,7 @@ describe('R1-42 all audited tables (the guard)', () => {
         'audit_chain_check',
         'audit_copy',
         'candidate_summary',
+        'drive_config_version',
         'drive_database',
         'drive_statistic',
         'drive_statistic_run',
