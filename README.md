@@ -1048,8 +1048,9 @@ To change the key (rotation):
 All routes are in the candidate group under `/candidate/v1`. The OTP service has the challenge
 route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health` and
 `GET /candidate/v1/meta` are public. Each other route needs a session (deny by default): with no
-valid session cookie it gives `401`. No route takes an account ID or a registration number of
-another account: the account is always the account of the session.
+valid session cookie it gives `401`. A request that changes data with a wrong `Origin` gets `403`
+before this check (see [Sessions](#sessions)). No route takes an account ID or a registration
+number of another account: the account is always the account of the session.
 
 Each body is strict: an unknown key, a missing key or a value of a wrong type gives `400`
 `bad_request`. A token field is a text of 1 to 100 characters; a token of a bad form gives the same
@@ -1142,8 +1143,9 @@ __Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite
   the header `Origin` equal to `PORTAL_ORIGIN`, else `403` (owner answer Q14). This holds also for
   the routes with no session (the login, the registration, the password reset, the challenge): a
   form of another site cannot log a browser in to another account (login CSRF). The check comes
-  before any work of the route: no bot-check count, no OTP, no draft, no cookie. A request with a
-  session and a wrong `Origin` does not move the idle end.
+  before any work of the route: no bot-check count, no OTP, no draft, no cookie. Since R1-12 it
+  also comes before the session check: a request with a wrong `Origin` gets `403`, not `401`, with
+  or without a session. A request with a session and a wrong `Origin` does not move the idle end.
 - A login never uses the cookie of the request as the new token. When the request has a session
   cookie, that session ends after the new session exists and before the log line
   `login_succeeded`; an error of that end gives `500` and no cookie. Registration step 3 does the
@@ -1327,7 +1329,7 @@ are complete: `personal`, `contact` (always), `address`, `education`, `languages
 | `GET /profile`                                    | —                                                                                               | `200` `PV`. An account with no row gets version `0` and no write. `Cache-Control: no-store`.                                                                                              |
 | `PUT /profile/personal`                           | `{ version, fatherName, motherName, gender, category }`                                         | `200` `PV`. `gender`: `male`, `female`, `transgender`. `category`: `UR`, `SC`, `ST`, `OBC-A`, `OBC-B`.                                                                                    |
 | `PUT /profile/address`                            | `{ version, permanent, communicationSameAsPermanent, communication }`                           | `200` `PV`. An address is `{ line, districtCode, subdivisionCode, policeStationCode, postOffice, pinCode, railwayStation }`. `communication` is `null` when the 2 addresses are the same. |
-| `PUT /profile/education`                          | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time. `year` from 1950 to the year of today in IST.                                                                                          |
+| `PUT /profile/education`                          | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time, except `other` (it can repeat). `year` from 1950 to the year of today in IST.                                                          |
 | `PUT /profile/languages`                          | `{ version, items: [{ language, ability }] }`                                                   | `200` `PV`. `language`: `bengali`, `nepali`; `ability`: `read_write_speak`, `none`.                                                                                                       |
 | `PUT /profile/aadhaar`                            | `{ version, aadhaar }`: 12 digits, or 3 groups of 4 digits with 1 space between them, or `null` | `200` `PV`. `null` removes the number. A bad number gives `422` `aadhaar_invalid`. A JSON number gives `400`.                                                                             |
 | `GET /masters/districts`                          | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active districts, sorted by `nameEn`, then `code`.                                                                                                |
@@ -1384,7 +1386,7 @@ An item of `fields` is `{ path, code }`. The path is the key of the field in the
 | `pin_invalid`       | The PIN code is not 6 digits that do not start with 0.                                                                           |
 | `year_out_of_range` | The year is before 1950 or after the year of today in IST.                                                                       |
 | `too_many`          | A list has more than 10 items.                                                                                                   |
-| `duplicate`         | A `level` or a `language` is 2 times in the list.                                                                                |
+| `duplicate`         | A `level` (not `other`) or a `language` is 2 times in the list.                                                                  |
 | `not_allowed`       | `communication` is not `null` while `communicationSameAsPermanent` is `true`.                                                    |
 | `master_unknown`    | The master code is not in the table.                                                                                             |
 | `master_inactive`   | The master row is not active.                                                                                                    |
