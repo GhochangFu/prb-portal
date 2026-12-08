@@ -19,7 +19,7 @@ const BROWSER_LINE = 'pnpm --filter @prb/rules test:browser';
 const TIMING_LINE = 'pnpm --filter @prb/rules test:timing:ci';
 
 describe('the browser run of @prb/rules', () => {
-  it('TC-R1-09-67 (CI) the browser run of the rule engine is in the e2e step', () => {
+  it('TC-R1-09-71 the browser run of the rule engine is in the CI e2e step', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
     const e2e = (wf.jobs.test?.steps ?? []).find((step) => step.name === 'e2e (Playwright)');
     expect(e2e).toBeDefined();
@@ -37,7 +37,7 @@ describe('the browser run of @prb/rules', () => {
     expect(others).toEqual([]);
   });
 
-  it('TC-R1-09-67 (scripts) the Node tests of the rule engine need no browser', () => {
+  it('TC-R1-09-72 the Node tests of the rule engine need no browser', () => {
     const pkg = JSON.parse(
       readFileSync(`${repoRoot}packages/rules/package.json`, 'utf8'),
     ) as PackageJson;

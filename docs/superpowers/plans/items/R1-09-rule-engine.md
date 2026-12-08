@@ -79,7 +79,8 @@ designer. They are not owner decisions.
 | TC-R1-09-54                                   | 7       | `test/timezone.test.ts`                                                            |
 | TC-R1-09-58 to -61, -64, -65                  | 7       | `test/result.unit.test.ts`                                                         |
 | TC-R1-09-63                                   | 7 and 8 | `test/bundle.test.ts`; the browser run of Task 8                                   |
-| TC-R1-09-67                                   | 8       | `browser/kolkata.browser.test.ts`; `packages/repo-tests/src/rules-browser.test.ts` |
+| TC-R1-09-67                                   | 8       | `browser/kolkata.browser.test.ts`                                                  |
+| TC-R1-09-71, -72                              | 8       | `packages/repo-tests/src/rules-browser.test.ts`                                    |
 | TC-R1-09-68                                   | 8       | `browser/los-angeles.browser.test.ts`                                              |
 
 Count: 69 cases. Each test case has 1 or more tests (`it` or `it.each`). The name of each test
@@ -1356,11 +1357,11 @@ locale: string; offsetMinutes: number; bengaliDigits: boolean }): void`. It impo
 'America/Los_Angeles', locale: 'bn-IN', offsetMinutes: 480, bengaliDigits: true })`.
 
   `packages/repo-tests/src/rules-browser.test.ts`:
-  - `TC-R1-09-67 (CI) the browser run of the rule engine is in the e2e step`: in
+  - `TC-R1-09-71 the browser run of the rule engine is in the CI e2e step`: in
     `.github/workflows/ci.yml`, the step of the job `test` with the name `e2e (Playwright)` has
     the line `pnpm --filter @prb/rules test:browser`, after the line with `playwright install
 --with-deps chromium`. No other step of the workflow has the text `@prb/rules`.
-  - `TC-R1-09-67 (scripts) the Node tests of the rule engine need no browser`: in
+  - `TC-R1-09-72 the Node tests of the rule engine need no browser`: in
     `packages/rules/package.json`, the scripts `test` and `test:ci` do not contain `browser`;
     `test:browser` contains `vitest.browser.config.ts` and `reports/e2e-junit.xml`.
     `packages/rules/vitest.config.ts` has the text `'test/**/*.test.ts'` and not the text
@@ -1389,7 +1390,7 @@ locale: string; offsetMinutes: number; bengaliDigits: boolean }): void`. It impo
 
 Change after the gate (commit f2e47fb): the time limits of the rule engine run in a second run,
 after `pnpm test:ci`. This follows the timing convention of otp, api and worker. `ci.yml` has 1
-more step: `pnpm --filter @prb/rules test:timing:ci`. The repo test of TC-R1-09-67 allows this
+more step: `pnpm --filter @prb/rules test:timing:ci`. The repo test of TC-R1-09-71 allows this
 step. No other step has a command of the rule engine.
 
 - [ ] **Step 6: Update `README.md`.**
