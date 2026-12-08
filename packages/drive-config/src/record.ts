@@ -2,7 +2,7 @@
 // central database, with its audit rows (design §8.3, §8.4 points 4 and 5, §14). The test
 // candidates must pass before any connection. Each query is a `sql` template with parameters;
 // the drive code goes into a database name only through createDriveDatabase of @prb/db.
-import { isUnavailable, openDatabase, parseConnectionUrl } from '@prb/audit';
+import { isUnavailable, openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
 import {
   DbPlatformError,
   DriveExistsError,
@@ -157,15 +157,14 @@ async function driveState(
 }
 
 /**
- * Step 6: in 1 transaction, the check of the version and the 2 inserts. The trigger audit_row
- * writes the audit_change row; the audit_event row is written here (see D3 of the plan). The
- * role is `system` (a command-line run with the migration login): nothing checks the `--actor`
- * value until R1-29; the real login is `db_user` of the row.
+ * Step 6: in 1 transaction, the check of the version and the insert. The trigger audit_row writes
+ * the audit_change row; withAudit writes the audit_event row and gives both rows the same actor
+ * context (see D3 of the plan). The role is `system` (a command-line run with the migration
+ * login): nothing checks the `--actor` value until R1-29; the real login is `db_user` of the row.
  */
 async function insertVersion(
   trx: Transaction<CentralTables>,
   record: Version,
-  options: Omit<RecordOptions, 'files'>,
 ): Promise<{ recorded: boolean } | { code: 'version_conflict' } | { expected: number }> {
   const { driveCode, version, contentHash } = record;
   const found = await sql<{
@@ -190,13 +189,53 @@ async function insertVersion(
     values (${driveCode}, ${version}, ${contentHash}, ${record.content}, ${record.rulesVersion})`.execute(
     trx,
   );
-  const newValue = JSON.stringify({ driveCode, version, contentHash });
-  await sql`insert into audit_event (actor_id, actor_role, action, object_type, object_id, new_value, reason, ip)
-    values (${options.actor}, 'system', 'drive_config.recorded', 'drive_config',
-      ${`${driveCode}/${String(version)}`}, ${newValue}::jsonb, ${options.reason}, null)`.execute(
-    trx,
-  );
   return { recorded: true };
+}
+
+type InsertResult = Awaited<ReturnType<typeof insertVersion>>;
+
+/** Ends the transaction of withAudit without an audit_event row when nothing is inserted. */
+class NotInserted extends Error {
+  constructor(readonly result: InsertResult) {
+    super('not inserted');
+  }
+}
+
+/** Step 6 through withAudit: the audit_event row only for a new version row. */
+async function recordVersion(
+  db: Kysely<CentralTables>,
+  record: Version,
+  options: Omit<RecordOptions, 'files'>,
+): Promise<InsertResult> {
+  const { driveCode, version, contentHash } = record;
+  try {
+    return await withAudit(
+      db,
+      {
+        actorId: options.actor,
+        actorRole: 'system',
+        action: 'drive_config.recorded',
+        objectType: 'drive_config',
+        objectId: `${driveCode}/${String(version)}`,
+        newValue: { driveCode, version, contentHash },
+        reason: options.reason,
+        ip: null,
+      },
+      async (trx) => {
+        const result = await insertVersion(trx, record);
+        if (!('recorded' in result) || !result.recorded) {
+          throw new NotInserted(result);
+        }
+        return result;
+      },
+      { isolationLevel: 'read committed' },
+    );
+  } catch (error) {
+    if (error instanceof NotInserted) {
+      return error.result;
+    }
+    throw error;
+  }
 }
 
 /** Steps 3 to 6 on 1 pinned connection. */
@@ -246,10 +285,7 @@ async function recordOn(
 
     // Step 6.
     progress.stage = 'record';
-    const result = await db
-      .transaction()
-      .setIsolationLevel('read committed')
-      .execute((trx) => insertVersion(trx, record, options));
+    const result = await recordVersion(db, record, options);
     if ('recorded' in result) {
       return { ok: true, driveCode, version, created: progress.created, recorded: result.recorded };
     }
