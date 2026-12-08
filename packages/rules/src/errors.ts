@@ -16,7 +16,9 @@ export class ErrorList {
 
   /** Adds all errors of another list. */
   merge(other: ErrorList): void {
-    this.items.push(...other.items);
+    for (const item of other.items) {
+      this.items.push(item);
+    }
   }
 
   sorted(): RuleError[] {

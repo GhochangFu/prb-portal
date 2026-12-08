@@ -512,7 +512,9 @@ function checkChannels(row: SnapObject, path: string, errors: ErrorList): void {
     const keyAt = keyPath(at, key);
     if (!leaf.isValid(leaf.channelCode, key)) {
       errors.add(keyAt, 'invalid_value');
-    } else if (RESERVED_NAMES.includes(key)) {
+      continue;
+    }
+    if (RESERVED_NAMES.includes(key)) {
       errors.add(keyAt, 'reserved_id', { id: key });
     }
     if (!leaf.isValid(leaf.paise, channels[key]) && !isInvalid(channels[key])) {
