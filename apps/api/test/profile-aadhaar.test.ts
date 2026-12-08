@@ -550,10 +550,13 @@ describe('the Aadhaar number of the profile', () => {
     expectNoSecret(res.text, secrets);
     expectNoSecret(headers, secrets);
     expect(res.text).not.toMatch(/cipher|keyId/i);
-    // No key ID: the body has no text k1 or k2, and no header value is a key ID.
+    // No key ID: the body and the headers have no text k1 or k2. The ETag is a hash of the body,
+    // and its random letters can hold k1 or k2: it is not read.
     expect(res.text).not.toMatch(/k1|k2/);
-    for (const value of Object.values(res.headers as Record<string, unknown>)) {
-      expect(['k1', 'k2']).not.toContain(value);
-    }
+    const fixed = Object.entries(res.headers as Record<string, unknown>).filter(
+      ([name]) => name !== 'etag',
+    );
+    expect(fixed.map(([name]) => name)).toContain('cache-control');
+    expect(JSON.stringify(fixed)).not.toMatch(/k1|k2/);
   });
 });
