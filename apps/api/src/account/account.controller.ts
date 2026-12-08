@@ -32,11 +32,11 @@ export class AccountController {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // A session of an account that is not there gives 401. An error of the store gives 1 log line
+  // A session of an account that is not there ends, and the answer is 401. An error of the store gives 1 log line
   // (the name and the code of the error) and 500: a database message can hold a row value.
   @Get()
   async account(@Req() req: Request): Promise<AccountView> {
-    const { record } = sessionOf(req);
+    const { token, record } = sessionOf(req);
     let account: CandidateAccount | undefined;
     try {
       account = await findAccountById(this.runtime.db, record.accountId);
@@ -47,7 +47,10 @@ export class AccountController {
       );
       throw new InternalServerErrorException();
     }
-    if (account === undefined) throw new UnauthorizedException();
+    if (account === undefined) {
+      await this.runtime.sessions.end(token);
+      throw new UnauthorizedException();
+    }
     return {
       registrationNumber: account.registrationNo,
       name: account.name,

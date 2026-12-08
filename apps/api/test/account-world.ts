@@ -167,9 +167,13 @@ export interface AccountWorld {
   seedA1(): Promise<CandidateAccount>;
   seedA2(): Promise<CandidateAccount>;
   login(app: ApiApp, mobile: string, password: string, ip?: string): Promise<string>; // the Cookie header text
+  // The audit helpers see only the rows of the running test. The audit log is append-only, so the
+  // rows of earlier tests of the file stay in audit_event and audit_change; before each test the
+  // world records the highest id of each table (a watermark), and these helpers give only the rows
+  // with a higher id (the ids come from a sequence and only grow).
   auditCounts(): Promise<{ event: number; change: number }>;
-  auditEvents(action?: string): Promise<Row[]>;
-  auditChanges(table?: string): Promise<Row[]>;
+  auditEvents(action?: string): Promise<Row[]>; // ordered by id
+  auditChanges(table?: string): Promise<Row[]>; // ordered by id
   central<T>(fn: (client: pg.Client) => Promise<T>): Promise<T>;
   dump(): Promise<string>;
   keys(pattern: string): Promise<string[]>;
@@ -318,6 +322,15 @@ export function useAccountWorld(options: { realClock?: boolean } = {}): () => Ac
     await audit.guardOff(CENTRAL, async (c) => {
       await c.query('delete from public.candidate_account');
       await c.query('alter sequence public.candidate_registration_no_seq restart with 1');
+    });
+    // The watermark of the audit helpers: the highest id of each audit table before the test.
+    const watermark = await withAdmin(audit, CENTRAL, async (c) => {
+      const result = await c.query<{ event: string; change: string }>(
+        'select (select coalesce(max(id), 0) from audit_event)::text as event, (select coalesce(max(id), 0) from audit_change)::text as change',
+      );
+      const row = result.rows[0];
+      if (row === undefined) throw new Error('no watermark');
+      return row;
     });
 
     const queuePrefix = `test-${randomUUID()}`;
@@ -544,7 +557,8 @@ export function useAccountWorld(options: { realClock?: boolean } = {}): () => Ac
       auditCounts: () =>
         withAdmin(audit, CENTRAL, async (c) => {
           const result = await c.query<{ event: number; change: number }>(
-            'select (select count(*) from audit_event)::int as event, (select count(*) from audit_change)::int as change',
+            'select (select count(*) from audit_event where id > $1::bigint)::int as event, (select count(*) from audit_change where id > $2::bigint)::int as change',
+            [watermark.event, watermark.change],
           );
           const row = result.rows[0];
           if (row === undefined) throw new Error('no counts');
@@ -554,20 +568,26 @@ export function useAccountWorld(options: { realClock?: boolean } = {}): () => Ac
         withAdmin(audit, CENTRAL, async (c) => {
           const result =
             action === undefined
-              ? await c.query<Row>('select * from audit_event order by id')
-              : await c.query<Row>('select * from audit_event where action = $1 order by id', [
-                  action,
-                ]);
+              ? await c.query<Row>('select * from audit_event where id > $1::bigint order by id', [
+                  watermark.event,
+                ])
+              : await c.query<Row>(
+                  'select * from audit_event where id > $1::bigint and action = $2 order by id',
+                  [watermark.event, action],
+                );
           return result.rows;
         }),
       auditChanges: (table) =>
         withAdmin(audit, CENTRAL, async (c) => {
           const result =
             table === undefined
-              ? await c.query<Row>('select * from audit_change order by id')
-              : await c.query<Row>('select * from audit_change where table_name = $1 order by id', [
-                  table,
-                ]);
+              ? await c.query<Row>('select * from audit_change where id > $1::bigint order by id', [
+                  watermark.change,
+                ])
+              : await c.query<Row>(
+                  'select * from audit_change where id > $1::bigint and table_name = $2 order by id',
+                  [watermark.change, table],
+                );
           return result.rows;
         }),
       central: (fn) => withAdmin(audit, CENTRAL, fn),

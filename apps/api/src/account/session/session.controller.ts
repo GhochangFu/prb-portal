@@ -9,12 +9,14 @@ import {
   Get,
   HttpCode,
   Inject,
+  InternalServerErrorException,
   Post,
   Req,
   Res,
 } from '@nestjs/common';
 import { AccountRuleError, PASSWORD_MAX, parseLogin, type LoginId } from '@prb/accounts';
-import { LOGGER, cookieText } from '@prb/http';
+import { errorFields } from '@prb/audit';
+import { LOGGER, cookieText, cookieValue } from '@prb/http';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
 import { Public } from '../../common/public.decorator.js';
@@ -66,27 +68,38 @@ export class SessionController {
       throw new BadRequestException();
     }
     const ip = clientIpOf(req);
-    const result = await this.logins.login({
-      login,
-      password: body.password,
-      ip,
-      requestId: requestIdOf(req),
-    });
+    const requestId = requestIdOf(req);
+    const result = await this.logins.login({ login, password: body.password, ip, requestId });
+    // A session cookie of the request is never used again: after the new session exists, the old
+    // session ends on the server (ASVS 3.3). An error of Redis gives 500 and no new cookie.
+    const previous = cookieValue(req.headers.cookie, SESSION_COOKIE);
+    if (previous !== undefined) {
+      try {
+        await this.runtime.sessions.end(previous);
+      } catch (error) {
+        this.logger.error(
+          { event: 'session_end_failed', ...errorFields(error), requestId },
+          'session end failed',
+        );
+        throw new InternalServerErrorException();
+      }
+    }
     // append, not setHeader: an answer can set more than 1 cookie.
     res.append('Set-Cookie', cookieText(SESSION_COOKIE, result.token));
     return { registrationNumber: result.registrationNumber };
   }
 
-  // The times to the idle end and to the absolute end, in whole seconds (rounded up). The route
-  // does not move the idle end.
+  // The times to the idle end and to the absolute end, in whole seconds (rounded up). The idle
+  // time is never more than the absolute time: the session ends at the earlier end. The route does
+  // not move the idle end.
   @NoSessionTouch()
   @Get()
   times(@Req() req: Request): SessionTimes {
     const { record } = sessionOf(req);
     const { config } = this.runtime;
     const now = this.runtime.now().getTime();
-    const idleEnd = record.lastSeenAt + config.sessionIdleSeconds * MS;
     const absoluteEnd = record.createdAt + config.sessionAbsoluteSeconds * MS;
+    const idleEnd = Math.min(record.lastSeenAt + config.sessionIdleSeconds * MS, absoluteEnd);
     return {
       idleExpiresInSeconds: Math.ceil((idleEnd - now) / MS),
       absoluteExpiresInSeconds: Math.ceil((absoluteEnd - now) / MS),
