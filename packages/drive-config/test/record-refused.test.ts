@@ -307,6 +307,34 @@ describe('drive-config record (refused)', () => {
       expect(run.err[0]).toMatch(/^database_unavailable( \([A-Z]+\))?$/);
     }, 180_000);
 
+    it('TC-R1-10-50 (lock key) the lock of the drive statistics (key 7264) does not stop record', async () => {
+      await recordFirst();
+      const root = await tree([corrigendum()]);
+      // The statistics job of @prb/summary holds pg_advisory_xact_lock(7264, hashtext(<drive>)) in
+      // its central transaction. The lock of record must have another key.
+      const holder = await world.admin('prb_central');
+      try {
+        await holder.query('begin');
+        await holder.query("select pg_advisory_xact_lock(7264, hashtext('kp_cons_2024'))");
+        const run = await Promise.race([
+          record(world.migratorUrl, root, CODE, 2),
+          new Promise<'waits'>((resolve) =>
+            setTimeout(() => {
+              resolve('waits');
+            }, 20_000),
+          ),
+        ]);
+        expect(run).not.toBe('waits');
+        if (run !== 'waits') {
+          expect(run.code).toBe(0);
+          expect(run.out).toEqual(['drive kp_cons_2024 version 2: recorded']);
+        }
+      } finally {
+        await holder.query('rollback');
+        await holder.end();
+      }
+    }, 60_000);
+
     it('TC-R1-10-57 (d) a connection that ends during the run leaves no half state, and the retry completes', async () => {
       await recordFirst();
       const root = await tree([corrigendum()]);
@@ -314,7 +342,7 @@ describe('drive-config record (refused)', () => {
       // The superuser holds the lock of the drive; the run waits for it, then its connection ends.
       const holder = await world.admin('prb_central');
       try {
-        await holder.query("select pg_advisory_lock(7264, hashtext('kp_cons_2024'))");
+        await holder.query("select pg_advisory_lock(7265, hashtext('kp_cons_2024'))");
         const pending = record(world.migratorUrl, root, CODE, 2);
         let pid: number | undefined;
         for (let attempt = 0; attempt < 200 && pid === undefined; attempt += 1) {
@@ -331,7 +359,7 @@ describe('drive-config record (refused)', () => {
         const run = await pending;
         expectRefused(run);
         expect(run.err).toEqual(['database_unavailable']);
-        await holder.query("select pg_advisory_unlock(7264, hashtext('kp_cons_2024'))");
+        await holder.query("select pg_advisory_unlock(7265, hashtext('kp_cons_2024'))");
       } finally {
         await holder.end();
       }
