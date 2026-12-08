@@ -92,7 +92,7 @@ interface Progress {
 }
 
 /** The values of 1 version record. */
-interface Version {
+export interface Version {
   driveCode: string;
   version: number;
   contentHash: string;
@@ -162,7 +162,7 @@ async function driveState(
 async function insertVersion(
   trx: Transaction<CentralTables>,
   record: Version,
-  options: RecordOptions,
+  options: Omit<RecordOptions, 'files'>,
 ): Promise<{ recorded: boolean } | { code: 'version_conflict' } | { expected: number }> {
   const { driveCode, version, contentHash } = record;
   const found = await sql<{
@@ -200,7 +200,7 @@ async function insertVersion(
 async function recordOn(
   db: Kysely<CentralTables>,
   record: Version,
-  options: RecordOptions,
+  options: Omit<RecordOptions, 'files'>,
   progress: Progress,
 ): Promise<RecordResult> {
   const { driveCode, version } = record;
@@ -260,14 +260,14 @@ async function recordOn(
   }
 }
 
+/** A configuration that passed steps 1 and 2: the values of its version record. */
+export type PreparedRecord = { ok: true; record: Version } | Failure;
+
 /**
- * Records 1 configuration version (the steps of "record steps" of the plan). The drive database is
- * made for version 1 of a new drive. A refused request writes no row. Throws only an unexpected
- * error.
+ * Steps 1 and 2 of "record steps" of the plan: the loader and the test candidates, before any
+ * setting or connection.
  */
-export async function recordDriveConfig(options: RecordOptions): Promise<RecordResult> {
-  const { files } = options;
-  // Steps 1 and 2: the loader and the test candidates, before any connection.
+export function prepareRecord(files: DriveFileSet): PreparedRecord {
   const loaded = loadDriveConfig(files.config, files.configPath);
   if (!loaded.ok) {
     return {
@@ -288,21 +288,50 @@ export async function recordDriveConfig(options: RecordOptions): Promise<RecordR
   if (report.status !== 'passed') {
     return { ...head, code: 'test_candidates_failed', report };
   }
-
-  const record: Version = {
-    driveCode,
-    version,
-    contentHash: loaded.contentHash,
-    content: loaded.canonicalText,
-    rulesVersion: loaded.rules.version,
+  return {
+    ok: true,
+    record: {
+      driveCode,
+      version,
+      contentHash: loaded.contentHash,
+      content: loaded.canonicalText,
+      rulesVersion: loaded.rules.version,
+    },
   };
+}
+
+/**
+ * Steps 3 to 6 of "record steps" of the plan for a prepared record. The drive database is made for
+ * version 1 of a new drive. A refused request writes no row. Throws only an unexpected error.
+ */
+export async function recordPrepared(
+  record: Version,
+  options: Omit<RecordOptions, 'files'>,
+): Promise<RecordResult> {
+  const { driveCode, version } = record;
   const progress: Progress = { stage: 'login', created: false };
   const db = openDatabase<CentralTables>(parseConnectionUrl(options.url), 1);
   try {
     return await db.connection().execute((pinned) => recordOn(pinned, record, options, progress));
   } catch (error) {
-    return { ...head, created: progress.created, ...failureOf(error, progress) };
+    return {
+      ok: false,
+      driveCode,
+      version,
+      created: progress.created,
+      ...failureOf(error, progress),
+    };
   } finally {
     await db.destroy();
   }
+}
+
+/**
+ * Records 1 configuration version (the steps of "record steps" of the plan). The drive database is
+ * made for version 1 of a new drive. A refused request writes no row. Throws only an unexpected
+ * error.
+ */
+export async function recordDriveConfig(options: RecordOptions): Promise<RecordResult> {
+  const prepared = prepareRecord(options.files);
+  return prepared.ok ? recordPrepared(prepared.record, options) : prepared;
 }

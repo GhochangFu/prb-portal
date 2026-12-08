@@ -7,7 +7,7 @@ import type { RunnerReport } from '@prb/drives';
 import type { RuleError } from '@prb/rules';
 import type { CliIo } from './check-command.js';
 import { readDriveFiles } from './files.js';
-import { recordDriveConfig } from './record.js';
+import { prepareRecord, recordPrepared } from './record.js';
 import type { RecordResult } from './record.js';
 
 export const RECORD_USAGE =
@@ -107,6 +107,14 @@ function failureLines(result: Extract<RecordResult, { ok: false }>): string[] {
   }
 }
 
+/** Writes the lines of a refused run and gives its exit code. */
+function refused(result: Extract<RecordResult, { ok: false }>, io: CliIo): number {
+  for (const line of failureLines(result)) {
+    io.err(line);
+  }
+  return RECORD_ERROR_EXIT;
+}
+
 /** Runs `record` with checked options and gives the exit code. */
 export async function runRecord(
   args: RecordArgs,
@@ -118,6 +126,11 @@ export async function runRecord(
     io.err(read.code === 'file_not_found' ? 'file not found' : 'invalid_file_name');
     return RECORD_ERROR_EXIT;
   }
+  // Steps 1 and 2 (the loader and the test candidates) come before the settings (step 3).
+  const prepared = prepareRecord(read.files);
+  if (!prepared.ok) {
+    return refused(prepared, io);
+  }
   let url: string;
   try {
     url = loadMigrationConfig(env).migrationDatabaseUrl;
@@ -128,8 +141,7 @@ export async function runRecord(
     }
     throw error;
   }
-  const result = await recordDriveConfig({
-    files: read.files,
+  const result = await recordPrepared(prepared.record, {
     actor: args.actor,
     reason: args.reason,
     url,
@@ -138,10 +150,7 @@ export async function runRecord(
     io.out(`drive ${result.driveCode}: created (prb_drive_${result.driveCode})`);
   }
   if (!result.ok) {
-    for (const line of failureLines(result)) {
-      io.err(line);
-    }
-    return RECORD_ERROR_EXIT;
+    return refused(result, io);
   }
   io.out(
     `drive ${result.driveCode} version ${String(result.version)}: ${result.recorded ? 'recorded' : 'already recorded'}`,

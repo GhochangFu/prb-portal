@@ -2,8 +2,10 @@
 // loader (step 1) and the test candidates (step 2) run before the settings are read (step 3 of
 // "record steps" of the plan), so their lines come first and alone.
 import { afterAll, describe, expect, it } from 'vitest';
-import { removeTrees, record, setFullFee, tree } from './support/record.js';
-import { sample } from './support/trees.js';
+import { readDriveFiles } from '../src/files.js';
+import { recordDriveConfig } from '../src/record.js';
+import { ACTOR, REASON, removeTrees, record, setFullFee, tree } from './support/record.js';
+import { configPath, sample } from './support/trees.js';
 
 afterAll(async () => {
   await removeTrees();
@@ -65,5 +67,28 @@ describe('drive-config record (no settings)', () => {
     expect(missing.out).toEqual([]);
     expect(missing.err).toEqual(['test_candidates_missing']);
     expectNoSettingsError(missing.err);
+  });
+
+  it('TC-R1-10-43 (no settings) recordDriveConfig refuses a loader fault before any connection', async () => {
+    const root = await tree([
+      {
+        code: 'test_bad_drive',
+        edit: (config) => {
+          config.closesAt = '2024-02-01T00:00:00+05:30';
+        },
+      },
+    ]);
+    const read = await readDriveFiles(configPath(root, 'test_bad_drive'), root);
+    if (!read.ok) {
+      throw new Error('the test files are not read');
+    }
+    // Port 1 of the local host: a connection would fail with database_unavailable.
+    const result = await recordDriveConfig({
+      files: read.files,
+      actor: ACTOR,
+      reason: REASON,
+      url: 'postgres://nobody@127.0.0.1:1/prb_central',
+    });
+    expect(result).toMatchObject({ ok: false, code: 'invalid_config', created: false });
   });
 });
