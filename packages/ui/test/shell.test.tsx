@@ -483,8 +483,11 @@ describe('PortalShell', () => {
         <h1>Home</h1>
       </PortalShell>,
     );
-    const root = host.firstElementChild as HTMLElement;
-    expect(host.children).toHaveLength(1);
+    // React 19 puts a `<link rel="preload">` for the logo before the markup (a host moves it into
+    // `head`). Apart from it, the shell is one root element.
+    const elements = [...host.children].filter((e) => e.tagName !== 'LINK');
+    expect(elements).toHaveLength(1);
+    const root = elements[0] as HTMLElement;
     expect(root.className).toBe('rb-root');
     expect([...root.children].map((e) => e.tagName)).toEqual(['HEADER', 'NAV', 'MAIN', 'FOOTER']);
 
