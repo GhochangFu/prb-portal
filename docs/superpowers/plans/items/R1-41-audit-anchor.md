@@ -1684,3 +1684,40 @@ Test cases (integration, `packages/audit/test/anchor-job.test.ts`):
 
 README: the anchor job does not throw `tables_failed`; the new reasons; `audit_anchor_run` has
 `failedTables`; the 2-hour rule.
+
+### Item gate of the owner review (round 2)
+
+The item gate of the repairs above found 2 important problems and 3 nits. The repairs, built with
+TDD (the `test(red)` commit first):
+
+- **Important 1, the time of `anchor_missing` (TC-R1-41-53).** `runAuditChainCheck` reads the
+  anchors 1 time, before the first database, but each table took its check time after its own
+  chain walk. In a run longer than about 65 minutes, later tables got a false `anchor_missing`. Now
+  the rule measures against the time when the anchors were read: `readAnchors(store, readAt)` keeps
+  `readAt` in the `AnchorSet`. The caller takes `readAt` just before the listing of the anchors:
+  the `now` option when it is given, else the database time of `prb_central`. `checkAuditChain`
+  without `anchors` does the same before its own `readAnchors`. The coverage rule of the copies
+  keeps its own time.
+- **Important 2, empty anchors (TC-R1-41-54, TC-R1-41-55).** An empty anchor (`seq` null, `hash`
+  null) is never compared with a row, but it set `newestAt` and so reset the 2-hour clock. A
+  superuser who hides the linked rows from the anchor read each hour got only empty anchors: no
+  mismatch and no `anchor_missing`. Now (a) an empty anchor does not count for `newestAt`; (b)
+  `TableAnchors` gets `newestEmptyAt`, the newest time of an empty anchor of the table. When the
+  table has a linked row and `newestEmptyAt` is more than `EMPTY_ANCHOR_SKEW_MS` (5 minutes, the
+  limit of the link guard for the clocks of the worker and the database) after `linked_at` of its
+  first linked row, the check gives `anchor_mismatch` at the `seq` of that row. An honest empty
+  anchor is always before the first `linked_at`: the job takes `anchoredAt` before the read, and
+  the read saw no linked row. The query of the first linked row also returns its `seq` (still 1
+  fixed statement for each table). An orphan entry names the first table with an anchor of any
+  kind (`newestAt` or `newestEmptyAt`).
+- **Nit 3, the database name (TC-R1-41-56).** `anchorBytes` refuses an anchor whose database name
+  fails the rule of the reader (`^[a-z0-9_]{1,63}$`) with `AuditJobError('anchor_database_invalid')`,
+  before the put.
+- **Nit 4.** TC-R1-41-08 and TC-R1-41-09 (a) also compare `tableCounts()` (count and md5 of each
+  table of schema `public`), as TC-R1-41-17: no row of any table changes.
+- **Nit 5.** TC-R1-41-25 (e) (as `prb_owner`) also checks the log line, the `audit_chain_check` row
+  and its audit `INSERT` row, as part (a).
+
+README "Audit log": the 2-hour rule (the time when the anchors are read; empty anchors do not
+count), the reason `anchor_mismatch` (an empty anchor after the first link) and the error
+`anchor_database_invalid`.
