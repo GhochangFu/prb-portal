@@ -17,6 +17,7 @@ import {
   staffSessionKeys,
   tokenIn,
   useStaffWorld,
+  withBlockedAudit,
 } from './staff-world.js';
 
 const world = useStaffWorld();
@@ -56,6 +57,33 @@ describe('the staff session', () => {
     expect(again.status).toBe(204);
     expect(setCookiesOf(again)).toEqual([CLEARED]);
     expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change });
+  });
+
+  it('TC-R1-07-49 [blocked audit] a failed audit write keeps the session, and a retry ends it', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1);
+    const before = await w.auditCounts();
+
+    // The insert of staff.logout fails: 500, no audit row, and the session stays.
+    const failed = await withBlockedAudit(w, 'staff.logout', () =>
+      m.send('delete', SESSION, { cookie }),
+    );
+    expectError(failed, 500, 'internal_error');
+    expect(await w.auditCounts()).toEqual(before);
+    expect(await staffSessionKeys(w)).toHaveLength(1);
+    expect((await m.send('get', ME, { cookie })).status).toBe(200);
+
+    // A retry writes the row and ends the session.
+    const res = await m.send('delete', SESSION, { cookie });
+    expect(res.status).toBe(204);
+    expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change });
+    const events = await w.auditEvents('staff.logout');
+    expect(events).toHaveLength(1);
+    expectActor(events[0] ?? {}, sa1.account, IPA, res);
+    expect(await staffSessionKeys(w)).toEqual([]);
+    expectError(await m.send('get', ME, { cookie }), 401, 'unauthorized');
   });
 
   it('TC-R1-07-50 a new login ends the session of the request cookie', async () => {
