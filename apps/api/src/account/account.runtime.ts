@@ -1,8 +1,8 @@
 // The runtime of the candidate accounts (R1-06): 1 pool to prb_central with the login prb_app, 1
 // Redis client, the queue `notification`, the notifier and the OTP services of @prb/notify on the
 // same Redis and keys as apps/otp (owner answer Q1), the gate of the bot check, the password hasher,
-// the session store and the login lock. The group never sends a message: the worker sends (owner
-// decision O2).
+// the session store, the login lock and the registration drafts. The group never sends a message:
+// the worker sends (owner decision O2).
 import { randomBytes } from 'node:crypto';
 import type { OnModuleDestroy } from '@nestjs/common';
 import {
@@ -25,6 +25,7 @@ import {
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import type { CandidateConfig } from '../config.js';
+import { createDraftStore, type DraftStore } from './registration/draft.store.js';
 import { createLoginAttempts, type LoginAttempts } from './session/login-attempts.store.js';
 import { createSessionStore, type SessionStore } from './session/session.store.js';
 
@@ -56,6 +57,7 @@ export interface AccountRuntime {
   hasher: PasswordHasher;
   sessions: SessionStore;
   attempts: LoginAttempts;
+  drafts: DraftStore; // the registration drafts
 }
 
 // The connections of the group (the settings of all services).
@@ -142,6 +144,12 @@ export async function openAccountRuntime(
       maxFailures: config.loginMaxFailures,
       lockSeconds: config.loginLockSeconds,
       windowSeconds: config.loginFailureWindowSeconds,
+      now,
+    }),
+    drafts: createDraftStore({
+      redis,
+      hmacKey: config.sessionHmacKey,
+      ttlSeconds: config.registrationDraftTtlSeconds,
       now,
     }),
     async onModuleDestroy() {

@@ -113,6 +113,8 @@ const API_USES = [
   'OtpService',
   'Notifier',
   'createEmptyRecipientDirectory',
+  // The registration (R1-06): the error of normalizeRecipient becomes 400.
+  'NotifyError',
 ];
 
 describe('the OTP service and the worker', () => {

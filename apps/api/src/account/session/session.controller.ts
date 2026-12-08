@@ -16,7 +16,6 @@ import {
   Res,
 } from '@nestjs/common';
 import { AccountRuleError, PASSWORD_MAX, parseLogin, type LoginId } from '@prb/accounts';
-import { DEVICE_COOKIE, enforceBotCheck } from '@prb/bot-check';
 import { errorFields } from '@prb/audit';
 import { LOGGER, cookieText, cookieValue } from '@prb/http';
 import type { Request, Response } from 'express';
@@ -24,6 +23,7 @@ import type { Logger } from 'pino';
 import { loginAuditContextOf } from '../../audit/request-audit.js';
 import { Public } from '../../common/public.decorator.js';
 import type { AccountRuntime } from '../account.runtime.js';
+import { enforceBotCheck } from '../bot-check.gate.js';
 import { clientIpOf, requestIdOf, sessionOf } from '../request.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import { LoginService } from './login.service.js';
@@ -73,7 +73,7 @@ export class SessionController {
     }
     const ip = clientIpOf(req);
     const requestId = requestIdOf(req);
-    await this.botCheck(req, res, ip, requestId, body.botCheck);
+    await this.botCheck(req, res, requestId, body.botCheck);
     const result = await this.logins.login({
       login,
       password: body.password,
@@ -105,26 +105,11 @@ export class SessionController {
   private async botCheck(
     req: Request,
     res: Response,
-    ip: string,
     requestId: string | null,
     solution: unknown,
   ): Promise<void> {
     try {
-      await enforceBotCheck(
-        this.runtime.botCheck,
-        {
-          action: 'login',
-          ip,
-          deviceId: cookieValue(req.headers.cookie, DEVICE_COOKIE),
-          solution,
-        },
-        {
-          requestId,
-          logger: this.logger,
-          // append, not setHeader: the login also sets the session cookie.
-          setCookie: (text) => res.append('Set-Cookie', text),
-        },
-      );
+      await enforceBotCheck(this.runtime, this.logger, req, res, 'login', solution);
     } catch (error) {
       if (error instanceof HttpException) throw error;
       this.logger.error({ event: 'login_error', ...errorFields(error), requestId }, 'login error');
