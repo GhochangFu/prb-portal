@@ -581,10 +581,6 @@ function deepFreeze(root: object): void {
 }
 
 /**
- * Checks the structure of a configuration and makes a clean, frozen copy. The input is never
- * changed and never run. The function never throws.
- */
-/**
  * Gives 1 `too_deep` for each place where the copy stopped at the depth limit, and drops the other
  * errors: the input is refused as a whole. A condition that is too deep has its own `too_deep`
  * above this place.
@@ -601,6 +597,10 @@ function reportDeep(deep: readonly string[], errors: ErrorList): void {
   }
 }
 
+/**
+ * Checks the structure of a configuration and makes a clean, frozen copy. The input is never
+ * changed and never run. The function never throws.
+ */
 export function parseRuleConfig(input: unknown): ParseResult {
   try {
     const errors = new ErrorList();
