@@ -115,6 +115,8 @@ const API_USES = [
   'createEmptyRecipientDirectory',
   // The registration (R1-06): the error of normalizeRecipient becomes 400.
   'NotifyError',
+  // The contact change (R1-06): the body rule @IsIn(CHANNELS) of the channel.
+  'CHANNELS',
 ];
 
 describe('the OTP service and the worker', () => {

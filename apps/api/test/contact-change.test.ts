@@ -303,6 +303,45 @@ describe('the change of the mobile number or the e-mail address', () => {
     expectNoSecret(c.logs.text, [code, '9876500001', '9876500003']);
   });
 
+  it('TC-R1-06-77 the session of an account that is not there ends, and a Redis error gives 500', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.seedA2();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const k2 = await w.login(c, '9876500002', P2);
+    const body = { channel: 'sms', target: 'old', newValue: '9876500003' };
+
+    // The cooldown key of the mobile number of A2 becomes a hash: the OTP request fails
+    // (WRONGTYPE). The answer is 500 with 1 log line contact_change_failed and no message.
+    const recipient = createHmac('sha256', w.env.OTP_HMAC_KEY ?? '')
+      .update('recipient:sms:9876500002')
+      .digest('hex');
+    await w.redis.hset(`otp:cooldown:${recipient}`, 'broken', '1');
+    const failed = await otpOf(c, k2, body);
+    expectError(failed, 500, 'internal_error');
+    const lines = eventsOf(c, 'contact_change_failed');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      errorName: 'ReplyError',
+      requestId: failed.headers['x-request-id'],
+    });
+    expect(lines[0]).not.toHaveProperty('changeCommitted');
+    expectNoSecret(c.logs.text, ['WRONGTYPE', '9876500002', tokenOfCookie(k2)]);
+
+    // The row of A1 goes (a test reset, with no trigger): the session of K1 ends, and the answer
+    // is 401.
+    await w.pg.guardOff('prb_central', (admin) =>
+      admin.query('delete from public.candidate_account where id = $1', [a1.id]),
+    );
+    expect(await w.redis.exists(w.sessionKey(tokenOfCookie(k1)))).toBe(1);
+    expectError(await otpOf(c, k1, body), 401, 'unauthorized');
+    expect(await w.redis.exists(w.sessionKey(tokenOfCookie(k1)))).toBe(0);
+    await w.idle();
+    expect(w.fs.sent).toEqual([]);
+  });
+
   it('TC-R1-06-78 a change of mobile number with 2 OTPs', async () => {
     const w = world();
     const a1 = await w.seedA1();

@@ -1,0 +1,318 @@
+// The change of the mobile number or the e-mail address of a candidate with a session (design 7
+// and 16, owner answers Q5 and Q9). The old value is always the value of the account of the
+// session: no body key gives it. A change needs a verification token for the old value and a
+// verification token for the new value (purpose contact_change); the 2 tokens are always used
+// together, so 1 right token of 2 is not enough. The write changes the value only when the stored
+// value is still the old value, in withAudit. A taken new value gives 409 account_exists only after
+// the 2 tokens are used (Review Focus 5). After the commit: a change of the mobile number ends the
+// other sessions and gives the current session a new token; a change of the e-mail address ends no
+// session; the security notices go out. The log lines have the account ID, the channel, the IP
+// address and the request ID only: never a mobile number, an e-mail address, a code or a token.
+import {
+  BadRequestException,
+  HttpException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  ACCOUNT_OBJECT_TYPE,
+  AccountConflictError,
+  findAccountById,
+  updateContact,
+  type CandidateAccount,
+} from '@prb/accounts';
+import { errorFields, withAudit } from '@prb/audit';
+import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
+import { NotifyError, normalizeRecipient, type Channel } from '@prb/notify';
+import type { Request } from 'express';
+import type { Logger } from 'pino';
+import { auditContextOf } from '../../audit/request-audit.js';
+import type { AccountRuntime } from '../account.runtime.js';
+import { sendNotices, type Notice } from '../notices.js';
+import { sessionOf } from '../request.js';
+import type { SessionRecord } from '../session/session.store.js';
+import { ACCOUNT_RUNTIME } from '../tokens.js';
+import type { ContactChangeDto, ContactOtpDto, ContactVerifyDto } from './contact-change.dto.js';
+
+// The answer of an OTP request (the body ACC).
+export interface ContactOtpAccepted {
+  status: 'accepted';
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+}
+
+export interface ContactVerified {
+  verified: true;
+  verificationToken: string;
+}
+
+// The account of the session, its old value of the channel and the normal new value.
+interface ContactTarget {
+  account: CandidateAccount;
+  record: SessionRecord;
+  oldValue: string;
+  newValue: string;
+}
+
+const PURPOSE = 'contact_change';
+
+// The stored value changed between the read and the write (a parallel change won): no row
+// changed. The error rolls back the audit row too.
+class ChangeRefused extends Error {
+  override readonly name = 'ChangeRefused';
+}
+
+function verificationInvalid(): CodedHttpException {
+  return new CodedHttpException(422, 'verification_invalid');
+}
+
+// The normal form of the new value. Throws BadRequestException (400) when the rules of
+// @prb/notify refuse it.
+function normalNewValue(channel: Channel, value: string): string {
+  try {
+    return normalizeRecipient(channel, value);
+  } catch (error) {
+    if (error instanceof NotifyError) throw new BadRequestException();
+    throw error;
+  }
+}
+
+// The notice of the security notice template for 1 recipient.
+function securityNotice(channel: Channel, recipient: string): Notice {
+  return {
+    templateCode: `account_security_notice_${channel}`,
+    channel,
+    recipient,
+    variables: {},
+    purpose: 'account_security_notice',
+  };
+}
+
+@Injectable()
+export class ContactChangeService {
+  constructor(
+    @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
+  ) {}
+
+  // The OTP request for the old value (target old) or the new value (target new). A taken new
+  // value gives the same answer as a free value. Throws BadRequestException (400) for a bad new
+  // value or a new value equal to the old value, and CodedHttpException (429 too_many_requests).
+  requestOtp(input: ContactOtpDto, req: Request): Promise<ContactOtpAccepted> {
+    const ip = clientIpOf(req);
+    return this.guarded(requestIdOf(req), async () => {
+      const target = await this.changedTarget(req, input.channel, input.newValue);
+      const result = await this.runtime.otp.requestOtp({
+        purpose: PURPOSE,
+        channel: input.channel,
+        recipient: input.target === 'old' ? target.oldValue : target.newValue,
+        ip,
+      });
+      if (result.status === 'limited') {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: result.retryAfterSeconds,
+        });
+      }
+      return {
+        status: 'accepted',
+        expiresInSeconds: result.expiresInSeconds,
+        resendAfterSeconds: result.resendAfterSeconds,
+      };
+    });
+  }
+
+  // The verify for the same recipient as the OTP request. Throws BadRequestException (400),
+  // CodedHttpException (429 too_many_requests, 422 otp_invalid).
+  verifyOtp(input: ContactVerifyDto, req: Request): Promise<ContactVerified> {
+    const ip = clientIpOf(req);
+    return this.guarded(requestIdOf(req), async () => {
+      const target = await this.changedTarget(req, input.channel, input.newValue);
+      const result = await this.runtime.otp.verifyOtp({
+        purpose: PURPOSE,
+        channel: input.channel,
+        recipient: input.target === 'old' ? target.oldValue : target.newValue,
+        code: input.code,
+        ip,
+      });
+      if ('status' in result) {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: result.retryAfterSeconds,
+        });
+      }
+      if (!result.verified) throw new CodedHttpException(422, 'otp_invalid');
+      return { verified: true, verificationToken: result.verificationToken };
+    });
+  }
+
+  // The change. Returns the new session token for a change of mobile, and null for a change of
+  // e-mail. Throws BadRequestException (400), CodedHttpException (422 verification_invalid, 409
+  // account_exists).
+  change(input: ContactChangeDto, req: Request): Promise<{ token: string | null }> {
+    const requestId = requestIdOf(req);
+    const ip = clientIpOf(req);
+    return this.guarded(requestId, async () => {
+      const { db, otp, now } = this.runtime;
+      const { channel } = input;
+      const target = await this.targetOf(req, channel, input.newValue);
+      const { account, oldValue, newValue } = target;
+      const oldToken = {
+        purpose: PURPOSE,
+        channel,
+        recipient: oldValue,
+        token: input.oldToken,
+      } as const;
+      const newToken = {
+        purpose: PURPOSE,
+        channel,
+        recipient: newValue,
+        token: input.newToken,
+      } as const;
+      if (newValue === oldValue) {
+        // The new value is the value of the account. With 2 valid tokens the answer is 400 and
+        // the tokens stay. Else the request is a repeat of a change that is done (its tokens are
+        // used), or has a wrong token: the same 422 as below, and the 2 tokens are used.
+        const oldValid = await otp.checkVerification(oldToken);
+        const newValid = await otp.checkVerification(newToken);
+        if (oldValid && newValid) throw new BadRequestException();
+        await otp.consumeVerification(oldToken);
+        await otp.consumeVerification(newToken);
+        throw verificationInvalid();
+      }
+      const field = channel === 'sms' ? 'mobile' : 'email';
+      // The context is made before the use of the tokens: a bad req.ip (400) uses up no token.
+      const context = auditContextOf(req, {
+        action: 'account.contact_change',
+        objectType: ACCOUNT_OBJECT_TYPE,
+        objectId: account.id,
+        oldValue: { [field]: oldValue },
+        newValue: { [field]: newValue },
+      });
+      // Both tokens are always used, also when the first is not valid: a request with 1 right
+      // token of 2 uses up the right token too.
+      const oldUsed = await otp.consumeVerification(oldToken);
+      const newUsed = await otp.consumeVerification(newToken);
+      if (!oldUsed || !newUsed) throw verificationInvalid();
+
+      try {
+        await withAudit(db, context, async (trx) => {
+          const changed = await updateContact(trx, {
+            id: account.id,
+            channel,
+            oldValue,
+            newValue,
+            now: now(),
+          });
+          if (!changed) throw new ChangeRefused();
+        });
+      } catch (error) {
+        if (error instanceof ChangeRefused) throw verificationInvalid();
+        if (error instanceof AccountConflictError) {
+          throw new CodedHttpException(409, 'account_exists');
+        }
+        throw error;
+      }
+      return this.afterChange(target, channel, ip, requestId);
+    });
+  }
+
+  // The target of an OTP request or a verify: a new value equal to the old value gives 400, before
+  // any OTP call.
+  private async changedTarget(
+    req: Request,
+    channel: Channel,
+    newValue: string,
+  ): Promise<ContactTarget> {
+    const target = await this.targetOf(req, channel, newValue);
+    if (target.newValue === target.oldValue) throw new BadRequestException();
+    return target;
+  }
+
+  // The account of the session, the old value from the account and the normal new value. A bad new
+  // value gives 400. The session of an account that is not there ends (401).
+  private async targetOf(req: Request, channel: Channel, newValue: string): Promise<ContactTarget> {
+    const normal = normalNewValue(channel, newValue);
+    const { token, record } = sessionOf(req);
+    const account = await findAccountById(this.runtime.db, record.accountId);
+    if (account === undefined) {
+      await this.runtime.sessions.end(token);
+      throw new UnauthorizedException();
+    }
+    const oldValue = channel === 'sms' ? account.mobile : account.email;
+    return { account, record, oldValue, newValue: normal };
+  }
+
+  // The steps after the commit (owner answer Q9): for a change of mobile the other sessions end
+  // and the current session gets a new token (when the rotation fails, all sessions of the account
+  // end); the notices; the log line. Each step runs, also when an earlier step fails. A failure
+  // gives 1 log line contact_change_failed with changeCommitted true (the error of the first
+  // failed step) and InternalServerErrorException (500), with no new token.
+  private async afterChange(
+    target: ContactTarget,
+    channel: Channel,
+    ip: string,
+    requestId: string | null,
+  ): Promise<{ token: string | null }> {
+    const { sessions } = this.runtime;
+    const { account, record, oldValue, newValue } = target;
+    const failures: unknown[] = [];
+    let token: string | null = null;
+    if (channel === 'sms') {
+      try {
+        ({ token } = await sessions.rotate(record));
+      } catch (error) {
+        failures.push(error);
+        try {
+          await sessions.endAll(account.id);
+        } catch (endError) {
+          failures.push(endError);
+        }
+      }
+    }
+    // A change of mobile: the old and the new number. A change of e-mail: the mobile number of
+    // the account and the old address.
+    const notices =
+      channel === 'sms'
+        ? [securityNotice('sms', oldValue), securityNotice('sms', newValue)]
+        : [securityNotice('sms', account.mobile), securityNotice('email', oldValue)];
+    try {
+      await sendNotices(this.runtime, this.logger, notices, requestId);
+    } catch (error) {
+      failures.push(error);
+    }
+    this.logger.info(
+      { event: 'contact_changed', accountId: account.id, channel, ip, requestId },
+      'contact changed',
+    );
+    if (failures.length > 0) {
+      this.logger.error(
+        {
+          event: 'contact_change_failed',
+          ...errorFields(failures[0]),
+          changeCommitted: true,
+          requestId,
+        },
+        'contact change failed',
+      );
+      throw new InternalServerErrorException();
+    }
+    return { token };
+  }
+
+  // Runs work. An error of Redis or of the store gives 1 log line contact_change_failed (the name
+  // and the code of the error) and InternalServerErrorException (500): its message never goes to
+  // the error filter.
+  private async guarded<T>(requestId: string | null, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(
+        { event: 'contact_change_failed', ...errorFields(error), requestId },
+        'contact change failed',
+      );
+      throw new InternalServerErrorException();
+    }
+  }
+}
