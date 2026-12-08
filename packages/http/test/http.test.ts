@@ -278,7 +278,6 @@ describe('@prb/http', () => {
       [422, 'unknown_drive'],
       [404, 'grant_not_found'],
       [404, 'staff_not_found'],
-      [409, 'staff_not_active'],
     ];
     for (const [status, code] of codes) {
       const { host, sent } = hostOf(`req-${code}`);

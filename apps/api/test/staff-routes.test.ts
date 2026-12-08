@@ -54,7 +54,6 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/staff',
   'POST /admin/v1/staff/:id/disable',
   'POST /admin/v1/staff/:id/enable',
-  'POST /admin/v1/staff/:id/password-reset',
   'POST /admin/v1/staff/:id/permissions',
   'POST /admin/v1/staff/:id/totp-reset',
   'PUT /admin/v1/me/password',
@@ -108,12 +107,6 @@ function protectedCalls(): [string, Method, string, unknown][] {
       { code: 'helpdesk.search', driveCode: D1, reason },
     ],
     ['POST /admin/v1/staff/:id/totp-reset', 'post', `${STAFF}/${id}/totp-reset`, { reason }],
-    [
-      'POST /admin/v1/staff/:id/password-reset',
-      'post',
-      `${STAFF}/${id}/password-reset`,
-      { reason },
-    ],
     [
       'PUT /admin/v1/me/password',
       'put',

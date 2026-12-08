@@ -87,7 +87,6 @@ const STAFF_ERRORS = [
   ['enrolment_required', 409],
   ['enrolment_started', 409],
   ['already_enrolled', 409],
-  ['staff_not_active', 409],
   ['staff_email_taken', 409],
   ['no_change', 409],
   ['self_change_refused', 409],
@@ -347,6 +346,9 @@ describe('.env.example', () => {
     for (const [code, status] of STAFF_ERRORS) {
       expect(rowOf(code), code).toContain(`| ${String(status)} `);
     }
+    // R1-07 has no staff password reset (plan Q3), so no code and no route of it.
+    expect(readme.find((line) => line.startsWith('| `staff_not_active`'))).toBeUndefined();
+    expect(text).not.toContain('/admin/v1/staff/:id/password-reset');
     // The runbook points 11 to 14 of R1-07.
     const runbook = text.slice(text.indexOf('## Database operations (runbook)'));
     const pointOf = (n: number): string => {
