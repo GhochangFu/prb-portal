@@ -15,6 +15,7 @@ import type { DestinationStream, Logger } from 'pino';
 import { AccountCoreModule } from './account/account-core.module.js';
 import type { AccountAppOptions } from './account/account.runtime.js';
 import { AppModule } from './app.module.js';
+import { noStore } from './common/no-store.js';
 import type { ApiConfig } from './config.js';
 
 export type { AccountAppOptions } from './account/account.runtime.js';
@@ -72,6 +73,8 @@ export async function createApp(
   app.set('trust proxy', config.trustProxyHops);
   app.use(createHttpLogger(logger));
   app.use(helmet());
+  // No browser or CDN keeps an answer of the candidate group (TC-R1-06-111).
+  if (config.apiGroup === 'candidate') app.use(noStore);
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

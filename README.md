@@ -975,6 +975,9 @@ __Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite
   `Path=/` and no `Domain`: a subdomain cannot set or replace it.
 - The server reads only this cookie, never the header `Authorization`. The session ID is never in
   a log line or a row: Redis has only its keyed hash.
+- Each answer of the candidate group has `Cache-Control: no-store`, also an error, a `401`, a
+  `403` and a `404`: no browser of a shared computer and no CDN keeps an answer (design §7,
+  §16.1). One middleware of `apps/api` sets it before the guard and the route.
 - A session ends after `SESSION_IDLE_SECONDS` (1800) with no request, and after
   `SESSION_ABSOLUTE_SECONDS` (28800) from the login (owner answer Q3). Each request with the
   session moves the idle end, except `GET /session`. The clock of the service decides each end.
