@@ -11,7 +11,10 @@ import { repoRoot } from './paths.js';
 // The 2 loaders of R1-06. The files are in the apps (no package exports them): the test loads
 // them from the source files.
 interface ConfigLoaders {
-  api: (env: NodeJS.ProcessEnv) => { candidate: { portalOrigin: string } | null };
+  api: (env: NodeJS.ProcessEnv) => {
+    candidate: { portalOrigin: string } | null;
+    staff?: { consoleOrigin: string; sessionHmacKey: string; totpKey: Buffer };
+  };
   otp: (env: NodeJS.ProcessEnv) => { directoryDatabaseUrl: string };
 }
 
@@ -50,6 +53,18 @@ const NEW_OTHER = [
   'OTP_DIRECTORY_DATABASE_URL',
   'PRB_OTP_DIR_PASSWORD',
 ] as const;
+// The settings of R1-07: [name, default].
+const STAFF_NUMERIC = [
+  ['STAFF_SESSION_IDLE_SECONDS', 900],
+  ['STAFF_SESSION_ABSOLUTE_SECONDS', 28800],
+  ['STAFF_PENDING_SECONDS', 300],
+  ['STAFF_LOGIN_MAX_FAILURES', 5],
+  ['STAFF_LOGIN_FAILURE_WINDOW_SECONDS', 900],
+  ['STAFF_LOGIN_LOCK_SECONDS', 900],
+  ['STAFF_LOGIN_IP_LIMIT', 20],
+  ['STAFF_LOGIN_IP_WINDOW_SECONDS', 600],
+] as const;
+const STAFF_OTHER = ['CONSOLE_ORIGIN', 'STAFF_SESSION_HMAC_KEY', 'STAFF_TOTP_KEY'] as const;
 
 describe('.env.example', () => {
   it('TC-R1-01-10 is a valid environment with fake values, and no .env file is in git', () => {
@@ -189,6 +204,7 @@ describe('.env.example', () => {
         'SMS_DLT_ENTITY_ID',
         'NOTIFY_ALLOW_FAKE_SENDERS',
         ...NEW_OTHER,
+        ...STAFF_OTHER,
       ].sort(),
     );
   });
@@ -239,5 +255,36 @@ describe('.env.example', () => {
     expect(rowOf('OTP_TTL_SECONDS')).toContain('Default 600');
     // The 3 roles of cli bootstrap (R1-06): the README no longer says 2.
     expect(readme.join('\n')).not.toContain('Passwords for the 2 roles');
+  });
+
+  it('TC-R1-07-05 (.env.example) each staff setting is there with a fake value or its default', async () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const parsed = parseEnv(text);
+    const load = await loaders();
+    const staff = load.api({ ...parsed, API_GROUP: 'admin' }).staff;
+    expect(staff?.consoleOrigin).toBe(parsed.CONSOLE_ORIGIN);
+    expect(staff?.sessionHmacKey).toBe(parsed.STAFF_SESSION_HMAC_KEY);
+    expect(staff?.totpKey).toHaveLength(32);
+    for (const name of STAFF_OTHER) expect(parsed[name], name).toBeDefined();
+    // The 2 keys are fake, and only .env.example has them.
+    expect(parsed.STAFF_SESSION_HMAC_KEY?.startsWith('fake-dev-')).toBe(true);
+    expect(Buffer.from(parsed.STAFF_TOTP_KEY ?? '', 'base64').toString('ascii')).toMatch(
+      /^fake-dev-/,
+    );
+    for (const name of ['STAFF_SESSION_HMAC_KEY', 'STAFF_TOTP_KEY'] as const) {
+      const files = execFileSync('git', ['grep', '-l', '-F', '-e', parsed[name] ?? ''], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      expect(
+        files.split('\n').filter((file) => file !== ''),
+        name,
+      ).toEqual(['.env.example']);
+    }
+    // The 8 numeric settings are comment lines with their defaults.
+    const lines = text.split('\n');
+    for (const [name, fallback] of STAFF_NUMERIC) {
+      expect(lines, name).toContain(`# ${name}=${String(fallback)}`);
+    }
   });
 });
