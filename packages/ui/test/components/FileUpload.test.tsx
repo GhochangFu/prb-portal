@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formFixtures } from '../../src/fixtures/form.js';
 import { FileUpload } from '../../src/form/index.js';
@@ -17,6 +19,13 @@ const FILE = { name: 'obc-a-certificate.pdf', size: 421888 };
 const ERROR = 'This file is 612 KB. Upload a PDF of 500 KB or less.';
 
 describe('FileUpload', () => {
+  it('TC-R1-38-52 (unit) the source has the client directive', () => {
+    // The input has its own change handler, so a server component that renders FileUpload gives
+    // 500 without the directive (found by TC-R1-38-74 in the gallery).
+    const path = join(import.meta.dirname, '../../src/form/FileUpload.tsx');
+    expect(readFileSync(path, 'utf8')).toMatch(/^'use client';/);
+  });
+
   it('TC-R1-38-52 (empty) a file input with the visible label Choose file', () => {
     const { root } = renderDom(<FileUpload {...BASE} state="empty" />);
     const zone = one(root, '.rb-upload');
