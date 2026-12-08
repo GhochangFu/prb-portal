@@ -26,6 +26,9 @@ const FORBIDDEN = [
   'PutObjectLegalHold',
   'BypassGovernanceRetention',
 ];
+// A URL with a user and a password, or an AWS access key ID (TC-R1-41-15).
+const CREDENTIAL_URL = /:\/\/[^\s/:@'"`]+:[^\s/@'"`]+@/;
+const ACCESS_KEY_ID = /\b(AKIA|ASIA)[0-9A-Z]{16}\b/;
 const NAMES = new Set(['table', 'database', 'ref.database', 'options.table']);
 // A sql template: from sql` or sql<...>` to the next backtick.
 const TEMPLATE = /\bsql(?:<[^`]*?>)?`([^`]*)`/g;
@@ -78,5 +81,14 @@ describe('anchor source', () => {
     const anchor = audit.find((entry) => entry.file === 'jobs/anchor.ts')?.text ?? '';
     expect(anchor).toContain('from public.audit_event t');
     expect(anchor).toContain('from public.audit_change t');
+  });
+
+  it('TC-R1-41-15 (source) the anchor code has no S3 key and no URL with a user and a password', () => {
+    for (const file of AUDIT_FILES) {
+      const text = readFileSync(join(SRC, file), 'utf8');
+      expect(text, file).not.toMatch(CREDENTIAL_URL);
+      expect(text, file).not.toMatch(ACCESS_KEY_ID);
+      expect(text, file).not.toMatch(/secretAccessKey\s*[:=]\s*['"`]/);
+    }
   });
 });

@@ -69,7 +69,16 @@ describe('anchor object', () => {
       expect(key.startsWith('audit/')).toBe(false);
       expect(isAnchorKey(key)).toBe(true);
     }
-    expect(() => anchorKey(new Date(), 'x')).toThrow(TypeError);
+    for (const nonce of [
+      'x',
+      NONCE.toUpperCase(),
+      NONCE.slice(1),
+      `${NONCE}a`,
+      'g'.repeat(32),
+      '',
+    ]) {
+      expect(() => anchorKey(new Date(), nonce), nonce).toThrow(TypeError);
+    }
     for (const bad of [
       `audit-anchor/2026/12/07/1x/0500000-${NONCE}.json`,
       `audit-anchor/2026/12/07/12/0500000-${NONCE}.json.bak`,

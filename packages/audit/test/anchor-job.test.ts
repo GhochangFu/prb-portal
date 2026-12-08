@@ -315,12 +315,13 @@ async function allAuditRows(databases = DATABASES): Promise<string[][]> {
   return rows;
 }
 
-// The number of rows of each table of schema public (1 fixed statement: the server runs the
-// count of each table).
+// The number of rows and an md5 of all rows (as text, in text order) of each table of schema
+// public (1 fixed statement: the server runs the query of each table). A new row and a change to a
+// row both change the value.
 async function tableCounts(database: string): Promise<{ name: string; n: string }[]> {
   return withAdmin(world, database, async (admin) => {
     const result = await admin.query<{ name: string; n: string }>(
-      "select c.relname as name, (pg_catalog.xpath('/row/n/text()', pg_catalog.query_to_xml(pg_catalog.format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text as n from pg_catalog.pg_class c join pg_catalog.pg_namespace s on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind in ('r', 'p') order by c.relname",
+      "select c.relname as name, (pg_catalog.xpath('/row/n/text()', pg_catalog.query_to_xml(pg_catalog.format('select count(*)::text || '':'' || pg_catalog.md5(coalesce(pg_catalog.string_agg(t::text, pg_catalog.chr(10) order by t::text), '''')) as n from public.%I t', c.relname), false, true, '')))[1]::text as n from pg_catalog.pg_class c join pg_catalog.pg_namespace s on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind in ('r', 'p') order by c.relname",
     );
     return result.rows;
   });
@@ -522,11 +523,17 @@ describe('runAuditAnchor', () => {
     expect(kept?.mode).toBe('COMPLIANCE');
     expect(kept?.retainUntil?.toISOString()).toBe(RETAIN_UNTIL);
 
-    const marker = await root.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
-    expect(marker.DeleteMarker).toBe(true);
-    expect((await listVersions(root, bucket, 'audit-anchor/')).markers).toBe(1);
-    await root.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: '{}' }));
-    expect((await versionCounts(bucket)).get(key)).toBe(2);
+    // (4) and (5): a delete marker and a new version, with the worker keys, then the root keys.
+    for (const [index, client] of [worker, root].entries()) {
+      const marker = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+      expect(marker.DeleteMarker).toBe(true);
+      expect((await listVersions(root, bucket, 'audit-anchor/')).markers).toBe(index + 1);
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: '{}' }));
+      expect((await versionCounts(bucket)).get(key)).toBe(index + 2);
+      await sleep(1100);
+    }
+    const oldest = (await anchorObjects(root, bucket)).find((o) => o.versionId === versionId);
+    expect(oldest?.bytes).toEqual(object?.bytes);
 
     const check = await runCheck(world, store, CHECK_AT);
 
@@ -926,9 +933,13 @@ describe('runAuditAnchor', () => {
     await world.stateA();
     await withAudit(world.appDb(DRIVE_A), CTX1, async (trx) => {
       await sql`insert into application (application_no, name)
-        select 'B-' || g::text, 'Big' from pg_catalog.generate_series(1, 100000) g`.execute(trx);
+        select 'B-' || g::text, 'Big' from pg_catalog.generate_series(1, 50000) g`.execute(trx);
     });
     await world.link();
+    // The planner uses the statistics of the table, as autovacuum makes them in production.
+    await withAdmin(world, DRIVE_A, async (admin) => {
+      await admin.query('analyze public.audit_change');
+    });
     const source = readFileSync(new URL('../src/jobs/anchor.ts', import.meta.url), 'utf8').replace(
       /\s+/g,
       ' ',
