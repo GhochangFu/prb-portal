@@ -41,8 +41,43 @@ function insertCheck(reason: string): Promise<unknown> {
   );
 }
 
-async function rowsOf(text: string): Promise<Record<string, unknown>[]> {
-  return withAdmin(world, CENTRAL, async (c) => (await c.query(text)).rows);
+type Row = Record<string, unknown>;
+
+async function checkRows(): Promise<Row[]> {
+  return withAdmin(world, CENTRAL, async (c) => {
+    const r = await c.query<Row>(
+      'select pg_catalog.to_jsonb(c)::text as row from audit_chain_check c order by id',
+    );
+    return r.rows;
+  });
+}
+
+async function history(): Promise<Row[]> {
+  return withAdmin(world, CENTRAL, async (c) => {
+    const r = await c.query<Row>(
+      'select name, checksum, applied_by, applied_at from schema_migration order by name collate "C"',
+    );
+    return r.rows;
+  });
+}
+
+async function lastChangeId(): Promise<number> {
+  return withAdmin(world, CENTRAL, async (c) => {
+    const r = await c.query<{ id: number }>(
+      'select coalesce(max(id), 0)::int as id from audit_change',
+    );
+    return r.rows[0]?.id ?? 0;
+  });
+}
+
+async function changesAfter(id: number): Promise<Row[]> {
+  return withAdmin(world, CENTRAL, async (c) => {
+    const r = await c.query<Row>(
+      "select table_name, operation, actor_role, new_row->>'reason' as reason from audit_change where id > $1 order by id",
+      [id],
+    );
+    return r.rows;
+  });
 }
 
 describe('migration 0006_audit_anchor', () => {
@@ -63,18 +98,11 @@ describe('migration 0006_audit_anchor', () => {
 
     await world.guardOff(CENTRAL, async (admin) => {
       await admin.query(
-        `insert into audit_chain_check (database_name, table_name, status, reason) values
-          ('prb_central', 'audit_event', 'ok', null),
-          ('prb_central', 'audit_event', 'broken', 'hash_mismatch'),
-          ('prb_central', 'audit_event', 'broken', 'copy_mismatch')`,
+        "insert into audit_chain_check (database_name, table_name, status, reason) values ('prb_central', 'audit_event', 'ok', null), ('prb_central', 'audit_event', 'broken', 'hash_mismatch'), ('prb_central', 'audit_event', 'broken', 'copy_mismatch')",
       );
     });
-    const CHECK_ROWS =
-      'select pg_catalog.to_jsonb(c)::text as row from audit_chain_check c order by id';
-    const HISTORY =
-      'select name, checksum, applied_by, applied_at from schema_migration order by name collate "C"';
-    const checksBefore = await rowsOf(CHECK_ROWS);
-    const historyBefore = await rowsOf(HISTORY);
+    const checksBefore = await checkRows();
+    const historyBefore = await history();
     expect(checksBefore).toHaveLength(3);
     expect(historyBefore).toHaveLength(5);
 
@@ -83,29 +111,14 @@ describe('migration 0006_audit_anchor', () => {
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
 
-    const historyAfter = await rowsOf(HISTORY);
+    const historyAfter = await history();
     expect(historyAfter.filter((row) => row.name !== '0006_audit_anchor')).toEqual(historyBefore);
-    expect((await rowsOf(CHECK_ROWS)).slice(0, 3)).toEqual(checksBefore);
+    expect(await checkRows()).toEqual(checksBefore);
 
     for (const reason of REASONS) {
-      const lastId = async (): Promise<number> =>
-        Number(
-          (await rowsOf('select coalesce(max(id), 0)::int as id from audit_change'))[0]?.id ?? 0,
-        );
-      const before = await lastId();
+      const before = await lastChangeId();
       await expect(insertCheck(reason)).resolves.toBeDefined();
-      const changes = await withAdmin(
-        world,
-        CENTRAL,
-        async (c) =>
-          (
-            await c.query<Record<string, unknown>>(
-              `select table_name, operation, actor_role, new_row->>'reason' as reason
-               from audit_change where id > $1 order by id`,
-              [before],
-            )
-          ).rows,
-      );
+      const changes = await changesAfter(before);
       expect(changes, reason).toEqual([
         {
           table_name: 'audit_chain_check',
@@ -119,21 +132,25 @@ describe('migration 0006_audit_anchor', () => {
     expect(await sqlState(insertCheck('anchor_mismatch '))).toBe('23514');
     expect(await sqlState(insertCheck('Anchor_Mismatch'))).toBe('23514');
 
-    const rights = await withAdmin(world, CENTRAL, async (c) =>
-      Object.fromEntries(
-        await Promise.all(
-          ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'].map(
-            async (right) => {
-              const r = await c.query<{ ok: boolean }>(
-                "select has_table_privilege('prb_app', 'public.audit_chain_check', $1) as ok",
-                [right],
-              );
-              return [right, r.rows[0]?.ok] as const;
-            },
-          ),
-        ),
-      ),
-    );
+    const rights = await withAdmin(world, CENTRAL, async (c) => {
+      const found: Record<string, boolean | undefined> = {};
+      for (const right of [
+        'SELECT',
+        'INSERT',
+        'UPDATE',
+        'DELETE',
+        'TRUNCATE',
+        'REFERENCES',
+        'TRIGGER',
+      ]) {
+        const r = await c.query<{ ok: boolean }>(
+          "select has_table_privilege('prb_app', 'public.audit_chain_check', $1) as ok",
+          [right],
+        );
+        found[right] = r.rows[0]?.ok;
+      }
+      return found;
+    });
     expect(rights).toEqual({
       SELECT: true,
       INSERT: true,
