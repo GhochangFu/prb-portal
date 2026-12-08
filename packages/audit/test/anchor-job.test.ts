@@ -335,6 +335,13 @@ async function tableCounts(database: string): Promise<{ name: string; n: string 
   });
 }
 
+// The tableCounts of each database (TC-R1-41-08, 09 (a), 17).
+async function allTableCounts(): Promise<{ name: string; n: string }[][]> {
+  const counts: { name: string; n: string }[][] = [];
+  for (const database of DATABASES) counts.push(await tableCounts(database));
+  return counts;
+}
+
 function insertApp(applicationNo: string, name = 'Rahim Sk') {
   return async (trx: Transaction<unknown>): Promise<void> => {
     await sql`insert into application (application_no, name) values (${applicationNo}, ${name})`.execute(
@@ -531,6 +538,7 @@ describe('runAuditAnchor', () => {
   it('TC-R1-41-08 a bucket without Object Lock fails the run before any put', async () => {
     const { bucket, store } = await fresh(false);
     await stateK1(world);
+    const counts = await allTableCounts();
     const rows = await allAuditRows();
 
     const run = track(await runAnchor(world, store, T10));
@@ -540,6 +548,7 @@ describe('runAuditAnchor', () => {
     const listed = await listVersions(root, bucket);
     expect(listed.versions).toEqual([]);
     expect(listed.markers).toBe(0);
+    expect(await allTableCounts()).toEqual(counts);
     expect(await allAuditRows()).toEqual(rows);
     expect(run.lines.map((line) => ({ level: line.level, fields: line.fields }))).toEqual([
       {
@@ -552,6 +561,7 @@ describe('runAuditAnchor', () => {
   it('TC-R1-41-09 (stopped store) the run fails, and the next run puts the anchors', async () => {
     const { bucket, store } = await fresh();
     await stateK1(world);
+    const counts = await allTableCounts();
     const rows = await allAuditRows();
     const linked = await lastLinkedAll();
 
@@ -567,6 +577,7 @@ describe('runAuditAnchor', () => {
     expect(first.error).not.toBeInstanceOf(AuditJobError);
     expect(first.entries).toBeUndefined();
     expect((await listVersions(root, bucket)).versions).toEqual([]);
+    expect(await allTableCounts()).toEqual(counts);
     expect(await allAuditRows()).toEqual(rows);
 
     const second = track(await runAnchor(world, store, T10));

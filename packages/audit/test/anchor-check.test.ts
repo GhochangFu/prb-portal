@@ -31,6 +31,7 @@ import {
   checkAuditChain,
   createS3AuditStore,
   isAnchorKey,
+  runAuditChainCheck,
   runAuditDailyCopy,
   runAuditLink,
   withAudit,
@@ -49,6 +50,7 @@ import {
   plusMinutes,
   recalculate,
   recalculateFrom,
+  recorder,
   runAnchor,
   runCheck,
   seedRange,
@@ -362,6 +364,38 @@ async function trueChange(): Promise<string> {
   return anchorText(DRIVE_A, 'audit_change', linked.seq ?? 'null', `"${linked.hash ?? ''}"`);
 }
 
+// A store of the worker keys whose listing of the anchors moves the clock `later` ms ahead, when
+// the listing starts: the chain walks then happen after the clock moved (TC-R1-41-53).
+function slowAnchorList(real: AuditStore, clock: { ms: number }, later: number): AuditStore {
+  return {
+    assertWriteOnce: () => real.assertWriteOnce(),
+    put: (key, body, retainUntil) => real.put(key, body, retainUntil),
+    getOldest: (key) => real.getOldest(key),
+    getVersion: (key, versionId) => real.getVersion(key, versionId),
+    list: (prefix) => real.list(prefix),
+    listOldest: (prefix) => {
+      if (prefix === ANCHOR_PREFIX) clock.ms += later;
+      return real.listOldest(prefix);
+    },
+  };
+}
+
+// With the worker keys: 1 anchor object at the key of the IST time `at`, with anchoredAt `at` and
+// an empty anchor (seq null, hash null) of each of the 6 tables (TC-R1-41-55).
+async function putEmpty(bucket: string, at: string, n: number): Promise<void> {
+  const anchors = DATABASES.flatMap((database) =>
+    ANCHOR_TABLES.map((table) => anchorText(database, table, 'null', 'null')),
+  );
+  const anchoredAt = new Date(at);
+  await worker.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: anchorKey(anchoredAt, n.toString(16).padStart(32, '0')),
+      Body: `{"anchoredAt":"${anchoredAt.toISOString()}","anchors":[${anchors.join(',')}]}`,
+    }),
+  );
+}
+
 describe('the chain check with the anchors', () => {
   it('TC-R1-41-24 the check with true anchors is ok for each table', async () => {
     const { store } = await fresh();
@@ -448,7 +482,7 @@ describe('the chain check with the anchors', () => {
 
       expect(walk).toMatchObject({ status: 'ok', checkedRows: entry.checkedRows });
       expectEntries(run, expected(40, entry));
-      if (part !== '(a) from 12') return;
+      if (part !== '(a) from 12' && part !== '(e) from 12 as prb_owner') return;
       // The error line has the names, the seq and the reason only: no hash and no row value.
       expect(linesAt(run.lines, 'error')).toEqual([
         {
@@ -1316,5 +1350,113 @@ describe('the chain check with the anchors', () => {
     expect(linesAt(run.lines, 'error')).toEqual([
       { event: 'audit_database_unavailable', database: driveX, drive: 'drive_x' },
     ]);
+  });
+
+  // Item gate of the owner review (round 2), important 1: the 2-hour rule measures against the
+  // time when the anchors were read, not the time after the chain walk of each table.
+  it.each([
+    ['(a) the newest anchor is 1 h 30 min old at the read', '2026-12-07T12:35:00+05:30', false],
+    ['(b) the newest anchor is 2 h 1 min old at the read', '2026-12-07T13:06:00+05:30', true],
+  ] as const)(
+    'TC-R1-41-53 %s: the time of anchor_missing is the time before the anchors are listed',
+    async (_, at, gap) => {
+      const { store: real } = await fresh();
+      const later = 65 * 60_000;
+      const clock = { ms: Date.parse(at) };
+      const log = recorder();
+
+      const result = await runAuditChainCheck({
+        centralDatabaseUrl: world.appUrl,
+        logger: log.logger,
+        unlinkedMaxAgeMinutes: 60,
+        store: slowAnchorList(real, clock, later),
+        now: () => new Date(clock.ms),
+      });
+
+      expect(clock.ms).toBe(Date.parse(at) + later);
+      expect(result.entries).toEqual(gap ? allMissing(40) : expected(40));
+      if (gap) return;
+      const one = { ms: Date.parse(at) };
+      const checked = await checkAuditChain({
+        url: world.appUrl,
+        database: DRIVE_A,
+        table: 'audit_change',
+        store: slowAnchorList(real, one, later),
+        now: () => new Date(one.ms),
+      });
+      expect(one.ms).toBe(Date.parse(at) + later);
+      expect(checked).toMatchObject({ status: 'ok', reason: null, checkedRows: 40 });
+    },
+  );
+
+  // Item gate of the owner review (round 2), important 2: an empty anchor (seq null) after the
+  // first link is a mismatch, and empty anchors do not count for the 2-hour rule.
+  it('TC-R1-41-54 an empty anchor of a table with linked rows is anchor_mismatch at its first linked seq', async () => {
+    const { bucket, store } = await fresh();
+    const at = new Date('2026-12-07T10:05:00+05:30');
+    await worker.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: anchorKey(at, 'ef'.repeat(16)),
+        Body: await objectWith(
+          [anchorText(DRIVE_A, 'audit_change', 'null', 'null')],
+          at.toISOString(),
+        ),
+      }),
+    );
+
+    const run = await runCheck(world, store, T1130);
+
+    expectEntries(run, expected(40, mismatch(DRIVE_A, 'audit_change', 1, 40)));
+    expect(linesAt(run.lines, 'error')).toEqual([
+      {
+        event: 'audit_chain_broken',
+        database: DRIVE_A,
+        table: 'audit_change',
+        seq: 1,
+        reason: 'anchor_mismatch',
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      '(a) only empty anchors after the first link are anchor_mismatch',
+      async (bucket: string) => {
+        await putEmpty(bucket, '2026-12-07T10:05:00+05:30', 1);
+        await putEmpty(bucket, '2026-12-07T11:05:00+05:30', 2);
+        await putEmpty(bucket, '2026-12-07T12:05:00+05:30', 3);
+      },
+      '2026-12-07T12:30:00+05:30',
+      DATABASES.flatMap((database) =>
+        ANCHOR_TABLES.map((table) =>
+          mismatch(database, table, 1, isChange(database, table) ? 20 : 5),
+        ),
+      ),
+    ],
+    [
+      '(b) an empty anchor within 5 min of the first link does not stop anchor_missing',
+      (bucket: string) => putEmpty(bucket, '2026-12-07T09:04:00+05:30', 1),
+      '2026-12-07T11:03:00+05:30',
+      allMissing(20),
+    ],
+    [
+      '(c) an honest empty anchor before the first link is ok',
+      async (bucket: string, store: AuditStore) => {
+        await putEmpty(bucket, '2026-12-07T08:05:00+05:30', 1);
+        expect((await runAnchor(world, store, T10)).error).toBeUndefined();
+      },
+      '2026-12-07T11:00:00+05:30',
+      expected(20),
+    ],
+  ] as const)('TC-R1-41-55 %s', async (_, given, at, entries) => {
+    const bucket = await newBucket();
+    const store = storeFor(bucket);
+    await stateK1(world);
+    await given(bucket, store);
+
+    const run = await runCheck(world, store, at);
+
+    expectEntries(run, entries);
   });
 });

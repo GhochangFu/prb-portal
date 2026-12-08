@@ -127,4 +127,25 @@ describe('anchor object', () => {
     const bytes = anchorBytes(AT, many(100));
     expect(bytes.length).toBeLessThanOrEqual(MAX_ANCHOR_BYTES);
   });
+
+  it('TC-R1-41-56 anchorBytes refuses a database name that the reader refuses', () => {
+    const one = (database: string): AuditAnchor[] => [
+      { database, table: 'audit_event', seq: 1n, hash: A64 },
+    ];
+    for (const database of ['prb-central', 'PRB_central', '', 'a'.repeat(64)]) {
+      let error: unknown;
+      try {
+        anchorBytes(AT, one(database));
+      } catch (e) {
+        error = e;
+      }
+      expect(error, database).toBeInstanceOf(AuditJobError);
+      expect(error, database).toMatchObject({ code: 'anchor_database_invalid' });
+    }
+    for (const database of ['prb_central', 'prb_drive_a']) {
+      expect(readAnchorObject(anchorBytes(AT, one(database)))).toEqual([
+        { database, table: 'audit_event', kind: 'point', seq: 1n, hash: A64 },
+      ]);
+    }
+  });
 });
