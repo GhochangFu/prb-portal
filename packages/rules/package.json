@@ -18,8 +18,9 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "pnpm run build && vitest run --coverage",
+    "test": "pnpm run build && vitest run --coverage && vitest run --config vitest.timing.config.ts",
     "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
+    "test:timing:ci": "vitest run --config vitest.timing.config.ts --reporter=default --reporter=junit --outputFile.junit=reports/junit-timing.xml",
     "test:browser": "pnpm run build && vitest run --config vitest.browser.config.ts --reporter=default --reporter=junit --outputFile.junit=reports/e2e-junit.xml",
     "vectors:write": "vitest run --config vitest.vectors.config.ts"
   },

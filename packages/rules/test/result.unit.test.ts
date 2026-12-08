@@ -203,16 +203,13 @@ describe('TC-R1-09-64 is safe with hostile values', () => {
 
   it('TC-R1-09-64 (e) a text of 10,000,000 characters is too long at once', () => {
     const details = 'a'.repeat(10_000_000);
-    const start = performance.now();
     const result = evaluateApplication(
       S1P,
       c1({ criminal_case: true, criminal_case_details: details }),
     );
-    const time = performance.now() - start;
     expect(result.fieldErrors).toEqual([
       err('values.criminal_case_details', 'too_long', { max: 500 }),
     ]);
-    expect(time).toBeLessThan(200);
   });
 
   it('TC-R1-09-64 gives 1 error for all keys longer than 64 units', () => {
@@ -297,9 +294,7 @@ describe('TC-R1-09-65 never throws on random values', () => {
   it('TC-R1-09-65 (shared arrays) gives invalid_config fast and does not throw', () => {
     const inner = Array<number>(20_001).fill(0);
     const config = { form: { fields: Array<number[]>(20_001).fill(inner) } };
-    const start = performance.now();
     const result = evaluateApplication(config as never, {});
-    expect(performance.now() - start).toBeLessThan(2000);
     expect(result.fieldErrors).toEqual([err('config', 'invalid_config')]);
     expect(result.fee).toEqual({ ok: false, code: 'invalid_config', params: {} });
   });

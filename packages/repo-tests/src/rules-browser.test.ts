@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from './paths.js';
@@ -16,6 +16,7 @@ interface PackageJson {
 }
 
 const BROWSER_LINE = 'pnpm --filter @prb/rules test:browser';
+const TIMING_LINE = 'pnpm --filter @prb/rules test:timing:ci';
 
 describe('the browser run of @prb/rules', () => {
   it('TC-R1-09-67 (CI) the browser run of the rule engine is in the e2e step', () => {
@@ -28,10 +29,10 @@ describe('the browser run of @prb/rules', () => {
     );
     expect(install).toBeGreaterThanOrEqual(0);
     expect(lines.indexOf(BROWSER_LINE)).toBeGreaterThan(install);
-    // No other step of the workflow has a command of the rule engine.
+    // No other step of the workflow has a command of the rule engine, except the timing run.
     const others = Object.values(wf.jobs)
       .flatMap((job) => job.steps ?? [])
-      .filter((step) => step !== e2e)
+      .filter((step) => step !== e2e && step.run?.trim() !== TIMING_LINE)
       .filter((step) => JSON.stringify(step).includes('@prb/rules'));
     expect(others).toEqual([]);
   });
@@ -48,5 +49,27 @@ describe('the browser run of @prb/rules', () => {
     expect(config).toContain("'test/**/*.test.ts'");
     expect(config).not.toContain('browser/');
     expect(pkg.dependencies).toEqual({ zod: '^4.6.7' });
+  });
+});
+
+describe('the timing run of @prb/rules', () => {
+  it('TC-R1-09-17 (CI) the wall-clock tests of the rule engine run alone, after all other tests', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const runs = (wf.jobs.test?.steps ?? []).map((step) => step.run?.trim() ?? '');
+    const all = runs.indexOf('pnpm test:ci');
+    expect(all).toBeGreaterThanOrEqual(0);
+    // The parallel run of all packages loads the runner: a time limit can then fail.
+    expect(runs.indexOf(TIMING_LINE)).toBeGreaterThan(all);
+    const pkg = JSON.parse(
+      readFileSync(`${repoRoot}packages/rules/package.json`, 'utf8'),
+    ) as PackageJson;
+    expect(pkg.scripts['test:ci']).not.toContain('vitest.timing.config.ts');
+    expect(pkg.scripts['test:timing:ci']).toContain('vitest.timing.config.ts');
+    expect(pkg.scripts['test:timing:ci']).toContain('reports/junit-timing.xml');
+    expect(pkg.scripts.test).toContain('vitest.timing.config.ts');
+    const config = readFileSync(`${repoRoot}packages/rules/vitest.config.ts`, 'utf8');
+    expect(config).toContain("'test/timing/**'");
+    expect(existsSync(`${repoRoot}packages/rules/vitest.timing.config.ts`)).toBe(true);
+    expect(existsSync(`${repoRoot}packages/rules/test/timing/schema.timing.test.ts`)).toBe(true);
   });
 });

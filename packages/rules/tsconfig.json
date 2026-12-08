@@ -10,6 +10,7 @@
     "browser",
     "vitest.config.ts",
     "vitest.browser.config.ts",
-    "vitest.vectors.config.ts"
+    "vitest.vectors.config.ts",
+    "vitest.timing.config.ts"
   ]
 }
