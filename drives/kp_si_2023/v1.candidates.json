@@ -8,6 +8,26 @@
     "domicile_state",
     "departmental"
   ],
+  "notConfigured": [
+    {
+      "id": "class_x_year_min",
+      "source": "doc 07 §6 (Class X)",
+      "openPoint": "O19",
+      "note": "Class X: the year is the birth year or later. It needs a part that compares a value with the year of a date field."
+    },
+    {
+      "id": "previous_attempt_year",
+      "source": "doc 07 §6 (previous departmental attempts)",
+      "openPoint": "O19",
+      "note": "Previous attempts: the year is the graduation year or later, and before the current year. The form has no field for the year of an attempt."
+    },
+    {
+      "id": "srw_language",
+      "source": "doc 07 §6 (speak/read/write language)",
+      "openPoint": "O19",
+      "note": "The speak/read/write language list by district, state and exam (MST_SRWLanguage). It needs the masters of R1-12."
+    }
+  ],
   "candidates": [
     {
       "id": "c31-59-01-a-minus",
@@ -2325,6 +2345,896 @@
         "graduation_year": 2020,
         "category": "G",
         "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-75-01",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "10",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-75-02",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "10",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "failedRules": [
+          "domicile_ur"
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-75-03",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "C",
+        "gender": "F",
+        "domicile_state": "10",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "failedRules": [
+          "domicile_ur"
+        ],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        }
+      }
+    },
+    {
+      "id": "c31-76-01",
+      "values": {
+        "ews": true,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-76-02",
+      "values": {
+        "ews": true,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "10",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [
+          "ews_wb"
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-76-03",
+      "values": {
+        "ews": true,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "A",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "failedRules": [
+          "ews_ur"
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-01",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-02",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-03",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "SGT",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "F",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [
+          "post_gender"
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-04",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "AB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "T",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "not_eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [
+          "post_gender"
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-05",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "ALL3",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.post_pref_2",
+            "code": "required"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-10",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15",
+        "nco": true
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.nco",
+            "code": "unknown_field"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-15",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.graduation_year",
+            "code": "required"
+          },
+          {
+            "path": "values.hs_year",
+            "code": "required"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-17",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "EN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.paper_language",
+            "code": "not_in_list"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-19-3",
+      "values": {
+        "ews": false,
+        "departmental": true,
+        "previous_attempts": 3,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-85-19-4",
+      "values": {
+        "ews": false,
+        "departmental": true,
+        "previous_attempts": 4,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.previous_attempts",
+            "code": "above_max"
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-86-b",
+      "note": "TC-R1-10-86 (b): post option ALL3, the second preference",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "ALL3",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15",
+        "post_pref_2": "AB"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [],
+        "visibleFields": [
+          "birth_date",
+          "gender",
+          "category",
+          "domicile_state",
+          "ews",
+          "departmental",
+          "post_option",
+          "post_pref_2",
+          "paper_language",
+          "class_x_year",
+          "hs_year",
+          "graduation_year"
+        ],
+        "requiredFields": [
+          "birth_date",
+          "gender",
+          "category",
+          "domicile_state",
+          "ews",
+          "departmental",
+          "post_option",
+          "post_pref_2",
+          "paper_language",
+          "class_x_year",
+          "hs_year",
+          "graduation_year"
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-78-a-o",
+      "note": "TC-R1-10-78 (a): category O pays the full fee; no legacy application has O (doc 07 §7.1)",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "O",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "abo",
+        "failedRules": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      },
+      "legacy": null,
+      "openPoint": "O5"
+    },
+    {
+      "id": "c31-78-b-g",
+      "note": "TC-R1-10-78 (b): no challan channel; the legacy challan total of G (doc 07 §7)",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      },
+      "legacy": {
+        "fee": {
+          "challan": 30600
+        }
+      },
+      "openPoint": "O17"
+    },
+    {
+      "id": "c31-78-b-c",
+      "note": "TC-R1-10-78 (b): no challan channel; the legacy challan total of C, T (doc 07 §7)",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "C",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "ct",
+        "failedRules": [],
+        "fee": {
+          "rowId": "fee_sc_st",
+          "online": 2000,
+          "esahaj": 4300
+        }
+      },
+      "legacy": {
+        "fee": {
+          "challan": 5600
+        }
+      },
+      "openPoint": "O17"
+    },
+    {
+      "id": "c31-83-2023",
+      "note": "TC-R1-10-83: Class X 2023 is accepted; HS 2017 is not 2 years after it (O10, a check that legacy ran only in the browser)",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2023,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.hs_year",
+            "code": "cross_field",
+            "params": {
+              "ruleId": "hs_after_x"
+            }
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      },
+      "legacy": {
+        "fieldErrors": []
+      },
+      "openPoint": "O9"
+    },
+    {
+      "id": "c31-83-2024",
+      "note": "TC-R1-10-83: Class X 2024 is above the maximum 2023",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2024,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.class_x_year",
+            "code": "above_max",
+            "params": {
+              "max": 2023
+            }
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      },
+      "legacy": {
+        "fieldErrors": [
+          {
+            "path": "values.class_x_year",
+            "code": "above_max",
+            "params": {
+              "max": 2023
+            }
+          }
+        ]
+      },
+      "openPoint": "O9"
+    },
+    {
+      "id": "c31-84-a",
+      "note": "TC-R1-10-84 (a): HS 2016 is not 2 years after Class X 2015; the legacy server accepted it",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2016,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.hs_year",
+            "code": "cross_field",
+            "params": {
+              "ruleId": "hs_after_x"
+            }
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      },
+      "legacy": {
+        "fieldErrors": []
+      },
+      "openPoint": "O10"
+    },
+    {
+      "id": "c31-84-b",
+      "note": "TC-R1-10-84 (b): HS 2017, 2 years after Class X 2015",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2020,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      }
+    },
+    {
+      "id": "c31-84-c",
+      "note": "TC-R1-10-84 (c): graduation 2018 is not 2 years after HS 2017; the legacy server accepted it",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2018,
+        "category": "G",
+        "gender": "M",
+        "domicile_state": "36",
+        "birth_date": "1999-06-15"
+      },
+      "expected": {
+        "overall": "eligible",
+        "ageResult": "meets",
+        "bandId": "g",
+        "failedRules": [],
+        "fieldErrors": [
+          {
+            "path": "values.graduation_year",
+            "code": "cross_field",
+            "params": {
+              "ruleId": "grad_after_hs"
+            }
+          }
+        ],
+        "fee": {
+          "rowId": "fee_full",
+          "online": 27000,
+          "esahaj": 29300
+        }
+      },
+      "legacy": {
+        "fieldErrors": []
+      },
+      "openPoint": "O10"
+    },
+    {
+      "id": "c31-84-d",
+      "note": "TC-R1-10-84 (d): graduation 2019, 2 years after HS 2017",
+      "values": {
+        "ews": false,
+        "departmental": false,
+        "previous_attempts": 0,
+        "post_option": "UB",
+        "paper_language": "BN",
+        "class_x_year": 2015,
+        "hs_year": 2017,
+        "graduation_year": 2019,
+        "category": "G",
+        "gender": "M",
         "domicile_state": "36",
         "birth_date": "1999-06-15"
       },

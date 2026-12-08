@@ -354,11 +354,11 @@ describe('TC-R1-10-78 to TC-R1-10-89 the open points', () => {
       })),
     );
     // (c) Copies with the references 2018-02-28 and 2018-03-01, born 2000-02-29.
-    for (const entry of TC_87_C) {
-      const c = runCopy('kp_cons_2024', withReference(entry.reference), [entry]);
+    for (const { reference, ...entry } of TC_87_C) {
+      const c = runCopy('kp_cons_2024', withReference(reference), [entry]);
       expectPassed(c, 1);
       expect(resultIn(c, entry.id).ageResult).toBe(
-        entry.reference === '2018-02-28' ? 'under_age' : 'meets',
+        reference === '2018-02-28' ? 'under_age' : 'meets',
       );
       expect(c.openPointResults).toStrictEqual([]);
     }
