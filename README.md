@@ -1555,8 +1555,8 @@ grant), `staff.totp_reset`, `staff.password_reset` (`audit_change` shows `passwo
 the redacted marker), and for the reads `staff.list_read` and `staff.read` (no data change,
 no reason). The actor is the super admin, with the IP address, the device, the request ID and the
 reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
-An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error)
-and `500`.
+An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error,
+the account ID of the actor, the request ID and the error name) and `500`.
 
 ### Error codes of the staff accounts
 

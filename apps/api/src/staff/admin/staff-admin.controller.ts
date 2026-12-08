@@ -16,6 +16,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { requestIdOf } from '@prb/http';
 import type { StaffStatus } from '@prb/staff';
 import type { Request, Response } from 'express';
 import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
@@ -28,6 +29,7 @@ function callOf(req: Request): AdminCall {
   return {
     actor: staffOf(req).account,
     auditOf: (action: AuditAction) => auditContextOf(req, action),
+    requestId: requestIdOf(req),
   };
 }
 

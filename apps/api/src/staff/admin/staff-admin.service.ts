@@ -71,11 +71,12 @@ export interface StaffView {
   permissions: StaffPermissionView[];
 }
 
-// The caller of a change or a read: the account that StaffGuard read for this request, and the
-// builder of the audit context of the request (auditContextOf).
+// The caller of a change or a read: the account that StaffGuard read for this request, the
+// builder of the audit context of the request (auditContextOf) and the request ID (for the log).
 export interface AdminCall {
   actor: StaffAccount;
   auditOf: (action: AuditAction) => AuditContext;
+  requestId: string | null;
 }
 
 // The role of the target changed between the first read and the transaction: the change runs
@@ -498,7 +499,7 @@ export class StaffAdminService {
 
   // An HttpException goes to the caller. Any other error gives 1 log line (the name and the code
   // of the error) and 500: its message never goes to the error filter.
-  private async guarded<T>(call: AdminCall | undefined, run: () => Promise<T>): Promise<T> {
+  private async guarded<T>(call: AdminCall, run: () => Promise<T>): Promise<T> {
     try {
       return await run();
     } catch (error) {
@@ -507,7 +508,8 @@ export class StaffAdminService {
         {
           event: 'staff_admin_error',
           ...errorFields(error),
-          ...(call === undefined ? {} : { accountId: call.actor.id }),
+          accountId: call.actor.id,
+          requestId: call.requestId,
         },
         'staff admin error',
       );
