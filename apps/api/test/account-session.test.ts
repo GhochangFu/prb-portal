@@ -6,9 +6,18 @@ import { Controller, Get, Module, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import type { PasswordHasher } from '../src/account/account.runtime.js';
+import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
+import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { sessionUserOf } from '../src/common/session-user.js';
-import { CODE_PATTERN, PASSWORD, RESET_COMPLETE, SECURITY_DLT_ID } from './account-flows.js';
+import {
+  CODE_PATTERN,
+  CONTACT_CHANGE,
+  PASSWORD,
+  RESET_COMPLETE,
+  SECURITY_DLT_ID,
+  contactToken,
+  sendOf,
+} from './account-flows.js';
 import { UUID_V4 } from './helpers.js';
 import {
   ACCOUNT,
@@ -31,6 +40,7 @@ import {
   setCookiesOf,
   useAccountWorld,
   type AccountWorld,
+  type ApiApp,
 } from './account-world.js';
 import { REG_COMPLETE, readyDraft } from './registration-helpers.js';
 
@@ -112,23 +122,78 @@ function racingVerify(race: {
   });
 }
 
-// A password_reset verification token of A1 from the OTP service of the world (`direct`).
-async function resetTokenOfA1(w: AccountWorld): Promise<string> {
-  const target = { purpose: 'password_reset', channel: 'sms', recipient: '9876500001' } as const;
+// A password_reset verification token of a mobile number from the OTP service of the world
+// (`direct`).
+async function resetTokenOf(w: AccountWorld, mobile: string): Promise<string> {
+  const target = { purpose: 'password_reset', channel: 'sms', recipient: mobile } as const;
   const before = w.fs.sent.length;
   const requested = await w.otpService().requestOtp({ ...target, ip: '198.51.100.9' });
   expect(requested.status).toBe('accepted');
   await w.idle();
   const message = w.fs.sent
     .slice(before)
-    .filter((m) => m.to === '+919876500001' && m.dltTemplateId !== SECURITY_DLT_ID)
+    .filter((m) => m.to === `+91${mobile}` && m.dltTemplateId !== SECURITY_DLT_ID)
     .at(-1);
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
-  if (code === undefined) throw new Error('no OTP message for A1');
+  if (code === undefined) throw new Error('no OTP message for the mobile number');
   const verified = await w.otpService().verifyOtp({ ...target, code, ip: '198.51.100.9' });
   if (!('verified' in verified) || !verified.verified) throw new Error('no verify');
   return verified.verificationToken;
 }
+
+// A password_reset verification token of A1.
+function resetTokenOfA1(w: AccountWorld): Promise<string> {
+  return resetTokenOf(w, '9876500001');
+}
+
+// A race step that runs 1 time: the test sets it, and a wrapped call of C runs it and clears it.
+interface Race {
+  step: (() => Promise<void>) | undefined;
+}
+
+async function runRace(race: Race): Promise<void> {
+  const { step } = race;
+  if (step === undefined) return;
+  race.step = undefined;
+  await step();
+}
+
+function runtimeOf(app: ApiApp): AccountRuntime {
+  return app.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
+}
+
+// The take of a try of the login lock of C runs the race step after the take: the login read the
+// account before it.
+function raceAfterTake(app: ApiApp, race: Race): void {
+  const { attempts } = runtimeOf(app);
+  const take = attempts.take.bind(attempts);
+  attempts.take = async (...args: Parameters<typeof take>) => {
+    const result = await take(...args);
+    await runRace(race);
+    return result;
+  };
+}
+
+// The rotation of the sessions of C runs the race step before the rotation. The test counts the
+// calls of endAll.
+function raceBeforeRotate(app: ApiApp, race: Race): { endAll: number } {
+  const { sessions } = runtimeOf(app);
+  const calls = { endAll: 0 };
+  const rotate = sessions.rotate.bind(sessions);
+  sessions.rotate = async (...args: Parameters<typeof rotate>) => {
+    await runRace(race);
+    return rotate(...args);
+  };
+  const endAll = sessions.endAll.bind(sessions);
+  sessions.endAll = (...args: Parameters<typeof endAll>) => {
+    calls.endAll += 1;
+    return endAll(...args);
+  };
+  return calls;
+}
+
+// The Set-Cookie that clears the session cookie.
+const CLEAR_SESSION = `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 
 // Waits until Redis has none of the keys (the TTL removed them).
 async function untilGone(w: AccountWorld, keys: string[]): Promise<void> {
@@ -522,5 +587,171 @@ describe('the session', () => {
       'WBPRB26R0000002',
     );
     expectNoSecret(c.logs.text, [P1, P2, tokenOfCookie(k1), tokenOfCookie(fresh)]);
+  });
+
+  it('TC-R1-06-124 a reset or a change between the read of the account and the read of the generation makes no session', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const race: Race = { step: undefined };
+    raceAfterTake(c, race);
+    const k1 = await w.login(c, '9876500001', P1);
+    const token = await resetTokenOfA1(w);
+    const { set } = accountKeys(w, a1.id);
+
+    // (a) The reset commits after the login read the account (and its hash of P1).
+    let reset: request.Response | undefined;
+    race.step = async () => {
+      reset = await c.send('post', RESET_COMPLETE, {
+        body: { login: '9876500001', verificationToken: token, newPassword: P3 },
+      });
+    };
+    const during = await c.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
+    expect(race.step).toBeUndefined();
+    expect(reset?.status).toBe(204);
+    expectError(during, 401, 'unauthorized');
+    expect(sessionCookiesOf(during)).toEqual([]);
+    const refused = eventsOf(c, 'login_session_refused');
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatchObject({ accountId: a1.id });
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+    expect(await w.redis.smembers(set)).toEqual([]);
+    expect(await sessionsOf(w, a1.id)).toEqual([]);
+
+    // (b) A password change (a rotation) commits after the login read the account.
+    const k2 = await w.login(c, '9876500001', P3);
+    let changed: request.Response | undefined;
+    race.step = async () => {
+      changed = await c.send('put', PASSWORD, {
+        body: { currentPassword: P3, newPassword: P4 },
+        cookie: k2,
+      });
+    };
+    const again = await c.send('post', SESSION, { body: { login: '9876500001', password: P3 } });
+    expect(race.step).toBeUndefined();
+    expect(changed?.status).toBe(204);
+    if (changed === undefined) throw new Error('no change');
+    const k2n = `${SESSION_COOKIE}=${sessionTokenOf(changed)}`;
+    expectError(again, 401, 'unauthorized');
+    expect(sessionCookiesOf(again)).toEqual([]);
+    expect(await w.redis.smembers(set)).toEqual([w.sessionKey(tokenOfCookie(k2n))]);
+    expect(await sessionsOf(w, a1.id)).toEqual([w.sessionKey(tokenOfCookie(k2n))]);
+    expect((await c.send('get', ACCOUNT, { cookie: k2n })).status).toBe(200);
+    expectError(await c.send('get', ACCOUNT, { cookie: k2 }), 401, 'unauthorized');
+    expectNoSecret(c.logs.text, [P1, P3, P4, token, tokenOfCookie(k1), tokenOfCookie(k2)]);
+  });
+
+  it('TC-R1-06-125 a rotation after a reset ended all sessions makes no session, and the answer clears the cookie', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const race: Race = { step: undefined };
+    const calls = raceBeforeRotate(c, race);
+    const k1 = await w.login(c, '9876500001', P1);
+    const k2 = await w.login(c, '9876500001', P1);
+    const token = await resetTokenOfA1(w);
+    const { set } = accountKeys(w, a1.id);
+
+    // (a) The password change commits; before its rotation the reset commits and ends all
+    // sessions.
+    let reset: request.Response | undefined;
+    race.step = async () => {
+      reset = await c.send('post', RESET_COMPLETE, {
+        body: { login: '9876500001', verificationToken: token, newPassword: P4 },
+      });
+    };
+    const changed = await c.send('put', PASSWORD, {
+      body: { currentPassword: P1, newPassword: P3 },
+      cookie: k1,
+    });
+    expect(race.step).toBeUndefined();
+    expect(reset?.status).toBe(204);
+    expect(changed.status).toBe(204);
+    const refused = eventsOf(c, 'session_rotate_refused');
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatchObject({
+      accountId: a1.id,
+      requestId: changed.headers['x-request-id'],
+    });
+    expect(setCookiesOf(changed)).toEqual([CLEAR_SESSION]);
+    expect(calls.endAll).toBe(1);
+    expect(eventsOf(c, 'password_changed')).toHaveLength(1);
+    expect(eventsOf(c, 'password_change_failed')).toEqual([]);
+    for (const cookie of [k1, k2]) {
+      expectError(await c.send('get', ACCOUNT, { cookie }), 401, 'unauthorized');
+    }
+    expect(await w.redis.smembers(set)).toEqual([]);
+    expect(await sessionsOf(w, a1.id)).toEqual([]);
+    await w.idle();
+    // The notice of the reset and the notice of the change.
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(2);
+
+    // (b) A change of mobile commits; before its rotation a reset of the new number commits.
+    const k3 = await w.login(c, '9876500001', P4);
+    let seconds = 0;
+    const tick = () => {
+      seconds += 61;
+      w.at(seconds);
+    };
+    const sms = { channel: 'sms', newValue: '9876500003' } as const;
+    const oldToken = await contactToken(
+      w,
+      sendOf(c),
+      k3,
+      { ...sms, target: 'old', to: '9876500001' },
+      tick,
+    );
+    const newToken = await contactToken(
+      w,
+      sendOf(c),
+      k3,
+      { ...sms, target: 'new', to: '9876500003', oldToken },
+      tick,
+    );
+    let resetToken: string | undefined;
+    let reset3: request.Response | undefined;
+    race.step = async () => {
+      tick();
+      resetToken = await resetTokenOf(w, '9876500003');
+      reset3 = await c.send('post', RESET_COMPLETE, {
+        body: { login: '9876500003', verificationToken: resetToken, newPassword: P1 },
+      });
+    };
+    const mobile = await c.send('post', CONTACT_CHANGE, {
+      body: { channel: 'sms', newValue: '9876500003', oldToken, newToken },
+      cookie: k3,
+    });
+    expect(race.step).toBeUndefined();
+    expect(reset3?.status).toBe(204);
+    expect(mobile.status).toBe(204);
+    const refusedMobile = eventsOf(c, 'session_rotate_refused');
+    expect(refusedMobile).toHaveLength(2);
+    expect(refusedMobile[1]).toMatchObject({
+      accountId: a1.id,
+      requestId: mobile.headers['x-request-id'],
+    });
+    expect(setCookiesOf(mobile)).toEqual([CLEAR_SESSION]);
+    expect(calls.endAll).toBe(2);
+    expect(eventsOf(c, 'contact_changed')).toHaveLength(1);
+    expect(eventsOf(c, 'contact_change_failed')).toEqual([]);
+    expectError(await c.send('get', ACCOUNT, { cookie: k3 }), 401, 'unauthorized');
+    expect(await w.redis.smembers(set)).toEqual([]);
+    expect(await sessionsOf(w, a1.id)).toEqual([]);
+    const view = await c.send('get', ACCOUNT, { cookie: await w.login(c, '9876500003', P1) });
+    expect((view.body as { mobile: string }).mobile).toBe('9876500003');
+    expectNoSecret(c.logs.text, [
+      P1,
+      P3,
+      P4,
+      token,
+      oldToken,
+      newToken,
+      resetToken ?? 'no reset token',
+      tokenOfCookie(k1),
+      tokenOfCookie(k2),
+      tokenOfCookie(k3),
+    ]);
   });
 });
