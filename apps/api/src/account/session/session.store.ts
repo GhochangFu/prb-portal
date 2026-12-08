@@ -33,6 +33,28 @@ export interface SessionStore {
   rotate(current: SessionRecord): Promise<{ token: string }>;
 }
 
+// The new session after a change of a secret (owner answer Q9): a rotation of the session of
+// record. When the rotation fails, all sessions of the account end. Each error goes into failures,
+// in its sequence. Gives the new token, or undefined when the rotation failed.
+export async function rotateOrEndAll(
+  sessions: SessionStore,
+  record: SessionRecord,
+  failures: unknown[],
+): Promise<string | undefined> {
+  try {
+    const { token } = await sessions.rotate(record);
+    return token;
+  } catch (error) {
+    failures.push(error);
+    try {
+      await sessions.endAll(record.accountId);
+    } catch (endError) {
+      failures.push(endError);
+    }
+    return undefined;
+  }
+}
+
 type ScriptArg = string | number;
 
 // The commands that defineCommand adds to the Redis client.

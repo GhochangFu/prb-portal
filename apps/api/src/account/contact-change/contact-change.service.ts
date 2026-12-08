@@ -34,7 +34,7 @@ import { auditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices, type Notice } from '../notices.js';
 import { sessionOf } from '../request.js';
-import type { SessionRecord } from '../session/session.store.js';
+import { rotateOrEndAll, type SessionRecord } from '../session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import type { ContactChangeDto, ContactOtpDto, ContactVerifyDto } from './contact-change.dto.js';
 
@@ -311,16 +311,7 @@ export class ContactChangeService {
     const failures: unknown[] = [];
     let token: string | null = null;
     if (channel === 'sms') {
-      try {
-        ({ token } = await sessions.rotate(record));
-      } catch (error) {
-        failures.push(error);
-        try {
-          await sessions.endAll(account.id);
-        } catch (endError) {
-          failures.push(endError);
-        }
-      }
+      token = (await rotateOrEndAll(sessions, record, failures)) ?? null;
     }
     // A change of mobile: the old and the new number. A change of e-mail: the mobile number of
     // the account and the old address.

@@ -29,7 +29,7 @@ import { sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
 import { sessionOf } from '../request.js';
 import { accountSubject } from '../session/login-attempts.store.js';
-import type { SessionRecord } from '../session/session.store.js';
+import { rotateOrEndAll, type SessionRecord } from '../session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 
 export interface ChangeInput {
@@ -132,17 +132,7 @@ export class PasswordService {
   ): Promise<{ token: string }> {
     const { sessions } = this.runtime;
     const failures: unknown[] = [];
-    let token: string | undefined;
-    try {
-      ({ token } = await sessions.rotate(record));
-    } catch (error) {
-      failures.push(error);
-      try {
-        await sessions.endAll(account.id);
-      } catch (endError) {
-        failures.push(endError);
-      }
-    }
+    const token = await rotateOrEndAll(sessions, record, failures);
     await sendNotices(
       this.runtime,
       this.logger,
