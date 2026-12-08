@@ -16,7 +16,10 @@ export interface LoginAttempts {
   take(subject: string): Promise<AttemptTake>;
   // After a wrong password. locked is true when this call set the lock.
   fail(subject: string): Promise<{ locked: boolean }>;
-  succeed(subject: string): Promise<void>; // deletes the counter
+  // After a verified right password: deletes the counter and the lock (owner review 2 M2). A wrong
+  // try at the same time can set the lock after this login took its try; the right password
+  // removes it. A login that is already locked gets no verify (take), so it never comes here.
+  succeed(subject: string): Promise<void>;
   clear(subject: string): Promise<void>; // deletes the counter and the lock
 }
 
@@ -104,7 +107,7 @@ export function createLoginAttempts(deps: {
     },
 
     async succeed(subject) {
-      await redis.hdel(keyOf(subject), 'count', 'windowStart');
+      await redis.hdel(keyOf(subject), 'count', 'windowStart', 'lockedUntil');
     },
 
     async clear(subject) {
