@@ -1,0 +1,38 @@
+{
+  "name": "@prb/drive-config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "cli": "node --env-file-if-exists=../../.env dist/cli.js",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm run build && vitest run --coverage",
+    "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
+  },
+  "dependencies": {
+    "@prb/audit": "workspace:*",
+    "@prb/config": "workspace:*",
+    "@prb/db": "workspace:*",
+    "@prb/drives": "workspace:*",
+    "@prb/rules": "workspace:*",
+    "kysely": "^0.29.9"
+  },
+  "devDependencies": {
+    "@prb/testing": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
+  }
+}
