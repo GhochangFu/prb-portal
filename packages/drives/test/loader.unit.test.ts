@@ -182,7 +182,11 @@ describe('the loader: keys', () => {
   ];
 
   it.each(removable)('TC-R1-10-04 missing keys: %s', (key) => {
-    const result = load(edited(CODE, (config) => removeAt(config, key)));
+    const result = load(
+      edited(CODE, (config) => {
+        removeAt(config, key);
+      }),
+    );
     expect(errorsOf(result)).toEqual([{ path: key, code: 'missing', params: {} }]);
   });
 
@@ -201,7 +205,11 @@ describe('the loader: keys', () => {
         'version',
       ].map((path) => ({ path, code: 'missing', params: {} })),
     );
-    const without = load(edited(CODE, (config) => removeAt(config, 'editWindow')));
+    const without = load(
+      edited(CODE, (config) => {
+        removeAt(config, 'editWindow');
+      }),
+    );
     expect(without.ok && without.facts.editWindow).toBeNull();
   });
 
@@ -217,7 +225,9 @@ describe('the loader: keys', () => {
       ['constructor', { prototype: { polluted: true } }],
     ];
     for (const [key, value] of copies) {
-      const copy = edited(CODE, (config) => setAt(config, key, value));
+      const copy = edited(CODE, (config) => {
+        setAt(config, key, value);
+      });
       expect(new TextDecoder().decode(copy.bytes)).toContain(`"${key.split('.').pop() ?? ''}"`);
       const result = load(copy);
       expect(errorsOf(result), key).toEqual([{ path: key, code: 'unknown_key', params: {} }]);
@@ -229,6 +239,20 @@ describe('the loader: keys', () => {
       expect((Object.prototype as Record<string, unknown>).polluted).toBeUndefined();
     }
   });
+  it('TC-R1-10-05 an unknown key of more than 64 characters gives 1 error at its object', () => {
+    const key = `k${'x'.repeat(64)}`;
+    const result = load(
+      edited(CODE, (config) => {
+        setAt(config, key, 1);
+        setAt(config, `esahaj.${key}`, 1);
+      }),
+    );
+    expect(errorsOf(result)).toEqual([
+      { path: '', code: 'unknown_key', params: {} },
+      { path: 'esahaj', code: 'unknown_key', params: {} },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(key);
+  });
 });
 
 describe('the loader: format version, version and drive code', () => {
@@ -239,7 +263,11 @@ describe('the loader: format version, version and drive code', () => {
     ['1', { path: 'formatVersion', code: 'invalid_value', params: {} }],
     [null, { path: 'formatVersion', code: 'invalid_value', params: {} }],
   ])('TC-R1-10-06 formatVersion %j', (value, error) => {
-    const result = load(edited(CODE, (config) => setAt(config, 'formatVersion', value)));
+    const result = load(
+      edited(CODE, (config) => {
+        setAt(config, 'formatVersion', value);
+      }),
+    );
     expect(errorsOf(result)).toEqual(error === null ? [] : [error]);
     expect(result.ok).toBe(error === null);
   });
@@ -261,7 +289,11 @@ describe('the loader: format version, version and drive code', () => {
   });
 
   it.each([0, -1, 1.5, '1', 1000000])('TC-R1-10-06 version %j is not valid', (version) => {
-    const result = load(edited(CODE, (config) => setAt(config, 'version', version)));
+    const result = load(
+      edited(CODE, (config) => {
+        setAt(config, 'version', version);
+      }),
+    );
     expect(errorsOf(result)).toEqual([{ path: 'version', code: 'invalid_value', params: {} }]);
   });
 
@@ -299,7 +331,13 @@ describe('the loader: format version, version and drive code', () => {
   it('TC-R1-10-08 file name, drive code and version do not agree', () => {
     // (a)
     expect(
-      errorsOf(load(edited(CODE, (config) => setAt(config, 'driveCode', 'wbp_cons_2024')))),
+      errorsOf(
+        load(
+          edited(CODE, (config) => {
+            setAt(config, 'driveCode', 'wbp_cons_2024');
+          }),
+        ),
+      ),
     ).toEqual([{ path: 'driveCode', code: 'file_name_mismatch', params: { expected: CODE } }]);
     // (b)
     expect(errorsOf(load(edited(CODE, () => undefined, drivePath(CODE, 'v2.json'))))).toEqual([
@@ -307,7 +345,13 @@ describe('the loader: format version, version and drive code', () => {
     ]);
     // (c)
     expect(
-      errorsOf(load(edited(CODE, (config) => setAt(config, 'rules.version', `${CODE}.v2`)))),
+      errorsOf(
+        load(
+          edited(CODE, (config) => {
+            setAt(config, 'rules.version', `${CODE}.v2`);
+          }),
+        ),
+      ),
     ).toEqual([
       {
         path: 'rules.version',
@@ -357,7 +401,9 @@ describe('the loader never throws', () => {
   });
 
   it('TC-R1-10-18 (c) a name of 900,000 characters', () => {
-    const copy = edited(CODE, (config) => setAt(config, 'names.en', 'A'.repeat(900_000)));
+    const copy = edited(CODE, (config) => {
+      setAt(config, 'names.en', 'A'.repeat(900_000));
+    });
     expect(copy.bytes.length).toBeLessThan(1_048_576);
     const result = load(copy);
     expect(errorsOf(result)).toEqual([
@@ -399,8 +445,12 @@ describe('the loader never throws', () => {
       withRaw('null', PATH),
       { bytes: new Uint8Array([0xff]), path: PATH },
       { bytes: driveBytes(CODE), path: 'x.json' },
-      edited(CODE, (config) => setAt(config, 'rules', { form: 1 })),
-      edited(CODE, (config) => setAt(config, 'opensAt', 1)),
+      edited(CODE, (config) => {
+        setAt(config, 'rules', { form: 1 });
+      }),
+      edited(CODE, (config) => {
+        setAt(config, 'opensAt', 1);
+      }),
     ];
     for (const input of inputs) {
       const result = load(input);
@@ -433,7 +483,9 @@ describe('the loader: canonical text and content hash', () => {
     );
     // (d) 1 character of names.en changed
     const d = load(
-      edited(CODE, (config) => setAt(config, 'names.en', 'KP Constable / Lady Constable 2025')),
+      edited(CODE, (config) => {
+        setAt(config, 'names.en', 'KP Constable / Lady Constable 2025');
+      }),
     );
     if (!a.ok || !b.ok || !c.ok || !d.ok) {
       throw new Error('a copy did not load');
@@ -478,7 +530,8 @@ describe('the loader: canonical text and content hash', () => {
     expect(errorsOf(loadDriveConfigText('{'))).toEqual([
       { path: '', code: 'invalid_json', params: { line: 1, column: 2 } },
     ]);
-    expect(errorsOf(loadDriveConfigText('{"a":1,"a":1}'))).toEqual([
+    expect(errorsOf(loadDriveConfigText('{"a":1,"a":1,"a":1}'))).toEqual([
+      { path: 'a', code: 'duplicate_key', params: {} },
       { path: 'a', code: 'duplicate_key', params: {} },
     ]);
     const tooLarge = `${a.canonicalText}${' '.repeat(1_048_577 - a.canonicalText.length)}`;

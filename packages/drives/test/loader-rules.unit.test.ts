@@ -35,23 +35,35 @@ describe('TC-R1-10-13 rule errors with their path', () => {
   it.each([[[]], [null], ['rules'], [7]])(
     'TC-R1-10-13 "rules": %j gives invalid_value',
     (value) => {
-      expect(errorsOf(loadWith((config) => setAt(config, 'rules', value)))).toEqual([
-        { path: 'rules', code: 'invalid_value', params: {} },
-      ]);
+      expect(
+        errorsOf(
+          loadWith((config) => {
+            setAt(config, 'rules', value);
+          }),
+        ),
+      ).toEqual([{ path: 'rules', code: 'invalid_value', params: {} }]);
     },
   );
 
   it('TC-R1-10-13 an error of the root of the rules gets the path rules', () => {
-    expect(errorsOf(loadWith((config) => setAt(config, 'rules.schemaVersion', 2)))).toEqual([
-      { path: 'rules.schemaVersion', code: 'invalid_value', params: {} },
-    ]);
+    expect(
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'rules.schemaVersion', 2);
+        }),
+      ),
+    ).toEqual([{ path: 'rules.schemaVersion', code: 'invalid_value', params: {} }]);
   });
 });
 
 describe('TC-R1-10-14 no SQL text and no procedure name as a part', () => {
   it('TC-R1-10-14 (a) an unknown key of the rules', () => {
     expect(
-      errorsOf(loadWith((config) => setAt(config, 'rules.validateDOB', 'Get_ValidateDOB_SI24'))),
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'rules.validateDOB', 'Get_ValidateDOB_SI24');
+        }),
+      ),
     ).toEqual([{ path: 'rules.validateDOB', code: 'unknown_key', params: {} }]);
   });
 
@@ -70,15 +82,15 @@ describe('TC-R1-10-14 no SQL text and no procedure name as a part', () => {
   });
 
   it('TC-R1-10-14 (c) a document with the key applicableFor', () => {
-    const result = loadWith((config) =>
+    const result = loadWith((config) => {
       setAt(config, 'rules.documents', [
         {
           id: 'photo',
           label: { en: 'Photo', bn: 'ছবি' },
           applicableFor: 'select 1 from MST_DocToUpload',
         },
-      ]),
-    );
+      ]);
+    });
     expect(errorsOf(result)).toEqual([
       { path: 'rules.documents[0].applicableFor', code: 'unknown_key', params: {} },
     ]);
@@ -87,7 +99,11 @@ describe('TC-R1-10-14 no SQL text and no procedure name as a part', () => {
 
   it('TC-R1-10-14 (d) the field type procedure', () => {
     expect(
-      errorsOf(loadWith((config) => setAt(config, 'rules.form.fields[0].type', 'procedure'))),
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'rules.form.fields[0].type', 'procedure');
+        }),
+      ),
     ).toEqual([
       {
         path: 'rules.form.fields[0].type',
@@ -99,7 +115,9 @@ describe('TC-R1-10-14 no SQL text and no procedure name as a part', () => {
 
   it('TC-R1-10-14 (e) a label with a procedure name is a text', () => {
     const label = { en: 'EXEC Get_ValidateDOB_SI24', bn: 'পরীক্ষা' };
-    const result = loadWith((config) => setAt(config, 'rules.form.fields[0].label', label));
+    const result = loadWith((config) => {
+      setAt(config, 'rules.form.fields[0].label', label);
+    });
     expect(errorsOf(result)).toEqual([]);
     expect(result.ok && result.rules.form.fields[0]?.label).toEqual(label);
   });
@@ -121,7 +139,11 @@ describe('TC-R1-10-15 the e-Sahaj switch and charge', () => {
 
   it('TC-R1-10-15 (b) another charge in a row', () => {
     expect(
-      errorsOf(loadWith((config) => setAt(config, 'rules.fee.rows[1].channels.esahaj', 2000))),
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'rules.fee.rows[1].channels.esahaj', 2000);
+        }),
+      ),
     ).toEqual([
       {
         path: 'rules.fee.rows[1].channels.esahaj',
@@ -133,7 +155,11 @@ describe('TC-R1-10-15 the e-Sahaj switch and charge', () => {
 
   it('TC-R1-10-15 (c) a row without the channel esahaj', () => {
     expect(
-      errorsOf(loadWith((config) => removeAt(config, 'rules.fee.rows[0].channels.esahaj'))),
+      errorsOf(
+        loadWith((config) => {
+          removeAt(config, 'rules.fee.rows[0].channels.esahaj');
+        }),
+      ),
     ).toEqual([
       {
         path: 'rules.fee.rows[0].channels',
@@ -144,7 +170,13 @@ describe('TC-R1-10-15 the e-Sahaj switch and charge', () => {
   });
 
   it('TC-R1-10-15 (d) the switch off, the rows still with esahaj', () => {
-    expect(errorsOf(loadWith((config) => setAt(config, 'esahaj.enabled', false)))).toEqual([
+    expect(
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'esahaj.enabled', false);
+        }),
+      ),
+    ).toEqual([
       { path: 'rules.fee.rows[0].channels.esahaj', code: 'esahaj_channel_mismatch', params: {} },
       { path: 'rules.fee.rows[1].channels.esahaj', code: 'esahaj_channel_mismatch', params: {} },
     ]);
@@ -163,14 +195,22 @@ describe('TC-R1-10-15 the e-Sahaj switch and charge', () => {
 
   it('TC-R1-10-15 (f) a row without online', () => {
     expect(
-      errorsOf(loadWith((config) => removeAt(config, 'rules.fee.rows[1].channels.online'))),
+      errorsOf(
+        loadWith((config) => {
+          removeAt(config, 'rules.fee.rows[1].channels.online');
+        }),
+      ),
     ).toEqual([{ path: 'rules.fee.rows[1].channels.online', code: 'missing', params: {} }]);
   });
 
   it.each([-1, 23.5, 100000001, '2300'])('TC-R1-10-15 (g) chargePaise %j', (value) => {
-    expect(errorsOf(loadWith((config) => setAt(config, 'esahaj.chargePaise', value)))).toEqual([
-      { path: 'esahaj.chargePaise', code: 'invalid_value', params: {} },
-    ]);
+    expect(
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'esahaj.chargePaise', value);
+        }),
+      ),
+    ).toEqual([{ path: 'esahaj.chargePaise', code: 'invalid_value', params: {} }]);
   });
 
   it('TC-R1-10-15 (h) the largest charge', () => {
@@ -184,23 +224,49 @@ describe('TC-R1-10-15 the e-Sahaj switch and charge', () => {
   });
 
   it('TC-R1-10-15 (i) enabled "yes"', () => {
-    expect(errorsOf(loadWith((config) => setAt(config, 'esahaj.enabled', 'yes')))).toEqual([
-      { path: 'esahaj.enabled', code: 'invalid_value', params: {} },
-    ]);
+    expect(
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'esahaj.enabled', 'yes');
+        }),
+      ),
+    ).toEqual([{ path: 'esahaj.enabled', code: 'invalid_value', params: {} }]);
   });
 
   it('TC-R1-10-15 a channel other than online and esahaj', () => {
     expect(
-      errorsOf(loadWith((config) => setAt(config, 'rules.fee.rows[0].channels.challan', 3600))),
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'rules.fee.rows[0].channels.challan', 3600);
+        }),
+      ),
     ).toEqual([{ path: 'rules.fee.rows[0].channels.challan', code: 'unknown_key', params: {} }]);
   });
 
+  it('TC-R1-10-15 channels that are not an object give only the error of the rules', () => {
+    expect(
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'rules.fee.rows[0].channels', 5);
+        }),
+      ),
+    ).toEqual([{ path: 'rules.fee.rows[0].channels', code: 'invalid_value', params: {} }]);
+  });
+
   it('TC-R1-10-15 esahaj that is not an object, and an unknown key of esahaj', () => {
-    expect(errorsOf(loadWith((config) => setAt(config, 'esahaj', true)))).toEqual([
-      { path: 'esahaj', code: 'invalid_value', params: {} },
-    ]);
-    expect(errorsOf(loadWith((config) => setAt(config, 'esahaj.code', 'ES')))).toEqual([
-      { path: 'esahaj.code', code: 'unknown_key', params: {} },
-    ]);
+    expect(
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'esahaj', true);
+        }),
+      ),
+    ).toEqual([{ path: 'esahaj', code: 'invalid_value', params: {} }]);
+    expect(
+      errorsOf(
+        loadWith((config) => {
+          setAt(config, 'esahaj.code', 'ES');
+        }),
+      ),
+    ).toEqual([{ path: 'esahaj.code', code: 'unknown_key', params: {} }]);
   });
 });
