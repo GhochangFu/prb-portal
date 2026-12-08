@@ -31,7 +31,9 @@ function originOk(req: Request, check: SessionCheck): boolean {
 
 // Deny by default (design 16). In the candidate group (R1-06) each request with a method that
 // changes data needs the Origin of the portal, also on a route with @Public() (no login CSRF):
-// else 403, before the route does work. A route with @Public() then passes. In the admin group (no
+// else 403. This check is the first check (R1-12, planner decision P8): it comes before the
+// session check, so a request from another site gets 403 with or without a session, and does not
+// move the idle end of a session. A route with @Public() then passes. In the admin group (no
 // session check; R1-07 adds the staff login) each other route gives 401. In the candidate group
 // the route needs the session cookie: the guard reads only the cookie __Host-prb_session, never
 // the header Authorization. A route with @NoSessionTouch() does not move the idle end of the
@@ -49,24 +51,19 @@ export class LoginGuard implements CanActivate {
     const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, targets);
     const check = this.check;
     const req = context.switchToHttp().getRequest<Request>();
-    if (isPublic === true) {
-      if (check !== undefined && !originOk(req, check)) throw new ForbiddenException();
-      return true;
-    }
+    if (check !== undefined && !originOk(req, check)) throw new ForbiddenException();
+    if (isPublic === true) return true;
     if (check === undefined) throw new UnauthorizedException();
     const token = cookieValue(req.headers.cookie, SESSION_COOKIE);
     if (token === undefined || !SESSION_TOKEN_PATTERN.test(token)) {
       throw new UnauthorizedException();
     }
-    const sameSite = originOk(req, check);
     const noTouch = this.reflector.getAllAndOverride<boolean | undefined>(
       NO_SESSION_TOUCH,
       targets,
     );
-    // A request from another site does not move the idle end.
-    const record = await this.use(check, token, noTouch !== true && sameSite, req);
+    const record = await this.use(check, token, noTouch !== true, req);
     if (record === undefined) throw new UnauthorizedException();
-    if (!sameSite) throw new ForbiddenException();
     attachSession(req, token, record);
     return true;
   }
