@@ -130,7 +130,7 @@ export function FormStepFrame({
         )}
       </div>
       <div className="rb-app">
-        <nav className="rb-vsteps-wrap" aria-label={t(lang, 'frame.stepsLabel')}>
+        <nav className="rb-vsteps-wrap rb-sr-narrow" aria-label={t(lang, 'frame.stepsLabel')}>
           <ol className="rb-vsteps">
             {FORM_STEP_KEYS.map((key, i) => {
               const k = i + 1;

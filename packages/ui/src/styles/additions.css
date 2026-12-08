@@ -1022,9 +1022,24 @@ html[lang='bn']
     grid-column: auto;
     grid-template-columns: minmax(0, 1fr);
   }
-  .rb-vsteps-wrap,
   .rb-secnav {
     display: none;
+  }
+  /* Owner answer Q2: the steps are not seen, but a screen reader reads them. A focused done-step
+     link shows them again, so the focus is seen (WCAG 2.4.7). */
+  .rb-sr-narrow:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rb-vsteps-wrap:focus-within {
+    position: static;
   }
   .rb-mstep {
     display: block;

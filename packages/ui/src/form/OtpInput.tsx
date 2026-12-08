@@ -18,7 +18,6 @@ import { describedBy, ErrorMessage } from './parts.js';
 
 const LENGTH = 6;
 const BOXES = [0, 1, 2, 3, 4, 5] as const;
-const PASTE = /^[0-9 ]*$/;
 
 export interface OtpInputProps {
   /** The masked number or address that the code went to: "+91 98XXXXX210". */
@@ -34,7 +33,11 @@ export interface OtpInputProps {
   /** The host changes it after each new code: the count starts again. */
   resendToken?: string | number | undefined;
   onComplete?: ((code: string) => void) | undefined;
-  onResend?: (() => void) | undefined;
+  /**
+   * Asks for a new code. The button is busy until the host gives a new `resendAfter` or
+   * `resendToken`. When it fails (a rejected promise or an error), the busy state ends at once.
+   */
+  onResend?: (() => unknown) | undefined;
 }
 
 /** `m:ss`, with Bengali digits on a Bengali page. */
@@ -121,20 +124,34 @@ export function OtpInput(props: OtpInputProps): ReactElement {
     box(index - 1)?.focus();
   }
 
-  // A paste with only digits and spaces fills the boxes from box 1. Any other paste changes nothing.
+  // A paste fills the boxes from box 1 with its digits; each other character is dropped, as when
+  // typing ("123456" + a line end, " 123 456 ", "123-456"). A paste with no digit changes nothing.
   function handlePaste(event: ClipboardEvent<HTMLInputElement>): void {
     event.preventDefault();
-    const pasted = event.clipboardData.getData('text');
-    if (!PASTE.test(pasted)) return;
-    const digits = pasted.replace(/ /g, '').slice(0, LENGTH);
+    const digits = event.clipboardData
+      .getData('text')
+      .replace(/[^0-9]/g, '')
+      .slice(0, LENGTH);
     if (digits !== '') fill(digits, 0);
+  }
+
+  function endBusy(): void {
+    busyRef.current = false;
+    setBusy(false);
   }
 
   function handleResend(): void {
     if (busyRef.current || remaining > 0) return;
     busyRef.current = true;
     setBusy(true);
-    onResend?.();
+    let result: unknown;
+    try {
+      result = onResend?.();
+    } catch (error) {
+      endBusy();
+      throw error;
+    }
+    if (result instanceof Promise) result.catch(endBusy);
   }
 
   const total = formatNumber(LENGTH, lang);

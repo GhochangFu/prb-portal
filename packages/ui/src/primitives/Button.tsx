@@ -36,7 +36,8 @@ function classes({ variant, size, block }: ButtonProps): string {
 /**
  * A busy button has `aria-busy`, the spinner and `busyLabel`. It is not disabled, so it keeps the
  * focus ("Never disable a submit button"). A click on a busy button is cancelled: it does not call
- * `onClick` and does not submit the form again (double submit). The guard acts at the time of the
+ * `onClick` and does not submit the form again (double submit). A busy link (with `href`) is the
+ * same, and also has `aria-disabled`: a click does not navigate. The guard acts at the time of the
  * click; the type does not change, because a type that changes in the render can change before
  * the browser submits the first click.
  */
@@ -52,16 +53,35 @@ export function Button(props: ButtonProps): ReactElement {
     onClick,
     children,
   } = props;
-  const label = (
+  const content = busy ? (
+    <>
+      <span className="rb-spinner" aria-hidden="true" />
+      {busyLabel ?? children}
+    </>
+  ) : (
     <>
       {icon === undefined ? null : <Icon name={icon} />}
       {children}
     </>
   );
   if (href !== undefined) {
+    // A busy link is the same as a busy button: a click is cancelled, so it does not navigate and
+    // does not call onClick. `aria-disabled` tells a screen reader that the link does nothing now.
     return (
-      <a className={classes(props)} href={href} onClick={onClick}>
-        {label}
+      <a
+        className={classes(props)}
+        href={href}
+        aria-busy={busy ? 'true' : undefined}
+        aria-disabled={busy ? 'true' : undefined}
+        onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+          if (busy) {
+            event.preventDefault();
+            return;
+          }
+          onClick?.();
+        }}
+      >
+        {content}
       </a>
     );
   }
@@ -80,14 +100,7 @@ export function Button(props: ButtonProps): ReactElement {
         onClick?.();
       }}
     >
-      {busy ? (
-        <>
-          <span className="rb-spinner" aria-hidden="true" />
-          {busyLabel ?? children}
-        </>
-      ) : (
-        label
-      )}
+      {content}
     </button>
   );
 }

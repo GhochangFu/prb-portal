@@ -188,6 +188,8 @@ now use this layout. It uses the same tokens, fonts and colours as before.
   the primary button on the right. There is one primary button.
 - On a phone: one progress line "Step 2 of 5: Communication and other details" with the next step,
   the step, then the summary and help. The primary button is full width.
+- On a phone the list of the 5 steps is not seen, but a screen reader still reads it (owner answer
+  Q2 on PR #32, 2026-12-08). A done-step link shows the list when it has the focus.
 - The generator (`mockups/build.mjs`) draws the steps, the summary and the help for each page that
   sets `formStep`. Phase B makes this frame one component.
 
@@ -295,6 +297,9 @@ denser, for staff who use it all day.
 - The Bengali text of p19 and of the shell is a first draft. A Bengali reader of the Board checks
   the translation file in Phase B (owner answer 3).
 - The admin console is in English only (owner answer 9).
+- The console mockups c02 and c03 show the language switch, because `mockups/build.mjs` puts the
+  same utility bar on all pages. The switch is removed by owner answer 9: the console has no
+  language switch (owner answer Q1 on PR #32, 2026-12-08).
 
 ## 9. Fonts and icons
 

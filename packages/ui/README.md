@@ -20,6 +20,9 @@ This file is written in ASD-STE100 Simplified Technical English.
   1.1), and the logo of the Board. `scripts/copy-assets.mjs` copies them to `public/fonts/` and
   `public/logo/` of an app before `next build` and `next dev`.
 - **Translations** (`i18n/en.json`, `i18n/bn.json`) and **site settings** (`site-settings.json`).
+  Open item before go-live: the Board gives the helpline number, the hours and the e-mail address
+  (owner answer Q3 on PR #32, 2026-12-08). Until then these 3 values in `site-settings.json` are
+  empty, and the footer does not show the helpline line. Do not put a placeholder number.
 - **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component. The test-only
   app `apps/ui-gallery` renders them for the accessibility, contrast, reflow and CSP tests.
 - **Test helpers** (`@prb/ui/testing`): the contrast ratio, the 320 px reflow check, the axe tags,
@@ -73,4 +76,5 @@ All texts of the portal are in 2 files, one for each language (owner answer 3):
 - `i18n/bn.json`: the Bengali texts, with the same keys.
 
 The Bengali reader of the Board checks `i18n/bn.json` against `i18n/en.json`. A test makes sure
-that the 2 files have the same keys and no empty value.
+that the 2 files have the same keys and no empty value. Open item before go-live: this check is
+not done yet (owner answer Q7 on PR #32, 2026-12-08).

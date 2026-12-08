@@ -264,9 +264,19 @@ describe('OtpInput events', () => {
     });
     render(<OtpInput sentTo="x" resendAfter={0} onResend={onResend} />);
     const button = screen.getByRole('button');
-    expect(() => {
+    // React does not throw an error of a click handler to the caller; the browser reports it.
+    const reported: unknown[] = [];
+    const onError = (event: ErrorEvent): void => {
+      event.preventDefault();
+      reported.push(event.error);
+    };
+    window.addEventListener('error', onError);
+    try {
       fireEvent.click(button);
-    }).toThrow('network');
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(reported).toEqual([new Error('network')]);
     expect(button.hasAttribute('aria-busy')).toBe(false);
   });
 });

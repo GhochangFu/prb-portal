@@ -90,8 +90,8 @@ The test cases change as follows:
   visually under 60rem, with no `display: none` and no inline style. With the focus on a done-step
   link, the list shows (WCAG 2.4.7). axe passes at `V320`.
 - TC-R1-38-50 (7): a paste drops each character that is not a digit, as typing does: `123456\n`,
-  ` 123 456 ` and `123-456` fill the 6 boxes; `48a913` fills boxes 1 to 5. (8): a paste with no
-  digit changes nothing.
+  `123 456` with a space before and after, and `123-456` fill the 6 boxes; `48a913` fills boxes
+  1 to 5. (8): a paste with no digit changes nothing.
 - TC-R1-38-51: when `onResend` fails (a rejected promise or an error), the busy state ends, and the
   button can be clicked again.
 - TC-R1-38-44 (d): a busy `Button` with `href` has `aria-busy="true"`, `aria-disabled="true"`, the
@@ -498,3 +498,11 @@ These points come from the phase A screens, but the items below own them:
 - **Q8. OTP words.** The OtpInput README says "Enter the 6-digit code" and "Get a new code". ux §5.3
   keeps the legacy words "Enter the 6-digit OTP" and "Resend OTP". TC-R1-38-49 and TC-R1-38-51 use
   the words of §5.3.
+
+**Owner answers on PR #32 (2026-12-08).** Q1: "The console has no language switch (English only).
+Keep the build." Q2: "CHANGE. On a phone (< 60rem), the step list is visually hidden, as in the
+mockup, but a screen reader still reads it." Q3: "The Board gives the helpline number, hours and
+e-mail before go-live. Keep the empty values and the hidden footer line." Q4: "Agreed. No
+'Withdrawn' status." Q5: "Keep the danger button style." Q6: "Session cookies are acceptable." Q7:
+"A Bengali reader of the Board checks i18n/bn.json before go-live." Q8: "Agreed. Keep the legacy
+OTP words." The owner accepts lead changes L1 to L9.
