@@ -34,14 +34,17 @@ describe('the bot-check source', () => {
     expect(outside).toEqual([]);
 
     for (const dir of SCANNED) {
-      const pkg = JSON.parse(text(`${dir}/package.json`)) as Record<string, unknown>;
+      const pkg = JSON.parse(text(`${dir}/package.json`)) as Record<
+        string,
+        Record<string, string> | undefined
+      >;
       for (const field of [
         'dependencies',
         'devDependencies',
         'peerDependencies',
         'optionalDependencies',
       ]) {
-        const names = Object.keys((pkg[field] ?? {}) as Record<string, string>);
+        const names = Object.keys(pkg[field] ?? {});
         expect(
           names.filter((name) => CAPTCHA_PACKAGE.test(name)),
           `${dir} ${field}`,
