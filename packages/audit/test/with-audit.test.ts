@@ -173,7 +173,9 @@ describe('withAudit', () => {
         audit_change: both,
         audit_copy: both,
         audit_event: both,
-        candidate_account: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-06 final wave A5: UPDATE only on the columns of the account store, not on the table
+        // (TC-R1-06-06 checks the columns).
+        candidate_account: both,
         candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
         drive_database: ['SELECT'],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
