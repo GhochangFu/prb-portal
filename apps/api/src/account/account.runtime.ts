@@ -1,7 +1,8 @@
 // The runtime of the candidate accounts (R1-06): 1 pool to prb_central with the login prb_app, 1
 // Redis client, the queue `notification`, the notifier and the OTP services of @prb/notify on the
 // same Redis and keys as apps/otp (owner answer Q1), the gate of the bot check, the password hasher,
-// the session store, the login lock, the registration drafts and the limit of new contact values.
+// the session store, the login lock, the registration drafts, the limit of new contact values and
+// the day limit of the password change.
 // The group never sends a message: the worker sends (owner decision O2).
 import { randomBytes } from 'node:crypto';
 import type { OnModuleDestroy } from '@nestjs/common';
@@ -29,6 +30,10 @@ import {
   createContactValueLimit,
   type ContactValueLimit,
 } from './contact-change/contact-limit.store.js';
+import {
+  createPasswordChangeLimit,
+  type PasswordChangeLimit,
+} from './password/password-limit.store.js';
 import { createDraftStore, type DraftStore } from './registration/draft.store.js';
 import { createLoginAttempts, type LoginAttempts } from './session/login-attempts.store.js';
 import { createSessionStore, type SessionStore } from './session/session.store.js';
@@ -63,6 +68,7 @@ export interface AccountRuntime {
   attempts: LoginAttempts;
   drafts: DraftStore; // the registration drafts
   contactValues: ContactValueLimit; // the new values of a contact change (owner answer Q18)
+  passwordChanges: PasswordChangeLimit; // the password changes of a day (owner review 2 I1)
 }
 
 // The connections of the group (the settings of all services).
@@ -158,6 +164,7 @@ export async function openAccountRuntime(
       now,
     }),
     contactValues: createContactValueLimit({ redis, hmacKey: config.sessionHmacKey, now }),
+    passwordChanges: createPasswordChangeLimit({ redis, hmacKey: config.sessionHmacKey, now }),
     async onModuleDestroy() {
       try {
         await queue.close();

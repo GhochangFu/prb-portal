@@ -28,7 +28,8 @@ export type HttpErrorCode =
   | 'password_too_short' // 422
   | 'password_too_long' // 422
   | 'password_personal_data' // 422
-  | 'current_password_wrong'; // 422
+  | 'current_password_wrong' // 422
+  | 'password_same'; // 422: the new password of a change is the current password
 
 // An HttpException with a fixed code. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is

@@ -54,12 +54,13 @@ export class PasswordService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // Returns the new session token. Throws CodedHttpException: 429 too_many_requests, 422
-  // current_password_wrong, 422 password_too_short | password_too_long | password_personal_data.
+  // Returns the new session token. Throws CodedHttpException: 429 too_many_requests (the day limit
+  // or the login lock), 422 current_password_wrong, 422 password_same, 422 password_too_short |
+  // password_too_long | password_personal_data.
   change(input: ChangeInput, req: Request): Promise<{ token: string }> {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
-      const { db, hasher, attempts, sessions, now } = this.runtime;
+      const { db, sessions, passwordChanges } = this.runtime;
       // The IP address is read first: a bad req.ip (400) stops the change before the commit.
       const ip = clientIpOf(req);
       const { token, record } = sessionOf(req);
@@ -69,53 +70,78 @@ export class PasswordService {
         await sessions.end(token);
         throw new UnauthorizedException();
       }
-      const subject = accountSubject(account.id);
-      // The try is taken before the hash: a locked account runs no hash.
-      const take = await attempts.take(subject);
-      if (!take.allowed) {
+      // The day limit (owner review 2 I1 (b)) comes after the session and Origin checks of the
+      // guard and before the try of the lock and the hash: a limited account runs no hash.
+      const place = await passwordChanges.take(account.id);
+      if (!place.allowed) {
         throw new CodedHttpException(429, 'too_many_requests', {
-          retryAfterSeconds: take.retryAfterSeconds,
+          retryAfterSeconds: place.retryAfterSeconds,
         });
       }
-      const verified = await hasher.verify(
-        account.passwordHash,
-        input.currentPassword.normalize('NFC'),
-      );
-      if (!verified) {
-        await attempts.fail(subject);
-        throw currentPasswordWrong();
-      }
-      await attempts.succeed(subject);
-
-      const password = applyPasswordRules(() => {
-        const normal = normalizePassword(input.newPassword);
-        checkPasswordRules(normal, account);
-        return normal;
-      });
-      const passwordHash = await hasher.hash(password);
-      const context = auditContextOf(req, {
-        action: 'account.password_change',
-        objectType: ACCOUNT_OBJECT_TYPE,
-        objectId: account.id,
-      });
+      let committed = false;
       try {
-        await withAudit(db, context, async (trx) => {
-          const changed = await updatePasswordHash(trx, {
-            id: account.id,
-            passwordHash,
-            now: now(),
-            expected: { passwordHash: account.passwordHash },
-            setChangedAt: true,
-          });
-          if (!changed) throw new ChangeRefused();
-        });
-      } catch (error) {
-        // The given current password is no longer the stored one. No try is counted.
-        if (error instanceof ChangeRefused) throw currentPasswordWrong();
-        throw error;
+        await this.commit(input, req, account);
+        committed = true;
+      } finally {
+        // A change that did not commit (a refusal or an error) gives its place back. An error of
+        // the release is not reported: the place comes back at the end of the IST day.
+        if (!committed) await place.release().catch(() => undefined);
       }
       return this.afterChange(account, record, ip, requestId);
     });
+  }
+
+  // The checks and the write of the change. It resolves only when the change committed.
+  private async commit(input: ChangeInput, req: Request, account: CandidateAccount): Promise<void> {
+    const { db, hasher, attempts, now } = this.runtime;
+    const subject = accountSubject(account.id);
+    // The try is taken before the hash: a locked account runs no hash.
+    const take = await attempts.take(subject);
+    if (!take.allowed) {
+      throw new CodedHttpException(429, 'too_many_requests', {
+        retryAfterSeconds: take.retryAfterSeconds,
+      });
+    }
+    const current = input.currentPassword.normalize('NFC');
+    const verified = await hasher.verify(account.passwordHash, current);
+    if (!verified) {
+      await attempts.fail(subject);
+      throw currentPasswordWrong();
+    }
+    await attempts.succeed(subject);
+    // The new password is not the current password (owner review 2 I1 (a)): the NFC forms are
+    // compared after the check of the current password and before the rules and the hash.
+    if (input.newPassword.normalize('NFC') === current) {
+      throw new CodedHttpException(422, 'password_same');
+    }
+
+    const password = applyPasswordRules(() => {
+      const normal = normalizePassword(input.newPassword);
+      checkPasswordRules(normal, account);
+      return normal;
+    });
+    const passwordHash = await hasher.hash(password);
+    const context = auditContextOf(req, {
+      action: 'account.password_change',
+      objectType: ACCOUNT_OBJECT_TYPE,
+      objectId: account.id,
+    });
+    try {
+      await withAudit(db, context, async (trx) => {
+        const changed = await updatePasswordHash(trx, {
+          id: account.id,
+          passwordHash,
+          now: now(),
+          expected: { passwordHash: account.passwordHash },
+          setChangedAt: true,
+        });
+        if (!changed) throw new ChangeRefused();
+      });
+    } catch (error) {
+      // The given current password is no longer the stored one. No try is counted.
+      if (error instanceof ChangeRefused) throw currentPasswordWrong();
+      throw error;
+    }
   }
 
   // The steps after the commit (owner answer Q9): the other sessions end and the current session
