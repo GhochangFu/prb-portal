@@ -113,8 +113,8 @@ export interface ApiApp {
   app: INestApplication;
   server: Server;
   logs: LogCapture;
-  // Each request has X-Forwarded-For (default IPA), User-Agent prb-test/1.0, and with a cookie
-  // the header Origin https://portal.prb.example.test (origin: null sends no Origin).
+  // Each request has X-Forwarded-For (default IPA), User-Agent prb-test/1.0, and the header Origin
+  // https://portal.prb.example.test (origin: null sends no Origin).
   send(
     method: 'get' | 'post' | 'put' | 'delete',
     path: string,
@@ -224,12 +224,7 @@ function sender(server: Server): ApiApp['send'] {
       .set('X-Forwarded-For', options.ip ?? IPA)
       .set('User-Agent', UA);
     if (options.cookie !== undefined) call = call.set('Cookie', options.cookie);
-    const origin =
-      options.origin === undefined
-        ? options.cookie === undefined
-          ? null
-          : ORIGIN
-        : options.origin;
+    const origin = options.origin === undefined ? ORIGIN : options.origin;
     if (origin !== null) call = call.set('Origin', origin);
     return options.body === undefined ? call : call.send(options.body as object);
   };

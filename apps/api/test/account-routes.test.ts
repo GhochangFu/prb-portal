@@ -1,17 +1,21 @@
 // The checks across the routes of the candidate group (R1-06, design 16 "Each endpoint checks the
 // login and the permission on the server"): deny by default with a fixed public list, no ID from
 // the browser, and no reset token of a mobile number that the account no longer has (R1-05 O12).
+import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import {
   ACC,
   ACCOUNT,
   CHALLENGE,
+  IPA,
   P1,
   P3,
   SESSION,
+  UA,
   expectError,
   randomToken,
   sessionTokenOf,
+  setCookiesOf,
   useAccountWorld,
   type AccountWorld,
   type ApiApp,
@@ -61,6 +65,11 @@ const ALL_ROUTES = [
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
+
+// The public routes of the candidate group that change data (not GET, HEAD or OPTIONS).
+const PUBLIC_WRITE_ROUTES = PUBLIC_ROUTES.filter((route) => route.startsWith('POST '));
+
+const EVIL = 'https://evil.example';
 
 // A valid body for each route. The login of POST /session is right (A1 and P1), so that the route
 // does not give 401 for a wrong password.
@@ -199,6 +208,54 @@ describe('the routes of the candidate group', () => {
       }
     }
     expect(notUnauthorized.sort()).toEqual(PUBLIC_ROUTES);
+  });
+
+  it('TC-R1-06-108 a public route that changes data needs the Origin of the portal (login CSRF)', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    expect(PUBLIC_WRITE_ROUTES).toHaveLength(8);
+    const bodies = validBodies();
+    const rows = await accountRows(w);
+
+    for (const route of PUBLIC_WRITE_ROUTES) {
+      const path = route.split(' ')[1] ?? '';
+      // (a) Another Origin and (b) no Origin: 403 forbidden before any work of the route. No
+      // draft, no OTP state, no bot-check counter, no session and no cookie.
+      for (const origin of [EVIL, null]) {
+        const before = await w.dump();
+        const res = await c.send('post', path, { body: bodies[route], origin });
+        expectError(res, 403, 'forbidden');
+        expect(setCookiesOf(res), route).toEqual([]);
+        await w.idle();
+        expect(await w.dump(), route).toBe(before);
+      }
+    }
+    expect(await accountRows(w)).toEqual(rows);
+    expect(w.fs.sent).toEqual([]);
+    expect(w.fe.sent).toEqual([]);
+
+    // (c) A form of another site (application/x-www-form-urlencoded) with the right password: 403
+    // and no session cookie.
+    const before = await w.dump();
+    const form = new URLSearchParams({ login: '9876500001', password: P1 }).toString();
+    const csrf = await request(c.server)
+      .post(SESSION)
+      .set('X-Forwarded-For', IPA)
+      .set('User-Agent', UA)
+      .set('Origin', EVIL)
+      .type('form')
+      .send(form);
+    expectError(csrf, 403, 'forbidden');
+    expect(setCookiesOf(csrf)).toEqual([]);
+    expect(await w.dump()).toBe(before);
+    expect(await w.keys('sess:*')).toEqual([]);
+
+    // (d) The same login with the Origin of the portal gives a session.
+    const login = await c.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
+    expect(login.status).toBe(200);
+    expect(sessionTokenOf(login)).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
   it('TC-R1-06-66 an ID from the browser has no effect (regression guard)', async () => {

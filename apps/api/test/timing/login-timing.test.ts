@@ -4,7 +4,7 @@
 // time), with an app on a real port.
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
-import { IPA, P2, SESSION, countingHasher, useAccountWorld } from '../account-world.js';
+import { IPA, ORIGIN, P2, SESSION, countingHasher, useAccountWorld } from '../account-world.js';
 
 const world = useAccountWorld();
 
@@ -53,7 +53,11 @@ describe('no account enumeration of the login (timing)', () => {
       const start = performance.now();
       const res = await fetch(`${url}${SESSION}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': IPA },
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-for': IPA,
+          origin: ORIGIN,
+        },
         body: JSON.stringify({ login, password: P2 }),
       });
       await res.text();

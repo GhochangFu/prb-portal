@@ -79,18 +79,15 @@ export function sessionCookie(answer: Answer): string {
 }
 
 // A send with fetch to an app that listens on a real port. Each request has X-Forwarded-For (IPA
-// by default) and the User-Agent of the conventions; a request with a cookie also has the Origin
-// of the portal.
+// by default), the User-Agent of the conventions and the Origin of the portal.
 export function fetchSender(baseUrl: string): Send {
   return async (method, path, options = {}) => {
     const headers: Record<string, string> = {
       'X-Forwarded-For': options.ip ?? IPA,
       'User-Agent': UA,
+      Origin: ORIGIN,
     };
-    if (options.cookie !== undefined) {
-      headers.Cookie = options.cookie;
-      headers.Origin = ORIGIN;
-    }
+    if (options.cookie !== undefined) headers.Cookie = options.cookie;
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await fetch(`${baseUrl}${path}`, {
       method: method.toUpperCase(),
