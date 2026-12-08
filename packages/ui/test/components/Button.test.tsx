@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Button, type ButtonProps } from '../../src/primitives/index.js';
+
+afterEach(cleanup);
+
+function textOf(html: string): string {
+  return html.replace(/<[^>]*>/g, '');
+}
+
+describe('Button', () => {
+  it('TC-R1-38-44 (a) a button with href is a link', () => {
+    const html = renderToStaticMarkup(
+      <Button variant="primary" href="/apply">
+        Apply now
+      </Button>,
+    );
+    expect(html).toBe('<a class="rb-btn rb-btn-primary" href="/apply">Apply now</a>');
+    expect(html).not.toContain('<button');
+  });
+
+  it('TC-R1-38-44 (b) a busy button calls onClick 1 time and keeps the focus', () => {
+    const spy = vi.fn();
+    function Host() {
+      const [busy, setBusy] = useState(false);
+      return (
+        <Button
+          variant="primary"
+          type="submit"
+          busy={busy}
+          busyLabel="Submitting…"
+          onClick={() => {
+            spy();
+            setBusy(true);
+          }}
+        >
+          Submit application
+        </Button>
+      );
+    }
+    render(<Host />);
+    const button = screen.getByRole('button');
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(button);
+    const spinner = button.querySelector('.rb-spinner');
+    expect(spinner?.getAttribute('aria-hidden')).toBe('true');
+    expect(button.textContent).toBe('Submitting…');
+  });
+
+  it('TC-R1-38-44 the variants, the small size and no default label', () => {
+    const variants: ButtonProps['variant'][] = ['primary', 'secondary', 'tertiary', 'danger'];
+    for (const variant of variants) {
+      const html = renderToStaticMarkup(<Button variant={variant}>{''}</Button>);
+      expect(html).toContain(`class="rb-btn rb-btn-${variant}"`);
+      expect(html).toContain('type="button"');
+      expect(textOf(html)).toBe('');
+    }
+    expect(
+      renderToStaticMarkup(
+        <Button variant="secondary" size="sm" block>
+          Log in
+        </Button>,
+      ),
+    ).toContain('class="rb-btn rb-btn-secondary rb-btn-sm rb-btn-block"');
+  });
+
+  it('TC-R1-38-44 (more) name, value, icon and the busy state without a busy label', () => {
+    const html = renderToStaticMarkup(
+      <Button variant="secondary" type="submit" name="theme" value="dark" icon="download">
+        Download
+      </Button>,
+    );
+    expect(html).toMatch(
+      /^<button type="submit" class="rb-btn rb-btn-secondary" name="theme" value="dark"><svg class="rb-icon"[^>]*>.*<\/svg>Download<\/button>$/,
+    );
+    const busy = renderToStaticMarkup(
+      <Button variant="primary" busy>
+        Pay
+      </Button>,
+    );
+    expect(busy).toContain('aria-busy="true"');
+    expect(textOf(busy)).toBe('Pay');
+    expect(busy).not.toContain('disabled');
+  });
+
+  it('TC-R1-38-44 (more) the source has no client directive', () => {
+    // jsdom has its own URL class, which node:fs does not accept: use a plain path.
+    const path = join(import.meta.dirname, '../../src/primitives/Button.tsx');
+    const source = readFileSync(path, 'utf8');
+    expect(source).not.toMatch(/['"]use client['"]/);
+  });
+});
