@@ -113,7 +113,8 @@ test.describe('the Aadhaar form', () => {
     await expect(page).toHaveURL(/\?edit=aadhaar&remove=1$/);
     await expect(page.getByText('Remove your Aadhaar number from your profile?')).toBeVisible();
     await page.getByRole('button', { name: 'Remove Aadhaar number', exact: true }).click();
-    await expect(page.getByRole('status')).toBeVisible();
+    await expect(page).toHaveURL(/\?saved=aadhaarRemoved$/);
+    await expect(page.getByRole('status')).toHaveText('Aadhaar number removed.');
     await expect(aadhaarRow).toContainText('Not given');
     await expect(page.getByRole('link', { name: `Remove ${LABEL}`, exact: true })).toHaveCount(0);
     expectNoSecret([await page.content()], 'HTML after the removal');
