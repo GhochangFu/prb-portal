@@ -1,5 +1,11 @@
+// The password reset with an OTP (R1-06, design 16): the OTP request, the verify and the complete.
+// The runtime comes from AccountCoreModule (global).
 import { Module } from '@nestjs/common';
+import { PasswordResetController } from './password-reset.controller.js';
+import { PasswordResetService } from './password-reset.service.js';
 
-// The routes of this part of the candidate accounts (R1-06) come in a later task.
-@Module({})
+@Module({
+  controllers: [PasswordResetController],
+  providers: [PasswordResetService],
+})
 export class PasswordResetModule {}

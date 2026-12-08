@@ -180,7 +180,9 @@ describe('the password reset', () => {
     const a1 = await w.seedA1();
     await w.startW();
     const c = await w.c();
+    // The audit rows of the seed are before these counts.
     const before = await w.auditCounts();
+    const seedChanges = (await w.auditChanges('candidate_account')).length;
 
     const [otp, verify, done] = await resetFlow(w, c, '9876500001', P3);
     if (otp === undefined || verify === undefined || done === undefined)
@@ -216,7 +218,7 @@ describe('the password reset', () => {
       request_id: done.headers['x-request-id'],
     });
     expect(events[0]?.request_id).toMatch(UUID_V4);
-    const changes = await w.auditChanges('candidate_account');
+    const changes = (await w.auditChanges('candidate_account')).slice(seedChanges);
     expect(changes).toHaveLength(1);
     const change = changes[0] as {
       operation: string;
