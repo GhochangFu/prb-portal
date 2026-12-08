@@ -8,4 +8,3 @@ export { recordDriveConfig } from './record.js';
 export type { RecordErrorCode, RecordOptions, RecordResult } from './record.js';
 export { latestConfigVersion, readConfigVersion } from './read.js';
 export type { LatestVersionResult, ReadVersionResult } from './read.js';
-export type { CentralTables, DriveConfigVersionTable, DriveDatabaseTable } from './tables.js';

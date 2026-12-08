@@ -12,7 +12,8 @@ with the expected result in the file. A command creates the drive database and r
 in the central database, with audit rows. The 4 drives of design §11.4 (ExamID 31 to 34) are
 configured again, and their test candidates are the acceptance tests.
 
-**Architecture:** 2 new packages and 1 data folder. `packages/rules` is not changed.
+**Architecture:** 2 new packages and 1 data folder. `packages/rules` is not changed, except for
+the owner decision O4 (2026-12-08: whole years of service; see "Open points for the owner").
 
 - `drives/` (repository root): the configuration files, the test candidate files, the committed
   runner reports and `open-points.json`. This is the "copy in git" of design §8.3.
@@ -138,7 +139,7 @@ From the build plan and the lead decisions. Each task must obey them.
 - **Closed paths (other pull requests are open):** do not change `apps/api/**`, `apps/otp/**`,
   `apps/worker/**`, `packages/ui/**`, `packages/audit/**`, and in `packages/db/src` the files
   `roles.ts`, `migration-runner.ts`, `audit-triggers.ts`. This plan changes no file of
-  `packages/db/src` and no file of `packages/rules`. The one exception is L1 (1 test file of
+  `packages/db/src` and no file of `packages/rules` (except the owner decision O4). The one exception is L1 (1 test file of
   `packages/audit`, in Task 16, only with the permission of the lead agent).
 - `@prb/drives`: no Node API in `src` (`tsconfig.build.json`: `"lib": ["ES2023", "DOM"]`,
   `"types": []`; `DOM` gives `TextDecoder` and `TextEncoder`, which Node 24 and each browser have).
@@ -457,11 +458,12 @@ drive-config open-points [--root <dir>]
    - Read `max(version)`. `version` must be `max + 1` (1 when there is no row), else `version_gap`.
    - Insert the `drive_config_version` row (`drive_code`, `version`, `content_hash`, `content`,
      `rules_version`). The trigger `audit_row` writes the `audit_change` row.
-   - Insert 1 `audit_event` row: `actor_id` = `--actor`, `actor_role` `system` (gate repair: the `--actor` value is not verified until R1-29), `action`
-     `drive_config.recorded`, `object_type` `drive_config`, `object_id` `<code>/<version>`,
-     `new_value` `{ "driveCode", "version", "contentHash" }`, `reason` = `--reason`, `ip` null.
-     (`withAudit` of `@prb/audit` is not used: it refuses a null IP address for a role other than
-     `system`, and the command has no request. See D3.)
+   - Through `withAudit` of `@prb/audit` (design §5.1; gate of the owner review), 1 `audit_event`
+     row: `actor_id` = `--actor`, `actor_role` `system` (the `--actor` value is not verified until
+     R1-29), `action` `drive_config.recorded`, `object_type` `drive_config`, `object_id`
+     `<code>/<version>`, `new_value` `{ "driveCode", "version", "contentHash" }`, `reason` =
+     `--reason`, `ip` null (allowed for `system`). When no row is inserted (already recorded,
+     conflict, gap), the transaction ends without an `audit_event` row. See D3.
 7. Print the `recorded` line.
 
 ### Central table `drive_config_version` (migration `<NNNN>_drive_config_version.sql`)
@@ -1952,8 +1954,8 @@ recommendation`: stdout has exactly 19 lines that start with `### O`, in the ord
   ```
 
   Expected: PASS. No skipped test. Coverage: `@prb/drives` 95 % or more; `@prb/drive-config`,
-  `@prb/db` 80 % or more. `git diff origin/main --stat -- packages/rules packages/db/src
-packages/ui apps` shows no line.
+  `@prb/db` 80 % or more. `git diff origin/main --stat -- packages/db/src packages/ui apps` shows
+  no line (`packages/rules` changes only for the owner decision O4).
 
 - [ ] **Step 6: Commit** `git commit -m "chore(db): final number of the drive_config_version migration after the merge of main"`
 - [ ] **Step 7: Check the test cases.** For each ID TC-R1-10-01 to TC-R1-10-89:

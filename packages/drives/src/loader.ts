@@ -145,7 +145,13 @@ function loadText(text: string, fileName: FileName | null): DriveConfigResult {
   // the same for a file and for a recorded version.
   const canonical = canonicalText(parsed.root);
   const again = parseJson(canonical);
-  const root = again.ok && isObject(again.value) ? again.value : parsed.root;
+  if (!again.ok || !isObject(again.value)) {
+    // Not reachable: the canonical text of a parsed object parses again. No silent fallback to the
+    // text as written (gate finding of the owner review).
+    errors.add('', 'invalid_value');
+    return failure(errors);
+  }
+  const root = again.value;
   const checked = checkFacts(root, fileName, errors);
   const rules = checkRules(root, checked, errors);
   checkNfc(root, '', errors);
