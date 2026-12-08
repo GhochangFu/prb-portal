@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@prb/accounts": "workspace:*",
+    "@prb/config": "workspace:*",
     "zod": "^4.6.7"
   }
 }
