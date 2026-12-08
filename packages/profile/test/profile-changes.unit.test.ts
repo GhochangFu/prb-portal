@@ -96,4 +96,58 @@ describe('sectionDiff', () => {
       newValue: { permanent: { ...ADDR1, postOffice: 'Ushagram Bazar' } },
     });
   });
+
+  it('TC-R1-12-50 the education list compares each item in the same order', () => {
+    const edu = [
+      { level: 'madhyamik', board: 'WBBSE', year: 2019, rollNumber: '0412' },
+      { level: 'higher_secondary', board: 'WBCHSE', year: 2021, rollNumber: null },
+    ] as const;
+    const items = edu.map((value) => ({ ...value }));
+    expect(sectionDiff(undefined, { section: 'education', items })).toStrictEqual({
+      oldValue: { education: [] },
+      newValue: { education: items },
+    });
+    // The stored items have their keys in another order (jsonb): the same values.
+    const stored = row({
+      education: edu.map(({ rollNumber, year, board, level }) => ({
+        rollNumber,
+        year,
+        board,
+        level,
+      })),
+    });
+    expect(sectionDiff(stored, { section: 'education', items })).toBeNull();
+    // The same items in another order, 1 changed value, 1 item less: a change.
+    for (const next of [
+      [...items].reverse(),
+      [{ ...items[0], year: 2018 }, items[1]],
+      [items[0]],
+    ]) {
+      expect(
+        sectionDiff(stored, { section: 'education', items: next as typeof items }),
+      ).not.toBeNull();
+    }
+  });
+
+  it('TC-R1-12-52 the language list compares each item in the same order', () => {
+    const items = [
+      { language: 'bengali', ability: 'read_write_speak' },
+      { language: 'nepali', ability: 'none' },
+    ] as const;
+    const copy = items.map((value) => ({ ...value }));
+    expect(sectionDiff(row({ languages: copy }), { section: 'languages', items: copy })).toBeNull();
+    expect(sectionDiff(row(), { section: 'languages', items: copy })).toStrictEqual({
+      oldValue: { languages: [] },
+      newValue: { languages: copy },
+    });
+    expect(
+      sectionDiff(row({ languages: copy }), {
+        section: 'languages',
+        items: [{ ...copy[0], ability: 'none' }, copy[1]] as typeof copy,
+      }),
+    ).toStrictEqual({
+      oldValue: { languages: copy },
+      newValue: { languages: [{ language: 'bengali', ability: 'none' }, copy[1]] },
+    });
+  });
 });
