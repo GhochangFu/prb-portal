@@ -37,21 +37,21 @@ const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
 ];
 
 describe('contrast of the hover and focus pairs', () => {
-  it('TC-R1-38-06 text pairs are 4.5:1 (light, dark) or 7:1 (contrast), other pairs 3:1', () => {
-    const failures: string[] = [];
-    for (const theme of THEMES) {
-      const textMinimum = theme === 'contrast' ? 7 : 4.5;
-      for (const [fg, bg] of TEXT_PAIRS) {
-        const ratio = contrastRatio(colour(fg, theme), colour(bg, theme));
-        if (ratio < textMinimum) failures.push(`${theme}: ${fg} on ${bg} is ${ratio.toFixed(2)}`);
-      }
-      for (const [fg, bg] of NON_TEXT_PAIRS) {
-        const ratio = contrastRatio(colour(fg, theme), colour(bg, theme));
-        if (ratio < 3) failures.push(`${theme}: ${fg} on ${bg} is ${ratio.toFixed(2)}`);
-      }
+  for (const theme of THEMES) {
+    const textMinimum = theme === 'contrast' ? 7 : 4.5;
+    for (const [fg, bg] of TEXT_PAIRS) {
+      it(`TC-R1-38-06 ${theme}: ${fg} on ${bg} is ${textMinimum}:1 or more`, () => {
+        expect(contrastRatio(colour(fg, theme), colour(bg, theme))).toBeGreaterThanOrEqual(
+          textMinimum,
+        );
+      });
     }
-    expect(failures).toEqual([]);
-  });
+    for (const [fg, bg] of NON_TEXT_PAIRS) {
+      it(`TC-R1-38-06 ${theme}: ${fg} on ${bg} is 3:1 or more`, () => {
+        expect(contrastRatio(colour(fg, theme), colour(bg, theme))).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
 
   it('TC-R1-38-06 (helper) black on white is 21 and white on white is 1', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBe(21);

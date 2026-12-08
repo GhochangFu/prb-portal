@@ -1,1 +1,5 @@
-/* The tokens, the rb-* recipes and the additions, in this order (Task 2). */
+/* @prb/ui/styles.css: the tokens, the rb-* recipes of the design system and the additions of the
+ * mockups, in this order. The fonts are in @prb/ui/fonts.css. */
+@import './tokens.css';
+@import './recipes.css';
+@import './additions.css';

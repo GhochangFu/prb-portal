@@ -62,7 +62,7 @@ describe('tokens.css', () => {
         );
       }
       for (const shadow of tokens.shadow.tokens) {
-        expect(sameValue(valueOf(block(theme), `--${shadow.name}`)), `${shadow.name}`).toBe(
+        expect(sameValue(valueOf(block(theme), `--${shadow.name}`)), shadow.name).toBe(
           sameValue(shadow.value[theme]),
         );
       }
