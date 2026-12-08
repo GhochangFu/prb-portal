@@ -1447,20 +1447,21 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
 `ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
 
-| Event                          | Level | When                                                                                                                                |
-| ------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`) |
-| `staff_login_locked`           | warn  | The wrong password (of step 1 or of the password change) that sets the lock                                                         |
-| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                |
-| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                            |
-| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                   |
-| `staff_login_succeeded`        | info  | A session was made                                                                                                                  |
-| `staff_logout`                 | info  | A log out ended a session                                                                                                           |
-| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                         |
-| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                         |
-| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                           |
-| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                      |
-| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                    |
+| Event                          | Level | When                                                                                                                                     |
+| ------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)      |
+| `staff_login_locked`           | warn  | The wrong password (of step 1 or of the password change) that sets the lock                                                              |
+| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                     |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                                 |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                        |
+| `staff_login_succeeded`        | info  | A session was made                                                                                                                       |
+| `staff_logout`                 | info  | A log out ended a session                                                                                                                |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                              |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                              |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                                |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                           |
+| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                         |
+| `staff_password_change_error`  | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed) |
 
 ### Roles and permissions
 

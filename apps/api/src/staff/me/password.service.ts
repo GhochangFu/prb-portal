@@ -23,6 +23,7 @@ import {
   checkStaffPassword,
   maskStaffEmail,
   updateStaffPassword,
+  type StaffRuleCode,
 } from '@prb/staff';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
@@ -31,6 +32,17 @@ import { staffAccountSubject } from '../session/attempts.store.js';
 import { rotateOrEndAll } from '../session/staff-session.store.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
+
+// The codes of checkStaffPassword. Another code is not an answer of this route: it gives 500.
+type PasswordRule = 'password_too_short' | 'password_too_long' | 'password_personal_data';
+
+function isPasswordRule(code: StaffRuleCode): code is PasswordRule {
+  return (
+    code === 'password_too_short' ||
+    code === 'password_too_long' ||
+    code === 'password_personal_data'
+  );
+}
 
 // The stored hash changed between the check and the write: no row changed. The error rolls back
 // the audit row too.
@@ -78,8 +90,7 @@ export class StaffPasswordService {
       try {
         checkStaffPassword(password, account);
       } catch (error) {
-        if (error instanceof StaffRuleError) {
-          if (error.code === 'invalid_email' || error.code === 'invalid_name') throw error;
+        if (error instanceof StaffRuleError && isPasswordRule(error.code)) {
           throw new CodedHttpException(422, error.code);
         }
         throw error;
@@ -113,7 +124,7 @@ export class StaffPasswordService {
       if (rotation === undefined) {
         // The change is done. The rotation failed: all sessions of the account end.
         this.logger.error(
-          { event: 'staff_admin_error', ...errorFields(failures[0]), ...fields },
+          { event: 'staff_password_change_error', ...errorFields(failures[0]), ...fields },
           'staff session rotation failed',
         );
         // The end of all sessions failed too: a session can still be there.
@@ -175,8 +186,8 @@ export class StaffPasswordService {
     } catch (error) {
       if (error instanceof HttpException) throw error;
       this.logger.error(
-        { event: 'staff_admin_error', ...errorFields(error), ...fields },
-        'staff admin error',
+        { event: 'staff_password_change_error', ...errorFields(error), ...fields },
+        'staff password change error',
       );
       throw new InternalServerErrorException();
     }
