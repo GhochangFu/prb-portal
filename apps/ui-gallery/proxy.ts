@@ -17,6 +17,10 @@ function buildCsp(nonce: string): string {
   ].join('; ');
 }
 
+// The pages with the data of the candidate (R1-12). No browser and no CDN keeps their answers
+// (design §7: shared computers; TC-R1-12-72).
+const NO_STORE_PATHS = new Set(['/profile', '/bn/profile']);
+
 export function proxy(request: NextRequest): NextResponse {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const csp = buildCsp(nonce);
@@ -28,6 +32,8 @@ export function proxy(request: NextRequest): NextResponse {
   requestHeaders.set('x-prb-path', request.nextUrl.pathname + request.nextUrl.search);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
+  if (NO_STORE_PATHS.has(request.nextUrl.pathname))
+    response.headers.set('Cache-Control', 'no-store');
   return response;
 }
 
