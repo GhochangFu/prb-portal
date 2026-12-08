@@ -2,12 +2,24 @@
 // marker (@Public(), @StaffPending(), @StaffSession() or @RequirePermission(code, scope)), the code
 // is in the catalogue, the scope kind is allowed for the code, and each path parameter of the
 // scope is in the path. Else the app does not start.
-import { Controller, Get, Module, type Type } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import {
+  Controller,
+  Get,
+  Module,
+  UnauthorizedException,
+  type ExecutionContext,
+  type Type,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { PermissionCode } from '@prb/staff';
-import { describe, expect, it } from 'vitest';
+import { pino } from 'pino';
+import { describe, expect, it, vi } from 'vitest';
 import { Public } from '../src/common/public.decorator.js';
 import { RequirePermission, StaffPending, StaffSession } from '../src/staff/access.decorators.js';
 import { StaffRouteCheck, routeProblems, type RouteInfo } from '../src/staff/route-check.js';
+import { StaffGuard } from '../src/staff/staff.guard.js';
+import type { StaffRuntime } from '../src/staff/staff.runtime.js';
 import { useStaffWorld } from './staff-world.js';
 
 const world = useStaffWorld();
@@ -26,6 +38,17 @@ class TwoMarkersController {
   @RequirePermission('staff.manage', { kind: 'all' })
   @Get('two')
   two(): string {
+    return 'two markers';
+  }
+}
+
+// 1 marker on the class and 1 marker on the method: 2 markers on 1 route.
+@StaffSession()
+@Controller('admin/v1/probe')
+class ClassAndMethodMarkerController {
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Get('class-and-method')
+  both(): string {
     return 'two markers';
   }
 }
@@ -104,6 +127,34 @@ describe('the route check of the admin group', () => {
     expect(await startError(MissingParameterController)).toContain(
       'GET /admin/v1/probe/drives/:d/missing: no path parameter :x',
     );
+  });
+
+  it('TC-R1-07-55 [class and method marker] a class marker and a method marker on 1 route stop the start', async () => {
+    expect(await startError(ClassAndMethodMarkerController)).toContain(
+      'GET /admin/v1/probe/class-and-method: more than 1 access marker',
+    );
+  });
+
+  it('TC-R1-07-55 [guard markers] StaffGuard counts a class marker and a method marker as 2: 401 with no session read', async () => {
+    const use = vi.fn(() => Promise.resolve(undefined));
+    const runtime = {
+      config: { consoleOrigin: 'https://console.example.test' },
+      sessions: { use },
+    } as unknown as StaffRuntime;
+    const guard = new StaffGuard(new Reflector(), pino({ enabled: false }), runtime);
+    const req = {
+      ip: '203.0.113.7',
+      method: 'GET',
+      params: {},
+      headers: { cookie: `__Host-prb_staff=${randomBytes(32).toString('base64url')}` },
+    };
+    const context = {
+      switchToHttp: () => ({ getRequest: () => req }),
+      getHandler: (): unknown => Reflect.get(ClassAndMethodMarkerController.prototype, 'both'),
+      getClass: () => ClassAndMethodMarkerController,
+    } as unknown as ExecutionContext;
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(use).not.toHaveBeenCalled();
   });
 
   it('TC-R1-07-55 (unit) routeProblems gives a line for each problem', () => {
