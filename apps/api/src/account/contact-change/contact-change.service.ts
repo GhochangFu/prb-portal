@@ -328,11 +328,7 @@ export class ContactChangeService {
       channel === 'sms'
         ? [securityNotice('sms', oldValue), securityNotice('sms', newValue)]
         : [securityNotice('sms', account.mobile), securityNotice('email', oldValue)];
-    try {
-      await sendNotices(this.runtime, this.logger, notices, requestId);
-    } catch (error) {
-      failures.push(error);
-    }
+    await sendNotices(this.runtime, this.logger, notices, requestId);
     this.logger.info(
       { event: 'contact_changed', accountId: account.id, channel, ip, requestId },
       'contact changed',

@@ -202,21 +202,20 @@ export class PasswordResetService {
     };
     await step(() => sessions.endAll(account.id));
     await step(() => attempts.clear(accountSubject(account.id)));
-    await step(() =>
-      sendNotices(
-        this.runtime,
-        this.logger,
-        [
-          {
-            templateCode: 'account_security_notice_sms',
-            channel: 'sms',
-            recipient: account.mobile,
-            variables: {},
-            purpose: 'account_security_notice',
-          },
-        ],
-        requestId,
-      ),
+    // sendNotices never throws: an error of the queue gives its own log line.
+    await sendNotices(
+      this.runtime,
+      this.logger,
+      [
+        {
+          templateCode: 'account_security_notice_sms',
+          channel: 'sms',
+          recipient: account.mobile,
+          variables: {},
+          purpose: 'account_security_notice',
+        },
+      ],
+      requestId,
     );
     this.logger.info(
       { event: 'password_reset_completed', accountId: account.id, ip, requestId },
