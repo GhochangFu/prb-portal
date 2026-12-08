@@ -7,13 +7,7 @@
 // other sessions end, the current session gets a new token, and the security notice goes to the
 // mobile number. The log lines have the account ID, the IP address and the request ID only: never
 // a password, a hash or a token.
-import {
-  HttpException,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
   checkPasswordRules,
@@ -30,7 +24,7 @@ import { auditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
-import { sessionOf } from '../request.js';
+import { sessionAccountOf } from '../request.js';
 import { accountSubject } from '../session/login-attempts.store.js';
 import { rotateOrEndAll, type SessionRecord } from '../session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
@@ -64,16 +58,11 @@ export class PasswordService {
   change(input: ChangeInput, req: Request): Promise<{ token: string }> {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
-      const { db, sessions, passwordChanges } = this.runtime;
+      const { passwordChanges } = this.runtime;
       // The IP address is read first: a bad req.ip (400) stops the change before the commit.
       const ip = clientIpOf(req);
-      const { token, record } = sessionOf(req);
-      const account = await findAccountById(db, record.accountId);
-      if (account === undefined) {
-        // The session of an account that is not there ends.
-        await sessions.end(token);
-        throw new UnauthorizedException();
-      }
+      // The session of an account that is not there ends (401).
+      const { record, account } = await sessionAccountOf(this.runtime, req);
       // The day limit (owner review 2 I1 (b)) comes after the session and Origin checks of the
       // guard and before the try of the lock and the hash: a limited account runs no hash.
       const place = await passwordChanges.take(account.id);

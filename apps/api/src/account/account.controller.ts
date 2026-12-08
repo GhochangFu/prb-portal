@@ -3,10 +3,10 @@
 import {
   Controller,
   Get,
+  HttpException,
   Inject,
   InternalServerErrorException,
   Req,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { findAccountById, type CandidateAccount } from '@prb/accounts';
 import { errorFields } from '@prb/audit';
@@ -14,7 +14,7 @@ import { LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from './account.runtime.js';
-import { sessionOf } from './request.js';
+import { endSessionOfMissingAccount, sessionOf } from './request.js';
 import { ACCOUNT_RUNTIME } from './tokens.js';
 
 export interface AccountView {
@@ -48,18 +48,7 @@ export class AccountController {
       );
       throw new InternalServerErrorException();
     }
-    if (account === undefined) {
-      try {
-        await this.runtime.sessions.end(token);
-      } catch (error) {
-        this.logger.error(
-          { event: 'session_end_failed', ...errorFields(error), requestId: requestIdOf(req) },
-          'session end failed',
-        );
-        throw new InternalServerErrorException();
-      }
-      throw new UnauthorizedException();
-    }
+    if (account === undefined) return this.endSession(req, token);
     return {
       registrationNumber: account.registrationNo,
       name: account.name,
@@ -67,5 +56,20 @@ export class AccountController {
       mobile: account.mobile,
       email: account.email,
     };
+  }
+
+  // The session of an account that is not there ends, then 401 (endSessionOfMissingAccount). An
+  // error of Redis at the end gives 1 log line session_end_failed and 500.
+  private async endSession(req: Request, token: string): Promise<never> {
+    try {
+      return await endSessionOfMissingAccount(this.runtime.sessions, token);
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(
+        { event: 'session_end_failed', ...errorFields(error), requestId: requestIdOf(req) },
+        'session end failed',
+      );
+      throw new InternalServerErrorException();
+    }
   }
 }

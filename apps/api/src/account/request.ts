@@ -3,8 +3,10 @@
 // store found the token. The client IP address and the request ID come from @prb/http (pre-flight
 // ruling S8 (a)).
 import { UnauthorizedException } from '@nestjs/common';
+import { findAccountById, type CandidateAccount } from '@prb/accounts';
 import type { Request } from 'express';
-import type { SessionRecord } from './session/session.store.js';
+import type { Kysely } from 'kysely';
+import type { SessionRecord, SessionStore } from './session/session.store.js';
 
 export interface RequestSession {
   token: string;
@@ -32,4 +34,30 @@ export function sessionOf(req: Request): RequestSession {
     throw new UnauthorizedException();
   }
   return { token: sessionToken, record: sessionRecord };
+}
+
+export interface SessionAccount extends RequestSession {
+  account: CandidateAccount;
+}
+
+// The rule for a session of an account that is not there: the session ends, then 401. An error of
+// Redis at the end goes to the caller (its own failure path, a log line and 500).
+export async function endSessionOfMissingAccount(
+  sessions: SessionStore,
+  token: string,
+): Promise<never> {
+  await sessions.end(token);
+  throw new UnauthorizedException();
+}
+
+// The session of the request and its account. The session of an account that is not there ends,
+// then 401 (endSessionOfMissingAccount). An error of the read or of Redis goes to the caller.
+export async function sessionAccountOf(
+  deps: { db: Kysely<unknown>; sessions: SessionStore },
+  req: Request,
+): Promise<SessionAccount> {
+  const session = sessionOf(req);
+  const account = await findAccountById(deps.db, session.record.accountId);
+  if (account === undefined) return endSessionOfMissingAccount(deps.sessions, session.token);
+  return { ...session, account };
 }

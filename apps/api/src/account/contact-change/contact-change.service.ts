@@ -16,12 +16,10 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
   AccountConflictError,
-  findAccountById,
   updateContact,
   type CandidateAccount,
 } from '@prb/accounts';
@@ -33,7 +31,7 @@ import type { Logger } from 'pino';
 import { auditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices, type Notice } from '../notices.js';
-import { sessionOf } from '../request.js';
+import { sessionAccountOf } from '../request.js';
 import { rotateOrEndAll, type SessionRecord } from '../session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import type { ContactChangeDto, ContactOtpDto, ContactVerifyDto } from './contact-change.dto.js';
@@ -285,12 +283,7 @@ export class ContactChangeService {
   // value gives 400. The session of an account that is not there ends (401).
   private async targetOf(req: Request, channel: Channel, newValue: string): Promise<ContactTarget> {
     const normal = normalNewValue(channel, newValue);
-    const { token, record } = sessionOf(req);
-    const account = await findAccountById(this.runtime.db, record.accountId);
-    if (account === undefined) {
-      await this.runtime.sessions.end(token);
-      throw new UnauthorizedException();
-    }
+    const { record, account } = await sessionAccountOf(this.runtime, req);
     const oldValue = channel === 'sms' ? account.mobile : account.email;
     return { account, record, oldValue, newValue: normal };
   }
