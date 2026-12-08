@@ -1,6 +1,8 @@
+'use client';
 // The 4 button styles of the design system. With `href` the button is a link (`a`).
-// No client directive: a server page can render it. A host with state gives `busy` and `onClick`.
-import type { ReactElement, ReactNode } from 'react';
+// A client component because of the busy guard (lead change L9). A server page can still render it
+// with `href` or with no `onClick`; a host with state gives `busy` and `onClick`.
+import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { Icon, type IconName } from './Icon.js';
 
 export interface ButtonProps {
@@ -33,8 +35,10 @@ function classes({ variant, size, block }: ButtonProps): string {
 
 /**
  * A busy button has `aria-busy`, the spinner and `busyLabel`. It is not disabled, so it keeps the
- * focus ("Never disable a submit button"), and a click does not call `onClick` again. A busy
- * button is `type="button"`, so a second click does not submit its form again (double submit).
+ * focus ("Never disable a submit button"). A click on a busy button is cancelled: it does not call
+ * `onClick` and does not submit the form again (double submit). The guard acts at the time of the
+ * click; the type does not change, because a type that changes in the render can change before
+ * the browser submits the first click.
  */
 export function Button(props: ButtonProps): ReactElement {
   const {
@@ -63,12 +67,18 @@ export function Button(props: ButtonProps): ReactElement {
   }
   return (
     <button
-      type={busy ? 'button' : type}
+      type={type}
       className={classes(props)}
       name={name}
       value={value}
       aria-busy={busy ? 'true' : undefined}
-      onClick={busy ? undefined : onClick}
+      onClick={(event: MouseEvent<HTMLButtonElement>) => {
+        if (busy) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.();
+      }}
     >
       {busy ? (
         <>

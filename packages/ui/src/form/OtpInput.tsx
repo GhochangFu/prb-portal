@@ -95,15 +95,19 @@ export function OtpInput(props: OtpInputProps): ReactElement {
     completeIfFull();
   }
 
-  // A typed digit moves the focus forward. More digits at once (an autofill of the code) fill the
-  // boxes as a paste does. Box 1 has maxlength 6 for this: a browser cuts autofill text to the
-  // maxlength.
+  // A typed digit moves the focus forward. The full code at once (an autofill) fills the boxes as a
+  // paste does. Box 1 has maxlength 6 for this: a browser cuts autofill text to the maxlength. A
+  // digit typed into a filled box 1 gives 2 to 5 digits: only the typed digit stays in box 1.
   function handleInput(index: number, event: SyntheticEvent<HTMLInputElement>): void {
     const input = event.currentTarget;
-    const digits = input.value.replace(/[^0-9]/g, '').slice(0, LENGTH - index);
-    if (digits.length > 1) {
+    let digits = input.value.replace(/[^0-9]/g, '').slice(0, LENGTH - index);
+    if (digits.length === LENGTH - index && digits.length > 1) {
       fill(digits, index);
       return;
+    }
+    if (digits.length > 1) {
+      const typed = (event.nativeEvent as InputEvent).data ?? '';
+      digits = /^[0-9]$/.test(typed) ? typed : digits.slice(-1);
     }
     input.value = digits;
     if (digits === '') return;
