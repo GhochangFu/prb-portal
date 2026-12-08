@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formFixtures } from '../../src/fixtures/form.js';
-import { ErrorSummary } from '../../src/form/index.js';
+import { ChoiceGroup, ErrorSummary, OtpInput } from '../../src/form/index.js';
 import type { Lang } from '../../src/text/index.js';
 
 afterEach(cleanup);
@@ -49,6 +49,39 @@ describe('ErrorSummary', () => {
     expect(document.activeElement).toBe(summary);
     fireEvent.click(links[0] ?? summary);
     expect(document.activeElement).toBe(document.getElementById('pin'));
+  });
+
+  it('TC-R1-38-54 (f) a link to a radio group or to the OTP boxes moves the focus there', () => {
+    // ux §10 3.3.1: each link goes to its field. The first radio has the id `<name>`; the first
+    // OTP box has the id that the host gives.
+    render(
+      <>
+        <ErrorSummary
+          errors={[
+            { field: 'category', message: 'Select your category' },
+            { field: 'otp', message: 'Enter the 6 digit code' },
+          ]}
+        />
+        <ChoiceGroup
+          type="radio"
+          name="category"
+          legend="Category"
+          error="Select your category"
+          options={[
+            { value: 'ur', label: 'Unreserved' },
+            { value: 'sc', label: 'SC' },
+          ]}
+        />
+        <OtpInput id="otp" sentTo="+91 98XXXXX210" error="Enter the 6 digit code" />
+      </>,
+    );
+    const [toGroup, toOtp] = screen.getAllByRole('link');
+    fireEvent.click(toGroup ?? document.body);
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Unreserved' }));
+    fireEvent.click(toOtp ?? document.body);
+    expect(document.activeElement).toBe(screen.getAllByRole('textbox')[0]);
+    // The other options have their own ids, so no id is used twice.
+    expect(screen.getByRole('radio', { name: 'SC' }).id).toBe('category-2');
   });
 
   it('TC-R1-38-54 (b) 3 errors', () => {

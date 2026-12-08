@@ -64,6 +64,11 @@ describe('UtilityBar', () => {
     expect(id).not.toBe('');
     const form = byId(host, id);
     expect(form?.tagName).toBe('FORM');
+    // Without JavaScript (and before hydration) the toggle is hidden and the form has no
+    // data-open, so the phone CSS shows the form open (plan Q6: the controls work without
+    // JavaScript).
+    expect(toggle.hasAttribute('hidden')).toBe(true);
+    expect(form?.hasAttribute('data-open')).toBe(false);
 
     const size = one(host, '[role="group"][aria-label="Text size"]');
     expect(size.querySelector('span')?.textContent).toBe('Text size');
@@ -208,7 +213,10 @@ describe('PortalHeader', () => {
     const nav = one(host, 'nav');
     expect(nav.getAttribute('aria-label')).toBe('Main');
     expect(nav.className).toBe('rb-nav');
-    expect(nav.getAttribute('data-open')).toBe('false');
+    // Server markup: no data-open and a hidden Menu button, so a phone with no JavaScript shows
+    // the links.
+    expect(nav.hasAttribute('data-open')).toBe(false);
+    expect(one(host, 'button.rb-menu-btn').hasAttribute('hidden')).toBe(true);
     const links = [...nav.querySelectorAll('a')];
     expect(texts(links)).toEqual(['Home', 'Advertisements', 'How to apply', 'FAQs']);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([

@@ -156,7 +156,9 @@ describe('ConsoleShell', () => {
     const nav = one(host, 'nav');
     expect(nav.className).toBe('rb-console-side');
     expect(nav.getAttribute('aria-label')).toBe('Console');
-    expect(nav.getAttribute('data-open')).toBe('false');
+    // Server markup: no data-open and a hidden Menu button (no JavaScript: the side nav shows).
+    expect(nav.hasAttribute('data-open')).toBe(false);
+    expect(menu.hasAttribute('hidden')).toBe(true);
     expect(menu.getAttribute('aria-controls')).toBe(nav.id);
     expect(nav.parentElement?.className).toBe('rb-console-layout');
     const links = [...nav.querySelectorAll('ul > li > a')];

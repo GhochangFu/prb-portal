@@ -1,5 +1,5 @@
 import { type APIResponse, expect, test } from '@playwright/test';
-import { BASE_URL, clickAndLoad, V1280 } from './helpers';
+import { BASE_URL, clickAndLoad, V1280, V390 } from './helpers';
 
 test.use({ viewport: V1280 });
 
@@ -154,6 +154,24 @@ test('TC-R1-38-29 renders the display settings on the server, also with no JavaS
   await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
   await expect(page).toHaveURL(`${BASE_URL}/`);
   await context.close();
+
+  // (d) With no JavaScript on a phone, the display buttons and the main links show, and the
+  // 2 toggles (which need JavaScript) do not.
+  const phone = await browser.newContext({ javaScriptEnabled: false, viewport: V390 });
+  const small = await phone.newPage();
+  await small.goto(`${BASE_URL}/`);
+  await expect(small.locator('.rb-display-toggle')).toBeHidden();
+  await expect(small.locator('.rb-menu-btn')).toBeHidden();
+  await expect(small.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
+  await expect(small.getByRole('button', { name: 'High contrast', exact: true })).toBeVisible();
+  await expect(small.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(4);
+  for (const link of await small
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link')
+    .all()) {
+    await expect(link).toBeVisible();
+  }
+  await phone.close();
 });
 
 test('TC-R1-38-30 POST /display sets only closed values, goes back on this site only and keeps no shared state', async ({

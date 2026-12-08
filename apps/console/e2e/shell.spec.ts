@@ -9,9 +9,22 @@ import {
   expectedTokenValues,
   expectNoAxeViolations,
   THEMES,
+  BASE_URL,
   V1280,
   V320,
 } from './helpers';
+
+test('TC-R1-38-29 (console) with no JavaScript at 320 px the display buttons and the side nav show', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: V320 });
+  const page = await context.newPage();
+  await page.goto(`${BASE_URL}/`);
+  await expect(page.locator('.rb-display-toggle')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Console' })).toBeVisible();
+  await context.close();
+});
 
 const DRIVE_NAMES = ['WBP Constable 2026 (sample)', 'KP Sub-Inspector 2026 (sample)'];
 

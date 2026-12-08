@@ -33,6 +33,11 @@ describe('paths and page titles', () => {
 
   it('TC-R1-38-16 (safePath) only a path of this site is kept', () => {
     expect(safePath('/bn/profile?tab=2')).toBe('/bn/profile?tab=2');
+    // A Location header holds only ASCII: a raw non-ASCII path made `POST /display` give 500. A
+    // browser sends such a path percent-encoded, and that form is kept.
+    expect(safePath('/প')).toBe('/');
+    expect(safePath('/%E0%A6%AA')).toBe('/%E0%A6%AA');
+    expect(() => new Headers({ Location: safePath('/a\u00e9') })).not.toThrow();
     expect(safePath('/')).toBe('/');
     expect(safePath('/\\evil')).toBe('/');
     expect(safePath('https://evil.example/')).toBe('/');

@@ -110,10 +110,31 @@ describe('styles.css', () => {
     expect([...consoleMedia]).toEqual(['(width < 60rem)']);
 
     const narrow = rules.filter((rule) => rule.media.includes('(width < 60rem)'));
-    expect(valueOf(rulesWith(narrow, '.rb-console-side'), 'display')).toBe('none');
+    // Only a closed menu is hidden. With no data-open (no JavaScript), the side nav shows.
+    expect(valueOf(rulesWith(narrow, '.rb-console-side'), 'display')).toBeUndefined();
+    expect(valueOf(rulesWith(narrow, ".rb-console-side[data-open='false']"), 'display')).toBe(
+      'none',
+    );
     expect(valueOf(rulesWith(narrow, ".rb-console-side[data-open='true']"), 'display')).toBe(
       'block',
     );
+    expect(valueOf(rulesWith(narrow, '.rb-console-side:not([data-open])'), 'display')).toBe(
+      'block',
+    );
+  });
+
+  it('TC-R1-38-05 hides a phone menu only when it is closed, so it works with no JavaScript', () => {
+    const phone = rules.filter((rule) => rule.media.includes('(max-width: 720px)'));
+    for (const menu of ['.rb-display', '.rb-nav']) {
+      expect(valueOf(rulesWith(phone, menu), 'display')).toBeUndefined();
+      expect(valueOf(rulesWith(phone, `${menu}[data-open='false']`), 'display')).toBe('none');
+      expect(rulesWith(phone, `${menu}:not([data-open])`)).not.toHaveLength(0);
+    }
+    expect(valueOf(rulesWith(phone, '.rb-display:not([data-open])'), 'display')).toBe('flex');
+    expect(valueOf(rulesWith(phone, '.rb-nav:not([data-open])'), 'display')).toBe('block');
+    // A toggle that the server hides stays hidden, also where the CSS shows the toggles.
+    expect(declaration('button.rb-display-toggle[hidden]', 'display')).toBe('none');
+    expect(declaration('button.rb-menu-btn[hidden]', 'display')).toBe('none');
   });
 
   it('TC-R1-38-05 opens the menus with [data-open] and has the new rules of the plan', () => {
