@@ -10,10 +10,12 @@
     },
     "test": {
       "dependsOn": ["^build", "build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/drives/**"],
       "outputs": ["coverage/**"]
     },
     "test:ci": {
       "dependsOn": ["^build", "build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/drives/**"],
       "outputs": ["coverage/**", "reports/**"]
     }
   }
