@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { readShellContext } from '../lib/shell-context.js';
+import { currentNavOf, readShellContext } from '../lib/shell-context.js';
 import { proxy } from '../proxy.js';
 
 function headerOf(values: Readonly<Record<string, string>>): (name: string) => string | null {
@@ -51,5 +51,15 @@ describe('the path, the language and the display settings of a request', () => {
     ).toEqual({ theme: 'light', textSize: 100 });
 
     expect(readShellContext(headerOf({ 'x-prb-path': '/hi' }), cookieOf({})).lang).toBe('en');
+  });
+
+  it('TC-R1-38-20 (current) marks Home as the current page only on the home page', () => {
+    // A screen reader must not hear "current page" on Home on the 404 page.
+    expect(currentNavOf('/')).toBe('home');
+    expect(currentNavOf('/?x=1')).toBe('home');
+    expect(currentNavOf('/bn')).toBe('home');
+    expect(currentNavOf('/bn?x=1')).toBe('home');
+    expect(currentNavOf('/no-such-page')).toBeUndefined();
+    expect(currentNavOf('/bn/no-such-page')).toBeUndefined();
   });
 });

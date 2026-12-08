@@ -44,6 +44,9 @@ describe('numbers, money and file sizes', () => {
 
   it('TC-R1-38-14 formatFileSize uses KB of 1,024 bytes', () => {
     expect(formatFileSize(92160)).toBe('90 KB');
+    // A size that rounds to 1,024 KB is 1.0 MB, not "1,024 KB".
+    expect(formatFileSize(1048064)).toBe('1.0 MB');
+    expect(formatFileSize(1047551)).toBe('1,023 KB');
     expect(formatFileSize(184320)).toBe('180 KB');
     expect(formatFileSize(421888)).toBe('412 KB');
     const bn = formatFileSize(92160, 'bn');
