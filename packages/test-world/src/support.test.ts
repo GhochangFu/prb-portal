@@ -86,6 +86,7 @@ describe('the support of the test world', () => {
       '0003_outbox_summary',
       '0004_notification_log',
       '0005_audit_delete_guard',
+      '0006_audit_anchor',
       '0006_audit_redaction',
       '0007_candidate_account',
     ]);

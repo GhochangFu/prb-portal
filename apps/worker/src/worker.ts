@@ -1,4 +1,10 @@
-import { createS3AuditStore, errorFields, type AuditStore } from '@prb/audit';
+import {
+  AUDIT_ANCHOR_JOB,
+  AUDIT_ANCHOR_QUEUE,
+  createS3AuditStore,
+  errorFields,
+  type AuditStore,
+} from '@prb/audit';
 import {
   TEMPLATES,
   createAdapters,
@@ -23,9 +29,9 @@ import { AUDIT_JOBS, QUEUES, SUMMARY_JOBS } from './queues.js';
 export interface WorkerOptions {
   // The BullMQ key prefix. Default: `bull`.
   prefix?: string;
-  // Default true: register the 3 audit job schedulers (audit-link on the queue `audit-link`, the
-  // other 2 on the queue `audit`) and the 2 summary job schedulers (summary-copy and
-  // drive-statistics, each on its queue).
+  // Default true: register the 4 audit job schedulers (audit-link on the queue `audit-link`,
+  // audit-anchor on the queue `audit-anchor`, the other 2 on the queue `audit`) and the 2 summary
+  // job schedulers (summary-copy and drive-statistics, each on its queue).
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
@@ -59,9 +65,14 @@ const TEMPLATE_OPTIONS: JobSchedulerTemplateOptions = {
   removeOnFail: { count: 5000 },
 };
 
-// The scheduler IDs are fixed (the job names): each worker that starts updates the same 3
-// schedulers, so 2 workers make each job 1 time.
-async function schedule(queue: Queue, linkQueue: Queue, config: WorkerConfig): Promise<void> {
+// The scheduler IDs are fixed (the job names): each worker that starts updates the same 4
+// schedulers, so 2 workers make each job 1 time. The anchor runs at minute 5 of each IST hour.
+async function schedule(
+  queue: Queue,
+  linkQueue: Queue,
+  anchorQueue: Queue,
+  config: WorkerConfig,
+): Promise<void> {
   const template = (name: string) => ({ name, opts: TEMPLATE_OPTIONS });
   await linkQueue.upsertJobScheduler(
     AUDIT_JOBS.link,
@@ -77,6 +88,11 @@ async function schedule(queue: Queue, linkQueue: Queue, config: WorkerConfig): P
     AUDIT_JOBS.chainCheck,
     { pattern: '0 2 * * *', tz: 'Asia/Kolkata' },
     template(AUDIT_JOBS.chainCheck),
+  );
+  await anchorQueue.upsertJobScheduler(
+    AUDIT_ANCHOR_JOB,
+    { pattern: '5 * * * *', tz: 'Asia/Kolkata' },
+    template(AUDIT_ANCHOR_JOB),
   );
 }
 
@@ -209,7 +225,7 @@ export async function startWorker(
     store: options.store ?? createS3AuditStore(config.audit.s3),
     now: options.now,
   };
-  // 2 audit workers, each 1 job at a time: the link on its own queue, so that a long chain check
+  // 3 audit workers, each 1 job at a time: the link on its own queue, so that a long chain check
   // or daily copy of the queue `audit` does not stop it.
   const audit = new Worker(
     QUEUES.audit,
@@ -221,8 +237,16 @@ export async function startWorker(
     concurrency: 1,
     ...prefix,
   });
+  // The hourly anchor has its own queue too: a long chain check or daily copy must not stop the
+  // anchor of an hour. The names are in @prb/audit until queues.ts can change (R1-41, D10).
+  const anchor = new Worker(AUDIT_ANCHOR_QUEUE, createAuditProcessor(deps, [AUDIT_ANCHOR_JOB]), {
+    connection,
+    concurrency: 1,
+    ...prefix,
+  });
   logFailures(audit, logger, 'audit');
   logFailures(link, logger, 'audit');
+  logFailures(anchor, logger, 'audit');
   // 3 summary workers, each 1 job at a time and each on its own queue, so that a long rebuild does
   // not stop the copy or the statistics.
   const summaryDeps = { config, logger, hooks: options.summaryHooks };
@@ -240,18 +264,19 @@ export async function startWorker(
     summaryWorker(QUEUES.driveStatistics, SUMMARY_JOBS.statistics),
     summaryWorker(QUEUES.summaryRebuild, SUMMARY_JOBS.rebuild),
   ];
-  const workers = [system, audit, link, ...summary];
+  const workers = [system, audit, link, anchor, ...summary];
   const queue = new Queue(QUEUES.audit, { connection, ...prefix });
   const linkQueue = new Queue(QUEUES.auditLink, { connection, ...prefix });
+  const anchorQueue = new Queue(AUDIT_ANCHOR_QUEUE, { connection, ...prefix });
   const copyQueue = new Queue(QUEUES.summaryCopy, { connection, ...prefix });
   const statisticsQueue = new Queue(QUEUES.driveStatistics, { connection, ...prefix });
   // The queue summary-rebuild needs no Queue object here: it has no scheduler.
-  const queues = [queue, linkQueue, copyQueue, statisticsQueue];
+  const queues = [queue, linkQueue, anchorQueue, copyQueue, statisticsQueue];
   // An older worker version had the scheduler audit-link on the queue `audit`: remove it, so that
   // the link does not run twice.
   await queue.removeJobScheduler(AUDIT_JOBS.link);
   if (options.schedule ?? true) {
-    await schedule(queue, linkQueue, config);
+    await schedule(queue, linkQueue, anchorQueue, config);
     await scheduleSummary(copyQueue, statisticsQueue, config);
   }
   const close = async (): Promise<void> => {

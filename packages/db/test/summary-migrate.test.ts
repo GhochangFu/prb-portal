@@ -94,6 +94,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0003_outbox_summary',
       '0004_notification_log',
       '0005_audit_delete_guard',
+      '0006_audit_anchor',
       '0006_audit_redaction',
       '0007_candidate_account',
     ]);
@@ -152,6 +153,7 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0003_outbox_summary' &&
           r.name !== '0004_notification_log' &&
           r.name !== '0005_audit_delete_guard' &&
+          r.name !== '0006_audit_anchor' &&
           r.name !== '0006_audit_redaction' &&
           r.name !== '0007_candidate_account',
       ),

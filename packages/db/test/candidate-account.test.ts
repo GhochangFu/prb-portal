@@ -164,7 +164,7 @@ describe('R1-06 the central table candidate_account', () => {
     });
     await migrateCentral({ url: world.migratorUrl, migrationsDir: upTo0005 });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0006_audit_redaction', '0007_candidate_account'],
+      applied: ['0006_audit_anchor', '0006_audit_redaction', '0007_candidate_account'],
     });
 
     await withAdmin(world, CENTRAL, async (client) => {
