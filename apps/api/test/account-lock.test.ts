@@ -1,6 +1,7 @@
 // The login lock and the rehash at the login (R1-06, owner value: locked 900 s after 5 wrong
 // tries; owner answer Q13). The lock state is only in Redis: a login, a lock and a log out write no
 // PostgreSQL row. The lock rules are the same for a login text with no account.
+import { createHmac } from 'node:crypto';
 import { hashPassword, verifyPassword } from '@prb/accounts';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -39,6 +40,14 @@ const LOCK_SECONDS = 900;
 
 function loginOf(app: ApiApp, login: string, password: string): Promise<request.Response> {
   return app.send('post', SESSION, { body: { login, password } });
+}
+
+// The Redis key of the login lock of an account (login:try:<keyed hash of the subject>).
+function attemptKey(w: AccountWorld, accountId: string): string {
+  const digest = createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+    .update(`login-subject:account:${accountId}`)
+    .digest('hex');
+  return `login:try:${digest}`;
 }
 
 // A 401 of a wrong login (no session cookie).
@@ -402,5 +411,55 @@ describe('the login lock', () => {
       expect((await loginOf(c, '9876500001', P1)).status, nodeEnv).toBe(200);
       expectNoSecret(c.logs.text, [P1, P2, a1.passwordHash]);
     }
+  });
+
+  it('TC-R1-06-115 a right login at the same time as a wrong login at count 3 leaves no lock', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    // The verify of P1 waits (after the inner verify) until the test lets it go.
+    let reached: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const atVerify = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let armed = false;
+    const held = (inner: PasswordHasher): PasswordHasher => ({
+      hash: (password) => inner.hash(password),
+      async verify(stored, password) {
+        const result = await inner.verify(stored, password);
+        if (armed && password === P1) {
+          armed = false;
+          reached();
+          await gate;
+        }
+        return result;
+      },
+      needsRehash: (stored) => inner.needsRehash(stored),
+      dummyHash: inner.dummyHash,
+    });
+    const c = await w.c({ hasher: held });
+    const key = attemptKey(w, a1.id);
+    for (let i = 0; i < 3; i += 1) await expectWrong(c, '9876500001');
+    expect(await w.redis.hget(key, 'count')).toBe('3');
+
+    // L1 (P1) takes the 4th try and waits in the verify.
+    armed = true;
+    const l1 = loginOf(c, '9876500001', P1).then((res) => res);
+    await atVerify;
+    // L2 (P2) takes the 5th try and sets the lock.
+    expectError(await loginOf(c, '9876500001', P2), 401, 'unauthorized');
+    expect(await w.redis.hget(key, 'lockedUntil')).not.toBeNull();
+    release();
+    const right = await l1;
+    expect(right.status).toBe(200);
+    expect(sessionTokenOf(right)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // The verified right password removed the lock too.
+    expect(await w.redis.hgetall(key)).toStrictEqual({});
+
+    const next = await loginOf(c, '9876500001', P1);
+    expect(next.status).toBe(200);
   });
 });

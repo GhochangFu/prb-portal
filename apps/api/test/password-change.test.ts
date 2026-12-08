@@ -11,6 +11,7 @@ import type { AccountRuntime, PasswordHasher } from '../src/account/account.runt
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { UUID_V4 } from './helpers.js';
 import {
+  A1,
   ACCOUNT,
   ARGON2,
   IPA,
@@ -21,10 +22,12 @@ import {
   SESSION,
   T0,
   UA,
+  countingHasher,
   eventsOf,
   expectError,
   expectNoSecret,
   sessionCookiesOf,
+  sessionKeys,
   sessionTokenOf,
   useAccountWorld,
   type AccountWorld,
@@ -40,6 +43,8 @@ const REDACTED_CHANGED = { redacted: true, changed: true };
 const SECURITY_DLT_ID = '1007000000000000015';
 const A1_TO = '+919876500001';
 const LOCK_SECONDS = 900;
+// 00:00 IST of 2026-12-09 (18:30 UTC of 2026-12-08), in seconds after T0 (15:30 IST).
+const NEXT_IST_DAY = 30_600;
 
 function change(
   app: ApiApp,
@@ -68,6 +73,38 @@ async function storedHash(w: AccountWorld, id: string): Promise<string> {
     const hash = result.rows[0]?.password_hash;
     if (hash === undefined) throw new Error('no account');
     return hash;
+  });
+}
+
+// The notice jobs account_security_notice_sms of the test.
+async function securityJobs(w: AccountWorld): Promise<unknown[]> {
+  return (await w.jobPayloads()).filter((p) => p.templateCode === 'account_security_notice_sms');
+}
+
+// A hasher that writes the hash `next` to the row of the account after the check of the current
+// password and before the write of the change (in the first hash after `race.armed`), as another
+// request would.
+function writesBeforeChange(
+  w: AccountWorld,
+  race: { armed: boolean; id: string; next: string },
+): (inner: PasswordHasher) => PasswordHasher {
+  return (inner) => ({
+    async hash(password) {
+      const result = await inner.hash(password);
+      if (race.armed) {
+        race.armed = false;
+        await w.central((client) =>
+          client.query('update public.candidate_account set password_hash = $1 where id = $2', [
+            race.next,
+            race.id,
+          ]),
+        );
+      }
+      return result;
+    },
+    verify: (stored, password) => inner.verify(stored, password),
+    needsRehash: (stored) => inner.needsRehash(stored),
+    dummyHash: inner.dummyHash,
   });
 }
 
@@ -389,11 +426,112 @@ describe('the password change', () => {
     // The fallback ended all sessions of A1: K1 and K2 give 401.
     expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
     expectError(await c.send('get', ACCOUNT, { cookie: k2 }), 401, 'unauthorized');
-    expect(await w.keys('sess:*')).toEqual([]);
+    expect(await sessionKeys(w)).toEqual([]);
     await w.idle();
     expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
     const failed = eventsOf(c, 'password_change_failed');
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({ changeCommitted: true, errorName: 'Error' });
+  });
+
+  it('TC-R1-06-112 a new password equal to the current password gives 422 password_same, with no hash and no notice', async () => {
+    const w = world();
+    // The password of the account has U+00E9 (NFC); the NFD form has U+0065 U+0301.
+    const p1n = `${P3}\u00e9`;
+    const p1nNfd = `${P3}e\u0301`;
+    expect(p1nNfd.normalize('NFC')).toBe(p1n);
+    const a1 = await w.seedAccount({ ...A1, password: p1n });
+    const calls = { hash: 0, verify: 0 };
+    const c = await w.c({ hasher: countingHasher(calls) });
+    const k1 = await w.login(c, '9876500001', p1n);
+    const original = await storedHash(w, a1.id);
+    calls.hash = 0;
+
+    // (a) the same text and (b) the same password in NFD: 422 password_same, no hash.
+    for (const newPassword of [p1n, p1nNfd]) {
+      const res = await change(c, k1, { currentPassword: p1n, newPassword });
+      expectError(res, 422, 'password_same');
+      expect(sessionCookiesOf(res)).toEqual([]);
+    }
+    expect(calls.hash).toBe(0);
+    // (c) A wrong current password: the compare comes only after the check.
+    const wrong = await change(c, k1, { currentPassword: P2, newPassword: p1n });
+    expectError(wrong, 422, 'current_password_wrong');
+
+    expect(await storedHash(w, a1.id)).toBe(original);
+    expect(await w.auditEvents('account.password_change')).toEqual([]);
+    expect(await securityJobs(w)).toEqual([]);
+    expect(eventsOf(c, 'password_changed')).toEqual([]);
+    expect((await c.send('get', ACCOUNT, { cookie: k1 })).status).toBe(200);
+    expectNoSecret(c.logs.text, [p1n, p1nNfd, P2]);
+  });
+
+  it('TC-R1-06-113 the 4th password change of an IST day gives 429 until the end of the IST day', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const calls = { hash: 0, verify: 0 };
+    const c = await w.c({ hasher: countingHasher(calls) });
+    let cookie = await w.login(c, '9876500001', P1);
+
+    // 3 changes in the IST day. Between them a wrong current password, which does not count.
+    const steps: [string, string][] = [
+      [P1, P3],
+      [P3, P4],
+      [P4, P2],
+    ];
+    for (const [index, [from, to]] of steps.entries()) {
+      if (index === 1) {
+        const wrong = await change(c, cookie, { currentPassword: P1, newPassword: P4 });
+        expectError(wrong, 422, 'current_password_wrong');
+      }
+      const done = await change(c, cookie, { currentPassword: from, newPassword: to });
+      expect(done.status).toBe(204);
+      cookie = `${SESSION_COOKIE}=${sessionTokenOf(done)}`;
+    }
+
+    // The 4th change at T0+60: 429 with the seconds to 00:00 IST, no hash and no verify.
+    w.at(60);
+    const before = { ...calls };
+    const limited = await change(c, cookie, { currentPassword: P2, newPassword: P1 });
+    expectError(limited, 429, 'too_many_requests');
+    expect(limited.headers['retry-after']).toBe(String(NEXT_IST_DAY - 60));
+    expect(sessionCookiesOf(limited)).toEqual([]);
+    expect(calls).toEqual(before);
+    expect(await verifyPassword(await storedHash(w, a1.id), P2)).toBe(true);
+    expect(await securityJobs(w)).toHaveLength(3);
+    expect(await w.auditEvents('account.password_change')).toHaveLength(3);
+    // The key has the keyed hash of the account and the IST day, never the account ID.
+    const keys = await w.keys('pwchange:*');
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^pwchange:[0-9a-f]{64}:2026-12-08$/);
+    expect(keys.join('\n')).not.toContain(a1.id);
+
+    // The next IST day: a change is allowed again.
+    w.at(NEXT_IST_DAY);
+    const next = await w.login(c, '9876500001', P2);
+    const again = await change(c, next, { currentPassword: P2, newPassword: P1 });
+    expect(again.status).toBe(204);
+    expect(await verifyPassword(await storedHash(w, a1.id), P1)).toBe(true);
+    expect(await securityJobs(w)).toHaveLength(4);
+    expectNoSecret(c.logs.text, [P1, P2, P3, P4]);
+  });
+
+  it('TC-R1-06-118 a login rehash between the check and the write does not refuse the change', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    // A new hash of the same password P1 (another salt), as a login rehash writes it.
+    const race = { armed: false, id: a1.id, next: await hashPassword(P1, ARGON2) };
+    const c = await w.c({ hasher: writesBeforeChange(w, race) });
+    const k1 = await w.login(c, '9876500001', P1);
+
+    race.armed = true;
+    const res = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expect(race.armed).toBe(false);
+    expect(res.status).toBe(204);
+    expect(sessionCookiesOf(res)).toHaveLength(1);
+    expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
+    expect(await w.auditEvents('account.password_change')).toHaveLength(1);
+    expect(eventsOf(c, 'password_changed')).toHaveLength(1);
+    expectNoSecret(c.logs.text, [P1, P3, race.next]);
   });
 });

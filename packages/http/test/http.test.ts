@@ -203,6 +203,7 @@ describe('@prb/http', () => {
       [422, 'password_too_long'],
       [422, 'password_personal_data'],
       [422, 'current_password_wrong'],
+      [422, 'password_same'],
     ];
     for (const [status, code] of codes) {
       const { host, sent } = hostOf(`req-${code}`);

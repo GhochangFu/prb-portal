@@ -27,6 +27,7 @@ import {
   randomToken,
   records,
   sessionCookiesOf,
+  sessionKeys,
   setCookiesOf,
   useAccountWorld,
   type AccountWorld,
@@ -393,7 +394,7 @@ describe('the password reset', () => {
     for (const cookie of [k1, k2, k3]) {
       expectError(await c.send('get', ACCOUNT, { cookie }), 401, 'unauthorized');
     }
-    expect(await w.keys('sess:*')).toEqual([]);
+    expect(await sessionKeys(w)).toEqual([]);
     const after = await loginOf(c, '9876500001', P3);
     expect(after.status).toBe(200);
     expect(sessionCookiesOf(after)).toHaveLength(1);

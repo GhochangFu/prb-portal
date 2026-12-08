@@ -6,13 +6,17 @@ import { Controller, Get, Module, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import type { PasswordHasher } from '../src/account/account.runtime.js';
 import { sessionUserOf } from '../src/common/session-user.js';
+import { CODE_PATTERN, PASSWORD, RESET_COMPLETE, SECURITY_DLT_ID } from './account-flows.js';
 import { UUID_V4 } from './helpers.js';
 import {
   ACCOUNT,
   IPA,
   P1,
   P2,
+  P3,
+  P4,
   SESSION,
   SESSION_COOKIE,
   SESSION_EXTEND,
@@ -22,10 +26,13 @@ import {
   expectError,
   expectNoSecret,
   randomToken,
+  sessionCookiesOf,
   sessionTokenOf,
   setCookiesOf,
   useAccountWorld,
+  type AccountWorld,
 } from './account-world.js';
+import { REG_COMPLETE, readyDraft } from './registration-helpers.js';
 
 const world = useAccountWorld();
 
@@ -62,6 +69,74 @@ class AdminEchoModule {}
 
 function tokenOfCookie(cookie: string): string {
   return cookie.slice(`${SESSION_COOKIE}=`.length);
+}
+
+// The keyed hash of a text, as the session store makes it.
+function keyedHash(w: AccountWorld, text: string): string {
+  return createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+    .update(text)
+    .digest('hex');
+}
+
+// The session set sess:acct:<h> and the generation sess:gen:<h> of an account.
+function accountKeys(w: AccountWorld, accountId: string): { set: string; generation: string } {
+  const h = keyedHash(w, `account:${accountId}`);
+  return { set: `sess:acct:${h}`, generation: `sess:gen:${h}` };
+}
+
+// The session keys sess:<h> (not the sets and not the generations) with the account ID.
+async function sessionsOf(w: AccountWorld, accountId: string): Promise<string[]> {
+  const keys = (await w.keys('sess:*')).filter((key) => /^sess:[0-9a-f]{64}$/.test(key));
+  const owners = await Promise.all(keys.map((key) => w.redis.hget(key, 'accountId')));
+  return keys.filter((_, index) => owners[index] === accountId);
+}
+
+// A hasher whose verify runs the race step 1 time, after the inner verify: the login read the
+// account (and the session generation) before it and makes the session after it.
+function racingVerify(race: {
+  step: (() => Promise<void>) | undefined;
+}): (inner: PasswordHasher) => PasswordHasher {
+  return (inner) => ({
+    hash: (password) => inner.hash(password),
+    async verify(stored, password) {
+      const result = await inner.verify(stored, password);
+      const { step } = race;
+      if (step !== undefined) {
+        race.step = undefined;
+        await step();
+      }
+      return result;
+    },
+    needsRehash: (stored) => inner.needsRehash(stored),
+    dummyHash: inner.dummyHash,
+  });
+}
+
+// A password_reset verification token of A1 from the OTP service of the world (`direct`).
+async function resetTokenOfA1(w: AccountWorld): Promise<string> {
+  const target = { purpose: 'password_reset', channel: 'sms', recipient: '9876500001' } as const;
+  const before = w.fs.sent.length;
+  const requested = await w.otpService().requestOtp({ ...target, ip: '198.51.100.9' });
+  expect(requested.status).toBe('accepted');
+  await w.idle();
+  const message = w.fs.sent
+    .slice(before)
+    .filter((m) => m.to === '+919876500001' && m.dltTemplateId !== SECURITY_DLT_ID)
+    .at(-1);
+  const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
+  if (code === undefined) throw new Error('no OTP message for A1');
+  const verified = await w.otpService().verifyOtp({ ...target, code, ip: '198.51.100.9' });
+  if (!('verified' in verified) || !verified.verified) throw new Error('no verify');
+  return verified.verificationToken;
+}
+
+// Waits until Redis has none of the keys (the TTL removed them).
+async function untilGone(w: AccountWorld, keys: string[]): Promise<void> {
+  for (let i = 0; i < 200; i += 1) {
+    if ((await w.redis.exists(...keys)) === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('the keys are still there');
 }
 
 describe('the session', () => {
@@ -350,5 +425,102 @@ describe('the session', () => {
     expect(setCookiesOf(out)).toEqual([
       '__Host-prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
     ]);
+  });
+
+  it('TC-R1-06-114 sessions that the TTL ended leave no member in the session set after the next login', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const k2 = await w.login(c, '9876500001', P1);
+    const ended = [k1, k2].map((cookie) => w.sessionKey(tokenOfCookie(cookie)));
+    const { set } = accountKeys(w, a1.id);
+    expect((await w.redis.smembers(set)).sort()).toEqual([...ended].sort());
+
+    // The Redis TTL removes the 2 session keys.
+    for (const key of ended) expect(await w.redis.pexpire(key, 1)).toBe(1);
+    await untilGone(w, ended);
+
+    const k3 = await w.login(c, '9876500001', P1);
+    expect(await w.redis.smembers(set)).toEqual([w.sessionKey(tokenOfCookie(k3))]);
+    expect((await c.send('get', ACCOUNT, { cookie: k3 })).status).toBe(200);
+  });
+
+  it('TC-R1-06-116 a login during a password reset or a password change makes no session', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const race: { step: (() => Promise<void>) | undefined } = { step: undefined };
+    const c = await w.c({ hasher: racingVerify(race) });
+    const k1 = await w.login(c, '9876500001', P1);
+    const token = await resetTokenOfA1(w);
+    const { set, generation } = accountKeys(w, a1.id);
+
+    // (a) The reset commits between the read of the login and sessions.create.
+    let reset: request.Response | undefined;
+    race.step = async () => {
+      reset = await c.send('post', RESET_COMPLETE, {
+        body: { login: '9876500001', verificationToken: token, newPassword: P3 },
+      });
+    };
+    const during = await c.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
+    expect(race.step).toBeUndefined();
+    expect(reset?.status).toBe(204);
+    expectError(during, 401, 'unauthorized');
+    expect(sessionCookiesOf(during)).toEqual([]);
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+    expect(await w.redis.smembers(set)).toEqual([]);
+    expect(await sessionsOf(w, a1.id)).toEqual([]);
+    expect(await w.redis.exists(generation)).toBe(1);
+
+    // (b) A password change (a rotation) between the read of the login and sessions.create.
+    const k2 = await w.login(c, '9876500001', P3);
+    let changed: request.Response | undefined;
+    race.step = async () => {
+      changed = await c.send('put', PASSWORD, {
+        body: { currentPassword: P3, newPassword: P4 },
+        cookie: k2,
+      });
+    };
+    const again = await c.send('post', SESSION, { body: { login: '9876500001', password: P3 } });
+    expect(race.step).toBeUndefined();
+    expect(changed?.status).toBe(204);
+    if (changed === undefined) throw new Error('no change');
+    const k2n = `${SESSION_COOKIE}=${sessionTokenOf(changed)}`;
+    expectError(again, 401, 'unauthorized');
+    expect(sessionCookiesOf(again)).toEqual([]);
+    expect(await w.redis.smembers(set)).toEqual([w.sessionKey(tokenOfCookie(k2n))]);
+    expect(await sessionsOf(w, a1.id)).toEqual([w.sessionKey(tokenOfCookie(k2n))]);
+    expect((await c.send('get', ACCOUNT, { cookie: k2n })).status).toBe(200);
+    expectError(await c.send('get', ACCOUNT, { cookie: k2 }), 401, 'unauthorized');
+    expectNoSecret(c.logs.text, [P1, P3, P4, token, tokenOfCookie(k1), tokenOfCookie(k2)]);
+  });
+
+  it('TC-R1-06-117 registration step 3 ends the session of the request cookie', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const k1Key = w.sessionKey(tokenOfCookie(k1));
+    const r = await readyDraft(w, c);
+
+    const res = await c.send('post', REG_COMPLETE, {
+      body: { registrationId: r, password: P2 },
+      cookie: k1,
+    });
+    expect(res.status).toBe(201);
+    expect(sessionCookiesOf(res)).toHaveLength(1);
+    const fresh = `${SESSION_COOKIE}=${sessionTokenOf(res)}`;
+    expect(fresh).not.toBe(k1);
+
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+    expect(await w.redis.exists(k1Key)).toBe(0);
+    const mine = await c.send('get', ACCOUNT, { cookie: fresh });
+    expect(mine.status).toBe(200);
+    expect((mine.body as { registrationNumber: string }).registrationNumber).toBe(
+      'WBPRB26R0000002',
+    );
+    expectNoSecret(c.logs.text, [P1, P2, tokenOfCookie(k1), tokenOfCookie(fresh)]);
   });
 });

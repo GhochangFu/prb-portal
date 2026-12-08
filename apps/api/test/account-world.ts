@@ -322,6 +322,13 @@ export function countingHasher(calls: { hash: number; verify: number }) {
   });
 }
 
+// The session keys and the session sets of Redis (sess:*), without the generation keys
+// sess:gen:<h> (owner review 2 M4): a generation is not a session, and it stays after the end of
+// all sessions of an account.
+export async function sessionKeys(w: AccountWorld): Promise<string[]> {
+  return (await w.keys('sess:*')).filter((key) => !key.startsWith('sess:gen:'));
+}
+
 // A random value of the form of a session token (43 characters of base64url).
 export function randomToken(): string {
   return randomBytes(32).toString('base64url');
