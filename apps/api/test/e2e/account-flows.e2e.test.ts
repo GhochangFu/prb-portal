@@ -1,8 +1,9 @@
 // The full API flows of the candidate accounts over HTTP (R1-06, owner scope: e2e is an API flow
 // with no browser). O and C listen on real ports of 127.0.0.1; each step is a fetch; W is the
 // notification worker in the test process (planner decision P4). The apps and W use the real
-// clock. The tests of the file run in order on 1 account: TC-R1-06-89 uses the account of
-// TC-R1-06-88, and TC-R1-06-11 the rows of the 2 flows.
+// clock. Each test makes its own account and can run alone (item gate run 4 G7): TC-R1-06-88
+// registers it over HTTP, TC-R1-06-89 and TC-R1-06-11 seed the account B1 of TC-R1-06-88 and run
+// the flow of TC-R1-06-89 on it.
 import type { AddressInfo, Server } from 'node:net';
 import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3';
 import { hashPassword } from '@prb/accounts';
@@ -17,9 +18,19 @@ import {
 import { MIGRATOR, withLogin } from '@prb/test-world';
 import { startObjectStore } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
-import { ARGON2, P4, useAccountWorld, type AccountWorld, type ApiApp } from '../account-world.js';
 import {
+  ARGON2,
+  P1,
+  P4,
+  useAccountWorld,
+  type AccountWorld,
+  type ApiApp,
+} from '../account-world.js';
+import {
+  B1,
+  B1_DOB,
   B1_EMAIL,
+  B1_MOBILE,
   REGISTERED_DLT_ID,
   REGISTERED_SUBJECT,
   SECURITY_DLT_ID,
@@ -30,7 +41,7 @@ import {
   type Send,
 } from '../account-flows.js';
 
-const world = useAccountWorld({ realClock: true, keepAccounts: true });
+const world = useAccountWorld({ realClock: true });
 
 const CENTRAL = 'prb_central';
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
@@ -41,9 +52,6 @@ const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
 // The flow of TC-R1-06-89 waits 61 s for the resend cooldown of 1 number.
 const FLOW_TIMEOUT_MS = 180_000;
-
-// The registration number of TC-R1-06-88, for the next tests of the file.
-let registrationNumber: string | undefined;
 
 // The app listens on a free port of 127.0.0.1. Gives a send with fetch to it. The world closes
 // the app after the test.
@@ -75,6 +83,34 @@ async function apps(w: AccountWorld): Promise<FlowContext> {
   return { w, c, o, pause };
 }
 
+// The account of the test: the account B1 of TC-R1-06-88 (mobile 9876500003, P1), seeded (1
+// audit_event test.seed). Gives its registration number.
+async function seedB1(w: AccountWorld): Promise<string> {
+  const account = await w.seedAccount({
+    name: B1,
+    dateOfBirth: B1_DOB,
+    mobile: B1_MOBILE,
+    email: B1_EMAIL,
+    password: P1,
+  });
+  return account.registrationNo;
+}
+
+// The flow of TC-R1-06-89 on an own account: the bot-check defaults with 8 bits and 1 free request
+// for each IP address, the seeded account B1, the apps, then the password reset and the change of
+// mobile over HTTP. Gives the registration number.
+async function ownResetAndChange(w: AccountWorld): Promise<string> {
+  w.configure({
+    BOT_CHECK_DIFFICULTY_BITS: '8',
+    BOT_CHECK_IP_FREE: '1',
+    BOT_CHECK_DEVICE_FREE: '5',
+  });
+  const registrationNumber = await seedB1(w);
+  const ctx = await apps(w);
+  await resetAndChangeFlow(ctx, registrationNumber);
+  return registrationNumber;
+}
+
 // checkAuditChain gives no break for each audit table of prb_central.
 async function expectChainOk(w: AccountWorld): Promise<void> {
   await w.pg.link();
@@ -93,7 +129,6 @@ describe('the account flows over HTTP', () => {
     const result = await registrationFlow(ctx);
     expect(result.registrationNumber).toMatch(REGISTRATION_NUMBER);
     expect(result.registrationNumber.slice(5, 7)).toBe(year);
-    registrationNumber = result.registrationNumber;
 
     // The 2 OTP messages and the 2 notices with the registration number.
     await w.idle();
@@ -119,17 +154,10 @@ describe('the account flows over HTTP', () => {
     'TC-R1-06-89 password reset and change of mobile number over HTTP (regression guard)',
     async () => {
       const w = world();
-      if (registrationNumber === undefined) throw new Error('TC-R1-06-88 made no account');
-      // The bot-check defaults, with 8 bits and 1 free request for each IP address.
-      w.configure({
-        BOT_CHECK_DIFFICULTY_BITS: '8',
-        BOT_CHECK_IP_FREE: '1',
-        BOT_CHECK_DEVICE_FREE: '5',
-      });
-      const ctx = await apps(w);
-      await resetAndChangeFlow(ctx, registrationNumber);
+      await ownResetAndChange(w);
 
       expect((await w.auditEvents()).map((row) => row.action)).toEqual([
+        'test.seed',
         'account.password_reset',
         'account.contact_change',
       ]);
@@ -149,8 +177,10 @@ describe('the account flows over HTTP', () => {
     'TC-R1-06-11 a direct SQL change of the hash has the marker, and the chain and the copy are correct (regression guard)',
     async () => {
       const w = world();
-      if (registrationNumber === undefined) throw new Error('TC-R1-06-88 made no account');
-      const number = registrationNumber;
+      // The own account and the flows of the copy: the seed (INSERT), the reset and the change
+      // (2 UPDATEs).
+      const number = await ownResetAndChange(w);
+      const before = (await w.auditChanges()).length;
       const id = await w.central(async (client) => {
         const result = await client.query<{ id: string }>(
           'select id::text as id from public.candidate_account where registration_no = $1',
@@ -176,7 +206,8 @@ describe('the account flows over HTTP', () => {
         await client.query('commit');
       });
 
-      const changes = await w.auditChanges();
+      // The rows of the SQL change only.
+      const changes = (await w.auditChanges()).slice(before);
       expect(changes).toHaveLength(1);
       expect(changes[0]).toMatchObject({
         table_name: 'candidate_account',
@@ -251,7 +282,7 @@ describe('the account flows over HTTP', () => {
         for (const line of copied) expect(line).not.toContain('$argon2id$');
 
         // Each copied line of audit_change of candidate_account has the marker for password_hash:
-        // the INSERT of the registration, the UPDATE of the reset, of the change and of the SQL.
+        // the INSERT of the seed, the UPDATE of the reset, of the change and of the SQL.
         const accountLines = copied
           .map((line) => JSON.parse(line) as Record<string, unknown>)
           .filter((line) => line.table_name === 'candidate_account');
