@@ -336,6 +336,38 @@ describe('login step 2', () => {
     expect(JSON.stringify(await w.auditEvents())).not.toContain(wrong[0]);
   });
 
+  it('TC-R1-07-32 [step 1 order] a locked second factor gives 429 only after the right password', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const secret = secretOf(sa1);
+    const m = await w.m();
+    const s = w.step();
+    const accepted = [s - 1, s, s + 1].map((step) => code(secret, step));
+    const wrong: string[] = [];
+    for (let value = 100000; wrong.length < 5; value += 1) {
+      if (!accepted.includes(String(value))) wrong.push(String(value));
+    }
+    const pending = await pendingOf(w, m, sa1);
+    for (const value of wrong) {
+      expectError(
+        await m.send('post', SECOND_FACTOR, { body: { code: value }, cookie: pending }),
+        401,
+        'second_factor_invalid',
+      );
+    }
+    w.at(10);
+    // A wrong password gives 401 as for an account with no lock: the answer does not show the
+    // lock (and so the account).
+    const refused = await w.step1(m, sa1, { password: `${sa1.password}x` });
+    expectError(refused.res, 401, 'unauthorized');
+    expect(refused.pending).toBeUndefined();
+    // The right password gives 429.
+    const locked = await w.step1(m, sa1);
+    expectError(locked.res, 429, 'too_many_requests');
+    expect(Number(locked.res.headers['retry-after'])).toBeGreaterThan(0);
+    expect(locked.pending).toBeUndefined();
+  });
+
   it('TC-R1-07-33 the pending state ends 300 s after step 1', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
