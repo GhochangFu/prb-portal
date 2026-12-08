@@ -160,7 +160,9 @@ describe('TC-R1-09-61 does not change its inputs', () => {
 
 describe('TC-R1-09-64 is safe with hostile values', () => {
   it('TC-R1-09-64 (a) __proto__ is an unknown key and pollutes nothing', () => {
-    const text = JSON.stringify(C1).replace('{', '{"__proto__":{"polluted":"yes"},');
+    const plain = JSON.stringify(C1);
+    expect(plain.startsWith('{')).toBe(true);
+    const text = `{"__proto__":{"polluted":"yes"},${plain.slice(1)}`;
     const result = evaluateApplication(S1P, JSON.parse(text));
     expect(result.fieldErrors).toEqual([err('values.__proto__', 'unknown_field')]);
     expect(Object.keys(result.valuesUsed)).not.toContain('__proto__');

@@ -626,7 +626,9 @@ describe('TC-R1-09-18 has no prototype pollution', () => {
   });
 
   it('a: reads the same from a JSON text', () => {
-    const text = S1_TEXT.replace('{', '{"__proto__":{"polluted":"yes"},');
+    const plain = S1_TEXT;
+    expect(plain.startsWith('{')).toBe(true);
+    const text = `{"__proto__":{"polluted":"yes"},${plain.slice(1)}`;
     expect(errorsOf(JSON.parse(text))).toEqual([error('__proto__', 'unknown_key')]);
   });
 
