@@ -509,6 +509,34 @@ describe('enrolment and recovery codes', () => {
     expect(lower.status).toBe(204);
   });
 
+  it('TC-R1-07-44 (session refused) a refused session leaves the recovery code unused', async () => {
+    const w = world();
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const { recoveryCodes } = await w.enrol(m, pu3);
+    const r1 = at(recoveryCodes, 0);
+    const pending = await pendingOf(w, m, pu3);
+    await m.runtime().sessions.endAll(pu3.account.id);
+    const before = await w.auditCounts();
+    const res = await m.send('post', SECOND_FACTOR, {
+      body: { recoveryCode: r1 },
+      cookie: pending,
+    });
+    expectError(res, 401, 'unauthorized');
+    expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
+    expect(await usedAtOf(w, pu3.account, r1)).toBeNull();
+    expect(await w.auditEvents('staff.recovery_code_used')).toEqual([]);
+    expect(await w.auditCounts()).toEqual(before);
+    expect(await staffSessionKeys(w)).toEqual([]);
+    // The code is still valid.
+    const again = await m.send('post', SECOND_FACTOR, {
+      body: { recoveryCode: r1 },
+      cookie: await pendingOf(w, m, pu3),
+    });
+    expect(again.status).toBe(204);
+    expect(await usedAtOf(w, pu3.account, r1)).not.toBeNull();
+  });
+
   it('TC-R1-07-45 2 requests with 1 recovery code: exactly 1 session', async () => {
     const w = world();
     const pu3 = await w.seed('PU3');
