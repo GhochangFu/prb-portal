@@ -13,6 +13,12 @@ bar and the footer (`.rb-utility`, `.rb-footer`), on `brand-deep`, with a 2 px o
 checks `focus-ring-inverse` on `brand-deep`, and it checks that no other rule uses the inverse ring.
 This is a decision of the lead agent, not an owner decision.
 
+**Lead change L2 (2026-12-08).** TC-R1-38-83 counts the elements with a `style` attribute. Next.js
+adds one such element itself: its client script makes `<next-route-announcer style="position:
+absolute;">`, and the browser reports no CSP error for it. The tests count the `[style]` elements
+other than `next-route-announcer`, and they also check that the page logs no CSP error. This is a
+decision of the lead agent, not an owner decision.
+
 This file covers **phase B only**: the package `packages/ui` (tokens, self-hosted fonts, the shell,
 the form-step frame, the components of the mockups) and its use in `apps/portal` and
 `apps/console`. Phase A (UX design and mockups) is done and merged. Its test cases are not here.
