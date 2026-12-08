@@ -12,6 +12,9 @@
 // checks (400, 422 aadhaar_invalid); it is the same when the decrypted stored number is the same,
 // and only a change encrypts it with the active key. The log lines have the account ID, the
 // section, the result and the request ID only: never a value of the profile, never the number.
+// A stored number that does not decrypt (its key ID is not in the key ring, or the bytes or the
+// row are not the bytes of the encryption) gives 1 log line aadhaar_decrypt_failed with the
+// account ID, the stored key ID and the request ID, and 500. No write runs after it.
 import {
   BadRequestException,
   HttpException,
@@ -22,6 +25,7 @@ import {
 import { errorFields, withAudit } from '@prb/audit';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import {
+  AadhaarCryptoError,
   buildProfileView,
   checkAadhaar,
   checkAddress,
@@ -42,6 +46,7 @@ import {
   readProfileRow,
   sectionDiff,
   writeSection,
+  type AadhaarCipherText,
   type AddressSection,
   type FieldError,
   type ProfileRow,
@@ -182,14 +187,15 @@ export class ProfileService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // A session with no account gives 401. An error of the database, of Redis or of the decryption
-  // gives 1 log line (the name and the code of the error) and 500: a database message can hold a
-  // value.
+  // A session with no account gives 401. A stored Aadhaar number that does not decrypt gives 1 log
+  // line aadhaar_decrypt_failed and 500. An error of the database or of Redis gives 1 log line
+  // profile_read_failed (the name and the code of the error) and 500: a database message can hold
+  // a value.
   async read(req: Request): Promise<ProfileView> {
     try {
       const { account } = await sessionAccountOf(this.runtime, req);
       const row = await readProfileRow(this.runtime.db, account.id);
-      return await this.viewOf(account, row, this.last4Of(account.id, row));
+      return await this.viewOf(account, row, this.last4Of(req, account.id, row));
     } catch (error) {
       if (error instanceof HttpException) throw error;
       this.logger.error(
@@ -275,9 +281,9 @@ export class ProfileService {
     return this.save(req, form.value.version, {
       section: 'aadhaar',
       action: number === null ? 'profile.aadhaar_remove' : 'profile.aadhaar_set',
-      diff(row, accountId) {
+      diff: (row, accountId) => {
         const stored = row?.aadhaar ?? null;
-        const storedNumber = stored === null ? null : decryptAadhaar(ring, accountId, stored);
+        const storedNumber = stored === null ? null : this.decrypt(req, accountId, stored);
         if (storedNumber === number) return null;
         return {
           oldValue: { aadhaar: marker(storedNumber !== null) },
@@ -306,7 +312,8 @@ export class ProfileService {
     try {
       const { account } = await sessionAccountOf(this.runtime, req);
       const row = await readProfileRow(db, account.id);
-      const aadhaarLast4 = this.last4Of(account.id, row);
+      // Step 3: a stored number that does not decrypt stops the change here (500), before a write.
+      const aadhaarLast4 = this.last4Of(req, account.id, row);
       if (masters !== undefined) {
         const fields = await masters(db);
         if (fields.length > 0) throw profileInvalid(fields);
@@ -359,7 +366,7 @@ export class ProfileService {
             req,
             account,
             fresh,
-            this.last4Of(account.id, fresh),
+            this.last4Of(req, account.id, fresh),
             section,
           );
         }
@@ -428,10 +435,31 @@ export class ProfileService {
   }
 
   // The last 4 digits of the stored Aadhaar number, or null when the row has none.
-  private last4Of(accountId: string, row: ProfileRow | undefined): string | null {
+  private last4Of(req: Request, accountId: string, row: ProfileRow | undefined): string | null {
     const stored = row?.aadhaar ?? null;
     if (stored === null) return null;
-    return decryptAadhaar(this.runtime.config.aadhaarKeys, accountId, stored).slice(-4);
+    return this.decrypt(req, accountId, stored).slice(-4);
+  }
+
+  // The stored Aadhaar number of the account. An AadhaarCryptoError gives exactly 1 log line
+  // aadhaar_decrypt_failed (the account ID, the stored key ID and the request ID; no error field,
+  // no other value) and InternalServerErrorException (500). The callers do not log it again.
+  private decrypt(req: Request, accountId: string, stored: AadhaarCipherText): string {
+    try {
+      return decryptAadhaar(this.runtime.config.aadhaarKeys, accountId, stored);
+    } catch (error) {
+      if (!(error instanceof AadhaarCryptoError)) throw error;
+      this.logger.error(
+        {
+          event: 'aadhaar_decrypt_failed',
+          accountId,
+          keyId: stored.keyId,
+          requestId: requestIdOf(req),
+        },
+        'aadhaar decrypt failed',
+      );
+      throw new InternalServerErrorException();
+    }
   }
 
   // The view of the row, with the master rows of each stored address.
