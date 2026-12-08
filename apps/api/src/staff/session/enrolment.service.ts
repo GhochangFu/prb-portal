@@ -31,12 +31,12 @@ import {
   type StaffAccount,
 } from '@prb/staff';
 import type { Logger } from 'pino';
+import { canLogIn } from '../access-rule.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 import { staffAccountSubject } from './attempts.store.js';
 import {
   StaffLoginService,
-  canLogIn,
   type PendingLogin,
   type StaffLoginContext,
 } from './staff-login.service.js';

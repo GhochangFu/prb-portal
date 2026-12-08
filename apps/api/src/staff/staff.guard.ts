@@ -48,6 +48,7 @@ import {
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { IS_PUBLIC } from '../common/public.decorator.js';
+import { canLogIn } from './access-rule.js';
 import { accessMarkersOf, type RouteScope, type StaffAccess } from './access.decorators.js';
 import { attachPending, attachStaff } from './request.js';
 import {
@@ -164,7 +165,7 @@ export class StaffGuard implements CanActivate {
       );
       throw new InternalServerErrorException();
     }
-    if (account?.status !== 'active' || account.role === 'vle_operator') {
+    if (!canLogIn(account)) {
       await this.redisStep(req, () => sessions.endAll(record.accountId));
       throw new UnauthorizedException();
     }

@@ -14,11 +14,10 @@ import {
   Post,
   Put,
   Req,
-  Res,
 } from '@nestjs/common';
 import { requestIdOf } from '@prb/http';
 import type { StaffStatus } from '@prb/staff';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
 import { RequirePermission } from '../access.decorators.js';
 import { staffOf } from '../request.js';
@@ -49,16 +48,14 @@ export class StaffAdminController {
     return this.admin.get(callOf(req), id);
   }
 
-  // The answer is the only place of the first password.
+  // The answer is the only place of the first password (no-store: noStore of app.factory.ts).
   @RequirePermission('staff.manage', { kind: 'all' })
   @Post()
   @HttpCode(201)
   create(
     @Body() body: CreateStaffDto,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
   ): Promise<{ id: string; initialPassword: string }> {
-    res.setHeader('Cache-Control', 'no-store');
     return this.admin.create(callOf(req), body);
   }
 

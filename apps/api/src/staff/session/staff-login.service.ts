@@ -38,6 +38,7 @@ import {
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
+import { canLogIn } from '../access-rule.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 import { staffAccountSubject, staffEmailSubject, type AttemptTake } from './attempts.store.js';
@@ -78,13 +79,6 @@ export interface LoginChange {
   action: 'staff.login' | 'staff.recovery_code_used' | 'staff.totp_enrolled';
   newValue?: Record<string, unknown>;
   write?: (trx: Transaction<unknown>) => Promise<void>;
-}
-
-// The account can log in to the admin group: it is active, and its role is not vle_operator (design
-// §5.1: the VLE requests are in the candidate group). Step 2 and the enrolment check it again: the
-// status or the role can change after step 1.
-export function canLogIn(account: StaffAccount | undefined): account is StaffAccount {
-  return account?.status === 'active' && account.role !== 'vle_operator';
 }
 
 // The account has a system-made first password whose end is now or earlier.
