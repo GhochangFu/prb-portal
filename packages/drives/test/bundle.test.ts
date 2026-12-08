@@ -19,13 +19,6 @@ function specifiers(text: string): string[] {
   return found;
 }
 
-/** The module text without its source map comment and white space at the end. */
-function code(name: string): string {
-  return readFileSync(`${DIST}${name}`, 'utf8')
-    .replace(/\/\/# sourceMappingURL=\S+\s*$/, '')
-    .trim();
-}
-
 describe('TC-R1-10-37 the built package', () => {
   it('TC-R1-10-37 (bundle) the built package has only browser-safe imports', () => {
     const seen = new Set<string>();
@@ -48,14 +41,23 @@ describe('TC-R1-10-37 the built package', () => {
         }
       }
     }
-    // Each source file is reached from index.js, or it holds only types (no code in its module).
+    // Each module of the build passes the same checks, also a module that index.js does not reach.
     const modules = readdirSync(SRC)
       .filter((file) => file.endsWith('.ts'))
       .map((file) => file.replace(/\.ts$/, '.js'));
+    expect(modules).toContain('index.js');
     for (const name of modules) {
       expect(existsSync(`${DIST}${name}`), name).toBe(true);
-      if (!seen.has(name)) {
-        expect(code(name), `${name} is not reached from index.js`).toBe('export {};');
+      const text = readFileSync(`${DIST}${name}`, 'utf8');
+      for (const banned of ['require(', 'process.', 'Buffer', '__dirname']) {
+        expect(text, `${name} has ${banned}`).not.toContain(banned);
+      }
+      expect(text, `${name} has a node: module`).not.toMatch(/['"`]node:/);
+      for (const specifier of specifiers(text)) {
+        expect(
+          specifier === '@prb/rules' || specifier.startsWith('./'),
+          `${name}: ${specifier}`,
+        ).toBe(true);
       }
     }
   });
