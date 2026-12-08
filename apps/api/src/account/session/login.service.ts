@@ -128,8 +128,8 @@ export class LoginService {
       const { locked } = await attempts.fail(subject);
       this.logger.info({ event: 'login_failed', ...fields }, 'login failed');
       if (locked) {
-        const known = account === undefined ? {} : { accountId: account.id };
-        this.logger.warn({ event: 'login_locked', ...known, ...fields }, 'login locked');
+        const accountField = account === undefined ? {} : { accountId: account.id };
+        this.logger.warn({ event: 'login_locked', ...accountField, ...fields }, 'login locked');
       }
       throw new UnauthorizedException();
     }
