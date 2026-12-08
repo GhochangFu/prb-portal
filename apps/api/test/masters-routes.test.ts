@@ -1,0 +1,211 @@
+// The masters read routes of the candidate group (R1-12): the active districts, subdivisions and
+// police stations, sorted by the English name. They need a session, not an Origin. A missing or an
+// inactive parent gives 404; an active parent with no active child gives an empty list.
+import { runProfileCli } from '@prb/profile';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { P1, expectError, type ApiApp } from './account-world.js';
+import { MASTERS, useProfileWorld, type MastersFile } from './profile-world.js';
+
+const world = useProfileWorld();
+
+const DISTRICTS = `${MASTERS}/districts`;
+const subdivisionsOf = (code: string) => `${MASTERS}/districts/${code}/subdivisions`;
+const policeStationsOf = (code: string) => `${MASTERS}/subdivisions/${code}/police-stations`;
+const ROUTES = [DISTRICTS, subdivisionsOf('TD1'), policeStationsOf('TS11')];
+
+// No answer has a stack, a SQL text or a table name.
+const TECHNICAL = /stack|select |SQLSTATE|district\b.*\bcode|police_station|subdivision_code/i;
+
+// The M1 file of TC-R1-12-15: TP112 with a new nameBn, TP121 inactive, a new row TP113.
+function m1(file: MastersFile): MastersFile {
+  for (const row of file.policeStations) {
+    if (row.code === 'TP112') row.nameBn = 'আসানসোল দক্ষিণ';
+    if (row.code === 'TP121') row.active = false;
+  }
+  file.policeStations.push({
+    code: 'TP113',
+    subdivisionCode: 'TS11',
+    nameEn: 'Asansol (Central)',
+    nameBn: 'আসানসোল (মধ্য)',
+    active: true,
+  });
+  return file;
+}
+
+async function loggedIn(): Promise<{ c: ApiApp; k1: string }> {
+  const w = world();
+  await w.seedA1();
+  const c = await w.c();
+  const k1 = await w.login(c, '9876500001', P1);
+  return { c, k1 };
+}
+
+function codesOf(body: unknown): string[] {
+  return (body as { code: string }[]).map((item) => item.code);
+}
+
+describe('the masters read routes', () => {
+  it('TC-R1-12-20 gives the active districts sorted by the English name', async () => {
+    const { c, k1 } = await loggedIn();
+    const res = await c.send('get', DISTRICTS, { cookie: k1 });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/json; charset=utf-8');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.text).toBe(
+      '[{"code":"TD2","nameEn":"Nadia","nameBn":"নদিয়া"},{"code":"TD1","nameEn":"Paschim Bardhaman","nameBn":"পশ্চিম বর্ধমান"}]',
+    );
+    for (const item of res.body as { nameBn: string }[]) {
+      expect(item.nameBn).toBe(item.nameBn.normalize('NFC'));
+    }
+  });
+
+  it('TC-R1-12-21 hides inactive rows and refuses a bad code', async () => {
+    const { c, k1 } = await loggedIn();
+    const get = (path: string) => c.send('get', path, { cookie: k1 });
+    const answers = [];
+
+    // (a) The active subdivisions of TD1 (TS19 is inactive).
+    const a = await get(subdivisionsOf('TD1'));
+    expect(a.status).toBe(200);
+    expect(a.text).toBe(
+      '[{"code":"TS11","nameEn":"Asansol Sadar","nameBn":"আসানসোল সদর"},{"code":"TS12","nameEn":"Durgapur","nameBn":"দুর্গাপুর"}]',
+    );
+    answers.push(a);
+    // (b) An inactive district; (c) a district that is not there.
+    for (const code of ['TD9', 'TD3']) {
+      const res = await get(subdivisionsOf(code));
+      expectError(res, 404, 'not_found');
+      answers.push(res);
+    }
+    // (d) The active police stations of TS11 (TP119 is inactive).
+    const d = await get(policeStationsOf('TS11'));
+    expect(d.status).toBe(200);
+    expect(codesOf(d.body)).toEqual(['TP111', 'TP112']);
+    answers.push(d);
+    // (e) An inactive subdivision; (f) an active subdivision of an inactive district.
+    for (const code of ['TS19', 'TS91']) {
+      const res = await get(policeStationsOf(code));
+      expectError(res, 404, 'not_found');
+      answers.push(res);
+    }
+    // (g) SQL text in the code (URL encoded); (h) a code in small letters.
+    for (const path of [
+      `${MASTERS}/districts/TD1'%20OR%20'1'%3D'1/subdivisions`,
+      subdivisionsOf('td1'),
+    ]) {
+      const res = await get(path);
+      expectError(res, 400, 'bad_request');
+      answers.push(res);
+    }
+    for (const res of answers) expect(res.text).not.toMatch(TECHNICAL);
+  });
+
+  it('TC-R1-12-22 needs a session, not an Origin', async () => {
+    const w = world();
+    const { c, k1 } = await loggedIn();
+    for (const path of ROUTES) {
+      // (a) No cookie.
+      expectError(await c.send('get', path), 401, 'unauthorized');
+      // (b) K1 and no Origin.
+      const res = await c.send('get', path, { cookie: k1, origin: null });
+      expect(res.status, path).toBe(200);
+    }
+    // (c) A session that was idle 1801 s (SESSION_IDLE_SECONDS 1800).
+    w.at(1801);
+    for (const path of ROUTES) {
+      expectError(await c.send('get', path, { cookie: k1 }), 401, 'unauthorized');
+    }
+  });
+
+  it('TC-R1-12-23 gives no old list after a master load', async () => {
+    const w = world();
+    const { c, k1 } = await loggedIn();
+    const path = policeStationsOf('TS12');
+    const first = await c.send('get', path, { cookie: k1 });
+    expect(first.status).toBe(200);
+    expect(codesOf(first.body)).toEqual(['TP121']);
+
+    expect(await w.loadFile(m1(w.m0()), 'R1-12 test change')).toStrictEqual({
+      inserted: 1,
+      updated: 2,
+      unchanged: 13,
+    });
+    const second = await c.send('get', path, { cookie: k1 });
+    expect(second.status).toBe(200);
+    expect(second.text).toBe('[]');
+
+    // An active district with no subdivision at all also gives an empty list; a district that is
+    // not there gives 404 (the 2 cases are not the same).
+    const file = m1(w.m0());
+    file.districts.push({ code: 'TD4', nameEn: 'New District', nameBn: 'নতুন জেলা', active: true });
+    await w.loadFile(file, 'R1-12 test change');
+    const empty = await c.send('get', subdivisionsOf('TD4'), { cookie: k1 });
+    expect(empty.status).toBe(200);
+    expect(empty.text).toBe('[]');
+    expectError(await c.send('get', subdivisionsOf('TD3'), { cookie: k1 }), 404, 'not_found');
+  });
+
+  it('TC-R1-12-18 a Bengali name in NFD and a name with SQL text are stored and given as text', async () => {
+    const w = world();
+    const { c, k1 } = await loggedIn();
+    const nfc = 'কোতোয়ালি'.normalize('NFC');
+    const nfd = nfc.normalize('NFD');
+    expect(nfd).toContain('ো');
+    const sqlName = "Kotwali'); DROP TABLE district;--";
+    const m2 = w.m0();
+    for (const row of m2.policeStations) {
+      if (row.code === 'TP211') {
+        row.nameBn = nfd;
+        row.nameEn = sqlName;
+      }
+    }
+
+    // The CLI function with the file M2: exit code 0 and 1 line on stdout.
+    const dir = await mkdtemp(join(tmpdir(), 'prb-m2-'));
+    try {
+      const file = join(dir, 'm2.json');
+      await writeFile(file, JSON.stringify(m2));
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await runProfileCli(
+        ['masters', 'load', '--file', file, '--reason', 'R1-12 test NFD'],
+        { MIGRATION_DATABASE_URL: w.pg.migratorUrl },
+        { out: (line) => out.push(line), err: (line) => err.push(line) },
+      );
+      expect({ code, out, err }).toStrictEqual({
+        code: 0,
+        out: ['{"event":"masters_loaded","inserted":0,"updated":1,"unchanged":14}'],
+        err: [],
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+    // The same file again changes nothing.
+    expect(await w.loadFile(m2)).toStrictEqual({ inserted: 0, updated: 0, unchanged: 15 });
+
+    const stored = await w.central(async (client) => {
+      const districts = await client.query<{ count: number }>(
+        'select count(*)::int as count from district',
+      );
+      const ps = await client.query<{ name_bn: string; name_en: string }>(
+        "select name_bn, name_en from police_station where code = 'TP211'",
+      );
+      return { districts: districts.rows[0]?.count, ps: ps.rows[0] };
+    });
+    expect(stored.districts).toBe(3);
+    expect(stored.ps?.name_en).toBe(sqlName);
+    expect(stored.ps?.name_bn).toBe(nfc);
+    expect(stored.ps?.name_bn).toContain('ো');
+    expect(stored.ps?.name_bn).not.toContain('ো');
+
+    const res = await c.send('get', policeStationsOf('TS21'), { cookie: k1 });
+    expect(res.status).toBe(200);
+    const items = res.body as { code: string; nameEn: string; nameBn: string }[];
+    expect(items.map((item) => item.code)).toEqual(['TP211']);
+    expect(items[0]?.nameEn).toBe(sqlName);
+    expect(Buffer.from(items[0]?.nameBn ?? '', 'utf8')).toStrictEqual(Buffer.from(nfc, 'utf8'));
+  });
+});
