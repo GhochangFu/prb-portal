@@ -666,7 +666,7 @@ Each case has `openPoint` O4 and `legacy` `{ overall: <the legacy result> }` (C7
 
 ### Table 74: service groups and departmental field for each drive (doc 07 §5)
 
-Base values, born `1995-06-15`.
+Base values, born `1995-06-15` (exam 31: born `1999-06-15`, because `1995-06-15` is over age in band `g`, 1996-01-01 to 2003-01-01).
 
 | Case  | Exam | Values                                             | Expected                                                                                                                             |
 | ----- | ---- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
