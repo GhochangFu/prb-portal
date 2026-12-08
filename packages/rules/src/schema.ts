@@ -445,9 +445,11 @@ function checkBand(entry: Snap | undefined, path: string, state: SchemaState): v
   if (band.minAgeAfterService !== undefined) {
     checkLeaf(band, 'minAgeAfterService', leaf.years, path, errors);
   }
-  if (band.minService !== undefined || band.minAgeAfterService !== undefined) {
-    checkServiceFields(band, path, errors);
-  } else if (band.serviceFields !== undefined) {
+  if (
+    band.minService !== undefined ||
+    band.minAgeAfterService !== undefined ||
+    band.serviceFields !== undefined
+  ) {
     checkServiceFields(band, path, errors);
   }
 }

@@ -282,7 +282,7 @@ describe('TC-R1-09-65 never throws on random values', () => {
     const run = (): unknown[] =>
       randomValueObjects(20261208).map((values) => {
         const result = evaluateApplication(S1P, values);
-        expect(Object.keys(result)).toHaveLength(8);
+        expect(Object.keys(result)).toEqual(KEYS);
         return result;
       });
     const first = run();

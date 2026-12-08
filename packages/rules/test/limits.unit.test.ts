@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONDITION_OPS, FIELD_TYPES, FORMAT_NAMES, LIMITS, RESERVED_NAMES } from '../src/index.js';
+import { CONDITION_OPS, FIELD_TYPES, FORMAT_NAMES, LIMITS } from '../src/index.js';
+import { RESERVED_NAMES } from '../src/limits.js';
 
 describe('limits and fixed lists', () => {
   it('exports the limits of the plan', () => {

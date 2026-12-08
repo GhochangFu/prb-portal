@@ -284,6 +284,8 @@ Condition depth 16 (`all`, `any` and `not` nodes in one chain). 20,000 condition
 configuration. 500 fields. 1,000 options in one pick-list. Label 200 code points. Help text 2,000
 code points. `maxLength` 2,000. Amount 100,000,000 paise. 1,000 keys in the candidate values. Echo
 of a text in `params` or of a key in `path`: 64 UTF-16 units. Nesting of the input copy: 64 levels.
+Errors that the input copy adds for values that are not JSON data (`maxCopyErrors`): 1,000. More
+errors give 1 error `invalid_value` at the root, as an input that is too large.
 
 ### Error codes and `params`
 
@@ -1384,6 +1386,11 @@ locale: string; offsetMinutes: number; bengaliDigits: boolean }): void`. It impo
     pnpm turbo run build --filter=portal --filter=console
     pnpm --filter portal --filter console test:e2e
 ```
+
+Change after the gate (commit f2e47fb): the time limits of the rule engine run in a second run,
+after `pnpm test:ci`. This follows the timing convention of otp, api and worker. `ci.yml` has 1
+more step: `pnpm --filter @prb/rules test:timing:ci`. The repo test of TC-R1-09-67 allows this
+step. No other step has a command of the rule engine.
 
 - [ ] **Step 6: Update `README.md`.**
   - In the table "Layout", after the row `packages/notify`, add the row (keep the column widths):
