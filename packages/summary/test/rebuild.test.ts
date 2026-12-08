@@ -14,6 +14,7 @@ import {
   F2,
   GROUPS,
   MIGRATOR_PASSWORD,
+  OTP_DIR_PASSWORD,
   addUnreadyDrives,
   auditCounts,
   driveDb,
@@ -1075,6 +1076,7 @@ describe('runSummaryRebuild', () => {
       await bootstrapRoles(s2.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
       await sw.stateB1();
       await createDriveDatabase(
@@ -1380,6 +1382,7 @@ describe('runSummaryRebuild', () => {
         '0004_notification_log',
         '0005_audit_delete_guard',
         '0006_audit_redaction',
+        '0007_candidate_account',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

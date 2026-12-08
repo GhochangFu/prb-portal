@@ -1,5 +1,7 @@
 // Linked audit rows for the test setup ("valid rows of the test setup" of the test-case file),
-// written with the guard off: no trigger runs, so this code gives each column.
+// written with the guard off: no trigger runs, so this code gives each column. And the candidate
+// accounts of the R1-06 tests.
+import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import type { AuditWorld } from './world.js';
 
@@ -105,4 +107,51 @@ export async function seedLinkedRows(
       throw error;
     }
   });
+}
+
+// A random text of the Argon2id form (PHC text, the parameters of design 16.1). It is not the hash
+// of a password, so no password verifies it.
+function unusableHash(): string {
+  const base64 = (bytes: number): string =>
+    randomBytes(bytes).toString('base64').replace(/=+$/, '');
+  return `$argon2id$v=19$m=19456,t=2,p=1$${base64(16)}$${base64(32)}`;
+}
+
+// Inserts 1 row of candidate_account in prb_central as the superuser, with a test actor (role
+// 'system', reason 'test seed'). The audit trigger runs (1 audit_change row, with the marker for
+// password_hash). The ID is a new random UUID. The registration number is WBPRB, the year (2
+// digits, India time) of the database clock, R and the next value of the sequence (7 digits).
+// The caller gives the mobile number and the e-mail address in their normal form.
+export async function seedCandidateAccount(
+  world: AuditWorld,
+  input: { mobile: string; email: string; name?: string; dateOfBirth?: string },
+): Promise<{ id: string; registrationNo: string }> {
+  const admin = await world.admin('prb_central');
+  try {
+    await admin.query('begin');
+    try {
+      await admin.query(
+        "select pg_catalog.set_config('prb.actor_id', 'test-actor', true), pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test seed', true)",
+      );
+      const result = await admin.query<{ id: string; registration_no: string }>(
+        "insert into public.candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select pg_catalog.gen_random_uuid(), 'WBPRB' || pg_catalog.to_char(pg_catalog.now() at time zone 'Asia/Kolkata', 'YY') || 'R' || pg_catalog.lpad(pg_catalog.nextval('public.candidate_registration_no_seq')::text, 7, '0'), $1, $2::date, $3, $4, $5, pg_catalog.now(), pg_catalog.now(), pg_catalog.now() returning id::text as id, registration_no",
+        [
+          input.name ?? 'TEST CANDIDATE',
+          input.dateOfBirth ?? '2000-01-01',
+          input.mobile,
+          input.email,
+          unusableHash(),
+        ],
+      );
+      await admin.query('commit');
+      const row = result.rows[0];
+      if (row === undefined) throw new Error('seed_failed');
+      return { id: row.id, registrationNo: row.registration_no };
+    } catch (error) {
+      await admin.query('rollback').catch(() => undefined);
+      throw error;
+    }
+  } finally {
+    await admin.end();
+  }
 }

@@ -6,6 +6,8 @@ export {
   CTX1,
   MIGRATOR,
   MIGRATOR_PASSWORD,
+  OTP_DIR,
+  OTP_DIR_PASSWORD,
   SQL_USER_1,
   SQL_WRITER_1,
   startAuditWorld,
@@ -16,7 +18,7 @@ export { driveDb, withAdmin, withLogin, type Login } from './clients.js';
 export { rejection, sqlState } from './errors.js';
 export { testFolder, type FolderEdit } from './folders.js';
 export { startSecondServer, type SecondServer } from './second-server.js';
-export { seedLinkedRows, type AuditTable, type SeedRow } from './seed.js';
+export { seedCandidateAccount, seedLinkedRows, type AuditTable, type SeedRow } from './seed.js';
 export {
   addUnreadyDrives,
   auditCounts,

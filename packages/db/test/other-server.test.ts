@@ -15,7 +15,13 @@ import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { dropPrbDatabases } from './support/sql.js';
 import { startSecondServer, type SecondServer } from './support/second-server.js';
-import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import {
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  OTP_DIR_PASSWORD,
+  startWorld,
+  type World,
+} from './support/world.js';
 
 let world: World;
 let s2: SecondServer;
@@ -57,6 +63,7 @@ beforeEach(async () => {
   await bootstrapRoles(s2.adminUrl, {
     PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
     PRB_APP_PASSWORD: APP_PASSWORD,
+    PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
   });
 });
 

@@ -6,7 +6,13 @@ import { bootstrapRoles } from '../src/index.js';
 import { withUrl } from './support/clients.js';
 import { startConfiguredServer, type ConfiguredServer } from './support/configured-server.js';
 import { ROLE_ATTRIBUTES } from './support/roles.js';
-import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import {
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  OTP_DIR_PASSWORD,
+  startWorld,
+  type World,
+} from './support/world.js';
 
 // A second app password, made at run time as the others (no password text in the repository).
 const NEW_APP_PASSWORD = testPassword('app-new');
@@ -39,13 +45,16 @@ describe('bootstrapRoles', () => {
     await world.reset();
     const admin = await world.admin('postgres');
     try {
-      await admin.query('drop role if exists prb_migrator, prb_app, prb_owner, prb_read');
+      await admin.query(
+        'drop role if exists prb_migrator, prb_app, prb_otp_dir, prb_owner, prb_read',
+      );
       const before = await admin.query("select rolname from pg_roles where rolname like 'prb\\_%'");
       expect(before.rows).toEqual([]);
 
       await bootstrapRoles(world.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
 
       expect(await roleRows(admin)).toEqual(ROLE_ATTRIBUTES);
@@ -76,10 +85,12 @@ describe('bootstrapRoles', () => {
       // Memberships that an earlier setup or a person gave by hand.
       await admin.query('grant prb_owner, pg_read_all_data to prb_app');
       await admin.query('grant pg_read_all_data to prb_read, prb_migrator, prb_owner');
+      await admin.query('grant prb_read, pg_read_all_data to prb_otp_dir');
 
       await bootstrapRoles(world.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
 
       const members = await admin.query<{ member: string; role: string }>(
@@ -113,12 +124,14 @@ describe('bootstrapRoles', () => {
       bootstrapRoles(world.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       }),
     ).resolves.toBeUndefined();
     await expect(
       bootstrapRoles(world.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: NEW_APP_PASSWORD,
+        PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       }),
     ).resolves.toBeUndefined();
     vi.restoreAllMocks();
@@ -141,7 +154,7 @@ describe('bootstrapRoles', () => {
     });
 
     const text = output.join('\n');
-    for (const secret of [MIGRATOR_PASSWORD, APP_PASSWORD, NEW_APP_PASSWORD]) {
+    for (const secret of [MIGRATOR_PASSWORD, APP_PASSWORD, NEW_APP_PASSWORD, OTP_DIR_PASSWORD]) {
       expect(text).not.toContain(secret);
     }
   });
@@ -163,6 +176,7 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
     const passwords = {
       PRB_MIGRATOR_PASSWORD: randomBytes(2).toString('hex') /* too short for passwordcheck */,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
     };
 
     const failure = await bootstrapRoles(server.adminUrl, passwords).then(
@@ -182,6 +196,7 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
     const passwords = {
       PRB_MIGRATOR_PASSWORD: testPassword('mig-hold'),
       PRB_APP_PASSWORD: testPassword('app-hold'),
+      PRB_OTP_DIR_PASSWORD: testPassword('otpdir-hold'),
     };
     // Each new session of the admin login: a 1 s statement timeout, and a SCRAM hash that takes
     // longer than that, so the timeout cancels ALTER ROLE ... PASSWORD (SQLSTATE 57014). The same

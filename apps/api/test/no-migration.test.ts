@@ -15,6 +15,7 @@ describe('the API does not migrate', () => {
       await bootstrapRoles(pgContainer.getConnectionUri(), {
         PRB_MIGRATOR_PASSWORD: testPassword('mig'),
         PRB_APP_PASSWORD: appPassword,
+        PRB_OTP_DIR_PASSWORD: testPassword('otpdir'),
       });
       const appUrl = new URL(pgContainer.getConnectionUri());
       appUrl.username = 'prb_app';

@@ -320,7 +320,7 @@ describe('R1-42 the migration runner', () => {
     };
 
     expect(await migrateCentral({ url: world.migratorUrl })).toMatchObject({
-      applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION],
+      applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION, '0007_candidate_account'],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     expect(drives).toMatchObject({
