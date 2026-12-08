@@ -4,13 +4,13 @@ import { AccountRuleError } from '@prb/accounts';
 import { CodedHttpException } from '@prb/http';
 
 // The codes of the password rules. Each gives 422 with the code.
-export const PASSWORD_RULE_CODES = [
+const PASSWORD_RULE_CODES = [
   'password_too_short',
   'password_too_long',
   'password_personal_data',
 ] as const;
 
-export type PasswordRuleCode = (typeof PASSWORD_RULE_CODES)[number];
+type PasswordRuleCode = (typeof PASSWORD_RULE_CODES)[number];
 
 function isPasswordRuleCode(code: string): code is PasswordRuleCode {
   return PASSWORD_RULE_CODES.some((known) => known === code);

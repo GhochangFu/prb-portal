@@ -45,7 +45,7 @@ export function keyedHash(key: string, text: string): string {
 }
 
 // The clock in whole epoch seconds.
-export function epochSeconds(now: Date): number {
+function epochSeconds(now: Date): number {
   return Math.floor(now.getTime() / MS);
 }
 

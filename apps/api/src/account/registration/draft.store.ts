@@ -8,7 +8,7 @@ import type { Redis } from 'ioredis';
 import { DRAFT_SET_EMAIL_LUA } from './draft.scripts.js';
 
 // The form of a registrationId: 43 characters of base64url (32 bytes).
-export const REGISTRATION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const REGISTRATION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export interface RegistrationDraft {
   name: string;

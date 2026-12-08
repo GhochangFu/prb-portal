@@ -81,7 +81,7 @@ function ignore(): void {
 
 // The hasher with the Argon2id settings. The dummy hash is the hash of a random password that
 // nobody knows: a login with no account verifies it, so the work is the same as for an account.
-export async function createPasswordHasher(params: Argon2Params): Promise<PasswordHasher> {
+async function createPasswordHasher(params: Argon2Params): Promise<PasswordHasher> {
   const dummyHash = await hashPassword(
     randomBytes(DUMMY_PASSWORD_BYTES).toString('base64url'),
     params,

@@ -4,7 +4,7 @@ import type { Redis } from 'ioredis';
 import type { BotCheckAction } from './challenge.js';
 
 // Counts 1 request on the 2 counters, in 1 atomic script. Result: {IP count, device count}.
-export const BOT_COUNT_LUA = `
+const BOT_COUNT_LUA = `
 -- KEYS: 1 IP counter, 2 device counter. ARGV: 1 counter TTL s
 local ip = redis.call('INCR', KEYS[1])
 if ip == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end

@@ -8,7 +8,7 @@ import type { Channel } from '@prb/notify';
 import type { Redis } from 'ioredis';
 import { CONTACT_NEW_VALUE_LUA } from './contact-limit.scripts.js';
 
-export const CONTACT_NEW_VALUES_PER_DAY = 3;
+const CONTACT_NEW_VALUES_PER_DAY = 3;
 
 export type ContactValueTake = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 

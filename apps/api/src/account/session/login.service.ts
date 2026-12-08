@@ -58,7 +58,7 @@ class RehashSkipped extends Error {
 
 // The login text for a log line: the masked mobile number (98******01), or the first 7 characters
 // of the registration number and 7 stars.
-export function maskedLogin(login: LoginId): string {
+function maskedLogin(login: LoginId): string {
   return login.kind === 'mobile'
     ? maskRecipient('sms', login.mobile)
     : `${login.registrationNo.slice(0, REGISTRATION_SHOWN)}${REGISTRATION_HIDDEN}`;
