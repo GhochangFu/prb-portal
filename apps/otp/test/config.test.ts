@@ -37,13 +37,13 @@ function full(): Record<string, string> {
   return { ...base(), ...keys() };
 }
 
-// The 5 numeric settings of the bot check: [name, lowest, highest].
+// The 5 numeric settings of the bot check: [name, lowest, highest, the field of botCheck].
 const NUMERIC = [
-  ['BOT_CHECK_DIFFICULTY_BITS', 8, 28],
-  ['BOT_CHECK_CHALLENGE_TTL_SECONDS', 60, 900],
-  ['BOT_CHECK_IP_FREE', 1, 10000],
-  ['BOT_CHECK_DEVICE_FREE', 1, 10000],
-  ['BOT_CHECK_WINDOW_SECONDS', 60, 86400],
+  ['BOT_CHECK_DIFFICULTY_BITS', 8, 28, 'difficultyBits'],
+  ['BOT_CHECK_CHALLENGE_TTL_SECONDS', 60, 900, 'challengeTtlSeconds'],
+  ['BOT_CHECK_IP_FREE', 1, 10000, 'ipFree'],
+  ['BOT_CHECK_DEVICE_FREE', 1, 10000, 'deviceFree'],
+  ['BOT_CHECK_WINDOW_SECONDS', 60, 86400, 'windowSeconds'],
 ] as const;
 
 // The error shows no value of the environment.
@@ -182,10 +182,13 @@ describe('loadOtpAppConfig', () => {
     expect(defaults.otp.otpTtlSeconds).toBe(600);
   });
 
-  it.each(NUMERIC)('TC-R1-06-03 (b) the range of %s', (name, min, max) => {
+  it.each(NUMERIC)('TC-R1-06-03 (b) the range of %s', (name, min, max, field) => {
     const env = full();
-    expect(loadOtpAppConfig({ ...env, [name]: String(min) }).botCheck).toBeDefined();
-    expect(loadOtpAppConfig({ ...env, [name]: String(max) }).botCheck).toBeDefined();
+    // The loaded value is the value of the setting, at the lowest and at the highest value.
+    for (const value of [min, max]) {
+      const botCheck = loadOtpAppConfig({ ...env, [name]: String(value) }).botCheck;
+      expect(botCheck[field], `${name}=${String(value)}`).toStrictEqual(value);
+    }
     for (const bad of [String(min - 1), String(max + 1)]) {
       const error = failure(() => loadOtpAppConfig({ ...env, [name]: bad }));
       expect(error.variables).toEqual([name]);
