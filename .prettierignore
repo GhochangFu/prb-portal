@@ -10,3 +10,4 @@ dist/
 .claude/skills/
 docs/design-system/
 .impeccable/
+packages/rules/test-vectors/

@@ -1,0 +1,3034 @@
+[
+  {
+    "id": "tc28-a-sc",
+    "tc": "TC-R1-09-28",
+    "config": {
+      "schemaVersion": 1,
+      "version": "S1-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "personal",
+            "title": {
+              "en": "Personal details",
+              "bn": "ব্যক্তিগত তথ্য"
+            }
+          },
+          {
+            "id": "reservation",
+            "title": {
+              "en": "Reservation",
+              "bn": "সংরক্ষণ"
+            }
+          },
+          {
+            "id": "other",
+            "title": {
+              "en": "Other details",
+              "bn": "অন্যান্য তথ্য"
+            }
+          },
+          {
+            "id": "education",
+            "title": {
+              "en": "Education",
+              "bn": "শিক্ষাগত যোগ্যতা"
+            }
+          },
+          {
+            "id": "contact",
+            "title": {
+              "en": "Contact",
+              "bn": "যোগাযোগ"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "full_name",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Full name",
+              "bn": "পূর্ণ নাম"
+            },
+            "required": true,
+            "maxLength": 45,
+            "format": "name_en"
+          },
+          {
+            "id": "name_bn",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Name in Bengali",
+              "bn": "বাংলায় নাম"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          },
+          {
+            "id": "birth_date",
+            "section": "personal",
+            "type": "date",
+            "label": {
+              "en": "Date of birth",
+              "bn": "জন্ম তারিখ"
+            },
+            "required": true
+          },
+          {
+            "id": "gender",
+            "section": "personal",
+            "type": "pick_list",
+            "label": {
+              "en": "Gender",
+              "bn": "লিঙ্গ"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "M",
+                "label": {
+                  "en": "Male",
+                  "bn": "পুরুষ"
+                }
+              },
+              {
+                "code": "F",
+                "label": {
+                  "en": "Female",
+                  "bn": "মহিলা"
+                }
+              },
+              {
+                "code": "T",
+                "label": {
+                  "en": "Third gender",
+                  "bn": "তৃতীয় লিঙ্গ"
+                }
+              }
+            ]
+          },
+          {
+            "id": "marital_status",
+            "section": "personal",
+            "type": "pick_list",
+            "label": {
+              "en": "Marital status",
+              "bn": "বৈবাহিক অবস্থা"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "U",
+                "label": {
+                  "en": "Unmarried",
+                  "bn": "অবিবাহিত"
+                }
+              },
+              {
+                "code": "M",
+                "label": {
+                  "en": "Married",
+                  "bn": "বিবাহিত"
+                }
+              }
+            ]
+          },
+          {
+            "id": "husband_name",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Husband's name",
+              "bn": "স্বামীর নাম"
+            },
+            "required": true,
+            "maxLength": 45,
+            "format": "name_en",
+            "showIf": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "F"
+                },
+                {
+                  "op": "eq",
+                  "field": "marital_status",
+                  "value": "M"
+                }
+              ]
+            }
+          },
+          {
+            "id": "domicile_state",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Domicile state",
+              "bn": "আবাসিক রাজ্য"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "WB",
+                "label": {
+                  "en": "West Bengal",
+                  "bn": "পশ্চিমবঙ্গ"
+                }
+              },
+              {
+                "code": "OT",
+                "label": {
+                  "en": "Other state",
+                  "bn": "অন্য রাজ্য"
+                }
+              }
+            ]
+          },
+          {
+            "id": "category",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Category",
+              "bn": "শ্রেণি"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "UR",
+                "label": {
+                  "en": "General",
+                  "bn": "সাধারণ"
+                }
+              },
+              {
+                "code": "SC",
+                "label": {
+                  "en": "Scheduled caste",
+                  "bn": "তফসিলি জাতি"
+                }
+              },
+              {
+                "code": "ST",
+                "label": {
+                  "en": "Scheduled tribe",
+                  "bn": "তফসিলি উপজাতি"
+                }
+              },
+              {
+                "code": "OBC-A",
+                "label": {
+                  "en": "Other backward class A",
+                  "bn": "অনগ্রসর শ্রেণি এ"
+                }
+              },
+              {
+                "code": "OBC-B",
+                "label": {
+                  "en": "Other backward class B",
+                  "bn": "অনগ্রসর শ্রেণি বি"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ews",
+            "section": "reservation",
+            "type": "yes_no",
+            "label": {
+              "en": "Economically weaker section",
+              "bn": "অর্থনৈতিকভাবে দুর্বল শ্রেণি"
+            },
+            "required": true,
+            "showIf": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "category",
+                  "value": "UR"
+                },
+                {
+                  "op": "eq",
+                  "field": "domicile_state",
+                  "value": "WB"
+                }
+              ]
+            }
+          },
+          {
+            "id": "sub_category",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Sub-category",
+              "bn": "উপ-শ্রেণি"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "N",
+                "label": {
+                  "en": "Not applicable",
+                  "bn": "প্রযোজ্য নয়"
+                }
+              },
+              {
+                "code": "Y",
+                "label": {
+                  "en": "Ex-serviceman, first group",
+                  "bn": "প্রাক্তন সৈনিক, প্রথম দল"
+                }
+              },
+              {
+                "code": "E",
+                "label": {
+                  "en": "Ex-serviceman, second group",
+                  "bn": "প্রাক্তন সৈনিক, দ্বিতীয় দল"
+                }
+              },
+              {
+                "code": "H",
+                "label": {
+                  "en": "Home guard",
+                  "bn": "হোম গার্ড"
+                }
+              },
+              {
+                "code": "C",
+                "label": {
+                  "en": "Civil volunteer",
+                  "bn": "সিভিক ভলান্টিয়ার"
+                }
+              },
+              {
+                "code": "V",
+                "label": {
+                  "en": "Village police",
+                  "bn": "গ্রাম পুলিশ"
+                }
+              }
+            ]
+          },
+          {
+            "id": "departmental",
+            "section": "reservation",
+            "type": "yes_no",
+            "label": {
+              "en": "Departmental candidate",
+              "bn": "বিভাগীয় প্রার্থী"
+            },
+            "required": true
+          },
+          {
+            "id": "service_years",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, years",
+              "bn": "চাকরির বছর"
+            },
+            "required": true,
+            "min": 0,
+            "max": 40,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "service_months",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, months",
+              "bn": "চাকরির মাস"
+            },
+            "required": true,
+            "min": 0,
+            "max": 11,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "service_days",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, days",
+              "bn": "চাকরির দিন"
+            },
+            "required": true,
+            "min": 0,
+            "max": 29,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "religion",
+            "section": "other",
+            "type": "pick_list",
+            "label": {
+              "en": "Religion",
+              "bn": "ধর্ম"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "R01",
+                "label": {
+                  "en": "Hinduism",
+                  "bn": "হিন্দু"
+                }
+              },
+              {
+                "code": "R02",
+                "label": {
+                  "en": "Islam",
+                  "bn": "ইসলাম"
+                }
+              },
+              {
+                "code": "R03",
+                "label": {
+                  "en": "Christianity",
+                  "bn": "খ্রিস্টান"
+                }
+              },
+              {
+                "code": "R04",
+                "label": {
+                  "en": "Buddhism",
+                  "bn": "বৌদ্ধ"
+                }
+              },
+              {
+                "code": "R05",
+                "label": {
+                  "en": "Jainism",
+                  "bn": "জৈন"
+                }
+              },
+              {
+                "code": "R06",
+                "label": {
+                  "en": "Sikhism",
+                  "bn": "শিখ"
+                }
+              },
+              {
+                "code": "R07",
+                "label": {
+                  "en": "Other",
+                  "bn": "অন্যান্য"
+                }
+              },
+              {
+                "code": "R08",
+                "label": {
+                  "en": "Prefer not to say",
+                  "bn": "বলতে চাই না"
+                }
+              }
+            ]
+          },
+          {
+            "id": "criminal_case",
+            "section": "other",
+            "type": "yes_no",
+            "label": {
+              "en": "Criminal case pending",
+              "bn": "ফৌজদারি মামলা চলছে"
+            },
+            "required": true
+          },
+          {
+            "id": "criminal_case_details",
+            "section": "other",
+            "type": "text",
+            "label": {
+              "en": "Case details",
+              "bn": "মামলার বিবরণ"
+            },
+            "required": true,
+            "maxLength": 500,
+            "showIf": {
+              "op": "is_true",
+              "field": "criminal_case"
+            }
+          },
+          {
+            "id": "class_x_year",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Class X pass year",
+              "bn": "মাধ্যমিক পাসের বছর"
+            },
+            "required": true,
+            "min": 1950,
+            "max": 2030,
+            "decimals": 0
+          },
+          {
+            "id": "hs_year",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Higher secondary pass year",
+              "bn": "উচ্চ মাধ্যমিক পাসের বছর"
+            },
+            "required": false,
+            "min": 1950,
+            "max": 2030,
+            "decimals": 0
+          },
+          {
+            "id": "class_x_percent",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Class X marks (percent)",
+              "bn": "মাধ্যমিকের নম্বর (শতাংশ)"
+            },
+            "required": true,
+            "min": 0,
+            "max": 100,
+            "decimals": 2
+          },
+          {
+            "id": "msp",
+            "section": "education",
+            "type": "yes_no",
+            "label": {
+              "en": "Served in the military",
+              "bn": "সামরিক বাহিনীতে কাজ করেছেন"
+            },
+            "required": true
+          },
+          {
+            "id": "msp_from",
+            "section": "education",
+            "type": "date",
+            "label": {
+              "en": "Service from",
+              "bn": "চাকরি শুরুর তারিখ"
+            },
+            "required": true,
+            "showIf": {
+              "op": "is_true",
+              "field": "msp"
+            }
+          },
+          {
+            "id": "msp_to",
+            "section": "education",
+            "type": "date",
+            "label": {
+              "en": "Service to",
+              "bn": "চাকরি শেষের তারিখ"
+            },
+            "required": true,
+            "showIf": {
+              "op": "is_true",
+              "field": "msp"
+            }
+          },
+          {
+            "id": "mobile",
+            "section": "contact",
+            "type": "text",
+            "label": {
+              "en": "Mobile number",
+              "bn": "মোবাইল নম্বর"
+            },
+            "required": true,
+            "maxLength": 20,
+            "format": "mobile_in",
+            "help": {
+              "en": "Ten digits, no country code.",
+              "bn": "দশ সংখ্যার নম্বর, দেশের কোড ছাড়া।"
+            }
+          }
+        ],
+        "crossFieldRules": [
+          {
+            "id": "hs_after_x",
+            "left": "hs_year",
+            "op": "gte",
+            "right": "class_x_year",
+            "offset": 2
+          },
+          {
+            "id": "msp_order",
+            "left": "msp_to",
+            "op": "gt",
+            "right": "msp_from"
+          }
+        ]
+      },
+      "eligibility": {
+        "rules": [
+          {
+            "id": "domicile_category",
+            "kind": "condition",
+            "when": {
+              "op": "eq",
+              "field": "domicile_state",
+              "value": "OT"
+            },
+            "check": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "UR"
+              ]
+            }
+          },
+          {
+            "id": "min_percent",
+            "kind": "condition",
+            "check": {
+              "op": "gte",
+              "field": "class_x_percent",
+              "value": 35
+            }
+          }
+        ]
+      },
+      "age": {
+        "birthDateField": "birth_date",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "ex_ye",
+            "minYears": 18,
+            "maxYears": 40,
+            "when": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E"
+              ]
+            }
+          },
+          {
+            "id": "ex_hv",
+            "minYears": 18,
+            "maxYears": 40,
+            "when": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "H",
+                "V"
+              ]
+            },
+            "minService": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            },
+            "minAgeAfterService": 18,
+            "serviceFields": {
+              "years": "service_years",
+              "months": "service_months",
+              "days": "service_days"
+            }
+          },
+          {
+            "id": "cv",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "eq",
+              "field": "sub_category",
+              "value": "C"
+            },
+            "minService": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            },
+            "minAgeAfterService": 18,
+            "serviceFields": {
+              "years": "service_years",
+              "months": "service_months",
+              "days": "service_days"
+            }
+          },
+          {
+            "id": "dept",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "is_true",
+              "field": "departmental"
+            }
+          },
+          {
+            "id": "ur_t",
+            "minYears": 18,
+            "maxYears": 33,
+            "when": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "category",
+                  "value": "UR"
+                },
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "T"
+                }
+              ]
+            }
+          },
+          {
+            "id": "ur",
+            "minYears": 18,
+            "maxYears": 30,
+            "when": {
+              "op": "eq",
+              "field": "category",
+              "value": "UR"
+            }
+          },
+          {
+            "id": "obc",
+            "minYears": 18,
+            "maxYears": 33,
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "OBC-A",
+                "OBC-B"
+              ]
+            }
+          },
+          {
+            "id": "scst_t",
+            "minYears": 18,
+            "maxYears": 38,
+            "when": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "in",
+                  "field": "category",
+                  "values": [
+                    "SC",
+                    "ST"
+                  ]
+                },
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "T"
+                }
+              ]
+            }
+          },
+          {
+            "id": "scst",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "SC",
+                "ST"
+              ]
+            }
+          }
+        ]
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F1",
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "SC",
+                "ST"
+              ]
+            },
+            "applicationFee": 0,
+            "processingCharge": 3000,
+            "channels": {
+              "online": 0,
+              "esahaj": 3000
+            }
+          },
+          {
+            "id": "F2",
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "UR",
+                "OBC-A",
+                "OBC-B"
+              ]
+            },
+            "applicationFee": 12000,
+            "processingCharge": 3000,
+            "channels": {
+              "online": 0,
+              "esahaj": 3000
+            }
+          }
+        ]
+      },
+      "documents": [
+        {
+          "id": "caste_cert",
+          "label": {
+            "en": "Caste certificate",
+            "bn": "জাতি শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "category",
+            "values": [
+              "SC",
+              "ST",
+              "OBC-A",
+              "OBC-B"
+            ]
+          }
+        },
+        {
+          "id": "ews_cert",
+          "label": {
+            "en": "EWS certificate",
+            "bn": "অর্থনৈতিকভাবে দুর্বল শ্রেণির শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "is_true",
+            "field": "ews"
+          }
+        },
+        {
+          "id": "discharge_cert",
+          "label": {
+            "en": "Discharge certificate",
+            "bn": "ডিসচার্জ শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "sub_category",
+            "values": [
+              "Y",
+              "E"
+            ]
+          }
+        },
+        {
+          "id": "service_cert",
+          "label": {
+            "en": "Service certificate",
+            "bn": "চাকরির শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "sub_category",
+            "values": [
+              "H",
+              "C",
+              "V"
+            ]
+          }
+        }
+      ]
+    },
+    "values": {
+      "full_name": "Rahim Sheikh",
+      "birth_date": "2000-06-15",
+      "gender": "M",
+      "marital_status": "U",
+      "domicile_state": "WB",
+      "category": "SC",
+      "sub_category": "N",
+      "departmental": false,
+      "religion": "R01",
+      "criminal_case": false,
+      "class_x_year": 2016,
+      "hs_year": 2018,
+      "class_x_percent": 62.5,
+      "msp": false,
+      "mobile": "9876543210"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "S1-v1",
+        "valuesUsed": {
+          "full_name": "Rahim Sheikh",
+          "birth_date": "2000-06-15",
+          "gender": "M",
+          "marital_status": "U",
+          "domicile_state": "WB",
+          "category": "SC",
+          "sub_category": "N",
+          "departmental": false,
+          "religion": "R01",
+          "criminal_case": false,
+          "class_x_year": 2016,
+          "hs_year": 2018,
+          "class_x_percent": 62.5,
+          "msp": false,
+          "mobile": "9876543210"
+        },
+        "visibleFields": [
+          "full_name",
+          "name_bn",
+          "birth_date",
+          "gender",
+          "marital_status",
+          "domicile_state",
+          "category",
+          "sub_category",
+          "departmental",
+          "religion",
+          "criminal_case",
+          "class_x_year",
+          "hs_year",
+          "class_x_percent",
+          "msp",
+          "mobile"
+        ],
+        "requiredFields": [
+          "full_name",
+          "birth_date",
+          "gender",
+          "marital_status",
+          "domicile_state",
+          "category",
+          "sub_category",
+          "departmental",
+          "religion",
+          "criminal_case",
+          "class_x_year",
+          "class_x_percent",
+          "msp",
+          "mobile"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "scst",
+              "outcome": "meets",
+              "value": "2000-06-15",
+              "limits": {
+                "bornOnOrAfter": "1989-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            },
+            {
+              "ruleId": "min_percent",
+              "outcome": "meets",
+              "value": 62.5,
+              "limits": {
+                "min": 35
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F1",
+          "applicationFee": 0,
+          "processingCharge": 3000,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 3000
+            },
+            {
+              "channel": "esahaj",
+              "charge": 3000,
+              "total": 6000
+            }
+          ]
+        },
+        "requiredDocuments": [
+          "caste_cert"
+        ]
+      }
+    }
+  },
+  {
+    "id": "tc28-b-ur-wb",
+    "tc": "TC-R1-09-28",
+    "config": {
+      "schemaVersion": 1,
+      "version": "S1-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "personal",
+            "title": {
+              "en": "Personal details",
+              "bn": "ব্যক্তিগত তথ্য"
+            }
+          },
+          {
+            "id": "reservation",
+            "title": {
+              "en": "Reservation",
+              "bn": "সংরক্ষণ"
+            }
+          },
+          {
+            "id": "other",
+            "title": {
+              "en": "Other details",
+              "bn": "অন্যান্য তথ্য"
+            }
+          },
+          {
+            "id": "education",
+            "title": {
+              "en": "Education",
+              "bn": "শিক্ষাগত যোগ্যতা"
+            }
+          },
+          {
+            "id": "contact",
+            "title": {
+              "en": "Contact",
+              "bn": "যোগাযোগ"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "full_name",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Full name",
+              "bn": "পূর্ণ নাম"
+            },
+            "required": true,
+            "maxLength": 45,
+            "format": "name_en"
+          },
+          {
+            "id": "name_bn",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Name in Bengali",
+              "bn": "বাংলায় নাম"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          },
+          {
+            "id": "birth_date",
+            "section": "personal",
+            "type": "date",
+            "label": {
+              "en": "Date of birth",
+              "bn": "জন্ম তারিখ"
+            },
+            "required": true
+          },
+          {
+            "id": "gender",
+            "section": "personal",
+            "type": "pick_list",
+            "label": {
+              "en": "Gender",
+              "bn": "লিঙ্গ"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "M",
+                "label": {
+                  "en": "Male",
+                  "bn": "পুরুষ"
+                }
+              },
+              {
+                "code": "F",
+                "label": {
+                  "en": "Female",
+                  "bn": "মহিলা"
+                }
+              },
+              {
+                "code": "T",
+                "label": {
+                  "en": "Third gender",
+                  "bn": "তৃতীয় লিঙ্গ"
+                }
+              }
+            ]
+          },
+          {
+            "id": "marital_status",
+            "section": "personal",
+            "type": "pick_list",
+            "label": {
+              "en": "Marital status",
+              "bn": "বৈবাহিক অবস্থা"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "U",
+                "label": {
+                  "en": "Unmarried",
+                  "bn": "অবিবাহিত"
+                }
+              },
+              {
+                "code": "M",
+                "label": {
+                  "en": "Married",
+                  "bn": "বিবাহিত"
+                }
+              }
+            ]
+          },
+          {
+            "id": "husband_name",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Husband's name",
+              "bn": "স্বামীর নাম"
+            },
+            "required": true,
+            "maxLength": 45,
+            "format": "name_en",
+            "showIf": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "F"
+                },
+                {
+                  "op": "eq",
+                  "field": "marital_status",
+                  "value": "M"
+                }
+              ]
+            }
+          },
+          {
+            "id": "domicile_state",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Domicile state",
+              "bn": "আবাসিক রাজ্য"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "WB",
+                "label": {
+                  "en": "West Bengal",
+                  "bn": "পশ্চিমবঙ্গ"
+                }
+              },
+              {
+                "code": "OT",
+                "label": {
+                  "en": "Other state",
+                  "bn": "অন্য রাজ্য"
+                }
+              }
+            ]
+          },
+          {
+            "id": "category",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Category",
+              "bn": "শ্রেণি"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "UR",
+                "label": {
+                  "en": "General",
+                  "bn": "সাধারণ"
+                }
+              },
+              {
+                "code": "SC",
+                "label": {
+                  "en": "Scheduled caste",
+                  "bn": "তফসিলি জাতি"
+                }
+              },
+              {
+                "code": "ST",
+                "label": {
+                  "en": "Scheduled tribe",
+                  "bn": "তফসিলি উপজাতি"
+                }
+              },
+              {
+                "code": "OBC-A",
+                "label": {
+                  "en": "Other backward class A",
+                  "bn": "অনগ্রসর শ্রেণি এ"
+                }
+              },
+              {
+                "code": "OBC-B",
+                "label": {
+                  "en": "Other backward class B",
+                  "bn": "অনগ্রসর শ্রেণি বি"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ews",
+            "section": "reservation",
+            "type": "yes_no",
+            "label": {
+              "en": "Economically weaker section",
+              "bn": "অর্থনৈতিকভাবে দুর্বল শ্রেণি"
+            },
+            "required": true,
+            "showIf": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "category",
+                  "value": "UR"
+                },
+                {
+                  "op": "eq",
+                  "field": "domicile_state",
+                  "value": "WB"
+                }
+              ]
+            }
+          },
+          {
+            "id": "sub_category",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Sub-category",
+              "bn": "উপ-শ্রেণি"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "N",
+                "label": {
+                  "en": "Not applicable",
+                  "bn": "প্রযোজ্য নয়"
+                }
+              },
+              {
+                "code": "Y",
+                "label": {
+                  "en": "Ex-serviceman, first group",
+                  "bn": "প্রাক্তন সৈনিক, প্রথম দল"
+                }
+              },
+              {
+                "code": "E",
+                "label": {
+                  "en": "Ex-serviceman, second group",
+                  "bn": "প্রাক্তন সৈনিক, দ্বিতীয় দল"
+                }
+              },
+              {
+                "code": "H",
+                "label": {
+                  "en": "Home guard",
+                  "bn": "হোম গার্ড"
+                }
+              },
+              {
+                "code": "C",
+                "label": {
+                  "en": "Civil volunteer",
+                  "bn": "সিভিক ভলান্টিয়ার"
+                }
+              },
+              {
+                "code": "V",
+                "label": {
+                  "en": "Village police",
+                  "bn": "গ্রাম পুলিশ"
+                }
+              }
+            ]
+          },
+          {
+            "id": "departmental",
+            "section": "reservation",
+            "type": "yes_no",
+            "label": {
+              "en": "Departmental candidate",
+              "bn": "বিভাগীয় প্রার্থী"
+            },
+            "required": true
+          },
+          {
+            "id": "service_years",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, years",
+              "bn": "চাকরির বছর"
+            },
+            "required": true,
+            "min": 0,
+            "max": 40,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "service_months",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, months",
+              "bn": "চাকরির মাস"
+            },
+            "required": true,
+            "min": 0,
+            "max": 11,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "service_days",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, days",
+              "bn": "চাকরির দিন"
+            },
+            "required": true,
+            "min": 0,
+            "max": 29,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "religion",
+            "section": "other",
+            "type": "pick_list",
+            "label": {
+              "en": "Religion",
+              "bn": "ধর্ম"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "R01",
+                "label": {
+                  "en": "Hinduism",
+                  "bn": "হিন্দু"
+                }
+              },
+              {
+                "code": "R02",
+                "label": {
+                  "en": "Islam",
+                  "bn": "ইসলাম"
+                }
+              },
+              {
+                "code": "R03",
+                "label": {
+                  "en": "Christianity",
+                  "bn": "খ্রিস্টান"
+                }
+              },
+              {
+                "code": "R04",
+                "label": {
+                  "en": "Buddhism",
+                  "bn": "বৌদ্ধ"
+                }
+              },
+              {
+                "code": "R05",
+                "label": {
+                  "en": "Jainism",
+                  "bn": "জৈন"
+                }
+              },
+              {
+                "code": "R06",
+                "label": {
+                  "en": "Sikhism",
+                  "bn": "শিখ"
+                }
+              },
+              {
+                "code": "R07",
+                "label": {
+                  "en": "Other",
+                  "bn": "অন্যান্য"
+                }
+              },
+              {
+                "code": "R08",
+                "label": {
+                  "en": "Prefer not to say",
+                  "bn": "বলতে চাই না"
+                }
+              }
+            ]
+          },
+          {
+            "id": "criminal_case",
+            "section": "other",
+            "type": "yes_no",
+            "label": {
+              "en": "Criminal case pending",
+              "bn": "ফৌজদারি মামলা চলছে"
+            },
+            "required": true
+          },
+          {
+            "id": "criminal_case_details",
+            "section": "other",
+            "type": "text",
+            "label": {
+              "en": "Case details",
+              "bn": "মামলার বিবরণ"
+            },
+            "required": true,
+            "maxLength": 500,
+            "showIf": {
+              "op": "is_true",
+              "field": "criminal_case"
+            }
+          },
+          {
+            "id": "class_x_year",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Class X pass year",
+              "bn": "মাধ্যমিক পাসের বছর"
+            },
+            "required": true,
+            "min": 1950,
+            "max": 2030,
+            "decimals": 0
+          },
+          {
+            "id": "hs_year",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Higher secondary pass year",
+              "bn": "উচ্চ মাধ্যমিক পাসের বছর"
+            },
+            "required": false,
+            "min": 1950,
+            "max": 2030,
+            "decimals": 0
+          },
+          {
+            "id": "class_x_percent",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Class X marks (percent)",
+              "bn": "মাধ্যমিকের নম্বর (শতাংশ)"
+            },
+            "required": true,
+            "min": 0,
+            "max": 100,
+            "decimals": 2
+          },
+          {
+            "id": "msp",
+            "section": "education",
+            "type": "yes_no",
+            "label": {
+              "en": "Served in the military",
+              "bn": "সামরিক বাহিনীতে কাজ করেছেন"
+            },
+            "required": true
+          },
+          {
+            "id": "msp_from",
+            "section": "education",
+            "type": "date",
+            "label": {
+              "en": "Service from",
+              "bn": "চাকরি শুরুর তারিখ"
+            },
+            "required": true,
+            "showIf": {
+              "op": "is_true",
+              "field": "msp"
+            }
+          },
+          {
+            "id": "msp_to",
+            "section": "education",
+            "type": "date",
+            "label": {
+              "en": "Service to",
+              "bn": "চাকরি শেষের তারিখ"
+            },
+            "required": true,
+            "showIf": {
+              "op": "is_true",
+              "field": "msp"
+            }
+          },
+          {
+            "id": "mobile",
+            "section": "contact",
+            "type": "text",
+            "label": {
+              "en": "Mobile number",
+              "bn": "মোবাইল নম্বর"
+            },
+            "required": true,
+            "maxLength": 20,
+            "format": "mobile_in",
+            "help": {
+              "en": "Ten digits, no country code.",
+              "bn": "দশ সংখ্যার নম্বর, দেশের কোড ছাড়া।"
+            }
+          }
+        ],
+        "crossFieldRules": [
+          {
+            "id": "hs_after_x",
+            "left": "hs_year",
+            "op": "gte",
+            "right": "class_x_year",
+            "offset": 2
+          },
+          {
+            "id": "msp_order",
+            "left": "msp_to",
+            "op": "gt",
+            "right": "msp_from"
+          }
+        ]
+      },
+      "eligibility": {
+        "rules": [
+          {
+            "id": "domicile_category",
+            "kind": "condition",
+            "when": {
+              "op": "eq",
+              "field": "domicile_state",
+              "value": "OT"
+            },
+            "check": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "UR"
+              ]
+            }
+          },
+          {
+            "id": "min_percent",
+            "kind": "condition",
+            "check": {
+              "op": "gte",
+              "field": "class_x_percent",
+              "value": 35
+            }
+          }
+        ]
+      },
+      "age": {
+        "birthDateField": "birth_date",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "ex_ye",
+            "minYears": 18,
+            "maxYears": 40,
+            "when": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E"
+              ]
+            }
+          },
+          {
+            "id": "ex_hv",
+            "minYears": 18,
+            "maxYears": 40,
+            "when": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "H",
+                "V"
+              ]
+            },
+            "minService": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            },
+            "minAgeAfterService": 18,
+            "serviceFields": {
+              "years": "service_years",
+              "months": "service_months",
+              "days": "service_days"
+            }
+          },
+          {
+            "id": "cv",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "eq",
+              "field": "sub_category",
+              "value": "C"
+            },
+            "minService": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            },
+            "minAgeAfterService": 18,
+            "serviceFields": {
+              "years": "service_years",
+              "months": "service_months",
+              "days": "service_days"
+            }
+          },
+          {
+            "id": "dept",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "is_true",
+              "field": "departmental"
+            }
+          },
+          {
+            "id": "ur_t",
+            "minYears": 18,
+            "maxYears": 33,
+            "when": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "category",
+                  "value": "UR"
+                },
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "T"
+                }
+              ]
+            }
+          },
+          {
+            "id": "ur",
+            "minYears": 18,
+            "maxYears": 30,
+            "when": {
+              "op": "eq",
+              "field": "category",
+              "value": "UR"
+            }
+          },
+          {
+            "id": "obc",
+            "minYears": 18,
+            "maxYears": 33,
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "OBC-A",
+                "OBC-B"
+              ]
+            }
+          },
+          {
+            "id": "scst_t",
+            "minYears": 18,
+            "maxYears": 38,
+            "when": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "in",
+                  "field": "category",
+                  "values": [
+                    "SC",
+                    "ST"
+                  ]
+                },
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "T"
+                }
+              ]
+            }
+          },
+          {
+            "id": "scst",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "SC",
+                "ST"
+              ]
+            }
+          }
+        ]
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F1",
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "SC",
+                "ST"
+              ]
+            },
+            "applicationFee": 0,
+            "processingCharge": 3000,
+            "channels": {
+              "online": 0,
+              "esahaj": 3000
+            }
+          },
+          {
+            "id": "F2",
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "UR",
+                "OBC-A",
+                "OBC-B"
+              ]
+            },
+            "applicationFee": 12000,
+            "processingCharge": 3000,
+            "channels": {
+              "online": 0,
+              "esahaj": 3000
+            }
+          }
+        ]
+      },
+      "documents": [
+        {
+          "id": "caste_cert",
+          "label": {
+            "en": "Caste certificate",
+            "bn": "জাতি শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "category",
+            "values": [
+              "SC",
+              "ST",
+              "OBC-A",
+              "OBC-B"
+            ]
+          }
+        },
+        {
+          "id": "ews_cert",
+          "label": {
+            "en": "EWS certificate",
+            "bn": "অর্থনৈতিকভাবে দুর্বল শ্রেণির শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "is_true",
+            "field": "ews"
+          }
+        },
+        {
+          "id": "discharge_cert",
+          "label": {
+            "en": "Discharge certificate",
+            "bn": "ডিসচার্জ শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "sub_category",
+            "values": [
+              "Y",
+              "E"
+            ]
+          }
+        },
+        {
+          "id": "service_cert",
+          "label": {
+            "en": "Service certificate",
+            "bn": "চাকরির শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "sub_category",
+            "values": [
+              "H",
+              "C",
+              "V"
+            ]
+          }
+        }
+      ]
+    },
+    "values": {
+      "full_name": "Rahim Sheikh",
+      "birth_date": "2000-06-15",
+      "gender": "M",
+      "marital_status": "U",
+      "domicile_state": "WB",
+      "category": "UR",
+      "sub_category": "N",
+      "departmental": false,
+      "religion": "R01",
+      "criminal_case": false,
+      "class_x_year": 2016,
+      "hs_year": 2018,
+      "class_x_percent": 62.5,
+      "msp": false,
+      "mobile": "9876543210"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "S1-v1",
+        "valuesUsed": {
+          "full_name": "Rahim Sheikh",
+          "birth_date": "2000-06-15",
+          "gender": "M",
+          "marital_status": "U",
+          "domicile_state": "WB",
+          "category": "UR",
+          "sub_category": "N",
+          "departmental": false,
+          "religion": "R01",
+          "criminal_case": false,
+          "class_x_year": 2016,
+          "hs_year": 2018,
+          "class_x_percent": 62.5,
+          "msp": false,
+          "mobile": "9876543210"
+        },
+        "visibleFields": [
+          "full_name",
+          "name_bn",
+          "birth_date",
+          "gender",
+          "marital_status",
+          "domicile_state",
+          "category",
+          "ews",
+          "sub_category",
+          "departmental",
+          "religion",
+          "criminal_case",
+          "class_x_year",
+          "hs_year",
+          "class_x_percent",
+          "msp",
+          "mobile"
+        ],
+        "requiredFields": [
+          "full_name",
+          "birth_date",
+          "gender",
+          "marital_status",
+          "domicile_state",
+          "category",
+          "ews",
+          "sub_category",
+          "departmental",
+          "religion",
+          "criminal_case",
+          "class_x_year",
+          "class_x_percent",
+          "msp",
+          "mobile"
+        ],
+        "fieldErrors": [
+          {
+            "path": "values.ews",
+            "code": "required",
+            "params": {}
+          }
+        ],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "ur",
+              "outcome": "meets",
+              "value": "2000-06-15",
+              "limits": {
+                "bornOnOrAfter": "1994-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            },
+            {
+              "ruleId": "min_percent",
+              "outcome": "meets",
+              "value": 62.5,
+              "limits": {
+                "min": 35
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F2",
+          "applicationFee": 12000,
+          "processingCharge": 3000,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 15000
+            },
+            {
+              "channel": "esahaj",
+              "charge": 3000,
+              "total": 18000
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  },
+  {
+    "id": "tc28-c-ot",
+    "tc": "TC-R1-09-28",
+    "config": {
+      "schemaVersion": 1,
+      "version": "S1-v1",
+      "form": {
+        "sections": [
+          {
+            "id": "personal",
+            "title": {
+              "en": "Personal details",
+              "bn": "ব্যক্তিগত তথ্য"
+            }
+          },
+          {
+            "id": "reservation",
+            "title": {
+              "en": "Reservation",
+              "bn": "সংরক্ষণ"
+            }
+          },
+          {
+            "id": "other",
+            "title": {
+              "en": "Other details",
+              "bn": "অন্যান্য তথ্য"
+            }
+          },
+          {
+            "id": "education",
+            "title": {
+              "en": "Education",
+              "bn": "শিক্ষাগত যোগ্যতা"
+            }
+          },
+          {
+            "id": "contact",
+            "title": {
+              "en": "Contact",
+              "bn": "যোগাযোগ"
+            }
+          }
+        ],
+        "fields": [
+          {
+            "id": "full_name",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Full name",
+              "bn": "পূর্ণ নাম"
+            },
+            "required": true,
+            "maxLength": 45,
+            "format": "name_en"
+          },
+          {
+            "id": "name_bn",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Name in Bengali",
+              "bn": "বাংলায় নাম"
+            },
+            "required": false,
+            "maxLength": 45,
+            "format": "name_bn"
+          },
+          {
+            "id": "birth_date",
+            "section": "personal",
+            "type": "date",
+            "label": {
+              "en": "Date of birth",
+              "bn": "জন্ম তারিখ"
+            },
+            "required": true
+          },
+          {
+            "id": "gender",
+            "section": "personal",
+            "type": "pick_list",
+            "label": {
+              "en": "Gender",
+              "bn": "লিঙ্গ"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "M",
+                "label": {
+                  "en": "Male",
+                  "bn": "পুরুষ"
+                }
+              },
+              {
+                "code": "F",
+                "label": {
+                  "en": "Female",
+                  "bn": "মহিলা"
+                }
+              },
+              {
+                "code": "T",
+                "label": {
+                  "en": "Third gender",
+                  "bn": "তৃতীয় লিঙ্গ"
+                }
+              }
+            ]
+          },
+          {
+            "id": "marital_status",
+            "section": "personal",
+            "type": "pick_list",
+            "label": {
+              "en": "Marital status",
+              "bn": "বৈবাহিক অবস্থা"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "U",
+                "label": {
+                  "en": "Unmarried",
+                  "bn": "অবিবাহিত"
+                }
+              },
+              {
+                "code": "M",
+                "label": {
+                  "en": "Married",
+                  "bn": "বিবাহিত"
+                }
+              }
+            ]
+          },
+          {
+            "id": "husband_name",
+            "section": "personal",
+            "type": "text",
+            "label": {
+              "en": "Husband's name",
+              "bn": "স্বামীর নাম"
+            },
+            "required": true,
+            "maxLength": 45,
+            "format": "name_en",
+            "showIf": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "F"
+                },
+                {
+                  "op": "eq",
+                  "field": "marital_status",
+                  "value": "M"
+                }
+              ]
+            }
+          },
+          {
+            "id": "domicile_state",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Domicile state",
+              "bn": "আবাসিক রাজ্য"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "WB",
+                "label": {
+                  "en": "West Bengal",
+                  "bn": "পশ্চিমবঙ্গ"
+                }
+              },
+              {
+                "code": "OT",
+                "label": {
+                  "en": "Other state",
+                  "bn": "অন্য রাজ্য"
+                }
+              }
+            ]
+          },
+          {
+            "id": "category",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Category",
+              "bn": "শ্রেণি"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "UR",
+                "label": {
+                  "en": "General",
+                  "bn": "সাধারণ"
+                }
+              },
+              {
+                "code": "SC",
+                "label": {
+                  "en": "Scheduled caste",
+                  "bn": "তফসিলি জাতি"
+                }
+              },
+              {
+                "code": "ST",
+                "label": {
+                  "en": "Scheduled tribe",
+                  "bn": "তফসিলি উপজাতি"
+                }
+              },
+              {
+                "code": "OBC-A",
+                "label": {
+                  "en": "Other backward class A",
+                  "bn": "অনগ্রসর শ্রেণি এ"
+                }
+              },
+              {
+                "code": "OBC-B",
+                "label": {
+                  "en": "Other backward class B",
+                  "bn": "অনগ্রসর শ্রেণি বি"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ews",
+            "section": "reservation",
+            "type": "yes_no",
+            "label": {
+              "en": "Economically weaker section",
+              "bn": "অর্থনৈতিকভাবে দুর্বল শ্রেণি"
+            },
+            "required": true,
+            "showIf": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "category",
+                  "value": "UR"
+                },
+                {
+                  "op": "eq",
+                  "field": "domicile_state",
+                  "value": "WB"
+                }
+              ]
+            }
+          },
+          {
+            "id": "sub_category",
+            "section": "reservation",
+            "type": "pick_list",
+            "label": {
+              "en": "Sub-category",
+              "bn": "উপ-শ্রেণি"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "N",
+                "label": {
+                  "en": "Not applicable",
+                  "bn": "প্রযোজ্য নয়"
+                }
+              },
+              {
+                "code": "Y",
+                "label": {
+                  "en": "Ex-serviceman, first group",
+                  "bn": "প্রাক্তন সৈনিক, প্রথম দল"
+                }
+              },
+              {
+                "code": "E",
+                "label": {
+                  "en": "Ex-serviceman, second group",
+                  "bn": "প্রাক্তন সৈনিক, দ্বিতীয় দল"
+                }
+              },
+              {
+                "code": "H",
+                "label": {
+                  "en": "Home guard",
+                  "bn": "হোম গার্ড"
+                }
+              },
+              {
+                "code": "C",
+                "label": {
+                  "en": "Civil volunteer",
+                  "bn": "সিভিক ভলান্টিয়ার"
+                }
+              },
+              {
+                "code": "V",
+                "label": {
+                  "en": "Village police",
+                  "bn": "গ্রাম পুলিশ"
+                }
+              }
+            ]
+          },
+          {
+            "id": "departmental",
+            "section": "reservation",
+            "type": "yes_no",
+            "label": {
+              "en": "Departmental candidate",
+              "bn": "বিভাগীয় প্রার্থী"
+            },
+            "required": true
+          },
+          {
+            "id": "service_years",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, years",
+              "bn": "চাকরির বছর"
+            },
+            "required": true,
+            "min": 0,
+            "max": 40,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "service_months",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, months",
+              "bn": "চাকরির মাস"
+            },
+            "required": true,
+            "min": 0,
+            "max": 11,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "service_days",
+            "section": "reservation",
+            "type": "number",
+            "label": {
+              "en": "Service, days",
+              "bn": "চাকরির দিন"
+            },
+            "required": true,
+            "min": 0,
+            "max": 29,
+            "decimals": 0,
+            "showIf": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E",
+                "H",
+                "C",
+                "V"
+              ]
+            }
+          },
+          {
+            "id": "religion",
+            "section": "other",
+            "type": "pick_list",
+            "label": {
+              "en": "Religion",
+              "bn": "ধর্ম"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "R01",
+                "label": {
+                  "en": "Hinduism",
+                  "bn": "হিন্দু"
+                }
+              },
+              {
+                "code": "R02",
+                "label": {
+                  "en": "Islam",
+                  "bn": "ইসলাম"
+                }
+              },
+              {
+                "code": "R03",
+                "label": {
+                  "en": "Christianity",
+                  "bn": "খ্রিস্টান"
+                }
+              },
+              {
+                "code": "R04",
+                "label": {
+                  "en": "Buddhism",
+                  "bn": "বৌদ্ধ"
+                }
+              },
+              {
+                "code": "R05",
+                "label": {
+                  "en": "Jainism",
+                  "bn": "জৈন"
+                }
+              },
+              {
+                "code": "R06",
+                "label": {
+                  "en": "Sikhism",
+                  "bn": "শিখ"
+                }
+              },
+              {
+                "code": "R07",
+                "label": {
+                  "en": "Other",
+                  "bn": "অন্যান্য"
+                }
+              },
+              {
+                "code": "R08",
+                "label": {
+                  "en": "Prefer not to say",
+                  "bn": "বলতে চাই না"
+                }
+              }
+            ]
+          },
+          {
+            "id": "criminal_case",
+            "section": "other",
+            "type": "yes_no",
+            "label": {
+              "en": "Criminal case pending",
+              "bn": "ফৌজদারি মামলা চলছে"
+            },
+            "required": true
+          },
+          {
+            "id": "criminal_case_details",
+            "section": "other",
+            "type": "text",
+            "label": {
+              "en": "Case details",
+              "bn": "মামলার বিবরণ"
+            },
+            "required": true,
+            "maxLength": 500,
+            "showIf": {
+              "op": "is_true",
+              "field": "criminal_case"
+            }
+          },
+          {
+            "id": "class_x_year",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Class X pass year",
+              "bn": "মাধ্যমিক পাসের বছর"
+            },
+            "required": true,
+            "min": 1950,
+            "max": 2030,
+            "decimals": 0
+          },
+          {
+            "id": "hs_year",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Higher secondary pass year",
+              "bn": "উচ্চ মাধ্যমিক পাসের বছর"
+            },
+            "required": false,
+            "min": 1950,
+            "max": 2030,
+            "decimals": 0
+          },
+          {
+            "id": "class_x_percent",
+            "section": "education",
+            "type": "number",
+            "label": {
+              "en": "Class X marks (percent)",
+              "bn": "মাধ্যমিকের নম্বর (শতাংশ)"
+            },
+            "required": true,
+            "min": 0,
+            "max": 100,
+            "decimals": 2
+          },
+          {
+            "id": "msp",
+            "section": "education",
+            "type": "yes_no",
+            "label": {
+              "en": "Served in the military",
+              "bn": "সামরিক বাহিনীতে কাজ করেছেন"
+            },
+            "required": true
+          },
+          {
+            "id": "msp_from",
+            "section": "education",
+            "type": "date",
+            "label": {
+              "en": "Service from",
+              "bn": "চাকরি শুরুর তারিখ"
+            },
+            "required": true,
+            "showIf": {
+              "op": "is_true",
+              "field": "msp"
+            }
+          },
+          {
+            "id": "msp_to",
+            "section": "education",
+            "type": "date",
+            "label": {
+              "en": "Service to",
+              "bn": "চাকরি শেষের তারিখ"
+            },
+            "required": true,
+            "showIf": {
+              "op": "is_true",
+              "field": "msp"
+            }
+          },
+          {
+            "id": "mobile",
+            "section": "contact",
+            "type": "text",
+            "label": {
+              "en": "Mobile number",
+              "bn": "মোবাইল নম্বর"
+            },
+            "required": true,
+            "maxLength": 20,
+            "format": "mobile_in",
+            "help": {
+              "en": "Ten digits, no country code.",
+              "bn": "দশ সংখ্যার নম্বর, দেশের কোড ছাড়া।"
+            }
+          }
+        ],
+        "crossFieldRules": [
+          {
+            "id": "hs_after_x",
+            "left": "hs_year",
+            "op": "gte",
+            "right": "class_x_year",
+            "offset": 2
+          },
+          {
+            "id": "msp_order",
+            "left": "msp_to",
+            "op": "gt",
+            "right": "msp_from"
+          }
+        ]
+      },
+      "eligibility": {
+        "rules": [
+          {
+            "id": "domicile_category",
+            "kind": "condition",
+            "when": {
+              "op": "eq",
+              "field": "domicile_state",
+              "value": "OT"
+            },
+            "check": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "UR"
+              ]
+            }
+          },
+          {
+            "id": "min_percent",
+            "kind": "condition",
+            "check": {
+              "op": "gte",
+              "field": "class_x_percent",
+              "value": 35
+            }
+          }
+        ]
+      },
+      "age": {
+        "birthDateField": "birth_date",
+        "referenceDate": "2024-01-01",
+        "bands": [
+          {
+            "id": "ex_ye",
+            "minYears": 18,
+            "maxYears": 40,
+            "when": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "Y",
+                "E"
+              ]
+            }
+          },
+          {
+            "id": "ex_hv",
+            "minYears": 18,
+            "maxYears": 40,
+            "when": {
+              "op": "in",
+              "field": "sub_category",
+              "values": [
+                "H",
+                "V"
+              ]
+            },
+            "minService": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            },
+            "minAgeAfterService": 18,
+            "serviceFields": {
+              "years": "service_years",
+              "months": "service_months",
+              "days": "service_days"
+            }
+          },
+          {
+            "id": "cv",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "eq",
+              "field": "sub_category",
+              "value": "C"
+            },
+            "minService": {
+              "years": 3,
+              "months": 0,
+              "days": 0
+            },
+            "minAgeAfterService": 18,
+            "serviceFields": {
+              "years": "service_years",
+              "months": "service_months",
+              "days": "service_days"
+            }
+          },
+          {
+            "id": "dept",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "is_true",
+              "field": "departmental"
+            }
+          },
+          {
+            "id": "ur_t",
+            "minYears": 18,
+            "maxYears": 33,
+            "when": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "eq",
+                  "field": "category",
+                  "value": "UR"
+                },
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "T"
+                }
+              ]
+            }
+          },
+          {
+            "id": "ur",
+            "minYears": 18,
+            "maxYears": 30,
+            "when": {
+              "op": "eq",
+              "field": "category",
+              "value": "UR"
+            }
+          },
+          {
+            "id": "obc",
+            "minYears": 18,
+            "maxYears": 33,
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "OBC-A",
+                "OBC-B"
+              ]
+            }
+          },
+          {
+            "id": "scst_t",
+            "minYears": 18,
+            "maxYears": 38,
+            "when": {
+              "op": "all",
+              "of": [
+                {
+                  "op": "in",
+                  "field": "category",
+                  "values": [
+                    "SC",
+                    "ST"
+                  ]
+                },
+                {
+                  "op": "eq",
+                  "field": "gender",
+                  "value": "T"
+                }
+              ]
+            }
+          },
+          {
+            "id": "scst",
+            "minYears": 18,
+            "maxYears": 35,
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "SC",
+                "ST"
+              ]
+            }
+          }
+        ]
+      },
+      "fee": {
+        "rows": [
+          {
+            "id": "F1",
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "SC",
+                "ST"
+              ]
+            },
+            "applicationFee": 0,
+            "processingCharge": 3000,
+            "channels": {
+              "online": 0,
+              "esahaj": 3000
+            }
+          },
+          {
+            "id": "F2",
+            "when": {
+              "op": "in",
+              "field": "category",
+              "values": [
+                "UR",
+                "OBC-A",
+                "OBC-B"
+              ]
+            },
+            "applicationFee": 12000,
+            "processingCharge": 3000,
+            "channels": {
+              "online": 0,
+              "esahaj": 3000
+            }
+          }
+        ]
+      },
+      "documents": [
+        {
+          "id": "caste_cert",
+          "label": {
+            "en": "Caste certificate",
+            "bn": "জাতি শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "category",
+            "values": [
+              "SC",
+              "ST",
+              "OBC-A",
+              "OBC-B"
+            ]
+          }
+        },
+        {
+          "id": "ews_cert",
+          "label": {
+            "en": "EWS certificate",
+            "bn": "অর্থনৈতিকভাবে দুর্বল শ্রেণির শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "is_true",
+            "field": "ews"
+          }
+        },
+        {
+          "id": "discharge_cert",
+          "label": {
+            "en": "Discharge certificate",
+            "bn": "ডিসচার্জ শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "sub_category",
+            "values": [
+              "Y",
+              "E"
+            ]
+          }
+        },
+        {
+          "id": "service_cert",
+          "label": {
+            "en": "Service certificate",
+            "bn": "চাকরির শংসাপত্র"
+          },
+          "requiredIf": {
+            "op": "in",
+            "field": "sub_category",
+            "values": [
+              "H",
+              "C",
+              "V"
+            ]
+          }
+        }
+      ]
+    },
+    "values": {
+      "full_name": "Rahim Sheikh",
+      "birth_date": "2000-06-15",
+      "gender": "M",
+      "marital_status": "U",
+      "domicile_state": "OT",
+      "category": "UR",
+      "sub_category": "N",
+      "departmental": false,
+      "religion": "R01",
+      "criminal_case": false,
+      "class_x_year": 2016,
+      "hs_year": 2018,
+      "class_x_percent": 62.5,
+      "msp": false,
+      "mobile": "9876543210"
+    },
+    "expected": {
+      "parse": {
+        "ok": true
+      },
+      "result": {
+        "configVersion": "S1-v1",
+        "valuesUsed": {
+          "full_name": "Rahim Sheikh",
+          "birth_date": "2000-06-15",
+          "gender": "M",
+          "marital_status": "U",
+          "domicile_state": "OT",
+          "category": "UR",
+          "sub_category": "N",
+          "departmental": false,
+          "religion": "R01",
+          "criminal_case": false,
+          "class_x_year": 2016,
+          "hs_year": 2018,
+          "class_x_percent": 62.5,
+          "msp": false,
+          "mobile": "9876543210"
+        },
+        "visibleFields": [
+          "full_name",
+          "name_bn",
+          "birth_date",
+          "gender",
+          "marital_status",
+          "domicile_state",
+          "category",
+          "sub_category",
+          "departmental",
+          "religion",
+          "criminal_case",
+          "class_x_year",
+          "hs_year",
+          "class_x_percent",
+          "msp",
+          "mobile"
+        ],
+        "requiredFields": [
+          "full_name",
+          "birth_date",
+          "gender",
+          "marital_status",
+          "domicile_state",
+          "category",
+          "sub_category",
+          "departmental",
+          "religion",
+          "criminal_case",
+          "class_x_year",
+          "class_x_percent",
+          "msp",
+          "mobile"
+        ],
+        "fieldErrors": [],
+        "eligibility": {
+          "overall": "eligible",
+          "rules": [
+            {
+              "ruleId": "age",
+              "bandId": "ur",
+              "outcome": "meets",
+              "value": "2000-06-15",
+              "limits": {
+                "bornOnOrAfter": "1994-01-01",
+                "bornOnOrBefore": "2006-01-01"
+              }
+            },
+            {
+              "ruleId": "domicile_category",
+              "outcome": "meets",
+              "value": "UR",
+              "limits": {
+                "values": [
+                  "UR"
+                ]
+              }
+            },
+            {
+              "ruleId": "min_percent",
+              "outcome": "meets",
+              "value": 62.5,
+              "limits": {
+                "min": 35
+              }
+            }
+          ]
+        },
+        "fee": {
+          "ok": true,
+          "rowId": "F2",
+          "applicationFee": 12000,
+          "processingCharge": 3000,
+          "channels": [
+            {
+              "channel": "online",
+              "charge": 0,
+              "total": 15000
+            },
+            {
+              "channel": "esahaj",
+              "charge": 3000,
+              "total": 18000
+            }
+          ]
+        },
+        "requiredDocuments": []
+      }
+    }
+  }
+]
