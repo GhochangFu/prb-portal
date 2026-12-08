@@ -184,6 +184,7 @@
   "profile.saved.aadhaar": "Aadhaar number saved.",
   "profile.conflict": "Your profile changed in another window. Your changes are not saved. Reload the page to see the new details.",
   "profile.failed": "We could not save your changes. Try again.",
+  "profile.mastersFailed": "We could not load the list. Reload the page.",
   "profile.field.level": "Level",
   "profile.field.board": "Board",
   "profile.select.level": "Select level",

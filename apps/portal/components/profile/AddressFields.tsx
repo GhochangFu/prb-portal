@@ -41,25 +41,24 @@ export function AddressFields({
     <fieldset className="rb-fieldset rb-group">
       <legend className="rb-legend">{legend}</legend>
       {text('line')}
-      <div className="rb-grid-2">
-        <MasterSelects
-          lang={lang}
-          prefix={prefix}
-          stored={
-            stored === null
-              ? undefined
-              : {
-                  districtCode: stored.district.code,
-                  subdivisionCode: stored.subdivision.code,
-                  policeStationCode: stored.policeStation.code,
-                }
-          }
-          errorOf={errorOf}
-        />
+      <MasterSelects
+        lang={lang}
+        prefix={prefix}
+        stored={
+          stored === null
+            ? undefined
+            : {
+                districtCode: stored.district.code,
+                subdivisionCode: stored.subdivision.code,
+                policeStationCode: stored.policeStation.code,
+              }
+        }
+        errorOf={errorOf}
+      >
         {text('postOffice')}
         {text('pinCode', { inputMode: 'numeric', width: 'sm' })}
         {text('railwayStation')}
-      </div>
+      </MasterSelects>
     </fieldset>
   );
 }
