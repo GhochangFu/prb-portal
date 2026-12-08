@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { withAudit } from '@prb/audit';
 import { rejection, withAdmin } from '@prb/test-world';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   STAFF_OBJECT_TYPE,
@@ -66,34 +67,36 @@ interface ChangeRow {
   new_row: Record<string, unknown> | null;
 }
 
-async function adminQuery<R extends object>(text: string, values: unknown[] = []): Promise<R[]> {
-  return withAdmin(world.pg, CENTRAL, async (admin) => {
-    const result = await admin.query<R>(text, values);
-    return result.rows;
-  });
+// The rows of 1 query of a superuser client on prb_central.
+async function adminRows<R>(run: (admin: pg.Client) => Promise<{ rows: R[] }>): Promise<R[]> {
+  return withAdmin(world.pg, CENTRAL, async (admin) => (await run(admin)).rows);
 }
 
 async function maxIds(): Promise<{ change: number; event: number }> {
-  const rows = await adminQuery<{ change: number; event: number }>(
-    `select (select coalesce(max(id), 0)::int from audit_change) as change,
-      (select coalesce(max(id), 0)::int from audit_event) as event`,
+  const rows = await adminRows((admin) =>
+    admin.query<{ change: number; event: number }>(
+      'select (select coalesce(max(id), 0)::int from audit_change) as change, (select coalesce(max(id), 0)::int from audit_event) as event',
+    ),
   );
   return rows[0] ?? { change: 0, event: 0 };
 }
 
 // The audit_change rows of the table with an id above `after`, in order.
 async function changesOf(table: string, after: number): Promise<ChangeRow[]> {
-  return adminQuery<ChangeRow>(
-    'select table_name, operation, old_row, new_row from audit_change where table_name = $1 and id > $2 order by id',
-    [table, after],
+  return adminRows((admin) =>
+    admin.query<ChangeRow>(
+      'select table_name, operation, old_row, new_row from audit_change where table_name = $1 and id > $2 order by id',
+      [table, after],
+    ),
   );
 }
 
 // The full text of each row of audit_change and audit_event.
 async function auditTexts(): Promise<string> {
-  const rows = await adminQuery<{ t: string }>(
-    `select pg_catalog.row_to_json(c)::text as t from audit_change c
-     union all select pg_catalog.row_to_json(e)::text from audit_event e`,
+  const rows = await adminRows((admin) =>
+    admin.query<{ t: string }>(
+      'select pg_catalog.row_to_json(c)::text as t from audit_change c union all select pg_catalog.row_to_json(e)::text from audit_event e',
+    ),
   );
   return rows.map((row) => row.t).join('\n');
 }
@@ -117,9 +120,11 @@ describe('the staff store', () => {
     expect(conflict.message).not.toContain('@');
     expect(JSON.stringify(conflict)).not.toContain(email.split('@')[0]);
 
-    const rows = await adminQuery<{ id: string }>(
-      'select id::text as id from staff_account where lower(email) = $1',
-      [email],
+    const rows = await adminRows((admin) =>
+      admin.query<{ id: string }>(
+        'select id::text as id from staff_account where lower(email) = $1',
+        [email],
+      ),
     );
     expect(rows).toEqual([{ id: first.id }]);
     expect(await maxIds()).toEqual(before);
@@ -295,9 +300,11 @@ describe('the staff store', () => {
         useRecoveryCode(trx, { accountId: other.id, codeHash: hashes[1] ?? '', now: T1 }),
       ),
     ).toBe(false);
-    const rows = await adminQuery<{ used: number }>(
-      'select count(*)::int as used from staff_recovery_code where account_id = $1 and used_at is not null',
-      [sa.id],
+    const rows = await adminRows((admin) =>
+      admin.query<{ used: number }>(
+        'select count(*)::int as used from staff_recovery_code where account_id = $1 and used_at is not null',
+        [sa.id],
+      ),
     );
     expect(rows).toEqual([{ used: 1 }]);
   });
@@ -367,9 +374,11 @@ describe('the staff store', () => {
     const account = await findStaffById(world.db, sa.id);
     expect(account?.totpSecretEnc).toBeNull();
     expect(account?.totpEnabledAt).toBeNull();
-    const codes = await adminQuery<{ code_hash: string; used_at: Date | null }>(
-      'select code_hash, used_at from staff_recovery_code where account_id = $1',
-      [sa.id],
+    const codes = await adminRows((admin) =>
+      admin.query<{ code_hash: string; used_at: Date | null }>(
+        'select code_hash, used_at from staff_recovery_code where account_id = $1',
+        [sa.id],
+      ),
     );
     expect(codes).toHaveLength(4);
     for (const code of codes) {
