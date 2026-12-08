@@ -582,16 +582,35 @@ function deepFreeze(root: object): void {
  * Checks the structure of a configuration and makes a clean, frozen copy. The input is never
  * changed and never run. The function never throws.
  */
+/**
+ * Gives 1 `too_deep` for each place where the copy stopped at the depth limit, and drops the other
+ * errors: the input is refused as a whole. A condition that is too deep has its own `too_deep`
+ * above this place.
+ */
+function reportDeep(deep: readonly string[], errors: ErrorList): void {
+  if (deep.length === 0) {
+    return;
+  }
+  errors.keepOnly('too_deep');
+  for (const path of deep) {
+    if (!errors.hasCodeAtOrAbove('too_deep', path)) {
+      errors.add(path, 'too_deep', { max: LIMITS.copyDepth });
+    }
+  }
+}
+
 export function parseRuleConfig(input: unknown): ParseResult {
   try {
     const errors = new ErrorList();
-    const copy = snapshot(input, errors, '');
+    const deep: string[] = [];
+    const copy = snapshot(input, errors, '', deep);
     const state: SchemaState = { errors, conditionCount: 0, conditions: [], fields: [] };
     const root = asObject(copy, '', errors);
     if (root !== null) {
       checkRoot(root, state);
       checkReferences(root, state);
     }
+    reportDeep(deep, errors);
     if (errors.size > 0) {
       return { ok: false, errors: errors.sorted() };
     }

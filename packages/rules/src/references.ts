@@ -3,7 +3,7 @@ import { ErrorList, childPath, echo, indexPath } from './errors.js';
 import { COMPARE_OPS, LIMITS, MAX_LIST, MAX_SECTIONS, SERVICE_KEYS } from './limits.js';
 import { fieldId, isValid, optionCode, otherId } from './leaf.js';
 import type { FieldRecord, SchemaState } from './condition-schema.js';
-import { isSnapObject } from './snapshot.js';
+import { INVALID, isSnapObject } from './snapshot.js';
 import type { Snap, SnapObject } from './snapshot.js';
 
 /** A field for the loop search: its id, the path of its "show field if", and the fields it names. */
@@ -238,6 +238,9 @@ function checkValue(
 ): void {
   const at = childPath(path, 'value');
   const value = node.value;
+  if (value === INVALID) {
+    return;
+  }
   switch (info.record.type) {
     case 'pick_list': {
       if (typeof value !== 'string') {

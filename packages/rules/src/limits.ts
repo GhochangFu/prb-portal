@@ -11,6 +11,7 @@ export const LIMITS = {
   candidateKeys: 1_000,
   echoLength: 64,
   copyDepth: 64,
+  maxCopyErrors: 1_000,
 } as const;
 
 /** The field types of a form. */

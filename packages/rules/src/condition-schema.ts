@@ -43,14 +43,19 @@ interface Item {
 type Failure = 'too_deep' | 'too_large' | null;
 
 function checkField(node: SnapObject, path: string, errors: ErrorList): void {
-  if (!isValid(fieldId, node.field)) {
+  if (node.field !== INVALID && !isValid(fieldId, node.field)) {
     errors.add(childPath(path, 'field'), 'invalid_value');
   }
 }
 
 function checkValue(node: SnapObject, path: string, errors: ErrorList): void {
   const value = node.value;
-  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+  if (
+    value !== INVALID &&
+    typeof value !== 'string' &&
+    typeof value !== 'number' &&
+    typeof value !== 'boolean'
+  ) {
     errors.add(childPath(path, 'value'), 'invalid_value');
   }
 }

@@ -1082,12 +1082,12 @@ describe('TC-R1-09-20 gives all errors of a large condition', () => {
 });
 
 describe('TC-R1-09-19 (marker) a value that is not JSON data gives 1 error', () => {
-  function withCheck(check: unknown): JsonObject {
+  function withCheck(check: Record<string, unknown>): JsonObject {
     return s1((c) => {
       listOf(objectOf(c, 'eligibility'), 'rules').push({
         id: 'extra_rule',
         kind: 'condition',
-        check,
+        check: check as JsonObject,
       });
     });
   }
@@ -1103,10 +1103,10 @@ describe('TC-R1-09-19 (marker) a value that is not JSON data gives 1 error', () 
 
   it('(marker) gives too_deep for an input nested more than 64 levels', () => {
     const config = s1();
-    let node: Record<string, unknown> = {};
+    let node: JsonObject = {};
     objectOf(config, 'form').fields = [node];
     for (let level = 0; level < 100; level += 1) {
-      const child: Record<string, unknown> = {};
+      const child: JsonObject = {};
       node.label = child;
       node = child;
     }

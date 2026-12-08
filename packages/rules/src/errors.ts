@@ -14,6 +14,25 @@ export class ErrorList {
     return this.items.length;
   }
 
+  /** True when an error with `code` is at `path` or at a path above it. */
+  hasCodeAtOrAbove(code: string, path: string): boolean {
+    return this.items.some(
+      (item) =>
+        item.code === code &&
+        (item.path === path ||
+          item.path === '' ||
+          path.startsWith(`${item.path}.`) ||
+          path.startsWith(`${item.path}[`)),
+    );
+  }
+
+  /** Removes all errors with a code other than `code`. */
+  keepOnly(code: string): void {
+    const kept = this.items.filter((item) => item.code === code);
+    this.items.length = 0;
+    this.items.push(...kept);
+  }
+
   /** Removes all errors. */
   clear(): void {
     this.items.length = 0;

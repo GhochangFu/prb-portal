@@ -58,6 +58,7 @@ function read(
   depth: number,
   errors: ErrorList,
   budget: { left: number },
+  deep: string[],
 ): Read {
   budget.left -= 1;
   if (budget.left < 0) {
@@ -78,6 +79,7 @@ function read(
     return { value: INVALID };
   }
   if (depth > LIMITS.copyDepth) {
+    deep.push(path);
     return { value: TOO_DEEP };
   }
   if (Array.isArray(source)) {
@@ -103,6 +105,17 @@ function read(
   return { value: target, frame: { source, target, path, depth } };
 }
 
+/**
+ * True when the copy must stop: the budget is used up, or the copy has added more errors than
+ * `LIMITS.maxCopyErrors`. Then the budget is set to the overrun state.
+ */
+function stopped(copyErrors: number, budget: { left: number }): boolean {
+  if (copyErrors > LIMITS.maxCopyErrors) {
+    budget.left = -1;
+  }
+  return budget.left < 0;
+}
+
 /** Defines an own data property. This is safe for the key `__proto__`. */
 function define(target: SnapObject, key: string, value: Snap): void {
   Object.defineProperty(target, key, {
@@ -126,19 +139,29 @@ function ownValue(source: object, key: string): { found: boolean; value: unknown
  * Makes a clean copy of the input in one loop with a stack. An object of the copy has a `null`
  * prototype. A value that is not JSON data gives `invalid_value` and the marker `INVALID`.
  */
-export function snapshot(input: unknown, errors: ErrorList, rootPath: string): Snap {
+export function snapshot(
+  input: unknown,
+  errors: ErrorList,
+  rootPath: string,
+  deep: string[],
+): Snap {
   const budget = { left: MAX_VALUES };
-  const first = read(input, rootPath, 0, errors, budget);
+  const base = errors.size;
+  const first = read(input, rootPath, 0, errors, budget, deep);
   const stack: Frame[] = first.frame === undefined ? [] : [first.frame];
   for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
     if (budget.left < 0) {
       // The copy is too large. Stop here: the rest of the frames would only add markers.
       errors.clear();
+      deep.length = 0;
       return TOO_LARGE;
     }
     const { source, target, path, depth } = frame;
     if (Array.isArray(target)) {
       for (let index = 0; index < (source as unknown[]).length; index += 1) {
+        if (stopped(errors.size - base + deep.length, budget)) {
+          break;
+        }
         const childAt = indexPath(path, index);
         const own = ownValue(source, String(index));
         if (!own.found) {
@@ -147,7 +170,7 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
           target.push(INVALID);
           continue;
         }
-        const child = read(own.value, childAt, depth + 1, errors, budget);
+        const child = read(own.value, childAt, depth + 1, errors, budget, deep);
         target.push(child.value);
         if (child.frame !== undefined) {
           stack.push(child.frame);
@@ -155,6 +178,9 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
       }
     } else {
       for (const key of Object.keys(source)) {
+        if (stopped(errors.size - base + deep.length, budget)) {
+          break;
+        }
         const childAt = keyPath(path, key);
         const own = ownValue(source, key);
         if (!own.found) {
@@ -163,7 +189,7 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
           define(target, key, INVALID);
           continue;
         }
-        const child = read(own.value, childAt, depth + 1, errors, budget);
+        const child = read(own.value, childAt, depth + 1, errors, budget, deep);
         define(target, key, child.value);
         if (child.frame !== undefined) {
           stack.push(child.frame);
@@ -171,8 +197,9 @@ export function snapshot(input: unknown, errors: ErrorList, rootPath: string): S
       }
     }
   }
-  if (budget.left < 0) {
+  if (stopped(errors.size - base + deep.length, budget)) {
     errors.clear();
+    deep.length = 0;
     return TOO_LARGE;
   }
   return first.value;
