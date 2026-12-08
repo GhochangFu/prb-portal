@@ -79,6 +79,13 @@ export interface LoginChange {
   write?: (trx: Transaction<unknown>) => Promise<void>;
 }
 
+// The account can log in to the admin group: it is active, and its role is not vle_operator (design
+// §5.1: the VLE requests are in the candidate group). Step 2 and the enrolment check it again: the
+// status or the role can change after step 1.
+export function canLogIn(account: StaffAccount | undefined): account is StaffAccount {
+  return account?.status === 'active' && account.role !== 'vle_operator';
+}
+
 // The login is refused with 429 when the take is not allowed.
 function enforce(take: AttemptTake): void {
   if (!take.allowed) {
@@ -199,12 +206,7 @@ export class StaffLoginService {
         : await hasher.verify(account.passwordHash, password);
     // A vle_operator account never logs in to the admin group (design §5.1: the VLE requests are
     // in the candidate group). It is refused as a wrong password, after the same hash work.
-    if (
-      account === undefined ||
-      !verified ||
-      account.status !== 'active' ||
-      account.role === 'vle_operator'
-    ) {
+    if (account === undefined || !verified || !canLogIn(account)) {
       const { locked } = await passwordTries.fail(subject);
       const accountField = account === undefined ? {} : { accountId: account.id };
       this.logger.info(
@@ -248,7 +250,7 @@ export class StaffLoginService {
     const { db, pending, secondFactorTries } = this.runtime;
     await this.takeIp(input.ip);
     const account = await findStaffById(db, input.pending.record.accountId);
-    if (account?.status !== 'active') {
+    if (!canLogIn(account)) {
       await pending.end(input.pending.token);
       throw new UnauthorizedException();
     }

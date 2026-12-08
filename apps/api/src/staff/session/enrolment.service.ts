@@ -36,6 +36,7 @@ import { STAFF_RUNTIME } from '../tokens.js';
 import { staffAccountSubject } from './attempts.store.js';
 import {
   StaffLoginService,
+  canLogIn,
   type PendingLogin,
   type StaffLoginContext,
 } from './staff-login.service.js';
@@ -57,7 +58,7 @@ export class EnrolmentService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // Throws 401 (no account or not active), 409 already_enrolled, 409 enrolment_started, 500.
+  // Throws 401 (no account, not active or vle_operator), 409 already_enrolled, 409 enrolment_started, 500.
   start(
     input: { pending: PendingLogin } & StaffLoginContext,
   ): Promise<{ secret: string; otpauthUri: string }> {
@@ -95,10 +96,11 @@ export class EnrolmentService {
     }
   }
 
-  // The active account of the pending state. Else the pending state ends and the answer is 401.
+  // The account of the pending state, when it can log in (canLogIn: active, not vle_operator).
+  // Else the pending state ends and the answer is 401.
   private async accountOf(pending: PendingLogin): Promise<StaffAccount> {
     const account = await findStaffById(this.runtime.db, pending.record.accountId);
-    if (account?.status !== 'active') {
+    if (!canLogIn(account)) {
       await this.runtime.pending.end(pending.token);
       throw new UnauthorizedException();
     }

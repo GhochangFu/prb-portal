@@ -251,6 +251,8 @@ export class StaffAdminService {
 
   // 404, 409 self_change_refused, 409 no_change, 409 grants_exist, 409 last_super_admin, 422
   // invalid_role, 422 reason_required. The sessions stay: the guard reads the role at each request.
+  // Only a change to vle_operator ends each session of the account after the commit (design §5.1:
+  // that role has no session in the admin group).
   changeRole(call: AdminCall, id: string, role: string, reason?: string): Promise<void> {
     return this.guarded(call, async () => {
       notSelf(call, id);
@@ -259,6 +261,7 @@ export class StaffAdminService {
       for (let run = 0; run < ROLE_CHANGE_RUNS; run += 1) {
         try {
           await this.changeRoleOnce(call, id, role, why);
+          if (role === 'vle_operator') await this.runtime.sessions.endAll(id);
           return;
         } catch (error) {
           if (!(error instanceof StaleTarget)) throw error;

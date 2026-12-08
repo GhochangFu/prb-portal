@@ -10,8 +10,9 @@
 // 5. A pending route: the pending cookie and its pending state, else 401; !sameSite gives 403.
 // 6. A session or permission route: only the cookie __Host-prb_staff (never the header
 //    Authorization), else 401. A request from another site does not move the idle end.
-// 7. The account and its active grants. No account or not active: all its sessions end, then 401.
-//    !sameSite gives 403.
+// 7. The account and its active grants. No account, not active, or the role vle_operator (design
+//    §5.1: the VLE requests are in the candidate group): all its sessions end, then 401. !sameSite
+//    gives 403.
 // 8. An account that must change its password: 403 password_change_required, except on a session
 //    route with whenPasswordMustChange. A permission route: allows() of @prb/staff with the target
 //    of the path parameters, else 403 (the body does not name the permission).
@@ -164,7 +165,7 @@ export class StaffGuard implements CanActivate {
       );
       throw new InternalServerErrorException();
     }
-    if (account?.status !== 'active') {
+    if (account?.status !== 'active' || account.role === 'vle_operator') {
       await this.redisStep(req, () => sessions.endAll(record.accountId));
       throw new UnauthorizedException();
     }
