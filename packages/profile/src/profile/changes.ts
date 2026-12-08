@@ -1,0 +1,45 @@
+// The difference between the stored values of a section and the values of a change (planner
+// decision P12). The audit event of a change holds only the keys that change, with the old and the
+// new value. No difference means that the save writes nothing (a retry after a lost answer).
+import type { ProfileRow, SectionChange } from './store.js';
+
+export interface SectionDiff {
+  oldValue: Record<string, unknown>;
+  newValue: Record<string, unknown>;
+}
+
+// Adds each key of next whose value is not the value of the same key of stored.
+function diffOf(
+  stored: Record<string, unknown>,
+  next: Record<string, unknown>,
+  same: (key: string) => boolean,
+): SectionDiff | null {
+  const oldValue: Record<string, unknown> = {};
+  const newValue: Record<string, unknown> = {};
+  for (const key of Object.keys(next)) {
+    if (same(key)) continue;
+    oldValue[key] = stored[key];
+    newValue[key] = next[key];
+  }
+  return Object.keys(newValue).length === 0 ? null : { oldValue, newValue };
+}
+
+// The changed keys of the section with the old and the new values, or null when the values of the
+// section are the same as the stored values. No row: each stored value is null.
+export function sectionDiff(
+  row: ProfileRow | undefined,
+  change: Exclude<SectionChange, { section: 'aadhaar' }>,
+): SectionDiff | null {
+  if (change.section === 'personal') {
+    const stored: Record<string, unknown> = {
+      fatherName: row?.fatherName ?? null,
+      motherName: row?.motherName ?? null,
+      gender: row?.gender ?? null,
+      category: row?.category ?? null,
+    };
+    const next: Record<string, unknown> = { ...change.values };
+    return diffOf(stored, next, (key) => stored[key] === next[key]);
+  }
+  // The other sections come with their routes.
+  throw new Error('profile_section_not_supported');
+}

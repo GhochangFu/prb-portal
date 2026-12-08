@@ -1046,6 +1046,8 @@ another account: the account is always the account of the session.
 Each body is strict: an unknown key, a missing key or a value of a wrong type gives `400`
 `bad_request`. A token field is a text of 1 to 100 characters; a token of a bad form gives the same
 `422` as a used token. `ACC` is `{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}`.
+A JSON body of the candidate group has at most 16384 bytes; a larger body gives `413`
+`payload_too_large`.
 
 | Route                                 | Session                          | Body                                                          | Answers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------- | -------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1079,6 +1081,10 @@ Each body is strict: an unknown key, a missing key or a value of a wrong type gi
 Each error body is exactly `{ "error": <code>, "requestId": <uuid> }`. No answer shows a technical
 detail, a value of a row or whether an account exists (only the person who can read the code
 of a number or an address learns that it has an account).
+Only `profile_invalid` also has `fields`:
+`{ "error": "profile_invalid", "fields": [{ "path", "code" }], "requestId" }`, with 1 item for each
+field that fails, in the order of the body (for example `{ "path": "permanent.pinCode", "code":
+"pin_invalid" }`). An item never holds the value.
 
 | Code                      | Status | When                                                                                                                              |
 | ------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -1099,6 +1105,9 @@ of a number or an address learns that it has an account).
 | `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                                                           |
 | `current_password_wrong`  | 422    | The current password of a password change is wrong.                                                                               |
 | `password_same`           | 422    | The new password of a password change is the current password (after NFC).                                                        |
+| `profile_invalid`         | 422    | A field of a profile change fails a rule (also a master code). The body also has `fields`.                                        |
+| `profile_changed`         | 409    | The `version` of a profile change is not the stored version, and the values are not the stored values.                            |
+| `aadhaar_invalid`         | 422    | The Aadhaar number is not 12 digits, starts with 0 or 1, or has a wrong check digit.                                              |
 | `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).                                               |
 | `too_many_requests`       | 429    | A limit, the login lock or the day limit of the password change. `Retry-After` gives the whole seconds to wait.                   |
 | `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message.                                           |

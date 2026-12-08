@@ -1,10 +1,11 @@
-// The read functions of the profile row and of the masters of a stored address. Each statement is
-// a fixed text; each value is a parameter.
+// The read and write functions of the profile row and the read function of the masters of a stored
+// address. Each statement is a fixed text; each value is a parameter.
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { AadhaarCipherText } from '../aadhaar/crypto.js';
-import type { AddressValues } from '../rules/address.js';
+import type { AddressSection, AddressValues } from '../rules/address.js';
 import type { EducationItem } from '../rules/education.js';
 import type { LanguageItem } from '../rules/languages.js';
+import type { PersonalValues } from '../rules/personal.js';
 
 export interface ProfileRow {
   accountId: string;
@@ -213,4 +214,54 @@ export async function readAddressMasters(
       active: row.p_active,
     },
   };
+}
+
+// The change of 1 section of the profile, with the values after the field rules.
+export type SectionChange =
+  | { section: 'personal'; values: PersonalValues }
+  | { section: 'address'; values: AddressSection }
+  | { section: 'education'; items: EducationItem[] }
+  | { section: 'languages'; items: LanguageItem[] }
+  | { section: 'aadhaar'; value: AadhaarCipherText | null };
+
+// The first version of a new row.
+const FIRST_VERSION = 1;
+
+// The rows that a statement of writeSection gave back: 1 row with the new version, or no row.
+function versionOfResult(rows: readonly { version: number }[]): number | undefined {
+  return rows[0]?.version;
+}
+
+// Writes the section. expectedVersion 0: a new row with version 1, only when the account has no
+// row. Else: the columns of the section change and the version goes up by 1, only when the stored
+// version is expectedVersion. Gives the new version, or undefined when no row was written (another
+// change won). Call it in withAudit: the audit trigger records the row change.
+export async function writeSection(
+  trx: Transaction<unknown>,
+  accountId: string,
+  expectedVersion: number,
+  change: SectionChange,
+): Promise<number | undefined> {
+  if (change.section === 'personal') {
+    const { fatherName, motherName, gender, category } = change.values;
+    if (expectedVersion === 0) {
+      const result = await sql<{ version: number }>`
+        insert into candidate_profile (account_id, version, father_name, mother_name, gender,
+                                       category)
+        values (${accountId}, ${FIRST_VERSION}, ${fatherName}, ${motherName}, ${gender},
+                ${category})
+        on conflict (account_id) do nothing
+        returning version`.execute(trx);
+      return versionOfResult(result.rows);
+    }
+    const result = await sql<{ version: number }>`
+      update candidate_profile
+         set father_name = ${fatherName}, mother_name = ${motherName}, gender = ${gender},
+             category = ${category}, version = version + 1, updated_at = now()
+       where account_id = ${accountId} and version = ${expectedVersion}
+       returning version`.execute(trx);
+    return versionOfResult(result.rows);
+  }
+  // The statements of the other sections come with their routes.
+  throw new Error('profile_section_not_supported');
 }
