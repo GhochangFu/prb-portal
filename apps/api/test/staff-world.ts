@@ -517,7 +517,7 @@ export function useStaffWorld(): () => StaffWorld {
           now: at,
         });
         if (totpSecret !== null) {
-          const totpSecretEnc = encryptTotpSecret(totpKey, totpSecret);
+          const totpSecretEnc = encryptTotpSecret(totpKey, totpSecret, id);
           await setTotpSecret(trx, { id, totpSecretEnc, now: at });
           await enableTotp(trx, { id, expectedSecretEnc: totpSecretEnc, now: at });
         }

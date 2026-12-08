@@ -353,7 +353,7 @@ export class StaffLoginService {
   // later than the last accepted step (each code 1 time).
   private async checkCode(accountId: string, secretEnc: string, code: string): Promise<boolean> {
     const { config, now, totpSteps } = this.runtime;
-    const secret = decryptTotpSecret(config.totpKey, secretEnc);
+    const secret = decryptTotpSecret(config.totpKey, secretEnc, accountId);
     const step = matchTotpStep(secret, code, now().getTime());
     if (step === undefined) return false;
     return totpSteps.accept(accountId, step);

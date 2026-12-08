@@ -127,7 +127,7 @@ export class EnrolmentService {
       await withAudit(db, context, async (trx) => {
         const changed = await setTotpSecret(trx, {
           id: account.id,
-          totpSecretEnc: encryptTotpSecret(config.totpKey, secret),
+          totpSecretEnc: encryptTotpSecret(config.totpKey, secret, account.id),
           now: now(),
         });
         if (!changed) throw new AlreadyEnrolled();
@@ -165,7 +165,7 @@ export class EnrolmentService {
       });
     }
     const step = matchTotpStep(
-      decryptTotpSecret(config.totpKey, secretEnc),
+      decryptTotpSecret(config.totpKey, secretEnc, account.id),
       input.code,
       now().getTime(),
     );

@@ -1278,7 +1278,9 @@ and never shows a value.
 
 `STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` are secrets. They come from the secret manager into
 the environment. Never put a real key in a file. `STAFF_TOTP_KEY` encrypts the authenticator
-secrets in the database: a new key makes each stored secret unreadable.
+secrets in the database: a new key makes each stored secret unreadable. Each stored secret is bound
+to its account (AES-256-GCM with the account ID as associated data): a copy in another account row
+cannot be read.
 
 | Variable                             | Values                                                                                                                                                                           |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
