@@ -1,0 +1,130 @@
+// The management routes of the staff accounts (R1-07): only with the permission staff.manage
+// (super_admin). The target ID comes only from the path (not a UUID: 400). The actor is the
+// account that StaffGuard read for this request, and the audit context comes from auditContextOf.
+// StaffGuard already checked req.ip, the Origin of the console and the Content-Type.
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { StaffStatus } from '@prb/staff';
+import type { Request, Response } from 'express';
+import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
+import { RequirePermission } from '../access.decorators.js';
+import { staffOf } from '../request.js';
+import { CreateStaffDto, GrantDto, ReasonDto, StaffRoleDto } from './staff-admin.dto.js';
+import { StaffAdminService, type AdminCall, type StaffView } from './staff-admin.service.js';
+
+function callOf(req: Request): AdminCall {
+  return {
+    actor: staffOf(req).account,
+    auditOf: (action: AuditAction) => auditContextOf(req, action),
+  };
+}
+
+@Controller('admin/v1/staff')
+export class StaffAdminController {
+  constructor(@Inject(StaffAdminService) private readonly admin: StaffAdminService) {}
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Get()
+  list(): Promise<StaffView[]> {
+    return this.admin.list();
+  }
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Get(':id')
+  get(@Param('id', new ParseUUIDPipe()) id: string): Promise<StaffView> {
+    return this.admin.get(id);
+  }
+
+  // The answer is the only place of the first password.
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post()
+  @HttpCode(201)
+  create(
+    @Body() body: CreateStaffDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ id: string; initialPassword: string }> {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.admin.create(callOf(req), body);
+  }
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post(':id/disable')
+  @HttpCode(200)
+  disable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ReasonDto,
+    @Req() req: Request,
+  ): Promise<{ status: StaffStatus }> {
+    return this.admin.setStatus(callOf(req), id, 'disabled', body.reason);
+  }
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post(':id/enable')
+  @HttpCode(200)
+  enable(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ReasonDto,
+    @Req() req: Request,
+  ): Promise<{ status: StaffStatus }> {
+    return this.admin.setStatus(callOf(req), id, 'active', body.reason);
+  }
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Put(':id/role')
+  @HttpCode(200)
+  async role(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: StaffRoleDto,
+    @Req() req: Request,
+  ): Promise<{ role: string }> {
+    await this.admin.changeRole(callOf(req), id, body.role, body.reason);
+    return { role: body.role };
+  }
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post(':id/permissions')
+  @HttpCode(201)
+  grant(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: GrantDto,
+    @Req() req: Request,
+  ): Promise<{ grantId: string }> {
+    return this.admin.grant(callOf(req), id, body);
+  }
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Delete(':id/permissions/:grantId')
+  @HttpCode(204)
+  revoke(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('grantId', new ParseUUIDPipe()) grantId: string,
+    @Body() body: ReasonDto,
+    @Req() req: Request,
+  ): Promise<void> {
+    return this.admin.revoke(callOf(req), id, grantId, body.reason);
+  }
+
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post(':id/totp-reset')
+  @HttpCode(204)
+  resetTotp(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ReasonDto,
+    @Req() req: Request,
+  ): Promise<void> {
+    return this.admin.resetTotp(callOf(req), id, body.reason);
+  }
+}

@@ -1,9 +1,12 @@
 // The core of the staff accounts (R1-07): the runtime, the route check at the start, the login, the
-// enrolment, the log out and the routes of the own account. createApp adds it only to the admin group. It is
-// global: StaffGuard and the feature modules of the group inject STAFF_RUNTIME.
+// enrolment, the log out, the routes of the own account and the management of the staff accounts.
+// createApp adds it only to the admin group. It is global: StaffGuard and the feature modules of
+// the group inject STAFF_RUNTIME.
 import { type DynamicModule, Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import type { StaffConfig } from '@prb/staff';
+import { StaffAdminController } from './admin/staff-admin.controller.js';
+import { StaffAdminService } from './admin/staff-admin.service.js';
 import { MeController } from './me/me.controller.js';
 import { StaffRouteCheck } from './route-check.js';
 import { EnrolmentController } from './session/enrolment.controller.js';
@@ -24,7 +27,12 @@ export class StaffCoreModule {
       module: StaffCoreModule,
       global: true,
       imports: [DiscoveryModule],
-      controllers: [MeController, StaffSessionController, EnrolmentController],
+      controllers: [
+        MeController,
+        StaffSessionController,
+        EnrolmentController,
+        StaffAdminController,
+      ],
       providers: [
         // The runtime closes its pool and its Redis client in its onModuleDestroy.
         {
@@ -34,6 +42,7 @@ export class StaffCoreModule {
         StaffRouteCheck,
         StaffLoginService,
         EnrolmentService,
+        StaffAdminService,
       ],
       exports: [STAFF_RUNTIME, StaffLoginService],
     };

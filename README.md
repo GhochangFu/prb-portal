@@ -1403,6 +1403,85 @@ The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb
 | `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                   |
 | `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)              |
 
+### Roles and permissions
+
+Each staff account has exactly 1 role. The guard of the admin group reads the role and the active
+grants from PostgreSQL for each request, so a change applies at the next request of an open
+session. The browser never names the role, the permission or the scope.
+
+| Role           | Permissions                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                             |
+| `prb_admin`    | `dashboard.read`, `results.confirm` and `audit.read` in all drives. No grant.                 |
+| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue. |
+| `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive.                           |
+
+The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/catalogue.ts`. A
+grant always names 1 drive of `drive_database`, and at most 1 board or 1 venue.
+
+| Code                  | Scopes of a grant   | Roles                                  |
+| --------------------- | ------------------- | -------------------------------------- |
+| `staff.manage`        | all (no grant)      | `super_admin`                          |
+| `audit.read`          | all (no grant)      | `super_admin`, `prb_admin`             |
+| `dashboard.read`      | drive               | `super_admin`, `prb_admin`, `prb_user` |
+| `results.confirm`     | drive               | `super_admin`, `prb_admin`             |
+| `helpdesk.search`     | drive               | `super_admin`, `prb_user`              |
+| `verification.work`   | drive, board, venue | `super_admin`, `prb_user`              |
+| `document.check`      | drive, board, venue | `super_admin`, `prb_user`              |
+| `interview.marks`     | drive, venue        | `super_admin`, `prb_user`              |
+| `payment.reconcile`   | drive               | `super_admin`, `prb_user`              |
+| `caste_change.review` | drive               | `super_admin`, `prb_user`              |
+| `duplicate.review`    | drive               | `super_admin`, `prb_user`              |
+| `esahaj.kiosk`        | drive               | `super_admin`, `vle_operator`          |
+
+### Routes of the staff management
+
+Each route needs the permission `staff.manage` (`super_admin`); another role gets `403`
+`forbidden`. The target ID comes only from the path: not a UUID gives `400`. Each body is strict
+(an unknown key such as `password` or `id` gives `400`) and has `reason`: no reason or only white
+space gives `422` `reason_required`, more than 1000 code points gives `400`. A refused request
+writes no row and no audit row.
+
+- `GET /admin/v1/staff`, `GET /admin/v1/staff/:id`: the accounts with `id`, `email`, `name`,
+  `role`, `status`, `totpEnabled`, `passwordMustChange` and the active grants (`grantId`, `code`,
+  `driveCode`, `boardCode`, `venueCode`). No hash, no secret and no recovery code. An unknown ID
+  gives `404` `staff_not_found`.
+- `POST /admin/v1/staff`, body `{ "email", "name", "role", "reason" }`: `201`
+  `{ "id", "initialPassword" }`. The e-mail (at most 254 characters, stored in lower case) is the
+  identity of the account; the name (1 to 200 code points) is stored in NFC. The first password
+  (20 random characters) is shown only in this answer; the account must change it after its first
+  login, and it enrols the authenticator at that login. A bad e-mail or name gives `400`, an
+  unknown role `422` `invalid_role`, an e-mail in use `409` `staff_email_taken`.
+- `POST /admin/v1/staff/:id/disable` and `/enable`, body `{ "reason" }`: `200` `{ "status" }`. A
+  disable ends each session of the account; an enable does not give them back. The same status
+  gives `409` `no_change`. The last active super admin cannot be disabled: `409`
+  `last_super_admin`.
+- `PUT /admin/v1/staff/:id/role`, body `{ "role", "reason" }`: `200` `{ "role" }`. The sessions
+  stay. The same role gives `409` `no_change`; an account with an active grant gives `409`
+  `grants_exist` (revoke the grants first); the last active super admin gives `409`
+  `last_super_admin`.
+- `POST /admin/v1/staff/:id/permissions`, body `{ "code", "driveCode", "boardCode"?, "venueCode"?,
+"reason" }`: `201` `{ "grantId" }`. The catalogue refuses with `422`: `unknown_permission`,
+  `role_takes_no_grants` (`super_admin`, `prb_admin`), `permission_not_allowed` (the role of the
+  account), `scope_not_allowed` (no drive, or a board or venue that the code does not take, or
+  both). A drive that is not in `drive_database` gives `422` `unknown_drive`; the same active grant
+  gives `409` `grant_exists`.
+- `DELETE /admin/v1/staff/:id/permissions/:grantId`, body `{ "reason" }`: `204`. The row stays with
+  `revoked_at` set. No active grant of this account with the ID gives `404` `grant_not_found`.
+- `POST /admin/v1/staff/:id/totp-reset`, body `{ "reason" }`: `204`. The authenticator secret goes,
+  each recovery code becomes unusable, and each session of the account ends. The password does not
+  change. The next login enrols the authenticator again. No 2FA gives `409` `no_change`.
+- A super admin cannot disable, change the role of, or reset the 2FA of the own account: `409`
+  `self_change_refused`.
+
+The audit actions of these routes are `staff.create` (`new_value` `{ email, name, role }`),
+`staff.disable` and `staff.enable` (`{ status }`), `staff.role_change` (`{ role }`),
+`staff.permission_grant` (`new_value` the grant), `staff.permission_revoke` (`old_value` the
+grant) and `staff.totp_reset`. The actor is the super admin, with the IP address, the device, the
+request ID and the reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
+An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error)
+and `500`.
+
 ## Rule engine
 
 `packages/rules` (`@prb/rules`) checks the rules of a drive configuration and applies them to the
