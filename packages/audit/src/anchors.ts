@@ -10,6 +10,7 @@ import { istClock, istDay, retainUntil } from './days.js';
 import { AuditJobError } from './errors.js';
 import type { AuditTable } from './hash.js';
 import { SHA256_HEX, decode, jsonObject, seqOf } from './json-read.js';
+import { storage, type AuditStore } from './store.js';
 
 // The prefix of the anchor keys. It is outside audit/: the chain check and the daily copy never
 // read an anchor as a copy or a manifest.
@@ -132,4 +133,86 @@ export function readAnchorObject(bytes: Uint8Array): ReadAnchor[] | null {
     const seq = anchor.kind === 'empty' ? null : anchor.seq;
     return { database: anchor.database, table: anchor.table, kind: 'bad', seq };
   });
+}
+
+// The anchors of 1 database and 1 audit table, as the chain check compares them.
+export interface TableAnchors {
+  // The anchored hashes of each anchored seq (the seq as bigint text).
+  points: ReadonlyMap<string, ReadonlySet<string>>;
+  // 1 item for each anchor problem of the table: the seq of the anchor, or null.
+  badSeqs: readonly (bigint | null)[];
+}
+
+export interface AnchorSet {
+  forTable(database: string, table: AuditTable): TableAnchors;
+}
+
+// The number of anchor objects that readAnchors reads at the same time.
+const READ_CONCURRENCY = 8;
+
+interface MutableAnchors {
+  points: Map<string, Set<string>>;
+  badSeqs: (bigint | null)[];
+}
+
+// All anchor objects of the store, each in its oldest version, from 1 listing of the versions: a
+// delete marker does not hide a key, and a newer version does not replace the oldest. An object
+// at a key that is not an anchor key, with only delete markers, over MAX_ANCHOR_BYTES (not read)
+// or that readAnchorObject cannot read cannot say its tables: each table then gets 1 problem
+// without a seq. A storage error is thrown.
+export async function readAnchors(store: AuditStore): Promise<AnchorSet> {
+  const keys = await storage(() => store.listOldest(ANCHOR_PREFIX));
+  const tables = new Map<string, MutableAnchors>();
+  let unreadable = 0;
+  const readable: { key: string; versionId: string }[] = [];
+  for (const { key, oldest } of keys) {
+    if (!isAnchorKey(key) || oldest === undefined || oldest.size > MAX_ANCHOR_BYTES) {
+      unreadable += 1;
+    } else {
+      readable.push({ key, versionId: oldest.versionId });
+    }
+  }
+  const tableOf = (database: string, table: AuditTable): MutableAnchors => {
+    const name = `${database}/${table}`; // a database name has no '/'
+    let found = tables.get(name);
+    if (found === undefined) {
+      found = { points: new Map(), badSeqs: [] };
+      tables.set(name, found);
+    }
+    return found;
+  };
+  for (let start = 0; start < readable.length; start += READ_CONCURRENCY) {
+    const page = readable.slice(start, start + READ_CONCURRENCY);
+    const objects = await Promise.all(
+      page.map(({ key, versionId }) => storage(() => store.getVersion(key, versionId))),
+    );
+    for (const bytes of objects) {
+      const anchors = readAnchorObject(bytes);
+      if (anchors === null) {
+        unreadable += 1;
+        continue;
+      }
+      for (const anchor of anchors) {
+        if (anchor.kind === 'empty') continue;
+        const found = tableOf(anchor.database, anchor.table);
+        if (anchor.kind === 'bad') {
+          found.badSeqs.push(anchor.seq);
+          continue;
+        }
+        const seq = anchor.seq.toString();
+        const hashes = found.points.get(seq) ?? new Set<string>();
+        hashes.add(anchor.hash);
+        found.points.set(seq, hashes);
+      }
+    }
+  }
+  return {
+    forTable(database, table) {
+      const found = tables.get(`${database}/${table}`);
+      return {
+        points: found?.points ?? new Map(),
+        badSeqs: [...(found?.badSeqs ?? []), ...(unreadable > 0 ? [null] : [])],
+      };
+    },
+  };
 }

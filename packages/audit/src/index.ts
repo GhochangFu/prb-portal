@@ -46,7 +46,8 @@ export {
   anchorRetainUntil,
   isAnchorKey,
   readAnchorObject,
+  readAnchors,
 } from './anchors.js';
-export type { AuditAnchor, ReadAnchor } from './anchors.js';
+export type { AnchorSet, AuditAnchor, ReadAnchor, TableAnchors } from './anchors.js';
 export { loadAuditJobsConfig } from './config.js';
 export type { AuditJobsConfig } from './config.js';

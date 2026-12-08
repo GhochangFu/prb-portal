@@ -7,8 +7,10 @@
 // 1 audit_chain_check row for each entry that is not failed, all in 1 withAudit on the central
 // database, and 1 info line. The run does not throw for a failed entry, and not for an error of
 // the close after the rows are written: a retry would write the rows again. A log line holds no
-// value of a row and no URL.
+// value of a row and no URL. With a store, the run reads the anchors of the hourly anchor job 1
+// time, before each chain walk of the run, and gives them to the check of each table.
 import { sql } from 'kysely';
+import { readAnchors, type AnchorSet } from '../anchors.js';
 import { checkAuditChain, type ChainCheckResult } from '../chain-check.js';
 import { isUnavailable } from '../connection.js';
 import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '../databases.js';
@@ -85,6 +87,7 @@ async function checkDatabase(
   url: string,
   ref: AuditDatabaseRef,
   options: AuditChainCheckDeps,
+  anchors: AnchorSet | undefined,
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
   let logged = false;
@@ -97,6 +100,7 @@ async function checkDatabase(
         table,
         unlinkedMaxAgeMinutes: options.unlinkedMaxAgeMinutes,
         ...(options.store === undefined ? {} : { store: options.store }),
+        ...(anchors === undefined ? {} : { anchors }),
         ...(options.now === undefined ? {} : { now: options.now }),
       });
       entry = { ...result, database: ref.database, table };
@@ -145,9 +149,10 @@ async function checkAll(
   deps: AuditChainCheckDeps,
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
+  const anchors = deps.store === undefined ? undefined : await readAnchors(deps.store);
   for (const ref of await databases.list()) {
     if (ref.state !== 'ready') continue;
-    entries.push(...(await checkDatabase(deps.centralDatabaseUrl, ref, deps)));
+    entries.push(...(await checkDatabase(deps.centralDatabaseUrl, ref, deps, anchors)));
   }
   await writeResults(databases, entries);
   return entries;

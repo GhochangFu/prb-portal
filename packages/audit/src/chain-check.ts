@@ -16,11 +16,21 @@
 //   day before the check day, and a seq above the highest lastSeq of the manifests (0 without a
 //   manifest), has no copy in time. It is a copy_mismatch at the lowest such seq. The check day is
 //   the IST day of `now` when it is given, else of the database time.
-// A problem of step 1 or 2 is the result. Else the problem with the lowest seq of step 3 and of the
-// copies is the result (a problem without a known seq after the others), then step 4.
+// With a store, also the anchors of the hourly anchor job (R1-41):
+// - all anchor objects (the oldest version of each key under audit-anchor/) are read before step 2,
+//   after the manifests: each anchor names a row that was linked before the anchor was put, so
+//   step 2 reads it. A job gives the anchors that it read 1 time for the run;
+// - after step 2, each anchored seq is compared with the linked row of that seq: a missing row,
+//   another hash, or 2 anchored hashes is an anchor_mismatch at that seq. An anchor or an object
+//   that cannot be read is an anchor_mismatch at its seq, or without a seq. The anchored seqs are
+//   not expected last seqs of step 3.
+// A problem of step 1 or 2 is the result. Else the problem with the lowest seq of step 3, of the
+// copies and of the anchors is the result (a problem without a known seq after the others; on the
+// same seq, step 3 and the copies before the anchors), then step 4.
 // The table name is never put into SQL text: each query has one fixed statement for each table.
 import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
+import { readAnchors, type AnchorSet, type TableAnchors } from './anchors.js';
 import { JsonNumber } from './canonical-json.js';
 import { openAuditDatabases } from './databases.js';
 import { addDays, copyPrefix, endOfIstDay, istDay } from './days.js';
@@ -40,7 +50,8 @@ export type ChainReason =
   | 'missing_row'
   | 'copy_mismatch'
   | 'trigger_missing'
-  | 'unlinked_row_too_old';
+  | 'unlinked_row_too_old'
+  | 'anchor_mismatch';
 
 export interface ChainCheckResult {
   status: 'ok' | 'broken';
@@ -57,7 +68,8 @@ export interface ChainCheckOptions {
   database: string; // 'prb_central' or 'prb_drive_<code>'
   table: AuditTable;
   unlinkedMaxAgeMinutes?: number; // default 60
-  store?: AuditStore; // the write-once copies to compare with; none: no compare
+  store?: AuditStore; // the write-once copies and anchors to compare with; none: no compare
+  anchors?: AnchorSet; // the anchors that a job read for the run; none: read with `store`
   now?: () => Date; // the time of the check day of the coverage rule; default: the database time
 }
 
@@ -319,6 +331,35 @@ async function compareCopy(
   return lowest(problems);
 }
 
+// Compares the linked rows with the anchors of the table. Each anchor that cannot be read is a
+// problem at its seq (null: not known). Then the anchored seqs in seq order, 1 query for each
+// page: a seq with no row, with another hash than the row, or with 2 anchored hashes is a
+// problem. The seqs are in order, so the first problem is the lowest: the compare stops there.
+async function compareAnchors(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  anchors: TableAnchors,
+): Promise<Problem[]> {
+  const problems: Problem[] = anchors.badSeqs.map((seq) => ({ reason: 'anchor_mismatch', seq }));
+  const seqs = [...anchors.points.keys()]
+    .map((seq) => BigInt(seq))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((seq) => seq.toString());
+  for (let start = 0; start < seqs.length; start += PAGE_ROWS) {
+    const page = seqs.slice(start, start + PAGE_ROWS);
+    const hashes = await rowHashes(db, table, page);
+    for (const seq of page) {
+      const hash = hashes.get(seq);
+      const anchored = anchors.points.get(seq);
+      if (hash === undefined || anchored?.size !== 1 || !anchored.has(hash)) {
+        problems.push({ reason: 'anchor_mismatch', seq: BigInt(seq) });
+        return problems;
+      }
+    }
+  }
+  return problems;
+}
+
 // The start of the coverage: 00:00 IST of the day before the check day. A row linked before it
 // must have a copy.
 async function coverageStart(db: Kysely<unknown>, now: (() => Date) | undefined): Promise<Date> {
@@ -389,6 +430,8 @@ async function runSteps(
 
   const { store } = options;
   const manifests = store === undefined ? undefined : await readManifests(store, database, table);
+  const anchorSet = options.anchors ?? (store === undefined ? undefined : await readAnchors(store));
+  const anchors = anchorSet?.forTable(database, table);
 
   const chainProblem = await walkChain(db, table, walk);
   if (chainProblem !== undefined) return result(walk, chainProblem);
@@ -410,6 +453,7 @@ async function runSteps(
     const uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
     if (uncopied !== undefined) problems.push({ reason: 'copy_mismatch', seq: uncopied });
   }
+  if (anchors !== undefined) problems.push(...(await compareAnchors(db, table, anchors)));
   const first = lowest(problems);
   if (first !== undefined) {
     const firstBrokenSeq = first.seq === null ? null : Number(first.seq);
