@@ -45,6 +45,7 @@ import { createApp as createOtpApp } from 'otp/app';
 import type pg from 'pg';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
+import type { PasswordHasher } from '../src/account/account.runtime.js';
 import { createApp, type AccountAppOptions } from '../src/app.factory.js';
 import { loadApiConfig } from '../src/config.js';
 import { LogCapture, UUID_V4 } from './helpers.js';
@@ -274,6 +275,22 @@ export function expectNoSecret(text: string, secrets: readonly string[]): void {
     const escaped = JSON.stringify(secret).slice(1, -1);
     const found = text.includes(secret) || text.includes(escaped);
     expect(found, `secret ${String(index)} is in the text`).toBe(false);
+  });
+}
+
+// A hasher that counts the calls of hash and verify.
+export function countingHasher(calls: { hash: number; verify: number }) {
+  return (inner: PasswordHasher): PasswordHasher => ({
+    hash(password) {
+      calls.hash += 1;
+      return inner.hash(password);
+    },
+    verify(stored, password) {
+      calls.verify += 1;
+      return inner.verify(stored, password);
+    },
+    needsRehash: (stored) => inner.needsRehash(stored),
+    dummyHash: inner.dummyHash,
   });
 }
 

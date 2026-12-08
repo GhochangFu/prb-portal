@@ -1,0 +1,349 @@
+// The login lock and the rehash at the login (R1-06, owner value: locked 900 s after 5 wrong
+// tries; owner answer Q13). The lock state is only in Redis: a login, a lock and a log out write no
+// PostgreSQL row. The lock rules are the same for a login text with no account.
+import { hashPassword, verifyPassword } from '@prb/accounts';
+import type request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import type { PasswordHasher } from '../src/account/account.runtime.js';
+import { UUID_V4 } from './helpers.js';
+import {
+  A1,
+  A2,
+  ARGON2,
+  IPA,
+  P1,
+  P2,
+  P3,
+  SESSION,
+  UA,
+  countingHasher,
+  eventsOf,
+  expectError,
+  expectNoSecret,
+  sessionTokenOf,
+  useAccountWorld,
+  type ApiApp,
+  type AccountWorld,
+  type Row,
+} from './account-world.js';
+
+const world = useAccountWorld();
+
+const REDACTED_CHANGED = { redacted: true, changed: true };
+const ARGON2_T1 = { memoryKib: 19456, timeCost: 1, parallelism: 1 };
+const HASH_T2_PREFIX = '$argon2id$v=19$m=19456,t=2,p=1$';
+const LOCK_SECONDS = 900;
+
+function loginOf(app: ApiApp, login: string, password: string): Promise<request.Response> {
+  return app.send('post', SESSION, { body: { login, password } });
+}
+
+// A 401 of a wrong login (no session cookie).
+async function expectWrong(app: ApiApp, login: string, password = P2): Promise<void> {
+  const res = await loginOf(app, login, password);
+  expectError(res, 401, 'unauthorized');
+}
+
+// A 429 too_many_requests with the header Retry-After.
+function expectLocked(res: request.Response, retryAfter: number): void {
+  expectError(res, 429, 'too_many_requests');
+  expect(res.headers['retry-after']).toBe(String(retryAfter));
+  expect(res.headers['set-cookie']).toBeUndefined();
+}
+
+async function storedOf(
+  w: AccountWorld,
+  id: string,
+): Promise<{ passwordHash: string; passwordChangedAt: Date }> {
+  return w.central(async (c) => {
+    const result = await c.query<{ password_hash: string; password_changed_at: Date }>(
+      'select password_hash, password_changed_at from public.candidate_account where id = $1',
+      [id],
+    );
+    const row = result.rows[0];
+    if (row === undefined) throw new Error('no account');
+    return { passwordHash: row.password_hash, passwordChangedAt: row.password_changed_at };
+  });
+}
+
+// The count of rows of each table of the schema public of prb_central.
+async function tableCounts(w: AccountWorld): Promise<Row[]> {
+  return w.central(async (c) => {
+    const result = await c.query<Row>(
+      "select table_name, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', table_name), false, true, '')))[1]::text as n from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name",
+    );
+    return result.rows;
+  });
+}
+
+// Deletes the login counters (a reset of the test, not a step of the portal). Returns the count.
+async function resetCounters(w: AccountWorld): Promise<number> {
+  const keys = await w.keys('login:try:*');
+  if (keys.length > 0) await w.redis.del(...keys);
+  return keys.length;
+}
+
+describe('the rehash at the login', () => {
+  it('TC-R1-06-43 a login makes the hash again when the settings are higher', async () => {
+    const w = world();
+    const a1 = await w.seedAccount({ ...A1, argon2: ARGON2_T1 });
+    expect(a1.passwordHash).toMatch(/^\$argon2id\$v=19\$m=19456,t=1,p=1\$/);
+    const before = await storedOf(w, a1.id);
+    const counts = await w.auditCounts();
+    const c = await w.c();
+
+    const res = await loginOf(c, '9876500001', P1);
+    expect(res.status).toBe(200);
+    const token = sessionTokenOf(res);
+
+    const after = await storedOf(w, a1.id);
+    expect(after.passwordHash.startsWith(HASH_T2_PREFIX)).toBe(true);
+    expect(await verifyPassword(after.passwordHash, P1)).toBe(true);
+    expect(after.passwordChangedAt.getTime()).toBe(before.passwordChangedAt.getTime());
+    expect(await w.auditCounts()).toEqual({
+      event: counts.event + 1,
+      change: counts.change + 1,
+    });
+
+    const events = await w.auditEvents('account.password_rehash');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      actor_id: a1.id,
+      actor_role: 'candidate',
+      object_type: 'candidate_account',
+      object_id: a1.id,
+      ip: IPA,
+      device: UA,
+      request_id: res.headers['x-request-id'],
+      old_value: null,
+      new_value: null,
+    });
+    expect(events[0]?.request_id).toMatch(UUID_V4);
+    const changes = await w.auditChanges('candidate_account');
+    expect(changes).toHaveLength(1);
+    const change = changes[0] as {
+      operation: string;
+      old_row: Record<string, unknown>;
+      new_row: Record<string, unknown>;
+    };
+    expect(change.operation).toBe('UPDATE');
+    expect(change.old_row.password_hash).toEqual(REDACTED_CHANGED);
+    expect(change.new_row.password_hash).toEqual(REDACTED_CHANGED);
+    expect(change.new_row.password_changed_at).toEqual(change.old_row.password_changed_at);
+    expectNoSecret(JSON.stringify([...events, ...changes]), [
+      P1,
+      a1.passwordHash,
+      after.passwordHash,
+    ]);
+    expectNoSecret(c.logs.text, [P1, a1.passwordHash, after.passwordHash, token]);
+
+    // A second login: the hash has the settings, so no new hash and no new audit row.
+    const counts2 = await w.auditCounts();
+    expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
+    expect((await storedOf(w, a1.id)).passwordHash).toBe(after.passwordHash);
+    expect(await w.auditCounts()).toEqual(counts2);
+
+    // A bad stored text never verifies, and gives no error that holds the text.
+    for (const stored of [HASH_T2_PREFIX, '$argon2i$v=19$m=19456,t=2,p=1$AAAA$AAAA', 'plain']) {
+      expect(await verifyPassword(stored, P1)).toBe(false);
+    }
+  });
+
+  it('TC-R1-06-43 (race) a rehash does not write over a newer password hash', async () => {
+    const w = world();
+    const a1 = await w.seedAccount({ ...A1, argon2: ARGON2_T1 });
+    const newer = await hashPassword(P3, ARGON2);
+    // The hash of the rehash is made, then another change of the password writes the row first
+    // (with no trigger: only the race matters here).
+    const racing = (inner: PasswordHasher): PasswordHasher => ({
+      ...inner,
+      async hash(password) {
+        const result = await inner.hash(password);
+        await w.pg.guardOff('prb_central', (admin) =>
+          admin.query('update public.candidate_account set password_hash = $1 where id = $2', [
+            newer,
+            a1.id,
+          ]),
+        );
+        return result;
+      },
+    });
+    const counts = await w.auditCounts();
+    const c = await w.c({ hasher: racing });
+
+    expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
+    expect((await storedOf(w, a1.id)).passwordHash).toBe(newer);
+    expect(await w.auditCounts()).toEqual(counts);
+    expect(await w.auditEvents('account.password_rehash')).toEqual([]);
+    const lines = eventsOf(c, 'password_rehash_skipped');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ accountId: a1.id });
+    expectNoSecret(c.logs.text, [P1, P3, a1.passwordHash, newer]);
+  });
+
+  it('TC-R1-06-43 (failure) a failed rehash gives 1 log line and the login works', async () => {
+    const w = world();
+    const a1 = await w.seedAccount({ ...A1, argon2: ARGON2_T1 });
+    const failing = (inner: PasswordHasher): PasswordHasher => ({
+      ...inner,
+      hash: () => Promise.reject(new Error('hash_failed')),
+    });
+    const counts = await w.auditCounts();
+    const c = await w.c({ hasher: failing });
+
+    expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
+    expect((await storedOf(w, a1.id)).passwordHash).toBe(a1.passwordHash);
+    expect(await w.auditCounts()).toEqual(counts);
+    const lines = eventsOf(c, 'password_rehash_failed');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ accountId: a1.id });
+    expectNoSecret(c.logs.text, [P1, a1.passwordHash]);
+  });
+});
+
+describe('the login lock', () => {
+  it('TC-R1-06-52 5 wrong tries lock the login for 900 s', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const calls = { hash: 0, verify: 0 };
+    const c = await w.c({ hasher: countingHasher(calls) });
+    const steps: [number, string][] = [
+      [0, '9876500001'],
+      [10, '9876500001'],
+      [20, '9876500001'],
+      [30, 'WBPRB26R0000001'],
+      [40, 'WBPRB26R0000001'],
+    ];
+    for (const [seconds, login] of steps) {
+      w.at(seconds);
+      await expectWrong(c, login);
+    }
+    expect(calls.verify).toBe(5);
+
+    w.at(939);
+    expectLocked(await loginOf(c, '9876500001', P1), 1);
+    expect(calls.verify).toBe(5);
+
+    w.at(940);
+    expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
+
+    const locked = eventsOf(c, 'login_locked');
+    expect(locked).toHaveLength(1);
+    expect(locked[0]).toMatchObject({
+      accountId: a1.id,
+      loginMasked: 'WBPRB26*******',
+      ip: IPA,
+    });
+    expect(locked[0]?.requestId).toMatch(UUID_V4);
+    expectNoSecret(c.logs.text, [P1, P2, a1.passwordHash]);
+  });
+
+  it('TC-R1-06-53 the lock rules do not show an account', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.seedA2();
+    const c = await w.c();
+
+    // (a) A login text with no account and a login of an account get the same answers.
+    for (const [login, password] of [
+      ['9876500003', P1],
+      ['9876500002', P1],
+    ] as const) {
+      for (let i = 0; i < 5; i += 1) await expectWrong(c, login, password);
+      expectLocked(await loginOf(c, login, password), LOCK_SECONDS);
+    }
+    const lockedLines = eventsOf(c, 'login_locked');
+    expect(lockedLines.map((line) => line.loginMasked)).toEqual(['98******03', '98******02']);
+    expect(lockedLines[0]).not.toHaveProperty('accountId');
+
+    // (b) A right password sets the count to 0.
+    for (let round = 0; round < 2; round += 1) {
+      for (let i = 0; i < 4; i += 1) await expectWrong(c, '9876500001');
+      expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
+    }
+
+    // (c) The wrong tries leave the window 900 s after the first wrong try.
+    for (let i = 0; i < 4; i += 1) await expectWrong(c, '9876500001');
+    w.at(901);
+    await expectWrong(c, '9876500001');
+    w.at(902);
+    expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
+  });
+
+  it('TC-R1-06-54 10 wrong logins at the same time take 5 tries', async () => {
+    const w = world();
+    await w.seedA1();
+    const calls = { hash: 0, verify: 0 };
+    const c = await w.c({ hasher: countingHasher(calls) });
+
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, () => loginOf(c, '9876500001', P2)),
+    );
+    const statuses = answers.map((res) => res.status).sort();
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429, 429, 429, 429, 429]);
+    for (const res of answers) {
+      if (res.status === 429) expectLocked(res, LOCK_SECONDS);
+      else expectError(res, 401, 'unauthorized');
+    }
+    expect(calls.verify).toBeLessThanOrEqual(5);
+    expect(eventsOf(c, 'login_locked')).toHaveLength(1);
+
+    expectLocked(await loginOf(c, '9876500001', P1), LOCK_SECONDS);
+  });
+
+  it('TC-R1-06-55 a login, a lock and a log out write no PostgreSQL row', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const counts = await w.auditCounts();
+    const tables = await tableCounts(w);
+    const tokens: string[] = [];
+
+    const first = await loginOf(c, '9876500001', P1);
+    expect(first.status).toBe(200);
+    tokens.push(sessionTokenOf(first));
+    for (let i = 0; i < 5; i += 1) await expectWrong(c, '9876500001');
+    expectLocked(await loginOf(c, 'WBPRB26R0000001', P1), LOCK_SECONDS);
+    const lockedKeys = await w.keys('*');
+
+    w.at(941);
+    const cookie = await w.login(c, '9876500001', P1);
+    tokens.push(cookie.slice('prb_session='.length));
+    expect((await c.send('delete', SESSION, { cookie })).status).toBe(204);
+    const endKeys = await w.keys('*');
+
+    expect(await w.auditCounts()).toEqual(counts);
+    expect(await tableCounts(w)).toEqual(tables);
+    expect(lockedKeys.some((key) => /^sess:[0-9a-f]{64}$/.test(key))).toBe(true);
+    expect(lockedKeys.filter((key) => key.startsWith('login:try:'))).toHaveLength(1);
+    expect(lockedKeys.some((key) => /^login:try:[0-9a-f]{64}$/.test(key))).toBe(true);
+    expect(endKeys.some((key) => /^sess:[0-9a-f]{64}$/.test(key))).toBe(true);
+    for (const key of [...lockedKeys, ...endKeys]) {
+      for (const text of ['9876500001', 'WBPRB26R0000001', a1.id, ...tokens]) {
+        expect(key.includes(text), key).toBe(false);
+      }
+    }
+    for (const event of ['login_succeeded', 'login_failed', 'login_locked', 'logout']) {
+      expect(eventsOf(c, event).length, event).toBeGreaterThan(0);
+    }
+    expectNoSecret(c.logs.text + (await w.dump()), [P1, P2, a1.passwordHash, ...tokens]);
+  });
+
+  it('TC-R1-06-56 no fixed password and no master password', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.seedA2();
+    const wrong = ['000000', '666666', 'admin12345', 'Wbprb@12345', A2.password, a1.passwordHash];
+    for (const nodeEnv of ['test', 'development'] as const) {
+      const c = await w.c({ nodeEnv });
+      for (const [index, password] of wrong.entries()) {
+        // The 4 tries before made 1 counter of the account.
+        if (index > 0 && index % 4 === 0) expect(await resetCounters(w)).toBe(1);
+        await expectWrong(c, '9876500001', password);
+      }
+      expect(await resetCounters(w)).toBe(1);
+      expect((await loginOf(c, '9876500001', P1)).status, nodeEnv).toBe(200);
+      expectNoSecret(c.logs.text, [P1, P2, a1.passwordHash]);
+    }
+  });
+});

@@ -2,7 +2,6 @@
 // registration number, one error for a wrong login text and for a wrong password, and a strict
 // body that is refused before any hash.
 import { describe, expect, it } from 'vitest';
-import type { PasswordHasher } from '../src/account/account.runtime.js';
 import { UUID_V4 } from './helpers.js';
 import {
   ACCOUNT,
@@ -11,6 +10,7 @@ import {
   P2,
   SESSION,
   SESSION_SET_COOKIE,
+  countingHasher,
   eventsOf,
   expectError,
   expectNoSecret,
@@ -27,22 +27,6 @@ const A1_DATA = {
   mobile: '9876500001',
   email: 'ananya@example.test',
 };
-
-// A hasher that counts the calls of hash and verify.
-function countingHasher(calls: { hash: number; verify: number }) {
-  return (inner: PasswordHasher): PasswordHasher => ({
-    hash(password) {
-      calls.hash += 1;
-      return inner.hash(password);
-    },
-    verify(stored, password) {
-      calls.verify += 1;
-      return inner.verify(stored, password);
-    },
-    needsRehash: (stored) => inner.needsRehash(stored),
-    dummyHash: inner.dummyHash,
-  });
-}
 
 describe('the login', () => {
   it('TC-R1-06-48 a login with the mobile number or the registration number', async () => {
