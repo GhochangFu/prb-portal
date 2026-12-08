@@ -1418,18 +1418,19 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
 `ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
 
-| Event                          | Level | When                                                        |
-| ------------------------------ | ----- | ----------------------------------------------------------- |
-| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active)       |
-| `staff_login_locked`           | warn  | The wrong password that sets the lock                       |
-| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                    |
-| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                           |
-| `staff_login_succeeded`        | info  | A session was made                                          |
-| `staff_logout`                 | info  | A log out ended a session                                   |
-| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500) |
-| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on) |
-| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                   |
-| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)              |
+| Event                          | Level | When                                                             |
+| ------------------------------ | ----- | ---------------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active)            |
+| `staff_login_locked`           | warn  | The wrong password that sets the lock                            |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                         |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                |
+| `staff_login_succeeded`        | info  | A session was made                                               |
+| `staff_logout`                 | info  | A log out ended a session                                        |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)      |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)      |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                        |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                   |
+| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500) |
 
 ### Roles and permissions
 
@@ -1509,6 +1510,39 @@ grant) and `staff.totp_reset`. The actor is the super admin, with the IP address
 request ID and the reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
 An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error)
 and `500`.
+
+### Error codes of the staff accounts
+
+Each error answer of the admin group is exactly `{ "error": "<code>", "requestId": "<uuid>" }`,
+with no technical detail. The common codes are `bad_request` (400), `unauthorized` (401: no
+session, no pending state or a wrong password), `forbidden` (403: another `Origin`, or no
+permission or scope), `unsupported_media_type` (415), `too_many_requests` (429, with
+`Retry-After`) and `internal_error` (500). The R1-06 codes `password_too_short`,
+`password_too_long`, `password_personal_data`, `password_same` and `current_password_wrong` (422)
+are used again for the password change. The codes of R1-07:
+
+| Code                       | Status | When                                                                     |
+| -------------------------- | ------ | ------------------------------------------------------------------------ |
+| `second_factor_invalid`    | 401    | A wrong, used or old code in step 2 or in the enrolment verify           |
+| `password_change_required` | 403    | The account must change its first password before this route             |
+| `staff_not_found`          | 404    | No account with the ID of the path                                       |
+| `grant_not_found`          | 404    | No active grant of the account with the ID of the path                   |
+| `enrolment_required`       | 409    | Step 2 or the verify of an account with no 2FA, or no enrolment start    |
+| `enrolment_started`        | 409    | A second enrolment start with the same pending state                     |
+| `already_enrolled`         | 409    | The enrolment start of an account with an active 2FA                     |
+| `staff_email_taken`        | 409    | The e-mail of the new account is in use                                  |
+| `no_change`                | 409    | The status or the role is already the value, or no 2FA to reset          |
+| `self_change_refused`      | 409    | A super admin disables, changes or resets the 2FA of the own account     |
+| `last_super_admin`         | 409    | The change would leave no active super admin                             |
+| `grants_exist`             | 409    | A role change of an account with an active grant                         |
+| `grant_exists`             | 409    | The same active grant exists                                             |
+| `invalid_role`             | 422    | The role is not `super_admin`, `prb_admin`, `prb_user` or `vle_operator` |
+| `reason_required`          | 422    | A change of a super admin with no reason or only white space             |
+| `unknown_permission`       | 422    | The code is not in the catalogue                                         |
+| `scope_not_allowed`        | 422    | The code does not take this scope (no drive, or a board or venue)        |
+| `permission_not_allowed`   | 422    | The role of the account does not take this code                          |
+| `role_takes_no_grants`     | 422    | A grant to a `super_admin` or a `prb_admin`                              |
+| `unknown_drive`            | 422    | The drive is not in `drive_database`                                     |
 
 ## Rule engine
 
@@ -1666,6 +1700,26 @@ The engine uses these proposals. They are not owner decisions yet.
     password option: it makes a random first password and shows it 1 time in its output. The
     person logs in with it, enrols the authenticator and changes the password. Do not keep the
     output in a ticket, a chat or a log.
+
+12. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
+    `maxmemory-policy noeviction`, as in point 10. The generation keys `staff:sess:gen:<h>` have
+    no TTL: when Redis removes one, a session that a disable, a 2FA reset or a password change
+    ended can come back. The other staff keys (sessions, pending logins, tries, locks, the last
+    TOTP step) also must not be removed before their end.
+
+13. **Do not change `STAFF_TOTP_KEY` after the first enrolment** (R1-07, open question Q7). The key
+    encrypts each stored authenticator secret and makes the hashes of the recovery codes. With a
+    new key, no stored secret can be read and no recovery code matches: each staff member must
+    then get a 2FA reset (`POST /admin/v1/staff/:id/totp-reset`) and enrol again, and the super
+    admins need a new account from `create-super-admin`. There is no rotation in R1-07: the
+    stored text has the version mark `v1.`, so a later item can add a key ID and a re-encrypt job.
+    Keep the key in the secret manager with a backup.
+
+14. **The deployment order of R1-07.** (a) `pnpm --filter @prb/db migrate`: the migration of the
+    staff tables. (b) Start the admin group (`API_GROUP=admin`) with the 3 new settings
+    `CONSOLE_ORIGIN`, `STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` from the secret manager. An
+    admin group without them does not start. (c) Run `create-super-admin` 1 time (point 11). The
+    candidate group needs none of the new settings.
 
 ## Source control
 
