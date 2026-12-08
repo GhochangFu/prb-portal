@@ -3,7 +3,8 @@
 // trigger missing, changed or disabled fails. The SQL functions are in migration 0002. Central
 // migration 0004 replaces audit_ensure_triggers() and audit_trigger_problems() (lead change L9).
 // Migration 0006 (R1-06) replaces audit_record_change() and audit_trigger_problems(): the
-// redaction list.
+// redaction list. Central migration 0800 (R1-12) replaces them again: the redaction list with 2
+// pairs.
 import { createHash } from 'node:crypto';
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
 import { MigrationError } from './errors.js';
@@ -16,25 +17,57 @@ export const DELETE_GUARD_MIGRATION = '0005_audit_delete_guard';
 // The file that makes the redaction. From this file on, the check requires the fixed function body
 // and header of audit_record_change().
 export const REDACTION_MIGRATION = '0006_audit_redaction';
+// The central file of R1-12 (candidate profile). It sets the redaction list with the Aadhaar
+// column. Each other source file uses this constant, not the name.
+export const CANDIDATE_PROFILE_MIGRATION = '0800_candidate_profile';
 
-// The redaction list: fixed pairs of table and column. The trigger writes a marker
+// A redaction list: fixed pairs of table and column. The trigger writes a marker
 // {"redacted": true, "changed": <boolean>} in old_row and new_row in place of the value.
-// A later item (for example R1-12, aadhaar) that adds a pair must not only change this list and
-// add a new migration file: the check must then still accept the digest of 0006 on a database
-// whose last applied file is 0006 (for example a list of pairs of migration file and digest, where
-// the newest applied file gives the digest). That is not built yet: now there is 1 digest.
-export const AUDIT_REDACTED_COLUMNS: readonly (readonly [table: string, column: string])[] = [
-  ['candidate_account', 'password_hash'],
-];
+export interface RedactionList {
+  migration: string; // the migration file that sets this function body
+  columns: readonly (readonly [table: string, column: string])[];
+  digest: string; // auditFunctionDigest(auditRecordChangeSource(columns))
+}
+
+// The redaction lists, oldest first. A database uses the newest list whose file is applied in
+// that database. The migration history gives the applied files, not a table or a function that a
+// migration file can change. A new list needs a new migration file that sets its function body,
+// and a new item here: a migration file alone cannot add to or change a list. The drive databases
+// keep the list of 0006: no drive file has the name of a later list file (a unit test checks it).
+// The unit test keeps each digest the same as the digest of the body of its columns.
+const PASSWORD_LIST: RedactionList = {
+  migration: REDACTION_MIGRATION,
+  columns: [['candidate_account', 'password_hash']],
+  digest: '8f5dd9d2b8c4a04524eca8a4522207738f70a89a9c1bd6aaf3be5fba322dd7b9',
+};
+const PROFILE_LIST: RedactionList = {
+  migration: CANDIDATE_PROFILE_MIGRATION,
+  columns: [
+    ['candidate_account', 'password_hash'],
+    ['candidate_profile', 'aadhaar_ciphertext'],
+  ],
+  digest: '46b2d02674e98c5a52bc66d19b88dbad1356d8a3ce99115615a61e10133789ee',
+};
+export const REDACTION_LISTS: readonly RedactionList[] = [PASSWORD_LIST, PROFILE_LIST];
+
+// The columns of the newest list.
+export const AUDIT_REDACTED_COLUMNS: readonly (readonly [table: string, column: string])[] =
+  PROFILE_LIST.columns;
+
+// The newest list whose migration file is in the set of applied file names, or undefined when no
+// list file is applied (a database before 0006).
+export function redactionListFor(applied: ReadonlySet<string>): RedactionList | undefined {
+  return REDACTION_LISTS.findLast((list) => applied.has(list.migration));
+}
 
 // A plain lower-case SQL name. The names go into the function text as literals.
 const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
 
 // The body of public.audit_record_change() (the text between the 2 `$$`), made from the list. An
 // empty list gives the body of 0005 without its comments: no redaction block. Keep it the same as
-// the body in the files 0006 (the unit test compares them). The body has no comment: the digest
-// makes each newline 1 space, so code behind a `--` could be moved onto the comment line with the
-// same digest.
+// the body in the file of each list (the unit test compares them). The body has no comment: the
+// digest makes each newline 1 space, so code behind a `--` could be moved onto the comment line
+// with the same digest.
 export function auditRecordChangeSource(
   columns: readonly (readonly [string, string])[] = AUDIT_REDACTED_COLUMNS,
 ): string {
@@ -123,19 +156,56 @@ export interface TriggerProblem {
 }
 
 // The trigger check (finding I2): one fixed text, the same as the body of audit_trigger_problems()
-// of migration 0006 (central and drive; a drive has no table notification_log). R1-06: the
-// problem redaction_list_changed of audit_record_change when the digest of its body is not
-// auditFunctionDigest(auditRecordChangeSource()) (the unit test keeps the value the same), when it
-// is not security definer, or when its settings are not the settings of 0006. R1-42: the trigger
-// audit_delete_guard (before delete or truncate, for each statement) is required on each data
-// table; its problem name is audit_delete_guard. It reads only
-// the catalog, so a migration file cannot switch it off by a change of a function. It runs with
-// search_path pg_catalog, pg_temp: a file cannot put its own objects in front of the catalog.
+// of the file of each redaction list (0006 central and drive, 0800 central; a drive has no table
+// notification_log), with the digest of the list as a parameter in place of the literal. R1-06:
+// the problem redaction_list_changed of audit_record_change when the digest of its body is not
+// the digest of the redaction list of the database, when it is not security definer, or when its
+// settings are not the settings of 0006. R1-12: the redaction list of the database is the newest
+// list whose file is in the migration history (redactionListFor). With no list file (a database
+// before 0006), the digest is null and the problem is always there, as before R1-12. R1-42: the
+// trigger audit_delete_guard (before delete or truncate, for each statement) is required on each
+// data table; its problem name is audit_delete_guard. It reads only the catalog, so a migration
+// file cannot switch it off by a change of a function. It runs with search_path pg_catalog,
+// pg_temp: a file cannot put its own objects in front of the catalog.
 // Call it in a transaction; the search_path is restored after it.
 // Owner decision O5 (R1-05): the table notification_log has no trigger audit_row. Its
 // audit_truncate stays required, and a trigger audit_row on it is the problem
 // audit_row_not_allowed (lead change L9). The exception is a fixed name: a file cannot add one.
-export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<TriggerProblem[]> {
+//
+// `redactionMigration`: the file of the redaction list to use. When it is not given, the function
+// reads the migration history of the database (schema_migration.name, as the runner does).
+export async function auditTriggerProblems(
+  db: QueryExecutorProvider,
+  redactionMigration?: string,
+): Promise<TriggerProblem[]> {
+  const migration = redactionMigration ?? redactionListFor(await appliedMigrations(db))?.migration;
+  return checkTriggers(db, listOf(migration)?.digest ?? null);
+}
+
+// The redaction list of the file name. A name that is not the file of a list is an error.
+function listOf(migration: string | undefined): RedactionList | undefined {
+  if (migration === undefined) return undefined;
+  const list = REDACTION_LISTS.find((l) => l.migration === migration);
+  if (list === undefined) throw new Error('audit redaction list: unknown migration file');
+  return list;
+}
+
+// The names in the migration history (the table and the column that the runner reads). No
+// history table: an empty set.
+async function appliedMigrations(db: QueryExecutorProvider): Promise<Set<string>> {
+  const found = await sql<{
+    present: boolean;
+  }>`select pg_catalog.to_regclass('public.schema_migration') is not null as present`.execute(db);
+  if (found.rows[0]?.present !== true) return new Set();
+  const rows = await sql<{ name: string }>`select name from public.schema_migration`.execute(db);
+  return new Set(rows.rows.map((row) => row.name));
+}
+
+// The check query with the digest of a redaction list (null: no list file is applied).
+async function checkTriggers(
+  db: QueryExecutorProvider,
+  digest: string | null,
+): Promise<TriggerProblem[]> {
   const saved = await sql<{
     path: string;
   }>`select pg_catalog.current_setting('search_path') as path`.execute(db);
@@ -211,7 +281,7 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
             'extra_float_digits=1']::text[]
           and pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.btrim(
                 pg_catalog.regexp_replace(p.prosrc, '[[:space:]]+', ' ', 'g')), 'UTF8')), 'hex')
-              = '8f5dd9d2b8c4a04524eca8a4522207738f70a89a9c1bd6aaf3be5fba322dd7b9')
+              = ${digest})
   ) as r
   order by r.table_name collate "C", r.problem collate "C"`.execute(db);
   await sql`select pg_catalog.set_config('search_path', ${saved.rows[0]?.path ?? ''}, true)`.execute(
@@ -226,15 +296,16 @@ export async function auditTriggerProblems(db: QueryExecutorProvider): Promise<T
 // `guardRequired`: the same for DELETE_GUARD_MIGRATION. Before it, the problem audit_delete_guard
 // of a data table is not a failure (the query text stays the same as the function body). The
 // problem of a trigger audit_delete_guard on an audit table is always a failure.
-// `redactionRequired`: the same for REDACTION_MIGRATION. Before it, the problem
-// redaction_list_changed is not a failure: the body of audit_record_change() is the body of an
-// earlier file.
+// `redactionMigration`: the file of the newest redaction list that is applied (in the history at
+// the start of the run, or this file or a file before it in the run; redactionListFor). The check
+// requires the digest of that list. With no list file, the problem redaction_list_changed is not
+// a failure: the body of audit_record_change() is the body of an earlier file.
 export async function ensureAuditTriggers(
   trx: Transaction<unknown>,
   migration: string,
   required: boolean,
   guardRequired: boolean,
-  redactionRequired: boolean,
+  redactionMigration: string | undefined,
 ): Promise<void> {
   if (!required) return;
   const found = await sql<{
@@ -250,10 +321,11 @@ export async function ensureAuditTriggers(
   }
   await sql`select public.audit_ensure_triggers()`.execute(trx);
   const audit = new Set(['audit_event', 'audit_change']);
-  const problems = (await auditTriggerProblems(trx)).filter(
+  const digest = listOf(redactionMigration)?.digest ?? null;
+  const problems = (await checkTriggers(trx, digest)).filter(
     (p) =>
       (guardRequired || p.problem !== 'audit_delete_guard' || audit.has(p.table_name)) &&
-      (redactionRequired || p.problem !== 'redaction_list_changed'),
+      (redactionMigration !== undefined || p.problem !== 'redaction_list_changed'),
   );
   if (problems.length > 0) {
     // The names come from the catalog. The CLI redacts each line as for a PostgreSQL message.
