@@ -11,11 +11,13 @@ export type JsonFileResult =
   { ok: true; root: JsonObject; text: string } | { ok: false; errors: RuleError[] };
 
 /**
- * Reads a JSON file whose root is an object, with the rules of a configuration file: the size,
- * UTF-8 without a byte order mark and without a byte 00, strict JSON, no repeated key. Each of
- * these checks stops the read with its errors. The objects of `root` have no prototype.
+ * The first checks of a JSON file: the size, and UTF-8 without a byte order mark and without a
+ * byte 00. Each check stops the read with its error.
  */
-export function readJsonObject(bytes: Uint8Array, maxBytes: number): JsonFileResult {
+export function decodeJsonFile(
+  bytes: Uint8Array,
+  maxBytes: number,
+): { ok: true; text: string } | { ok: false; errors: RuleError[] } {
   if (bytes.length > maxBytes) {
     return single('', 'file_too_large', { max: maxBytes });
   }
@@ -23,6 +25,15 @@ export function readJsonObject(bytes: Uint8Array, maxBytes: number): JsonFileRes
   if (text === null) {
     return single('', 'invalid_encoding');
   }
+  return { ok: true, text };
+}
+
+/**
+ * Parses a JSON text whose root is an object: strict JSON, no repeated key (the reader does not
+ * choose 1 of the values: no other check runs). Each check stops the read with its errors. The
+ * objects of `root` have no prototype.
+ */
+export function parseJsonObject(text: string): JsonFileResult {
   const parsed = parseJson(text);
   if (!parsed.ok) {
     return parsed.code === 'too_deep'
@@ -40,6 +51,15 @@ export function readJsonObject(bytes: Uint8Array, maxBytes: number): JsonFileRes
     return single('', 'invalid_value');
   }
   return { ok: true, root: parsed.value, text };
+}
+
+/**
+ * Reads a JSON file whose root is an object, with the rules of a configuration file:
+ * `decodeJsonFile`, then `parseJsonObject`.
+ */
+export function readJsonObject(bytes: Uint8Array, maxBytes: number): JsonFileResult {
+  const decoded = decodeJsonFile(bytes, maxBytes);
+  return decoded.ok ? parseJsonObject(decoded.text) : decoded;
 }
 
 /**

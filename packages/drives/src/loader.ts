@@ -4,11 +4,12 @@ import { canonicalText } from './canonical.js';
 import { ErrorList, childPath, failure, keyPath, single } from './errors.js';
 import { checkFacts, isObject } from './facts.js';
 import type { CheckedFacts, FileName, JsonObject } from './facts.js';
+import { decodeJsonFile, parseJsonObject } from './json-file.js';
 import { parseJson } from './json.js';
 import type { Json } from './json.js';
 import { DRIVE_LIMITS } from './limits.js';
 import { sha256Hex } from './sha256.js';
-import { decodeUtf8, encodeUtf8 } from './utf8.js';
+import { encodeUtf8 } from './utf8.js';
 import type { DriveConfigResult, DriveFacts } from './types.js';
 
 const FILE_NAME = /^v([1-9][0-9]{0,5})\.json$/;
@@ -135,28 +136,16 @@ function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList):
 
 /** Loads a JSON text after the checks of size, encoding and file name. */
 function loadText(text: string, fileName: FileName | null): DriveConfigResult {
-  const parsed = parseJson(text);
+  const parsed = parseJsonObject(text);
   if (!parsed.ok) {
-    return parsed.code === 'too_deep'
-      ? single('', 'too_deep', { max: DRIVE_LIMITS.jsonDepth })
-      : single('', 'invalid_json', { line: parsed.line, column: parsed.column });
+    return parsed;
   }
   const errors = new ErrorList();
-  if (parsed.duplicates.length > 0) {
-    // The loader does not choose 1 of the values: no other check runs.
-    for (const path of parsed.duplicates) {
-      errors.add(path, 'duplicate_key');
-    }
-    return failure(errors);
-  }
-  if (!isObject(parsed.value)) {
-    return single('', 'invalid_value');
-  }
   // The rules and the facts come from the canonical text, so that the key order of each object is
   // the same for a file and for a recorded version.
-  const canonical = canonicalText(parsed.value);
+  const canonical = canonicalText(parsed.root);
   const again = parseJson(canonical);
-  const root = again.ok && isObject(again.value) ? again.value : parsed.value;
+  const root = again.ok && isObject(again.value) ? again.value : parsed.root;
   const checked = checkFacts(root, fileName, errors);
   const rules = checkRules(root, checked, errors);
   checkNfc(root, '', errors);
@@ -179,18 +168,16 @@ function loadText(text: string, fileName: FileName | null): DriveConfigResult {
  */
 export function loadDriveConfig(bytes: Uint8Array, filePath: string): DriveConfigResult {
   try {
-    if (bytes.length > DRIVE_LIMITS.configBytes) {
-      return single('', 'file_too_large', { max: DRIVE_LIMITS.configBytes });
+    const decoded = decodeJsonFile(bytes, DRIVE_LIMITS.configBytes);
+    if (!decoded.ok) {
+      return decoded;
     }
-    const text = decodeUtf8(bytes);
-    if (text === null) {
-      return single('', 'invalid_encoding');
-    }
+    // The file name check comes between the encoding and the JSON text.
     const fileName = fileNameOf(filePath);
     if (fileName === null) {
       return single('', 'invalid_file_name');
     }
-    return loadText(text, fileName);
+    return loadText(decoded.text, fileName);
   } catch {
     return single('', 'invalid_value');
   }
