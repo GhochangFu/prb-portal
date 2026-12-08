@@ -11,13 +11,21 @@ export interface JunitCounts {
   skipped: number;
 }
 
+// The attribute of each count, as a literal pattern (no RegExp made from a text).
+const COUNT_PATTERNS: Record<keyof JunitCounts, RegExp> = {
+  tests: /\stests="(\d+)"/,
+  failures: /\sfailures="(\d+)"/,
+  errors: /\serrors="(\d+)"/,
+  skipped: /\sskipped="(\d+)"/,
+};
+
 // Sums the counts of each <testsuite> element. Vitest does not put `skipped` on the
 // <testsuites> element, so the root element is not used.
 export function countJunit(xml: string): JunitCounts {
   const counts: JunitCounts = { tests: 0, failures: 0, errors: 0, skipped: 0 };
   for (const [tag] of xml.matchAll(/<testsuite\s[^>]*>/g)) {
-    for (const key of ['tests', 'failures', 'errors', 'skipped'] as const) {
-      counts[key] += Number(new RegExp(`\\s${key}="(\\d+)"`).exec(tag)?.[1] ?? 0);
+    for (const key of Object.keys(COUNT_PATTERNS) as (keyof JunitCounts)[]) {
+      counts[key] += Number(COUNT_PATTERNS[key].exec(tag)?.[1] ?? 0);
     }
   }
   return counts;
