@@ -2,7 +2,8 @@
 // A token is 32 random bytes (base64url). Redis holds only the keyed hash of a token, never the
 // token: sess:<h> is a hash with accountId, createdAt and lastSeenAt, sess:acct:<h> is the set of
 // the session keys of 1 account, and sess:gen:<h> is the generation of the sessions of 1 account
-// (owner review 2 M4; the same <h> as the set). The clock of the service decides each end.
+// (owner review 2 M4; the same <h> as the set; no TTL, item gate run 5 G8). The clock of the
+// service decides each end.
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import {

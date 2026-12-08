@@ -60,11 +60,13 @@ return accountId
 // The end of all sessions of an account and, with a new session key, 1 new session. The set holds
 // only session keys; the script deletes only a member with the form of a session key. The script
 // increases the generation of the account (owner review 2 M4), so a login that read the
-// generation before cannot make a session after this script. The generation key has the TTL of
-// the set. A rotation (KEYS[3] and KEYS[4]) makes the new session only when the current session
-// KEYS[4] is still there (item gate run 4 G5): when an end of all sessions (a password reset), a
-// rotation or a log out came first, the script still ends all sessions of the account, but it
-// writes no session. Result: the count of the deleted sessions, or -1 (the rotation was refused).
+// generation before cannot make a session after this script. The generation key has no TTL
+// (item gate run 5 G8): a key that expired would start again at 0, and an INCR could then give a
+// value that a login read before. PERSIST also removes a TTL that an earlier version set. A
+// rotation (KEYS[3] and KEYS[4]) makes the new session only when the current session KEYS[4] is
+// still there (item gate run 4 G5): when an end of all sessions (a password reset), a rotation or
+// a log out came first, the script still ends all sessions of the account, but it writes no
+// session. Result: the count of the deleted sessions, or -1 (the rotation was refused).
 export const SESSION_REPLACE_ALL_LUA = `
 -- KEYS: 1 session set of the account, 2 generation of the account; for a rotation also
 --   3 new session, 4 current session
@@ -80,7 +82,7 @@ for _, key in ipairs(members) do
 end
 redis.call('DEL', KEYS[1])
 redis.call('INCR', KEYS[2])
-redis.call('EXPIRE', KEYS[2], tonumber(ARGV[1]))
+redis.call('PERSIST', KEYS[2])
 if KEYS[3] then
   if current == 0 then return -1 end
   redis.call('HSET', KEYS[3], 'accountId', ARGV[2], 'createdAt', ARGV[3], 'lastSeenAt', ARGV[4])
