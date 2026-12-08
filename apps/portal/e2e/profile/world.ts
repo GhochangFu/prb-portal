@@ -140,6 +140,9 @@ export interface World {
   profileRow(accountId: string): Promise<Row | undefined>; // as prb_migrator
   accountIdOf(registrationNumber: string): Promise<string>; // the ID of the account
   auditEvents(accountId: string): Promise<Row[]>; // the events of the actor, ordered by id
+  // The events of the account as the actor or as the object (account.register has no actor),
+  // ordered by id.
+  accountEvents(accountId: string): Promise<Row[]>;
   checkChain(): Promise<ChainCheckResult[]>; // audit_link, then checkAuditChain of the 2 tables
   messages(): Promise<SentMessage[]>;
   // The stored key ID of the Aadhaar number of the account becomes k9 (no key of the ring), so
@@ -303,6 +306,14 @@ export function createWorld(connections: Connections): World {
       asAdmin(async (c) => {
         const result = await c.query<Row>(
           'select * from audit_event where actor_id = $1 order by id',
+          [accountId],
+        );
+        return result.rows;
+      }),
+    accountEvents: (accountId) =>
+      asAdmin(async (c) => {
+        const result = await c.query<Row>(
+          'select * from audit_event where actor_id = $1 or object_id = $1 order by id',
           [accountId],
         );
         return result.rows;

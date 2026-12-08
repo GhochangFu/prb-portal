@@ -145,7 +145,7 @@ test.describe('the full flow of the profile', () => {
 
     // The audit events of A3 after the registration.
     const accountId = await world.accountIdOf(registrationNumber);
-    const actions = (await world.auditEvents(accountId)).map((event) => String(event.action));
+    const actions = (await world.accountEvents(accountId)).map((event) => String(event.action));
     const registered = actions.indexOf('account.register');
     expect(registered).toBeGreaterThanOrEqual(0);
     expect(actions.slice(registered + 1)).toEqual(PROFILE_ACTIONS);

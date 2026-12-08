@@ -1,6 +1,6 @@
 // The Aadhaar form of the profile: change and remove; the page shows only the last 4 digits and
 // never gets the full number back (TC-R1-12-71).
-import type { Locator, Page, Response } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { recordRequests, rowValue } from './page-helpers';
 import { A1, AA1, PERS1, spaced } from './world';
 import { expect, test } from './fixtures';
@@ -12,14 +12,20 @@ const SECRETS = [AA1, spaced(AA1)];
 // The content types of the answers whose body is text (HTML, JSON, the RSC payload, scripts).
 const TEXT_TYPES = /text\/|json|javascript|x-component/;
 
-// Records the text body of each answer of the page. bodies() waits for each read.
+// Records the text body of each answer of the page. Only a request that is finished has its full
+// body (a request that the browser stops, for example a prefetch, has none). bodies() waits for
+// each read.
 function recordBodies(page: Page): { bodies: () => Promise<string[]> } {
   const reads: Promise<string>[] = [];
-  page.on('response', (response: Response) => {
-    const type = response.headers()['content-type'] ?? '';
-    if (!TEXT_TYPES.test(type)) return;
-    // A redirect has no body.
-    reads.push(response.text().catch(() => ''));
+  page.on('requestfinished', (request) => {
+    reads.push(
+      request.response().then(async (response) => {
+        const type = response?.headers()['content-type'] ?? '';
+        if (response === null || !TEXT_TYPES.test(type)) return '';
+        // A redirect has no body.
+        return response.text().catch(() => '');
+      }),
+    );
   });
   return { bodies: () => Promise.all(reads) };
 }
