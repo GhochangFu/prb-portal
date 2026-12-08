@@ -8,6 +8,49 @@ import { loadSummaryJobsConfig } from '@prb/summary';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
+// The 2 loaders of R1-06. The files are in the apps (no package exports them): the test loads
+// them from the source files.
+interface ConfigLoaders {
+  api: (env: NodeJS.ProcessEnv) => { candidate: { portalOrigin: string } | null };
+  otp: (env: NodeJS.ProcessEnv) => { directoryDatabaseUrl: string };
+}
+
+async function loaders(): Promise<ConfigLoaders> {
+  const api = (await import(/* @vite-ignore */ `${repoRoot}apps/api/src/config.ts`)) as {
+    loadApiConfig: ConfigLoaders['api'];
+  };
+  const otp = (await import(/* @vite-ignore */ `${repoRoot}apps/otp/src/config.ts`)) as {
+    loadOtpAppConfig: ConfigLoaders['otp'];
+  };
+  return { api: api.loadApiConfig, otp: otp.loadOtpAppConfig };
+}
+
+// The numeric settings of R1-06: [name, lowest, highest, default].
+const NEW_NUMERIC = [
+  ['SESSION_IDLE_SECONDS', 300, 7200, 1800],
+  ['SESSION_ABSOLUTE_SECONDS', 3600, 86400, 28800],
+  ['LOGIN_MAX_FAILURES', 3, 10, 5],
+  ['LOGIN_LOCK_SECONDS', 60, 3600, 900],
+  ['LOGIN_FAILURE_WINDOW_SECONDS', 60, 86400, 900],
+  ['REGISTRATION_DRAFT_TTL_SECONDS', 600, 3600, 1800],
+  ['ARGON2_MEMORY_KIB', 19456, 1048576, 19456],
+  ['ARGON2_TIME_COST', 2, 10, 2],
+  ['ARGON2_PARALLELISM', 1, 8, 1],
+  ['BOT_CHECK_DIFFICULTY_BITS', 8, 28, 18],
+  ['BOT_CHECK_CHALLENGE_TTL_SECONDS', 60, 900, 300],
+  ['BOT_CHECK_IP_FREE', 1, 10000, 10],
+  ['BOT_CHECK_DEVICE_FREE', 1, 10000, 5],
+  ['BOT_CHECK_WINDOW_SECONDS', 60, 86400, 600],
+] as const;
+const NEW_OTHER = [
+  'SESSION_HMAC_KEY',
+  'BOT_CHECK_ADAPTER',
+  'BOT_CHECK_HMAC_KEY',
+  'PORTAL_ORIGIN',
+  'OTP_DIRECTORY_DATABASE_URL',
+  'PRB_OTP_DIR_PASSWORD',
+] as const;
+
 describe('.env.example', () => {
   it('TC-R1-01-10 is a valid environment with fake values, and no .env file is in git', () => {
     const parsed = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
@@ -74,7 +117,7 @@ describe('.env.example', () => {
     // The 13 numeric settings are comment lines with their defaults.
     const lines = text.split('\n');
     for (const line of [
-      '# OTP_TTL_SECONDS=300',
+      '# OTP_TTL_SECONDS=600',
       '# OTP_MAX_TRIES=5',
       '# OTP_RESEND_COOLDOWN_SECONDS=60',
       '# OTP_RECIPIENT_LIMIT=5',
@@ -145,7 +188,56 @@ describe('.env.example', () => {
         'EMAIL_FROM',
         'SMS_DLT_ENTITY_ID',
         'NOTIFY_ALLOW_FAKE_SENDERS',
+        ...NEW_OTHER,
       ].sort(),
     );
+  });
+
+  it('TC-R1-06-04 (.env.example and README) each new setting is there with a fake value or its default', async () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const parsed = parseEnv(text);
+    const load = await loaders();
+    expect(load.api(parsed).candidate?.portalOrigin).toBe(parsed.PORTAL_ORIGIN);
+    expect(load.otp(parsed).directoryDatabaseUrl).toBe(parsed.OTP_DIRECTORY_DATABASE_URL);
+    for (const name of NEW_OTHER) expect(parsed[name], name).toBeDefined();
+    expect(parsed.BOT_CHECK_ADAPTER).toBe('pow');
+    // The 2 keys are fake, and only .env.example has them.
+    for (const name of ['SESSION_HMAC_KEY', 'BOT_CHECK_HMAC_KEY'] as const) {
+      const value = parsed[name] ?? '';
+      expect(value.startsWith('fake-dev-'), name).toBe(true);
+      expect(value.length, name).toBeGreaterThanOrEqual(32);
+      const files = execFileSync('git', ['grep', '-l', '-F', '-e', value], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      expect(
+        files.split('\n').filter((file) => file !== ''),
+        name,
+      ).toEqual(['.env.example']);
+    }
+    // The 14 numeric settings are comment lines with their defaults.
+    const lines = text.split('\n');
+    for (const [name, , , fallback] of NEW_NUMERIC) {
+      expect(lines, name).toContain(`# ${name}=${String(fallback)}`);
+    }
+    // The comment of the OTP settings: the candidate group reads them (owner answer Q1).
+    expect(text).not.toContain('The API uses none');
+
+    // README: each of the 20 new settings, with its range and its default.
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8').split('\n');
+    const rowOf = (name: string): string => {
+      const row = readme.find((line) => line.startsWith(`| \`${name}\``));
+      expect(row, name).toBeDefined();
+      return row ?? '';
+    };
+    for (const [name, min, max, fallback] of NEW_NUMERIC) {
+      const row = rowOf(name);
+      expect(row, name).toContain(`${String(min)} to ${String(max)}`);
+      expect(row, name).toContain(`Default ${String(fallback)}`);
+    }
+    for (const name of NEW_OTHER) rowOf(name);
+    expect(rowOf('OTP_TTL_SECONDS')).toContain('Default 600');
+    // The 3 roles of cli bootstrap (R1-06): the README no longer says 2.
+    expect(readme.join('\n')).not.toContain('Passwords for the 2 roles');
   });
 });

@@ -263,7 +263,8 @@ interface Last {
   hash: string | null;
 }
 
-// The seq and the hash of the last linked row of each table of each database, as admin.
+// The seq and the hash of the last linked row of each table of each database, as admin. The order
+// is by the column t.seq (bigint), not by the text alias seq ('9' sorts after '11').
 async function lastLinkedRows(): Promise<Map<string, Last>> {
   const found = new Map<string, Last>();
   for (const database of DATABASES) {
@@ -272,10 +273,10 @@ async function lastLinkedRows(): Promise<Map<string, Last>> {
         const result =
           table === 'audit_event'
             ? await admin.query<Last>(
-                'select seq::text as seq, hash from audit_event where seq is not null order by seq desc limit 1',
+                'select t.seq::text as seq, t.hash from audit_event t where t.seq is not null order by t.seq desc limit 1',
               )
             : await admin.query<Last>(
-                'select seq::text as seq, hash from audit_change where seq is not null order by seq desc limit 1',
+                'select t.seq::text as seq, t.hash from audit_change t where t.seq is not null order by t.seq desc limit 1',
               );
         found.set(`${database}/${table}`, result.rows[0] ?? { seq: null, hash: null });
       }

@@ -173,6 +173,9 @@ describe('withAudit', () => {
         audit_change: both,
         audit_copy: both,
         audit_event: both,
+        // R1-06 final wave A5: UPDATE only on the columns of the account store, not on the table
+        // (TC-R1-06-06 checks the columns).
+        candidate_account: both,
         candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
         drive_database: ['SELECT'],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
@@ -185,6 +188,9 @@ describe('withAudit', () => {
         audit_change: [],
         audit_copy: [],
         audit_event: [],
+        // R1-06: prb_read has SELECT on each column of candidate_account except password_hash
+        // (a column right, not a table right; TC-R1-06-06 in @prb/db).
+        candidate_account: [],
         candidate_summary: [],
         drive_database: [],
         drive_statistic: [],

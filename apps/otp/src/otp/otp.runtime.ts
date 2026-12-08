@@ -1,10 +1,13 @@
 // The parts of the OTP routes: 1 Redis client, the queue `notification`, the notifier and the OTP
-// service of @prb/notify (design 5.2, 18). The OTP service changes only Redis and adds encrypted
-// jobs. It never calls a send adapter: the worker sends (owner decision O2).
+// service of @prb/notify (design 5.2, 18), the gate of the bot check and the recipient directory
+// (R1-06). The OTP service changes only Redis and adds encrypted jobs. It never calls a send
+// adapter: the worker sends (owner decision O2). It reads the directory only with the login
+// prb_otp_dir (owner answer Q2).
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { createAccountRecipientDirectory } from '@prb/accounts';
+import { createBotCheckGate, type BotCheckConfig, type BotCheckGate } from '@prb/bot-check';
 import {
   TEMPLATES,
-  createEmptyRecipientDirectory,
   createNotifier,
   createOtpService,
   openNotificationQueue,
@@ -19,14 +22,17 @@ import { OTP_RUNTIME } from '../tokens.js';
 
 export interface OtpAppOptions {
   now?: () => Date;
-  directory?: RecipientDirectory; // default createEmptyRecipientDirectory()
+  // default createAccountRecipientDirectory({ url: runtime.directoryDatabaseUrl })
+  directory?: RecipientDirectory;
   templates?: TemplateRegistry; // default TEMPLATES
   queuePrefix?: string; // the BullMQ prefix; default: the BullMQ default
 }
 
 export interface OtpRuntime {
   config: OtpConfig;
+  botCheck: BotCheckConfig;
   redisUrl: string;
+  directoryDatabaseUrl: string;
   options: OtpAppOptions;
 }
 
@@ -40,8 +46,11 @@ function ignore(): void {
 @Injectable()
 export class OtpRuntimeService implements OnModuleDestroy {
   readonly service: OtpService;
+  readonly botCheck: BotCheckGate;
   private readonly redis: Redis;
   private readonly queue: ReturnType<typeof openNotificationQueue>;
+  // The real directory, when the options give no directory. The service closes it.
+  private readonly ownDirectory: { close(): Promise<void> } | undefined;
 
   constructor(@Inject(OTP_RUNTIME) runtime: OtpRuntime) {
     const { config, options } = runtime;
@@ -68,11 +77,24 @@ export class OtpRuntimeService implements OnModuleDestroy {
       templates,
       ...(now === undefined ? {} : { now }),
     });
+    // The pool of the directory connects at the first password reset (pre-flight ruling M12): the
+    // service starts when the database is not there.
+    let directory = options.directory;
+    if (directory === undefined) {
+      const own = createAccountRecipientDirectory({ url: runtime.directoryDatabaseUrl });
+      this.ownDirectory = own;
+      directory = own;
+    }
     this.service = createOtpService({
       redis: this.redis,
       config,
       notifier,
-      directory: options.directory ?? createEmptyRecipientDirectory(),
+      directory,
+      ...(now === undefined ? {} : { now }),
+    });
+    this.botCheck = createBotCheckGate({
+      redis: this.redis,
+      config: runtime.botCheck,
       ...(now === undefined ? {} : { now }),
     });
   }
@@ -82,6 +104,7 @@ export class OtpRuntimeService implements OnModuleDestroy {
       await this.queue.close();
     } finally {
       this.redis.disconnect();
+      await this.ownDirectory?.close();
     }
   }
 }

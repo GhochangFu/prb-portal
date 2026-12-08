@@ -9,7 +9,13 @@ import { driveDb, withAdmin, withLogin } from './support/clients.js';
 import { recordIo } from './support/cli-io.js';
 import { testFolder } from './support/folders.js';
 import { failingDriveState, PROBE } from './support/probe-drives.js';
-import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+import {
+  APP_PASSWORD,
+  MIGRATOR_PASSWORD,
+  OTP_DIR_PASSWORD,
+  startWorld,
+  type World,
+} from './support/world.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const cliJs = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
@@ -65,6 +71,7 @@ async function driveRowCount(): Promise<number> {
 function expectNoSecret(text: string): void {
   expect(text).not.toContain(MIGRATOR_PASSWORD);
   expect(text).not.toContain(APP_PASSWORD);
+  expect(text).not.toContain(OTP_DIR_PASSWORD);
   expect(text).not.toContain('postgres://');
   expect(text).not.toContain('postgresql://');
 }
@@ -213,17 +220,25 @@ describe('command line tool', () => {
 
   it('TC-R1-02-42 a password and a URL inside a PostgreSQL message are replaced with ***', async () => {
     await world.drives('drive_a');
+    // R1-06: the password of prb_otp_dir and the password of the URL of the recipient directory.
+    const directoryPassword = `${OTP_DIR_PASSWORD}-url`;
     const dir = await testFolder('drive', {
-      '9301_test_leak': `do $$ begin raise exception 'leak ${MIGRATOR_PASSWORD} ${APP_PASSWORD} postgres://u:pw@h/d'; end $$`,
+      '9301_test_leak': `do $$ begin raise exception 'leak ${MIGRATOR_PASSWORD} ${APP_PASSWORD} postgres://u:pw@h/d ${OTP_DIR_PASSWORD} [${directoryPassword}]'; end $$`,
     });
     const io = recordIo();
-    const env = { MIGRATION_DATABASE_URL: world.migratorUrl, PRB_APP_PASSWORD: APP_PASSWORD };
+    const env = {
+      MIGRATION_DATABASE_URL: world.migratorUrl,
+      PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+      OTP_DIRECTORY_DATABASE_URL: `postgres://prb_otp_dir:${directoryPassword}@127.0.0.1:5432/prb_central`,
+    };
     expect(await runCli(['migrate', '--drive-migrations', dir], env, io)).toBe(1);
     const text = io.lines.join('\n');
     expect(text).toContain('9301_test_leak');
-    expect(text).toContain('leak *** *** postgres://***');
+    expect(text).toContain('leak *** *** postgres://*** *** [***]');
     expect(text).not.toContain(MIGRATOR_PASSWORD);
     expect(text).not.toContain(APP_PASSWORD);
+    expect(text).not.toContain(OTP_DIR_PASSWORD);
     expect(text).not.toContain('u:pw@h');
   });
 
@@ -274,6 +289,7 @@ describe('command line tool', () => {
       BOOTSTRAP_DATABASE_URL: odd,
       PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
     };
     expect(await runCli(['bootstrap'], env, boot)).toBe(1);
     expect(boot.lines.join('\n')).not.toContain('ab%zz');
@@ -303,12 +319,13 @@ describe('command line tool', () => {
     expect(migrate.lines).toContain('central: applied 0');
   });
 
-  it('TC-R1-02-39 bootstrap makes the roles from 3 settings and needs all of them', async () => {
+  it('TC-R1-02-39 bootstrap makes the roles from 4 settings and needs all of them', async () => {
     await world.reset();
     const env = {
       BOOTSTRAP_DATABASE_URL: world.adminUrl,
       PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
     };
     const io = recordIo();
     expect(await runCli(['bootstrap'], env, io)).toBe(0);

@@ -109,12 +109,16 @@ describe('migration 0006_audit_anchor', () => {
     expect(historyBefore).toHaveLength(5);
 
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: ['0006_audit_anchor'],
+      applied: ['0006_audit_anchor', '0006_audit_redaction', '0007_candidate_account'],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
 
     const historyAfter = await history();
-    expect(historyAfter.filter((row) => row.name !== '0006_audit_anchor')).toEqual(historyBefore);
+    // R1-06: the files 0006_audit_redaction and 0007_candidate_account sort after 0006_audit_anchor.
+    const newFiles = ['0006_audit_anchor', '0006_audit_redaction', '0007_candidate_account'];
+    expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
+      historyBefore,
+    );
     expect(await checkRows()).toEqual(checksBefore);
 
     for (const reason of REASONS) {

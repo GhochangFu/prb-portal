@@ -84,7 +84,7 @@ describe('loadWorkerConfig', () => {
       summary: { copyIntervalSeconds: 5, batchSize: 1000 },
       // The values of TC-R1-05-01.
       notify: {
-        otpTtlSeconds: 300,
+        otpTtlSeconds: 600,
         otpMaxTries: 5,
         resendCooldownSeconds: 60,
         recipientLimit: 5,

@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { UUID_V4 } from './helpers.js';
+import { ORIGIN, UUID_V4 } from './helpers.js';
 import {
   REQUEST,
   VERIFY,
@@ -45,13 +45,15 @@ function routesOf(app: INestApplication): string[] {
 }
 
 describe('the OTP routes', () => {
-  // Owner decision O1: O has exactly 3 routes. The 8 requests go to O.
-  it('TC-R1-05-66 the OTP service has 3 routes, and no route shows an OTP, a message or a log row', async () => {
+  // Owner decision O1: O has exactly 3 routes, and the challenge route of the bot check of R1-06.
+  // The 8 requests go to O.
+  it('TC-R1-05-66 the OTP service has 4 routes, and no route shows an OTP, a message or a log row', async () => {
     const w = world();
     await w.startW();
     const otp = await w.candidate();
     expect(routesOf(otp.app)).toEqual([
       'GET /health',
+      'POST /candidate/v1/bot-check/challenge',
       'POST /candidate/v1/otp/request',
       'POST /candidate/v1/otp/verify',
     ]);
@@ -102,6 +104,7 @@ describe('the OTP routes', () => {
       const other = `198.51.100.${String(n)}`;
       const call = request(app.server)
         .post(REQUEST)
+        .set('Origin', ORIGIN)
         .set('X-Forwarded-For', '203.0.113.7')
         .set(n % 2 === 0 ? 'X-Real-IP' : 'Forwarded', n % 2 === 0 ? other : `for=${other}`);
       answers.push(await call.send(sms(String(9876530000 + n))));
@@ -111,6 +114,7 @@ describe('the OTP routes', () => {
 
     const res = await request(app.server)
       .post(REQUEST)
+      .set('Origin', ORIGIN)
       .set('X-Forwarded-For', '203.0.113.8')
       .set('X-Request-Id', 'req-attack')
       .send(sms('9876530100'));

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import {
+  type DynamicModule,
   Global,
   Module,
   type NestApplicationOptions,
@@ -11,14 +12,21 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createHttpLogger, createLogger, LOGGER, PinoNestLogger, SafeErrorFilter } from '@prb/http';
 import helmet from 'helmet';
 import type { DestinationStream, Logger } from 'pino';
+import { AccountCoreModule } from './account/account-core.module.js';
+import type { AccountAppOptions } from './account/account.runtime.js';
 import { AppModule } from './app.module.js';
+import { noStore } from './common/no-store.js';
 import type { ApiConfig } from './config.js';
+
+export type { AccountAppOptions } from './account/account.runtime.js';
 
 export interface CreateAppOptions {
   // Extra modules for this app only (tests).
   modules?: Type[];
   // Where the log lines go. Default: standard output.
   logStream?: DestinationStream;
+  // The clock, the queue prefix and the hasher of the candidate accounts (tests).
+  account?: AccountAppOptions;
 }
 
 function loggerModule(logger: Logger): Type {
@@ -26,6 +34,19 @@ function loggerModule(logger: Logger): Type {
   @Module({ providers: [{ provide: LOGGER, useValue: logger }], exports: [LOGGER] })
   class LoggerModule {}
   return LoggerModule;
+}
+
+// The core modules that need the settings: the candidate accounts in the candidate group (R1-06).
+function groupCoreModules(config: ApiConfig, options: CreateAppOptions): DynamicModule[] {
+  if (config.apiGroup !== 'candidate') return [];
+  // loadApiConfig gives the settings of the candidate group for this group.
+  if (config.candidate === null) throw new Error('candidate_settings_missing');
+  return [
+    AccountCoreModule.forConfig(config.candidate, options.account ?? {}, {
+      centralDatabaseUrl: config.centralDatabaseUrl,
+      redisUrl: config.redisUrl,
+    }),
+  ];
 }
 
 export async function createApp(
@@ -36,7 +57,11 @@ export async function createApp(
     { logLevel: config.logLevel, base: { group: config.apiGroup } },
     options.logStream,
   );
-  const root = AppModule.forGroup(config, [loggerModule(logger), ...(options.modules ?? [])]);
+  const root = AppModule.forGroup(config, [
+    loggerModule(logger),
+    ...groupCoreModules(config, options),
+    ...(options.modules ?? []),
+  ]);
   const nestOptions: NestApplicationOptions = {
     logger: new PinoNestLogger(logger),
     abortOnError: false,
@@ -48,6 +73,8 @@ export async function createApp(
   app.set('trust proxy', config.trustProxyHops);
   app.use(createHttpLogger(logger));
   app.use(helmet());
+  // No browser or CDN keeps an answer of the candidate group (TC-R1-06-111).
+  if (config.apiGroup === 'candidate') app.use(noStore);
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

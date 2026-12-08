@@ -9,6 +9,7 @@ import {
   TEMPLATES,
   createAdapters,
   startNotificationWorker,
+  templatesFor,
   validateTemplates,
   type EmailAdapter,
   type SmsAdapter,
@@ -44,7 +45,9 @@ export interface WorkerOptions {
   // settings (createAdapters of @prb/notify).
   smsAdapter?: SmsAdapter;
   emailAdapter?: EmailAdapter;
-  // Test option: the template registry. Default: TEMPLATES of @prb/notify.
+  // Test option: the template registry. Default: templatesFor(OTP_TTL_SECONDS) of @prb/notify, so
+  // the OTP texts say the minutes of the setting (owner review 2 M6); TEMPLATES with no notify
+  // settings.
   templates?: TemplateRegistry;
 }
 
@@ -207,7 +210,9 @@ export async function startWorker(
 ): Promise<RunningWorker> {
   // A bad template (for example an SMS template without a DLT template ID) stops the start before
   // a connection or a worker is made.
-  const templates = options.templates ?? TEMPLATES;
+  const templates =
+    options.templates ??
+    (config.notify === null ? TEMPLATES : templatesFor(config.notify.otpTtlSeconds));
   validateTemplates(templates);
   const logger = createWorkerLogger(config, options.logStream);
   // BullMQ needs maxRetriesPerRequest: null for its blocking commands.

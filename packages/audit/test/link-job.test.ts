@@ -11,6 +11,7 @@ import {
   APP_PASSWORD,
   MIGRATOR,
   MIGRATOR_PASSWORD,
+  OTP_DIR_PASSWORD,
   driveDb,
   rejection,
   startAuditWorld,
@@ -49,6 +50,7 @@ beforeAll(async () => {
   await bootstrapRoles(s2.adminUrl, {
     PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
     PRB_APP_PASSWORD: APP_PASSWORD,
+    PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
   });
 });
 

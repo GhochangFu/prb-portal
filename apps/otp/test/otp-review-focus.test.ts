@@ -182,4 +182,36 @@ describe('Review Focus 5', () => {
     for (const message of sent) expect(knownOnes.map(address)).toContain(message.to);
     expect(sent.filter((message) => message.to === address(pair[0]))).toHaveLength(5);
   });
+
+  // R1-06 (TC-R1-06-68): the same steps with the real directory of the OTP service. The known
+  // numbers are accounts in candidate_account. The real directory knows only mobile numbers (a
+  // password reset uses the mobile number, owner answer Q5), so this run is for sms.
+  it('TC-R1-05-91 no account enumeration (sms) (real directory)', async () => {
+    const w = world();
+    w.configure({ OTP_IP_LIMIT: '10000', OTP_VERIFY_IP_LIMIT: '10000' });
+    await w.startW();
+    const app = await w.candidate({ directory: 'real' });
+
+    const knownOnes: string[] = [];
+    let pair: [string, string] | undefined;
+    for (const candidatePair of PAIRS.sms) {
+      const [known] = candidatePair;
+      await w.seed({ mobile: known, email: `m${known}@example.test` });
+      knownOnes.push(known);
+      const code = await firstStep(w, app, 'sms', candidatePair);
+      if (!WRONG.includes(code)) {
+        pair = candidatePair;
+        break;
+      }
+    }
+    if (pair === undefined) throw new Error('each pair has a wrong code');
+    await nextSteps(w, app, 'sms', pair);
+
+    // TC-R1-05-18: only the known numbers get a message.
+    await w.idle();
+    expect(w.fe.sent).toHaveLength(0);
+    expect(w.fs.sent).toHaveLength(5 + knownOnes.length - 1);
+    for (const message of w.fs.sent) expect(knownOnes.map((k) => `+91${k}`)).toContain(message.to);
+    expect(w.fs.sent.filter((message) => message.to === `+91${pair[0]}`)).toHaveLength(5);
+  });
 });

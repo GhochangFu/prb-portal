@@ -1,0 +1,235 @@
+// The account store: the reads and the writes of candidate_account (design 7, 16). Each statement
+// uses parameters. Each write runs in the transaction of withAudit of the caller; the audit
+// trigger writes a marker in place of password_hash. An error of a constraint or of a value can
+// hold values of the row (the detail of PostgreSQL), so this module never gives such an error to
+// the caller: it gives AccountConflictError or AccountStoreError, with no value.
+import { randomUUID } from 'node:crypto';
+import type { Channel } from '@prb/notify';
+import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
+import { registrationNumber } from './registration-number.js';
+import type { LoginId } from './rules/login.js';
+
+export interface CandidateAccount {
+  id: string;
+  registrationNo: string;
+  name: string;
+  dateOfBirth: string; // YYYY-MM-DD
+  mobile: string;
+  email: string;
+  passwordHash: string;
+  passwordChangedAt: Date;
+}
+
+// A unique key refused the write (SQLSTATE 23505 of the key of mobile or of email). The message is
+// 'account_conflict'. It holds no value.
+export class AccountConflictError extends Error {
+  readonly field: 'mobile' | 'email';
+
+  constructor(field: 'mobile' | 'email') {
+    super('account_conflict');
+    this.name = 'AccountConflictError';
+    this.field = field;
+  }
+}
+
+// The database refused a value of the row (SQLSTATE class 22 or 23, not a conflict of mobile or
+// email). The message is 'account_write_refused'. It holds only the SQLSTATE and the constraint
+// name, never the message or the detail of PostgreSQL.
+export class AccountStoreError extends Error {
+  readonly sqlState: string;
+  readonly constraint: string | undefined;
+
+  constructor(sqlState: string, constraint: string | undefined) {
+    super('account_write_refused');
+    this.name = 'AccountStoreError';
+    this.sqlState = sqlState;
+    this.constraint = constraint;
+  }
+}
+
+type Db = Kysely<unknown> | Transaction<unknown>;
+
+interface AccountRow {
+  id: string;
+  registration_no: string;
+  name: string;
+  date_of_birth: string;
+  mobile: string;
+  email: string;
+  password_hash: string;
+  password_changed_at: Date;
+}
+
+// The objectType of the audit rows of an account (the name of its table). Only this package names
+// the table: the other packages use this constant.
+export const ACCOUNT_OBJECT_TYPE = 'candidate_account';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CONFLICT_KEYS: Readonly<Record<string, 'mobile' | 'email'>> = {
+  candidate_account_mobile_key: 'mobile',
+  candidate_account_email_key: 'email',
+};
+
+const COLUMNS = sql`id::text as id, registration_no, name,
+  pg_catalog.to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth, mobile, email, password_hash,
+  password_changed_at`;
+
+function toAccount(row: AccountRow): CandidateAccount {
+  return {
+    id: row.id,
+    registrationNo: row.registration_no,
+    name: row.name,
+    dateOfBirth: row.date_of_birth,
+    mobile: row.mobile,
+    email: row.email,
+    passwordHash: row.password_hash,
+    passwordChangedAt: row.password_changed_at,
+  };
+}
+
+function textField(error: object, key: string): string | undefined {
+  const value: unknown = (error as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+// The error to give for an error of a write. A unique key of mobile or email gives
+// AccountConflictError. Another error of class 22 (a bad value) or 23 (a constraint) gives
+// AccountStoreError. Each other error (for example no connection) is given as it is: it holds no
+// value of the row.
+function writeError(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error;
+  const code = textField(error, 'code');
+  if (code === undefined || !/^2[23][0-9A-Z]{3}$/.test(code)) return error;
+  const constraint = textField(error, 'constraint');
+  const field = constraint === undefined ? undefined : CONFLICT_KEYS[constraint];
+  if (code === '23505' && field !== undefined) return new AccountConflictError(field);
+  return new AccountStoreError(code, constraint);
+}
+
+async function write<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw writeError(error);
+  }
+}
+
+async function findOne(db: Db, where: RawBuilder<unknown>): Promise<CandidateAccount | undefined> {
+  const result = await sql<AccountRow>`select ${COLUMNS} from public.candidate_account
+    where ${where}`.execute(db);
+  const row = result.rows[0];
+  return row === undefined ? undefined : toAccount(row);
+}
+
+export async function findAccountById(db: Db, id: string): Promise<CandidateAccount | undefined> {
+  if (!UUID_PATTERN.test(id)) return undefined;
+  return findOne(db, sql`id = ${id}::uuid`);
+}
+
+export async function findAccountByLogin(
+  db: Db,
+  login: LoginId,
+): Promise<CandidateAccount | undefined> {
+  return login.kind === 'mobile'
+    ? findOne(db, sql`mobile = ${login.mobile}`)
+    : findOne(db, sql`registration_no = ${login.registrationNo}`);
+}
+
+async function exists(db: Db, where: RawBuilder<unknown>): Promise<boolean> {
+  const result = await sql<{ found: boolean }>`select exists (
+    select 1 from public.candidate_account where ${where}) as found`.execute(db);
+  return result.rows[0]?.found === true;
+}
+
+export async function accountHasMobile(db: Db, mobile: string): Promise<boolean> {
+  return exists(db, sql`mobile = ${mobile}`);
+}
+
+export async function accountHasEmail(db: Db, email: string): Promise<boolean> {
+  return exists(db, sql`email = ${email}`);
+}
+
+// Call it inside withAudit. id is the given UUID (the caller makes it before withAudit, for the
+// objectId of the audit context), or a new random UUID. The registration number comes from
+// nextval('public.candidate_registration_no_seq') and registrationNumber(now, value).
+// created_at, updated_at and password_changed_at are now. Throws AccountConflictError.
+export async function insertAccount(
+  trx: Transaction<unknown>,
+  input: {
+    id?: string;
+    name: string;
+    dateOfBirth: string;
+    mobile: string;
+    email: string;
+    passwordHash: string;
+    now: Date;
+  },
+): Promise<CandidateAccount> {
+  const next = await sql<{
+    value: string;
+  }>`select pg_catalog.nextval('public.candidate_registration_no_seq')::text as value`.execute(trx);
+  const registrationNo = registrationNumber(input.now, Number(next.rows[0]?.value));
+  const result = await write(() =>
+    sql<AccountRow>`insert into public.candidate_account (id, registration_no, name,
+      date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at)
+    values (${input.id ?? randomUUID()}::uuid, ${registrationNo}, ${input.name}, ${input.dateOfBirth}::date,
+      ${input.mobile}, ${input.email}, ${input.passwordHash}, ${input.now}, ${input.now},
+      ${input.now})
+    returning ${COLUMNS}`.execute(trx),
+  );
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('account_insert_failed');
+  return toAccount(row);
+}
+
+// Call it inside withAudit. Changes the row only when each given expected value is the stored
+// value. Returns true when 1 row changed. setChangedAt is false only for a rehash. updated_at
+// always changes.
+export async function updatePasswordHash(
+  trx: Transaction<unknown>,
+  input: {
+    id: string;
+    passwordHash: string;
+    now: Date;
+    expected: { mobile?: string; passwordHash?: string };
+    setChangedAt: boolean;
+  },
+): Promise<boolean> {
+  if (!UUID_PATTERN.test(input.id)) return false;
+  const conditions = [sql`id = ${input.id}::uuid`];
+  if (input.expected.mobile !== undefined) {
+    conditions.push(sql`mobile = ${input.expected.mobile}`);
+  }
+  if (input.expected.passwordHash !== undefined) {
+    conditions.push(sql`password_hash = ${input.expected.passwordHash}`);
+  }
+  const changedAt = input.setChangedAt ? sql`, password_changed_at = ${input.now}` : sql``;
+  const result = await write(() =>
+    sql<{ id: string }>`update public.candidate_account
+    set password_hash = ${input.passwordHash}, updated_at = ${input.now}${changedAt}
+    where ${sql.join(conditions, sql` and `)}
+    returning id::text as id`.execute(trx),
+  );
+  return result.rows.length === 1;
+}
+
+// Call it inside withAudit. Changes mobile or email from oldValue to newValue. Returns true when 1
+// row changed. Throws AccountConflictError.
+export async function updateContact(
+  trx: Transaction<unknown>,
+  input: { id: string; channel: Channel; oldValue: string; newValue: string; now: Date },
+): Promise<boolean> {
+  if (!UUID_PATTERN.test(input.id)) return false;
+  const statement =
+    input.channel === 'sms'
+      ? sql<{ id: string }>`update public.candidate_account
+        set mobile = ${input.newValue}, updated_at = ${input.now}
+        where id = ${input.id}::uuid and mobile = ${input.oldValue}
+        returning id::text as id`
+      : sql<{ id: string }>`update public.candidate_account
+        set email = ${input.newValue}, updated_at = ${input.now}
+        where id = ${input.id}::uuid and email = ${input.oldValue}
+        returning id::text as id`;
+  const result = await write(() => statement.execute(trx));
+  return result.rows.length === 1;
+}

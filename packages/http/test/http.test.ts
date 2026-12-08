@@ -3,16 +3,25 @@
 import 'reflect-metadata';
 import { createServer, type Server } from 'node:http';
 import { Writable } from 'node:stream';
-import type { ArgumentsHost } from '@nestjs/common';
+import { type ArgumentsHost, BadRequestException } from '@nestjs/common';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Request } from 'express';
 import {
+  clientIpOf,
   CodedHttpException,
+  cookieText,
+  cookieValue,
   createHttpLogger,
   createLogger,
+  isSafeMethod,
   LOGGER,
+  originAllowed,
   PinoNestLogger,
+  requestIdOf,
+  SAFE_METHODS,
   SafeErrorFilter,
 } from '../src/index.js';
+import type { HttpErrorCode } from '../src/index.js';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -182,5 +191,101 @@ describe('@prb/http', () => {
       [20, 'detail', 'App'],
     ]);
     expect(typeof LOGGER).toBe('symbol');
+  });
+
+  it('TC-R1-06-36 (unit) the filter writes each new code, and the cookie helpers', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const codes: [number, HttpErrorCode][] = [
+      [428, 'bot_check_required'],
+      [422, 'verification_invalid'],
+      [422, 'registration_expired'],
+      [422, 'registration_incomplete'],
+      [409, 'account_exists'],
+      [422, 'password_too_short'],
+      [422, 'password_too_long'],
+      [422, 'password_personal_data'],
+      [422, 'current_password_wrong'],
+      [422, 'password_same'],
+      [415, 'unsupported_media_type'],
+    ];
+    for (const [status, code] of codes) {
+      const { host, sent } = hostOf(`req-${code}`);
+      filter.catch(new CodedHttpException(status, code), host);
+      expect(sent).toEqual({
+        status,
+        headers: {},
+        body: { error: code, requestId: `req-${code}` },
+      });
+    }
+    expect(logs.lines).toEqual([]);
+
+    const device = '__Host-prb_device';
+    expect(cookieValue(`a=1; ${device}=xyz`, device)).toBe('xyz');
+    expect(cookieValue(`${device}=first; ${device}=second`, device)).toBe('first');
+    expect(cookieValue(`x${device}=1;${device}=2`, device)).toBe('2');
+    // The name without the prefix is another cookie.
+    expect(cookieValue('prb_device=1', device)).toBeUndefined();
+    expect(cookieValue('a=1', device)).toBeUndefined();
+    expect(cookieValue('', device)).toBeUndefined();
+    expect(cookieValue(undefined, device)).toBeUndefined();
+
+    expect(cookieText('__Host-prb_session', 't')).toBe(
+      '__Host-prb_session=t; Path=/; HttpOnly; Secure; SameSite=Strict',
+    );
+    expect(cookieText('__Host-prb_session', '', { maxAgeSeconds: 0 })).toBe(
+      '__Host-prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+    );
+    expect(cookieText(device, 'abc', { maxAgeSeconds: 31536000 })).toBe(
+      '__Host-prb_device=abc; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000',
+    );
+    // A value that would add an attribute is refused. The error does not hold the value.
+    for (const [name, value] of [
+      ['__Host-prb_session', 'x; Domain=evil.test'],
+      ['__Host-prb_session', 'a b'],
+      ['prb session', 'x'],
+      ['', 'x'],
+    ] as const) {
+      expect(() => cookieText(name, value)).toThrow(/^invalid_cookie$/);
+    }
+    expect(() => cookieText('__Host-prb_session', 't', { maxAgeSeconds: -1 })).toThrow(
+      /^invalid_cookie$/,
+    );
+  });
+
+  it('TC-R1-05-67 (unit) clientIpOf takes req.ip only, and requestIdOf the ID of the HTTP logger', () => {
+    const req = (fields: Record<string, unknown>) => fields as unknown as Request;
+    expect(clientIpOf(req({ ip: '203.0.113.7' }))).toBe('203.0.113.7');
+    expect(clientIpOf(req({ ip: '2001:db8::1' }))).toBe('2001:db8::1');
+    for (const ip of [
+      undefined,
+      '',
+      'fe80::1%eth0',
+      "'; DROP TABLE x;--",
+      '203.0.113.7, 1.1.1.1',
+    ]) {
+      expect(() => clientIpOf(req({ ip }))).toThrow(BadRequestException);
+    }
+    expect(requestIdOf(req({ id: 'req-9' }))).toBe('req-9');
+    expect(requestIdOf(req({ id: 9 }))).toBeNull();
+    expect(requestIdOf(req({}))).toBeNull();
+  });
+
+  it('TC-R1-06-108 (unit) the Origin rule: a safe method passes, each other method needs the portal Origin', () => {
+    const portal = 'https://portal.example.test';
+    expect([...SAFE_METHODS].sort()).toEqual(['GET', 'HEAD', 'OPTIONS']);
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      expect(isSafeMethod(method)).toBe(true);
+      expect(originAllowed(method, undefined, portal)).toBe(true);
+      expect(originAllowed(method, 'https://evil.example', portal)).toBe(true);
+    }
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'get']) {
+      expect(isSafeMethod(method), method).toBe(false);
+      expect(originAllowed(method, portal, portal), method).toBe(true);
+      expect(originAllowed(method, undefined, portal), method).toBe(false);
+      expect(originAllowed(method, 'https://evil.example', portal), method).toBe(false);
+      expect(originAllowed(method, `${portal}/`, portal), method).toBe(false);
+      expect(originAllowed(method, 'null', portal), method).toBe(false);
+    }
   });
 });

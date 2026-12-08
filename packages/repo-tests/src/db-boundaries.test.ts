@@ -60,7 +60,20 @@ describe('database boundaries', () => {
     // @prb/notify holds the OTP and notification code of the API and the worker (R1-05).
     const notifyFiles = sourceFiles('packages/notify/src');
     expect(notifyFiles.length).toBeGreaterThan(0);
-    for (const file of [...files, ...auditFiles, ...summaryFiles, ...notifyFiles]) {
+    // @prb/bot-check holds the bot check of the OTP service and the API (R1-06).
+    const botCheckFiles = sourceFiles('packages/bot-check/src');
+    expect(botCheckFiles.length).toBeGreaterThan(0);
+    // @prb/accounts holds the account rules, the password hash and the account store (R1-06).
+    const accountFiles = sourceFiles('packages/accounts/src');
+    expect(accountFiles.length).toBeGreaterThan(0);
+    for (const file of [
+      ...files,
+      ...auditFiles,
+      ...summaryFiles,
+      ...notifyFiles,
+      ...botCheckFiles,
+      ...accountFiles,
+    ]) {
       const text = readFileSync(file, 'utf8');
       for (const word of FORBIDDEN_WORDS) {
         expect(text, `${file}: ${word}`).not.toContain(word);

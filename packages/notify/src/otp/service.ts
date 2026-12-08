@@ -42,6 +42,9 @@ export interface OtpService {
   requestOtp(input: OtpTarget & { ip: string }): Promise<OtpRequestResult>;
   verifyOtp(input: OtpTarget & { code: string; ip: string }): Promise<OtpVerifyResult>;
   consumeVerification(input: OtpTarget & { token: string }): Promise<boolean>;
+  // The same checks as consumeVerification (the binding and the end), but the token stays: a
+  // caller can check a token before other rules and consume it after them.
+  checkVerification(input: OtpTarget & { token: string }): Promise<boolean>;
 }
 
 type ScriptArg = string | number;
@@ -245,6 +248,20 @@ export function createOtpService(deps: {
         binding(target),
       );
       return resultNumber(result) === 1;
+    },
+
+    async checkVerification(input) {
+      const target = checkTarget(input);
+      const token: unknown = input.token;
+      if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return false;
+      // 1 read command: no change of Redis.
+      const [stored, expiresAt] = await deps.redis.hmget(
+        otpTokenKey(tokenHash(token)),
+        'binding',
+        'expiresAt',
+      );
+      if (stored !== binding(target) || expiresAt === null) return false;
+      return now().getTime() < Number(expiresAt);
     },
   };
 }

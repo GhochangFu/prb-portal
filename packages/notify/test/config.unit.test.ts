@@ -102,11 +102,17 @@ const NOTIFY_CONFIG_KEYS = [
 ].sort();
 
 describe('loadNotifyConfig and loadOtpConfig', () => {
+  it('TC-R1-06-01 the default life of a code is 600 s', () => {
+    const values = withValue(env(), 'OTP_TTL_SECONDS', undefined);
+    expect(loadOtpConfig(values).otpTtlSeconds).toBe(600);
+    expect(loadNotifyConfig(values).otpTtlSeconds).toBe(600);
+  });
+
   it('TC-R1-05-01 the required values give the defaults', () => {
     const values = env();
     const config = loadNotifyConfig(values);
     expect(config).toMatchObject({
-      otpTtlSeconds: 300,
+      otpTtlSeconds: 600,
       otpMaxTries: 5,
       resendCooldownSeconds: 60,
       recipientLimit: 5,
@@ -135,7 +141,7 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
 
     // The API settings: the same values, without the worker settings.
     const otp = loadOtpConfig(values);
-    expect(otp).toMatchObject({ otpTtlSeconds: 300, attempts: 4, backoffMs: 2000 });
+    expect(otp).toMatchObject({ otpTtlSeconds: 600, attempts: 4, backoffMs: 2000 });
     expect(otp.otpHmacKey).toBe(values.OTP_HMAC_KEY);
     expect(otp.notifyJobKey.equals(config.notifyJobKey)).toBe(true);
   });

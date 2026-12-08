@@ -17,19 +17,26 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@prb/accounts": "workspace:*",
     "@prb/audit": "workspace:*",
+    "@prb/bot-check": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/http": "workspace:*",
+    "@prb/notify": "workspace:*",
+    "bullmq": "^6.7.10",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
     "ioredis": "^6.1.0",
+    "kysely": "^0.29.9",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "3.1179.0",
     "@nestjs/testing": "^12.6.3",
     "@prb/db": "workspace:*",
     "@prb/test-world": "workspace:*",
@@ -40,7 +47,7 @@
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
-    "kysely": "^0.29.9",
+    "otp": "workspace:*",
     "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0"
   }

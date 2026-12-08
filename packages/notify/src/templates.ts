@@ -1,6 +1,8 @@
 // The message templates and the DLT checks (design 18). Each SMS template has a DLT template ID
 // of 19 digits and a header of 6 capital letters. A rendered text is the registered text with only
-// the variables filled. All IDs and texts are fake until the DLT registration (open point O6).
+// the variables filled. All IDs and texts are fake until the DLT registration (open point O6). The
+// OTP texts give the minutes of OTP_TTL_SECONDS, so the registered DLT text must give the same
+// minutes as the setting.
 import type { SmsMessage } from './adapters/types.js';
 import { NotifyError } from './errors.js';
 import type { Channel } from './recipient.js';
@@ -39,49 +41,117 @@ const EMAIL_VALUE_MAX = 200;
 // The characters that an SMS value must not have: the line breaks, { and }.
 const SMS_FORBIDDEN = '\n\r\v\f\u0085\u2028\u2029{}';
 
-const VALID = ' It is valid for 5 minutes. Do not share it with anyone.';
+// The default of OTP_TTL_SECONDS: the life of a code in the texts of TEMPLATES.
+const DEFAULT_CODE_LIFE_SECONDS = 600;
+const SECONDS_PER_MINUTE = 60;
 
-function smsOtp(purpose: string, dltTemplateId: string, about: string): SmsTemplate {
+// The sentences after the OTP text: the life of a code and the warning. The minutes are the whole
+// minutes of OTP_TTL_SECONDS, at least 1, so a text never gives more time than the code has (owner
+// review 2 M6). English is the only language of the OTP templates: "1 minute", else "<n> minutes".
+function validText(otpTtlSeconds: number): string {
+  const minutes = Math.max(1, Math.floor(otpTtlSeconds / SECONDS_PER_MINUTE));
+  const unit = minutes === 1 ? 'minute' : 'minutes';
+  return ` It is valid for ${String(minutes)} ${unit}. Do not share it with anyone.`;
+}
+
+function smsOtp(purpose: string, dltTemplateId: string, about: string, valid: string): SmsTemplate {
   return {
     code: `otp_${purpose}_sms`,
     channel: 'sms',
     dltTemplateId,
     header: 'WBPRBT',
-    text: `${SMS_VAR} is your OTP for ${about}.${VALID} - WBPRB`,
+    text: `${SMS_VAR} is your OTP for ${about}.${valid} - WBPRB`,
     variables: ['code'],
   };
 }
 
-function emailOtp(purpose: string, subject: string, about: string): EmailTemplate {
+function emailOtp(purpose: string, subject: string, about: string, valid: string): EmailTemplate {
   return {
     code: `otp_${purpose}_email`,
     channel: 'email',
     subject,
-    text: `{{code}} is your OTP for ${about}.${VALID}`,
+    text: `{{code}} is your OTP for ${about}.${valid}`,
     variables: ['code'],
   };
 }
 
-export const SMS_TEMPLATES: readonly SmsTemplate[] = Object.freeze([
-  smsOtp('registration', '1007000000000000011', 'WBPRB registration'),
-  smsOtp('password_reset', '1007000000000000012', 'WBPRB password reset'),
-  smsOtp('contact_change', '1007000000000000013', 'a change of your WBPRB contact details'),
-]);
+// The SMS templates that are not OTP templates. Their text does not depend on a setting.
+const SMS_NOTICES: readonly SmsTemplate[] = [
+  {
+    code: 'account_registered_sms',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000014',
+    header: 'WBPRBT',
+    text: `Your WBPRB registration number is ${SMS_VAR}. Keep it for your login. - WBPRB`,
+    variables: ['registrationNumber'],
+  },
+  {
+    code: 'account_security_notice_sms',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000015',
+    header: 'WBPRBT',
+    text: 'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk. - WBPRB',
+    variables: [],
+  },
+];
 
-export const EMAIL_TEMPLATES: readonly EmailTemplate[] = Object.freeze([
-  emailOtp('registration', 'WBPRB: your OTP for registration', 'WBPRB registration'),
-  emailOtp('password_reset', 'WBPRB: your OTP for password reset', 'WBPRB password reset'),
-  emailOtp(
-    'contact_change',
-    'WBPRB: your OTP for a change of contact details',
-    'a change of your WBPRB contact details',
-  ),
-]);
+// The e-mail templates that are not OTP templates.
+const EMAIL_NOTICES: readonly EmailTemplate[] = [
+  {
+    code: 'account_registered_email',
+    channel: 'email',
+    subject: 'WBPRB: your registration number',
+    text: 'Your WBPRB registration number is {{registrationNumber}}. Keep it for your login.',
+    variables: ['registrationNumber'],
+  },
+  {
+    code: 'account_security_notice_email',
+    channel: 'email',
+    subject: 'WBPRB: your account was changed',
+    text: 'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk.',
+    variables: [],
+  },
+];
 
-export const TEMPLATES: TemplateRegistry = Object.freeze({
-  sms: SMS_TEMPLATES,
-  email: EMAIL_TEMPLATES,
-});
+// The registry with the OTP texts for the life of a code OTP_TTL_SECONDS (owner review 2 M6). The
+// notification worker makes its registry with the OTP_TTL_SECONDS of its settings.
+export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
+  const valid = validText(otpTtlSeconds);
+  return Object.freeze({
+    sms: Object.freeze([
+      smsOtp('registration', '1007000000000000011', 'WBPRB registration', valid),
+      smsOtp('password_reset', '1007000000000000012', 'WBPRB password reset', valid),
+      smsOtp(
+        'contact_change',
+        '1007000000000000013',
+        'a change of your WBPRB contact details',
+        valid,
+      ),
+      ...SMS_NOTICES,
+    ]),
+    email: Object.freeze([
+      emailOtp('registration', 'WBPRB: your OTP for registration', 'WBPRB registration', valid),
+      emailOtp(
+        'password_reset',
+        'WBPRB: your OTP for password reset',
+        'WBPRB password reset',
+        valid,
+      ),
+      emailOtp(
+        'contact_change',
+        'WBPRB: your OTP for a change of contact details',
+        'a change of your WBPRB contact details',
+        valid,
+      ),
+      ...EMAIL_NOTICES,
+    ]),
+  });
+}
+
+// The registry with the default OTP_TTL_SECONDS (the texts say 10 minutes).
+export const TEMPLATES: TemplateRegistry = templatesFor(DEFAULT_CODE_LIFE_SECONDS);
+export const SMS_TEMPLATES: readonly SmsTemplate[] = TEMPLATES.sms;
+export const EMAIL_TEMPLATES: readonly EmailTemplate[] = TEMPLATES.email;
 
 function hasDuplicate(names: readonly string[]): boolean {
   return new Set(names).size !== names.length;

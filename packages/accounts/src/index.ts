@@ -1,0 +1,32 @@
+// The candidate accounts (R1-06): the rules of the name, the date of birth, the password and the
+// login text, the registration number, the Argon2id password hash, the account store and the
+// recipient directories.
+export { AccountRuleError } from './errors.js';
+export type { AccountRuleCode } from './errors.js';
+export { normalizeName } from './rules/name.js';
+export { checkDateOfBirth } from './rules/date-of-birth.js';
+export {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  checkPasswordRules,
+  normalizePassword,
+} from './rules/password.js';
+export { loginText, parseLogin } from './rules/login.js';
+export type { LoginId } from './rules/login.js';
+export { REGISTRATION_NO_PATTERN, registrationNumber } from './registration-number.js';
+export { hashPassword, needsRehash, verifyPassword } from './password-hash.js';
+export type { Argon2Params } from './password-hash.js';
+export {
+  ACCOUNT_OBJECT_TYPE,
+  AccountConflictError,
+  AccountStoreError,
+  accountHasEmail,
+  accountHasMobile,
+  findAccountById,
+  findAccountByLogin,
+  insertAccount,
+  updateContact,
+  updatePasswordHash,
+} from './store.js';
+export type { CandidateAccount } from './store.js';
+export { createAccountRecipientDirectory, createStoreRecipientDirectory } from './directory.js';

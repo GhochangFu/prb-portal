@@ -135,6 +135,8 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0004_notification_log',
         '0005_audit_delete_guard',
         '0006_audit_anchor',
+        '0006_audit_redaction',
+        '0007_candidate_account',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });
@@ -149,6 +151,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0003_outbox_summary',
             '0004_no_application_delete',
             '0005_audit_delete_guard',
+            '0006_audit_redaction',
           ],
         },
       ],

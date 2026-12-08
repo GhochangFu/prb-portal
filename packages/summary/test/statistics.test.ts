@@ -12,6 +12,7 @@ import {
   F2,
   GROUPS,
   MIGRATOR_PASSWORD,
+  OTP_DIR_PASSWORD,
   SQL_USER_1,
   addUnreadyDrives,
   auditCounts,
@@ -599,6 +600,7 @@ describe('runDriveStatistics', () => {
       await bootstrapRoles(s2.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
       await sw.stateB1();
       await createDriveDatabase(
