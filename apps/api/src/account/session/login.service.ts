@@ -107,6 +107,9 @@ export class LoginService {
         retryAfterSeconds: take.retryAfterSeconds,
       });
     }
+    // The generation of the sessions of the account, before the hash (owner review 2 M4). With no
+    // account, the read of a key that is not there keeps the work the same.
+    const generation = await sessions.generation(account === undefined ? subject : account.id);
     const verified =
       account === undefined
         ? await hasher.verify(hasher.dummyHash, password).then(() => false)
@@ -122,7 +125,17 @@ export class LoginService {
     }
     await attempts.succeed(subject);
     await this.rehash(account, password, input);
-    const { token } = await sessions.create(account.id);
+    const created = await sessions.create(account.id, generation);
+    if (created === undefined) {
+      // A password reset, a password change or a change of mobile ended the sessions of the
+      // account after the read of the account: this login makes no session (owner review 2 M4).
+      this.logger.info(
+        { event: 'login_session_refused', accountId: account.id, ...fields },
+        'login session refused',
+      );
+      throw new UnauthorizedException();
+    }
+    const { token } = created;
     await this.endPrevious(input);
     this.logger.info({ event: 'login_succeeded', accountId: account.id, ...fields }, 'login');
     return { token, registrationNumber: account.registrationNo };

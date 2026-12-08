@@ -12,6 +12,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
@@ -197,7 +198,7 @@ export class RegistrationService {
   ): Promise<CompleteResult> {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
-      const { drafts, hasher, db, now } = this.runtime;
+      const { drafts, hasher, db, now, sessions } = this.runtime;
       const { registrationId } = input;
       const ip = clientIpOf(req);
       const draft = await drafts.read(registrationId);
@@ -222,8 +223,13 @@ export class RegistrationService {
       }
 
       let account: CandidateAccount;
+      let generation: string;
       try {
         const passwordHash = await hasher.hash(password);
+        // The generation of the sessions of the new account, before the commit, as at the login
+        // (owner review 2 M4): an end of all sessions of the account after the commit refuses the
+        // session. No end can come before the commit: the account is not there.
+        generation = await sessions.generation(id);
         account = await withAudit(
           db,
           context,
@@ -256,24 +262,29 @@ export class RegistrationService {
         throw error;
       }
 
-      return this.afterCommit(account, ip, requestId);
+      return this.afterCommit(account, generation, ip, requestId);
     });
   }
 
   // The steps after the commit: the session, the 2 notices with the registration number, the log
   // line. Each step runs, also when the session fails. A failure gives 1 log line
   // registration_failed with changeCommitted true and InternalServerErrorException (500), with no
-  // session cookie.
+  // session cookie. When the generation changed after the commit (a password reset of the new
+  // account ended its sessions), the answer is 401 with no session cookie (owner review 2 M4).
   private async afterCommit(
     account: CandidateAccount,
+    generation: string,
     ip: string,
     requestId: string | null,
   ): Promise<CompleteResult> {
     const { sessions } = this.runtime;
     let token: string | undefined;
+    let refused = false;
     let failure: unknown;
     try {
-      ({ token } = await sessions.create(account.id));
+      const created = await sessions.create(account.id, generation);
+      if (created === undefined) refused = true;
+      else token = created.token;
     } catch (error) {
       failure = error;
     }
@@ -303,6 +314,7 @@ export class RegistrationService {
       { event: 'registration_completed', accountId: account.id, ip, requestId },
       'registration completed',
     );
+    if (refused) throw new UnauthorizedException();
     if (token === undefined) {
       this.logger.error(
         {

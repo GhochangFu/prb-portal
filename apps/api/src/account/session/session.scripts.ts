@@ -3,10 +3,20 @@
 // the service clock. The end of a session never uses a Redis TTL: the TTL only removes old keys.
 // A script never converts a time to a text: Lua writes a large number in the e-notation.
 
-// A new session. Result: 1.
+// A new session, only when the generation of the sessions of the account is still the generation
+// that the caller read before its check (owner review 2 M4): an end of all sessions (a password
+// reset) or a rotation (a password change, a change of mobile) in between increases it. A missing
+// generation key is '0'. The script also removes from the set each member whose session key is not
+// there now (owner review 2 M1: a session that the TTL ended). Result: 1, or 0 (refused: the
+// generation changed; no change).
 export const SESSION_CREATE_LUA = `
--- KEYS: 1 session, 2 session set of the account
--- ARGV: 1 accountId, 2 createdAt, 3 lastSeenAt, 4 TTL s
+-- KEYS: 1 session, 2 session set of the account, 3 generation of the account
+-- ARGV: 1 accountId, 2 createdAt, 3 lastSeenAt, 4 TTL s, 5 generation
+if (redis.call('GET', KEYS[3]) or '0') ~= ARGV[5] then return 0 end
+local members = redis.call('SMEMBERS', KEYS[2])
+for _, key in ipairs(members) do
+  if redis.call('EXISTS', key) == 0 then redis.call('SREM', KEYS[2], key) end
+end
 redis.call('DEL', KEYS[1])
 redis.call('HSET', KEYS[1], 'accountId', ARGV[1], 'createdAt', ARGV[2], 'lastSeenAt', ARGV[3])
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[4]))
@@ -48,11 +58,13 @@ return accountId
 `;
 
 // The end of all sessions of an account and, with a new session key, 1 new session. The set holds
-// only session keys; the script deletes only a member with the form of a session key. Result: the
-// count of the deleted sessions.
+// only session keys; the script deletes only a member with the form of a session key. The script
+// increases the generation of the account (owner review 2 M4), so a login that read the
+// generation before cannot make a session after this script. The generation key has the TTL of
+// the set. Result: the count of the deleted sessions.
 export const SESSION_REPLACE_ALL_LUA = `
--- KEYS: 1 session set of the account, 2 new session (optional)
--- ARGV (with KEYS[2]): 1 accountId, 2 createdAt, 3 lastSeenAt, 4 TTL s
+-- KEYS: 1 session set of the account, 2 generation of the account, 3 new session (optional)
+-- ARGV: 1 TTL s; with KEYS[3]: 2 accountId, 3 createdAt, 4 lastSeenAt
 local members = redis.call('SMEMBERS', KEYS[1])
 local count = 0
 for _, key in ipairs(members) do
@@ -61,11 +73,13 @@ for _, key in ipairs(members) do
   end
 end
 redis.call('DEL', KEYS[1])
-if KEYS[2] then
-  redis.call('HSET', KEYS[2], 'accountId', ARGV[1], 'createdAt', ARGV[2], 'lastSeenAt', ARGV[3])
-  redis.call('EXPIRE', KEYS[2], tonumber(ARGV[4]))
-  redis.call('SADD', KEYS[1], KEYS[2])
-  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[4]))
+redis.call('INCR', KEYS[2])
+redis.call('EXPIRE', KEYS[2], tonumber(ARGV[1]))
+if KEYS[3] then
+  redis.call('HSET', KEYS[3], 'accountId', ARGV[2], 'createdAt', ARGV[3], 'lastSeenAt', ARGV[4])
+  redis.call('EXPIRE', KEYS[3], tonumber(ARGV[1]))
+  redis.call('SADD', KEYS[1], KEYS[3])
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
 end
 return count
 `;
