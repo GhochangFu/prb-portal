@@ -5,3 +5,5 @@ export { encodeUtf8 } from './utf8.js';
 export { loadDriveConfig, loadDriveConfigText } from './loader.js';
 export type { Json } from './json.js';
 export type { DriveConfigResult, DriveFacts, EditWindowFacts } from './types.js';
+export { compareDriveConfigs } from './compare.js';
+export type { CompareResult, ConfigChange } from './compare.js';

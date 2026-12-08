@@ -229,8 +229,13 @@ describe('compareDriveConfigs', () => {
     const c = changesOf(compareDriveConfigs(v1(), bengali));
     expect(c).toStrictEqual([{ path: 'names.bn', change: 'changed', old: BN_V1, new: BN_OTHER }]);
     const encoder = new TextEncoder();
-    expect(encoder.encode(String(c[0]?.old))).toEqual(encoder.encode(BN_V1));
-    expect(encoder.encode(String(c[0]?.new))).toEqual(encoder.encode(BN_OTHER));
+    const oldText = c[0]?.old;
+    const newText = c[0]?.new;
+    if (typeof oldText !== 'string' || typeof newText !== 'string') {
+      throw new Error('the Bengali names are not texts');
+    }
+    expect(encoder.encode(oldText)).toEqual(encoder.encode(BN_V1));
+    expect(encoder.encode(newText)).toEqual(encoder.encode(BN_OTHER));
     // (d) 2 spaces in the English name
     const spaces = copyOf((config) => {
       setAt(config, 'names.en', 'KP  Constable / Lady Constable 2024');
