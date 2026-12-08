@@ -39,7 +39,7 @@ const EMAIL_VALUE_MAX = 200;
 // The characters that an SMS value must not have: the line breaks, { and }.
 const SMS_FORBIDDEN = '\n\r\v\f\u0085\u2028\u2029{}';
 
-const VALID = ' It is valid for 5 minutes. Do not share it with anyone.';
+const VALID = ' It is valid for 10 minutes. Do not share it with anyone.';
 
 function smsOtp(purpose: string, dltTemplateId: string, about: string): SmsTemplate {
   return {
@@ -66,6 +66,22 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = Object.freeze([
   smsOtp('registration', '1007000000000000011', 'WBPRB registration'),
   smsOtp('password_reset', '1007000000000000012', 'WBPRB password reset'),
   smsOtp('contact_change', '1007000000000000013', 'a change of your WBPRB contact details'),
+  {
+    code: 'account_registered_sms',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000014',
+    header: 'WBPRBT',
+    text: `Your WBPRB registration number is ${SMS_VAR}. Keep it for your login. - WBPRB`,
+    variables: ['registrationNumber'],
+  },
+  {
+    code: 'account_security_notice_sms',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000015',
+    header: 'WBPRBT',
+    text: 'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk. - WBPRB',
+    variables: [],
+  },
 ]);
 
 export const EMAIL_TEMPLATES: readonly EmailTemplate[] = Object.freeze([
@@ -76,6 +92,20 @@ export const EMAIL_TEMPLATES: readonly EmailTemplate[] = Object.freeze([
     'WBPRB: your OTP for a change of contact details',
     'a change of your WBPRB contact details',
   ),
+  {
+    code: 'account_registered_email',
+    channel: 'email',
+    subject: 'WBPRB: your registration number',
+    text: 'Your WBPRB registration number is {{registrationNumber}}. Keep it for your login.',
+    variables: ['registrationNumber'],
+  },
+  {
+    code: 'account_security_notice_email',
+    channel: 'email',
+    subject: 'WBPRB: your account was changed',
+    text: 'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk.',
+    variables: [],
+  },
 ]);
 
 export const TEMPLATES: TemplateRegistry = Object.freeze({

@@ -624,7 +624,7 @@ strict: a body with another key, a missing key or a bad value gives `400` `bad_r
 
 | Route                            | Body                                                                      | Answers                                                                                                                                                                                                      |
 | -------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /candidate/v1/otp/request` | `{ "purpose", "channel", "recipient" }`                                   | `202` `{"status":"accepted","expiresInSeconds":300,"resendAfterSeconds":60}` (the values of the settings). `429` `{"error":"too_many_requests","requestId"}` with `Retry-After` (whole seconds, rounded up). |
+| `POST /candidate/v1/otp/request` | `{ "purpose", "channel", "recipient" }`                                   | `202` `{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}` (the values of the settings). `429` `{"error":"too_many_requests","requestId"}` with `Retry-After` (whole seconds, rounded up). |
 | `POST /candidate/v1/otp/verify`  | `{ "purpose", "channel", "recipient", "code" }`; `code` is 6 ASCII digits | `200` `{"verified":true,"verificationToken":"<43 characters>"}`. `422` `{"error":"otp_invalid","requestId"}` for each failed verify (wrong, expired, used or no code). `429` as above.                       |
 
 - `purpose`: `registration` or `password_reset`. The service also has `contact_change`, but only
@@ -654,7 +654,7 @@ uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when bo
 | `OTP_PORT`                     | Required for the OTP service. 1 to 65535. Its HTTP port (`3100` in development). OTP service only.                                   |
 | `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens.                                  |
 | `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                  |
-| `OTP_TTL_SECONDS`              | 60 to 900. Default 300. Life of a code.                                                                                              |
+| `OTP_TTL_SECONDS`              | 60 to 900. Default 600. Life of a code.                                                                                              |
 | `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                                                             |
 | `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                                                       |
 | `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                                                  |
@@ -800,7 +800,7 @@ worker refuse to start when an SMS template has no valid DLT template ID (19 dig
 The entity ID, the header, the template IDs and the texts are **fake**. The Board registers the
 DLT entity, the header and the templates with its SMS provider, in English and Bengali (owner
 decision O6). Put the real values in the registry after the DLT registration. Do not copy a value
-or a secret of the legacy system into the repository. The texts say "5 minutes": keep `OTP_TTL_SECONDS` at 300 until the texts change.
+or a secret of the legacy system into the repository. The texts say "10 minutes": the texts and `OTP_TTL_SECONDS` change together.
 
 ### Dev emails (Mailpit)
 

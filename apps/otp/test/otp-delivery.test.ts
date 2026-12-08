@@ -61,7 +61,7 @@ function expectVerified(res: request.Response): string {
 
 // The highest TTL in seconds of each kind of OTP key: its life or window plus 60 s.
 const TTL_MAX: [string, number][] = [
-  ['otp:state:', 360],
+  ['otp:state:', 660],
   ['otp:token:', 660],
   ['otp:cooldown:', 120],
   ['otp:rcpt:', 3660],

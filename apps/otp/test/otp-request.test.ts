@@ -136,7 +136,7 @@ describe('POST /candidate/v1/otp/request', () => {
       recipient: '9876500001',
       variables: { code: expect.stringMatching(/^[0-9]{6}$/) as unknown },
       purpose: 'registration',
-      expiresAt: '2026-12-07T10:05:00.000Z',
+      expiresAt: '2026-12-07T10:10:00.000Z',
       queuedAt: '2026-12-07T10:00:00.000Z',
     });
 
