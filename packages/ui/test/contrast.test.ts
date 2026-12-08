@@ -32,8 +32,8 @@ const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
   ['focus-ring', 'canvas'],
   ['focus-ring', 'surface-sunken'],
   ['focus-ring', 'primary-soft'],
+  // The inverse ring is used only on the dark bars (lead change L1 of the test-case file).
   ['focus-ring-inverse', 'brand-deep'],
-  ['focus-ring-inverse', 'primary'],
 ];
 
 describe('contrast of the hover and focus pairs', () => {
@@ -52,6 +52,19 @@ describe('contrast of the hover and focus pairs', () => {
       });
     }
   }
+
+  it('TC-R1-38-06 the inverse focus ring is used only in the utility bar and the footer', () => {
+    const css = readText(join(repoDir, 'packages/ui/src/styles/recipes.css'));
+    const rules = css.split('}').filter((rule) => rule.includes('--focus-ring-inverse'));
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) {
+      const selectors = rule
+        .slice(0, rule.indexOf('{'))
+        .split(',')
+        .map((x) => x.trim());
+      for (const selector of selectors) expect(selector).toMatch(/^\.rb-(utility|footer)\b/);
+    }
+  });
 
   it('TC-R1-38-06 (helper) black on white is 21 and white on white is 1', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBe(21);
