@@ -770,7 +770,33 @@ describe('the access to the management routes', () => {
       expect(res.text).not.toContain('staff.manage');
     }
     expect((await m.send('get', STAFF, { cookie: cSa1 ?? '' })).status).toBe(200);
-    expect(await w.auditCounts()).toEqual(before);
+    // Only the read of the super admin writes 1 audit event (staff.list_read).
+    expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change });
+    expect(await w.auditEvents('staff.list_read')).toHaveLength(1);
+  });
+
+  it('TC-R1-07-57 (read audit) each read of the staff list or of 1 account writes 1 audit event', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const before = await w.auditCounts();
+    const list = await m.send('get', STAFF, { cookie });
+    expect(list.status).toBe(200);
+    const one = await m.send('get', `${STAFF}/${pu3.account.id}`, { cookie });
+    expect(one.status).toBe(200);
+    const missing = await m.send('get', `${STAFF}/${randomUUID()}`, { cookie });
+    expectError(missing, 404, 'staff_not_found');
+    expect(await w.auditCounts()).toEqual({ event: before.event + 2, change: before.change });
+    const listRead = await w.auditEvents('staff.list_read');
+    expect(listRead).toHaveLength(1);
+    expectActor(listRead[0] ?? {}, sa1.account, IPA, list);
+    expect(listRead[0]).toMatchObject({ object_type: 'staff_account', object_id: null });
+    const read = await w.auditEvents('staff.read');
+    expect(read).toHaveLength(1);
+    expectActor(read[0] ?? {}, sa1.account, IPA, one);
+    expect(read[0]).toMatchObject({ object_type: 'staff_account', object_id: pu3.account.id });
   });
 
   it('TC-R1-07-43 (staff view) GET /admin/v1/staff/:id has no recovery code and no hash', async () => {

@@ -371,6 +371,34 @@ export function expectActor(
   });
 }
 
+// Runs fn while a trigger refuses each insert of an audit_event row with the action (a failed
+// audit write). The trigger, its function and its table are removed after fn.
+export async function withBlockedAudit<T>(
+  w: StaffWorld,
+  action: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  await w.central(async (c) => {
+    await c.query('create table public.test_blocked_audit (action text primary key)');
+    await c.query('insert into public.test_blocked_audit (action) values ($1)', [action]);
+    await c.query(
+      "create function public.test_block_audit() returns trigger language plpgsql security definer set search_path = public as $$ begin if exists (select 1 from public.test_blocked_audit where test_blocked_audit.action = new.action) then raise exception 'test: audit blocked'; end if; return new; end $$",
+    );
+    await c.query(
+      'create trigger test_block_audit before insert on public.audit_event for each row execute function public.test_block_audit()',
+    );
+  });
+  try {
+    return await fn();
+  } finally {
+    await w.central(async (c) => {
+      await c.query('drop trigger test_block_audit on public.audit_event');
+      await c.query('drop function public.test_block_audit()');
+      await c.query('drop table public.test_blocked_audit');
+    });
+  }
+}
+
 // Registers the hooks of the test file. Before each test there is no staff row and Redis is
 // empty, so each test can run alone. The returned function gives the world of the running test.
 export function useStaffWorld(): () => StaffWorld {

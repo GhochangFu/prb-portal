@@ -29,7 +29,9 @@ import {
   expectNoSecret,
   setCookiesOf,
   staffSessionKeys,
+  expectActor,
   useStaffWorld,
+  withBlockedAudit,
   type Server,
 } from './staff-world.js';
 
@@ -174,6 +176,103 @@ describe('login step 1', () => {
     expect(await w.keys('staff:try:pw:*')).toEqual([]);
   });
 
+  it('TC-R1-07-19 (audit) a failed step 1 writes 1 audit event staff.login_failed, with no e-mail of an unknown login', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1', { status: 'disabled' });
+    const m = await w.m();
+    const before = await w.auditCounts();
+    const unknown = await m.send('post', SESSION, {
+      body: { email: 'nobody@prb.example.test', password: Q1 },
+      ip: IPA,
+    });
+    expectError(unknown, 401, 'unauthorized');
+    const known = (await w.step1(m, sa1, { password: Q2, ip: IPA })).res;
+    expectError(known, 401, 'unauthorized');
+    const disabled = (await w.step1(m, pu1, { ip: IPA })).res;
+    expectError(disabled, 401, 'unauthorized');
+    // 1 event for each try, with no data change.
+    expect(await w.auditCounts()).toEqual({ event: before.event + 3, change: before.change });
+    const events = await w.auditEvents('staff.login_failed');
+    expect(events).toHaveLength(3);
+    expect(events[0]).toMatchObject({
+      actor_id: null,
+      actor_role: 'anonymous',
+      object_type: 'staff_account',
+      object_id: null,
+      ip: IPA,
+      device: UA,
+      request_id: unknown.headers['x-request-id'],
+    });
+    expect(events[0]?.new_value).toStrictEqual({ emailMasked: 'no***@prb.example.test' });
+    expectActor(events[1] ?? {}, sa1.account, IPA, known);
+    expect(events[1]).toMatchObject({ object_type: 'staff_account', object_id: sa1.account.id });
+    expect(events[1]?.new_value).toStrictEqual({ emailMasked: 'sa***@prb.example.test' });
+    expectActor(events[2] ?? {}, pu1.account, IPA, disabled);
+    expect(events[2]).toMatchObject({ object_id: pu1.account.id });
+    const audit = JSON.stringify(await w.auditEvents());
+    expect(audit).not.toContain('nobody@');
+    expectNoSecret(audit, [Q1, Q2, sa1.password, pu1.password]);
+  });
+
+  it('TC-R1-07-19 (audit fails) a failed audit write of a failed step 1 gives 500 and 1 log line', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const before = await w.auditCounts();
+    const [unknown, known] = await withBlockedAudit(w, 'staff.login_failed', async () => [
+      await m.send('post', SESSION, { body: { email: 'nobody@prb.example.test', password: Q1 } }),
+      (await w.step1(m, sa1, { password: Q2 })).res,
+    ]);
+    for (const res of [unknown, known]) {
+      expectError(res, 500, 'internal_error');
+      expect(setCookiesOf(res)).toEqual([]);
+    }
+    expect(eventsOf(m, 'staff_login_error')).toHaveLength(2);
+    expect(await w.auditCounts()).toEqual(before);
+    expectNoSecret(m.logs.text, [Q1, Q2]);
+  });
+
+  it('TC-R1-07-21 (audit) the lock writes 1 audit event staff.login_locked, and a locked try writes none', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const before = await w.auditCounts();
+    let last;
+    for (let second = 0; second < 5; second += 1) {
+      w.at(second);
+      last = (await w.step1(m, sa1, { password: Q2, ip: IPA })).res;
+      expectError(last, 401, 'unauthorized');
+    }
+    w.at(5);
+    expectError((await w.step1(m, sa1)).res, 429, 'too_many_requests');
+    expect(await w.auditCounts()).toEqual({ event: before.event + 6, change: before.change });
+    expect(await w.auditEvents('staff.login_failed')).toHaveLength(5);
+    const locked = await w.auditEvents('staff.login_locked');
+    expect(locked).toHaveLength(1);
+    if (last === undefined) throw new Error('no answer');
+    expectActor(locked[0] ?? {}, sa1.account, IPA, last);
+    expect(locked[0]).toMatchObject({ object_type: 'staff_account', object_id: sa1.account.id });
+    expect(locked[0]?.new_value).toStrictEqual({ emailMasked: 'sa***@prb.example.test' });
+    // An e-mail with no account: the lock event has no actor and only the masked e-mail.
+    for (let second = 6; second < 11; second += 1) {
+      w.at(second);
+      const res = await m.send('post', SESSION, {
+        body: { email: 'nobody@prb.example.test', password: Q1 },
+        ip: IPB,
+      });
+      expectError(res, 401, 'unauthorized');
+    }
+    const lockedUnknown = (await w.auditEvents('staff.login_locked'))[1];
+    expect(lockedUnknown).toMatchObject({
+      actor_id: null,
+      actor_role: 'anonymous',
+      object_id: null,
+    });
+    expect(lockedUnknown?.new_value).toStrictEqual({ emailMasked: 'no***@prb.example.test' });
+    expect(JSON.stringify(await w.auditEvents())).not.toContain('nobody@');
+  });
+
   it('TC-R1-07-22 the 21st login request of 1 IP address in 600 s gives 429', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
@@ -192,7 +291,9 @@ describe('login step 1', () => {
     expect(await w.keys('staff:ip:*')).toHaveLength(2);
     w.at(600);
     expect((await w.step1(m, sa1)).res.status).toBe(200);
-    expect(await w.auditCounts()).toEqual(before);
+    // 1 audit event staff.login_failed for each of the 20 wrong logins, none for a 429.
+    expect(await w.auditCounts()).toEqual({ event: before.event + 20, change: before.change });
+    expect(await w.auditEvents('staff.login_failed')).toHaveLength(20);
   });
 
   it('TC-R1-07-23 a step 1 with another Origin gives 403 before any work', async () => {

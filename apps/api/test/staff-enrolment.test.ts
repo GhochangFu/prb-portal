@@ -34,6 +34,7 @@ import {
   stepOf,
   tokenIn,
   useStaffWorld,
+  withBlockedAudit,
   type ApiApp,
   type Seeded,
   type StaffWorld,
@@ -139,37 +140,6 @@ async function usedAtOf(
   const row = (await codeRows(w, account)).find((r) => r.code_hash === hash);
   if (row === undefined) throw new Error('no row of the code');
   return row.used_at;
-}
-
-// Runs fn while a trigger refuses each insert of an audit_event row with the action.
-async function withBlockedAudit<T>(
-  w: StaffWorld,
-  action: 'staff.login' | 'staff.totp_enrolled',
-  fn: () => Promise<T>,
-): Promise<T> {
-  await w.central(async (c) => {
-    await c.query(
-      "create function test_block_audit() returns trigger language plpgsql as $$ begin if new.action = tg_argv[0] then raise exception 'test: audit blocked'; end if; return new; end $$",
-    );
-    // A literal for each action: the SQL text has no parameter here.
-    if (action === 'staff.login') {
-      await c.query(
-        "create trigger test_block_audit before insert on public.audit_event for each row execute function test_block_audit('staff.login')",
-      );
-    } else {
-      await c.query(
-        "create trigger test_block_audit before insert on public.audit_event for each row execute function test_block_audit('staff.totp_enrolled')",
-      );
-    }
-  });
-  try {
-    return await fn();
-  } finally {
-    await w.central(async (c) => {
-      await c.query('drop trigger test_block_audit on public.audit_event');
-      await c.query('drop function test_block_audit()');
-    });
-  }
 }
 
 // The 2FA of the account is not active: no enabled time, no recovery code, no staff.totp_enrolled
@@ -327,7 +297,12 @@ describe('enrolment and recovery codes', () => {
     expect(me.status).toBe(200);
     expect((await accountState(w, pu3.account)).totp_enabled_at).toEqual(new Date(T0));
     expect(await codeRows(w, pu3.account)).toHaveLength(10);
-    expect((await w.auditCounts()).event).toBe(before.event + 2);
+    // staff.second_factor_failed of (b), staff.login and staff.totp_enrolled.
+    expect((await w.auditCounts()).event).toBe(before.event + 3);
+    const failed = await w.auditEvents('staff.second_factor_failed');
+    expect(failed).toHaveLength(1);
+    expectActor(failed[0] ?? {}, pu3.account, IPA, wrong);
+    expect(failed[0]).toMatchObject({ object_type: 'staff_account', object_id: pu3.account.id });
     const enrolled = await w.auditEvents('staff.totp_enrolled');
     expect(enrolled).toHaveLength(1);
     expectActor(enrolled[0] ?? {}, pu3.account, IPA, res);

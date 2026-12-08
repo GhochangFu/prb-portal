@@ -268,6 +268,46 @@ describe('login step 2', () => {
     expect(eventsOf(m, 'staff_second_factor_locked')).toHaveLength(1);
   });
 
+  it('TC-R1-07-32 (audit) each wrong code writes staff.second_factor_failed, and the lock staff.login_locked', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const secret = secretOf(sa1);
+    const m = await w.m();
+    const s = w.step();
+    const accepted = [s - 1, s, s + 1].map((step) => code(secret, step));
+    const wrong: string[] = [];
+    for (let value = 100000; wrong.length < 5; value += 1) {
+      if (!accepted.includes(String(value))) wrong.push(String(value));
+    }
+    const pending = await pendingOf(w, m, sa1, { ip: IPA });
+    const before = await w.auditCounts();
+    const answers: Awaited<ReturnType<ApiApp['send']>>[] = [];
+    for (const value of wrong) {
+      const res = await m.send('post', SECOND_FACTOR, { body: { code: value }, cookie: pending });
+      expectError(res, 401, 'second_factor_invalid');
+      answers.push(res);
+    }
+    expect(await w.auditCounts()).toEqual({ event: before.event + 6, change: before.change });
+    const failed = await w.auditEvents('staff.second_factor_failed');
+    expect(failed).toHaveLength(5);
+    failed.forEach((row, index) => {
+      const res = answers[index];
+      if (res === undefined) throw new Error('no answer');
+      expectActor(row, sa1.account, IPA, res);
+      expect(row).toMatchObject({ object_type: 'staff_account', object_id: sa1.account.id });
+    });
+    const locked = await w.auditEvents('staff.login_locked');
+    expect(locked).toHaveLength(1);
+    const last = answers[4];
+    if (last === undefined) throw new Error('no answer');
+    expectActor(locked[0] ?? {}, sa1.account, IPA, last);
+    expect(locked[0]?.new_value).toStrictEqual({ factor: 'second_factor' });
+    // A locked step 1 writes no row.
+    expectError((await w.step1(m, sa1)).res, 429, 'too_many_requests');
+    expect((await w.auditCounts()).event).toBe(before.event + 6);
+    expect(JSON.stringify(await w.auditEvents())).not.toContain(wrong[0]);
+  });
+
   it('TC-R1-07-33 the pending state ends 300 s after step 1', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
