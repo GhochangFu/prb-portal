@@ -1,5 +1,6 @@
 // The management of the staff accounts (R1-07, design 10 and 14, permission staff.manage): the
-// list, 1 account, create, disable and enable, the role, the grants and the 2FA reset. Each change
+// list, 1 account, create, disable and enable, the role, the grants, the 2FA reset and the password
+// reset. Each change
 // is 1 withAudit transaction with the actor context of the super admin and a reason. Each check
 // that reads a row for a decision is inside that transaction, and a refusal is an error that rolls
 // back: a refused request writes no row and no audit row. Each read (the list, 1 account) is 1
@@ -37,6 +38,7 @@ import {
   normalizeStaffEmail,
   normalizeStaffName,
   revokeGrant,
+  updateStaffPassword,
   updateStaffRole,
   updateStaffStatus,
   type StaffAccount,
@@ -368,6 +370,41 @@ export class StaffAdminService {
         if (!(await clearTotp(trx, { id, now: now() }))) throw new Error('staff_totp_not_cleared');
       });
       await sessions.endAll(id);
+    });
+  }
+
+  // 404, 409 self_change_refused, 409 staff_not_active, 422 reason_required (design §16). A new
+  // random first password replaces the password, password_must_change becomes true, and each
+  // session of the account ends. The 2FA stays: the next login needs the code of the
+  // authenticator app. The answer is the only place of the first password.
+  resetPassword(call: AdminCall, id: string, reason?: string): Promise<{ firstPassword: string }> {
+    return this.guarded(call, async () => {
+      notSelf(call, id);
+      const why = reasonOf(reason);
+      const { db, hasher, now, sessions } = this.runtime;
+      const firstPassword = newFirstPassword();
+      const passwordHash = await hasher.hash(firstPassword);
+      const context = call.auditOf({
+        action: 'staff.password_reset',
+        objectType: STAFF_OBJECT_TYPE,
+        objectId: id,
+        reason: why,
+        reasonRequired: true,
+      });
+      await withAudit(db, context, async (trx) => {
+        const target = await this.target(trx, id);
+        if (target.status !== 'active') throw refused(409, 'staff_not_active');
+        const changed = await updateStaffPassword(trx, {
+          id,
+          passwordHash,
+          expectedHash: target.passwordHash,
+          mustChange: true,
+          now: now(),
+        });
+        if (!changed) throw new Error('staff_password_not_reset');
+      });
+      await sessions.endAll(id);
+      return { firstPassword };
     });
   }
 

@@ -127,4 +127,18 @@ export class StaffAdminController {
   ): Promise<void> {
     return this.admin.resetTotp(callOf(req), id, body.reason);
   }
+
+  // The answer is the only place of the new first password.
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post(':id/password-reset')
+  @HttpCode(200)
+  resetPassword(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ReasonDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ firstPassword: string }> {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.admin.resetPassword(callOf(req), id, body.reason);
+  }
 }

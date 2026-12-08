@@ -43,6 +43,7 @@ export type HttpErrorCode =
   | 'last_super_admin' // 409
   | 'grants_exist' // 409
   | 'grant_exists' // 409
+  | 'staff_not_active' // 409: a password reset of a disabled staff account
   | 'invalid_role' // 422
   | 'reason_required' // 422
   | 'unknown_permission' // 422
