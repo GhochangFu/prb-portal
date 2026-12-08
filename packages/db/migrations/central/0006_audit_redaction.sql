@@ -1,4 +1,4 @@
--- R1-06: the audit log does not hold the value of a secret column (design 14.2, 16.1; owner
+-- R1-06: the audit log does not hold the value of a secret column (design §14.2, §16 and owner
 -- decision on the candidate accounts). The columns of a fixed list (now
 -- candidate_account.password_hash; the table comes in central 0007) are written to old_row and
 -- new_row of audit_change as a marker {"redacted": true, "changed": <boolean>}, never as the

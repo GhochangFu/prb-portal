@@ -1,4 +1,4 @@
-// The password hash (design 16.1, owner decision): Argon2id of node:crypto, no library. The stored
+// The password hash (design §16, owner decision): Argon2id of node:crypto, no library. The stored
 // text is '$argon2id$v=19$m=<m>,t=<t>,p=<p>$<salt>$<hash>', with standard base64 without '='.
 // No error holds a password or a stored text.
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';

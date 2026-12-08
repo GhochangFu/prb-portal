@@ -1,4 +1,4 @@
-// The password hash: Argon2id of node:crypto (owner decision, design 16.1). No hash library.
+// The password hash: Argon2id of node:crypto (owner decision, design §16). No hash library.
 import { argon2, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { testPassword } from '@prb/testing';
