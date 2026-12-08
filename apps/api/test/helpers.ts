@@ -16,6 +16,8 @@ export function testConfig(
     redisUrl: urls.redisUrl,
     logLevel: 'info',
     trustProxyHops: 0,
+    // Task 9 gives the candidate group its settings.
+    candidate: null,
   };
 }
 

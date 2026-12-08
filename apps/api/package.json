@@ -17,9 +17,12 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@prb/accounts": "workspace:*",
     "@prb/audit": "workspace:*",
+    "@prb/bot-check": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/http": "workspace:*",
+    "@prb/notify": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
@@ -27,7 +30,8 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",

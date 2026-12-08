@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type request from 'supertest';
 import { loadOtpConfig } from '@prb/notify';
+import { accountTestEnv } from '@prb/testing';
 import { loadOtpAppConfig } from '../src/config.js';
 import {
   IPA,
@@ -168,7 +169,9 @@ describe('POST /candidate/v1/otp/verify', () => {
         NODE_ENV: nodeEnv,
         OTP_PORT: '3100',
         REDIS_URL: w.own.url,
+        OTP_DIRECTORY_DATABASE_URL: 'postgres://prb_otp_dir@127.0.0.1:1/prb_central',
         LOG_LEVEL: 'info',
+        ...accountTestEnv(),
         ...w.env,
         OTP_FIXED_CODE: '000000',
         OTP_MASTER_CODE: '666666',

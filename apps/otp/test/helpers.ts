@@ -1,20 +1,26 @@
 import { Writable } from 'node:stream';
+import { loadBotCheckConfig } from '@prb/bot-check';
 import { loadOtpConfig } from '@prb/notify';
-import { notifyTestEnv } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv } from '@prb/testing';
 import type { OtpAppConfig } from '../src/config.js';
 
 export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-// The settings of the OTP service for a test: the Redis of the test and the OTP settings of S0,
-// with new keys.
-export function testConfig(redisUrl: string): OtpAppConfig {
+// The URL of the recipient directory that no test connects to.
+const DIRECTORY_URL = 'postgres://prb_otp_dir@127.0.0.1:1/prb_central';
+
+// The settings of the OTP service for a test: the Redis of the test, the OTP settings of S0 and the
+// settings of the bot check, with new keys.
+export function testConfig(redisUrl: string, directoryDatabaseUrl = DIRECTORY_URL): OtpAppConfig {
   return {
     nodeEnv: 'test',
     port: 0,
     redisUrl,
+    directoryDatabaseUrl,
     logLevel: 'info',
     trustProxyHops: 0,
     otp: loadOtpConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
+    botCheck: loadBotCheckConfig({ NODE_ENV: 'test', ...accountTestEnv() }),
   };
 }
 

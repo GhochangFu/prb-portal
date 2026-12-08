@@ -32,6 +32,11 @@ function base(): Record<string, string> {
   };
 }
 
+// All settings of S1.
+function full(): Record<string, string> {
+  return { ...base(), ...keys() };
+}
+
 // The 5 numeric settings of the bot check: [name, lowest, highest].
 const NUMERIC = [
   ['BOT_CHECK_DIFFICULTY_BITS', 8, 28],
@@ -85,7 +90,7 @@ describe('loadOtpAppConfig', () => {
   });
 
   it('TC-R1-05-73 (a) the settings of the OTP service', () => {
-    const env = { ...base(), ...keys() };
+    const env = full();
     expect(loadOtpAppConfig(env)).toStrictEqual({
       nodeEnv: 'test',
       port: 3100,
@@ -147,7 +152,7 @@ describe('loadOtpAppConfig', () => {
   });
 
   it('TC-R1-06-03 (a) S1 loads with the defaults', () => {
-    const env = { ...base(), ...keys() };
+    const env = full();
     const config = loadOtpAppConfig(env);
     expect(config.directoryDatabaseUrl).toBe(DIRECTORY_URL);
     expect(config.botCheck).toStrictEqual(loadBotCheckConfig(env));
@@ -175,7 +180,7 @@ describe('loadOtpAppConfig', () => {
   });
 
   it.each(NUMERIC)('TC-R1-06-03 (b) the range of %s', (name, min, max) => {
-    const env = { ...base(), ...keys() };
+    const env = full();
     expect(loadOtpAppConfig({ ...env, [name]: String(min) }).botCheck).toBeDefined();
     expect(loadOtpAppConfig({ ...env, [name]: String(max) }).botCheck).toBeDefined();
     for (const bad of [String(min - 1), String(max + 1)]) {
@@ -186,7 +191,7 @@ describe('loadOtpAppConfig', () => {
   });
 
   it('TC-R1-06-03 (c) the bot-check key needs 32 characters', () => {
-    const env = { ...base(), ...keys() };
+    const env = full();
     const short = (env.BOT_CHECK_HMAC_KEY ?? '').slice(0, 31);
     const error = failure(() => loadOtpAppConfig({ ...env, BOT_CHECK_HMAC_KEY: short }));
     expect(error.variables).toEqual(['BOT_CHECK_HMAC_KEY']);
@@ -194,7 +199,7 @@ describe('loadOtpAppConfig', () => {
   });
 
   it('TC-R1-06-03 (d) pow needs BOT_CHECK_HMAC_KEY', () => {
-    const env = { ...base(), ...keys() };
+    const env = full();
     const without = { ...env, BOT_CHECK_HMAC_KEY: undefined };
     const error = failure(() => loadOtpAppConfig(without));
     expect(error.variables).toEqual(['BOT_CHECK_HMAC_KEY']);
@@ -202,7 +207,7 @@ describe('loadOtpAppConfig', () => {
   });
 
   it('TC-R1-06-03 (e) the OTP service needs OTP_DIRECTORY_DATABASE_URL', () => {
-    const env = { ...base(), ...keys() };
+    const env = full();
     const error = failure(() =>
       loadOtpAppConfig({ ...env, OTP_DIRECTORY_DATABASE_URL: undefined }),
     );

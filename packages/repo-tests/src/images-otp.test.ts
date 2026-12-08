@@ -2,7 +2,7 @@
 // routes and the health route. Runs only when IMAGES has otp (see vitest.images.config.ts). The
 // image must be built first.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { notifyTestEnv, startRedis, type StartedService } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, startRedis, type StartedService } from '@prb/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { image } from './images.js';
 
@@ -33,7 +33,9 @@ describe('otp image', () => {
   }
 
   it('TC-R1-05-77 starts without PostgreSQL and serves the health and the OTP routes', async () => {
-    // The 2 keys are made at run time. No database setting is given.
+    // The keys are made at run time. The URL of the directory is for a port with no server: the
+    // pool connects at the first read, and a registration does not read the directory.
+    const account = accountTestEnv();
     const keys = notifyTestEnv();
     execFileSync('docker', [
       'run',
@@ -55,6 +57,9 @@ describe('otp image', () => {
       `OTP_HMAC_KEY=${keys.OTP_HMAC_KEY}`,
       '-e',
       `NOTIFY_JOB_KEY=${keys.NOTIFY_JOB_KEY}`,
+      '-e',
+      'OTP_DIRECTORY_DATABASE_URL=postgres://prb_otp_dir@127.0.0.1:1/prb_central',
+      ...Object.entries(account).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
       image('otp'),
     ]);
     try {

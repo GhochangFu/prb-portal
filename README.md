@@ -18,21 +18,23 @@ console.
 
 ## Layout
 
-| Path                  | Content                                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `apps/api`            | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                     |
-| `apps/otp`            | NestJS OTP service: the 2 OTP routes (request and verify). Redis only; no database.                   |
-| `apps/worker`         | BullMQ worker for the queue jobs.                                                                     |
-| `apps/portal`         | Next.js candidate portal.                                                                             |
-| `apps/console`        | Next.js admin console.                                                                                |
-| `packages/config`     | `loadConfig()`: typed and validated settings.                                                         |
-| `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool. |
-| `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                               |
-| `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).          |
-| `packages/http`       | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.           |
-| `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                              |
-| `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                         |
-| `infra/dev`           | Local development stack (Docker Compose).                                                             |
+| Path                  | Content                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `apps/api`            | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                         |
+| `apps/otp`            | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory. |
+| `apps/worker`         | BullMQ worker for the queue jobs.                                                                         |
+| `apps/portal`         | Next.js candidate portal.                                                                                 |
+| `apps/console`        | Next.js admin console.                                                                                    |
+| `packages/config`     | `loadConfig()`: typed and validated settings.                                                             |
+| `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.     |
+| `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                   |
+| `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).              |
+| `packages/http`       | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.               |
+| `packages/accounts`   | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                      |
+| `packages/bot-check`  | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                               |
+| `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                                  |
+| `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                             |
+| `infra/dev`           | Local development stack (Docker Compose).                                                                 |
 
 ## Commands
 
@@ -44,7 +46,7 @@ console.
 | `pnpm typecheck`                                | TypeScript checks.                                                                                         |
 | `pnpm test`                                     | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
 | `pnpm format:check`                             | Check the formatting.                                                                                      |
-| `pnpm --filter @prb/db cli bootstrap`           | Make the 4 roles and `prb_central`. Needs a superuser URL.                                                 |
+| `pnpm --filter @prb/db cli bootstrap`           | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
 | `pnpm --filter @prb/db migrate`                 | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>` | Make a drive database. `--host` and `--port` for another server.                                           |
 | `pnpm --filter portal test:e2e`                 | Browser test of the portal (after `pnpm build`). Also `console`.                                           |
@@ -74,8 +76,8 @@ and `TEST_REDIS_URL` (the CI does this).
    cp .env.example .env
    ```
 
-3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`
-   and `prb_read`, and the databases `prb_central` and `prb_drive_dev`. A developer with an old
+3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`,
+   `prb_read` and `prb_otp_dir` (the login of the OTP service to the recipient directory), and the databases `prb_central` and `prb_drive_dev`. A developer with an old
    volume runs `docker compose -f infra/dev/docker-compose.yml down --volumes` first.
 
    ```sh
@@ -120,7 +122,10 @@ and `TEST_REDIS_URL` (the CI does this).
 | `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.            |
 | `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only the tool of `@prb/db`.          |
 | `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                      |
-| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for the 2 roles. Only `cli bootstrap`.                          |
+| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.         |
+| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).     |
+
+The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
@@ -643,8 +648,9 @@ strict: a body with another key, a missing key or a bad value gives `400` `bad_r
 
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
 environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
-`NODE_ENV`, `REDIS_URL`, `LOG_LEVEL` and `TRUST_PROXY_HOPS`; it reads no database setting. It uses
-the 2 keys, the 10
+`NODE_ENV`, `REDIS_URL`, `LOG_LEVEL` and `TRUST_PROXY_HOPS`; its only database setting is
+`OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The candidate group
+of the API reads the OTP settings too (owner answer Q1). It uses the 2 keys, the 10
 `OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
 [Adapters](#adapters)).
@@ -808,6 +814,48 @@ With `.env.example`, the worker sends the emails to Mailpit of the dev stack (SM
 `http://127.0.0.1:8025` to read them. The fake SMS adapter keeps the SMS messages in the memory of
 the worker only.
 
+## Candidate accounts
+
+A candidate has 1 account for all drives (R1-06). The candidate group of the API (`apps/api`,
+`API_GROUP=candidate`) reads the settings of the table below, and the OTP settings and the
+bot-check settings. The admin group reads none of them. The OTP service reads the bot-check
+settings and `OTP_DIRECTORY_DATABASE_URL`.
+
+The OTP service and the candidate group must have the same `REDIS_URL`, `OTP_HMAC_KEY`,
+`NOTIFY_JOB_KEY` and `BOT_CHECK_HMAC_KEY`. The Redis of `REDIS_URL` must have the policy
+`noeviction`: it holds the OTP state, the sessions, the drafts, the locks and the bot-check marks,
+and an evicted key would end a session or a lock early.
+
+`SESSION_HMAC_KEY` and `BOT_CHECK_HMAC_KEY` are secrets. They come from the secret manager into
+the environment. Never put a real key in a file. A bad or missing setting stops the service with
+exit code 1. The message names the variables and never shows a value. The Argon2 settings are
+inside the limits that the verify of a stored hash accepts (memory 8 to 1048576 KiB, time 1 to 10,
+parallelism 1 to 16).
+
+| Variable                          | Values                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_HMAC_KEY`                | Required. 32 characters or more. The key of the keyed hash of the session ID.                                             |
+| `SESSION_IDLE_SECONDS`            | 300 to 7200. Default 1800. A session ends after this time with no request.                                                |
+| `SESSION_ABSOLUTE_SECONDS`        | 3600 to 86400. Default 28800. A session ends after this time from the login.                                              |
+| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Failed logins in 1 window that lock the account.                                                      |
+| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. Time of a lock.                                                                                  |
+| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window that counts the failed logins.                                                       |
+| `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                  |
+| `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                          |
+| `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                      |
+| `ARGON2_PARALLELISM`              | 1 to 8. Default 1. Argon2id lanes.                                                                                        |
+| `PORTAL_ORIGIN`                   | Required. The origin of the portal: `https://host`, or `http://host` in development and test. No path, query or fragment. |
+| `BOT_CHECK_ADAPTER`               | Required. `pow` or `fake`. `fake` lets each robot through: refused when `NODE_ENV` is not `development` or `test`.        |
+| `BOT_CHECK_HMAC_KEY`              | Required with `pow`. 32 characters or more. The key of the challenge signature and of the keyed hashes.                   |
+| `BOT_CHECK_DIFFICULTY_BITS`       | 8 to 28. Default 18. Leading zero bits that the solution needs.                                                           |
+| `BOT_CHECK_CHALLENGE_TTL_SECONDS` | 60 to 900. Default 300. Life of a challenge.                                                                              |
+| `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                              |
+| `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                   |
+| `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                               |
+| `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.          |
+
+`OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1).
+
 ## Database operations (runbook)
 
 1. **No schema migration on a drive during its application window** (owner decision
@@ -829,16 +877,16 @@ the worker only.
    - A new view also gets `INSERT`, `UPDATE` and `DELETE` for `prb_app` from the default
      privileges. Revoke them in the same file.
    - No flat view in a file. The tool makes `v_application`.
-4. Roles are per server. Run `cli bootstrap` with the same 2 passwords on each server that holds a
+4. Roles are per server. Run `cli bootstrap` with the same 3 passwords on each server that holds a
    drive database: before `create-drive --host` on that server, and again on each password
-   change. A new password for `prb_app` or `prb_migrator`: run `cli bootstrap` with the new values
+   change. A new password for `prb_app`, `prb_migrator` or `prb_otp_dir`: run `cli bootstrap` with the new values
    on each server, then start the services again with the new URL.
 5. The SQL team (R1-33) uses `v_application` through the role `prb_read`.
 6. A registry row (`drive_database`) can stay in the state `creating` if a process stops between
    the claim and the final state. To see it, select the rows of `drive_database` where `state` is
    `creating`. There is no tool yet to repair or remove such a row. This is an open point for
    R1-10 and R1-32. Do not change the row by hand without the project owner.
-7. `cli bootstrap` sends the 2 passwords as bound parameters of `set_config`; the server builds
+7. `cli bootstrap` sends the 3 passwords as bound parameters of `set_config`; the server builds
    the `ALTER ROLE` statement. In that transaction it turns off `log_statement` and
    `log_min_duration_statement`. When `ALTER ROLE` fails with an error or is cancelled (a password
    policy such as `passwordcheck`, a `statement_timeout`, a wait on another `ALTER ROLE`,
@@ -856,6 +904,10 @@ the worker only.
 8. `cli bootstrap` needs a superuser-like login (it makes roles and databases). A managed
    PostgreSQL service can restrict role attributes. This is an open point: check it before the
    first deployment.
+
+9. This release (R1-06) adds the role `prb_otp_dir`. Run `cli bootstrap` with
+   `PRB_OTP_DIR_PASSWORD` **before** `cli migrate`: the migration `0007_candidate_account` grants
+   rights to that role, and `cli bootstrap` fails without the setting.
 
 ## Source control
 
