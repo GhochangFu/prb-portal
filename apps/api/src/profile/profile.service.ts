@@ -8,8 +8,10 @@
 // write (a retry after a lost answer), a version that is not the stored version gives 409
 // profile_changed, and else the write in 1 transaction with withAudit. The address also has the
 // master checks (422 profile_invalid) after the read of the row, and again in the transaction
-// after the shared lock of the masters (planner decision P11). The log lines have the account ID,
-// the section, the result and the request ID only: never a value of the profile.
+// after the shared lock of the masters (planner decision P11). The Aadhaar number has its own
+// checks (400, 422 aadhaar_invalid); it is the same when the decrypted stored number is the same,
+// and only a change encrypts it with the active key. The log lines have the account ID, the
+// section, the result and the request ID only: never a value of the profile, never the number.
 import {
   BadRequestException,
   HttpException,
@@ -21,14 +23,17 @@ import { errorFields, withAudit } from '@prb/audit';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import {
   buildProfileView,
+  checkAadhaar,
   checkAddress,
   checkAddressMasters,
   checkEducation,
   checkLanguages,
   checkPersonal,
   decryptAadhaar,
+  encryptAadhaar,
   istYearOf,
   lockMastersShared,
+  parseAadhaarForm,
   parseAddressForm,
   parseEducationForm,
   parseLanguagesForm,
@@ -42,6 +47,7 @@ import {
   type ProfileRow,
   type ProfileView,
   type SectionChange,
+  type SectionDiff,
 } from '@prb/profile';
 import type { CandidateAccount } from '@prb/accounts';
 import type { Request } from 'express';
@@ -64,6 +70,10 @@ const ACTIONS: Record<FormChange['section'], string> = {
 };
 
 const OBJECT_TYPE = 'candidate_profile';
+
+// The value of a stored Aadhaar number in the audit event: the marker of the audit trigger for a
+// redacted column. The audit event never holds the number, its digits or the ciphertext.
+export const AADHAAR_AUDIT_MARKER = { redacted: true, changed: true } as const;
 
 // The stored version moved between the read and the write (another change won): no row was
 // written. The error rolls back the audit row too.
@@ -100,6 +110,30 @@ async function addressMasterErrors(
   return fields;
 }
 
+// The parts of a change that are not the same for each section.
+interface SavePlan {
+  section: SectionChange['section'];
+  action: string;
+  // The changed values for the audit event, or null when the values are the stored values.
+  diff(row: ProfileRow | undefined, accountId: string): SectionDiff | null;
+  // The change to write. Only a change that writes calls it (the Aadhaar encryption).
+  change(accountId: string): SectionChange;
+  masters?: MasterCheck;
+  // The last 4 digits of the answer after a write; undefined: the stored number does not change.
+  last4After?: string | null;
+}
+
+// The plan of a section with a body form.
+function formPlan(change: FormChange, masters?: MasterCheck): SavePlan {
+  return {
+    section: change.section,
+    action: ACTIONS[change.section],
+    diff: (row) => sectionDiff(row, change),
+    change: () => change,
+    ...(masters === undefined ? {} : { masters }),
+  };
+}
+
 // A row with no values: the base of the first write of an account.
 function emptyRow(accountId: string): ProfileRow {
   return {
@@ -123,7 +157,7 @@ function emptyRow(accountId: string): ProfileRow {
 function changedRow(
   row: ProfileRow | undefined,
   accountId: string,
-  change: FormChange,
+  change: SectionChange,
   version: number,
 ): ProfileRow {
   const base = { ...(row ?? emptyRow(accountId)), version };
@@ -136,6 +170,8 @@ function changedRow(
       return { ...base, education: change.items };
     case 'languages':
       return { ...base, languages: change.items };
+    case 'aadhaar':
+      return { ...base, aadhaar: change.value };
   }
 }
 
@@ -171,7 +207,11 @@ export class ProfileService {
     if (!form.ok) throw new BadRequestException();
     const checked = checkPersonal(form.value);
     if (!checked.ok) throw profileInvalid(checked.fields);
-    return this.save(req, form.value.version, { section: 'personal', values: checked.value });
+    return this.save(
+      req,
+      form.value.version,
+      formPlan({ section: 'personal', values: checked.value }),
+    );
   }
 
   // The address, with the master checks. Throws BadRequestException (400), CodedHttpException
@@ -182,8 +222,10 @@ export class ProfileService {
     const checked = checkAddress(form.value);
     if (!checked.ok) throw profileInvalid(checked.fields);
     const values = checked.value;
-    return this.save(req, form.value.version, { section: 'address', values }, (db) =>
-      addressMasterErrors(db, values),
+    return this.save(
+      req,
+      form.value.version,
+      formPlan({ section: 'address', values }, (db) => addressMasterErrors(db, values)),
     );
   }
 
@@ -194,7 +236,11 @@ export class ProfileService {
     if (!form.ok) throw new BadRequestException();
     const checked = checkEducation(form.value.items, istYearOf(this.runtime.now()));
     if (!checked.ok) throw profileInvalid(checked.fields);
-    return this.save(req, form.value.version, { section: 'education', items: checked.value });
+    return this.save(
+      req,
+      form.value.version,
+      formPlan({ section: 'education', items: checked.value }),
+    );
   }
 
   // The language list. Throws BadRequestException (400), CodedHttpException (422 profile_invalid,
@@ -204,22 +250,56 @@ export class ProfileService {
     if (!form.ok) throw new BadRequestException();
     const checked = checkLanguages(form.value.items);
     if (!checked.ok) throw profileInvalid(checked.fields);
-    return this.save(req, form.value.version, { section: 'languages', items: checked.value });
+    return this.save(
+      req,
+      form.value.version,
+      formPlan({ section: 'languages', items: checked.value }),
+    );
+  }
+
+  // The Aadhaar number: a string sets or changes it, null removes it. The number is compared with
+  // the decrypted stored number, and only a change encrypts it with the active key. Throws
+  // BadRequestException (400), CodedHttpException (422 aadhaar_invalid, 409 profile_changed). No
+  // error, log line or audit value holds the number.
+  saveAadhaar(req: Request, body: unknown): Promise<ProfileView> {
+    const form = parseAadhaarForm(body);
+    if (!form.ok) throw new BadRequestException();
+    let number: string | null = null;
+    if (form.value.aadhaar !== null) {
+      const checked = checkAadhaar(form.value.aadhaar);
+      if (!checked.ok) throw new CodedHttpException(422, 'aadhaar_invalid');
+      number = checked.value;
+    }
+    const ring = this.runtime.config.aadhaarKeys;
+    const marker = (present: boolean) => (present ? AADHAAR_AUDIT_MARKER : null);
+    return this.save(req, form.value.version, {
+      section: 'aadhaar',
+      action: number === null ? 'profile.aadhaar_remove' : 'profile.aadhaar_set',
+      diff(row, accountId) {
+        const stored = row?.aadhaar ?? null;
+        const storedNumber = stored === null ? null : decryptAadhaar(ring, accountId, stored);
+        if (storedNumber === number) return null;
+        return {
+          oldValue: { aadhaar: marker(storedNumber !== null) },
+          newValue: { aadhaar: marker(number !== null) },
+        };
+      },
+      change: (accountId) => ({
+        section: 'aadhaar',
+        value: number === null ? null : encryptAadhaar(ring, accountId, number),
+      }),
+      last4After: number === null ? null : number.slice(-4),
+    });
   }
 
   // The common steps of a change after the body form and the field rules (planner decision P10).
-  // masters: the master checks of the change. An error that is not an HttpException gives 1 log
-  // line profile_update_failed (the name and the code of the error, and changeCommitted) and
+  // plan.masters: the master checks of the change. An error that is not an HttpException gives 1
+  // log line profile_update_failed (the name and the code of the error, and changeCommitted) and
   // InternalServerErrorException (500).
-  private async save(
-    req: Request,
-    version: number,
-    change: FormChange,
-    masters?: MasterCheck,
-  ): Promise<ProfileView> {
+  private async save(req: Request, version: number, plan: SavePlan): Promise<ProfileView> {
     const { db } = this.runtime;
     const requestId = requestIdOf(req);
-    const { section } = change;
+    const { section, masters } = plan;
     // The account ID of the session, for the log lines. No session gives 401.
     const accountId = sessionOf(req).record.accountId;
     let committed = false;
@@ -232,12 +312,13 @@ export class ProfileService {
         if (fields.length > 0) throw profileInvalid(fields);
       }
 
-      const diff = sectionDiff(row, change);
+      const diff = plan.diff(row, account.id);
       if (diff === null) return await this.unchanged(req, account, row, aadhaarLast4, section);
       if (version !== (row?.version ?? 0)) throw this.conflict(req, account.id, section);
 
+      const change = plan.change(account.id);
       const context = auditContextOf(req, {
-        action: ACTIONS[section],
+        action: plan.action,
         objectType: OBJECT_TYPE,
         objectId: account.id,
         oldValue: diff.oldValue,
@@ -264,7 +345,7 @@ export class ProfileService {
       if (written === undefined) {
         // Another change won. The same values as the change give the answer of a retry; else 409.
         const fresh = await readProfileRow(db, account.id);
-        if (sectionDiff(fresh, change) === null) {
+        if (plan.diff(fresh, account.id) === null) {
           return await this.unchanged(
             req,
             account,
@@ -280,7 +361,11 @@ export class ProfileService {
         { event: 'profile_updated', accountId, section, result: 'changed', requestId },
         'profile updated',
       );
-      return await this.viewOf(account, changedRow(row, account.id, change, written), aadhaarLast4);
+      return await this.viewOf(
+        account,
+        changedRow(row, account.id, change, written),
+        plan.last4After === undefined ? aadhaarLast4 : plan.last4After,
+      );
     } catch (error) {
       if (error instanceof HttpException) throw error;
       this.logger.error(
@@ -304,7 +389,7 @@ export class ProfileService {
     account: CandidateAccount,
     row: ProfileRow | undefined,
     aadhaarLast4: string | null,
-    section: FormChange['section'],
+    section: SectionChange['section'],
   ): Promise<ProfileView> {
     const view = await this.viewOf(account, row, aadhaarLast4);
     this.logger.info(
@@ -324,7 +409,7 @@ export class ProfileService {
   private conflict(
     req: Request,
     accountId: string,
-    section: FormChange['section'],
+    section: SectionChange['section'],
   ): CodedHttpException {
     this.logger.info(
       { event: 'profile_conflict', accountId, section, requestId: requestIdOf(req) },

@@ -335,6 +335,22 @@ export async function writeSection(
        returning version`.execute(trx);
     return versionOfResult(result.rows);
   }
-  // The statements of the Aadhaar section come with its route.
-  throw new Error('profile_section_not_supported');
+  // The Aadhaar number: the ciphertext and the key ID, or null for both (no number).
+  const bytes = change.value?.bytes ?? null;
+  const keyId = change.value?.keyId ?? null;
+  if (expectedVersion === 0) {
+    const result = await sql<{ version: number }>`
+      insert into candidate_profile (account_id, version, aadhaar_ciphertext, aadhaar_key_id)
+      values (${accountId}, ${FIRST_VERSION}, ${bytes}, ${keyId})
+      on conflict (account_id) do nothing
+      returning version`.execute(trx);
+    return versionOfResult(result.rows);
+  }
+  const result = await sql<{ version: number }>`
+    update candidate_profile
+       set aadhaar_ciphertext = ${bytes}, aadhaar_key_id = ${keyId}, version = version + 1,
+           updated_at = now()
+     where account_id = ${accountId} and version = ${expectedVersion}
+     returning version`.execute(trx);
+  return versionOfResult(result.rows);
 }

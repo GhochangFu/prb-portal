@@ -34,4 +34,9 @@ export class ProfileController {
   languages(@Req() req: Request, @Body() body: unknown): Promise<ProfileView> {
     return this.profiles.saveLanguages(req, body);
   }
+
+  @Put('aadhaar')
+  aadhaar(@Req() req: Request, @Body() body: unknown): Promise<ProfileView> {
+    return this.profiles.saveAadhaar(req, body);
+  }
 }
