@@ -63,9 +63,18 @@ describe('the redaction list of the audit trigger', () => {
     expect(source.toLowerCase()).not.toMatch(/\bexecute\b/);
     expect(source.toLowerCase()).not.toMatch(/\bformat\s*\(/);
 
-    // An empty list gives the body of 0005 (no redaction block) and another digest.
+    // No comment in the body: the digest makes each newline 1 space, so code behind a `--` of the
+    // checked text could be moved onto the comment line with the same digest (review of Task 2).
+    for (const body of [source, auditRecordChangeSource([])]) {
+      expect(body).not.toContain('--');
+      expect(body).not.toContain('/*');
+    }
+
+    // An empty list gives the body of 0005 (no redaction block) and another digest. The 0005 body
+    // has line comments; they are removed before the compare (the 0006 body has none).
     const empty = auditRecordChangeSource([]);
-    expect(oneSpace(empty)).toBe(oneSpace(replacedBody(GUARD_FILE, 'audit_record_change')));
+    const guardBody = replacedBody(GUARD_FILE, 'audit_record_change').replace(/--[^\n]*/g, '');
+    expect(oneSpace(empty)).toBe(oneSpace(guardBody));
     expect(auditFunctionDigest(empty)).not.toBe(digest);
 
     // 2 pairs: 1 values list with the 2 rows.
@@ -81,6 +90,8 @@ describe('the redaction list of the audit trigger', () => {
 
     // The digest rule: ASCII white space only (as [[:space:]] of PostgreSQL), ends trimmed.
     expect(auditFunctionDigest(' a \t\n\r\f\v b ')).toBe(auditFunctionDigest('a b'));
-    expect(auditFunctionDigest('a b')).not.toBe(auditFunctionDigest('a b'));
+    expect(auditFunctionDigest(`a${String.fromCharCode(0xa0)}b`)).not.toBe(
+      auditFunctionDigest('a b'),
+    );
   });
 });

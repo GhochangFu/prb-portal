@@ -235,7 +235,7 @@ describe('the delete guard in the source files (R1-42)', () => {
   });
 
   // R1-06: the files 0006 replace audit_trigger_problems(). The runner query is the body of 0006.
-  it('TC-R1-42-68 the 0005 files have the same audit text, and the runner query is the function body', () => {
+  it('TC-R1-42-68 the 0005 and the 0006 files have the same audit text, and the runner query is the body of audit_trigger_problems of 0006', () => {
     for (const migration of [...GUARD_MIGRATIONS, ...REDACTION_MIGRATIONS])
       expect(existsSync(join(repoRoot, migration))).toBe(true);
     const [central, drive] = GUARD_MIGRATIONS.map((m) => readFileSync(join(repoRoot, m), 'utf8'));
@@ -270,6 +270,9 @@ describe('the redaction of the audit trigger in the source files (R1-06)', () =>
       const body = anyFunctionBody(commonPart(text ?? ''), 'audit_record_change');
       expect(body.toLowerCase(), migration).not.toMatch(/\bexecute\b/);
       expect(body.toLowerCase(), migration).not.toMatch(/\bformat\s*\(/);
+      // No comment in the body: the check digest makes each newline 1 space.
+      expect(body, migration).not.toContain('--');
+      expect(body, migration).not.toContain('/*');
       expect(body, migration).toContain("(values ('candidate_account', 'password_hash'))");
       expect(oneSpace(body), migration).toContain(
         "pg_catalog.jsonb_build_object('redacted', true, 'changed', v_changed)",

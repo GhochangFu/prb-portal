@@ -66,15 +66,58 @@ const FOREIGN_KEY_TO_AUDIT: BrokenState = {
 };
 
 // R1-06: the check compares a digest of the full body of audit_record_change() (white space made
-// 1 space). Each other change of the body is the problem redaction_list_changed; a change of
-// white space only is no problem.
+// 1 space), and the header (security definer, the settings). Each other change of the body or
+// of the header is the problem redaction_list_changed; a change of white space only is no
+// problem.
+const RECORD_CHANGE_PROBLEM = [
+  { table_name: 'audit_record_change', problem: 'redaction_list_changed' },
+];
 const RECORD_CHANGE_HEAD = `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1 as $$`;
+
+// The text from `first` to the end of `last` on 1 line behind a line comment: PL/pgSQL does not run
+// it. If the line before is a comment, the text goes onto that line (no new characters);
+// else a new `--` comes before it.
+function behindComment(source: string, first: string, last: string): string {
+  const start = source.indexOf(first);
+  const end = source.indexOf(last, start) + last.length;
+  expect(start).toBeGreaterThan(0);
+  expect(end).toBeGreaterThan(start);
+  const block = source.slice(start, end).replace(/[ \t\n\r\f\v]+/g, ' ');
+  const before = source.slice(0, start).replace(/[ \t]*\n[ \t]*$/, '');
+  const lastLine = before.slice(before.lastIndexOf('\n') + 1);
+  const join = lastLine.includes('--') ? ' ' : '\n  -- ';
+  return `${before}${join}${block}${source.slice(end)}`;
+}
+const RECORD_CHANGE_LOOP_IN_COMMENT: BrokenState = {
+  file: '9250_test_record_change_loop_in_comment',
+  sql: `${RECORD_CHANGE_HEAD}${behindComment(auditRecordChangeSource(), 'for v_column in', 'end loop;')}$$;`,
+  problems: RECORD_CHANGE_PROBLEM,
+  detail: '',
+};
+const RECORD_CHANGE_INSERT_IN_COMMENT: BrokenState = {
+  file: '9251_test_record_change_insert_in_comment',
+  sql: `${RECORD_CHANGE_HEAD}${behindComment(auditRecordChangeSource(), 'select pg_catalog.jsonb_object_agg', 'return null;')}$$;`,
+  problems: RECORD_CHANGE_PROBLEM,
+  detail: '',
+};
+const RECORD_CHANGE_NOT_DEFINER: BrokenState = {
+  file: '9252_test_record_change_not_definer',
+  sql: `${RECORD_CHANGE_HEAD.replace(' security definer', '')}${auditRecordChangeSource()}$$;`,
+  problems: RECORD_CHANGE_PROBLEM,
+  detail: '',
+};
+const RECORD_CHANGE_OTHER_PATH: BrokenState = {
+  file: '9253_test_record_change_other_path',
+  sql: `${RECORD_CHANGE_HEAD.replace('search_path = public, pg_temp', 'search_path = pg_temp, public')}${auditRecordChangeSource()}$$;`,
+  problems: RECORD_CHANGE_PROBLEM,
+  detail: '',
+};
 const RECORD_CHANGE_EDITED: BrokenState = {
   file: '9248_test_record_change_edited',
   sql: `${RECORD_CHANGE_HEAD}${auditRecordChangeSource()}-- edited\n$$;`,
-  problems: [{ table_name: 'audit_record_change', problem: 'redaction_list_changed' }],
+  problems: RECORD_CHANGE_PROBLEM,
   detail: '',
 };
 const RECORD_CHANGE_SPACES: BrokenState = {
@@ -88,6 +131,10 @@ const STATES = [
   NO_CHANGE,
   RECORD_CHANGE_EDITED,
   RECORD_CHANGE_SPACES,
+  RECORD_CHANGE_LOOP_IN_COMMENT,
+  RECORD_CHANGE_INSERT_IN_COMMENT,
+  RECORD_CHANGE_NOT_DEFINER,
+  RECORD_CHANGE_OTHER_PATH,
   FOREIGN_KEY_TO_AUDIT,
   DISABLE_ALL,
   WRONG_KEY,

@@ -8,8 +8,8 @@ import { auditRecordChangeSource, auditTriggerProblems } from '../src/audit-trig
 import { MigrationError } from '../src/errors.js';
 import { migrateAllDrives, migrateCentral } from '../src/index.js';
 import { executeMigrationSql } from '../src/migration-sql.js';
-import { inCandidateActor } from './support/actor.js';
-import { driveDb, historyOf, withAdmin } from './support/clients.js';
+import { inCandidateActor, withTestActor } from './support/actor.js';
+import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { APP_PASSWORD, startWorld, type World } from './support/world.js';
@@ -169,9 +169,16 @@ describe('R1-06 the redaction of the audit trigger', () => {
       await inCandidateActor(app, (trx) =>
         sql`update candidate_account set password_hash = null where id = 1`.execute(trx),
       );
+      await inCandidateActor(app, (trx) =>
+        sql`insert into candidate_account values (2, 'w', 'v')`.execute(trx),
+      );
     } finally {
       await app.destroy();
     }
+    // A DELETE (the audit context of withTestActor, as the delete guard requires).
+    await withLogin(world, { user: 'prb_app', password: APP_PASSWORD }, DRIVE_A, (client) =>
+      withTestActor(client, () => client.query('delete from candidate_account where id = 2')),
+    );
 
     const changed = { redacted: true, changed: true };
     const same = { redacted: true, changed: false };
@@ -205,11 +212,24 @@ describe('R1-06 the redaction of the audit trigger', () => {
         old_row: { id: 1, password_hash: changed, note: 'y2' },
         new_row: { id: 1, password_hash: null, note: 'y2' },
       },
+      {
+        table_name: 'candidate_account',
+        operation: 'INSERT',
+        row_key: { id: 2 },
+        old_row: null,
+        new_row: { id: 2, password_hash: changed, note: 'v' },
+      },
+      {
+        table_name: 'candidate_account',
+        operation: 'DELETE',
+        row_key: { id: 2 },
+        old_row: { id: 2, password_hash: changed, note: 'v' },
+        new_row: null,
+      },
     ]);
     // The JSON text of each value of the rows (row_key, old_row, new_row) has no hash value.
     for (const row of account) {
-      expect(JSON.stringify(row)).not.toContain('"x"');
-      expect(JSON.stringify(row)).not.toContain('"z"');
+      for (const value of ['"x"', '"z"', '"w"']) expect(JSON.stringify(row)).not.toContain(value);
     }
 
     const other = await changesOf(DRIVE_A, ['t_redact']);
