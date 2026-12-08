@@ -447,24 +447,28 @@ async function setHash(
   }
 }
 
-// "Recalculate from s": as admin with the guard off, the row s gets another new row (new value),
-// then the row s and each later row get a prev_hash and a hash of the changed chain. The chain
-// walk then does not see the change.
+// In the session of the client (a session that can change the audit table): the row s gets
+// another new row (new value), then the row s and each later row get a prev_hash and a hash of
+// the changed chain.
+export async function recalculate(client: pg.Client, table: AuditTable, s: number): Promise<void> {
+  await client.query("set timezone = 'UTC'");
+  await changeRow(client, table, s);
+  const last = await maxSeq(client, table);
+  for (let seq = s; seq <= last; seq += 1) {
+    await setPrevHash(client, table, seq);
+    await setHash(client, table, seq, hashLine(await lineAt(client, table, seq)));
+  }
+}
+
+// "Recalculate from s": as admin with the guard off, recalculate. The chain walk then does not
+// see the change.
 export async function recalculateFrom(
   world: AuditWorld,
   database: string,
   table: AuditTable,
   s: number,
 ): Promise<void> {
-  await world.guardOff(database, async (admin) => {
-    await admin.query("set timezone = 'UTC'");
-    await changeRow(admin, table, s);
-    const last = await maxSeq(admin, table);
-    for (let seq = s; seq <= last; seq += 1) {
-      await setPrevHash(admin, table, seq);
-      await setHash(admin, table, seq, hashLine(await lineAt(admin, table, seq)));
-    }
-  });
+  await world.guardOff(database, (admin) => recalculate(admin, table, s));
   const result = await checkAuditChain({ url: world.appUrl, database, table });
   expect(result.status).toBe('ok');
 }
