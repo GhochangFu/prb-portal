@@ -124,6 +124,8 @@
   "home.lead": "Recruitment portal of the West Bengal Police Recruitment Board.",
   "error.notFoundTitle": "Page not found",
   "error.notFoundBody": "We cannot find this page. Check the address, or go to the home page.",
+  "error.serverTitle": "Sorry, there is a problem",
+  "error.serverBody": "We cannot show this page now. Try again later.",
   "error.home": "Go to the home page",
   "profile.title": "Your profile",
   "profile.intro": "Each new application copies these details. A change here does not change an application that you submitted.",

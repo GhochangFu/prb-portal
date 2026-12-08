@@ -9,9 +9,12 @@ function firstGrapheme(word: string): string {
   return '';
 }
 
-/** The first grapheme of the first and of the last word: 'ANANYA MONDAL' gives 'AM'. */
+/**
+ * The first grapheme of the first and of the last word: 'ANANYA MONDAL' gives 'AM'. Each white
+ * space separates 2 words.
+ */
 export function initialsOf(name: string): string {
-  const words = name.split(' ').filter((word) => word !== '');
+  const words = name.split(/\s+/u).filter((word) => word !== '');
   const first = words[0];
   const last = words.at(-1);
   if (first === undefined || last === undefined) return '';

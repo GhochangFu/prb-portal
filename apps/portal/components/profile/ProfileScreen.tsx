@@ -7,8 +7,6 @@ import {
   Identifier,
   PageHeader,
   formatDate,
-  languageHref,
-  PORTAL_ROUTES,
   t,
   toBengaliDigits,
   type Lang,
@@ -18,6 +16,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { loadAccount, loadProfile } from '../../lib/candidate-api.server';
+import { logInHref } from '../../lib/profile-paths';
 import { aadhaarMask, addressLine, formatMobile } from './format';
 import { ProfileSummary } from './ProfileSummary';
 import { SectionRead } from './SectionRead';
@@ -80,12 +79,6 @@ const ABILITY_KEYS: Readonly<Record<string, MessageKey>> = {
 function choice(lang: Lang, keys: Readonly<Record<string, MessageKey>>, code: string): string {
   const key = keys[code];
   return key === undefined ? code : t(lang, key);
-}
-
-/** The log-in page with the return path of the profile page in the same language. */
-export function logInHref(lang: Lang): string {
-  const back = languageHref(PORTAL_ROUTES.profile, lang);
-  return `${languageHref(PORTAL_ROUTES.logIn, lang)}?returnTo=${encodeURIComponent(back)}`;
 }
 
 /**
