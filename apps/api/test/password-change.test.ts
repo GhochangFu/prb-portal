@@ -1,0 +1,330 @@
+// The password change of a candidate with a session (R1-06, design 16, owner answers Q9 and Q14):
+// PUT /candidate/v1/account/password with { currentPassword, newPassword }. The route needs the
+// session cookie and the Origin of the portal. A wrong current password uses the counter of the
+// login lock. The change writes the audit rows with the marker, never the hash, ends the other
+// sessions, gives the current session a new token and sends the security notice.
+import { createHmac } from 'node:crypto';
+import { hashPassword, verifyPassword } from '@prb/accounts';
+import type request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import type { PasswordHasher } from '../src/account/account.runtime.js';
+import { UUID_V4 } from './helpers.js';
+import {
+  ACCOUNT,
+  ARGON2,
+  IPA,
+  P1,
+  P2,
+  P3,
+  P4,
+  SESSION,
+  T0,
+  UA,
+  eventsOf,
+  expectError,
+  expectNoSecret,
+  sessionCookiesOf,
+  sessionTokenOf,
+  useAccountWorld,
+  type AccountWorld,
+  type ApiApp,
+} from './account-world.js';
+
+const world = useAccountWorld();
+
+const PASSWORD = '/candidate/v1/account/password';
+const EVIL = 'https://evil.example';
+const REDACTED_CHANGED = { redacted: true, changed: true };
+const SECURITY_DLT_ID = '1007000000000000015';
+const A1_TO = '+919876500001';
+const LOCK_SECONDS = 900;
+
+function change(
+  app: ApiApp,
+  cookie: string | undefined,
+  body: Record<string, unknown>,
+  origin?: string | null,
+): Promise<request.Response> {
+  return app.send('put', PASSWORD, {
+    body,
+    ...(cookie === undefined ? {} : { cookie }),
+    ...(origin === undefined ? {} : { origin }),
+  });
+}
+
+function loginOf(app: ApiApp, login: string, password: string): Promise<request.Response> {
+  return app.send('post', SESSION, { body: { login, password } });
+}
+
+// The stored password hash of the account.
+async function storedHash(w: AccountWorld, id: string): Promise<string> {
+  return w.central(async (c) => {
+    const result = await c.query<{ password_hash: string }>(
+      'select password_hash from public.candidate_account where id = $1',
+      [id],
+    );
+    const hash = result.rows[0]?.password_hash;
+    if (hash === undefined) throw new Error('no account');
+    return hash;
+  });
+}
+
+// The token of a Cookie header text prb_session=<token>.
+function tokenOfCookie(cookie: string): string {
+  return cookie.slice('prb_session='.length);
+}
+
+// The Redis key of the login lock of an account (login:try:<keyed hash of the subject>).
+function attemptKey(w: AccountWorld, accountId: string): string {
+  const digest = createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+    .update(`login-subject:account:${accountId}`)
+    .digest('hex');
+  return `login:try:${digest}`;
+}
+
+describe('the password change', () => {
+  it('TC-R1-06-07 a password change writes the marker and never the hash', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const seedChanges = (await w.auditChanges('candidate_account')).length;
+
+    w.at(120);
+    const done = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expect(done.status).toBe(204);
+    expect(done.text).toBe('');
+
+    const changes = (await w.auditChanges('candidate_account')).slice(seedChanges);
+    expect(changes).toHaveLength(1);
+    const row = changes[0] as {
+      table_name: string;
+      operation: string;
+      row_key: unknown;
+      old_row: Record<string, unknown>;
+      new_row: Record<string, unknown>;
+    };
+    expect(row.table_name).toBe('candidate_account');
+    expect(row.operation).toBe('UPDATE');
+    expect(row.row_key).toEqual({ id: a1.id });
+    expect(row.old_row.password_hash).toEqual(REDACTED_CHANGED);
+    expect(row.new_row.password_hash).toEqual(REDACTED_CHANGED);
+    expect(Date.parse(String(row.new_row.password_changed_at))).toBe(T0 + 120_000);
+
+    // No audit row of the test has a hash or a password.
+    const text = JSON.stringify([await w.auditEvents(), await w.auditChanges()]);
+    expect(text).not.toContain('$argon2id$');
+    expectNoSecret(text, [P1, P3]);
+    const stored = await storedHash(w, a1.id);
+    expect(stored.startsWith('$argon2id$')).toBe(true);
+    expect(await verifyPassword(stored, P3)).toBe(true);
+  });
+
+  it('TC-R1-06-65 a request that changes data needs the Origin of the portal', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const key = w.sessionKey(tokenOfCookie(k1));
+    const original = await storedHash(w, a1.id);
+    const body = { currentPassword: P1, newPassword: P3 };
+
+    // A later clock: a request that moves the idle end sets lastSeenAt to T0+60.
+    w.at(60);
+    // (a) Another Origin and (b) no Origin: 403, and the session and the password do not change.
+    expectError(await change(c, k1, body, EVIL), 403, 'forbidden');
+    expectError(await change(c, k1, body, null), 403, 'forbidden');
+    expect(await w.redis.hget(key, 'lastSeenAt')).toBe(String(T0));
+    expect(await storedHash(w, a1.id)).toBe(original);
+    expect(await w.auditEvents('account.password_change')).toEqual([]);
+    const still = await loginOf(c, '9876500001', P1);
+    expect(still.status).toBe(200);
+
+    // A read with the header of (a) changes no data: 200.
+    const read = await c.send('get', ACCOUNT, { cookie: k1, origin: EVIL });
+    expect(read.status).toBe(200);
+
+    // (c) The Origin of the portal: 204.
+    const done = await change(c, k1, body);
+    expect(done.status).toBe(204);
+    expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
+  });
+
+  it('TC-R1-06-75 a password change ends the other sessions and gives a new token', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const k2 = await w.login(c, '9876500001', P1);
+    const before = await w.auditCounts();
+    const seedChanges = (await w.auditChanges('candidate_account')).length;
+
+    const done = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expect(done.status).toBe(204);
+    expect(sessionCookiesOf(done)).toHaveLength(1);
+    const next = sessionTokenOf(done);
+    expect(`prb_session=${next}`).not.toBe(k1);
+    expect(`prb_session=${next}`).not.toBe(k2);
+
+    // K1' gives 200; K1 and K2 give 401.
+    const fresh = await c.send('get', ACCOUNT, { cookie: `prb_session=${next}` });
+    expect(fresh.status).toBe(200);
+    for (const cookie of [k1, k2]) {
+      expectError(await c.send('get', ACCOUNT, { cookie }), 401, 'unauthorized');
+    }
+
+    // 1 audit_event and 1 audit_change with the marker.
+    expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change + 1 });
+    const events = await w.auditEvents('account.password_change');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      action: 'account.password_change',
+      actor_role: 'candidate',
+      actor_id: a1.id,
+      object_type: 'candidate_account',
+      object_id: a1.id,
+      ip: IPA,
+      device: UA,
+      request_id: done.headers['x-request-id'],
+    });
+    expect(events[0]?.request_id).toMatch(UUID_V4);
+    const changes = (await w.auditChanges('candidate_account')).slice(seedChanges);
+    expect(changes).toHaveLength(1);
+    const row = changes[0] as {
+      old_row: Record<string, unknown>;
+      new_row: Record<string, unknown>;
+    };
+    expect(row.old_row.password_hash).toEqual(REDACTED_CHANGED);
+    expect(row.new_row.password_hash).toEqual(REDACTED_CHANGED);
+
+    // The security notice to the mobile number of A1.
+    await w.idle();
+    const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.to).toBe(A1_TO);
+
+    // 1 log line password_changed, with no password, token or full mobile number.
+    const lines = eventsOf(c, 'password_changed');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      accountId: a1.id,
+      ip: IPA,
+      requestId: done.headers['x-request-id'],
+    });
+    expectNoSecret(`${c.logs.text}\n${w.workerLog.text()}`, [
+      P1,
+      P3,
+      next,
+      tokenOfCookie(k1),
+      tokenOfCookie(k2),
+      '9876500001',
+    ]);
+    expectNoSecret(done.text, [P1, P3, next]);
+  });
+
+  it('TC-R1-06-76 a wrong current password uses the counter of the login', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const original = await storedHash(w, a1.id);
+
+    // (a) 5 times P2: 422 current_password_wrong.
+    for (let i = 0; i < 5; i += 1) {
+      const res = await change(c, k1, { currentPassword: P2, newPassword: P3 });
+      expectError(res, 422, 'current_password_wrong');
+      expect(sessionCookiesOf(res)).toEqual([]);
+    }
+    // (b) P1 and P3: 429, the same counter as the login.
+    const locked = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expectError(locked, 429, 'too_many_requests');
+    expect(locked.headers['retry-after']).toBe(String(LOCK_SECONDS));
+    expectError(await loginOf(c, '9876500001', P1), 429, 'too_many_requests');
+
+    // After the end of the lock, with a new session.
+    w.at(LOCK_SECONDS + 1);
+    const k3 = await w.login(c, '9876500001', P1);
+    // (c) P1 and a password with the name: 422 password_personal_data.
+    const personal = await change(c, k3, { currentPassword: P1, newPassword: 'ananyamondal' });
+    expectError(personal, 422, 'password_personal_data');
+    // (d) No cookie: 401.
+    const anonymous = await change(c, undefined, { currentPassword: P1, newPassword: P3 });
+    expectError(anonymous, 401, 'unauthorized');
+
+    expect(await storedHash(w, a1.id)).toBe(original);
+    expect(await w.auditEvents('account.password_change')).toEqual([]);
+    expect(eventsOf(c, 'password_changed')).toEqual([]);
+    const answers = [locked, personal, anonymous].map((res) => res.text).join('\n');
+    expectNoSecret(`${answers}\n${c.logs.text}`, [P1, P2, P3]);
+  });
+
+  it('TC-R1-06-76 a body of another form gives 400 and takes no try', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const original = await storedHash(w, a1.id);
+
+    for (const body of [
+      { currentPassword: P1 },
+      { newPassword: P3 },
+      { currentPassword: P1, newPassword: P3, extra: 'x' },
+      { currentPassword: 1, newPassword: P3 },
+      { currentPassword: P1, newPassword: 'x'.repeat(513) },
+      { currentPassword: 'x'.repeat(513), newPassword: P3 },
+    ]) {
+      expectError(await change(c, k1, body), 400, 'bad_request');
+    }
+    // A long new password within 512 units: the rules give 422.
+    const long = await change(c, k1, { currentPassword: P1, newPassword: 'x'.repeat(512) });
+    expectError(long, 422, 'password_too_long');
+    const short = await change(c, k1, { currentPassword: P1, newPassword: 'short' });
+    expectError(short, 422, 'password_too_short');
+    expect(await storedHash(w, a1.id)).toBe(original);
+    // The tries that passed the check of the current password reset the counter.
+    expect(await w.redis.hget(attemptKey(w, a1.id), 'count')).toBeNull();
+  });
+
+  it('TC-R1-06-76 a newer password between the check and the write gives current_password_wrong', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    // The hasher writes a newer hash (of P4) after the check of the current password and before
+    // the write of the change, as another request would.
+    const newer = await hashPassword(P4, ARGON2);
+    let armed = false;
+    const racing = (inner: PasswordHasher): PasswordHasher => ({
+      async hash(password) {
+        const result = await inner.hash(password);
+        if (armed) {
+          armed = false;
+          await w.central((client) =>
+            client.query('update public.candidate_account set password_hash = $1 where id = $2', [
+              newer,
+              a1.id,
+            ]),
+          );
+        }
+        return result;
+      },
+      verify: (stored, password) => inner.verify(stored, password),
+      needsRehash: (stored) => inner.needsRehash(stored),
+      dummyHash: inner.dummyHash,
+    });
+    const c = await w.c({ hasher: racing });
+    const k1 = await w.login(c, '9876500001', P1);
+
+    armed = true;
+    const res = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expectError(res, 422, 'current_password_wrong');
+    expect(sessionCookiesOf(res)).toEqual([]);
+
+    // The newer hash stays, no audit_event of the change, the session stays, no try is counted.
+    expect(await storedHash(w, a1.id)).toBe(newer);
+    expect(await w.auditEvents('account.password_change')).toEqual([]);
+    expect((await c.send('get', ACCOUNT, { cookie: k1 })).status).toBe(200);
+    expect(await w.redis.hget(attemptKey(w, a1.id), 'count')).toBeNull();
+    expect(eventsOf(c, 'password_changed')).toEqual([]);
+    expectNoSecret(c.logs.text, [P1, P3, P4, newer]);
+  });
+});
