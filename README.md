@@ -1395,7 +1395,7 @@ audit value has a password, a secret, a code or a hash: `audit_change` shows `pa
 | `staff.password_change`    | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                          |
 | `staff.totp_enrol_started` | The enrolment start stored a new encrypted secret                                                                                                                   |
 | `staff.totp_enrolled`      | The enrolment verify made the 2FA active and stored 10 recovery codes (after the session and `staff.login`: a refused session or a failed write leaves the 2FA off) |
-| `staff.recovery_code_used` | A recovery code was used in the second-factor route (the code is used)                                                                                              |
+| `staff.recovery_code_used` | A recovery code was used in the second-factor route (the code is used; the session is made in the same transaction, so a refused session leaves the code unused)    |
 
 ### Redis keys of the staff login
 

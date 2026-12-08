@@ -62,6 +62,11 @@ class RecoveryCodeRefused extends Error {
   override readonly name = 'RecoveryCodeRefused';
 }
 
+// The session store refused the new session: the use of the recovery code rolls back.
+class SessionRefused extends Error {
+  override readonly name = 'SessionRefused';
+}
+
 // The login is refused with 429 when the take is not allowed.
 function enforce(take: AttemptTake): void {
   if (!take.allowed) {
@@ -222,10 +227,15 @@ export class StaffLoginService {
     }
     const subject = staffAccountSubject(account.id);
     enforce(await secondFactorTries.take(subject));
-    const valid =
-      'code' in input.factor
-        ? await this.checkCode(account.id, secretEnc, input.factor.code)
-        : await this.useRecovery(account, input.factor.recoveryCode, input);
+    // A recovery code makes the session in the transaction of its use.
+    let created: { token: string } | undefined;
+    let valid: boolean;
+    if ('code' in input.factor) {
+      valid = await this.checkCode(account.id, secretEnc, input.factor.code);
+    } else {
+      created = await this.useRecovery(account, input.factor.recoveryCode, input);
+      valid = created !== undefined;
+    }
     if (!valid) {
       const { locked } = await secondFactorTries.fail(subject);
       const fields = { accountId: account.id, ip: input.ip, requestId: input.requestId };
@@ -243,7 +253,9 @@ export class StaffLoginService {
       throw new CodedHttpException(401, 'second_factor_invalid');
     }
     await secondFactorTries.succeed(subject);
-    return this.complete(account, input);
+    if (created === undefined) return this.complete(account, input);
+    await pending.end(input.pending.token);
+    return this.finish(account, created, input);
   }
 
   // The code is a code of the steps s-1 to s+1 of the secret of the account, and its step is
@@ -257,28 +269,36 @@ export class StaffLoginService {
   }
 
   // The recovery code is an unused code of the account: it is used in 1 withAudit with the action
-  // staff.recovery_code_used. The audit row has no code.
+  // staff.recovery_code_used, and the new session is made in the same transaction, before the
+  // commit. Gives the session, or undefined when the code is not valid. A refused session rolls
+  // back the use of the code (401). When the commit fails, the new session ends. The audit row has
+  // no code.
   private async useRecovery(
     account: StaffAccount,
     normalCode: string,
-    input: StaffLoginContext,
-  ): Promise<boolean> {
-    const { db, now, recoveryKey } = this.runtime;
+    input: { pending: PendingLogin } & StaffLoginContext,
+  ): Promise<{ token: string } | undefined> {
+    const { db, now, recoveryKey, sessions } = this.runtime;
     const codeHash = recoveryCodeHash(recoveryKey, account.id, normalCode);
     const context = input.auditOf(account, {
       action: 'staff.recovery_code_used',
       objectType: STAFF_OBJECT_TYPE,
       objectId: account.id,
     });
+    const made: { session?: { token: string } | undefined } = {};
     try {
-      await withAudit(db, context, async (trx) => {
+      return await withAudit(db, context, async (trx) => {
         const used = await useRecoveryCode(trx, { accountId: account.id, codeHash, now: now() });
         // No row changed: the error rolls back the audit row too.
         if (!used) throw new RecoveryCodeRefused();
+        made.session = await sessions.create(account.id, input.pending.record.generation);
+        if (made.session === undefined) throw new SessionRefused();
+        return made.session;
       });
-      return true;
     } catch (error) {
-      if (error instanceof RecoveryCodeRefused) return false;
+      if (error instanceof RecoveryCodeRefused) return undefined;
+      if (made.session !== undefined) await sessions.end(made.session.token);
+      if (error instanceof SessionRefused) await this.refuseSession(account, input);
       throw error;
     }
   }
@@ -300,21 +320,28 @@ export class StaffLoginService {
   ): Promise<{ token: string }> {
     const { sessions, pending } = this.runtime;
     const created = await sessions.create(account.id, input.pending.record.generation);
+    if (created === undefined) return this.refuseSession(account, input);
     await pending.end(input.pending.token);
-    if (created === undefined) {
-      // A change of the account ended its sessions after step 1: this login makes no session.
-      this.logger.info(
-        {
-          event: 'staff_login_failed',
-          accountId: account.id,
-          ip: input.ip,
-          requestId: input.requestId,
-        },
-        'staff login failed',
-      );
-      throw new UnauthorizedException();
-    }
     return created;
+  }
+
+  // A change of the account ended its sessions after step 1: this login makes no session. The
+  // pending state ends. Throws 401.
+  private async refuseSession(
+    account: StaffAccount,
+    input: { pending: PendingLogin } & StaffLoginContext,
+  ): Promise<never> {
+    await this.runtime.pending.end(input.pending.token);
+    this.logger.info(
+      {
+        event: 'staff_login_failed',
+        accountId: account.id,
+        ip: input.ip,
+        requestId: input.requestId,
+      },
+      'staff login failed',
+    );
+    throw new UnauthorizedException();
   }
 
   // The audit event staff.login, then the change (if any), then the end of the previous session.
