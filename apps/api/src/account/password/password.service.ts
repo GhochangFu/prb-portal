@@ -60,6 +60,8 @@ export class PasswordService {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
       const { db, hasher, attempts, sessions, now } = this.runtime;
+      // The IP address is read first: a bad req.ip (400) stops the change before the commit.
+      const ip = clientIpOf(req);
       const { token, record } = sessionOf(req);
       const account = await findAccountById(db, record.accountId);
       if (account === undefined) {
@@ -112,7 +114,7 @@ export class PasswordService {
         if (error instanceof ChangeRefused) throw currentPasswordWrong();
         throw error;
       }
-      return this.afterChange(account, record, clientIpOf(req), requestId);
+      return this.afterChange(account, record, ip, requestId);
     });
   }
 
