@@ -98,7 +98,20 @@ export class LoginService {
       ip: input.ip,
       requestId: input.requestId,
     };
-    const account = await findAccountByLogin(this.runtime.db, input.login);
+    // The generation of the sessions of the account comes before the read of the hash that the
+    // verify uses (owner review 2 M4, item gate run 4 G4): a reset or a change that commits after
+    // that read increases the generation after this read, so create refuses. The key of the
+    // generation needs the account ID: the first read gives the ID, the second read gives the
+    // hash. A login with no account reads the key of the login subject and runs the same 2 reads,
+    // so the work is the same.
+    const known = await findAccountByLogin(this.runtime.db, input.login);
+    const generation = await sessions.generation(
+      known === undefined ? loginSubject(input.login) : known.id,
+    );
+    const fresh = await findAccountByLogin(this.runtime.db, input.login);
+    // The login text gives another account (or none) after the read of the generation: the
+    // generation is not the generation of that account, so the login is a wrong login.
+    const account = fresh !== undefined && fresh.id === known?.id ? fresh : undefined;
     const subject = account === undefined ? loginSubject(input.login) : accountSubject(account.id);
     // The try is taken before the hash: a locked login runs no hash.
     const take = await attempts.take(subject);
@@ -107,9 +120,6 @@ export class LoginService {
         retryAfterSeconds: take.retryAfterSeconds,
       });
     }
-    // The generation of the sessions of the account, before the hash (owner review 2 M4). With no
-    // account, the read of a key that is not there keeps the work the same.
-    const generation = await sessions.generation(account === undefined ? subject : account.id);
     const verified =
       account === undefined
         ? await hasher.verify(hasher.dummyHash, password).then(() => false)
@@ -128,7 +138,8 @@ export class LoginService {
     const created = await sessions.create(account.id, generation);
     if (created === undefined) {
       // A password reset, a password change or a change of mobile ended the sessions of the
-      // account after the read of the account: this login makes no session (owner review 2 M4).
+      // account after the read of the generation: this login makes no session (owner review 2
+      // M4).
       this.logger.info(
         { event: 'login_session_refused', accountId: account.id, ...fields },
         'login session refused',
