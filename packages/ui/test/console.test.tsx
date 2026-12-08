@@ -39,6 +39,11 @@ function texts(elements: Iterable<Element>): string[] {
   return [...elements].map((e) => e.textContent);
 }
 
+/** The root element of a shell. React 19 puts a `<link rel="preload" as="image">` before it. */
+function rootOf(host: HTMLElement): HTMLElement {
+  return one(host, ':scope > div');
+}
+
 function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
@@ -101,7 +106,7 @@ describe('ConsoleShell', () => {
     const host = dom(signedIn());
 
     expect(html).not.toContain(' style="');
-    const root = host.firstElementChild as HTMLElement;
+    const root = rootOf(host);
     expect(root.className).toBe('rb-root rb-console');
 
     // The brand with "Admin console" and the 2 names of the Board.
@@ -233,7 +238,7 @@ describe('ConsoleShell', () => {
     const host = dom(signedOut());
 
     expect(html).not.toContain(' style="');
-    expect((host.firstElementChild as HTMLElement).className).toBe('rb-root rb-console');
+    expect(rootOf(host).className).toBe('rb-root rb-console');
     expect(one(host, '.rb-console-appname').textContent).toBe('Admin console');
     expect(host.querySelectorAll('nav')).toHaveLength(0);
     expect(host.querySelectorAll('select')).toHaveLength(0);
