@@ -20,6 +20,7 @@ import type { Request } from 'express';
 import { type Kysely, sql } from 'kysely';
 import { auditContextOf } from '../src/audit/request-audit.js';
 import { Public } from '../src/common/public.decorator.js';
+import { StaffSession } from '../src/staff/access.decorators.js';
 
 export class AuditTestDto {
   @IsString()
@@ -43,7 +44,8 @@ export function sessionGuard(sessionUser: unknown): Type<CanActivate> {
 // The variant "with login": a PRB admin.
 export const TestSessionGuard = sessionGuard({ id: 'staff-1', role: 'prb_admin' });
 
-// Without a guard: the variant "no login" (no @Public(), no session guard).
+// Without a guard: the variant "no login" (no @Public(), no session guard; @StaffSession(), so
+// that the route check of the admin group accepts the route).
 export function auditTestModule(driveA: Kysely<unknown>, guard?: Type<CanActivate>): Type {
   @Controller('test')
   class AuditTestController {
@@ -67,6 +69,8 @@ export function auditTestModule(driveA: Kysely<unknown>, guard?: Type<CanActivat
   if (guard !== undefined) {
     Public()(AuditTestController);
     UseGuards(guard)(AuditTestController);
+  } else {
+    StaffSession()(AuditTestController);
   }
 
   @Module({ controllers: [AuditTestController] })

@@ -17,8 +17,11 @@ import type { AccountAppOptions } from './account/account.runtime.js';
 import { AppModule } from './app.module.js';
 import { noStore } from './common/no-store.js';
 import type { ApiConfig } from './config.js';
+import { StaffCoreModule } from './staff/staff-core.module.js';
+import type { StaffAppOptions } from './staff/staff.runtime.js';
 
 export type { AccountAppOptions } from './account/account.runtime.js';
+export type { StaffAppOptions } from './staff/staff.runtime.js';
 
 export interface CreateAppOptions {
   // Extra modules for this app only (tests).
@@ -27,6 +30,8 @@ export interface CreateAppOptions {
   logStream?: DestinationStream;
   // The clock, the queue prefix and the hasher of the candidate accounts (tests).
   account?: AccountAppOptions;
+  // The clock and the hasher of the staff accounts (tests).
+  staff?: StaffAppOptions;
 }
 
 function loggerModule(logger: Logger): Type {
@@ -36,17 +41,21 @@ function loggerModule(logger: Logger): Type {
   return LoggerModule;
 }
 
-// The core modules that need the settings: the candidate accounts in the candidate group (R1-06).
+// The core modules that need the settings: the candidate accounts in the candidate group (R1-06),
+// the staff accounts in the admin group (R1-07).
 function groupCoreModules(config: ApiConfig, options: CreateAppOptions): DynamicModule[] {
-  if (config.apiGroup !== 'candidate') return [];
+  const connections = {
+    centralDatabaseUrl: config.centralDatabaseUrl,
+    redisUrl: config.redisUrl,
+  };
+  if (config.apiGroup === 'admin') {
+    // loadApiConfig gives the settings of the staff accounts for this group.
+    if (config.staff === undefined) throw new Error('staff_settings_missing');
+    return [StaffCoreModule.forConfig(config.staff, options.staff ?? {}, connections)];
+  }
   // loadApiConfig gives the settings of the candidate group for this group.
   if (config.candidate === null) throw new Error('candidate_settings_missing');
-  return [
-    AccountCoreModule.forConfig(config.candidate, options.account ?? {}, {
-      centralDatabaseUrl: config.centralDatabaseUrl,
-      redisUrl: config.redisUrl,
-    }),
-  ];
+  return [AccountCoreModule.forConfig(config.candidate, options.account ?? {}, connections)];
 }
 
 export async function createApp(
@@ -73,8 +82,8 @@ export async function createApp(
   app.set('trust proxy', config.trustProxyHops);
   app.use(createHttpLogger(logger));
   app.use(helmet());
-  // No browser or CDN keeps an answer of the candidate group (TC-R1-06-111).
-  if (config.apiGroup === 'candidate') app.use(noStore);
+  // No browser or CDN keeps an answer of the API (TC-R1-06-111, TC-R1-07-51).
+  app.use(noStore);
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

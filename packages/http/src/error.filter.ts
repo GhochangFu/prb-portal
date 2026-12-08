@@ -30,7 +30,8 @@ export type HttpErrorCode =
   | 'password_personal_data' // 422
   | 'current_password_wrong' // 422
   | 'password_same' // 422: the new password of a change is the current password
-  | 'unsupported_media_type'; // 415: a request of the OTP service that changes data has no JSON body
+  | 'unsupported_media_type' // 415: a request of the OTP service that changes data has no JSON body
+  | 'password_change_required'; // 403: a staff account must change its first password (R1-07)
 
 // An HttpException with a fixed code. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { sessionUserOf } from '../src/common/session-user.js';
+import { StaffSession } from '../src/staff/access.decorators.js';
 import {
   CODE_PATTERN,
   CONTACT_CHANGE,
@@ -68,6 +69,7 @@ class CandidateEchoModule {}
 
 @Controller('admin/v1/test-session')
 class AdminEchoController {
+  @StaffSession()
   @Get()
   who(@Req() req: Request): unknown {
     return sessionUserOf(req) ?? null;

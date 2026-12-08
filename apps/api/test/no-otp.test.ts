@@ -93,7 +93,8 @@ describe('no OTP route in apps/api', () => {
           !/^[A-Z]+ \/candidate\/v1\/(account\/contact-change|password-reset)\//.test(route),
       ),
     ).toEqual([]);
-    expect(routesOf(admin)).toEqual(['GET /admin/v1/meta', 'GET /health']);
+    // The admin group has no OTP route (its routes: TC-R1-07-56).
+    expect(routesOf(admin).filter((route) => /\/otp(\/|$)/.test(route))).toEqual([]);
     for (const path of ['/candidate/v1/otp/request', '/candidate/v1/otp/verify']) {
       const res = await request(candidate.getHttpServer() as Parameters<typeof request>[0])
         .post(path)
