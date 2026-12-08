@@ -240,4 +240,19 @@ describe('.env.example', () => {
     // The 3 roles of cli bootstrap (R1-06): the README no longer says 2.
     expect(readme.join('\n')).not.toContain('Passwords for the 2 roles');
   });
+
+  it('TC-R1-12-01 .env.example has the key names only in comment lines', () => {
+    const lines = readFileSync(`${repoRoot}.env.example`, 'utf8').split('\n');
+    const keys = lines.filter((line) => line.startsWith('# AADHAAR_ENC_KEYS='));
+    expect(keys).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('# AADHAAR_ENC_ACTIVE_KEY_ID='))).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('AADHAAR_'))).toEqual([]);
+    // No part after a colon is a canonical base64 text of 32 bytes: the value is not a key.
+    const value = (keys[0] ?? '').slice('# AADHAAR_ENC_KEYS='.length);
+    for (const part of value.split(',').flatMap((item) => item.split(':').slice(1))) {
+      const bytes = Buffer.from(part, 'base64');
+      const key = bytes.length === 32 && bytes.toString('base64') === part;
+      expect(key, part).toBe(false);
+    }
+  });
 });

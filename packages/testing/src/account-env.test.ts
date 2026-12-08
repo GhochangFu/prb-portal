@@ -24,4 +24,28 @@ describe('accountTestEnv', () => {
     expect(b.SESSION_HMAC_KEY).not.toBe(a.SESSION_HMAC_KEY);
     expect(b.BOT_CHECK_HMAC_KEY).not.toBe(a.BOT_CHECK_HMAC_KEY);
   });
+
+  it('TC-R1-12-01 (support) accountTestEnv makes 2 new Aadhaar keys of 32 bytes at each call, active k2', () => {
+    const keysOf = (env: Record<string, string | undefined>): string[] => {
+      const list = env.AADHAAR_ENC_KEYS ?? '';
+      const items = list.split(',');
+      expect(items.map((item) => item.slice(0, item.indexOf(':')))).toEqual(['k1', 'k2']);
+      return items.map((item) => item.slice(item.indexOf(':') + 1));
+    };
+    const a = accountTestEnv() as unknown as Record<string, string | undefined>;
+    const b = accountTestEnv() as unknown as Record<string, string | undefined>;
+    for (const env of [a, b]) {
+      expect(env.AADHAAR_ENC_ACTIVE_KEY_ID).toBe('k2');
+      for (const key of keysOf(env)) {
+        const bytes = Buffer.from(key, 'base64');
+        expect(bytes.length).toBe(32);
+        expect(bytes.toString('base64')).toBe(key);
+      }
+    }
+    const [a1, a2] = keysOf(a);
+    const [b1, b2] = keysOf(b);
+    expect(a1).not.toBe(a2);
+    expect(b1).not.toBe(a1);
+    expect(b2).not.toBe(a2);
+  });
 });
