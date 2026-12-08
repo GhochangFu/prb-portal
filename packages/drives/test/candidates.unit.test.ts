@@ -736,3 +736,48 @@ describe('TC-R1-10-32 open points', () => {
     expect(errorsOf(report)).toEqual([['openPoints.points[0]', 'invalid_value']]);
   });
 });
+
+describe('TC-R1-10-90 gapFields holds each field of a band or fee when', () => {
+  const missing = (field: string) => ({
+    path: 'gapFields',
+    code: 'gap_field_missing',
+    params: { field },
+  });
+
+  it('TC-R1-10-90 (a) a list without service_group is not valid', () => {
+    const report = run([sample()], { gapFields: ['category', 'gender', 'domicile_state'] });
+    expectInvalidFile(report);
+    expect(report.errors).toEqual([missing('service_group')]);
+  });
+
+  it.each([
+    ['(b) only domicile_state', ['domicile_state']],
+    ['(c) an empty list', []],
+  ])('TC-R1-10-90 %s names each missing field in form order', (_name, gapFields) => {
+    const report = run([sample()], { gapFields });
+    expectInvalidFile(report);
+    expect(report.errors).toEqual([
+      missing('gender'),
+      missing('category'),
+      missing('service_group'),
+    ]);
+  });
+
+  it.each([
+    ['(d) the 4 committed fields', ['category', 'gender', 'domicile_state', 'service_group']],
+    [
+      '(e) the 4 committed fields and ews',
+      ['category', 'gender', 'domicile_state', 'service_group', 'ews'],
+    ],
+  ])('TC-R1-10-90 %s pass', (_name, gapFields) => {
+    const report = run([sample()], { gapFields });
+    expect(report.errors).toEqual([]);
+    expect(report.status).toBe('passed');
+  });
+
+  it('TC-R1-10-90 (f) an unknown entry gives only invalid_value', () => {
+    const report = run([sample()], { gapFields: ['no_such_field'] });
+    expectInvalidFile(report);
+    expect(errorsOf(report)).toEqual([['gapFields[0]', 'invalid_value']]);
+  });
+});

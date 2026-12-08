@@ -38,7 +38,18 @@ export function committed32(): JsonObject {
   return JSON.parse(readFileSync(join(REPO_DRIVES_ROOT, CODE, 'v1.json'), 'utf8')) as JsonObject;
 }
 
-/** The text of a candidate file. */
+/**
+ * The `gapFields` of the committed candidate file of each acceptance drive. Each field of a band or
+ * fee `when` must be in the list (TC-R1-10-90).
+ */
+const COMMITTED_GAP_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  kp_si_2023: ['category', 'gender', 'domicile_state', 'departmental'],
+  kp_cons_2024: ['category', 'gender', 'domicile_state', 'service_group'],
+  wbp_si_2024: ['category', 'gender', 'domicile_state', 'departmental'],
+  wbp_cons_2024: ['category', 'gender', 'domicile_state', 'service_group'],
+};
+
+/** The text of a candidate file (the committed `gapFields` of the drive unless `more` gives them). */
 export function candidateText(
   code: string,
   version: number,
@@ -49,7 +60,7 @@ export function candidateText(
     formatVersion: 1,
     driveCode: code,
     version,
-    gapFields: [],
+    gapFields: COMMITTED_GAP_FIELDS[code] ?? [],
     candidates,
     ...more,
   };

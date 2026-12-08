@@ -12,7 +12,21 @@ export interface TestCandidate {
   openPoint?: string;
 }
 
-/** The text of a candidate file (`version` 1, `gapFields` `[]` unless `more` gives them). */
+/**
+ * The `gapFields` of the committed candidate file of each acceptance drive. Each field of a band or
+ * fee `when` must be in the list (TC-R1-10-90).
+ */
+export const COMMITTED_GAP_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  kp_si_2023: ['category', 'gender', 'domicile_state', 'departmental'],
+  kp_cons_2024: ['category', 'gender', 'domicile_state', 'service_group'],
+  wbp_si_2024: ['category', 'gender', 'domicile_state', 'departmental'],
+  wbp_cons_2024: ['category', 'gender', 'domicile_state', 'service_group'],
+};
+
+/**
+ * The text of a candidate file (`version` 1, the committed `gapFields` of the drive, or `[]` for
+ * another code, unless `more` gives them).
+ */
 export function candidateText(
   code: string,
   candidates: readonly unknown[],
@@ -22,7 +36,7 @@ export function candidateText(
     formatVersion: 1,
     driveCode: code,
     version: 1,
-    gapFields: [],
+    gapFields: COMMITTED_GAP_FIELDS[code] ?? [],
     candidates,
     ...more,
   };

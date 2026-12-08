@@ -359,6 +359,12 @@ describe('drive-config check', () => {
         'gapFields[0]',
         'invalid_value',
       ],
+      [
+        'TC-R1-10-90 (a) gapFields without service_group',
+        { more: { gapFields: ['category', 'gender', 'domicile_state'] } },
+        'gapFields',
+        'gap_field_missing',
+      ],
     ];
 
     it.each(faults)('TC-R1-10-26 (command) %s', async (_name, drive, path, code) => {
