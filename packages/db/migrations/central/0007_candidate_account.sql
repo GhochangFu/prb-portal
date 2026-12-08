@@ -31,10 +31,13 @@ create table candidate_account (
   constraint candidate_account_password_hash_check check (password_hash like '$argon2id$%')
 );
 
--- prb_app can read, add and change an account; it cannot remove one. prb_read cannot read the
--- password hash. Each right is explicit (0002: no default rights).
+-- prb_app can read and add an account, and change only the columns that the store changes; it
+-- cannot remove one. prb_read cannot read the password hash. Each right is explicit (0002: no
+-- default rights).
 revoke all on candidate_account from public, prb_app, prb_read;
-grant select, insert, update on candidate_account to prb_app;
+grant select, insert on candidate_account to prb_app;
+grant update (password_hash, password_changed_at, mobile, email, updated_at) on candidate_account
+  to prb_app;
 grant select (id, registration_no, name, date_of_birth, mobile, email, password_changed_at,
   created_at, updated_at) on candidate_account to prb_read;
 revoke all on sequence candidate_registration_no_seq from public, prb_app, prb_read;
