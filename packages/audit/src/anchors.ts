@@ -1,0 +1,135 @@
+// The anchor objects of the hourly anchor (design 14.4, R1-41). Each run of the job audit-anchor
+// puts 1 object in the write-once store (decision D1 of the item plan): the last linked seq and
+// its hash of each audit table that the run read. The chain check compares each chain with all
+// anchors. Only this file and the put step of the job know the layout of the objects.
+// The key is different for each run: audit-anchor/YYYY/MM/DD/HH/mmssSSS-<nonce>.json, with the
+// IST clock of the job and 32 random hexadecimal characters. Thus nobody can put an object at the
+// key of a future run, and 2 runs never put 2 versions of 1 key.
+import { JsonNumber, canonicalJson } from './canonical-json.js';
+import { istClock, istDay, retainUntil } from './days.js';
+import { AuditJobError } from './errors.js';
+import type { AuditTable } from './hash.js';
+import { SHA256_HEX, decode, jsonObject, seqOf } from './json-read.js';
+
+// The prefix of the anchor keys. It is outside audit/: the chain check and the daily copy never
+// read an anchor as a copy or a manifest.
+export const ANCHOR_PREFIX = 'audit-anchor/';
+// The largest anchor object. The writer refuses a larger body, and the check does not read one.
+export const MAX_ANCHOR_BYTES = 1_048_576;
+
+// The anchor of 1 database and 1 audit table.
+export interface AuditAnchor {
+  database: string;
+  table: AuditTable;
+  seq: bigint | null; // null: the table has no linked row
+  hash: string | null;
+}
+
+// An anchor as the check reads it: a seq and its hash, a table with no linked row, or an anchor
+// that cannot be read (with its seq when the seq can be read).
+export type ReadAnchor =
+  | { database: string; table: AuditTable; kind: 'point'; seq: bigint; hash: string }
+  | { database: string; table: AuditTable; kind: 'empty' }
+  | { database: string; table: AuditTable; kind: 'bad'; seq: bigint | null };
+
+// The key after the prefix: YYYY/MM/DD/HH/mmssSSS-<nonce>.json.
+const ANCHOR_NAME =
+  /^[0-9]{4}\/(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/([01][0-9]|2[0-3])\/[0-5][0-9][0-5][0-9][0-9]{3}-[0-9a-f]{32}\.json$/;
+const NONCE = /^[0-9a-f]{32}$/;
+const ANCHORED_AT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
+const DATABASE_NAME = /^[a-z0-9_]{1,63}$/;
+const OBJECT_FIELDS = new Set(['anchoredAt', 'anchors']);
+const ANCHOR_FIELDS = new Set(['database', 'table', 'seq', 'hash']);
+
+// The key of the anchor object of a run at the time `at`. TypeError for a nonce that is not 32
+// lowercase hexadecimal characters.
+export function anchorKey(at: Date, nonce: string): string {
+  if (!NONCE.test(nonce)) throw new TypeError('bad anchor nonce');
+  const clock = istClock(at); // 'YYYY-MM-DDTHH:mm:ss.SSS'
+  const day = clock.slice(0, 10).replaceAll('-', '/');
+  const time = `${clock.slice(14, 16)}${clock.slice(17, 19)}${clock.slice(20, 23)}`;
+  return `${ANCHOR_PREFIX}${day}/${clock.slice(11, 13)}/${time}-${nonce}.json`;
+}
+
+// True when the key is an anchor key.
+export function isAnchorKey(key: string): boolean {
+  return key.startsWith(ANCHOR_PREFIX) && ANCHOR_NAME.test(key.slice(ANCHOR_PREFIX.length));
+}
+
+// The Object Lock retain-until time of the anchor object of a run: the end of the IST day of the
+// run plus the retention days (as the daily copy of the same day).
+export function anchorRetainUntil(at: Date, retentionDays: number): Date {
+  return retainUntil(istDay(at), retentionDays);
+}
+
+// The bytes of the anchor object of a run: canonical JSON, UTF-8. A seq is a JSON number with the
+// digits of the bigint. AuditJobError('anchor_too_large') for a body over MAX_ANCHOR_BYTES.
+export function anchorBytes(anchoredAt: Date, anchors: readonly AuditAnchor[]): Buffer {
+  const body = Buffer.from(
+    canonicalJson({
+      anchoredAt: anchoredAt.toISOString(),
+      anchors: anchors.map((anchor) => ({
+        database: anchor.database,
+        table: anchor.table,
+        seq: anchor.seq === null ? null : new JsonNumber(anchor.seq.toString()),
+        hash: anchor.hash,
+      })),
+    }),
+    'utf8',
+  );
+  if (body.length > MAX_ANCHOR_BYTES) throw new AuditJobError('anchor_too_large');
+  return body;
+}
+
+function isAuditTable(value: unknown): value is AuditTable {
+  return value === 'audit_event' || value === 'audit_change';
+}
+
+// Reads 1 anchor of the list. Undefined when the anchor cannot say its database and table.
+function readAnchor(element: unknown): ReadAnchor | undefined {
+  if (typeof element !== 'object' || element === null || Array.isArray(element)) return undefined;
+  if (element instanceof JsonNumber) return undefined;
+  const fields = element as Record<string, unknown>;
+  const { database, table } = fields;
+  if (typeof database !== 'string' || !DATABASE_NAME.test(database) || !isAuditTable(table)) {
+    return undefined;
+  }
+  const seq = seqOf(fields.seq);
+  if (Object.keys(fields).some((key) => !ANCHOR_FIELDS.has(key))) {
+    return { database, table, kind: 'bad', seq: seq ?? null };
+  }
+  if ('seq' in fields && 'hash' in fields && fields.seq === null && fields.hash === null) {
+    return { database, table, kind: 'empty' };
+  }
+  if (seq !== undefined && typeof fields.hash === 'string' && SHA256_HEX.test(fields.hash)) {
+    return { database, table, kind: 'point', seq, hash: fields.hash };
+  }
+  return { database, table, kind: 'bad', seq: seq ?? null };
+}
+
+// Reads the bytes of an anchor object. Null when the object cannot be read: not UTF-8, not a JSON
+// object, other fields than anchoredAt and anchors, or an anchor that cannot say its database
+// and table. 2 or more anchors of 1 database and table are each 'bad'.
+export function readAnchorObject(bytes: Uint8Array): ReadAnchor[] | null {
+  const text = decode(bytes);
+  const fields = text === undefined ? undefined : jsonObject(text);
+  if (fields === undefined) return null;
+  if (Object.keys(fields).some((key) => !OBJECT_FIELDS.has(key))) return null;
+  const { anchoredAt, anchors } = fields;
+  if (typeof anchoredAt !== 'string' || !ANCHORED_AT.test(anchoredAt)) return null;
+  if (!Array.isArray(anchors)) return null;
+  const read: ReadAnchor[] = [];
+  for (const element of anchors) {
+    const anchor = readAnchor(element);
+    if (anchor === undefined) return null;
+    read.push(anchor);
+  }
+  const count = new Map<string, number>();
+  const name = (anchor: ReadAnchor): string => `${anchor.database}/${anchor.table}`;
+  for (const anchor of read) count.set(name(anchor), (count.get(name(anchor)) ?? 0) + 1);
+  return read.map((anchor) => {
+    if ((count.get(name(anchor)) ?? 0) < 2) return anchor;
+    const seq = anchor.kind === 'empty' ? null : anchor.seq;
+    return { database: anchor.database, table: anchor.table, kind: 'bad', seq };
+  });
+}

@@ -21,10 +21,11 @@
 // The table name is never put into SQL text: each query has one fixed statement for each table.
 import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
-import { JsonNumber, parseLossless } from './canonical-json.js';
+import { JsonNumber } from './canonical-json.js';
 import { openAuditDatabases } from './databases.js';
 import { addDays, copyPrefix, endOfIstDay, istDay } from './days.js';
 import { auditHash, parseAuditLine, type AuditRow, type AuditTable } from './hash.js';
+import { SHA256_HEX, decode, jsonObject, seqOf } from './json-read.js';
 import { readLinkedRows } from './rows.js';
 import {
   MAX_COPY_OBJECT_BYTES,
@@ -68,10 +69,6 @@ const MANIFEST_SUFFIX = '.manifest.json';
 const MANIFEST_NAME = /^[0-9]{4}\/[0-9]{2}\/[0-9]{2}\.manifest\.json$/;
 const MAX_MANIFEST_BYTES = 4096;
 const DATA_SUFFIX = '.ndjson';
-const SHA256_HEX = /^[0-9a-f]{64}$/;
-const INTEGER = /^-?[0-9]+$/;
-const INT8_MAX = 2n ** 63n - 1n;
-const UTF8 = new TextDecoder('utf-8', { fatal: true });
 
 interface Walk {
   checkedRows: number;
@@ -191,37 +188,6 @@ interface Manifests {
   withRows: Manifest[];
   lastSeq: bigint | null; // the highest lastSeq
   problems: Problem[]; // the manifests that cannot be read
-}
-
-// A seq of a copy: an integer JSON number from 1 to the highest bigint, or undefined.
-function seqOf(value: unknown): bigint | undefined {
-  if (!(value instanceof JsonNumber) || !INTEGER.test(value.source)) return undefined;
-  const seq = BigInt(value.source);
-  return seq >= 1n && seq <= INT8_MAX ? seq : undefined;
-}
-
-// The bytes as UTF-8 text, or undefined when they are not UTF-8.
-function decode(bytes: Uint8Array): string | undefined {
-  try {
-    return UTF8.decode(bytes);
-  } catch {
-    return undefined;
-  }
-}
-
-// The JSON object of the text, or undefined when the text is not one.
-function jsonObject(text: string): Record<string, unknown> | undefined {
-  try {
-    const value = parseLossless(text);
-    const isObject =
-      typeof value === 'object' &&
-      value !== null &&
-      !Array.isArray(value) &&
-      !(value instanceof JsonNumber);
-    return isObject ? value : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 // Reads one manifest: the manifest written by the daily copy ({ firstSeq, lastSeq, rowCount,

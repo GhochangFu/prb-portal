@@ -35,6 +35,16 @@ export type {
   AuditStoreTimeouts,
   AuditStoredVersion,
 } from './store.js';
-export { endOfIstDay, istDay, objectKeys, retainUntil } from './days.js';
+export { endOfIstDay, istClock, istDay, objectKeys, retainUntil } from './days.js';
+export {
+  ANCHOR_PREFIX,
+  MAX_ANCHOR_BYTES,
+  anchorBytes,
+  anchorKey,
+  anchorRetainUntil,
+  isAnchorKey,
+  readAnchorObject,
+} from './anchors.js';
+export type { AuditAnchor, ReadAnchor } from './anchors.js';
 export { loadAuditJobsConfig } from './config.js';
 export type { AuditJobsConfig } from './config.js';
