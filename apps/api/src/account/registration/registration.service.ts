@@ -197,7 +197,7 @@ export class RegistrationService {
   ): Promise<CompleteResult> {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
-      const { drafts, hasher, db, sessions, now } = this.runtime;
+      const { drafts, hasher, db, now } = this.runtime;
       const { registrationId } = input;
       const ip = clientIpOf(req);
       const draft = await drafts.read(registrationId);
@@ -256,40 +256,72 @@ export class RegistrationService {
         throw error;
       }
 
-      const { token } = await sessions.create(account.id);
-      const variables = { registrationNumber: account.registrationNo };
-      await sendNotices(
-        this.runtime,
-        this.logger,
-        [
-          {
-            templateCode: 'account_registered_sms',
-            channel: 'sms',
-            recipient: account.mobile,
-            variables,
-            purpose: 'account_registered',
-          },
-          {
-            templateCode: 'account_registered_email',
-            channel: 'email',
-            recipient: account.email,
-            variables,
-            purpose: 'account_registered',
-          },
-        ],
-        requestId,
-      );
-      this.logger.info(
-        { event: 'registration_completed', accountId: account.id, ip, requestId },
-        'registration completed',
-      );
-      return { registrationNumber: account.registrationNo, token };
+      return this.afterCommit(account, ip, requestId);
     });
+  }
+
+  // The steps after the commit: the session, the 2 notices with the registration number, the log
+  // line. Each step runs, also when the session fails. A failure gives 1 log line
+  // registration_failed with changeCommitted true and InternalServerErrorException (500), with no
+  // session cookie.
+  private async afterCommit(
+    account: CandidateAccount,
+    ip: string,
+    requestId: string | null,
+  ): Promise<CompleteResult> {
+    const { sessions } = this.runtime;
+    let token: string | undefined;
+    let failure: unknown;
+    try {
+      ({ token } = await sessions.create(account.id));
+    } catch (error) {
+      failure = error;
+    }
+    const variables = { registrationNumber: account.registrationNo };
+    await sendNotices(
+      this.runtime,
+      this.logger,
+      [
+        {
+          templateCode: 'account_registered_sms',
+          channel: 'sms',
+          recipient: account.mobile,
+          variables,
+          purpose: 'account_registered',
+        },
+        {
+          templateCode: 'account_registered_email',
+          channel: 'email',
+          recipient: account.email,
+          variables,
+          purpose: 'account_registered',
+        },
+      ],
+      requestId,
+    );
+    this.logger.info(
+      { event: 'registration_completed', accountId: account.id, ip, requestId },
+      'registration completed',
+    );
+    if (token === undefined) {
+      this.logger.error(
+        {
+          event: 'registration_failed',
+          ...errorFields(failure),
+          changeCommitted: true,
+          requestId,
+        },
+        'registration failed',
+      );
+      throw new InternalServerErrorException();
+    }
+    return { registrationNumber: account.registrationNo, token };
   }
 
   // Runs work. An error of Redis, of the store or of the gate gives 1 log line registration_failed
   // (the name and the code of the error) and InternalServerErrorException (500): its message never
-  // goes to the error filter. This is the only place of the log line registration_failed.
+  // goes to the error filter. afterCommit writes the other log line registration_failed (with
+  // changeCommitted).
   async guarded<T>(requestId: string | null, work: () => Promise<T>): Promise<T> {
     try {
       return await work();
