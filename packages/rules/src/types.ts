@@ -125,3 +125,13 @@ export type ParseResult = { ok: true; config: RuleConfig } | { ok: false; errors
 
 /** The private mark that `parseRuleConfig` puts on a configuration (not enumerable). */
 export const CONFIG_MARK: unique symbol = Symbol('rules.config');
+
+/** The result of `evaluateApplication`. */
+export interface ApplicationResult {
+  configVersion: string | null;
+  valuesUsed: Record<string, string | number | boolean>;
+  visibleFields: string[];
+  requiredFields: string[];
+  fieldErrors: RuleError[];
+  requiredDocuments: string[];
+}

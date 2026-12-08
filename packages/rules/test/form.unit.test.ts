@@ -48,12 +48,16 @@ function s4(): JsonObject {
       (b) => b.id !== 'ur_t' && b.id !== 'obc' && b.id !== 'scst_t' && b.id !== 'scst',
     );
     bandOf(config, 'ur').when = { op: 'eq', field: 'category', value: 'CAT_P' };
-    listOf(objectOf(config, 'eligibility'), 'rules')[0]!.check = {
+    firstOf(listOf(objectOf(config, 'eligibility'), 'rules')).check = {
       op: 'in',
       field: 'category',
       values: ['CAT_P'],
     };
-    listOf(config, 'documents')[0]!.requiredIf = { op: 'eq', field: 'category', value: 'CAT_Q' };
+    firstOf(listOf(config, 'documents')).requiredIf = {
+      op: 'eq',
+      field: 'category',
+      value: 'CAT_Q',
+    };
     objectOf(config, 'fee').rows = [
       {
         id: 'FP',
@@ -64,6 +68,14 @@ function s4(): JsonObject {
       },
     ];
   });
+}
+
+function firstOf(list: JsonObject[]): JsonObject {
+  const first = list[0];
+  if (first === undefined) {
+    throw new Error('empty list');
+  }
+  return first;
 }
 
 function run(values: unknown) {
@@ -324,7 +336,7 @@ describe('TC-R1-09-34 counts the length of a name after NFC and changes no text'
     expect(errorsFor(run(c1({ name_bn: 'ক'.repeat(46) })), 'name_bn')).toEqual([
       err('name_bn', 'too_long', { max: 45 }),
     ]);
-    expect(errorsFor(run(c1({ name_bn: 'য়'.repeat(45) })), 'name_bn')).toEqual([]);
+    expect(errorsFor(run(c1({ name_bn: '\u09C7\u09BE'.repeat(45) })), 'name_bn')).toEqual([]);
   });
 
   it('refuses Bengali letters in an English name', () => {
@@ -542,5 +554,155 @@ describe('TC-R1-09-01 (unparsed) refuses a configuration that is not valid', () 
 
   it('parses a configuration that has no mark', () => {
     expect(evaluateApplication(s1() as never, C1)).toEqual(run(C1));
+  });
+});
+
+describe('conditions on the values that were used', () => {
+  const label = localText('Label', 'লেবেল');
+  const doc = (id: string, requiredIf: JsonObject): JsonObject => ({
+    id,
+    label: localText('Doc', 'নথি'),
+    requiredIf,
+  });
+  const config = parsed(
+    smallConfig(
+      [
+        fieldConfig('n', 'main', 'number', label, false, { min: 0, max: 100, decimals: 1 }),
+        fieldConfig('d', 'main', 'date', label, false),
+        fieldConfig('p', 'main', 'pick_list', label, false, {
+          options: [optionOf('x', 'X', 'এক্স'), optionOf('y', 'Y', 'ওয়াই')],
+        }),
+        fieldConfig('y', 'main', 'yes_no', label, false),
+      ],
+      {
+        documents: [
+          doc('gt', { op: 'gt', field: 'n', value: 5 }),
+          doc('gte', { op: 'gte', field: 'n', value: 10 }),
+          doc('lt', { op: 'lt', field: 'n', value: 10 }),
+          doc('lte', { op: 'lte', field: 'n', value: 9 }),
+          doc('ne', { op: 'ne', field: 'p', value: 'y' }),
+          doc('not_in', { op: 'not_in', field: 'p', values: ['y'] }),
+          doc('after', { op: 'gt', field: 'd', value: '2020-01-01' }),
+          doc('set_y', { op: 'is_set', field: 'y' }),
+          doc('any', {
+            op: 'any',
+            of: [
+              { op: 'is_true', field: 'y' },
+              { op: 'eq', field: 'p', value: 'x' },
+            ],
+          }),
+          doc('not', { op: 'not', of: { op: 'is_true', field: 'y' } }),
+        ],
+      },
+    ),
+  );
+
+  it('gives true and false', () => {
+    const result = evaluateApplication(config, { n: 9.5, d: '2021-01-01', p: 'x', y: false });
+    expect(result.requiredDocuments).toEqual([
+      'gt',
+      'lt',
+      'ne',
+      'not_in',
+      'after',
+      'set_y',
+      'any',
+      'not',
+    ]);
+  });
+
+  it('gives false for the other side', () => {
+    const result = evaluateApplication(config, { n: 10, d: '2019-01-01', p: 'y', y: true });
+    expect(result.requiredDocuments).toEqual(['gt', 'gte', 'set_y', 'any']);
+  });
+
+  it('gives unknown without a value, and is_set false', () => {
+    expect(evaluateApplication(config, {}).requiredDocuments).toEqual([]);
+  });
+
+  it('gives false for a not that is false and an any with 2 false', () => {
+    const result = evaluateApplication(config, { n: 3, y: true, p: 'y' });
+    expect(result.requiredDocuments).toEqual(['lt', 'lte', 'set_y', 'any']);
+  });
+});
+
+describe('the values object', () => {
+  it('refuses more than 1,000 keys with 1 error', () => {
+    const values: Record<string, unknown> = {};
+    for (let index = 0; index < 1001; index += 1) {
+      values[`k${String(index)}`] = 1;
+    }
+    expect(run(values).fieldErrors).toEqual([{ path: 'values', code: 'too_large', params: {} }]);
+  });
+
+  it('reads an object without a prototype', () => {
+    expect(run(Object.assign(Object.create(null) as object, C1)).fieldErrors).toEqual([]);
+  });
+
+  it('refuses an object with another prototype', () => {
+    expect(run(new Map()).fieldErrors).toEqual([
+      { path: 'values', code: 'wrong_type', params: {} },
+    ]);
+  });
+
+  it('refuses a getter without calling it', () => {
+    let calls = 0;
+    const values = { ...C1 };
+    Object.defineProperty(values, 'full_name', {
+      enumerable: true,
+      get() {
+        calls += 1;
+        return 'Rahim Sheikh';
+      },
+    });
+    expect(run(values).fieldErrors).toEqual([err('full_name', 'wrong_type')]);
+    expect(calls).toBe(0);
+  });
+
+  it('gives 1 error for the keys that are longer than 64 units', () => {
+    const values = { ...C1, [`k${'x'.repeat(80)}`]: 1, [`j${'x'.repeat(80)}`]: 2 };
+    expect(run(values).fieldErrors).toEqual([
+      { path: 'values', code: 'unknown_field', params: {} },
+    ]);
+  });
+
+  it('treats the own key __proto__ as data', () => {
+    const values = JSON.parse(`{"__proto__": 1, "full_name": "Rahim Sheikh"}`) as unknown;
+    expect(run(values).fieldErrors.map((e) => e.path)).toEqual(
+      expect.arrayContaining(['values.__proto__']),
+    );
+  });
+
+  it('gives too_many_decimals for a number in exponent form', () => {
+    expect(errorsFor(run(c1({ class_x_percent: 1e-7 })), 'class_x_percent')).toEqual([
+      err('class_x_percent', 'too_many_decimals', { decimals: 2 }),
+    ]);
+  });
+
+  it('refuses a number that is not finite', () => {
+    expect(errorsFor(run(c1({ class_x_percent: Number.NaN })), 'class_x_percent')).toEqual([
+      err('class_x_percent', 'wrong_type'),
+    ]);
+  });
+
+  it('does not throw for a proxy that throws', () => {
+    const values = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error('no');
+        },
+      },
+    );
+    expect(() => run(values)).not.toThrow();
+    expect(run(values).fieldErrors).toEqual([
+      { path: 'config', code: 'invalid_config', params: {} },
+    ]);
+  });
+
+  it('keeps the fields with no condition when values is not an object', () => {
+    const result = run(null);
+    expect(result.visibleFields).toContain('full_name');
+    expect(result.fieldErrors).toHaveLength(1);
   });
 });
