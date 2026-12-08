@@ -629,12 +629,17 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(taken.text).toBe(ACC);
     expect(free.text).toBe(taken.text);
     await w.idle();
-    // The full list: the OTP of the current address (the gate), then 1 OTP for each new address.
-    expect(w.fe.sent.map((m) => m.to)).toEqual([
-      'ananya@example.test',
-      'rahaman@example.test',
-      'free@example.test',
-    ]);
+    // The full list: the OTP of the current address (the gate, sent and read before the 2 new
+    // requests), then 1 OTP for each new address. W can send the 2 new OTPs in either order, so
+    // the test matches them by the recipient.
+    expect(w.fe.sent).toHaveLength(3);
+    expect(w.fe.sent[0]?.to).toBe('ananya@example.test');
+    expect(
+      w.fe.sent
+        .slice(1)
+        .map((m) => m.to)
+        .sort(),
+    ).toEqual(['free@example.test', 'rahaman@example.test']);
     expect(w.fe.sent.every((m) => CODE_PATTERN.test(m.text))).toBe(true);
 
     // TN1 from the code of the taken address, TO1 for the old address.
