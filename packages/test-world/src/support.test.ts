@@ -8,7 +8,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   APP,
   driveDb,
+  OTP_DIR,
+  OTP_DIR_PASSWORD,
   rejection,
+  seedCandidateAccount,
   SQL_USER_1,
   SQL_WRITER_1,
   sqlState,
@@ -84,6 +87,7 @@ describe('the support of the test world', () => {
       '0004_notification_log',
       '0005_audit_delete_guard',
       '0006_audit_redaction',
+      '0007_candidate_account',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -129,6 +133,86 @@ describe('the support of the test world', () => {
     expect(
       await sqlState(world.as(SQL_WRITER_1.user, SQL_WRITER_1.password, 'prb_drive_drive_b')),
     ).toBe('42501');
+  });
+
+  it('TC-R1-06-06 (world support) otpDirUrl and seedCandidateAccount', async () => {
+    await world.stateA();
+    expect(OTP_DIR).toEqual({ user: 'prb_otp_dir', password: OTP_DIR_PASSWORD });
+    expect(world.otpDirUrl).toBe(world.urlFor('prb_otp_dir', OTP_DIR_PASSWORD, CENTRAL));
+
+    const first = await seedCandidateAccount(world, {
+      mobile: '9876500001',
+      email: 'ananya@example.test',
+      name: 'ANANYA MONDAL',
+      dateOfBirth: '2003-08-14',
+    });
+    const second = await seedCandidateAccount(world, {
+      mobile: '9876500002',
+      email: 'rahaman@example.test',
+    });
+    expect(first.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(first.registrationNo).toMatch(/^WBPRB[0-9]{2}R0000001$/);
+    expect(second.registrationNo).toMatch(/^WBPRB[0-9]{2}R0000002$/);
+
+    const rows = await withAdmin(world, CENTRAL, async (admin) => {
+      const result = await admin.query<{
+        id: string;
+        registration_no: string;
+        name: string;
+        dob: string;
+        mobile: string;
+        email: string;
+        password_hash: string;
+      }>(
+        "select id::text as id, registration_no, name, to_char(date_of_birth, 'YYYY-MM-DD') as dob, mobile, email, password_hash from candidate_account order by registration_no",
+      );
+      return result.rows;
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      id: first.id,
+      registration_no: first.registrationNo,
+      name: 'ANANYA MONDAL',
+      dob: '2003-08-14',
+      mobile: '9876500001',
+      email: 'ananya@example.test',
+    });
+    expect(rows[1]).toMatchObject({ id: second.id, mobile: '9876500002' });
+    for (const row of rows) {
+      expect(row.password_hash).toMatch(
+        /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/,
+      );
+    }
+    expect(rows[0]?.password_hash).not.toBe(rows[1]?.password_hash);
+
+    // The audit trigger wrote 1 INSERT row for each account, with the marker.
+    const changes = await withAdmin(world, CENTRAL, async (admin) => {
+      const result = await admin.query<{ operation: string; hash: unknown }>(
+        "select operation, new_row -> 'password_hash' as hash from audit_change where table_name = 'candidate_account' order by id",
+      );
+      return result.rows;
+    });
+    expect(changes).toEqual([
+      { operation: 'INSERT', hash: { redacted: true, changed: true } },
+      { operation: 'INSERT', hash: { redacted: true, changed: true } },
+    ]);
+
+    // The directory login finds the mobile number of an account through the function only.
+    const directory = new pg.Client({ connectionString: world.otpDirUrl });
+    directory.on('error', () => undefined);
+    await directory.connect();
+    try {
+      const found = await directory.query<{ found: boolean }>(
+        'select candidate_has_mobile($1) as found',
+        ['9876500001'],
+      );
+      expect(found.rows).toEqual([{ found: true }]);
+      expect(await sqlState(directory.query('select id from candidate_account'))).toBe('42501');
+    } finally {
+      await directory.end();
+    }
   });
 
   it('TC-R1-03-51 (world support) psql runs a script in the container as the login', async () => {
