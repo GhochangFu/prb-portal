@@ -16,6 +16,9 @@ reports/
 playwright-report/
 test-results/
 next-env.d.ts
+# Copies of the fonts and the logo of @prb/ui (packages/ui/scripts/copy-assets.mjs).
+apps/*/public/fonts/
+apps/*/public/logo/
 
 # Local cache of the impeccable design plugin.
 .impeccable/

@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "next build",
-    "dev": "next dev",
+    "build": "node ../../packages/ui/scripts/copy-assets.mjs public && next build",
+    "dev": "node ../../packages/ui/scripts/copy-assets.mjs public && next dev",
     "start": "next start",
     "lint": "next typegen && eslint .",
     "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
@@ -14,11 +14,13 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@prb/ui": "workspace:*",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "^1.65.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0"
