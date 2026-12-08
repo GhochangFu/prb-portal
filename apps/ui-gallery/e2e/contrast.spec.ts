@@ -1,0 +1,86 @@
+// The hover contrast of the links in a real Chromium (TC-R1-38-77 (gallery), PR #25): a link
+// styled as a button, a plain link, the footer and the utility bar links, and the A+ button.
+import { contrastRatio } from '@prb/ui/testing';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { bgOf, open, THEMES, V1280 } from './helpers.js';
+
+/** The primary link on hover: on-primary on primary-hover (tokens.json). */
+const PRIMARY_HOVER = {
+  light: { color: 'rgb(255, 255, 255)', bg: 'rgb(26, 49, 96)' },
+  dark: { color: 'rgb(13, 26, 51)', bg: 'rgb(170, 196, 243)' },
+  contrast: { color: 'rgb(0, 0, 0)', bg: 'rgb(255, 226, 122)' },
+} as const;
+
+/** The footer and utility links in light: on-brand-deep on brand-deep. */
+const BRAND_DEEP_LIGHT = { color: 'rgb(255, 255, 255)', bg: 'rgb(20, 42, 82)' };
+
+function targets(page: Page): { name: string; locator: Locator; brandDeep: boolean }[] {
+  const main = page.getByRole('main');
+  const utility = page.locator('.rb-utility');
+  return [
+    { name: 'Apply now', locator: main.locator('a.rb-btn.rb-btn-primary'), brandDeep: false },
+    {
+      name: 'View application',
+      locator: main.locator('a.rb-btn.rb-btn-secondary'),
+      brandDeep: false,
+    },
+    {
+      name: 'Read advertisement',
+      locator: main.locator('a.rb-btn.rb-btn-tertiary'),
+      brandDeep: false,
+    },
+    {
+      name: 'plain link',
+      locator: main.getByRole('link', { name: 'How to apply' }),
+      brandDeep: false,
+    },
+    {
+      name: 'Raise a query',
+      locator: page.locator('.rb-footer').getByRole('link', { name: 'Raise a query' }),
+      brandDeep: true,
+    },
+    {
+      name: 'Skip to main content',
+      locator: utility.getByRole('link', { name: 'Skip to main content' }),
+      brandDeep: true,
+    },
+    { name: 'English', locator: utility.getByRole('link', { name: 'English' }), brandDeep: true },
+    { name: 'বাংলা', locator: utility.getByRole('link', { name: 'বাংলা' }), brandDeep: true },
+    { name: 'A+', locator: utility.getByRole('button', { name: 'Larger text' }), brandDeep: true },
+  ];
+}
+
+for (const theme of THEMES) {
+  test(`TC-R1-38-77 (gallery) each hovered link keeps its contrast in ${theme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(V1280);
+    // No transition: the colours of the hover state are read at once.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, 'links', { theme });
+    const minimum = theme === 'contrast' ? 7 : 4.5;
+
+    for (const { name, locator, brandDeep } of targets(page)) {
+      await expect(locator, name).toHaveCount(1);
+      if (name === 'Skip to main content') {
+        // The skip link shows when it has the focus.
+        await locator.focus();
+      }
+      if (name === 'A+' && !(await locator.isVisible())) {
+        await page.getByRole('button', { name: 'Text size and contrast' }).click();
+      }
+      await locator.hover();
+      const color = await locator.evaluate((element) => getComputedStyle(element).color);
+      const bg = await bgOf(locator);
+      expect(contrastRatio(color, bg), `${name}: ${color} on ${bg}`).toBeGreaterThanOrEqual(
+        minimum,
+      );
+      if (name === 'Apply now') {
+        expect({ color, bg }, name).toEqual(PRIMARY_HOVER[theme]);
+      }
+      if (brandDeep && theme === 'light') {
+        expect({ color, bg }, name).toEqual(BRAND_DEEP_LIGHT);
+      }
+    }
+  });
+}
