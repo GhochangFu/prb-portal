@@ -182,6 +182,10 @@ const KEYS: Record<string, string[]> = {
   drive_statistic_run: ['drive_code'],
   notification_log: ['id'],
   candidate_account: ['id'],
+  district: ['code'],
+  subdivision: ['code'],
+  police_station: ['code'],
+  candidate_profile: ['account_id'],
   summary_outbox: ['id'],
 };
 
@@ -494,6 +498,10 @@ describe('the data triggers', () => {
           'drive_statistic_run',
           'notification_log',
           'candidate_account',
+          'district',
+          'subdivision',
+          'police_station',
+          'candidate_profile',
         ],
         all: [
           'audit_chain_check',
@@ -501,12 +509,16 @@ describe('the data triggers', () => {
           'audit_copy',
           'audit_event',
           'candidate_account',
+          'candidate_profile',
           'candidate_summary',
+          'district',
           'drive_database',
           'drive_statistic',
           'drive_statistic_run',
           'notification_log',
+          'police_station',
           'schema_migration',
+          'subdivision',
         ],
       },
       [DRIVE]: {

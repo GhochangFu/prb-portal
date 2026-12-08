@@ -2,6 +2,7 @@
 // function is the only update, and it sets the link columns of unlinked rows only.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { REDACTION_LISTS } from '@prb/db';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -202,11 +203,21 @@ const REDACTION_MIGRATIONS = [
   'packages/db/migrations/drive/0006_audit_redaction.sql',
 ];
 
+// R1-12: the file of each redaction list (central). The list of 0006 is also in the drive file.
+function listFile(migration: string): string {
+  return `packages/db/migrations/central/${migration}.sql`;
+}
+
 // The body of a function of a 0005 file: the text between the first 2 `$$` after its
-// `create function` or `create or replace function` line.
+// `create function` or `create or replace function` line (the name with or without the schema
+// public).
 function anyFunctionBody(text: string, name: string): string {
   const lower = text.toLowerCase();
-  const at = [`create function ${name}(`, `create or replace function ${name}(`]
+  const at = [
+    `create function ${name}(`,
+    `create or replace function ${name}(`,
+    `create or replace function public.${name}(`,
+  ]
     .map((head) => lower.indexOf(head))
     .filter((index) => index >= 0);
   expect(at.length, name).toBeGreaterThan(0);
@@ -235,6 +246,8 @@ describe('the delete guard in the source files (R1-42)', () => {
   });
 
   // R1-06: the files 0006 replace audit_trigger_problems(). The runner query is the body of 0006.
+  // R1-12: the runner query has a parameter in place of the digest. With the digest of a redaction
+  // list in that place, it is the body of audit_trigger_problems() in the file of that list.
   it('TC-R1-42-68 the 0005 and the 0006 files have the same audit text, and the runner query is the body of audit_trigger_problems of 0006', () => {
     for (const migration of [...GUARD_MIGRATIONS, ...REDACTION_MIGRATIONS])
       expect(existsSync(join(repoRoot, migration))).toBe(true);
@@ -244,14 +257,33 @@ describe('the delete guard in the source files (R1-42)', () => {
       readFileSync(join(repoRoot, m), 'utf8'),
     );
     expect(commonPart(central6 ?? '')).toBe(commonPart(drive6 ?? ''));
-    const fn = anyFunctionBody(commonPart(central6 ?? ''), 'audit_trigger_problems');
     const runner = readFileSync(join(repoRoot, 'packages/db/src/audit-triggers.ts'), 'utf8');
     const head = 'const result = await sql<TriggerProblem>`';
     const start = runner.indexOf(head);
     expect(start).toBeGreaterThan(0);
+    expect(runner.indexOf(head, start + 1)).toBe(-1);
     const query = runner.slice(start + head.length, runner.indexOf('`', start + head.length));
-    expect(oneSpace(query)).toBe(oneSpace(fn));
     expect(query).toContain("('data', 'audit_delete_guard', 'public.audit_require_context()', 42)");
+    // 1 parameter, in the place of the digest; no digest in the query text.
+    expect([...query.matchAll(/\$\{/g)]).toHaveLength(1);
+    expect(query).toContain('= ${digest})');
+    expect(query).not.toMatch(/[0-9a-f]{64}/);
+    // The source has the digest of each list, and no other digest.
+    expect([...runner.matchAll(/'[0-9a-f]{64}'/g)]).toHaveLength(REDACTION_LISTS.length);
+    expect(REDACTION_LISTS.map((l) => l.migration)).toEqual([
+      '0006_audit_redaction',
+      '0800_candidate_profile',
+    ]);
+    for (const list of REDACTION_LISTS) {
+      const text = readFileSync(join(repoRoot, listFile(list.migration)), 'utf8');
+      const fn = anyFunctionBody(text, 'audit_trigger_problems');
+      expect(oneSpace(query.replace('${digest}', `'${list.digest}'`)), list.migration).toBe(
+        oneSpace(fn),
+      );
+    }
+    expect(anyFunctionBody(commonPart(central6 ?? ''), 'audit_trigger_problems')).toBe(
+      anyFunctionBody(central6 ?? '', 'audit_trigger_problems'),
+    );
   });
 });
 
