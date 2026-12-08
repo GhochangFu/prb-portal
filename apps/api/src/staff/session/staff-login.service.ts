@@ -362,7 +362,8 @@ export class StaffLoginService {
   // (1) The new session with the generation of step 1: 401 and no row when a change of the
   // account ended its sessions after step 1. (2) 1 withAudit with the login event and the write of
   // the change. When it fails, the new session ends and the pending state stays open. (3) After the
-  // commit, the end of the pending state and of the previous session.
+  // commit, the end of the pending state and of the previous session (best effort: an error gives
+  // 1 log line staff_login_cleanup_failed).
   private async complete(
     account: StaffAccount,
     input: { pending: PendingLogin; previousToken?: string } & StaffLoginContext,
@@ -385,9 +386,23 @@ export class StaffLoginService {
       await sessions.end(created.token);
       throw error;
     }
-    await pending.end(input.pending.token);
-    // A session cookie of the request is never used again (ASVS 3.3).
-    if (input.previousToken !== undefined) await sessions.end(input.previousToken);
+    // The login is in the database and the code is used: an error of the clean-up gives 1 log line,
+    // and the answer still gives the new session.
+    try {
+      await pending.end(input.pending.token);
+      // A session cookie of the request is never used again (ASVS 3.3).
+      if (input.previousToken !== undefined) await sessions.end(input.previousToken);
+    } catch (error) {
+      this.logger.error(
+        {
+          event: 'staff_login_cleanup_failed',
+          ...errorFields(error),
+          accountId: account.id,
+          requestId: input.requestId,
+        },
+        'staff login clean-up failed',
+      );
+    }
     this.logger.info(
       {
         event: 'staff_login_succeeded',
