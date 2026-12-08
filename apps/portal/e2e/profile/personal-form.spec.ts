@@ -42,6 +42,29 @@ test.describe('the edit form of the personal details', () => {
     expect(events.filter((event) => event.action === 'profile.personal_update')).toHaveLength(1);
   });
 
+  test('TC-R1-12-67 (focus) a second Save with the same number of errors moves the focus to the summary', async ({
+    page,
+    world,
+  }) => {
+    await world.seedAccount(A2);
+    await world.logIn(page, A2);
+    await page.goto('/profile?edit=personal');
+
+    const summary = page.getByRole('main').getByRole('alert');
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    await save.click();
+    await expect(summary).toBeFocused();
+    const links = await summary.getByRole('link').allTextContents();
+    expect(links.length).toBeGreaterThan(0);
+
+    // The focus goes to a field, then Save gives the same errors again.
+    await summary.getByRole('link').first().click();
+    await expect(summary).not.toBeFocused();
+    await save.click();
+    await expect(summary.getByRole('link')).toHaveText(links);
+    await expect(summary).toBeFocused();
+  });
+
   test('TC-R1-12-73 a save from a second tab gets the conflict message', async ({
     page,
     context,
