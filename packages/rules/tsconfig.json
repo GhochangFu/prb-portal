@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": [
+    "src",
+    "test",
+    "browser",
+    "vitest.config.ts",
+    "vitest.browser.config.ts",
+    "vitest.vectors.config.ts"
+  ]
+}
