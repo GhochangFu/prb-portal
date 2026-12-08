@@ -51,12 +51,12 @@ export function isObject(value: Json | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isIntegerIn(value: Json | undefined, min: number, max: number): value is number {
+export function isIntegerIn(value: Json | undefined, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 }
 
 /** The number of Unicode code points of a well-formed text. */
-function codePoints(text: string): number {
+export function codePoints(text: string): number {
   let count = 0;
   for (let index = 0; index < text.length; index += 1) {
     const unit = text.charCodeAt(index);
@@ -91,7 +91,7 @@ export function checkKeys(
 }
 
 /** The value of a required key, or `undefined` with the error `missing`. */
-function required(
+export function required(
   node: JsonObject,
   key: string,
   path: string,
@@ -104,7 +104,7 @@ function required(
   return value;
 }
 
-function checkFormatVersion(root: JsonObject, errors: ErrorList): void {
+export function checkFormatVersion(root: JsonObject, errors: ErrorList): void {
   const value = required(root, 'formatVersion', '', errors);
   if (value === undefined || value === 1) {
     return;

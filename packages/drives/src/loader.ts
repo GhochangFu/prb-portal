@@ -42,7 +42,7 @@ function deepFreeze<T extends object>(root: T): T {
 }
 
 /** Each text value of the file must be in Unicode NFC. The loader does not change a text. */
-function checkNfc(value: Json, path: string, errors: ErrorList): void {
+export function checkNfc(value: Json, path: string, errors: ErrorList): void {
   if (typeof value === 'string') {
     if (value.normalize('NFC') !== value) {
       errors.add(path, 'not_nfc');

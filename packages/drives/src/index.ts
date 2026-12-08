@@ -7,3 +7,16 @@ export type { Json } from './json.js';
 export type { DriveConfigResult, DriveFacts, EditWindowFacts } from './types.js';
 export { compareDriveConfigs } from './compare.js';
 export type { CompareResult, ConfigChange } from './compare.js';
+export { parseOpenPoints } from './open-points.js';
+export type { OpenPoint, OpenPointsResult } from './open-points.js';
+export { evaluateCandidate, runDrive } from './runner.js';
+export type { DriveFiles } from './runner.js';
+export { reportText } from './report.js';
+export type {
+  AgeResult,
+  CandidateFee,
+  CandidateResult,
+  Gap,
+  NotConfiguredEntry,
+  RunnerReport,
+} from './types.js';

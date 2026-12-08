@@ -167,7 +167,7 @@ describe('TC-R1-10-26 the candidate file', () => {
     const cases: [string, Uint8Array, [string, string][]][] = [
       [
         'byte order mark',
-        encoder.encode(`﻿${candidateText(CODE, [sample()])}`),
+        encoder.encode(`${String.fromCharCode(0xfeff)}${candidateText(CODE, [sample()])}`),
         [['', 'invalid_encoding']],
       ],
       ['root is a list', encoder.encode('[]'), [['', 'invalid_value']]],

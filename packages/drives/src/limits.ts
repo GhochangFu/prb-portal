@@ -11,6 +11,13 @@ export const DRIVE_LIMITS = {
   gapFields: 8,
   gapCombinations: 10_000,
   echoLength: 64,
+  notConfigured: 50,
+  openPointBytes: 1_048_576,
+  openPoints: 999,
+  openPointDrives: 20,
+  openPointOptions: { min: 2, max: 5 },
+  longText: 1_000,
+  sourceLength: 200,
 } as const;
 
 /** The pattern of a drive code: the pattern of `@prb/db` (R1-02), because it names a database. */
