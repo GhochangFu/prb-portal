@@ -12,7 +12,7 @@ import { NOTIFICATION_JOB, decryptJobPayload } from './job.js';
 import type { JobPayload } from './job.js';
 import type { NotificationLogRow, NotificationLogStore } from './log-store.js';
 import { maskRecipient, smsAddress } from './recipient.js';
-import { TEMPLATES, createTemplateRenderer } from './templates.js';
+import { createTemplateRenderer, templatesFor } from './templates.js';
 import type { TemplateRegistry } from './templates.js';
 
 export interface NotifyLogger {
@@ -37,7 +37,7 @@ export interface NotificationProcessorDeps {
   logger: NotifyLogger;
   sms: SmsAdapter;
   email: EmailAdapter;
-  templates?: TemplateRegistry; // default TEMPLATES
+  templates?: TemplateRegistry; // default templatesFor(config.otpTtlSeconds)
   now?: () => Date;
 }
 
@@ -79,7 +79,7 @@ export function createNotificationProcessor(
   deps: NotificationProcessorDeps,
 ): (job: NotificationJob) => Promise<NotificationResult> {
   const { store, config, logger } = deps;
-  const registry = deps.templates ?? TEMPLATES;
+  const registry = deps.templates ?? templatesFor(config.otpTtlSeconds);
   const renderer = createTemplateRenderer({ registry, entityId: config.smsDltEntityId });
   const now = deps.now ?? (() => new Date());
 
