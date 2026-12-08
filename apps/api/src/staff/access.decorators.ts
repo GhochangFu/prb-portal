@@ -3,6 +3,7 @@
 // common/public.decorator.ts), @StaffPending(), @StaffSession() or @RequirePermission(code,
 // scope). StaffGuard reads the marker; StaffRouteCheck stops the start when a route has no marker
 // or more than 1. A marker adds its value to a list, so that the check sees 2 markers on 1 route.
+import type { Reflector } from '@nestjs/core';
 import type { PermissionCode } from '@prb/staff';
 
 export const STAFF_ACCESS = 'prb:staffAccess';
@@ -46,3 +47,15 @@ export const StaffSession = (options: { whenPasswordMustChange?: boolean } = {})
 // A full session and the permission in the scope of the route.
 export const RequirePermission = (code: PermissionCode, scope: RouteScope): AccessDecorator =>
   accessMarker({ kind: 'permission', code, scope });
+
+// Each access marker of a route: the markers of the method, then the markers of the class. A marker
+// on the class and a marker on the method are 2 markers. StaffGuard and StaffRouteCheck read the
+// markers with this function, so they count the same markers.
+export function accessMarkersOf(
+  reflector: Reflector,
+  targets: Parameters<Reflector['getAll']>[1],
+): StaffAccess[] {
+  return reflector
+    .getAll<unknown[]>(STAFF_ACCESS, targets)
+    .flatMap((list) => (Array.isArray(list) ? (list as StaffAccess[]) : []));
+}

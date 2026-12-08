@@ -4,7 +4,7 @@
 // permission or the scope: the guard reads only the cookies, the path parameters of the route and
 // the account row. The steps, in this order:
 // 1. req.ip is not an IP address that PostgreSQL inet accepts: 400, before any work.
-// 2. No marker: 401.
+// 2. No marker, or more than 1 (the markers of the method and of the class): 401.
 // 3. sameSite: a method that changes no data, or the Origin of the console.
 // 4. A public route: !sameSite gives 403.
 // 5. A pending route: the pending cookie and its pending state, else 401; !sameSite gives 403.
@@ -48,7 +48,7 @@ import {
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { IS_PUBLIC } from '../common/public.decorator.js';
-import { STAFF_ACCESS, type RouteScope, type StaffAccess } from './access.decorators.js';
+import { accessMarkersOf, type RouteScope, type StaffAccess } from './access.decorators.js';
 import { attachPending, attachStaff } from './request.js';
 import {
   STAFF_PENDING_COOKIE,
@@ -98,8 +98,7 @@ export class StaffGuard implements CanActivate {
 
     const targets = [context.getHandler(), context.getClass()];
     const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, targets);
-    const markers =
-      this.reflector.getAllAndOverride<StaffAccess[] | undefined>(STAFF_ACCESS, targets) ?? [];
+    const markers = accessMarkersOf(this.reflector, targets);
     const sameSite = originAllowed(
       req.method,
       req.headers.origin,

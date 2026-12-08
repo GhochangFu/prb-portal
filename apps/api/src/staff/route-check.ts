@@ -8,7 +8,7 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
 import { PERMISSIONS, isPermissionCode, type ScopeKind } from '@prb/staff';
 import { IS_PUBLIC } from '../common/public.decorator.js';
-import { STAFF_ACCESS, type RouteScope, type StaffAccess } from './access.decorators.js';
+import { accessMarkersOf, type RouteScope, type StaffAccess } from './access.decorators.js';
 
 export interface RouteInfo {
   method: string;
@@ -79,8 +79,8 @@ export class StaffRouteCheck implements OnApplicationBootstrap {
     private readonly reflector: Reflector,
   ) {}
 
-  // Each route of each controller of the app, with the markers that StaffGuard reads (handler,
-  // then class).
+  // Each route of each controller of the app, with the markers that StaffGuard reads: each marker
+  // of the method and of the class (accessMarkersOf).
   routes(): RouteInfo[] {
     const routes: RouteInfo[] = [];
     for (const wrapper of this.discovery.getControllers()) {
@@ -95,8 +95,7 @@ export class StaffRouteCheck implements OnApplicationBootstrap {
         if (typeof requestMethod !== 'number') continue;
         const targets = [handler, controller];
         const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, targets);
-        const access =
-          this.reflector.getAllAndOverride<StaffAccess[] | undefined>(STAFF_ACCESS, targets) ?? [];
+        const access = accessMarkersOf(this.reflector, targets);
         for (const controllerPath of controllerPaths.length > 0 ? controllerPaths : ['']) {
           for (const methodPath of texts(Reflect.getMetadata(PATH_METADATA, handler))) {
             routes.push({
