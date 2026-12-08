@@ -1291,7 +1291,7 @@ secrets in the database: a new key makes each stored secret unreadable.
 | `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong tries in 1 window that lock the login of 1 account.                                                                                                    |
 | `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of the wrong tries.                                                                                                                         |
 | `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. Time of a lock.                                                                                                                                         |
-| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP address in 1 window.                                                                                                               |
+| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                                                   |
 | `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                                             |
 | `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin`, the create and the password reset) expires after this time. The command reads it too. |
 
@@ -1439,7 +1439,7 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 | `staff:pend:<h>`      | 1 pending login between step 1 and step 2                                  |
 | `staff:try:pw:<h>`    | The wrong passwords and the lock of 1 account or e-mail                    |
 | `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account             |
-| `staff:ip:<h>`        | The login requests of 1 IP address in the window                           |
+| `staff:ip:<h>`        | The login requests of 1 IP limit key in the window                         |
 | `staff:totp:step:<h>` | The last accepted TOTP step of 1 account (TTL 600 s)                       |
 
 ### Log events of the staff login

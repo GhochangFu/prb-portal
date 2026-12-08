@@ -1,8 +1,11 @@
 // The login limit of 1 IP address in Redis (R1-07, planner decisions P11 and P12): limit requests
 // in a window. A window starts at its first request and ends windowSeconds later. staff:ip:<h> is a
-// hash with count and windowStart (epoch ms of the service clock). Redis holds only the keyed hash
-// of the address. The clock of the service decides the end: the Redis TTL only removes old keys.
+// hash with count and windowStart (epoch ms of the service clock). <h> is the keyed hash of the IP
+// limit key of the address (ipLimitKey of @prb/notify: an IPv4 address, or the /64 network of an
+// IPv6 address). Redis holds no address. The clock of the service decides the end: the Redis TTL
+// only removes old keys.
 import { createHmac } from 'node:crypto';
+import { ipLimitKey } from '@prb/notify';
 import type { Redis } from 'ioredis';
 import type { AttemptTake } from './attempts.store.js';
 
@@ -62,7 +65,9 @@ export function createStaffIpLimit(deps: {
   const ttlSeconds = deps.windowSeconds + CLEAN_UP_SECONDS;
 
   const keyOf = (ip: string): string =>
-    `staff:ip:${createHmac('sha256', hmacKey).update(`ip:${ip}`).digest('hex')}`;
+    `staff:ip:${createHmac('sha256', hmacKey)
+      .update(`ip:${ipLimitKey(ip)}`)
+      .digest('hex')}`;
 
   return {
     async take(ip) {
