@@ -34,6 +34,7 @@ import type { Logger } from 'pino';
 import { anonymousAuditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices } from '../notices.js';
+import { applyPasswordRules } from '../password-rules.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import type { RegistrationDraft } from './draft.store.js';
 import type { RegistrationEmailDto, RegistrationStartDto } from './registration.dto.js';
@@ -85,23 +86,11 @@ function ruled<T>(rule: () => T): T {
 // CodedHttpException (422) with the code of the rule: password_too_short, password_too_long or
 // password_personal_data.
 function ruledPassword(password: string, draft: RegistrationDraft): string {
-  try {
+  return applyPasswordRules(() => {
     const normal = normalizePassword(password);
     checkPasswordRules(normal, draft);
     return normal;
-  } catch (error) {
-    if (error instanceof AccountRuleError) {
-      const { code } = error;
-      if (
-        code === 'password_too_short' ||
-        code === 'password_too_long' ||
-        code === 'password_personal_data'
-      ) {
-        throw new CodedHttpException(422, code);
-      }
-    }
-    throw error;
-  }
+  });
 }
 
 // The draft without the e-mail address.

@@ -423,7 +423,7 @@ describe('the password reset', () => {
     expect(records(c).filter((line) => line.event === 'password_reset_completed')).toHaveLength(1);
   });
 
-  it('TC-R1-06-73 (Redis error) after the commit each step runs, and an error gives 500 with passwordChanged', async () => {
+  it('TC-R1-06-73 (Redis error) after the commit each step runs, and an error gives 500 with changeCommitted', async () => {
     const w = world();
     const a1 = await w.seedA1();
     await w.startW();
@@ -453,7 +453,7 @@ describe('the password reset', () => {
     const failed = eventsOf(c, 'password_reset_failed');
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({
-      passwordChanged: true,
+      changeCommitted: true,
       errorName: 'ReplyError',
       requestId: res.headers['x-request-id'],
     });

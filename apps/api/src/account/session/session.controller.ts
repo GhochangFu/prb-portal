@@ -15,7 +15,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { AccountRuleError, PASSWORD_MAX, parseLogin, type LoginId } from '@prb/accounts';
+import { PASSWORD_MAX } from '@prb/accounts';
 import { errorFields } from '@prb/audit';
 import { LOGGER, clientIpOf, cookieText, cookieValue, requestIdOf } from '@prb/http';
 import type { Request, Response } from 'express';
@@ -24,6 +24,7 @@ import { loginAuditContextOf } from '../../audit/request-audit.js';
 import { Public } from '../../common/public.decorator.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { enforceBotCheck } from '../bot-check.gate.js';
+import { parseLoginInput } from '../login-input.js';
 import { sessionOf } from '../request.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import { LoginService } from './login.service.js';
@@ -37,16 +38,6 @@ export interface SessionTimes {
 }
 
 const MS = 1000;
-
-// The login text, or 400 when it is not a mobile number or a registration number.
-function loginOf(value: string): LoginId {
-  try {
-    return parseLogin(value);
-  } catch (error) {
-    if (error instanceof AccountRuleError) throw new BadRequestException();
-    throw error;
-  }
-}
 
 @Controller('candidate/v1/session')
 export class SessionController {
@@ -67,7 +58,7 @@ export class SessionController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ registrationNumber: string }> {
-    const login = loginOf(body.login);
+    const login = parseLoginInput(body.login);
     if (Array.from(body.password.normalize('NFC')).length > PASSWORD_MAX) {
       throw new BadRequestException();
     }

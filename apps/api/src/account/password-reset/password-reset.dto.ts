@@ -33,7 +33,7 @@ export class PasswordResetCompleteDto {
   @Matches(/^[\s\S]{1,30}$/)
   login!: string;
 
-  // 1 to 100 units. consumeVerification then checks the form: a token of a bad form gives the same
+  // 1 to 100 units. checkVerification then checks the form: a token of a bad form gives the same
   // 422 as a used token.
   @IsString()
   @Matches(/^[\s\S]{1,100}$/)
