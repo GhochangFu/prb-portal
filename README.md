@@ -960,8 +960,10 @@ The OTP service reads the bot-check settings and `OTP_DIRECTORY_DATABASE_URL`.
 
 The OTP service and the candidate group must have the same `REDIS_URL`, `OTP_HMAC_KEY`,
 `NOTIFY_JOB_KEY` and `BOT_CHECK_HMAC_KEY`. The Redis of `REDIS_URL` must have the policy
-`noeviction`: it holds the OTP state, the sessions, the drafts, the locks and the bot-check marks,
-and an evicted key would end a session or a lock early.
+`noeviction` (`maxmemory-policy noeviction`): it holds the OTP state, the sessions, the drafts, the
+locks and the bot-check marks, and an evicted key would end a session or a lock early. The session
+generation keys `sess:gen:<h>` have no TTL: an evicted generation would let a value come back
+(runbook 10).
 
 `SESSION_HMAC_KEY` and `BOT_CHECK_HMAC_KEY` are secrets. They come from the secret manager into
 the environment. Never put a real key in a file. A bad or missing setting stops the service with
@@ -1387,6 +1389,17 @@ The engine uses these proposals. They are not owner decisions yet.
 9. This release (R1-06) adds the role `prb_otp_dir`. Run `cli bootstrap` with
    `PRB_OTP_DIR_PASSWORD` **before** `cli migrate`: the migration `0007_candidate_account` grants
    rights to that role, and `cli bootstrap` fails without the setting.
+
+10. The Redis of `REDIS_URL` that holds the sessions (R1-06) must run with
+    `maxmemory-policy noeviction` (owner review 3 of R1-06). Check it before the first deployment
+    of R1-06: `CONFIG GET maxmemory-policy` (or the setting of the managed service). The session
+    generation keys `sess:gen:<h>` have no TTL. With an evicting policy (`allkeys-*`), Redis can
+    remove a generation key: the generation then starts again at `0`, and a value that it had
+    before can come back. Then a login (or a registration step 3) that read the generation before
+    a password reset or a change could still make a session (owner review 2 M4). The other session
+    keys (`sess:<h>`, `sess:acct:<h>`), the login locks and the OTP state also must not be removed
+    before their end. When the memory is full, `noeviction` makes a write fail with an error and
+    removes no key.
 
 ## Source control
 

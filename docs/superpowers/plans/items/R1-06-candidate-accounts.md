@@ -2698,7 +2698,9 @@ the code needs. The lead agent tells the test designer.
 3. **Deployment order.** `cli bootstrap` (with `PRB_OTP_DIR_PASSWORD`) must run before
    `cli migrate`, because `0007` grants `EXECUTE` to `prb_otp_dir`. The new migrations work with
    the old code (§17.1): the old code does not use the new table, and the new trigger function
-   changes only the audit rows of `candidate_account`.
+   changes only the audit rows of `candidate_account`. The Redis of `REDIS_URL` must run with
+   `maxmemory-policy noeviction` (owner review 3): the keys `sess:gen:<h>` have no TTL, and an
+   evicted generation would let a value come back (README, runbook 10).
 4. **Format.** Run `pnpm exec prettier --write docs/superpowers/plans/items/R1-06-candidate-accounts.md`
    before the commit of this plan.
 
