@@ -147,7 +147,7 @@ describe('drive-config record', () => {
         "select operation, new_row ->> 'state' as state from audit_change where table_name = 'drive_database' and row_key ->> 'drive_code' = 'kp_cons_2024' order by id",
       );
       const events = await client.query(
-        "select action, actor_id, actor_role, reason, object_type, object_id, new_value, ip from audit_event where action = 'drive_config.recorded'",
+        "select action, actor_id, actor_role, db_user, reason, object_type, object_id, new_value, ip from audit_event where action = 'drive_config.recorded'",
       );
       return {
         problems: problems.rows,
@@ -175,7 +175,10 @@ describe('drive-config record', () => {
       {
         action: 'drive_config.recorded',
         actor_id: ACTOR,
-        actor_role: 'super_admin',
+        // A command-line run with the migration login: the --actor value is not checked until
+        // R1-29; the real login is db_user.
+        actor_role: 'system',
+        db_user: 'prb_migrator',
         reason: REASON,
         object_type: 'drive_config',
         object_id: 'kp_cons_2024/1',
