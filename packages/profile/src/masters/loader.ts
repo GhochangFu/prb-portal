@@ -275,6 +275,8 @@ export async function loadMasters(
       context,
       async (trx) => {
         const result = await apply(trx, lists);
+        // A file that changes nothing only reads: the marker rolls back the transaction, so no
+        // audit_event row is written.
         if (result.inserted + result.updated === 0) throw new NothingChanged();
         return result;
       },
