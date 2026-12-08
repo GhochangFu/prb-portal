@@ -20,6 +20,7 @@ import {
   PENDING_SET_COOKIE,
   Q1,
   Q2,
+  Q3,
   Q4,
   SESSION,
   STAFF_COOKIE,
@@ -28,11 +29,14 @@ import {
   expectError,
   expectNoSecret,
   setCookiesOf,
+  staffRow,
   staffSessionKeys,
   expectActor,
   useStaffWorld,
   withBlockedAudit,
+  type Seeded,
   type Server,
+  type StaffWorld,
 } from './staff-world.js';
 
 const world = useStaffWorld();
@@ -472,5 +476,137 @@ describe('login step 1', () => {
     } finally {
       await app.close();
     }
+  });
+});
+
+// Lower Argon2 settings than the app (time cost 1, the app has 2).
+const ARGON2_T1 = { memoryKib: 19456, timeCost: 1, parallelism: 1 };
+const HASH_T1_PREFIX = '$argon2id$v=19$m=19456,t=1,p=1$';
+const HASH_T2_PREFIX = '$argon2id$v=19$m=19456,t=2,p=1$';
+const REDACTED_CHANGED = { redacted: true, changed: true };
+
+// SA1 with a hash of its password with ARGON2_T1. The row changes with no trigger (a test seed).
+async function seedOldHash(w: StaffWorld): Promise<{ sa1: Seeded; oldHash: string }> {
+  const sa1 = await w.seed('SA1');
+  const oldHash = await hashPassword(sa1.password, ARGON2_T1);
+  expect(oldHash.startsWith(HASH_T1_PREFIX)).toBe(true);
+  await w.pg.guardOff('prb_central', (c) =>
+    c.query('update public.staff_account set password_hash = $1 where id = $2', [
+      oldHash,
+      sa1.account.id,
+    ]),
+  );
+  return { sa1, oldHash };
+}
+
+async function storedHash(w: StaffWorld, id: string): Promise<string> {
+  return String((await staffRow(w, id))?.password_hash);
+}
+
+describe('the rehash at the login', () => {
+  it('TC-R1-07-10 (rehash) step 1 makes the hash again when the settings are higher, with 1 audit event', async () => {
+    const w = world();
+    const { sa1, oldHash } = await seedOldHash(w);
+    const counts = await w.auditCounts();
+    const seedChanges = (await w.auditChanges('staff_account')).length;
+    const m = await w.m();
+
+    const { res, pending } = await w.step1(m, sa1, { ip: IPA });
+    expect(res.status).toBe(200);
+    expect(pending).toBeDefined();
+    const after = await storedHash(w, sa1.account.id);
+    expect(after.startsWith(HASH_T2_PREFIX)).toBe(true);
+    expect(await m.runtime().hasher.verify(after, sa1.password)).toBe(true);
+    expect((await staffRow(w, sa1.account.id))?.password_must_change).toBe(false);
+    expect(await w.auditCounts()).toEqual({ event: counts.event + 1, change: counts.change + 1 });
+
+    const events = await w.auditEvents('staff.password_rehash');
+    expect(events).toHaveLength(1);
+    expectActor(events[0] ?? {}, sa1.account, IPA, res);
+    expect(events[0]).toMatchObject({
+      object_type: 'staff_account',
+      object_id: sa1.account.id,
+      old_value: null,
+      new_value: null,
+    });
+    const changes = (await w.auditChanges('staff_account')).slice(seedChanges);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({
+      operation: 'UPDATE',
+      old_row: { password_hash: REDACTED_CHANGED },
+      new_row: { password_hash: REDACTED_CHANGED },
+    });
+    expectNoSecret(JSON.stringify([...events, ...changes]), [sa1.password, oldHash, after]);
+    expectNoSecret(m.logs.text, [sa1.password, oldHash, after]);
+
+    // A second step 1: the hash has the settings, so no new hash and no new audit row.
+    const counts2 = await w.auditCounts();
+    expect((await w.step1(m, sa1, { ip: IPA })).res.status).toBe(200);
+    expect(await storedHash(w, sa1.account.id)).toBe(after);
+    expect(await w.auditCounts()).toEqual(counts2);
+  });
+
+  it('TC-R1-07-10 (rehash race) a rehash does not write over a newer password hash', async () => {
+    const w = world();
+    const { sa1, oldHash } = await seedOldHash(w);
+    const newer = await hashPassword(Q3, { ...ARGON2_T1, timeCost: 2 });
+    // The new hash is made, then another change of the password writes the row first (with no
+    // trigger: only the race matters here).
+    const racing = (inner: StaffPasswordHasher): StaffPasswordHasher => ({
+      ...inner,
+      async hash(password) {
+        const result = await inner.hash(password);
+        await w.pg.guardOff('prb_central', (c) =>
+          c.query('update public.staff_account set password_hash = $1 where id = $2', [
+            newer,
+            sa1.account.id,
+          ]),
+        );
+        return result;
+      },
+    });
+    const counts = await w.auditCounts();
+    const m = await w.m({ hasher: racing });
+
+    expect((await w.step1(m, sa1)).res.status).toBe(200);
+    expect(await storedHash(w, sa1.account.id)).toBe(newer);
+    expect(await w.auditCounts()).toEqual(counts);
+    expect(await w.auditEvents('staff.password_rehash')).toEqual([]);
+    expect(eventsOf(m, 'staff_password_rehash_failed')).toEqual([]);
+    expectNoSecret(m.logs.text, [sa1.password, Q3, oldHash, newer]);
+  });
+
+  it('TC-R1-07-10 (rehash failure) a failed rehash gives 1 log line and step 1 works', async () => {
+    const w = world();
+    const { sa1, oldHash } = await seedOldHash(w);
+    const failing = (inner: StaffPasswordHasher): StaffPasswordHasher => ({
+      ...inner,
+      hash: () => Promise.reject(new Error('hash_failed')),
+    });
+    const counts = await w.auditCounts();
+    const m = await w.m({ hasher: failing });
+
+    const { res } = await w.step1(m, sa1, { ip: IPA });
+    expect(res.status).toBe(200);
+    expect(await storedHash(w, sa1.account.id)).toBe(oldHash);
+    expect(await w.auditCounts()).toEqual(counts);
+    const lines = eventsOf(m, 'staff_password_rehash_failed');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      accountId: sa1.account.id,
+      ip: IPA,
+      requestId: res.headers['x-request-id'],
+      errorName: 'Error',
+    });
+    expectNoSecret(m.logs.text, [sa1.password, oldHash]);
+
+    // A failed audit write of the rehash is also a failed rehash, not a failed login.
+    const m2 = await w.m();
+    const blocked = await withBlockedAudit(w, 'staff.password_rehash', () =>
+      w.step1(m2, sa1, { ip: IPB }),
+    );
+    expect(blocked.res.status).toBe(200);
+    expect(eventsOf(m2, 'staff_password_rehash_failed')).toHaveLength(1);
+    expect(await storedHash(w, sa1.account.id)).toBe(oldHash);
   });
 });
