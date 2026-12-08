@@ -51,14 +51,17 @@ function sampleCF(): TestCandidate {
   };
 }
 
-/** H, G, M, West Bengal, service 3/6/0, born 2002-10-01: fails only min_age_after_service. */
+/**
+ * H, G, M, West Bengal, service 3/6/0, born 2003-01-02: fails only min_age_after_service (age 20 −
+ * 3 = 17). Owner decision O4 (2026-12-08): whole years; born 2002-10-01 (the case before O4) now meets.
+ */
 function o4Values(): Record<string, unknown> {
   return {
     ...sample32(),
     service_group: 'H',
     service_years: 3,
     service_months: 6,
-    birth_date: '2002-10-01',
+    birth_date: '2003-01-02',
   };
 }
 

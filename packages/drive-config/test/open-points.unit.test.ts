@@ -86,12 +86,6 @@ function optionsOf(part: readonly string[]): string[] {
   return options;
 }
 
-/** The candidate ids of a line `Legacy differences: ...`. */
-function idsOf(differences: string): string[] {
-  const match = /^[0-9]+ test candidates? \((.*)\)$/.exec(differences);
-  return match?.[1] === undefined ? [] : match[1].split(', ');
-}
-
 /** The `<drive>/<candidate id>` of each committed candidate with the open point `point`. */
 function committedCandidatesOf(point: string, legacy: 'null' | 'any'): string[] {
   const ids: string[] = [];
@@ -143,22 +137,14 @@ describe('drive-config open-points', () => {
     expect(again.out).toEqual(run.out);
   });
 
-  it('TC-R1-10-73 (owner list) O4 shows the 10 test candidates with a legacy difference', async () => {
+  it('TC-R1-10-73 (owner list) O4 shows no legacy difference (owner decision O4, whole years)', async () => {
+    // Owner decision O4 (2026-12-08): whole years of service as legacy. The 5 cases of each drive
+    // that differed with the exact service length now have the legacy result.
     const run = await cli(['open-points', '--root', REPO_DRIVES_ROOT]);
     expect(run.code).toBe(0);
     const part = partsOf(run.out).get('O4') ?? [];
-    const differences = lineOf(part, 'Legacy differences');
-    const ids = ['02', '03', '04', '07', '08'];
-    expect(differences).toBe(
-      `10 test candidates (${[
-        ...ids.map((id) => `kp_cons_2024/c32-73-${id}`),
-        ...ids.map((id) => `wbp_cons_2024/c34-73-${id}`),
-      ].join(', ')})`,
-    );
-    // The 3 cases of each drive with the legacy result are not shown.
-    for (const id of committedCandidatesOf('O4', 'any')) {
-      expect(idsOf(differences).includes(id)).toBe(!/-73-0[156]$/.test(id));
-    }
+    expect(lineOf(part, 'Legacy differences')).toBe('0 test candidates');
+    expect(committedCandidatesOf('O4', 'any')).toHaveLength(16);
   });
 
   it('TC-R1-10-78 (owner list) O5 shows the candidates with no legacy result', async () => {

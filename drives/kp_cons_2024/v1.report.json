@@ -9055,7 +9055,7 @@
           "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2003-01-03"
+            "bornOnOrBefore": "2004-01-01"
           }
         },
         {
@@ -9644,7 +9644,7 @@
     },
     {
       "id": "c32-72-09",
-      "overall": "unknown",
+      "overall": "not_eligible",
       "ageResult": "meets",
       "bandId": "hg_g_mf",
       "limits": {
@@ -9662,7 +9662,7 @@
         },
         {
           "ruleId": "min_service",
-          "outcome": "unknown",
+          "outcome": "does_not_meet",
           "limits": {
             "years": 3,
             "months": 0,
@@ -9671,10 +9671,10 @@
         },
         {
           "ruleId": "min_age_after_service",
-          "outcome": "unknown",
+          "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": null
+            "bornOnOrBefore": "2004-01-01"
           }
         },
         {
@@ -9685,11 +9685,10 @@
           }
         }
       ],
-      "failedRules": [],
-      "unknownRules": [
-        "min_service",
-        "min_age_after_service"
+      "failedRules": [
+        "min_service"
       ],
+      "unknownRules": [],
       "fieldErrors": [
         {
           "path": "values.service_days",
@@ -9742,7 +9741,7 @@
     },
     {
       "id": "c32-72-10",
-      "overall": "unknown",
+      "overall": "not_eligible",
       "ageResult": "meets",
       "bandId": "hg_g_mf",
       "limits": {
@@ -9760,7 +9759,7 @@
         },
         {
           "ruleId": "min_service",
-          "outcome": "unknown",
+          "outcome": "does_not_meet",
           "limits": {
             "years": 3,
             "months": 0,
@@ -9769,10 +9768,10 @@
         },
         {
           "ruleId": "min_age_after_service",
-          "outcome": "unknown",
+          "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": null
+            "bornOnOrBefore": "2004-01-01"
           }
         },
         {
@@ -9783,11 +9782,10 @@
           }
         }
       ],
-      "failedRules": [],
-      "unknownRules": [
-        "min_service",
-        "min_age_after_service"
+      "failedRules": [
+        "min_service"
       ],
+      "unknownRules": [],
       "fieldErrors": [
         {
           "path": "values.service_months",
@@ -9968,7 +9966,7 @@
           "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-07-01"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10025,7 +10023,7 @@
     },
     {
       "id": "c32-73-02",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
       "bandId": "hg_g_mf",
       "limits": {
@@ -10052,10 +10050,10 @@
         },
         {
           "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
+          "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-07-01"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10066,9 +10064,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -10114,7 +10110,7 @@
     },
     {
       "id": "c32-73-03",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
       "bandId": "hg_g_mf",
       "limits": {
@@ -10141,10 +10137,10 @@
         },
         {
           "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
+          "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-07-01"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10155,9 +10151,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -10203,7 +10197,7 @@
     },
     {
       "id": "c32-73-04",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
       "bandId": "hg_g_mf",
       "limits": {
@@ -10230,10 +10224,10 @@
         },
         {
           "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
+          "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-07-01"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10244,9 +10238,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -10322,7 +10314,7 @@
           "outcome": "does_not_meet",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-07-01"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10411,7 +10403,7 @@
           "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-01-03"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10468,7 +10460,7 @@
     },
     {
       "id": "c32-73-07",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
       "bandId": "hg_g_mf",
       "limits": {
@@ -10495,10 +10487,10 @@
         },
         {
           "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
+          "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-01-03"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10509,9 +10501,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -10557,7 +10547,7 @@
     },
     {
       "id": "c32-73-08",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
       "bandId": "hg_g_mf",
       "limits": {
@@ -10584,10 +10574,10 @@
         },
         {
           "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
+          "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-01-03"
+            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10598,9 +10588,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -13949,9 +13937,9 @@
         "overall": "eligible"
       },
       "actual": {
-        "overall": "not_eligible"
+        "overall": "eligible"
       },
-      "differsFromLegacy": true
+      "differsFromLegacy": false
     },
     {
       "candidateId": "c32-73-03",
@@ -13960,9 +13948,9 @@
         "overall": "eligible"
       },
       "actual": {
-        "overall": "not_eligible"
+        "overall": "eligible"
       },
-      "differsFromLegacy": true
+      "differsFromLegacy": false
     },
     {
       "candidateId": "c32-73-04",
@@ -13971,9 +13959,9 @@
         "overall": "eligible"
       },
       "actual": {
-        "overall": "not_eligible"
+        "overall": "eligible"
       },
-      "differsFromLegacy": true
+      "differsFromLegacy": false
     },
     {
       "candidateId": "c32-73-05",
@@ -14004,9 +13992,9 @@
         "overall": "eligible"
       },
       "actual": {
-        "overall": "not_eligible"
+        "overall": "eligible"
       },
-      "differsFromLegacy": true
+      "differsFromLegacy": false
     },
     {
       "candidateId": "c32-73-08",
@@ -14015,9 +14003,9 @@
         "overall": "eligible"
       },
       "actual": {
-        "overall": "not_eligible"
+        "overall": "eligible"
       },
-      "differsFromLegacy": true
+      "differsFromLegacy": false
     },
     {
       "candidateId": "c32-76-13",

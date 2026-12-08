@@ -1,89 +1,40 @@
 import { evaluateCondition } from './conditions.js';
 import type { UsableValue } from './conditions.js';
-import { formatIsoDate, minusDays, minusMonths, minusYears, parseIsoDate } from './dates.js';
+import { formatIsoDate, minusYears, parseIsoDate } from './dates.js';
 import type { CivilDate } from './dates.js';
-import type { AgeBand, RuleConfig, RuleResult } from './types.js';
+import type { AgeBand, RuleConfig, RuleResult, ServiceLength } from './types.js';
 
 type Used = ReadonlyMap<string, UsableValue>;
 
-/** Largest service values for which the date arithmetic is safe (loop size and year range). */
+/** Largest number of service years for which the rules give a result (owner decision O4). */
 const MAX_SERVICE_YEARS = 1000;
-const MAX_SERVICE_MONTHS = 12_000;
-const MAX_SERVICE_DAYS = 366_000;
-
-interface Service {
-  years: number;
-  months: number;
-  days: number;
-}
-
-/** The usable service values of a band, or null when 1 of them is not usable. */
-function readService(band: AgeBand, used: Used): Service | null {
-  const fields = band.serviceFields;
-  if (fields === undefined) {
-    return null;
-  }
-  const years = used.get(fields.years);
-  const months = used.get(fields.months);
-  const days = used.get(fields.days);
-  if (typeof years !== 'number' || typeof months !== 'number' || typeof days !== 'number') {
-    return null;
-  }
-  return { years, months, days };
-}
-
-/** True when the 3 numbers are whole, not negative and small enough for the date arithmetic. */
-function isSafeService(service: Service): boolean {
-  return (
-    Number.isInteger(service.years) &&
-    Number.isInteger(service.months) &&
-    Number.isInteger(service.days) &&
-    service.years >= 0 &&
-    service.months >= 0 &&
-    service.days >= 0 &&
-    service.years <= MAX_SERVICE_YEARS &&
-    service.months <= MAX_SERVICE_MONTHS &&
-    service.days <= MAX_SERVICE_DAYS
-  );
-}
 
 /**
- * The start of a service of this length: the reference date minus the years, then the months, then
- * the days. The values need not be normalised (14 months and 400 days are valid).
+ * The value of the service years of a band, or null when it is not a usable number. Owner decision
+ * O4 (2026-12-08, R1-10 PR #36), the legacy whole-years rule: the service of a band is its whole
+ * years only; the months and the days of the service are not read.
  */
-function serviceStart(reference: CivilDate, service: Service): CivilDate {
-  return minusDays(
-    minusMonths(minusYears(reference, service.years, 'back'), service.months),
-    service.days,
-  );
+function readServiceYears(band: AgeBand, used: Used): number | null {
+  const field = band.serviceFields?.years;
+  const years = field === undefined ? undefined : used.get(field);
+  return typeof years === 'number' ? years : null;
 }
 
-/** True when date `a` is on or before date `b`. */
-function onOrBefore(a: CivilDate, b: CivilDate): boolean {
-  if (a.y !== b.y) {
-    return a.y < b.y;
-  }
-  if (a.m !== b.m) {
-    return a.m < b.m;
-  }
-  return a.d <= b.d;
+/** True when the years are whole, not negative and not more than the largest number. */
+function isSafeYears(years: number): boolean {
+  return Number.isInteger(years) && years >= 0 && years <= MAX_SERVICE_YEARS;
 }
 
-/** The rule `min_service`: the service starts on or before the start of the limit. */
-function minServiceRule(limit: Service, reference: CivilDate, service: Service | null): RuleResult {
+/** The rule `min_service`: the whole years of service are at least the years of the limit. */
+function minServiceRule(limit: ServiceLength, years: number | null): RuleResult {
   let outcome: RuleResult['outcome'] = 'unknown';
-  if (service !== null && isSafeService(service)) {
-    outcome = onOrBefore(serviceStart(reference, service), serviceStart(reference, limit))
-      ? 'meets'
-      : 'does_not_meet';
+  if (years !== null && isSafeYears(years)) {
+    outcome = years >= limit.years ? 'meets' : 'does_not_meet';
   }
   return {
     ruleId: 'min_service',
     outcome,
-    value:
-      service === null
-        ? null
-        : { years: service.years, months: service.months, days: service.days },
+    value: years === null ? null : { years },
     limits: { years: limit.years, months: limit.months, days: limit.days },
   };
 }
@@ -110,46 +61,41 @@ function bandRules(
       limits: { bornOnOrAfter: after, bornOnOrBefore: before },
     },
   ];
-  const service = readService(band, used);
+  const years = readServiceYears(band, used);
   if (band.minService !== undefined) {
-    rules.push(minServiceRule(band.minService, reference, service));
+    rules.push(minServiceRule(band.minService, years));
   }
   if (band.minAgeAfterService !== undefined) {
-    rules.push(minAgeAfterService(band.minAgeAfterService, reference, birthDate, service));
+    rules.push(minAgeAfterService(band.minAgeAfterService, reference, birthDate, years));
   }
   return rules;
 }
 
-/** The rule `min_age_after_service` when the service start cannot be found. */
-function unknownAfterService(minYears: number): RuleResult {
-  return {
-    ruleId: 'min_age_after_service',
-    outcome: 'unknown',
-    value: null,
-    limits: { minYears, bornOnOrBefore: null },
-  };
-}
-
+/**
+ * The rule `min_age_after_service`: the age in whole years on the reference date minus the whole
+ * years of service is at least `minYears`. That is: born on or before the reference date minus
+ * `minYears` + the years of service (29 February goes back to 28 February, as for the bands).
+ */
 function minAgeAfterService(
   minYears: number,
   reference: CivilDate,
   birthDate: string | null,
-  service: Service | null,
+  years: number | null,
 ): RuleResult {
-  if (service === null || !isSafeService(service)) {
-    return unknownAfterService(minYears);
+  if (years === null || !isSafeYears(years)) {
+    return {
+      ruleId: 'min_age_after_service',
+      outcome: 'unknown',
+      value: null,
+      limits: { minYears, bornOnOrBefore: null },
+    };
   }
-  const start = serviceStart(reference, service);
-  const before = minusYears(start, minYears, 'back');
-  if (before.y < 1) {
-    return unknownAfterService(minYears);
-  }
-  const beforeText = formatIsoDate(before);
+  const before = formatIsoDate(minusYears(reference, minYears + years, 'back'));
   return {
     ruleId: 'min_age_after_service',
-    outcome: birthDate === null ? 'unknown' : birthDate <= beforeText ? 'meets' : 'does_not_meet',
-    value: birthDate === null ? null : { birthDate, serviceStart: formatIsoDate(start) },
-    limits: { minYears, bornOnOrBefore: beforeText },
+    outcome: birthDate === null ? 'unknown' : birthDate <= before ? 'meets' : 'does_not_meet',
+    value: birthDate === null ? null : { birthDate, serviceYears: years },
+    limits: { minYears, bornOnOrBefore: before },
   };
 }
 
