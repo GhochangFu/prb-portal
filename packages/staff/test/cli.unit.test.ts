@@ -1,0 +1,216 @@
+// The command line of the staff accounts (R1-07) with a fake bootstrap: the arguments, the
+// settings and the redaction of each line. No database.
+import { describe, expect, it } from 'vitest';
+import {
+  FIRST_PASSWORD_ALPHABET,
+  StaffBootstrapError,
+  StaffConflictError,
+  newFirstPassword,
+  runStaffCli,
+} from '../src/index.js';
+import type { StaffCliDeps } from '../src/index.js';
+
+const USAGE = 'usage: create-super-admin --email <email> --name <name>';
+// A URL of a server that is never used: the fake bootstrap does not connect.
+const ENV = { MIGRATION_DATABASE_URL: 'postgres://prb_migrator:pw-unit@127.0.0.1:1/prb_central' };
+
+interface BootstrapInput {
+  email: string;
+  name: string;
+}
+
+interface Run {
+  code: number;
+  out: string[];
+  err: string[];
+  calls: BootstrapInput[];
+}
+
+type Bootstrap = NonNullable<StaffCliDeps['bootstrap']>;
+
+function fakeBootstrap(
+  calls: BootstrapInput[],
+  result: () => Promise<{ id: string; firstPassword: string }> = () =>
+    Promise.resolve({ id: '00000000-0000-4000-8000-000000000001', firstPassword: 'x' }),
+): Bootstrap {
+  return (_db, input) => {
+    calls.push({ email: input.email, name: input.name });
+    return result();
+  };
+}
+
+async function run(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv = ENV,
+  result?: () => Promise<{ id: string; firstPassword: string }>,
+): Promise<Run> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const calls: BootstrapInput[] = [];
+  const code = await runStaffCli(
+    args,
+    env,
+    {
+      out: (line) => out.push(line),
+      err: (line) => err.push(line),
+    },
+    { bootstrap: fakeBootstrap(calls, result) },
+  );
+  return { code, out, err, calls };
+}
+
+function command(email: string | undefined, name: string | undefined): string[] {
+  return [
+    'create-super-admin',
+    ...(email === undefined ? [] : ['--email', email]),
+    ...(name === undefined ? [] : ['--name', name]),
+  ];
+}
+
+function expectRefused(result: Run, line: string, value?: string): void {
+  expect(result.code).toBe(1);
+  expect(result.out).toEqual([]);
+  expect(result.err).toEqual([`${line}. ${USAGE}`]);
+  expect(result.calls).toEqual([]);
+  if (value !== undefined && value !== '') expect(result.err.join('\n')).not.toContain(value);
+}
+
+// An e-mail of `length` characters: a local part of 64 characters and a long domain.
+function emailOf(length: number): string {
+  const local = 'a'.repeat(64);
+  const tail = '.example.test';
+  return `${local}@${'d'.repeat(length - local.length - 1 - tail.length)}${tail}`;
+}
+
+describe('runStaffCli', () => {
+  it('TC-R1-07-14 bad arguments give exit code 1 and a usage line with the option name only', async () => {
+    // (a) no --email.
+    expectRefused(await run(command(undefined, 'RINA DAS')), 'option --email is missing');
+    // (b) an e-mail that is not valid.
+    expectRefused(
+      await run(command('not-an-email', 'RINA DAS')),
+      'option --email is not valid',
+      'not-an-email',
+    );
+    // (c) an empty name, and no name.
+    expectRefused(await run(command('sa1@prb.example.test', '')), 'option --name is not valid');
+    expectRefused(
+      await run(command('sa1@prb.example.test', undefined)),
+      'option --name is missing',
+    );
+
+    // (d) 200 code points pass, 201 do not.
+    const name200 = 'অ'.repeat(200);
+    const ok200 = await run(command('sa1@prb.example.test', name200));
+    expect(ok200.code).toBe(0);
+    expect(ok200.calls).toEqual([{ email: 'sa1@prb.example.test', name: name200 }]);
+    const name201 = 'অ'.repeat(201);
+    expectRefused(
+      await run(command('sa1@prb.example.test', name201)),
+      'option --name is not valid',
+      name201,
+    );
+
+    // (e) a password never comes from the command line.
+    const withPassword = await run([
+      ...command('sa1@prb.example.test', 'RINA DAS'),
+      '--password',
+      'Secret123',
+    ]);
+    expectRefused(withPassword, 'unknown option --password', 'Secret123');
+    const inline = await run([
+      ...command('sa1@prb.example.test', 'RINA DAS'),
+      '--password=Secret123',
+    ]);
+    expectRefused(inline, 'unknown option --password', 'Secret123');
+
+    // (f) the name is stored in NFC.
+    for (const name of ['অনন্যা মণ্ডল', 'শোভা মণ্ডল']) {
+      const nfd = name.normalize('NFD');
+      const result = await run(command('sa1@prb.example.test', nfd));
+      expect(result.code).toBe(0);
+      expect(result.calls).toEqual([
+        { email: 'sa1@prb.example.test', name: name.normalize('NFC') },
+      ]);
+    }
+    expect('শোভা মণ্ডল'.normalize('NFD')).not.toBe('শোভা মণ্ডল'.normalize('NFC'));
+
+    // (g) an e-mail of 254 characters passes, 255 do not.
+    const email254 = emailOf(254);
+    expect(email254).toHaveLength(254);
+    const ok254 = await run(command(email254, 'RINA DAS'));
+    expect(ok254.code).toBe(0);
+    expect(ok254.calls).toEqual([{ email: email254, name: 'RINA DAS' }]);
+    const email255 = emailOf(255);
+    expect(email255).toHaveLength(255);
+    expectRefused(
+      await run(command(email255, 'RINA DAS')),
+      'option --email is not valid',
+      email255,
+    );
+
+    // No command, and another command.
+    expectRefused(await run([]), 'unknown command');
+    expectRefused(await run(['drop-all', '--email', 'sa1@prb.example.test']), 'unknown command');
+  });
+
+  it('TC-R1-07-15 the settings and each line: names only, no URL password, a new first password each run', async () => {
+    // (a) no MIGRATION_DATABASE_URL.
+    const noUrl = await run(command('sa1@prb.example.test', 'RINA DAS'), {});
+    expect(noUrl.code).toBe(1);
+    expect(noUrl.out).toEqual([]);
+    expect(noUrl.err).toEqual(['Invalid or missing settings: MIGRATION_DATABASE_URL']);
+    expect(noUrl.calls).toEqual([]);
+
+    // (b) an error with the URL and its password.
+    const env = { MIGRATION_DATABASE_URL: 'postgres://u:pw-XYZ@db/x' };
+    const failed = await run(command('sa1@prb.example.test', 'RINA DAS'), env, () =>
+      Promise.reject(new Error('connect to postgres://u:pw-XYZ@db/x failed')),
+    );
+    expect(failed.code).toBe(1);
+    expect(failed.out).toEqual([]);
+    expect(failed.err).toHaveLength(1);
+    expect(failed.err[0]).toMatch(/^unexpected error: /);
+    expect(failed.err[0]).toContain('***');
+    expect(failed.err[0]).not.toContain('pw-XYZ');
+    // The password alone, not in a URL.
+    const bare = await run(command('sa1@prb.example.test', 'RINA DAS'), env, () =>
+      Promise.reject(new Error('password pw-XYZ was refused')),
+    );
+    expect(bare.err.join('\n')).not.toContain('pw-XYZ');
+    expect(bare.err.join('\n')).toContain('***');
+
+    // The 2 known refusals: a fixed line each.
+    const exists = await run(command('sa1@prb.example.test', 'RINA DAS'), ENV, () =>
+      Promise.reject(new StaffBootstrapError()),
+    );
+    expect(exists.code).toBe(1);
+    expect(exists.err).toEqual(['a super admin exists']);
+    const inUse = await run(command('sa1@prb.example.test', 'RINA DAS'), ENV, () =>
+      Promise.reject(new StaffConflictError('email')),
+    );
+    expect(inUse.code).toBe(1);
+    expect(inUse.err).toEqual(['the e-mail address is in use']);
+
+    // (c) 2 normal runs: a new first password each time, only on the output stream.
+    const passwords: string[] = [];
+    for (const email of ['sa1@prb.example.test', 'sa2@prb.example.test']) {
+      const result = await run(command(email, 'RINA DAS'), ENV, () =>
+        Promise.resolve({
+          id: '00000000-0000-4000-8000-000000000001',
+          firstPassword: newFirstPassword(),
+        }),
+      );
+      expect(result.code).toBe(0);
+      expect(result.err).toEqual([]);
+      expect(result.out).toHaveLength(2);
+      expect(result.out[0]).toBe(`super admin ${email}: created`);
+      const match = /^first password: (.{20})$/.exec(result.out[1] ?? '');
+      const password = match?.[1] ?? '';
+      expect(password).toHaveLength(20);
+      for (const char of password) expect(FIRST_PASSWORD_ALPHABET).toContain(char);
+      passwords.push(password);
+    }
+    expect(passwords[0]).not.toBe(passwords[1]);
+  });
+});
