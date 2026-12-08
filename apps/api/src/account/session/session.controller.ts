@@ -17,14 +17,14 @@ import {
 } from '@nestjs/common';
 import { AccountRuleError, PASSWORD_MAX, parseLogin, type LoginId } from '@prb/accounts';
 import { errorFields } from '@prb/audit';
-import { LOGGER, cookieText, cookieValue } from '@prb/http';
+import { LOGGER, clientIpOf, cookieText, cookieValue, requestIdOf } from '@prb/http';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
 import { loginAuditContextOf } from '../../audit/request-audit.js';
 import { Public } from '../../common/public.decorator.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { enforceBotCheck } from '../bot-check.gate.js';
-import { clientIpOf, requestIdOf, sessionOf } from '../request.js';
+import { sessionOf } from '../request.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import { LoginService } from './login.service.js';
 import { NoSessionTouch } from './no-touch.decorator.js';

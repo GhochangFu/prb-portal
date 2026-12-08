@@ -1,9 +1,11 @@
-// The registration, steps 1 and 2 (owner decision 3): the name, the date of birth and the mobile
-// number with its OTP token, then the e-mail address with its OTP token. The draft is only in
-// Redis: no step writes a PostgreSQL row before the complete. A taken mobile number or e-mail
-// address gives 409 account_exists only after its token is consumed (owner answer Q5, Review Focus
-// 5). The log lines have only the masked recipient and the request ID: never the name, the date
-// of birth, the full mobile number or e-mail address, a token or the registrationId.
+// The registration (owner decision 3): step 1 (the name, the date of birth and the mobile number
+// with its OTP token), step 2 (the e-mail address with its OTP token) and step 3 (the password: the
+// account, the session and the notices). The draft is only in Redis: the complete writes the first
+// PostgreSQL row. A taken mobile number or e-mail address gives 409 account_exists only after its
+// token is consumed (owner answer Q5, Review Focus 5). The log lines have only the masked recipient,
+// the account ID, the IP address and the request ID: never the name, the date of birth, the full
+// mobile number or e-mail address, a password, a hash, a token or the registrationId.
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   HttpException,
@@ -12,18 +14,28 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
+  ACCOUNT_OBJECT_TYPE,
+  AccountConflictError,
   AccountRuleError,
   accountHasEmail,
   accountHasMobile,
   checkDateOfBirth,
+  checkPasswordRules,
+  insertAccount,
   normalizeName,
+  normalizePassword,
+  type CandidateAccount,
 } from '@prb/accounts';
-import { errorFields } from '@prb/audit';
-import { CodedHttpException, LOGGER } from '@prb/http';
+import { errorFields, withAudit } from '@prb/audit';
+import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import { NotifyError, maskRecipient, normalizeRecipient } from '@prb/notify';
+import type { Request } from 'express';
 import type { Logger } from 'pino';
+import { anonymousAuditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
+import { sendNotices } from '../notices.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
+import type { RegistrationDraft } from './draft.store.js';
 import type { RegistrationEmailDto, RegistrationStartDto } from './registration.dto.js';
 
 // The values of step 1 after the rules: the name and the mobile number in their normal forms.
@@ -46,6 +58,17 @@ export interface StartResult {
   expiresInSeconds: number;
 }
 
+export interface CompleteResult {
+  registrationNumber: string;
+  token: string; // the session token, only for the cookie
+}
+
+// The values of a request for the log lines.
+export interface RequestFields {
+  ip: string;
+  requestId: string | null;
+}
+
 // The value of a rule, or 400 when the rule refuses it. The error has no part of the value.
 function ruled<T>(rule: () => T): T {
   try {
@@ -56,6 +79,39 @@ function ruled<T>(rule: () => T): T {
     }
     throw error;
   }
+}
+
+// The NFC form of the password, after the password rules with the data of the draft. Throws
+// CodedHttpException (422) with the code of the rule: password_too_short, password_too_long or
+// password_personal_data.
+function ruledPassword(password: string, draft: RegistrationDraft): string {
+  try {
+    const normal = normalizePassword(password);
+    checkPasswordRules(normal, draft);
+    return normal;
+  } catch (error) {
+    if (error instanceof AccountRuleError) {
+      const { code } = error;
+      if (
+        code === 'password_too_short' ||
+        code === 'password_too_long' ||
+        code === 'password_personal_data'
+      ) {
+        throw new CodedHttpException(422, code);
+      }
+    }
+    throw error;
+  }
+}
+
+// The draft without the e-mail address.
+function withoutEmail(draft: RegistrationDraft): RegistrationDraft {
+  return {
+    name: draft.name,
+    dateOfBirth: draft.dateOfBirth,
+    mobile: draft.mobile,
+    expiresAt: draft.expiresAt,
+  };
 }
 
 @Injectable()
@@ -86,8 +142,8 @@ export class RegistrationService {
 
   // Step 1, after the bot check. Throws CodedHttpException: 422 verification_invalid, 409
   // account_exists.
-  start(input: StartInput, requestId: string | null): Promise<StartResult> {
-    return this.guarded(requestId, async () => {
+  start(input: StartInput, fields: RequestFields): Promise<StartResult> {
+    return this.guarded(fields.requestId, async () => {
       const { otp, db, drafts } = this.runtime;
       const consumed = await otp.consumeVerification({
         purpose: 'registration',
@@ -108,7 +164,8 @@ export class RegistrationService {
         {
           event: 'registration_started',
           recipientMasked: maskRecipient('sms', input.mobile),
-          requestId,
+          ip: fields.ip,
+          requestId: fields.requestId,
         },
         'registration started',
       );
@@ -141,9 +198,110 @@ export class RegistrationService {
     });
   }
 
-  // An error of Redis or of the store gives 1 log line (the name and the code of the error) and
-  // InternalServerErrorException (500): its message never goes to the error filter.
-  private async guarded<T>(requestId: string | null, work: () => Promise<T>): Promise<T> {
+  // Step 3. A refused password keeps the draft. The claim takes the draft in 1 step, so only 1
+  // complete of a draft makes an account. Throws CodedHttpException: 422 registration_expired, 422
+  // registration_incomplete, 422 password_too_short | password_too_long | password_personal_data,
+  // 409 account_exists.
+  complete(
+    input: { registrationId: string; password: string },
+    req: Request,
+  ): Promise<CompleteResult> {
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
+      const { drafts, hasher, db, sessions, now } = this.runtime;
+      const { registrationId } = input;
+      const ip = clientIpOf(req);
+      const draft = await drafts.read(registrationId);
+      if (draft === undefined) throw new CodedHttpException(422, 'registration_expired');
+      if (draft.email === undefined) throw new CodedHttpException(422, 'registration_incomplete');
+      const password = ruledPassword(input.password, draft);
+      // The ID of the new account is made here, so the audit context has it as the objectId. The
+      // context is made before the claim: a bad req.ip (400) does not take the draft.
+      const id = randomUUID();
+      const context = anonymousAuditContextOf(req, {
+        action: 'account.register',
+        objectType: ACCOUNT_OBJECT_TYPE,
+        objectId: id,
+      });
+      const claimed = await drafts.claim(registrationId);
+      if (claimed === undefined) throw new CodedHttpException(422, 'registration_expired');
+      const { email } = claimed;
+      // Another complete of the draft lost its e-mail address to a taken address in the meantime.
+      if (email === undefined) {
+        await drafts.restore(registrationId, claimed);
+        throw new CodedHttpException(422, 'registration_incomplete');
+      }
+
+      let account: CandidateAccount;
+      try {
+        const passwordHash = await hasher.hash(password);
+        account = await withAudit(
+          db,
+          context,
+          (trx) =>
+            insertAccount(trx, {
+              id,
+              name: claimed.name,
+              dateOfBirth: claimed.dateOfBirth,
+              mobile: claimed.mobile,
+              email,
+              passwordHash,
+              now: now(),
+            }),
+          {
+            newValue: (a) => ({
+              registrationNumber: a.registrationNo,
+              mobile: a.mobile,
+              email: a.email,
+            }),
+          },
+        );
+      } catch (error) {
+        if (error instanceof AccountConflictError) {
+          // Another account took the e-mail address in the meantime: the draft comes back without
+          // it, so a new e-mail step can complete it. A taken mobile number ends the draft.
+          if (error.field === 'email') await drafts.restore(registrationId, withoutEmail(claimed));
+          throw new CodedHttpException(409, 'account_exists');
+        }
+        await this.restoreAfter(registrationId, claimed);
+        throw error;
+      }
+
+      const { token } = await sessions.create(account.id);
+      const variables = { registrationNumber: account.registrationNo };
+      await sendNotices(
+        this.runtime,
+        this.logger,
+        [
+          {
+            templateCode: 'account_registered_sms',
+            channel: 'sms',
+            recipient: account.mobile,
+            variables,
+            purpose: 'account_registered',
+          },
+          {
+            templateCode: 'account_registered_email',
+            channel: 'email',
+            recipient: account.email,
+            variables,
+            purpose: 'account_registered',
+          },
+        ],
+        requestId,
+      );
+      this.logger.info(
+        { event: 'registration_completed', accountId: account.id, ip, requestId },
+        'registration completed',
+      );
+      return { registrationNumber: account.registrationNo, token };
+    });
+  }
+
+  // Runs work. An error of Redis, of the store or of the gate gives 1 log line registration_failed
+  // (the name and the code of the error) and InternalServerErrorException (500): its message never
+  // goes to the error filter. This is the only place of the log line registration_failed.
+  async guarded<T>(requestId: string | null, work: () => Promise<T>): Promise<T> {
     try {
       return await work();
     } catch (error) {
@@ -153,6 +311,17 @@ export class RegistrationService {
         'registration failed',
       );
       throw new InternalServerErrorException();
+    }
+  }
+
+  // Puts the draft back after an error of the hash or of the write, with its old end. The caller
+  // throws the first error, so the log line has that error. An error of this restore is not
+  // reported: the person can start the registration again.
+  private async restoreAfter(registrationId: string, draft: RegistrationDraft): Promise<void> {
+    try {
+      await this.runtime.drafts.restore(registrationId, draft);
+    } catch {
+      // The first error goes to the log line.
     }
   }
 }

@@ -1,6 +1,6 @@
-// The bodies of the registration steps 1 and 2. The ValidationPipe refuses a body with another key
-// or with a missing key (400). The lengths count UTF-16 units (a pattern without the flag u), so a
-// long text is refused before any other work. The rules of @prb/accounts and of @prb/notify then
+// The bodies of the registration steps 1, 2 and 3. The ValidationPipe refuses a body with another
+// key or with a missing key (400). The lengths count UTF-16 units (a pattern without the flag u), so
+// a long text is refused before any other work. The rules of @prb/accounts and of @prb/notify then
 // check the form of each value.
 import { IsObject, IsOptional, IsString, Matches } from 'class-validator';
 
@@ -47,4 +47,16 @@ export class RegistrationEmailDto {
   @IsString()
   @Matches(/^[\s\S]{1,100}$/)
   verificationToken!: string;
+}
+
+export class RegistrationCompleteDto {
+  // 1 to 100 units. The draft store gives no draft for a value of another form.
+  @IsString()
+  @Matches(/^[\s\S]{1,100}$/)
+  registrationId!: string;
+
+  // At most 512 units. normalizePassword and checkPasswordRules then check the password (422).
+  @IsString()
+  @Matches(/^[\s\S]{0,512}$/)
+  password!: string;
 }

@@ -149,12 +149,14 @@ export async function accountHasEmail(db: Db, email: string): Promise<boolean> {
   return exists(db, sql`email = ${email}`);
 }
 
-// Call it inside withAudit. id is a new random UUID. The registration number comes from
+// Call it inside withAudit. id is the given UUID (the caller makes it before withAudit, for the
+// objectId of the audit context), or a new random UUID. The registration number comes from
 // nextval('public.candidate_registration_no_seq') and registrationNumber(now, value).
 // created_at, updated_at and password_changed_at are now. Throws AccountConflictError.
 export async function insertAccount(
   trx: Transaction<unknown>,
   input: {
+    id?: string;
     name: string;
     dateOfBirth: string;
     mobile: string;
@@ -170,7 +172,7 @@ export async function insertAccount(
   const result = await write(() =>
     sql<AccountRow>`insert into public.candidate_account (id, registration_no, name,
       date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at)
-    values (${randomUUID()}::uuid, ${registrationNo}, ${input.name}, ${input.dateOfBirth}::date,
+    values (${input.id ?? randomUUID()}::uuid, ${registrationNo}, ${input.name}, ${input.dateOfBirth}::date,
       ${input.mobile}, ${input.email}, ${input.passwordHash}, ${input.now}, ${input.now},
       ${input.now})
     returning ${COLUMNS}`.execute(trx),

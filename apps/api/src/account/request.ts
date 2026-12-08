@@ -1,12 +1,10 @@
-// The values of a request of the candidate group: the client IP address and the request ID (the
-// functions of @prb/http, pre-flight ruling S8 (a)), and the session that LoginGuard found. The
-// body, the headers and the cookies of the caller never set the session: only LoginGuard sets it,
-// after the session store found the token.
+// The session of a request of the candidate group, which LoginGuard found. The body, the headers
+// and the cookies of the caller never set the session: only LoginGuard sets it, after the session
+// store found the token. The client IP address and the request ID come from @prb/http (pre-flight
+// ruling S8 (a)).
 import { UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import type { SessionRecord } from './session/session.store.js';
-
-export { clientIpOf, requestIdOf } from '@prb/http';
 
 export interface RequestSession {
   token: string;

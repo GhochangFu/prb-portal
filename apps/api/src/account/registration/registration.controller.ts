@@ -1,27 +1,21 @@
-// The registration routes of the candidate group, steps 1 and 2 (owner decision 3). They are
+// The registration routes of the candidate group, steps 1, 2 and 3 (owner decision 3). They are
 // public: a person who registers has no session. The start has the bot check (action
 // registration, design 16.1): after the rules of the body and before the token is consumed, so a
-// refused start (428) changes no token.
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpException,
-  Inject,
-  InternalServerErrorException,
-  Post,
-  Req,
-  Res,
-} from '@nestjs/common';
-import { errorFields } from '@prb/audit';
-import { LOGGER, requestIdOf } from '@prb/http';
+// refused start (428) changes no token. The complete sets the session cookie of the new account.
+import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import { LOGGER, clientIpOf, cookieText, requestIdOf } from '@prb/http';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
 import { Public } from '../../common/public.decorator.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { enforceBotCheck } from '../bot-check.gate.js';
+import { SESSION_COOKIE } from '../session/session.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
-import { RegistrationEmailDto, RegistrationStartDto } from './registration.dto.js';
+import {
+  RegistrationCompleteDto,
+  RegistrationEmailDto,
+  RegistrationStartDto,
+} from './registration.dto.js';
 import { RegistrationService, type StartResult } from './registration.service.js';
 
 @Controller('candidate/v1/registration')
@@ -41,19 +35,12 @@ export class RegistrationController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<StartResult> {
     const input = this.registrations.startInput(body);
-    const requestId = requestIdOf(req);
-    try {
-      await enforceBotCheck(this.runtime, this.logger, req, res, 'registration', body.botCheck);
-    } catch (error) {
-      // An error of the gate (Redis) gives 1 log line and 500.
-      if (error instanceof HttpException) throw error;
-      this.logger.error(
-        { event: 'registration_failed', ...errorFields(error), requestId },
-        'registration failed',
-      );
-      throw new InternalServerErrorException();
-    }
-    return this.registrations.start(input, requestId);
+    const fields = { ip: clientIpOf(req), requestId: requestIdOf(req) };
+    // An error of the gate (Redis) gives the log line of the service and 500.
+    await this.registrations.guarded(fields.requestId, () =>
+      enforceBotCheck(this.runtime, this.logger, req, res, 'registration', body.botCheck),
+    );
+    return this.registrations.start(input, fields);
   }
 
   @Public()
@@ -62,5 +49,22 @@ export class RegistrationController {
   async email(@Body() body: RegistrationEmailDto, @Req() req: Request): Promise<void> {
     const input = this.registrations.emailInput(body);
     await this.registrations.setEmail(input, requestIdOf(req));
+  }
+
+  @Public()
+  @Post('complete')
+  @HttpCode(201)
+  async complete(
+    @Body() body: RegistrationCompleteDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ registrationNumber: string }> {
+    const result = await this.registrations.complete(
+      { registrationId: body.registrationId, password: body.password },
+      req,
+    );
+    // append, not setHeader: an answer can set more than 1 cookie.
+    res.append('Set-Cookie', cookieText(SESSION_COOKIE, result.token));
+    return { registrationNumber: result.registrationNumber };
   }
 }

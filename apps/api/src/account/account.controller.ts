@@ -10,11 +10,11 @@ import {
 } from '@nestjs/common';
 import { findAccountById, type CandidateAccount } from '@prb/accounts';
 import { errorFields } from '@prb/audit';
-import { LOGGER } from '@prb/http';
+import { LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from './account.runtime.js';
-import { requestIdOf, sessionOf } from './request.js';
+import { sessionOf } from './request.js';
 import { ACCOUNT_RUNTIME } from './tokens.js';
 
 export interface AccountView {
