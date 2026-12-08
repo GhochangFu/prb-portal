@@ -25,10 +25,12 @@ import {
   STAFF_COOKIE,
   T0,
   code,
+  eventsOf,
   expectActor,
   expectError,
   expectNoSecret,
   setCookiesOf,
+  staffSessionKeys,
   stepOf,
   tokenIn,
   useStaffWorld,
@@ -137,6 +139,51 @@ async function usedAtOf(
   const row = (await codeRows(w, account)).find((r) => r.code_hash === hash);
   if (row === undefined) throw new Error('no row of the code');
   return row.used_at;
+}
+
+// Runs fn while a trigger refuses each insert of an audit_event row with the action.
+async function withBlockedAudit<T>(
+  w: StaffWorld,
+  action: 'staff.login' | 'staff.totp_enrolled',
+  fn: () => Promise<T>,
+): Promise<T> {
+  await w.central(async (c) => {
+    await c.query(
+      "create function test_block_audit() returns trigger language plpgsql as $$ begin if new.action = tg_argv[0] then raise exception 'test: audit blocked'; end if; return new; end $$",
+    );
+    await c.query(
+      `create trigger test_block_audit before insert on public.audit_event for each row execute function test_block_audit('${action}')`,
+    );
+  });
+  try {
+    return await fn();
+  } finally {
+    await w.central(async (c) => {
+      await c.query('drop trigger test_block_audit on public.audit_event');
+      await c.query('drop function test_block_audit()');
+    });
+  }
+}
+
+// The 2FA of the account is not active: no enabled time, no recovery code, no staff.totp_enrolled
+// event and no session in Redis.
+async function expectNotEnrolled(w: StaffWorld, account: StaffAccount): Promise<void> {
+  expect((await accountState(w, account)).totp_enabled_at).toBeNull();
+  expect(await codeRows(w, account)).toEqual([]);
+  expect(await w.auditEvents('staff.totp_enrolled')).toEqual([]);
+  expect(await staffSessionKeys(w)).toEqual([]);
+}
+
+// A new step 1, a new start and the verify with the code of the step of the clock: 200.
+async function enrolAgain(w: StaffWorld, m: ApiApp, seeded: Seeded): Promise<void> {
+  const { pending, secret } = await started(w, m, seeded);
+  const res = await m.send('post', ENROL_VERIFY, {
+    body: { code: code(secret, w.step()) },
+    cookie: pending,
+  });
+  expect(res.status).toBe(200);
+  expect((res.body as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
+  expect((await accountState(w, seeded.account)).totp_enabled_at).not.toBeNull();
 }
 
 function at(list: readonly string[], index: number): string {
@@ -281,6 +328,48 @@ describe('enrolment and recovery codes', () => {
     expect(await w.auditEvents('staff.login')).toHaveLength(1);
     const audit = JSON.stringify([await w.auditEvents(), await w.auditChanges()]);
     expectNoSecret(audit, [secret, ...recoveryCodes]);
+  });
+
+  it('TC-R1-07-40 (session refused) a refused session at the verify leaves the 2FA off', async () => {
+    const w = world();
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    const { pending, secret } = await started(w, m, pu3);
+    // All sessions of the account end after step 1: the generation of the pending state is old.
+    await m.runtime().sessions.endAll(pu3.account.id);
+    const before = await w.auditCounts();
+    const res = await m.send('post', ENROL_VERIFY, {
+      body: { code: code(secret, s0) },
+      cookie: pending,
+    });
+    expectError(res, 401, 'unauthorized');
+    expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
+    await expectNotEnrolled(w, pu3.account);
+    expect(await w.auditCounts()).toEqual(before);
+    // The user can start the enrolment again.
+    w.at(31);
+    await enrolAgain(w, m, pu3);
+  });
+
+  it('TC-R1-07-40 (audit fails) a failed audit write at the verify leaves the 2FA off', async () => {
+    const w = world();
+    const pu3 = await w.seed('PU3');
+    const m = await w.m();
+    let n = 0;
+    for (const action of ['staff.login', 'staff.totp_enrolled'] as const) {
+      n += 1;
+      w.at(31 * n);
+      const { pending, secret } = await started(w, m, pu3);
+      const res = await withBlockedAudit(w, action, () =>
+        m.send('post', ENROL_VERIFY, { body: { code: code(secret, w.step()) }, cookie: pending }),
+      );
+      expectError(res, 500, 'internal_error');
+      expect(tokenIn(res, SESSION_SET_COOKIE)).toBeUndefined();
+      await expectNotEnrolled(w, pu3.account);
+    }
+    expect(eventsOf(m, 'staff_login_error')).toHaveLength(2);
+    w.at(31 * 3);
+    await enrolAgain(w, m, pu3);
   });
 
   it('TC-R1-07-41 the errors of the enrolment routes', async () => {
