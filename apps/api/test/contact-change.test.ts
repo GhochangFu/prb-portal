@@ -1210,6 +1210,8 @@ describe('the change of the mobile number or the e-mail address', () => {
       expect(res.text).toBe(ACC);
       expectLine(res, 'new', 'accepted');
     }
+    // The clock of the last value that the set added (the TTL is set at each add).
+    const addedAt = w.now().getTime();
     // A repeat of 1 of the 3 values, after the cooldown: 202.
     const repeat = await requestNew('9876500003', gate);
     expect(repeat.status).toBe(202);
@@ -1227,7 +1229,7 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(sentTo('9876500004')).toBe(1);
     expect(sentTo('9876500005')).toBe(1);
     // The set of the account: no account ID and no value in the key or the members, and the TTL
-    // ends 60 s after the end of the IST day.
+    // ends 60 s after the end of the IST day (Redis counts the TTL on its own clock, from the add).
     const keys = await w.keys('contact:*');
     expect(keys).toHaveLength(1);
     const key = keys[0] ?? '';
@@ -1235,7 +1237,7 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(members).toHaveLength(3);
     expectNoSecret(JSON.stringify([key, members]), [a1.id, '9876500003', '9876500004']);
     const ttl = await w.redis.ttl(key);
-    const expected = Math.ceil((dayEnd - w.now().getTime()) / 1000) + 60;
+    const expected = Math.ceil((dayEnd - addedAt) / 1000) + 60;
     expect(ttl).toBeGreaterThan(expected - 5);
     expect(ttl).toBeLessThanOrEqual(expected);
 

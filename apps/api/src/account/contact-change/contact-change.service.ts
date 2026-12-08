@@ -6,8 +6,10 @@
 // value is still the old value, in withAudit. A taken new value gives 409 account_exists only after
 // the 2 tokens are used (Review Focus 5). After the commit: a change of the mobile number ends the
 // other sessions and gives the current session a new token; a change of the e-mail address ends no
-// session; the security notices go out. The log lines have the account ID, the channel, the IP
-// address and the request ID only: never a mobile number, an e-mail address, a code or a token.
+// session; the security notices go out. The OTP of a new value comes only after the OTP of the
+// current value is verified, and an account has at most 3 different new values in 1 IST day (owner
+// answer Q18). The log lines have the account ID, the channel, the target, the IP address and the
+// request ID only: never a mobile number, an e-mail address (also not masked), a code or a token.
 import {
   BadRequestException,
   HttpException,
@@ -58,10 +60,18 @@ interface ContactTarget {
 
 const PURPOSE = 'contact_change';
 
+// The result of an OTP request in the log line contact_change_otp.
+type OtpLineResult = 'accepted' | 'limited' | 'account_limit' | 'old_token_invalid';
+
 // The stored value changed between the read and the write (a parallel change won): no row
 // changed. The error rolls back the audit row too.
 class ChangeRefused extends Error {
   override readonly name = 'ChangeRefused';
+}
+
+// The reason of a rejected promise as an Error (an error of Redis is an Error).
+function toError(reason: unknown): Error {
+  return reason instanceof Error ? reason : new Error('unexpected_rejection');
 }
 
 function verificationInvalid(): CodedHttpException {
@@ -97,24 +107,72 @@ export class ContactChangeService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // The OTP request for the old value (target old) or the new value (target new). A taken new
-  // value gives the same answer as a free value. Throws BadRequestException (400) for a bad new
-  // value or a new value equal to the old value, and CodedHttpException (429 too_many_requests).
+  // The OTP request for the old value (target old) or the new value (target new). The target new
+  // needs oldToken, a valid token of the current value (it is checked, not used), and a place in
+  // the new values of the account of the IST day (owner answer Q18). A taken new value gives the
+  // same answer as a free value. Each request after the checks of the body and of the equal value
+  // gives 1 log line contact_change_otp, with no recipient. Throws BadRequestException (400) for a
+  // bad new value or a new value equal to the old value, CodedHttpException (422
+  // verification_invalid, 429 too_many_requests).
   requestOtp(input: ContactOtpDto, req: Request): Promise<ContactOtpAccepted> {
     const ip = clientIpOf(req);
-    return this.guarded(requestIdOf(req), async () => {
-      const target = await this.changedTarget(req, input.channel, input.newValue);
-      const result = await this.runtime.otp.requestOtp({
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
+      const { otp, contactValues } = this.runtime;
+      const { channel } = input;
+      const target = await this.changedTarget(req, channel, input.newValue);
+      const line = (result: OtpLineResult): void => {
+        this.logger.info(
+          {
+            event: 'contact_change_otp',
+            accountId: target.account.id,
+            channel,
+            target: input.target,
+            result,
+            ip,
+            requestId,
+          },
+          'contact change otp',
+        );
+      };
+      if (input.target === 'new') {
+        // The body rule makes oldToken a text for the target new.
+        const token = input.oldToken ?? '';
+        const valid = await otp.checkVerification({
+          purpose: PURPOSE,
+          channel,
+          recipient: target.oldValue,
+          token,
+        });
+        if (!valid) {
+          line('old_token_invalid');
+          throw verificationInvalid();
+        }
+        const take = await contactValues.take({
+          accountId: target.account.id,
+          channel,
+          value: target.newValue,
+        });
+        if (!take.allowed) {
+          line('account_limit');
+          throw new CodedHttpException(429, 'too_many_requests', {
+            retryAfterSeconds: take.retryAfterSeconds,
+          });
+        }
+      }
+      const result = await otp.requestOtp({
         purpose: PURPOSE,
-        channel: input.channel,
+        channel,
         recipient: input.target === 'old' ? target.oldValue : target.newValue,
         ip,
       });
       if (result.status === 'limited') {
+        line('limited');
         throw new CodedHttpException(429, 'too_many_requests', {
           retryAfterSeconds: result.retryAfterSeconds,
         });
       }
+      line('accepted');
       return {
         status: 'accepted',
         expiresInSeconds: result.expiresInSeconds,
@@ -178,11 +236,16 @@ export class ContactChangeService {
         oldValue: { [field]: oldValue },
         newValue: { [field]: newValue },
       });
-      // Both tokens are always used, also when the first is not valid: a request with 1 right
-      // token of 2 uses up the right token too.
-      const oldUsed = await otp.consumeVerification(oldToken);
-      const newUsed = await otp.consumeVerification(newToken);
-      if (!oldUsed || !newUsed) throw verificationInvalid();
+      // Both tokens are always used, also when the first is not valid or its call fails: a
+      // request with 1 right token of 2 uses up the right token too. Then the first error is
+      // thrown.
+      const [oldUsed, newUsed] = await Promise.allSettled([
+        otp.consumeVerification(oldToken),
+        otp.consumeVerification(newToken),
+      ]);
+      if (oldUsed.status === 'rejected') throw toError(oldUsed.reason);
+      if (newUsed.status === 'rejected') throw toError(newUsed.reason);
+      if (!oldUsed.value || !newUsed.value) throw verificationInvalid();
 
       try {
         await withAudit(db, context, async (trx) => {
