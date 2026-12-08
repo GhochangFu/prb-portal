@@ -440,7 +440,7 @@ drive-config open-points [--root <dir>]
    (`select pg_has_role(session_user, 'prb_owner', 'MEMBER')`; false, or SQLSTATE `28P01`, `28000`
    or `42501`: `not_migration_login`).
 4. On 1 pinned connection: `set_config('lock_timeout', '120s', false)`, then
-   `select pg_advisory_lock(7264, hashtext(<driveCode>))`. The lock serialises all `record` runs of
+   `select pg_advisory_lock(7265, hashtext(<driveCode>))`. The lock serialises all `record` runs of
    1 drive. It is released in a `finally` (`pg_advisory_unlock`) and when the connection ends.
 5. Read `state` of the `drive_database` row.
    - No row: `version` must be 1, else `drive_not_found`. Call

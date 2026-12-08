@@ -66,8 +66,11 @@ export type RecordResult =
 
 type Failure = Extract<RecordResult, { ok: false }>;
 
-/** The first key of the advisory lock of `record`; the second is hashtext(<driveCode>). */
-const LOCK_KEY = 7264;
+/**
+ * The first key of the advisory lock of `record`; the second is hashtext(<driveCode>). The keys
+ * in use: 7262 migrations (@prb/db), 7263 audit, 7264 drive statistics (@prb/summary), 7265 record.
+ */
+const LOCK_KEY = 7265;
 
 /** The SQLSTATEs of a refused login (the password, the login, the right to connect). */
 const LOGIN_REFUSED = new Set(['28P01', '28000', '42501']);
