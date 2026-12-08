@@ -1294,6 +1294,85 @@ secrets in the database: a new key makes each stored secret unreadable.
 | `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP address in 1 window.                                                                                 |
 | `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                               |
 
+### Routes of the login
+
+All routes are in the admin group under `/admin/v1`. Each route has exactly 1 access marker
+(deny by default); the app does not start when a route has none. `GET /health`,
+`GET /admin/v1/meta`, `POST /admin/v1/session` and `DELETE /admin/v1/session` are public. A
+request that changes data needs the header `Origin` of `CONSOLE_ORIGIN` (else `403`) and, with a
+body, `Content-Type: application/json` (else `415`). Each body is strict: an unknown key, a
+missing key or a value of a wrong type gives `400` `bad_request`.
+
+- `POST /admin/v1/session` (public), body `{ "email", "password" }`: step 1. The e-mail is
+  compared in its normal form (no white space at the 2 ends, lower case). A bad e-mail or a
+  password of more than 256 code points gives `400`. A wrong e-mail, a wrong password and a
+  disabled account give the same `401` `unauthorized`, after exactly 1 Argon2 verify. `200`
+  `{ "next": "totp" | "enrol" }` and only the pending cookie. A lock or the IP limit gives `429`
+  `too_many_requests` with `Retry-After`.
+- `POST /admin/v1/session/second-factor` (the pending cookie), body `{ "code" }` (6 digits) or
+  `{ "recoveryCode" }` (exactly 1 of the 2, else `400`): step 2. `204`, the session cookie, and the
+  pending cookie with `Max-Age=0`. A wrong, used or old code gives `401` `second_factor_invalid`.
+  An account with no 2FA gives `409` `enrolment_required`. No pending state gives `401`
+  `unauthorized`.
+- `DELETE /admin/v1/session` (public; it reads the session cookie): ends the session, writes 1
+  audit event `staff.logout`, and gives `204` with the session cookie and `Max-Age=0`. With no
+  session it gives `204` and writes no audit row.
+- `GET /admin/v1/me` (a session): the own account and the own active grants.
+
+### Sessions
+
+- The session cookie is `__Host-prb_staff=<token>; Path=/; HttpOnly; Secure; SameSite=Strict`
+  (no `Domain`, no `Max-Age`). The pending cookie of step 1 is `__Host-prb_staff_pending` with
+  `Max-Age` of `STAFF_PENDING_SECONDS`. A token is 32 random bytes (43 characters of base64url).
+  Only the cookie is a session: the header `Authorization` is not read. The candidate cookie
+  `__Host-prb_session` is never a staff session, and a staff token is never a candidate session.
+- Only step 2 makes a session. A TOTP code is valid for the steps `s-1` to `s+1` (30 s each), and
+  each step 1 time: the step of an accepted code and each earlier step are refused after it.
+- A session ends `STAFF_SESSION_IDLE_SECONDS` after its last request and
+  `STAFF_SESSION_ABSOLUTE_SECONDS` after the login. A new login ends the session of the session
+  cookie of its request. A disabled account loses all its sessions at its next request.
+- 5 wrong passwords (`STAFF_LOGIN_MAX_FAILURES`) in the window lock step 1 of the account for
+  `STAFF_LOGIN_LOCK_SECONDS`, with no hash. 5 wrong codes lock the second factor of the account
+  (also step 1) for the same time, and end the pending state. The count is for each account, and
+  for each e-mail with no account.
+- Each answer of the admin group has `Cache-Control: no-store`.
+- An audit event `staff.login` is written for each session (the actor is the account, with the IP
+  address, the device and the request ID). A failed try writes only a log line.
+
+### Redis keys of the staff login
+
+Each key has a keyed hash (HMAC-SHA-256 with `STAFF_SESSION_HMAC_KEY`), never a clear token, ID,
+e-mail or IP address. The clock of the service decides each end; the TTL only removes old keys.
+
+| Key                   | Holds                                                                      |
+| --------------------- | -------------------------------------------------------------------------- |
+| `staff:sess:<h>`      | 1 session: the account ID, the login time and the time of the last request |
+| `staff:sess:acct:<h>` | The session keys of 1 account                                              |
+| `staff:sess:gen:<h>`  | The generation of the sessions of 1 account (no TTL)                       |
+| `staff:pend:<h>`      | 1 pending login between step 1 and step 2                                  |
+| `staff:try:pw:<h>`    | The wrong passwords and the lock of 1 account or e-mail                    |
+| `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account             |
+| `staff:ip:<h>`        | The login requests of 1 IP address in the window                           |
+| `staff:totp:step:<h>` | The last accepted TOTP step of 1 account (TTL 600 s)                       |
+
+### Log events of the staff login
+
+The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
+`ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
+
+| Event                          | Level | When                                                        |
+| ------------------------------ | ----- | ----------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active)       |
+| `staff_login_locked`           | warn  | The wrong password that sets the lock                       |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                    |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                           |
+| `staff_login_succeeded`        | info  | A session was made                                          |
+| `staff_logout`                 | info  | A log out ended a session                                   |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500) |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on) |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                   |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)              |
+
 ## Rule engine
 
 `packages/rules` (`@prb/rules`) checks the rules of a drive configuration and applies them to the

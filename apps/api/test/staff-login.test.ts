@@ -263,7 +263,10 @@ describe('login step 1', () => {
       REDIS_URL: w.ownRedis.url,
       LOG_LEVEL: 'info',
     });
-    const app = await createApp(config, { logStream: new LogCapture(), account: { now: w.now } });
+    const app = await createApp(config, {
+      logStream: new LogCapture(),
+      account: { now: () => w.now() },
+    });
     await app.init();
     try {
       const c = app.getHttpServer() as Server;

@@ -31,7 +31,27 @@ export type HttpErrorCode =
   | 'current_password_wrong' // 422
   | 'password_same' // 422: the new password of a change is the current password
   | 'unsupported_media_type' // 415: a request of the OTP service that changes data has no JSON body
-  | 'password_change_required'; // 403: a staff account must change its first password (R1-07)
+  // The codes of the staff accounts (R1-07).
+  | 'password_change_required' // 403: a staff account must change its first password
+  | 'second_factor_invalid' // 401: the code of the second factor is wrong, used or not in the window
+  | 'enrolment_required' // 409
+  | 'enrolment_started' // 409
+  | 'already_enrolled' // 409
+  | 'staff_email_taken' // 409
+  | 'no_change' // 409
+  | 'self_change_refused' // 409
+  | 'last_super_admin' // 409
+  | 'grants_exist' // 409
+  | 'grant_exists' // 409
+  | 'invalid_role' // 422
+  | 'reason_required' // 422
+  | 'unknown_permission' // 422
+  | 'scope_not_allowed' // 422
+  | 'permission_not_allowed' // 422
+  | 'role_takes_no_grants' // 422
+  | 'unknown_drive' // 422
+  | 'grant_not_found' // 404
+  | 'staff_not_found'; // 404
 
 // An HttpException with a fixed code. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
