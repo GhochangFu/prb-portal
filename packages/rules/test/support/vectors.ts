@@ -12,7 +12,7 @@ export interface Vector {
 }
 
 /** The number of vectors in the vector files. The Node tests and the browser tests check it. */
-export const VECTOR_COUNT = 166;
+export const VECTOR_COUNT = 172;
 
 /** The test cases with the mark **[V]** in the test-case file. Each has 1 vector or more. */
 export const V_TEST_CASES: readonly string[] = [
@@ -49,6 +49,7 @@ export const V_TEST_CASES: readonly string[] = [
   'TC-R1-09-51',
   'TC-R1-09-52',
   'TC-R1-09-53',
+  'TC-R1-09-70',
   'TC-R1-09-55',
   'TC-R1-09-56',
   'TC-R1-09-57',

@@ -5,10 +5,10 @@ import { loadVectors } from './support/vectors.js';
 
 const SCRIPT = fileURLToPath(new URL('./support/run-age-vectors.mjs', import.meta.url));
 
-/** The vectors of TC-R1-09-45 to TC-R1-09-53. */
+/** The vectors of TC-R1-09-45 to TC-R1-09-53 and TC-R1-09-70. */
 const AGE_VECTORS = loadVectors().filter((vector) => {
   const n = Number(vector.tc.slice(-2));
-  return n >= 45 && n <= 53;
+  return (n >= 45 && n <= 53) || n === 70;
 });
 
 interface Output {

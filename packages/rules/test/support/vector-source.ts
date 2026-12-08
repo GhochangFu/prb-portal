@@ -1633,6 +1633,7 @@ function serviceVectors(): Vector[] {
       ),
     );
   }
+
   return list;
 }
 
@@ -1791,6 +1792,76 @@ function textVectors(): Vector[] {
 }
 
 /** C1 with the category SC, without `ews` (hidden). */
+/** TC-R1-09-70: the service length of `min_service` with values that are not normalised. */
+function serviceLengthVectors(): Vector[] {
+  const list: Vector[] = [];
+  // Service values that are not normalised (months above 11, days above 29) and a
+  // negative service value. The service fields permit them; band cv needs 1 year of service.
+  const tc70Config = s1With((config) => {
+    Object.assign(fieldOf(config, 'service_months'), { min: -5, max: 20 });
+    Object.assign(fieldOf(config, 'service_days'), { max: 500 });
+    bandOf(config, 'cv').minService = { years: 1, months: 0, days: 0 };
+  });
+  const oneYear = { years: 1, months: 0, days: 0 };
+  const tc70: [string, [number, number, number], string, string, string, string][] = [
+    ['0-14-0', [0, 14, 0], 'meets', '2022-11-01', '2004-11-01', 'eligible'],
+    ['0-0-400', [0, 0, 400], 'meets', '2022-11-27', '2004-11-27', 'eligible'],
+    ['0-0-365', [0, 0, 365], 'meets', '2023-01-01', '2005-01-01', 'eligible'],
+    ['0-0-364', [0, 0, 364], 'does_not_meet', '2023-01-02', '2005-01-02', 'not_eligible'],
+    ['0-11-30', [0, 11, 30], 'does_not_meet', '2023-01-02', '2005-01-02', 'not_eligible'],
+  ];
+  for (const [name, [years, months, days], outcome, start, before, overall] of tc70) {
+    const values = serviceValues('C', '2000-06-01', years, months, days);
+    list.push(
+      evalVector(
+        `tc70-${name}`,
+        70,
+        tc70Config,
+        values,
+        result({
+          valuesUsed: values,
+          ...shown(SERVICE_IDS),
+          eligibility: eligibility(
+            overall,
+            age('cv', 'meets', '2000-06-01'),
+            { ruleId: 'min_service', outcome, value: { years, months, days }, limits: oneYear },
+            afterService('meets', '2000-06-01', start, before),
+            minPercent(),
+          ),
+          requiredDocuments: ['service_cert'],
+        }),
+      ),
+    );
+  }
+  const negative = serviceValues('C', '2000-06-01', 2, -1, 0);
+  list.push(
+    evalVector(
+      'tc70-2-minus-1-0',
+      70,
+      tc70Config,
+      negative,
+      result({
+        valuesUsed: negative,
+        ...shown(SERVICE_IDS),
+        eligibility: eligibility(
+          'unknown',
+          age('cv', 'meets', '2000-06-01'),
+          {
+            ruleId: 'min_service',
+            outcome: 'unknown',
+            value: { years: 2, months: -1, days: 0 },
+            limits: oneYear,
+          },
+          AFTER_SERVICE_UNKNOWN,
+          minPercent(),
+        ),
+        requiredDocuments: ['service_cert'],
+      }),
+    ),
+  );
+  return list;
+}
+
 function scNoEws(): JsonObject {
   return c1({ category: 'SC' }, ['ews']);
 }
@@ -1804,4 +1875,5 @@ export const VECTORS: Vector[] = [
   ...feeVectors(),
   ...resultVectors(),
   ...textVectors(),
+  ...serviceLengthVectors(),
 ];
