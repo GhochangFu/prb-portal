@@ -3,7 +3,7 @@
 // A change checks the current password (its failures count in the login lock) and the password
 // rules, writes the new Argon2id hash in 1 withAudit, ends the other sessions and gives the
 // session a new token.
-import { findStaffById, runStaffCli } from '@prb/staff';
+import { findStaffById, runStaffCli, type StaffPasswordHasher } from '@prb/staff';
 import { describe, expect, it } from 'vitest';
 import { PW, probeCalls } from './staff-probes.js';
 import {
@@ -270,5 +270,33 @@ describe('the password change and the first password', () => {
     expect(lockLines[0]).toMatchObject({ level: 40, accountId: seeded.account.id });
     expectNoSecret(JSON.stringify([await w.auditEvents(), await w.auditChanges()]), [wrong, Q9]);
     expectNoSecret(m.logs.lines.join('\n'), [wrong, Q9]);
+  });
+
+  it('TC-R1-07-83 (error) an error of the password change gives 500 and 1 log line staff_password_change_error', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    // The login only verifies; the hash of the new password fails.
+    const failing = (inner: StaffPasswordHasher): StaffPasswordHasher => ({
+      ...inner,
+      hash: () => Promise.reject(new Error('hash_failed')),
+    });
+    const m = await w.m({ hasher: failing });
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const hashBefore = (await staffRow(w, sa1.account.id))?.password_hash;
+    const before = await w.auditCounts();
+
+    const res = await change(m, cookie, sa1.password, Q9);
+    expectError(res, 500, 'internal_error');
+    expect((await staffRow(w, sa1.account.id))?.password_hash).toBe(hashBefore);
+    expect(await w.auditCounts()).toEqual(before);
+    const lines = eventsOf(m, 'staff_password_change_error');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      accountId: sa1.account.id,
+      requestId: res.headers['x-request-id'],
+      errorName: 'Error',
+    });
+    expect(eventsOf(m, 'staff_admin_error')).toEqual([]);
+    expectNoSecret(m.logs.text, [sa1.password, Q9]);
   });
 });
