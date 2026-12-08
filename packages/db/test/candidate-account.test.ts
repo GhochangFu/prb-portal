@@ -276,12 +276,20 @@ describe('R1-06 the central table candidate_account', () => {
       expect(rights.rows.map((r) => [r.privilege, r.ok])).toEqual([
         ['SELECT', true],
         ['INSERT', true],
-        ['UPDATE', true],
+        ['UPDATE', false],
         ['DELETE', false],
         ['TRUNCATE', false],
         ['REFERENCES', false],
         ['TRIGGER', false],
       ]);
+      // UPDATE only on the columns that the store changes.
+      const columns = await client.query<{ name: string; ok: boolean }>(
+        "select attname::text as name, has_column_privilege('prb_app', 'public.candidate_account', attname, 'UPDATE') as ok from pg_attribute where attrelid = 'public.candidate_account'::regclass and attnum > 0 and not attisdropped order by attnum",
+      );
+      expect(
+        columns.rows.filter((r) => r.ok).map((r) => r.name),
+        'UPDATE columns',
+      ).toEqual(['mobile', 'email', 'password_hash', 'password_changed_at', 'updated_at']);
       const sequence = await client.query<{ privilege: string; ok: boolean }>(
         "select p as privilege, has_sequence_privilege('prb_app', 'public.candidate_registration_no_seq', p) as ok from unnest(array['USAGE', 'SELECT', 'UPDATE']) as p",
       );
@@ -310,6 +318,17 @@ describe('R1-06 the central table candidate_account', () => {
       expect(truncate.code, '(b)').toBe('42501');
       texts.push(truncate.text);
       expect(await accountIds(), '(b)').toEqual([account.id]);
+
+      // (b2) UPDATE of a column that the store never changes (name) as prb_app.
+      const rename = await failure(
+        inCandidateActor(app, (trx) =>
+          sql`update candidate_account set name = ${'RENAMED'} where id = ${account.id}`.execute(
+            trx,
+          ),
+        ),
+      );
+      expect(rename.code, '(b2)').toBe('42501');
+      texts.push(rename.text);
     } finally {
       await app.destroy();
     }
