@@ -20,6 +20,7 @@ import {
   eventsOf,
   expectError,
   expectNoSecret,
+  sessionCookiesOf,
   sessionTokenOf,
   useAccountWorld,
   type ApiApp,
@@ -48,7 +49,7 @@ async function expectWrong(app: ApiApp, login: string, password = P2): Promise<v
 function expectLocked(res: request.Response, retryAfter: number): void {
   expectError(res, 429, 'too_many_requests');
   expect(res.headers['retry-after']).toBe(String(retryAfter));
-  expect(res.headers['set-cookie']).toBeUndefined();
+  expect(sessionCookiesOf(res)).toEqual([]);
 }
 
 async function storedOf(
@@ -200,6 +201,18 @@ describe('the rehash at the login', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ accountId: a1.id });
     expectNoSecret(c.logs.text, [P1, a1.passwordHash]);
+
+    // An error of the check of the stored hash is also a failed rehash, not a failed login.
+    const badCheck = (inner: PasswordHasher): PasswordHasher => ({
+      ...inner,
+      needsRehash: () => {
+        throw new Error('check_failed');
+      },
+    });
+    const c2 = await w.c({ hasher: badCheck });
+    expect((await loginOf(c2, '9876500001', P1)).status).toBe(200);
+    expect(eventsOf(c2, 'password_rehash_failed')).toHaveLength(1);
+    expect(await w.auditCounts()).toEqual(counts);
   });
 });
 

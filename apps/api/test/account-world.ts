@@ -239,6 +239,12 @@ export function setCookiesOf(res: request.Response): string[] {
   return Array.isArray(value) ? (value as string[]) : [];
 }
 
+// The session cookies of the header Set-Cookie of an answer. A login can also set the device
+// cookie of the bot check (a new device).
+export function sessionCookiesOf(res: request.Response): string[] {
+  return setCookiesOf(res).filter((text) => text.startsWith('prb_session='));
+}
+
 // The token of the session cookie of an answer. The answer must set exactly 1 session cookie.
 export function sessionTokenOf(res: request.Response): string {
   const matches = setCookiesOf(res)

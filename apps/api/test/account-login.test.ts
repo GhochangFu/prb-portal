@@ -14,6 +14,7 @@ import {
   eventsOf,
   expectError,
   expectNoSecret,
+  sessionCookiesOf,
   setCookiesOf,
   useAccountWorld,
 } from './account-world.js';
@@ -40,8 +41,10 @@ describe('the login', () => {
       const res = await c.send('post', SESSION, { body: { login, password: P1 } });
       expect(res.status, login).toBe(200);
       expect(res.body).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
-      const cookies = setCookiesOf(res);
+      // The session cookie, and the device cookie of the bot check (each request has a new device).
+      const cookies = sessionCookiesOf(res);
       expect(cookies).toHaveLength(1);
+      expect(setCookiesOf(res)).toHaveLength(2);
       const match = SESSION_SET_COOKIE.exec(cookies[0] ?? '');
       expect(match).not.toBeNull();
       tokens.push(match?.[1] ?? '');
@@ -83,7 +86,7 @@ describe('the login', () => {
     for (const body of cases) {
       const res = await c.send('post', SESSION, { body });
       expectError(res, 401, 'unauthorized');
-      expect(setCookiesOf(res)).toEqual([]);
+      expect(sessionCookiesOf(res)).toEqual([]);
       headerNames.push(Object.keys(res.headers).sort());
     }
     for (const names of headerNames) expect(names).toEqual(headerNames[0]);

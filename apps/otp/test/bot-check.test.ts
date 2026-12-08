@@ -109,7 +109,7 @@ describe('the bot check of the OTP service', () => {
     expect(ids[0]).not.toBe(ids[1]);
     expect(await w.dump()).toBe(before);
 
-    expectError(await app.post(CHALLENGE, { action: 'login' }), 400, 'bad_request');
+    expectError(await app.post(CHALLENGE, { action: 'payment' }), 400, 'bad_request');
     expectError(await app.post(CHALLENGE, {}), 400, 'bad_request');
     expect(await w.dump()).toBe(before);
     // No log line has a challenge or the key.
