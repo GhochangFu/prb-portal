@@ -221,6 +221,37 @@ function oneSpace(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+const TRIGGER_CHECK = 'packages/db/src/audit-triggers.ts';
+// The parameter of the digest in the runner query (R1-07).
+const EXPECTED = '${expected}';
+
+// The fixed query of auditTriggerProblems in the runner source.
+function runnerQuery(): string {
+  const runner = readFileSync(join(repoRoot, TRIGGER_CHECK), 'utf8');
+  const head = 'const result = await sql<TriggerProblem>`';
+  const start = runner.indexOf(head);
+  expect(start).toBeGreaterThan(0);
+  return runner.slice(start + head.length, runner.indexOf('`', start + head.length));
+}
+
+// The text of the central staff file (R1-07). Its name is only in the constant
+// STAFF_ACCOUNT_MIGRATION of the runner source.
+function staffFile(): string {
+  const runner = readFileSync(join(repoRoot, TRIGGER_CHECK), 'utf8');
+  const name = /STAFF_ACCOUNT_MIGRATION = '([0-9a-z_]+)'/.exec(runner)?.[1];
+  expect(name).toBeDefined();
+  const file = join(repoRoot, `packages/db/migrations/central/${name ?? ''}.sql`);
+  expect(existsSync(file)).toBe(true);
+  return readFileSync(file, 'utf8');
+}
+
+// The only quoted text of 64 hex digits in the text.
+function onlyDigest(text: string): string {
+  const found = [...text.matchAll(/'([0-9a-f]{64})'/g)].map((m) => m[1] ?? '');
+  expect(found).toHaveLength(1);
+  return found[0] ?? '';
+}
+
 describe('the delete guard in the source files (R1-42)', () => {
   it('TC-R1-42-67 the 2 trigger functions of 0005 have no dynamic SQL', () => {
     for (const migration of GUARD_MIGRATIONS) {
@@ -235,6 +266,9 @@ describe('the delete guard in the source files (R1-42)', () => {
   });
 
   // R1-06: the files 0006 replace audit_trigger_problems(). The runner query is the body of 0006.
+  // R1-07: the runner query has the parameter ${expected} in the place of the digest. With the
+  // quoted digest of a file, it is the body of audit_trigger_problems of that file (0006 and the
+  // staff file).
   it('TC-R1-42-68 the 0005 and the 0006 files have the same audit text, and the runner query is the body of audit_trigger_problems of 0006', () => {
     for (const migration of [...GUARD_MIGRATIONS, ...REDACTION_MIGRATIONS])
       expect(existsSync(join(repoRoot, migration))).toBe(true);
@@ -245,13 +279,14 @@ describe('the delete guard in the source files (R1-42)', () => {
     );
     expect(commonPart(central6 ?? '')).toBe(commonPart(drive6 ?? ''));
     const fn = anyFunctionBody(commonPart(central6 ?? ''), 'audit_trigger_problems');
-    const runner = readFileSync(join(repoRoot, 'packages/db/src/audit-triggers.ts'), 'utf8');
-    const head = 'const result = await sql<TriggerProblem>`';
-    const start = runner.indexOf(head);
-    expect(start).toBeGreaterThan(0);
-    const query = runner.slice(start + head.length, runner.indexOf('`', start + head.length));
-    expect(oneSpace(query)).toBe(oneSpace(fn));
+    const query = runnerQuery();
+    expect(query.split(EXPECTED)).toHaveLength(2);
+    expect(oneSpace(query.replace(EXPECTED, `'${onlyDigest(fn)}'`))).toBe(oneSpace(fn));
     expect(query).toContain("('data', 'audit_delete_guard', 'public.audit_require_context()', 42)");
+    expect(query).not.toMatch(/[0-9a-f]{64}/);
+
+    const staff = anyFunctionBody(staffFile(), 'audit_trigger_problems');
+    expect(oneSpace(query.replace(EXPECTED, `'${onlyDigest(staff)}'`))).toBe(oneSpace(staff));
   });
 });
 
@@ -280,5 +315,37 @@ describe('the redaction of the audit trigger in the source files (R1-06)', () =>
       // The file changes only the 2 functions; it makes no table and no trigger.
       expect(text?.toLowerCase(), migration).not.toMatch(/\bcreate\s+(table|trigger)\b/);
     }
+  });
+});
+
+describe('the redaction of the audit trigger in the staff file (R1-07)', () => {
+  it('TC-R1-07-08 (files) the staff file has the check text of 0006 with its own digest, and no dynamic SQL', () => {
+    const text = staffFile();
+    const [central6] = REDACTION_MIGRATIONS.map((m) => readFileSync(join(repoRoot, m), 'utf8'));
+    const check6 = anyFunctionBody(central6 ?? '', 'audit_trigger_problems');
+    const check = anyFunctionBody(text, 'audit_trigger_problems');
+    const digest6 = onlyDigest(check6);
+    const digest = onlyDigest(check);
+    expect(digest).not.toBe(digest6);
+    expect(oneSpace(check.replace(digest, digest6))).toBe(oneSpace(check6));
+    expect([...text.matchAll(/[0-9a-f]{64}/g)].map((m) => m[0])).toEqual([digest]);
+
+    const body = anyFunctionBody(text, 'audit_record_change');
+    expect(body.toLowerCase()).not.toMatch(/\bexecute\b/);
+    expect(body.toLowerCase()).not.toMatch(/\bformat\s*\(/);
+    expect(body).not.toContain('--');
+    expect(body).not.toContain('/*');
+    expect(oneSpace(body)).toContain(
+      "(values ('candidate_account', 'password_hash'), ('staff_account', 'password_hash'), ('staff_account', 'totp_secret_enc'), ('staff_recovery_code', 'code_hash'))",
+    );
+    // The header of 0006: security definer and the same settings.
+    const head = (t: string): string =>
+      oneSpace(
+        t.slice(
+          t.indexOf('create or replace function audit_record_change('),
+          t.indexOf('$$', t.indexOf('create or replace function audit_record_change(')),
+        ),
+      );
+    expect(head(text)).toBe(head(central6 ?? ''));
   });
 });

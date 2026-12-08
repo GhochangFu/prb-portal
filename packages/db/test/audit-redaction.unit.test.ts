@@ -1,14 +1,15 @@
-// R1-06: the redaction list of the audit trigger (TC-R1-06-10, source part). The list in
-// audit-triggers.ts, the body of audit_record_change() in the 2 files 0006 and the digest of the
-// trigger check must agree. No database: the files and the source text only.
+// R1-06: the redaction list of the audit trigger (TC-R1-06-10, source part). The list of step 0
+// in audit-triggers.ts, the body of audit_record_change() in the 2 files 0006 and the digest of
+// their trigger check must agree. No database: the files and the source text only. R1-07: the
+// runner computes each digest from its list, so audit-triggers.ts has no digest text.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIT_REDACTED_COLUMNS,
   auditFunctionDigest,
   auditRecordChangeSource,
   REDACTION_MIGRATION,
+  REDACTION_STEPS,
 } from '../src/audit-triggers.js';
 
 const FILES = ['central', 'drive'].map((kind) =>
@@ -43,10 +44,11 @@ function digestsIn(text: string): string[] {
 describe('the redaction list of the audit trigger', () => {
   it('TC-R1-06-10 (source) the list, the function text of the 2 files and the digest of the check are the same', () => {
     expect(REDACTION_MIGRATION).toBe('0006_audit_redaction');
-    expect(AUDIT_REDACTED_COLUMNS).toEqual([['candidate_account', 'password_hash']]);
+    const columns = REDACTION_STEPS[0]?.columns ?? [];
+    expect(REDACTION_STEPS[0]?.migration).toBe(REDACTION_MIGRATION);
+    expect(columns).toEqual([['candidate_account', 'password_hash']]);
 
-    const source = auditRecordChangeSource();
-    expect(auditRecordChangeSource(AUDIT_REDACTED_COLUMNS)).toBe(source);
+    const source = auditRecordChangeSource(columns);
     const digest = auditFunctionDigest(source);
     expect(digest).toMatch(/^[0-9a-f]{64}$/);
     expect(digest).toBe(createHash('sha256').update(oneSpace(source), 'utf8').digest('hex'));
@@ -56,7 +58,7 @@ describe('the redaction list of the audit trigger', () => {
       expect(digestsIn(replacedBody(file, 'audit_trigger_problems'))).toEqual([digest]);
       expect(digestsIn(file)).toEqual([digest]);
     }
-    expect(digestsIn(RUNNER)).toEqual([digest]);
+    expect(digestsIn(RUNNER)).toEqual([]);
 
     // The pair is in the body as a fixed value, and the body has no dynamic SQL.
     expect(source).toContain("(values ('candidate_account', 'password_hash'))");
