@@ -6,6 +6,7 @@ export type {
   ApplicationResult,
   Condition,
   EligibilityResult,
+  FeeResult,
   FeeRow,
   FieldConfig,
   LocalText,

@@ -145,6 +145,21 @@ export interface EligibilityResult {
   rules: RuleResult[];
 }
 
+/** The result of the fee. It has the amounts in paise, or a code when no fee applies. */
+export type FeeResult =
+  | {
+      ok: true;
+      rowId: string;
+      applicationFee: number;
+      processingCharge: number;
+      channels: { channel: string; charge: number; total: number }[];
+    }
+  | {
+      ok: false;
+      code: 'no_fee_rule' | 'missing_value' | 'invalid_config';
+      params: Record<string, unknown>;
+    };
+
 /** The result of `evaluateApplication`. */
 export interface ApplicationResult {
   configVersion: string | null;
@@ -153,5 +168,6 @@ export interface ApplicationResult {
   requiredFields: string[];
   fieldErrors: RuleError[];
   eligibility: EligibilityResult;
+  fee: FeeResult;
   requiredDocuments: string[];
 }

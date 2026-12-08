@@ -1,6 +1,7 @@
 import { requiredDocuments } from './documents.js';
 import { ErrorList } from './errors.js';
 import { evaluateEligibility } from './eligibility.js';
+import { calculateFee } from './fee.js';
 import { evaluateForm } from './form.js';
 import { parseRuleConfig } from './schema.js';
 import { CONFIG_MARK } from './types.js';
@@ -15,6 +16,7 @@ function invalidConfigResult(): ApplicationResult {
     requiredFields: [],
     fieldErrors: [{ path: 'config', code: 'invalid_config', params: {} }],
     eligibility: { overall: 'unknown', rules: [] },
+    fee: { ok: false, code: 'invalid_config', params: {} },
     requiredDocuments: [],
   };
 }
@@ -51,6 +53,7 @@ export function evaluateApplication(config: RuleConfig, values: unknown): Applic
       requiredFields: form.requiredFields,
       fieldErrors: errors.sorted(),
       eligibility: evaluateEligibility(parsed, form.used),
+      fee: calculateFee(parsed, form.used),
       requiredDocuments: requiredDocuments(parsed, form.used),
     };
   } catch {
