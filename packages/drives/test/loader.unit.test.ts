@@ -143,13 +143,14 @@ describe('the loader: size, encoding and JSON', () => {
     expect(errorsOf(parsedTwice)).toEqual([
       { path: 'rules.fee.rows[1].applicationFee', code: 'duplicate_key', params: {} },
     ]);
-    // (d), (e), (f)
+    // (d), (e), (f), (g)
     const encoded = new TextEncoder().encode(text);
     const at = text.indexOf('KP Constable');
     const bad = new Uint8Array([...encoded.slice(0, at), 0xc3, 0x28, ...encoded.slice(at + 2)]);
     const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...encoded]);
     const utf16 = new Uint8Array(Buffer.from(text, 'utf16le'));
-    for (const bytes of [bad, bom, utf16]) {
+    const zero = new Uint8Array([...encoded.slice(0, at + 2), 0x00, ...encoded.slice(at + 2)]);
+    for (const bytes of [bad, bom, utf16, zero]) {
       const result = loadDriveConfig(bytes, PATH);
       expect(errorsOf(result)).toEqual([{ path: '', code: 'invalid_encoding', params: {} }]);
       const shown = JSON.stringify(result);

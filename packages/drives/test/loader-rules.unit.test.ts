@@ -233,7 +233,7 @@ describe('TC-R1-10-15 the e-Sahaj switch and charge', () => {
     ).toEqual([{ path: 'esahaj.enabled', code: 'invalid_value', params: {} }]);
   });
 
-  it('TC-R1-10-15 a channel other than online and esahaj', () => {
+  it('TC-R1-10-15 (j) a channel other than online and esahaj', () => {
     expect(
       errorsOf(
         loadWith((config) => {
