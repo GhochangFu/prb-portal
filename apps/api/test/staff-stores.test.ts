@@ -331,6 +331,24 @@ describe('the tries and the IP limit', () => {
       expect(key).not.toContain(IPA);
     }
   });
+
+  it('TC-R1-07-22 (store /64) 2 IPv6 addresses of 1 /64 share the count, and an IPv4 address keeps its own count', async () => {
+    const limit = createStaffIpLimit({ redis, hmacKey, limit: 2, windowSeconds: 600, now });
+    expect(await limit.take('2001:db8:1:2::1')).toEqual({ allowed: true });
+    expect(await limit.take('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toEqual({ allowed: true });
+    expect(await limit.take('2001:db8:1:2::ffff')).toEqual({
+      allowed: false,
+      retryAfterSeconds: 600,
+    });
+    // Another /64 has its own count.
+    expect(await limit.take('2001:db8:1:3::1')).toEqual({ allowed: true });
+    // An IPv4 address and its IPv4-mapped IPv6 form share 1 count; another IPv4 address does not.
+    expect(await limit.take(IPA)).toEqual({ allowed: true });
+    expect(await limit.take(`::ffff:${IPA}`)).toEqual({ allowed: true });
+    expect(await limit.take(IPA)).toEqual({ allowed: false, retryAfterSeconds: 600 });
+    expect(await limit.take(IPB)).toEqual({ allowed: true });
+    expect(await redis.keys('*')).toHaveLength(4);
+  });
 });
 
 describe('the last accepted TOTP step', () => {
