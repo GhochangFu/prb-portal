@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateApplication } from '../src/index.js';
 import type { JsonObject } from '../src/types.js';
-import { C1, R1, c1, fieldOf, listOf, objectOf, optionOf, parsed, s1 } from './support/fixtures.js';
+import {
+  C1,
+  R1,
+  c1,
+  fieldConfig,
+  fieldOf,
+  listOf,
+  localText,
+  objectOf,
+  optionOf,
+  parsed,
+  s1,
+  smallConfig,
+} from './support/fixtures.js';
 
 const S1P = parsed(s1());
 
@@ -166,5 +179,56 @@ describe('TC-R1-09-25 (band) takes the band from the configuration', () => {
 describe('TC-R1-09-32 (eligibility) gives unknown for values of the wrong type', () => {
   it.each([null, [], 'C1'])('gives unknown for %j', (values) => {
     expect(run(values).eligibility.overall).toBe('unknown');
+  });
+});
+
+describe('the limits of an eligibility rule come from its check', () => {
+  it('gives the limits for each operator', () => {
+    const checks: [string, JsonObject, Record<string, unknown>][] = [
+      ['r_eq', { op: 'eq', field: 'n', value: 5 }, { equals: 5 }],
+      ['r_ne', { op: 'ne', field: 'n', value: 6 }, { notEquals: 6 }],
+      ['r_in', { op: 'in', field: 'p', values: ['A', 'B'] }, { values: ['A', 'B'] }],
+      ['r_not_in', { op: 'not_in', field: 'p', values: ['B'] }, { notValues: ['B'] }],
+      ['r_gt', { op: 'gt', field: 'n', value: 4 }, { moreThan: 4 }],
+      ['r_gte', { op: 'gte', field: 'n', value: 5 }, { min: 5 }],
+      ['r_lt', { op: 'lt', field: 'n', value: 9 }, { lessThan: 9 }],
+      ['r_lte', { op: 'lte', field: 'n', value: 5 }, { max: 5 }],
+      ['r_true', { op: 'is_true', field: 'y' }, { equals: true }],
+    ];
+    const config = parsed(
+      smallConfig(
+        [
+          fieldConfig('n', 'main', 'number', localText('N', 'এন'), true, {
+            min: 0,
+            max: 10,
+            decimals: 0,
+          }),
+          fieldConfig('p', 'main', 'pick_list', localText('P', 'পি'), true, {
+            options: [optionOf('A', 'A', 'এ'), optionOf('B', 'B', 'বি')],
+          }),
+          fieldConfig('y', 'main', 'yes_no', localText('Y', 'ওয়াই'), true),
+        ],
+        {
+          eligibility: {
+            rules: checks.map(([id, check]) => ({ id, kind: 'condition', check })),
+          },
+        },
+      ),
+    );
+    const result = evaluateApplication(config, { n: 5, p: 'A', y: true });
+    expect(result.eligibility.rules.map((r) => [r.ruleId, r.limits])).toEqual(
+      checks.map(([id, , limits]) => [id, limits]),
+    );
+    expect(result.eligibility.rules.map((r) => r.outcome)).toEqual([
+      'meets',
+      'meets',
+      'meets',
+      'meets',
+      'meets',
+      'meets',
+      'meets',
+      'meets',
+      'meets',
+    ]);
   });
 });

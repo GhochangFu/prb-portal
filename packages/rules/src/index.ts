@@ -5,10 +5,13 @@ export type {
   AgeBand,
   ApplicationResult,
   Condition,
+  EligibilityResult,
   FeeRow,
   FieldConfig,
   LocalText,
+  Outcome,
   ParseResult,
   RuleConfig,
   RuleError,
+  RuleResult,
 } from './types.js';

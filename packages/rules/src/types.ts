@@ -126,6 +126,25 @@ export type ParseResult = { ok: true; config: RuleConfig } | { ok: false; errors
 /** The private mark that `parseRuleConfig` puts on a configuration (not enumerable). */
 export const CONFIG_MARK: unique symbol = Symbol('rules.config');
 
+export type Outcome = 'meets' | 'does_not_meet' | 'unknown';
+
+/** The result of 1 rule. It has the value of the candidate and the limits of the rule. */
+export interface RuleResult {
+  ruleId: string;
+  /** Only for the rule `age`. */
+  bandId?: string | null;
+  outcome: Outcome;
+  /** Only for the rule `age` when no band applies. */
+  reason?: 'no_band';
+  value: unknown;
+  limits: Record<string, unknown> | null;
+}
+
+export interface EligibilityResult {
+  overall: 'eligible' | 'not_eligible' | 'unknown';
+  rules: RuleResult[];
+}
+
 /** The result of `evaluateApplication`. */
 export interface ApplicationResult {
   configVersion: string | null;
@@ -133,5 +152,6 @@ export interface ApplicationResult {
   visibleFields: string[];
   requiredFields: string[];
   fieldErrors: RuleError[];
+  eligibility: EligibilityResult;
   requiredDocuments: string[];
 }
