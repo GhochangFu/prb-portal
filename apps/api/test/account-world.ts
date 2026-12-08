@@ -1,0 +1,595 @@
+// The world of the account tests of the candidate group (R1-06): an own Redis for each test file
+// (FLUSHALL before each test), a PostgreSQL in state A for each test file (no account and a new
+// registration sequence before each test), the settings S1 with new keys for each test, a fake
+// clock at T0, apps of the candidate group C and of the admin group M (apps/api), apps of the OTP
+// service O (otp/app of apps/otp, planner decision P4) on the same Redis and BullMQ prefix, and
+// the notification worker W of @prb/notify with the fake adapters FS and FE.
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import type { INestApplication, Type } from '@nestjs/common';
+import {
+  createAccountRecipientDirectory,
+  hashPassword,
+  insertAccount,
+  type Argon2Params,
+  type CandidateAccount,
+} from '@prb/accounts';
+import { withAudit } from '@prb/audit';
+import { loadBotCheckConfig } from '@prb/bot-check';
+import {
+  createFakeSmsAdapter,
+  createMemoryEmailAdapter,
+  createNotifier,
+  createOtpService,
+  loadNotifyConfig,
+  loadOtpConfig,
+  normalizeRecipient,
+  openNotificationQueue,
+  startNotificationWorker,
+  type Channel,
+  type NotifyLogger,
+  type OtpService,
+  type Purpose,
+} from '@prb/notify';
+import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
+import {
+  accountTestEnv,
+  dumpRedis,
+  notifyTestEnv,
+  startOwnRedis,
+  testPassword,
+  type OwnRedis,
+} from '@prb/testing';
+import { Redis } from 'ioredis';
+import type { Kysely } from 'kysely';
+import { createApp as createOtpApp } from 'otp/app';
+import type pg from 'pg';
+import request from 'supertest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
+import { createApp, type AccountAppOptions } from '../src/app.factory.js';
+import { loadApiConfig } from '../src/config.js';
+import { LogCapture, UUID_V4 } from './helpers.js';
+
+// The values of the conventions of the test-case file.
+export const T0 = Date.parse('2026-12-08T10:00:00.000Z');
+export const IPA = '203.0.113.7';
+export const IPB = '203.0.113.8';
+export const IPC = '198.51.100.9';
+export const UA = 'prb-test/1.0';
+export const ORIGIN = 'https://portal.prb.example.test';
+export const ACC = '{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}';
+// The test passwords: new for each test process (no password text in the repository).
+export const P1 = testPassword('candidate');
+export const P2 = testPassword('candidate');
+export const P3 = testPassword('candidate');
+export const P4 = testPassword('candidate');
+// The Argon2id settings of design 16.1 (the defaults of the settings).
+export const ARGON2: Argon2Params = { memoryKib: 19456, timeCost: 2, parallelism: 1 };
+
+export interface AccountInput {
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  email: string;
+  password: string;
+  argon2?: Argon2Params;
+}
+
+export const A1: AccountInput = {
+  name: 'ANANYA MONDAL',
+  dateOfBirth: '2003-08-14',
+  mobile: '9876500001',
+  email: 'ananya@example.test',
+  password: P1,
+};
+export const A2: AccountInput = {
+  name: 'SK. RAHAMAN',
+  dateOfBirth: '1999-01-31',
+  mobile: '9876500002',
+  email: 'rahaman@example.test',
+  password: P2,
+};
+
+// The routes of the candidate group.
+export const SESSION = '/candidate/v1/session';
+export const SESSION_EXTEND = '/candidate/v1/session/extend';
+export const ACCOUNT = '/candidate/v1/account';
+export const CHALLENGE = '/candidate/v1/bot-check/challenge';
+export const OTP_REQUEST = '/candidate/v1/otp/request';
+export const OTP_VERIFY = '/candidate/v1/otp/verify';
+
+// The Set-Cookie of a new session.
+export const SESSION_SET_COOKIE =
+  /^prb_session=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Strict$/;
+
+export type FakeSms = ReturnType<typeof createFakeSmsAdapter>;
+export type MemoryEmail = ReturnType<typeof createMemoryEmailAdapter>;
+export type Server = Parameters<typeof request>[0];
+export type Row = Record<string, unknown>;
+
+export interface ApiApp {
+  app: INestApplication;
+  server: Server;
+  logs: LogCapture;
+  // Each request has X-Forwarded-For (default IPA), User-Agent prb-test/1.0, and with a cookie
+  // the header Origin https://portal.prb.example.test (origin: null sends no Origin).
+  send(
+    method: 'get' | 'post' | 'put' | 'delete',
+    path: string,
+    options?: { body?: unknown; cookie?: string; ip?: string; origin?: string | null },
+  ): Promise<request.Response>;
+}
+
+// An app of the OTP service O. Its send has the same headers as the send of ApiApp.
+export type OtpApp = ApiApp;
+
+export interface LogLine {
+  level: 'info' | 'warn' | 'error';
+  fields: Record<string, unknown>;
+  message: string;
+}
+
+// The logger of W. It keeps each call.
+export interface LogRecorder extends NotifyLogger {
+  lines: LogLine[];
+  text(): string;
+}
+
+export interface AccountWorld {
+  env: Record<string, string>; // S1
+  pg: AuditWorld; // startAuditWorld() with stateA()
+  redis: Redis;
+  fs: FakeSms;
+  fe: MemoryEmail;
+  queuePrefix: string; // the BullMQ prefix of C, O and W in this test
+  workerLog: LogRecorder;
+  at(seconds: number): void;
+  now(): Date;
+  configure(changes: Record<string, string>): void; // for the next apps
+  c(options?: {
+    hasher?: AccountAppOptions['hasher'];
+    modules?: Type[];
+    nodeEnv?: 'development' | 'test';
+  }): Promise<ApiApp>;
+  m(modules?: Type[]): Promise<ApiApp>; // the admin group
+  o(): Promise<OtpApp>; // createApp of 'otp/app' with the real directory (world.pg.otpDirUrl)
+  startW(): Promise<void>;
+  idle(): Promise<void>; // startNotificationWorker of @prb/notify
+  // Default: request and verify on O from IPC, the code from FS or FE. direct: requestOtp and
+  // verifyOtp of an OTP service on the same Redis (no bot-check counter changes).
+  tok(
+    purpose: Purpose,
+    channel: Channel,
+    recipient: string,
+    options?: { direct?: boolean },
+  ): Promise<string>;
+  otpService(): OtpService; // the service of `direct`
+  seedAccount(input: AccountInput): Promise<CandidateAccount>;
+  seedA1(): Promise<CandidateAccount>;
+  seedA2(): Promise<CandidateAccount>;
+  login(app: ApiApp, mobile: string, password: string, ip?: string): Promise<string>; // the Cookie header text
+  auditCounts(): Promise<{ event: number; change: number }>;
+  auditEvents(action?: string): Promise<Row[]>;
+  auditChanges(table?: string): Promise<Row[]>;
+  central<T>(fn: (client: pg.Client) => Promise<T>): Promise<T>;
+  dump(): Promise<string>;
+  keys(pattern: string): Promise<string[]>;
+  // The Redis key of the session of a token: sess:<hex HMAC-SHA256 of session:<token>>.
+  sessionKey(token: string): string;
+}
+
+const CENTRAL = 'prb_central';
+const WAIT_STEP_MS = 50;
+const WAIT_LIMIT_MS = 30_000;
+const CODE_PATTERN = /\b([0-9]{6})\b/;
+
+function ignore(): void {
+  // The errors of a closed Redis connection. The client connects again or is closed.
+}
+
+async function until(check: () => Promise<boolean>): Promise<void> {
+  const end = Date.now() + WAIT_LIMIT_MS;
+  while (!(await check())) {
+    if (Date.now() > end) throw new Error('the condition is not true after 30 s');
+    await new Promise((resolve) => setTimeout(resolve, WAIT_STEP_MS));
+  }
+}
+
+function logRecorder(): LogRecorder {
+  const lines: LogLine[] = [];
+  const keep = (level: LogLine['level']) => (fields: object, message: string) => {
+    lines.push({ level, fields: { ...(fields as Record<string, unknown>) }, message });
+  };
+  return {
+    lines,
+    info: keep('info'),
+    warn: keep('warn'),
+    error: keep('error'),
+    text: () => JSON.stringify(lines),
+  };
+}
+
+// The send function of an app (see ApiApp.send).
+function sender(server: Server): ApiApp['send'] {
+  return (method, path, options = {}) => {
+    let call = request(server)
+      [method](path)
+      .set('X-Forwarded-For', options.ip ?? IPA)
+      .set('User-Agent', UA);
+    if (options.cookie !== undefined) call = call.set('Cookie', options.cookie);
+    const origin =
+      options.origin === undefined
+        ? options.cookie === undefined
+          ? null
+          : ORIGIN
+        : options.origin;
+    if (origin !== null) call = call.set('Origin', origin);
+    return options.body === undefined ? call : call.send(options.body as object);
+  };
+}
+
+// The values of the header Set-Cookie of an answer (an empty list when it has none).
+export function setCookiesOf(res: request.Response): string[] {
+  const value = res.headers['set-cookie'] as unknown;
+  if (value === undefined) return [];
+  return Array.isArray(value) ? (value as string[]) : [String(value)];
+}
+
+// The token of the session cookie of an answer. The answer must set exactly 1 session cookie.
+export function sessionTokenOf(res: request.Response): string {
+  const matches = setCookiesOf(res)
+    .map((text) => SESSION_SET_COOKIE.exec(text))
+    .filter((match) => match !== null);
+  expect(matches).toHaveLength(1);
+  const token = matches[0]?.[1];
+  if (token === undefined) throw new Error('no session cookie');
+  return token;
+}
+
+// The log lines of an app as objects.
+export function records(app: { logs: LogCapture }): Record<string, unknown>[] {
+  return app.logs.lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+// The log lines of an app with the event.
+export function eventsOf(app: { logs: LogCapture }, event: string): Record<string, unknown>[] {
+  return records(app).filter((line) => line.event === event);
+}
+
+// An error answer with the status and the code, and a body with exactly error and requestId.
+export function expectError(res: request.Response, status: number, error: string): void {
+  expect(res.status).toBe(status);
+  expect(res.body).toStrictEqual({ error, requestId: res.headers['x-request-id'] });
+  expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);
+}
+
+// The text does not contain a secret, also not in the escaped form of JSON. The message of a
+// failure gives the index of the secret, never the secret.
+export function expectNoSecret(text: string, secrets: readonly string[]): void {
+  secrets.forEach((secret, index) => {
+    expect(secret.length, `secret ${String(index)} is empty`).toBeGreaterThan(0);
+    const escaped = JSON.stringify(secret).slice(1, -1);
+    const found = text.includes(secret) || text.includes(escaped);
+    expect(found, `secret ${String(index)} is in the text`).toBe(false);
+  });
+}
+
+// A random value of the form of a session token (43 characters of base64url).
+export function randomToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+// Registers the hooks of the test file. With realClock, the apps and W use the real time and at()
+// has no effect. The returned function gives the world of the running test.
+export function useAccountWorld(options: { realClock?: boolean } = {}): () => AccountWorld {
+  let own: OwnRedis | undefined;
+  let admin: Redis | undefined;
+  let pgWorld: AuditWorld | undefined;
+  let db: Kysely<unknown> | undefined;
+  let world: AccountWorld | undefined;
+  const closers: (() => Promise<unknown>)[] = [];
+
+  beforeAll(async () => {
+    const [redis, audit] = await Promise.all([startOwnRedis(), startAuditWorld()]);
+    own = redis;
+    admin = new Redis(own.url);
+    admin.on('error', ignore);
+    pgWorld = audit;
+    await audit.stateA();
+    db = audit.appDb(CENTRAL);
+  });
+
+  afterAll(async () => {
+    admin?.disconnect();
+    await own?.stop();
+    await pgWorld?.stop();
+  });
+
+  beforeEach(async () => {
+    if (own === undefined || admin === undefined || pgWorld === undefined || db === undefined) {
+      throw new Error('the account world did not start');
+    }
+    const ownRedis = own;
+    const client = admin;
+    const audit = pgWorld;
+    const appDb = db;
+    await client.flushall();
+    // No account and a new registration sequence: the first account is WBPRB26R0000001. The rows
+    // go without a trigger (a test reset, not a change of the portal).
+    await audit.guardOff(CENTRAL, async (c) => {
+      await c.query('delete from public.candidate_account');
+      await c.query('alter sequence public.candidate_registration_no_seq restart with 1');
+    });
+
+    const queuePrefix = `test-${randomUUID()}`;
+    const queueConnection = new Redis(ownRedis.url, { maxRetriesPerRequest: null });
+    queueConnection.on('error', ignore);
+    const queue = openNotificationQueue({ connection: queueConnection, prefix: queuePrefix });
+    closers.push(
+      () => queue.close(),
+      () => queueConnection.quit(),
+    );
+    let current = T0;
+    const now = options.realClock === true ? () => new Date() : () => new Date(current);
+    const fs = createFakeSmsAdapter();
+    const fe = createMemoryEmailAdapter();
+    const workerLog = logRecorder();
+    let workerStarted = false;
+    let otpApp: OtpApp | undefined;
+    let service: OtpService | undefined;
+
+    // Waits until the queue of the prefix has its meta hash: a Redis dump of a test is made after
+    // it.
+    const queueReady = () =>
+      until(async () => (await client.exists(`${queuePrefix}:notification:meta`)) === 1);
+
+    const apiEnv = (group: 'candidate' | 'admin', nodeEnv: string): Record<string, string> => ({
+      ...w.env,
+      NODE_ENV: nodeEnv,
+      API_GROUP: group,
+      PORT: '3000',
+      CENTRAL_DATABASE_URL: audit.appUrl,
+      REDIS_URL: ownRedis.url,
+      LOG_LEVEL: 'info',
+      TRUST_PROXY_HOPS: '1',
+    });
+
+    const started = async (
+      app: INestApplication,
+      logs: LogCapture,
+      withQueue: boolean,
+    ): Promise<ApiApp> => {
+      await app.init();
+      closers.unshift(() => app.close());
+      if (withQueue) await queueReady();
+      const server = app.getHttpServer() as Server;
+      return { app, server, logs, send: sender(server) };
+    };
+
+    // The code of the newest message to the recipient after the first `before` messages.
+    const codeAfter = (channel: Channel, normal: string, before: number): string => {
+      const sent: { to: string; text: string }[] = channel === 'sms' ? fs.sent : fe.sent;
+      const to = channel === 'sms' ? `+91${normal}` : normal;
+      const message = sent
+        .slice(before)
+        .filter((m) => m.to === to)
+        .at(-1);
+      const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
+      if (code === undefined) throw new Error('no OTP message for the recipient');
+      return code;
+    };
+
+    const w: AccountWorld = {
+      env: {
+        ...notifyTestEnv(),
+        ...accountTestEnv(),
+        OTP_TTL_SECONDS: '600',
+        NODE_ENV: 'test',
+        TRUST_PROXY_HOPS: '1',
+      },
+      pg: audit,
+      redis: client,
+      fs,
+      fe,
+      queuePrefix,
+      workerLog,
+      at(seconds) {
+        current = T0 + seconds * 1000;
+      },
+      now,
+      configure(changes) {
+        w.env = { ...w.env, ...changes };
+      },
+      async c(appOptions = {}) {
+        const config = loadApiConfig(apiEnv('candidate', appOptions.nodeEnv ?? 'test'));
+        const logs = new LogCapture();
+        const app = await createApp(config, {
+          logStream: logs,
+          ...(appOptions.modules === undefined ? {} : { modules: appOptions.modules }),
+          account: {
+            now,
+            queuePrefix,
+            ...(appOptions.hasher === undefined ? {} : { hasher: appOptions.hasher }),
+          },
+        });
+        return started(app, logs, true);
+      },
+      async m(modules) {
+        const config = loadApiConfig(apiEnv('admin', 'test'));
+        const logs = new LogCapture();
+        const app = await createApp(config, {
+          logStream: logs,
+          ...(modules === undefined ? {} : { modules }),
+        });
+        return started(app, logs, false);
+      },
+      async o() {
+        const env = { ...w.env, NODE_ENV: 'test' };
+        const logs = new LogCapture();
+        const app = await createOtpApp(
+          {
+            nodeEnv: 'test',
+            port: 3001,
+            redisUrl: ownRedis.url,
+            directoryDatabaseUrl: audit.otpDirUrl,
+            logLevel: 'info',
+            trustProxyHops: 1,
+            otp: loadOtpConfig(env),
+            botCheck: loadBotCheckConfig(env),
+          },
+          { logStream: logs, otp: { now, queuePrefix } },
+        );
+        return started(app, logs, true);
+      },
+      async startW() {
+        if (workerStarted) return;
+        workerStarted = true;
+        const workerConnection = new Redis(ownRedis.url, { maxRetriesPerRequest: null });
+        workerConnection.on('error', ignore);
+        const worker = await startNotificationWorker({
+          connection: workerConnection,
+          prefix: queuePrefix,
+          centralDatabaseUrl: audit.appUrl,
+          config: loadNotifyConfig({ ...w.env, NODE_ENV: 'test' }),
+          logger: workerLog,
+          sms: fs,
+          email: fe,
+          now,
+        });
+        // W closes before the apps, the queue and the connections.
+        closers.unshift(
+          () => worker.close(),
+          () => workerConnection.quit(),
+        );
+      },
+      idle: () =>
+        until(async () => {
+          const counts = await queue.getJobCounts('wait', 'active', 'delayed', 'prioritized');
+          return Object.values(counts).every((count) => count === 0);
+        }),
+      otpService() {
+        if (service !== undefined) return service;
+        const config = loadOtpConfig({ ...w.env, NODE_ENV: 'test' });
+        const directory = createAccountRecipientDirectory({ url: audit.otpDirUrl });
+        closers.push(() => directory.close());
+        service = createOtpService({
+          redis: client,
+          config,
+          notifier: createNotifier({
+            queue,
+            jobKey: config.notifyJobKey,
+            attempts: config.attempts,
+            backoffMs: config.backoffMs,
+            now,
+          }),
+          directory,
+          now,
+        });
+        return service;
+      },
+      async tok(purpose, channel, recipient, tokOptions = {}) {
+        const normal = normalizeRecipient(channel, recipient);
+        const before = (channel === 'sms' ? fs.sent : fe.sent).length;
+        await w.startW();
+        const target = { purpose, channel, recipient };
+        if (tokOptions.direct === true) {
+          const result = await w.otpService().requestOtp({ ...target, ip: IPC });
+          expect(result.status).toBe('accepted');
+          await w.idle();
+          const code = codeAfter(channel, normal, before);
+          const verified = await w.otpService().verifyOtp({ ...target, code, ip: IPC });
+          if (!('verified' in verified) || !verified.verified) throw new Error('no verify');
+          return verified.verificationToken;
+        }
+        otpApp ??= await w.o();
+        const requested = await otpApp.send('post', OTP_REQUEST, { body: target, ip: IPC });
+        expect(requested.text).toBe(ACC);
+        await w.idle();
+        const code = codeAfter(channel, normal, before);
+        const verified = await otpApp.send('post', OTP_VERIFY, {
+          body: { ...target, code },
+          ip: IPC,
+        });
+        expect(verified.status).toBe(200);
+        return (verified.body as { verificationToken: string }).verificationToken;
+      },
+      async seedAccount(input) {
+        const passwordHash = await hashPassword(input.password, input.argon2 ?? ARGON2);
+        return withAudit(
+          appDb,
+          {
+            actorId: null,
+            actorRole: 'system',
+            action: 'test.seed',
+            objectType: 'candidate_account',
+            ip: null,
+          },
+          (trx) =>
+            insertAccount(trx, {
+              name: input.name,
+              dateOfBirth: input.dateOfBirth,
+              mobile: input.mobile,
+              email: input.email,
+              passwordHash,
+              now: now(),
+            }),
+        );
+      },
+      seedA1: () => w.seedAccount(A1),
+      seedA2: () => w.seedAccount(A2),
+      async login(app, mobile, password, ip = IPA) {
+        const res = await app.send('post', SESSION, { body: { login: mobile, password }, ip });
+        expect(res.status).toBe(200);
+        return `prb_session=${sessionTokenOf(res)}`;
+      },
+      auditCounts: () =>
+        withAdmin(audit, CENTRAL, async (c) => {
+          const result = await c.query<{ event: number; change: number }>(
+            'select (select count(*) from audit_event)::int as event, (select count(*) from audit_change)::int as change',
+          );
+          const row = result.rows[0];
+          if (row === undefined) throw new Error('no counts');
+          return row;
+        }),
+      auditEvents: (action) =>
+        withAdmin(audit, CENTRAL, async (c) => {
+          const result =
+            action === undefined
+              ? await c.query<Row>('select * from audit_event order by id')
+              : await c.query<Row>('select * from audit_event where action = $1 order by id', [
+                  action,
+                ]);
+          return result.rows;
+        }),
+      auditChanges: (table) =>
+        withAdmin(audit, CENTRAL, async (c) => {
+          const result =
+            table === undefined
+              ? await c.query<Row>('select * from audit_change order by id')
+              : await c.query<Row>('select * from audit_change where table_name = $1 order by id', [
+                  table,
+                ]);
+          return result.rows;
+        }),
+      central: (fn) => withAdmin(audit, CENTRAL, fn),
+      dump: () => dumpRedis(client),
+      async keys(pattern) {
+        return (await client.keys(pattern)).sort();
+      },
+      sessionKey: (token) =>
+        `sess:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
+          .update(`session:${token}`)
+          .digest('hex')}`,
+    };
+    world = w;
+  });
+
+  afterEach(async () => {
+    for (const close of closers.splice(0)) await close();
+    world = undefined;
+  });
+
+  return () => {
+    if (world === undefined) throw new Error('the account world runs only in a test');
+    return world;
+  };
+}

@@ -45,6 +45,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "kysely": "^0.29.9",
+    "otp": "workspace:*",
     "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0"
   }

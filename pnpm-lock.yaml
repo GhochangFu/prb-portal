@@ -137,6 +137,9 @@ importers:
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
+      otp:
+        specifier: workspace:*
+        version: link:../otp
       supertest:
         specifier: ^7.3.2
         version: 7.3.2

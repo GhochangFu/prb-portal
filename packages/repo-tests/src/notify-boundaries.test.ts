@@ -107,6 +107,12 @@ const API_USES = [
   'ipLimitKey',
   'windowNumber',
   'OtpConfig',
+  // The runtime of the candidate group (R1-06): the types of the services and the empty
+  // directory of the decoy (planner decision P8).
+  'Channel',
+  'OtpService',
+  'Notifier',
+  'createEmptyRecipientDirectory',
 ];
 
 describe('the OTP service and the worker', () => {
@@ -117,7 +123,8 @@ describe('the OTP service and the worker', () => {
     expect(otp.length).toBeGreaterThanOrEqual(5);
     expect(otp.filter((file) => text(file).includes('@prb/notify')).length).toBeGreaterThan(0);
 
-    const sendUses = otp.flatMap((file) =>
+    // No file of apps/otp/src and apps/api/src names a send part.
+    const sendUses = [...otp, ...api].flatMap((file) =>
       SEND_PARTS.filter((name) => text(file).includes(name)).map((name) => `${file}: ${name}`),
     );
     expect(sendUses).toEqual([]);

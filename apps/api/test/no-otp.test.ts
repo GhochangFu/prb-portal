@@ -97,11 +97,29 @@ describe('no OTP route in apps/api', () => {
     expect(Object.keys(pkg.dependencies ?? {})).toContain('@prb/notify');
   });
 
-  it('TC-R1-05-66 (API) the 2 groups have no route with otp in the path', async () => {
+  it('TC-R1-05-66 (API) the 2 groups have no route of the OTP service', async () => {
     const candidate = await start('candidate');
     const admin = await start('admin');
-    expect(routesOf(candidate)).toEqual(['GET /candidate/v1/meta', 'GET /health']);
+    // The candidate group (R1-06, owner answer Q1) has OTP routes only behind the login (contact
+    // change) and for the password reset. It has no route of the OTP service.
+    const candidateRoutes = routesOf(candidate);
+    expect(candidateRoutes).toContain('GET /candidate/v1/meta');
+    expect(candidateRoutes).toContain('GET /health');
+    expect(candidateRoutes.filter((route) => route.includes('/candidate/v1/otp'))).toEqual([]);
+    expect(
+      candidateRoutes.filter(
+        (route) =>
+          /otp/i.test(route) &&
+          !/^[A-Z]+ \/candidate\/v1\/(account\/contact-change|password-reset)\//.test(route),
+      ),
+    ).toEqual([]);
     expect(routesOf(admin)).toEqual(['GET /admin/v1/meta', 'GET /health']);
+    for (const path of ['/candidate/v1/otp/request', '/candidate/v1/otp/verify']) {
+      const res = await request(candidate.getHttpServer() as Parameters<typeof request>[0])
+        .post(path)
+        .send(path.endsWith('verify') ? { ...sms, code: '482913' } : sms);
+      expect(res.status, path).toBe(404);
+    }
 
     const body = { ...sms, code: '482913' };
     for (const app of [candidate, admin]) {

@@ -1,0 +1,235 @@
+// The session of a candidate (R1-06, design 16, owner answer Q3): the login guard reads only the
+// session cookie, the idle end of 1800 s and the absolute end of 28800 s, the log out, and a new
+// token at each login. Redis and the log hold no token.
+import { Controller, Get, Module, Req } from '@nestjs/common';
+import type { Request } from 'express';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { sessionUserOf } from '../src/common/session-user.js';
+import { UUID_V4 } from './helpers.js';
+import {
+  ACCOUNT,
+  IPA,
+  P1,
+  SESSION,
+  SESSION_EXTEND,
+  T0,
+  UA,
+  eventsOf,
+  expectError,
+  expectNoSecret,
+  randomToken,
+  sessionTokenOf,
+  setCookiesOf,
+  useAccountWorld,
+} from './account-world.js';
+
+const world = useAccountWorld();
+
+const A1_DATA = {
+  registrationNumber: 'WBPRB26R0000001',
+  name: 'ANANYA MONDAL',
+  dateOfBirth: '2003-08-14',
+  mobile: '9876500001',
+  email: 'ananya@example.test',
+};
+
+// No @Public(): the login guard must find a session. The route gives the session user.
+@Controller('candidate/v1/test-session')
+class CandidateEchoController {
+  @Get()
+  who(@Req() req: Request): unknown {
+    return sessionUserOf(req) ?? null;
+  }
+}
+
+@Module({ controllers: [CandidateEchoController] })
+class CandidateEchoModule {}
+
+@Controller('admin/v1/test-session')
+class AdminEchoController {
+  @Get()
+  who(@Req() req: Request): unknown {
+    return sessionUserOf(req) ?? null;
+  }
+}
+
+@Module({ controllers: [AdminEchoController] })
+class AdminEchoModule {}
+
+function tokenOfCookie(cookie: string): string {
+  return cookie.slice('prb_session='.length);
+}
+
+describe('the session', () => {
+  it('TC-R1-06-57 each account route needs the session cookie', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c({ modules: [CandidateEchoModule] });
+    const k1 = await w.login(c, '9876500001', P1);
+    const routes = [ACCOUNT, '/candidate/v1/test-session'];
+
+    for (const path of routes) {
+      // (a) no cookie, (b) a random token, (c) a bad value.
+      for (const cookie of [undefined, `prb_session=${randomToken()}`, 'prb_session=abc']) {
+        const res = await c.send('get', path, cookie === undefined ? {} : { cookie });
+        expectError(res, 401, 'unauthorized');
+      }
+      // (e) the token in the header Authorization, with no cookie.
+      const bearer = await request(c.server)
+        .get(path)
+        .set('X-Forwarded-For', IPA)
+        .set('User-Agent', UA)
+        .set('Authorization', `Bearer ${tokenOfCookie(k1)}`);
+      expectError(bearer, 401, 'unauthorized');
+    }
+
+    // (d) the cookie K1.
+    const who = await c.send('get', '/candidate/v1/test-session', { cookie: k1 });
+    expect(who.status).toBe(200);
+    expect(who.body).toStrictEqual({ id: a1.id, role: 'candidate' });
+    const account = await c.send('get', ACCOUNT, { cookie: k1 });
+    expect(account.status).toBe(200);
+    expect(account.body).toStrictEqual(A1_DATA);
+
+    for (const path of ['/health', '/candidate/v1/meta']) {
+      const res = await c.send('get', path);
+      expect(res.status, path).toBe(200);
+    }
+  });
+
+  it('TC-R1-06-59 a candidate session is not valid in the admin group', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const m = await w.m([AdminEchoModule]);
+    const admin = await m.send('get', '/admin/v1/test-session', { cookie: k1 });
+    expectError(admin, 401, 'unauthorized');
+    const login = await m.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
+    expectError(login, 404, 'not_found');
+    // K1 is still valid in the candidate group.
+    expect((await c.send('get', ACCOUNT, { cookie: k1 })).status).toBe(200);
+  });
+
+  it('TC-R1-06-60 the session ends after 1800 s without a request', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    w.at(0);
+    const k1 = await w.login(c, '9876500001', P1);
+    const key = w.sessionKey(tokenOfCookie(k1));
+    w.at(1799);
+    expect((await c.send('get', ACCOUNT, { cookie: k1 })).status).toBe(200);
+    w.at(3598);
+    expect((await c.send('get', ACCOUNT, { cookie: k1 })).status).toBe(200);
+    expect(await w.redis.exists(key)).toBe(1);
+    w.at(5398);
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+    expect(await w.redis.exists(key)).toBe(0);
+    expect(await w.keys('sess:*')).toEqual([]);
+  });
+
+  it('TC-R1-06-61 the session ends 28800 s after the login', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    w.at(0);
+    const k1 = await w.login(c, '9876500001', P1);
+    for (let seconds = 1000; seconds <= 28000; seconds += 1000) {
+      w.at(seconds);
+      expect((await c.send('get', ACCOUNT, { cookie: k1 })).status, String(seconds)).toBe(200);
+    }
+    w.at(28799);
+    const extend = await c.send('post', SESSION_EXTEND, { cookie: k1 });
+    expect(extend.status).toBe(204);
+    expect(extend.text).toBe('');
+    expect((await c.send('get', ACCOUNT, { cookie: k1 })).status).toBe(200);
+    w.at(28800);
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+  });
+
+  it('TC-R1-06-62 GET /session gives the 2 times and does not extend', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    w.at(0);
+    const k1 = await w.login(c, '9876500001', P1);
+    w.at(1700);
+    const times = await c.send('get', SESSION, { cookie: k1 });
+    expect(times.status).toBe(200);
+    expect(times.body).toStrictEqual({
+      idleExpiresInSeconds: 100,
+      absoluteExpiresInSeconds: 27100,
+    });
+    w.at(1800);
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+
+    // A second login at T1 = T0+7200.
+    w.at(7200);
+    const k2 = await w.login(c, '9876500001', P1);
+    w.at(7200 + 1700);
+    expect((await c.send('post', SESSION_EXTEND, { cookie: k2 })).status).toBe(204);
+    const after = await c.send('get', SESSION, { cookie: k2 });
+    expect(after.status).toBe(200);
+    expect(after.body).toStrictEqual({
+      idleExpiresInSeconds: 1800,
+      absoluteExpiresInSeconds: 27100,
+    });
+  });
+
+  it('TC-R1-06-63 a log out ends 1 session', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const k2 = await w.login(c, '9876500001', P1);
+    const before = await w.auditCounts();
+
+    const out = await c.send('delete', SESSION, { cookie: k1 });
+    expect(out.status).toBe(204);
+    expect(setCookiesOf(out)).toEqual([
+      'prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+    ]);
+    expectError(await c.send('delete', SESSION, { cookie: k1 }), 401, 'unauthorized');
+    expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
+    expect((await c.send('get', ACCOUNT, { cookie: k2 })).status).toBe(200);
+
+    expect(await w.auditCounts()).toEqual(before);
+    const lines = eventsOf(c, 'logout');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.accountId).toBe(a1.id);
+    expect(lines[0]?.ip).toBe(IPA);
+    expect(lines[0]?.requestId).toMatch(UUID_V4);
+    expectNoSecret(c.logs.text, [tokenOfCookie(k1), tokenOfCookie(k2)]);
+  });
+
+  it('TC-R1-06-64 a login makes a new token, and Redis and the log hold no token', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const v = randomToken();
+    const res = await c.send('post', SESSION, {
+      body: { login: '9876500001', password: P1 },
+      cookie: `prb_session=${v}`,
+    });
+    expect(res.status).toBe(200);
+    const token = sessionTokenOf(res);
+    expect(token).not.toBe(v);
+
+    const dump = await w.dump();
+    expectNoSecret(dump, [token, v]);
+    const key = w.sessionKey(token);
+    expect(dump).toContain(key);
+    expect(await w.redis.hgetall(key)).toStrictEqual({
+      accountId: a1.id,
+      createdAt: String(T0),
+      lastSeenAt: String(T0),
+    });
+    expect(await w.redis.exists(w.sessionKey(v))).toBe(0);
+
+    expectError(await c.send('get', ACCOUNT, { cookie: `prb_session=${v}` }), 401, 'unauthorized');
+    expect((await c.send('get', ACCOUNT, { cookie: `prb_session=${token}` })).status).toBe(200);
+    expectNoSecret(c.logs.text, [token, v, P1]);
+  });
+});
