@@ -1,6 +1,8 @@
 // The account store: the reads and the writes of candidate_account (design 7, 16). Each statement
 // uses parameters. Each write runs in the transaction of withAudit of the caller; the audit
-// trigger writes a marker in place of password_hash.
+// trigger writes a marker in place of password_hash. An error of a constraint or of a value can
+// hold values of the row (the detail of PostgreSQL), so this module never gives such an error to
+// the caller: it gives AccountConflictError or AccountStoreError, with no value.
 import { randomUUID } from 'node:crypto';
 import type { Channel } from '@prb/notify';
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
@@ -27,6 +29,21 @@ export class AccountConflictError extends Error {
     super('account_conflict');
     this.name = 'AccountConflictError';
     this.field = field;
+  }
+}
+
+// The database refused a value of the row (SQLSTATE class 22 or 23, not a conflict of mobile or
+// email). The message is 'account_write_refused'. It holds only the SQLSTATE and the constraint
+// name, never the message or the detail of PostgreSQL.
+export class AccountStoreError extends Error {
+  readonly sqlState: string;
+  readonly constraint: string | undefined;
+
+  constructor(sqlState: string, constraint: string | undefined) {
+    super('account_write_refused');
+    this.name = 'AccountStoreError';
+    this.sqlState = sqlState;
+    this.constraint = constraint;
   }
 }
 
@@ -72,15 +89,17 @@ function textField(error: object, key: string): string | undefined {
 }
 
 // The error to give for an error of a write. A unique key of mobile or email gives
-// AccountConflictError. Each other error is given as it is.
+// AccountConflictError. Another error of class 22 (a bad value) or 23 (a constraint) gives
+// AccountStoreError. Each other error (for example no connection) is given as it is: it holds no
+// value of the row.
 function writeError(error: unknown): unknown {
   if (typeof error !== 'object' || error === null) return error;
+  const code = textField(error, 'code');
+  if (code === undefined || !/^2[23][0-9A-Z]{3}$/.test(code)) return error;
   const constraint = textField(error, 'constraint');
   const field = constraint === undefined ? undefined : CONFLICT_KEYS[constraint];
-  if (textField(error, 'code') === '23505' && field !== undefined) {
-    return new AccountConflictError(field);
-  }
-  return error;
+  if (code === '23505' && field !== undefined) return new AccountConflictError(field);
+  return new AccountStoreError(code, constraint);
 }
 
 async function write<T>(run: () => Promise<T>): Promise<T> {

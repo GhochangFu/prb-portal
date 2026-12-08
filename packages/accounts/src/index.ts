@@ -18,6 +18,7 @@ export { hashPassword, needsRehash, verifyPassword } from './password-hash.js';
 export type { Argon2Params } from './password-hash.js';
 export {
   AccountConflictError,
+  AccountStoreError,
   accountHasEmail,
   accountHasMobile,
   findAccountById,
