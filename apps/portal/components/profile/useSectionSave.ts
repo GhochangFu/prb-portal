@@ -26,6 +26,8 @@ export interface SectionSave {
   errorOf: (field: string) => string | undefined;
   /** The submit handler of the form. */
   submit: (form: HTMLFormElement) => void;
+  /** Removes the errors that show (for example when the rows of a list change). */
+  clearErrors: () => void;
 }
 
 /** The id of the field of a path: permanent.pinCode gives permanent-pinCode. */
@@ -110,6 +112,9 @@ export function useSectionSave(options: {
     submit: (form) => {
       if (busy) return;
       void run(form);
+    },
+    clearErrors: () => {
+      setErrors([]);
     },
   };
 }

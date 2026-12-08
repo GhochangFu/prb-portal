@@ -54,7 +54,9 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
     },
   });
 
+  // The ids of the fields come from the row numbers, so a change of the rows clears the errors.
   const add = (): void => {
+    save.clearErrors();
     setRows([...rows, { key: nextKey, item: undefined }]);
     setNextKey(nextKey + 1);
   };
@@ -116,6 +118,7 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
               variant="tertiary"
               size="sm"
               onClick={() => {
+                save.clearErrors();
                 setRows(rows.filter((row) => row.key !== key));
               }}
             >
