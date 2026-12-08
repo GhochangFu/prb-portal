@@ -174,6 +174,17 @@ function raceAfterTake(app: ApiApp, race: Race): void {
   };
 }
 
+// The read of the session generation of C runs the race step before the read: the login read the
+// account 1 time before it.
+function raceBeforeGeneration(app: ApiApp, race: Race): void {
+  const { sessions } = runtimeOf(app);
+  const generation = sessions.generation.bind(sessions);
+  sessions.generation = async (...args: Parameters<typeof generation>) => {
+    await runRace(race);
+    return generation(...args);
+  };
+}
+
 // The rotation of the sessions of C runs the race step before the rotation. The test counts the
 // calls of endAll.
 function raceBeforeRotate(app: ApiApp, race: Race): { endAll: number } {
@@ -596,6 +607,8 @@ describe('the session', () => {
     const c = await w.c();
     const race: Race = { step: undefined };
     raceAfterTake(c, race);
+    const raceGeneration: Race = { step: undefined };
+    raceBeforeGeneration(c, raceGeneration);
     const k1 = await w.login(c, '9876500001', P1);
     const token = await resetTokenOfA1(w);
     const { set } = accountKeys(w, a1.id);
@@ -639,7 +652,35 @@ describe('the session', () => {
     expect(await sessionsOf(w, a1.id)).toEqual([w.sessionKey(tokenOfCookie(k2n))]);
     expect((await c.send('get', ACCOUNT, { cookie: k2n })).status).toBe(200);
     expectError(await c.send('get', ACCOUNT, { cookie: k2 }), 401, 'unauthorized');
-    expectNoSecret(c.logs.text, [P1, P3, P4, token, tokenOfCookie(k1), tokenOfCookie(k2)]);
+
+    // (c) A reset commits after the first read of the account and before the read of the
+    // generation.
+    w.at(61);
+    const second = await resetTokenOfA1(w);
+    let late: request.Response | undefined;
+    raceGeneration.step = async () => {
+      late = await c.send('post', RESET_COMPLETE, {
+        body: { login: '9876500001', verificationToken: second, newPassword: P1 },
+      });
+    };
+    const last = await c.send('post', SESSION, { body: { login: '9876500001', password: P4 } });
+    expect(raceGeneration.step).toBeUndefined();
+    expect(late?.status).toBe(204);
+    expectError(last, 401, 'unauthorized');
+    expect(sessionCookiesOf(last)).toEqual([]);
+    expectError(await c.send('get', ACCOUNT, { cookie: k2n }), 401, 'unauthorized');
+    expect(await w.redis.smembers(set)).toEqual([]);
+    expect(await sessionsOf(w, a1.id)).toEqual([]);
+    expectNoSecret(c.logs.text, [
+      P1,
+      P3,
+      P4,
+      token,
+      second,
+      tokenOfCookie(k1),
+      tokenOfCookie(k2),
+      tokenOfCookie(k2n),
+    ]);
   });
 
   it('TC-R1-06-125 a rotation after a reset ended all sessions makes no session, and the answer clears the cookie', async () => {
