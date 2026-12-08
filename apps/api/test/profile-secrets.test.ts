@@ -504,9 +504,11 @@ describe('the log rules and the secrets of the profile', () => {
     // The daily audit copy of the day.
     for (const text of await dailyCopyText(w)) expectNoSecret(text, secrets);
 
-    // The snapshot files of the tests.
-    for (const file of SNAPSHOT_ROOTS.flatMap(snapFiles)) {
-      expectNoSecret(readFileSync(file, 'utf8'), secrets);
-    }
+    // The snapshot files of the tests. By design no test of apps/api and packages/profile uses a
+    // snapshot (as in TC-R1-06-87 of R1-06): the list must be empty, so a new snapshot file fails
+    // here and must be reviewed. The loop reads each file if the rule changes.
+    const snapshots = SNAPSHOT_ROOTS.flatMap(snapFiles);
+    expect(snapshots).toEqual([]);
+    for (const file of snapshots) expectNoSecret(readFileSync(file, 'utf8'), secrets);
   });
 });
