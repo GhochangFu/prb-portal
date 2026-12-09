@@ -108,5 +108,28 @@ describe('worker main.js', () => {
       expect(bad.output.stderr + bad.output.stdout).not.toContain(secret);
     }
   });
-});
 
+  it('TC-R1-39-42 a password in REDIS_QUEUE_URL is not in an output', async () => {
+    // Made at run time (no password text in the repository).
+    const password = testPassword('queue-pw');
+    const started = run({
+      ...base(redis.url),
+      REDIS_QUEUE_URL: `redis://:${password}@127.0.0.1:1`,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    started.child.kill('SIGTERM');
+    // At most 10 s for the exit, then SIGKILL.
+    const timer = setTimeout(() => started.child.kill('SIGKILL'), 10_000);
+    await started.exited;
+    clearTimeout(timer);
+    for (const line of [
+      ...started.output.stdout.split('\n'),
+      ...started.output.stderr.split('\n'),
+    ]) {
+      expect(line).not.toContain(password);
+    }
+    for (const line of started.output.stdout.split('\n').filter((l) => l !== '')) {
+      expect(() => JSON.parse(line) as unknown, line).not.toThrow();
+    }
+  });
+});
