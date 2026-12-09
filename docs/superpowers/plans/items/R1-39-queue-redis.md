@@ -97,11 +97,11 @@ points:
 
 ## Parallel groups
 
-| Group | Tasks                  | Condition                 |
-| ----- | ---------------------- | ------------------------- |
-| A     | Task 1, Task 2, Task 3 | Start at once.            |
-| B     | Task 4, Task 5, Task 7 | After group A.            |
-| C     | Task 6                 | After Task 4 and Task 5.  |
+| Group | Tasks                  | Condition                |
+| ----- | ---------------------- | ------------------------ |
+| A     | Task 1, Task 2, Task 3 | Start at once.           |
+| B     | Task 4, Task 5, Task 7 | After group A.           |
+| C     | Task 6                 | After Task 4 and Task 5. |
 
 The tasks of 1 group change different files.
 
@@ -603,7 +603,7 @@ of the queue Redis`: the section `## Settings` has a row that starts with
 - [ ] **Step 3: Commit.** `test(red): TC-R1-39-40, TC-R1-39-41`
 - [ ] **Step 4: Write the docs.**
   - `README.md` `## Settings`, after the row of `REDIS_URL`:
-    `` | `REDIS_QUEUE_URL` | `redis://` or `rediss://` (TLS) URL of the Redis of the job queues. Not set or empty: `REDIS_URL`. | ``
+    ``| `REDIS_QUEUE_URL` | `redis://` or `rediss://` (TLS) URL of the Redis of the job queues. Not set or empty: `REDIS_URL`. |``
     (run `pnpm format` for the column widths).
   - `README.md` `## OTP and notifications`, `### Settings`: the OTP service reads `REDIS_QUEUE_URL`
     too. Add: "The OTP service, the candidate group and the worker must have the same
@@ -637,15 +637,15 @@ of the queue Redis`: the section `## Settings` has a row that starts with
 
 ## Test case map
 
-| Task | Test cases                                                                         |
-| ---- | ---------------------------------------------------------------------------------- |
-| 1    | TC-R1-39-01 to -11, -13, -14, -15 (api, worker)                                    |
-| 2    | TC-R1-39-12, -15 (otp)                                                             |
-| 3    | TC-R1-39-90 (planner)                                                              |
-| 4    | TC-R1-39-16, -17, -18, -38, -39, -42                                               |
-| 5    | TC-R1-39-25, -26, -28, -33, -35, -36                                               |
-| 6    | TC-R1-39-19, -20, -21, -22, -23, -24, -27, -29, -30, -31, -32, -34, -37            |
-| 7    | TC-R1-39-40, -41                                                                   |
+| Task | Test cases                                                              |
+| ---- | ----------------------------------------------------------------------- |
+| 1    | TC-R1-39-01 to -11, -13, -14, -15 (api, worker)                         |
+| 2    | TC-R1-39-12, -15 (otp)                                                  |
+| 3    | TC-R1-39-90 (planner)                                                   |
+| 4    | TC-R1-39-16, -17, -18, -38, -39, -42                                    |
+| 5    | TC-R1-39-25, -26, -28, -33, -35, -36                                    |
+| 6    | TC-R1-39-19, -20, -21, -22, -23, -24, -27, -29, -30, -31, -32, -34, -37 |
+| 7    | TC-R1-39-40, -41                                                        |
 
 ## Open questions for the owner
 

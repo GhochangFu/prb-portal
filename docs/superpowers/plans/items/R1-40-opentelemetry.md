@@ -200,16 +200,16 @@ message); `moveToFailed` writes a new context text to the job when the active sp
 
 ## Parallel groups
 
-| Group | Tasks                  | Condition                                  |
-| ----- | ---------------------- | ------------------------------------------ |
-| A     | Task 1                 | After R1-39.                               |
-| B     | Task 2, Task 12        | After Task 1.                              |
-| C     | Task 3, Task 4, Task 5 | After Task 2.                              |
-| D     | Task 6                 | After Task 5 (both change `packages/http`). |
-| E     | Task 7, Task 8         | After Task 3, Task 4 and Task 6.           |
+| Group | Tasks                  | Condition                                                                   |
+| ----- | ---------------------- | --------------------------------------------------------------------------- |
+| A     | Task 1                 | After R1-39.                                                                |
+| B     | Task 2, Task 12        | After Task 1.                                                               |
+| C     | Task 3, Task 4, Task 5 | After Task 2.                                                               |
+| D     | Task 6                 | After Task 5 (both change `packages/http`).                                 |
+| E     | Task 7, Task 8         | After Task 3, Task 4 and Task 6.                                            |
 | F     | Task 9                 | After Task 7 (it changes `account-world.ts`, which starts the OTP service). |
-| G     | Task 10                | After Task 8 and Task 9.                   |
-| H     | Task 11                | After Task 10.                             |
+| G     | Task 10                | After Task 8 and Task 9.                                                    |
+| H     | Task 11                | After Task 10.                                                              |
 
 The tasks of 1 group change different files.
 
@@ -299,15 +299,18 @@ export function withSpan<T>(
 ): Promise<T>;
 
 // Structural copy of the Telemetry interface of bullmq/dist/esm/interfaces/telemetry.d.ts.
-export interface BullmqTelemetry { tracer: unknown; contextManager: unknown } // exact shape in Task 3
+export interface BullmqTelemetry {
+  tracer: unknown;
+  contextManager: unknown;
+} // exact shape in Task 3
 
 // The value for the option `log` of `new Kysely(...)`.
 export function kyselyTraceLog(): (event: KyselyLogEvent) => void;
 
 // Wraps client.sendCommand. Returns the same client.
-export function traceRedis<T extends { sendCommand(command: RedisCommandLike, ...rest: unknown[]): unknown }>(
-  client: T,
-): T;
+export function traceRedis<
+  T extends { sendCommand(command: RedisCommandLike, ...rest: unknown[]): unknown },
+>(client: T): T;
 ```
 
 ---
@@ -570,11 +573,12 @@ context`: `getMetadata(ctx)` of a context with a recorded span `Q` is
       fake client; no database).
   - `TC-R1-40-92 (pg) a query event in a span gives 1 CLIENT span with the SQL text and no value`:
     in `withSpan` of a handle, call the log function with `{ level: 'query', query: { sql: 'select
+
 * from t where a = $1', parameters: ['234123412346'] }, queryDurationMillis: 12 }`. 1 new span:
-    kind `CLIENT`, name `SELECT`, parent = the active span, `db.system.name` `postgresql`,
-    `db.query.text` the SQL text, a duration from 11 to 13 ms. The text of the span has no
-    `234123412346`. An event with `level` `'error'` gives the status `ERROR` and no error message.
-    A SQL text of 5000 characters gives a `db.query.text` of 2000 characters.
+  kind `CLIENT`, name `SELECT`, parent = the active span, `db.system.name` `postgresql`,
+  `db.query.text`the SQL text, a duration from 11 to 13 ms. The text of the span has no
+ `234123412346`. An event with `level` `'error'`gives the status`ERROR`and no error message.
+  A SQL text of 5000 characters gives a`db.query.text` of 2000 characters.
   - `TC-R1-40-92 (pg, no span) a query event with no handle in the context makes no span`.
   - `TC-R1-40-92 (redis) a command in a span gives 1 CLIENT span with only the command name`: a
     fake client whose `sendCommand` returns `command.promise`. `traceRedis(client)` returns the
@@ -583,6 +587,7 @@ context`: `getMetadata(ctx)` of a context with a recorded span `Q` is
     `db.operation.name` `SET`; no other attribute; the text has no `482913` and no `otp:state`. A
     rejected promise gives the status `ERROR`. Outside a span: no span, and the call passes
     through.
+
 - [ ] **Step 2: Run and see them fail.** `pnpm --filter @prb/telemetry exec vitest run src/clients.test.ts`.
 - [ ] **Step 3: Commit.** `test(red): TC-R1-40-92`
 - [ ] **Step 4: Write the code.**
@@ -705,7 +710,10 @@ span` (with `createHttpLogger` after the middleware).
   export function httpTelemetry(telemetry: Telemetry) {
     const duration = telemetry.meter.createHistogram('http.server.request.duration', { unit: 's' });
     return (req: Request, res: Response, next: NextFunction): void => {
-      if (!telemetry.enabled) { next(); return; }
+      if (!telemetry.enabled) {
+        next();
+        return;
+      }
       const method = KNOWN_METHODS.has(req.method) ? req.method : '_OTHER';
       const started = performance.now();
       // root: true. The headers traceparent, tracestate and baggage of the caller are not read:
@@ -721,7 +729,9 @@ span` (with `createHttpLogger` after the middleware).
       context.bind(ctx, req);
       context.bind(ctx, res);
       let done = false;
-      const finish = (): void => { /* 1 time: route, status, metric, span.end() */ };
+      const finish = (): void => {
+        /* 1 time: route, status, metric, span.end() */
+      };
       res.once('finish', finish);
       res.once('close', finish);
       context.with(ctx, next);
@@ -1252,21 +1262,21 @@ output`.
 
 ## Test case map
 
-| Task | Test cases                                                                                           |
-| ---- | ---------------------------------------------------------------------------------------------------- |
-| 1    | TC-R1-40-01, -02, -03, -04 (settings), -05, -06, -07, -08, -09                                       |
-| 2    | TC-R1-40-04 (start), -41, -42, -43, -44, -45, -94 (planner)                                          |
-| 3    | TC-R1-40-91 (planner)                                                                                |
-| 4    | TC-R1-40-92 (planner)                                                                                |
-| 5    | TC-R1-40-19, -20, -21, -26, -28, -29, -30                                                            |
-| 6    | TC-R1-40-93 (planner)                                                                                |
-| 7    | TC-R1-40-10 (otp), -11 (otp), -12, -16, -17, -18, -23, -27, -51, -54                                 |
-| 8    | TC-R1-40-10 (worker), -11 (worker), -15, -24, -34, -35, -38, -39, -46, -48, -52                      |
-| 9    | TC-R1-40-10 (api), -11 (api), -13, -14, -22, -25, -49, -50, -56, -57, -59, -66, -67                  |
-| 10   | TC-R1-40-31, -32, -33, -36, -37, -40, -55, -58                                                       |
-| 11   | TC-R1-40-53, -60, -61, -62, -63, -64, -65, -95 (planner)                                             |
-| 12   | TC-R1-40-90 (planner)                                                                                |
-| none | TC-R1-40-47 (deferred, see below)                                                                    |
+| Task | Test cases                                                                          |
+| ---- | ----------------------------------------------------------------------------------- |
+| 1    | TC-R1-40-01, -02, -03, -04 (settings), -05, -06, -07, -08, -09                      |
+| 2    | TC-R1-40-04 (start), -41, -42, -43, -44, -45, -94 (planner)                         |
+| 3    | TC-R1-40-91 (planner)                                                               |
+| 4    | TC-R1-40-92 (planner)                                                               |
+| 5    | TC-R1-40-19, -20, -21, -26, -28, -29, -30                                           |
+| 6    | TC-R1-40-93 (planner)                                                               |
+| 7    | TC-R1-40-10 (otp), -11 (otp), -12, -16, -17, -18, -23, -27, -51, -54                |
+| 8    | TC-R1-40-10 (worker), -11 (worker), -15, -24, -34, -35, -38, -39, -46, -48, -52     |
+| 9    | TC-R1-40-10 (api), -11 (api), -13, -14, -22, -25, -49, -50, -56, -57, -59, -66, -67 |
+| 10   | TC-R1-40-31, -32, -33, -36, -37, -40, -55, -58                                      |
+| 11   | TC-R1-40-53, -60, -61, -62, -63, -64, -65, -95 (planner)                            |
+| 12   | TC-R1-40-90 (planner)                                                               |
+| none | TC-R1-40-47 (deferred, see below)                                                   |
 
 ## Open questions for the owner
 
