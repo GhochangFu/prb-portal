@@ -422,6 +422,46 @@ describe('disable and enable', () => {
     expect((await staffRow(w, pu1.account.id))?.totp_enabled_at).not.toBeNull();
   });
 
+  it('TC-R1-07-71 [same e-mail] after a disable, a new account can have the same e-mail', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const email = pu1.account.email;
+    const disable = await m.send('post', `${STAFF}/${pu1.account.id}/disable`, {
+      cookie,
+      body: { reason: 'First password expired' },
+    });
+    expect(disable.status).toBe(200);
+
+    // (a) The create with the e-mail of the disabled account (in another case) gives 201.
+    const res = await m.send('post', STAFF, { cookie, body: createBody(email.toUpperCase()) });
+    expect(res.status).toBe(201);
+    const body = res.body as Created;
+    const rows = (await staffRows(w)).filter((row) => row.email === email);
+    expect(rows.map((row) => row.status).sort()).toEqual(['active', 'disabled']);
+
+    // (b) Step 1 with the e-mail finds the active account.
+    const step1 = await m.send('post', SESSION, {
+      body: { email, password: body.initialPassword },
+      ip: IPB,
+    });
+    expect(step1.status).toBe(200);
+    expect(step1.body).toStrictEqual({ next: 'enrol' });
+
+    // (c) The enable of the old account gives 409 and changes nothing: 2 active accounts cannot
+    // have the same e-mail.
+    const before = await w.auditCounts();
+    const enable = await m.send('post', `${STAFF}/${pu1.account.id}/enable`, {
+      cookie,
+      body: { reason: 'Back on duty' },
+    });
+    expectError(enable, 409, 'staff_email_taken');
+    expect(await w.auditCounts()).toEqual(before);
+    expect((await staffRow(w, pu1.account.id))?.status).toBe('disabled');
+  });
+
   it('TC-R1-07-72 a super admin cannot disable, change or reset the own account', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');

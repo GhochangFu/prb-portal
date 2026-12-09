@@ -135,6 +135,29 @@ describe('the staff store', () => {
     expect(await findStaffByEmail(world.db, newEmail('none'))).toBeUndefined();
   });
 
+  it('TC-R1-07-69 (store, disabled) a disabled account does not hold its e-mail, and findStaffByEmail gives the active account', async () => {
+    const email = newEmail('pu');
+    const old = await seedStaff(world, 'prb_user', email);
+    const off = (trx: Parameters<Parameters<typeof withAudit>[2]>[0]) =>
+      updateStaffStatus(trx, { id: old.id, from: 'active', to: 'disabled', now: T0 });
+    expect(await withAudit(world.db, SEED_CONTEXT, off)).toBe(true);
+    // Only a disabled account: findStaffByEmail gives it (step 1 refuses it as not active).
+    expect((await findStaffByEmail(world.db, email))?.id).toBe(old.id);
+
+    const fresh = await seedStaff(world, 'prb_user', email.toUpperCase());
+    expect((await findStaffByEmail(world.db, email))?.id).toBe(fresh.id);
+
+    // 2 active accounts cannot have the same e-mail: the enable gives StaffConflictError.
+    const error = await rejection(
+      withAudit(world.db, SEED_CONTEXT, (trx) =>
+        updateStaffStatus(trx, { id: old.id, from: 'disabled', to: 'active', now: T0 }),
+      ),
+    );
+    expect(error).toBeInstanceOf(StaffConflictError);
+    expect((error as StaffConflictError).kind).toBe('email');
+    expect((await findStaffById(world.db, old.id))?.status).toBe('disabled');
+  });
+
   it('TC-R1-07-78 (store) a second active grant with the same scope gives StaffConflictError', async () => {
     const pu = await seedStaff(world, 'prb_user');
     const scope = { driveCode: DRIVE, boardCode: 'WBBSE', venueCode: null };

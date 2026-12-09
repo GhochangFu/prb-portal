@@ -5,7 +5,7 @@ import { withAdmin } from '@prb/test-world';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runStaffCli } from '../src/index.js';
-import { CENTRAL, seedStaff, startStaffWorld, type StaffWorld } from './support/world.js';
+import { CENTRAL, T0, seedStaff, startStaffWorld, type StaffWorld } from './support/world.js';
 
 const FIRST_PASSWORD_LINE = /^first password: ([A-HJ-NP-Za-km-z2-9]{20})$/;
 
@@ -34,7 +34,8 @@ interface Run {
   err: string[];
 }
 
-async function run(args: readonly string[]): Promise<Run> {
+// now: the time of the command (default: the clock).
+async function run(args: readonly string[], now?: Date): Promise<Run> {
   const out: string[] = [];
   const err: string[] = [];
   const code = await runStaffCli(
@@ -44,6 +45,7 @@ async function run(args: readonly string[]): Promise<Run> {
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     },
+    now === undefined ? {} : { now: () => now },
   );
   return { code, out, err };
 }
@@ -195,7 +197,7 @@ describe('create-super-admin', () => {
     // (a) An active super admin exists.
     const sa1 = await seedStaff(world, 'super_admin');
     const before = await counts();
-    const refused = await run(args);
+    const refused = await run(args, T0);
     expect(refused.code).toBe(1);
     expect(refused.out).toEqual([]);
     expect(refused.err.join('\n')).toContain('a super admin exists');
@@ -225,6 +227,61 @@ describe('create-super-admin', () => {
     expect(again.err).toEqual([]);
     const supers = (await accounts()).filter((row) => row.role === 'super_admin');
     expect(supers.map((row) => row.status).sort()).toEqual(['active', 'disabled']);
+  });
+
+  it('TC-R1-07-12 [expired first password] a super admin whose first password expired does not stop the command', async () => {
+    // seedStaff makes a first password that ends at T0 + 72 h.
+    const end = T0.getTime() + 259_200_000;
+    const old = await seedStaff(world, 'super_admin', 'sa@prb.example.test');
+    const args = ['create-super-admin', '--email', 'sa@prb.example.test', '--name', 'NEW ADMIN'];
+
+    // (a) At the end of the first password, the account can still log in: the command refuses.
+    const refused = await run(args, new Date(end - 1000));
+    expect(refused.code).toBe(1);
+    expect(refused.err.join('\n')).toContain('a super admin exists');
+
+    // (b) After the end, the command disables the old account and makes a new one with the same
+    // e-mail, in 1 audit event.
+    const before = await maxIds();
+    const created = await run(args, new Date(end + 1000));
+    expect(created.code).toBe(0);
+    expect(created.err).toEqual([]);
+    const rows = await accounts();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.id === old.id)?.status).toBe('disabled');
+    const fresh = rows.find((row) => row.id !== old.id);
+    expect(fresh).toMatchObject({ email: 'sa@prb.example.test', status: 'active' });
+    const events = await adminRows((admin) =>
+      admin.query<{ action: string; object_id: string }>(
+        'select action, object_id from audit_event where id > $1',
+        [before.event],
+      ),
+    );
+    expect(events).toEqual([{ action: 'staff.bootstrap_super_admin', object_id: fresh?.id }]);
+    const changes = await adminRows((admin) =>
+      admin.query<{ operation: string; status: string }>(
+        "select operation, new_row->>'status' as status from audit_change where id > $1 order by id",
+        [before.change],
+      ),
+    );
+    expect(changes).toEqual([
+      { operation: 'UPDATE', status: 'disabled' },
+      { operation: 'INSERT', status: 'active' },
+    ]);
+
+    // (c) A super admin who changed the password (no first password) stops the command at any time.
+    await world.pg.guardOff(CENTRAL, async (admin) => {
+      await admin.query(
+        'update staff_account set password_must_change = false, first_password_expires_at = null where id = $1',
+        [fresh?.id],
+      );
+    });
+    const late = await run(
+      ['create-super-admin', '--email', 'sa2@prb.example.test', '--name', 'NEW ADMIN'],
+      new Date(end + 365 * 86_400_000),
+    );
+    expect(late.code).toBe(1);
+    expect(late.err.join('\n')).toContain('a super admin exists');
   });
 
   it('TC-R1-07-13 2 runs at the same time make exactly 1 super admin', async () => {
