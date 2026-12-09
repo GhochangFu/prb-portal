@@ -1334,10 +1334,25 @@ police stations. A police station can have a commissionerate. The commissionerat
 its own: no route shows it and no address holds it. The subdivision is only a link between the
 district and the police station: an address does not hold it.
 
-There is no real master data yet. The real masters come later in a different change, with the same
-loader and the same file format (see [The masters loader](#the-masters-loader)). No row comes from
-the legacy system. The test file `packages/profile/test/fixtures/masters-test.json` has made-up
-rows only.
+The real masters are in `masters/v1.json`. Load them with the masters loader (see
+[The masters loader](#the-masters-loader)). The file has:
+
+- the 36 states and union territories (28 states, 8 union territories), with the ISO 3166-2:IN
+  codes after the change of 2023-11-23 (for example `IN-OD` for Odisha, `IN-TS` for Telangana);
+- the 20 commissionerates and police districts, the 23 districts, the 68 subdivisions and the 537
+  police stations of West Bengal. These rows come from the masters of the legacy system (season
+  database of 2024, read on 2026-12-09). The codes are the legacy numeric IDs as text. 237 police
+  stations have a commissionerate.
+
+Owner decisions of 2026-12-09 for this file:
+
+- The name of a police station is the legacy name without the ending `PS` and without extra white
+  space. The women police stations keep `(W)` and their own code.
+- `nameBn` holds the English name until the Board gives the Bengali names. A person who reads
+  Bengali must give these names before release.
+- Each row is active. The legacy masters have no active flag.
+
+The test file `packages/profile/test/fixtures/masters-test.json` has made-up rows only.
 
 ### Profile routes
 
