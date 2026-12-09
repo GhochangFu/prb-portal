@@ -669,4 +669,225 @@ describe('masters loader', () => {
     expect(district).toBeInstanceOf(MasterLoadError);
     expect(district).toMatchObject({ code: 'master_code_invalid' });
   });
+
+  it('TC-R1-12-100 loads the commissionerate of a police station and refuses a bad one', async () => {
+    const tableCounts = async (): Promise<Record<string, number>> => {
+      const counts: Record<string, number> = {};
+      for (const row of await w.rows()) counts[row.table] = (counts[row.table] ?? 0) + 1;
+      return counts;
+    };
+    const lowest: Record<string, number> = {};
+    // No run deletes a row: each count stays at or above the lowest count seen after a seed.
+    const noRowDeleted = async (): Promise<void> => {
+      for (const [table, count] of Object.entries(await tableCounts())) {
+        expect(count, table).toBeGreaterThanOrEqual(lowest[table] ?? 0);
+        lowest[table] = Math.max(lowest[table] ?? 0, count);
+      }
+    };
+    const change = (fn: (file: MasterFile) => void): MasterFile => {
+      const file = w.m0();
+      fn(file);
+      return file;
+    };
+    const station = (file: MasterFile, code: string) => {
+      const row = file.policeStations.find((item) => item.code === code);
+      if (row === undefined) throw new Error(`M0 has no ${code}`);
+      return row;
+    };
+    const commissionerate = (file: MasterFile, code: string) => {
+      const row = file.commissionerates.find((item) => item.code === code);
+      if (row === undefined) throw new Error(`M0 has no ${code}`);
+      return row;
+    };
+    const commissionerateOf = async (code: string): Promise<string | null | undefined> =>
+      (await w.rows()).find((row) => row.table === 'police_station' && row.code === code)
+        ?.commissionerate;
+
+    // (a) M8.
+    await w.seed();
+    await noRowDeleted();
+    let before = await lastEventId();
+    const m8 = change((file) => {
+      station(file, 'TP121').commissionerateCode = '17';
+      station(file, 'TP111').commissionerateCode = null;
+    });
+    expect(await w.load(m8)).toEqual({ code: 0, out: [loaded(0, 2, 19)], err: [] });
+    expect(await w.rows()).toEqual(fileRows(m8));
+    let loads = await newLoads(before);
+    expect(loads).toHaveLength(1);
+    let changes = loads[0]?.changes ?? [];
+    expect(changes).toHaveLength(2);
+    const byCode = new Map(changes.map((item) => [item.row_key.code, item]));
+    expect(byCode.get('TP121')).toMatchObject({
+      table_name: 'police_station',
+      operation: 'UPDATE',
+      old_row: { commissionerate_code: null },
+      new_row: { commissionerate_code: '17' },
+    });
+    expect(byCode.get('TP111')).toMatchObject({
+      table_name: 'police_station',
+      operation: 'UPDATE',
+      old_row: { commissionerate_code: '17' },
+      new_row: { commissionerate_code: null },
+    });
+    await noRowDeleted();
+
+    // (b) no key commissionerateCode in TP121.
+    await w.seed();
+    await expectNoChange(async () => {
+      const file = change((item) => {
+        delete station(item, 'TP121').commissionerateCode;
+      });
+      expect(JSON.stringify(station(file, 'TP121'))).not.toContain('commissionerateCode');
+      expect(await w.load(file)).toEqual({ code: 0, out: [loaded(0, 0, 21)], err: [] });
+    });
+    await noRowDeleted();
+
+    // (c) a new commissionerate 18, and TP211 names it.
+    await w.seed();
+    before = await lastEventId();
+    const c = change((file) => {
+      file.commissionerates.push({
+        code: '18',
+        nameEn: 'Test Commissionerate Eighteen',
+        nameBn: 'পরীক্ষা কমিশনারেট আঠারো',
+        active: true,
+      });
+      station(file, 'TP211').commissionerateCode = '18';
+    });
+    expect(await w.load(c)).toEqual({ code: 0, out: [loaded(1, 1, 20)], err: [] });
+    expect(await w.rows()).toEqual(fileRows(c));
+    const ids = await withAdmin(w.world, CENTRAL, async (admin) => {
+      const result = await admin.query<{ id: string; table_name: string; operation: string }>(
+        "select id::text, table_name, operation from audit_change where txid = (select txid from audit_event where id > $1::bigint and action = 'master.load' order by id limit 1) order by id",
+        [before],
+      );
+      return result.rows;
+    });
+    expect(ids.map((row) => [row.table_name, row.operation])).toEqual([
+      ['commissionerate', 'INSERT'],
+      ['police_station', 'UPDATE'],
+    ]);
+    expect(BigInt(ids[0]?.id ?? '0')).toBeLessThan(BigInt(ids[1]?.id ?? '0'));
+    await noRowDeleted();
+
+    // (d) to (m): each from a new seed.
+    const withCommissionerates = (fn: (rows: Record<string, unknown>[]) => void): string => {
+      const file = w.m0() as unknown as Record<string, unknown> & {
+        commissionerates: Record<string, unknown>[];
+      };
+      fn(file.commissionerates);
+      return JSON.stringify(file);
+    };
+    const noCommissionerates = w.m0() as unknown as Record<string, unknown>;
+    delete noCommissionerates.commissionerates;
+    const numberCode = w.m0() as unknown as { policeStations: Record<string, unknown>[] };
+    for (const row of numberCode.policeStations) {
+      if (row.code === 'TP111') row.commissionerateCode = 17;
+    }
+    const refused: [string, MasterFile | string, string, string | null][] = [
+      [
+        '(d)',
+        change((file) => {
+          station(file, 'TP111').commissionerateCode = '18';
+        }),
+        'master_commissionerate_unknown',
+        'TP111',
+      ],
+      [
+        '(e)',
+        change((file) => {
+          station(file, 'TP121').commissionerateCode = '19';
+        }),
+        'master_commissionerate_inactive',
+        'TP121',
+      ],
+      [
+        '(f)',
+        change((file) => {
+          station(file, 'TP119').commissionerateCode = '19';
+        }),
+        'master_commissionerate_inactive',
+        'TP119',
+      ],
+      [
+        '(g)',
+        change((file) => {
+          commissionerate(file, '17').active = false;
+        }),
+        'master_commissionerate_inactive',
+        'TP111',
+      ],
+      ['(h)', JSON.stringify(noCommissionerates), 'master_file_invalid', null],
+      [
+        '(i)',
+        withCommissionerates((rows) => {
+          const first = rows[0];
+          if (first !== undefined) first.districtCode = 'TD1';
+        }),
+        'master_file_invalid',
+        null,
+      ],
+      [
+        '(j)',
+        change((file) => {
+          file.commissionerates.push({ ...commissionerate(file, '17') });
+        }),
+        'master_duplicate',
+        '17',
+      ],
+      [
+        '(k)',
+        change((file) => {
+          file.commissionerates = file.commissionerates.filter((row) => row.code !== '19');
+        }),
+        'master_row_missing',
+        '19',
+      ],
+      ['(l)', JSON.stringify(numberCode), 'master_file_invalid', null],
+      [
+        '(m)',
+        change((file) => {
+          station(file, 'TP111').commissionerateCode = '';
+        }),
+        'master_commissionerate_unknown',
+        'TP111',
+      ],
+    ];
+    for (const [label, file, error, row] of refused) {
+      await w.seed();
+      await expectNoChange(async () => {
+        const result = await w.load(file);
+        expect(result.err, label).toHaveLength(1);
+        expectFailure(result, error, row);
+      });
+      await noRowDeleted();
+    }
+
+    // (n) M9: 17 inactive, and no police station names it.
+    await w.seed();
+    before = await lastEventId();
+    const m9 = change((file) => {
+      commissionerate(file, '17').active = false;
+      station(file, 'TP111').commissionerateCode = null;
+      station(file, 'TP112').commissionerateCode = null;
+    });
+    expect(await w.load(m9)).toEqual({ code: 0, out: [loaded(0, 3, 18)], err: [] });
+    const rows = await w.rows();
+    expect(rows).toEqual(fileRows(m9));
+    expect(rows.find((row) => row.table === 'commissionerate' && row.code === '17')?.active).toBe(
+      false,
+    );
+    expect(rows.filter((row) => row.commissionerate === '17')).toEqual([]);
+    expect(await commissionerateOf('TP111')).toBeNull();
+    loads = await newLoads(before);
+    changes = loads[0]?.changes ?? [];
+    expect(changes).toHaveLength(3);
+    await noRowDeleted();
+
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const check = await checkAuditChain({ url: w.world.appUrl, database: CENTRAL, table });
+      expect(check.status).toBe('ok');
+    }
+  });
 });
