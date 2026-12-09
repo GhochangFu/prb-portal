@@ -1343,7 +1343,11 @@ The engine uses these proposals. They are not owner decisions yet.
 - **Q4. Service length.** Owner decision O4 (2026-12-08): whole years, as legacy. `min_service`
   compares the service years with the limit (a limit has 0 months and 0 days).
   `min_age_after_service` meets when the candidate is born on or before the reference date minus
-  (the minimum age + the service years). The months and days of the service are not used.
+  (the minimum age + the service years). The months and days of the service are not used. The
+  exact-length mode is removed. Owner rule (2026-12-09), "normal band wins": when the band that
+  applies has a service rule and the birth date is inside the normal band (the first later band
+  without a service rule whose `when` is true), the normal band applies and no service rule is in
+  the result. A service band only extends the upper age limit.
 - **Q5. A rule that does not apply.** An eligibility rule whose `when` is false is not in the
   result list.
 

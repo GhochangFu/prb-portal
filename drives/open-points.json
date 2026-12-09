@@ -53,16 +53,16 @@
       "id": "O4",
       "source": "doc 07 §8 point 4",
       "drives": ["kp_cons_2024", "wbp_cons_2024"],
-      "current": "min_service and min_age_after_service use whole years of service (owner decision O4, 2026-12-08). R1-10 changed the engine.",
+      "current": "min_service and min_age_after_service use whole years of service (owner decision O4, 2026-12-08); the exact-length mode is removed from @prb/rules. A birth date inside the normal band meets the age check whatever the service claim (owner rule, 2026-12-09). R1-10 changed the engine.",
       "question": "\"Age minus service is 18 or more\": with the exact service length, or with whole years as legacy?",
       "options": [
-        "A: the exact length (@prb/rules now; stricter in 5 test cases of each drive).",
-        "B: whole years as legacy (a new option of the part, a developer change of @prb/rules)."
+        "A: the exact length (@prb/rules before the decision; stricter in 5 test cases of each drive). Not chosen: removed from @prb/rules.",
+        "B: whole years as legacy (a developer change of @prb/rules that replaces the exact length)."
       ],
       "recommendation": "B before a real drive uses a service band.",
       "decision": {
         "date": "2026-12-08",
-        "text": "B: whole years, as legacy. (1) Age is the full years of age on the reference date; the service is ServiceYear only (the months and days are not used); pass if ServiceYear >= MinYrExp (3) and age - ServiceYear >= MinAgeEx (18); no exact service start date. (2) The bands come from the configuration with the legacy MST_Category values (normal, Ex and OA bands), not \"category benefit + service benefit\": exam 34 C uses the OA band, H and V the Ex band (1984-01-01); exam 32 C uses the OA band, H the normal band, V the Ex band. Inside the normal band of the category and gender the service claim does not matter for the age check. O12 follows O4."
+        "text": "B: whole years, as legacy. (1) Age is the full years of age on the reference date; the service is ServiceYear only (the months and days are not used); pass if ServiceYear >= MinYrExp (3) and age - ServiceYear >= MinAgeEx (18); no exact service start date. (2) The bands come from the configuration with the legacy MST_Category values (normal, Ex and OA bands), not \"category benefit + service benefit\": exam 34 C uses the OA band, H and V the Ex band (1984-01-01); exam 32 C uses the OA band, H the normal band. Exam 32 has no V option (as the legacy form); the V-to-Ex mapping is only for exam 34. (3) The normal band wins (owner rule, 2026-12-09): a birth date inside the normal band of the category and gender meets the age check whatever the service claim; a service band (H, C, V with service >= 3 whole years and age - service >= 18) only extends the upper age limit. The exact-length mode was removed from @prb/rules, not kept as an option. O12 follows O4."
       }
     },
     {
