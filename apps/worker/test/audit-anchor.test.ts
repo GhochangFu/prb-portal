@@ -208,9 +208,10 @@ async function setup(
 // Adds 1 audit-anchor job and waits until it completes.
 async function runAnchor(setup_: Setup): Promise<{ entries: AuditAnchorEntry[] }> {
   const job = await setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {});
-  return (await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT)) as {
-    entries: AuditAnchorEntry[];
-  };
+  const result = (await job.waitUntilFinished(setup_.anchorEvents, JOB_TIMEOUT)) as
+    { entries: AuditAnchorEntry[] } | undefined;
+  expect(result, `the result of the anchor job ${String(job.id)}`).toBeDefined();
+  return result ?? { entries: [] };
 }
 
 function failedLines(log: LogCapture, job?: string): LogLine[] {
@@ -233,9 +234,11 @@ async function waitFor<T>(
 }
 
 function expectNoSecret(texts: readonly string[]): void {
-  for (const text of texts) {
+  texts.forEach((text, index) => {
+    // A text that is not a string is a defect of the test: the message tells which text.
+    expect(text, `text ${String(index)} of the recorded texts`).toBeTypeOf('string');
     for (const secret of secrets()) expect(text).not.toContain(secret);
-  }
+  });
 }
 
 // The fields of a log line without its time.
@@ -243,17 +246,33 @@ function withoutTime(line: LogLine): LogLine {
   return Object.fromEntries(Object.entries(line).filter(([key]) => key !== 'time'));
 }
 
-// The job after its first failed attempt, when it waits in the delayed set for its retry.
-async function delayedJob(queue: Queue, id: string | undefined): Promise<Job> {
+// The reads of a queue that delayedJob uses.
+type JobReads = Pick<Queue, 'getJob' | 'getJobState'>;
+
+// The job after its first failed attempt, when it waits in the delayed set for its retry. The
+// helper reads the state first. BullMQ writes the failedReason, the stack trace and the state
+// delayed in 1 script. Thus a read of the job after the state delayed has the failedReason. A
+// read of the job before the state can come from before the failure. The job stays delayed for
+// the backoff of 60 s.
+async function delayedJob(queue: JobReads, id: string | undefined): Promise<Job> {
+  const jobId = id ?? '';
   return waitFor(async () => {
-    const found: Job | undefined = await queue.getJob(id ?? '');
-    return found !== undefined && (await found.getState()) === 'delayed' ? found : undefined;
+    if ((await queue.getJobState(jobId)) !== 'delayed') return undefined;
+    return queue.getJob(jobId);
   }, 'the delayed retry');
 }
 
-// The failedReason and the stack trace of a job, as BullMQ keeps them in Redis.
+// The failedReason and the stack trace of a failed job, as BullMQ keeps them in Redis. A failed
+// job has both: the message tells which field of which job is missing.
 function storedError(job: Job): string[] {
-  return [job.failedReason, ...(job.stacktrace ?? [])];
+  const name = `job ${String(job.id)} (${job.name})`;
+  expect(job.failedReason, `the failedReason of ${name}`).toBeTypeOf('string');
+  const stack = job.stacktrace ?? [];
+  expect(stack.length, `the lines of the stack trace of ${name}`).toBeGreaterThan(0);
+  stack.forEach((line, index) => {
+    expect(line, `line ${String(index)} of the stack trace of ${name}`).toBeTypeOf('string');
+  });
+  return [job.failedReason, ...stack];
 }
 
 // --- the databases and the bucket
@@ -823,4 +842,61 @@ describe('the queue audit-anchor of the worker', () => {
       expect(text, file).not.toContain(s3.workerKeys.secretAccessKey);
     }
   }, 120_000);
+
+  // CI of main at fac0638: TC-R1-41-15 (worker) found a failedReason that was undefined. BullMQ
+  // writes the failedReason, the stack trace and the state delayed in 1 script (moveToDelayed).
+  // A copy of the job that was read before that script has no failedReason, also when the state
+  // that is read after it is delayed. This test makes that order of the reads each time.
+  it('TC-R1-41-15 (delayed job) the helper delayedJob gives the error of the failed attempt, also when the attempt fails between 2 reads', async () => {
+    await world.stateA();
+    const bucket = await newBucket();
+    const real = realStore(bucket);
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let putStarted = false;
+    // The put waits until the test releases it, then fails.
+    const store: AuditStore = {
+      ...real,
+      put: async () => {
+        putStarted = true;
+        await gate;
+        throw Object.assign(new Error('put failed'), { code: 'XAmzContentSHA256Mismatch' });
+      },
+    };
+    const setup_ = await setup({ bucket, store });
+    // If the test fails before the reads, the put must end: the close of the worker waits for it.
+    closers.push(() => {
+      release();
+      return Promise.resolve();
+    });
+    const added = await setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {}, RETRY);
+    await waitFor(() => (putStarted ? true : undefined), 'the put of the anchor job starts');
+    const queue = setup_.anchorQueue;
+    // The test reads the job while the attempt runs. Then the attempt fails, and the read returns
+    // only when the job is delayed. A read of the state also lets the attempt continue.
+    const reads: JobReads = {
+      getJob: async (id: string) => {
+        const job = await queue.getJob(id);
+        release();
+        await waitFor(
+          async () => ((await queue.getJobState(id)) === 'delayed' ? true : undefined),
+          'the job is delayed',
+        );
+        return job;
+      },
+      getJobState: async (id: string) => {
+        const state = await queue.getJobState(id);
+        release();
+        return state;
+      },
+    };
+
+    const job = await delayedJob(reads, added.id);
+
+    expect(job.failedReason).toBe('XAmzContentSHA256Mismatch');
+    expect(job.attemptsMade).toBe(1);
+    expect(storedError(job)[0]).toBe('XAmzContentSHA256Mismatch');
+  });
 });
