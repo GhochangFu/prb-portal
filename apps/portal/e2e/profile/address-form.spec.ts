@@ -1,7 +1,9 @@
-// The edit form of the address: the browser check and the server check (TC-R1-12-68), the 3
-// dependent selects (TC-R1-12-69), and a stored HTML text that shows as text (TC-R1-12-75).
+// The edit form of the address: the browser check and the server check (TC-R1-12-68), the state
+// and the 2 fields that depend on it (TC-R1-12-69), and a stored HTML text that shows as text
+// (TC-R1-12-75).
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
 import { recordRequests } from './page-helpers';
 import { A1, A2, ADDR1, ADDR2, PERS1 } from './world';
 import { expect, test } from './fixtures';
@@ -41,12 +43,12 @@ test.describe('the edit form of the address', () => {
     await page.getByRole('link', { name: 'Edit address', exact: true }).click();
     await expect(page).toHaveURL(/\?edit=address$/);
 
-    // (a) No police station, and a PIN code of 5 digits.
+    // (a) West Bengal, no police station, and a PIN code of 5 digits.
     const requests = recordRequests(page);
+    await page.getByLabel('State').selectOption({ label: 'West Bengal' });
+    await expect(page.getByLabel('District')).toBeEnabled();
     await page.getByLabel(LINE).fill(ADDR1.line);
     await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
-    await expect(page.getByLabel('Subdivision')).toBeEnabled();
-    await page.getByLabel('Subdivision').selectOption({ label: 'Asansol Sadar' });
     await expect(page.getByLabel('Police station')).toBeEnabled();
     await page.getByLabel('Post office').fill(ADDR1.postOffice);
     await page.getByLabel('PIN code').fill('71330');
@@ -75,7 +77,7 @@ test.describe('the edit form of the address', () => {
     expect(requests.filter((request) => request.method === 'PUT')).toEqual([]);
 
     // (b) The 2 fields are correct; the body of the PUT gets a police station of another
-    // subdivision.
+    // district (the district stays TD1).
     await page.getByLabel('Police station').selectOption({ label: 'Asansol (North)' });
     await page.getByLabel('PIN code').fill(ADDR1.pinCode);
     await page.route('**/candidate/v1/profile/address', async (route) => {
@@ -84,9 +86,9 @@ test.describe('the edit form of the address', () => {
         await route.continue();
         return;
       }
-      const body = request.postDataJSON() as { permanent: Record<string, string> };
-      expect(body.permanent.subdivisionCode).toBe('TS11');
-      body.permanent.policeStationCode = 'TP121';
+      const body = request.postDataJSON() as { permanent: Record<string, unknown> };
+      expect(body.permanent).toEqual(ADDR1);
+      body.permanent.policeStationCode = 'TP211';
       await route.continue({ postData: JSON.stringify(body) });
     });
     const before = await world.profileRow(account.id);
@@ -100,18 +102,16 @@ test.describe('the edit form of the address', () => {
     const title = EN['errsum.one'];
     expect(title).toBe('There is a problem');
     await expect(box.getByRole('heading')).toHaveText(title ?? '');
-    await expect(box.getByRole('link')).toHaveText([
-      'Select a police station of the chosen subdivision',
-    ]);
+    const mismatch = EN['profile.error.policeStationCode.master_mismatch'] ?? '';
+    expect(mismatch).toBe('Select a police station of the chosen district');
+    await expect(box.getByRole('link')).toHaveText([mismatch]);
     const station = page.getByLabel('Police station');
     await expect(station).toHaveAttribute('aria-invalid', 'true');
-    await expect(await describedText(page, station)).toHaveText(
-      'Select a police station of the chosen subdivision',
-    );
+    await expect(await describedText(page, station)).toHaveText(mismatch);
     expect(await world.profileRow(account.id)).toEqual(before);
   });
 
-  test('TC-R1-12-68 (empty selects) the summary links only the first empty select of each address', async ({
+  test('TC-R1-12-68 (empty selects) the summary links only the selects that are enabled', async ({
     page,
     world,
   }) => {
@@ -120,10 +120,11 @@ test.describe('the edit form of the address', () => {
     expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
     await page.goto('/profile?edit=address');
 
-    // The permanent address has no district; the address for communication has a district and
-    // no subdivision.
+    // The permanent address is in West Bengal and has no district; the address for
+    // communication has no state.
     const permanent = page.getByRole('group', { name: 'Permanent address' });
     await permanent.getByLabel(LINE).fill(ADDR1.line);
+    await permanent.getByLabel('State').selectOption({ label: 'West Bengal' });
     await expect(permanent.getByLabel('District').locator('option')).toHaveCount(3);
     await permanent.getByLabel('Post office').fill(ADDR1.postOffice);
     await permanent.getByLabel('PIN code').fill(ADDR1.pinCode);
@@ -131,8 +132,7 @@ test.describe('the edit form of the address', () => {
     await page.getByRole('radio', { name: 'No', exact: true }).check();
     const communication = page.getByRole('group', { name: 'Address for communication' });
     await communication.getByLabel(LINE).fill(ADDR2.line);
-    await communication.getByLabel('District').selectOption({ label: 'Nadia' });
-    await expect(communication.getByLabel('Subdivision')).toBeEnabled();
+    await expect(communication.getByLabel('State').locator('option')).toHaveCount(4);
     await communication.getByLabel('Post office').fill(ADDR2.postOffice);
     await communication.getByLabel('PIN code').fill(ADDR2.pinCode);
     await communication.getByLabel('Nearest railway station').fill(ADDR2.railwayStation);
@@ -141,14 +141,11 @@ test.describe('the edit form of the address', () => {
 
     const box = summary(page);
     await expect(box.getByRole('heading')).toHaveText('There are 2 problems');
-    await expect(box.getByRole('link')).toHaveText([
-      'Select your district',
-      'Select your subdivision',
-    ]);
+    await expect(box.getByRole('link')).toHaveText(['Select your district', 'Select your state']);
     // Each link goes to a select that is enabled.
     const fields: [link: string, field: Locator][] = [
       ['Select your district', permanent.getByLabel('District')],
-      ['Select your subdivision', communication.getByLabel('Subdivision')],
+      ['Select your state', communication.getByLabel('State')],
     ];
     for (const [text, field] of fields) {
       await expect(field).toBeEnabled();
@@ -157,8 +154,8 @@ test.describe('the edit form of the address', () => {
       await expect(field).toHaveAttribute('aria-invalid', 'true');
     }
     for (const field of [
-      permanent.getByLabel('Subdivision'),
       permanent.getByLabel('Police station'),
+      communication.getByLabel('District'),
       communication.getByLabel('Police station'),
     ]) {
       await expect(field).toBeDisabled();
@@ -175,33 +172,45 @@ test.describe('the edit form of the address', () => {
     await world.logIn(page, A2);
     expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
     const notice = page.getByRole('main').getByRole('alert');
+    const failed = EN['profile.mastersFailed'] ?? '';
+    expect(failed).toBe('We could not load the list. Reload the page.');
 
-    // (a) The list of the districts.
-    await page.route('**/candidate/v1/masters/districts', (route) =>
+    // (a) The list of the states.
+    await page.route('**/candidate/v1/masters/states', (route) =>
       route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal"}' }),
     );
     await page.goto('/profile?edit=address');
-    await expect(notice).toHaveText(EN['profile.mastersFailed'] ?? '');
-    expect(EN['profile.mastersFailed']).toBe('We could not load the list. Reload the page.');
+    await expect(notice).toHaveText(failed);
+    await expect(page.getByLabel('State')).toBeDisabled();
     await expect(page.getByLabel('District')).toBeDisabled();
-    await expect(page.getByLabel('Subdivision')).toBeDisabled();
     await expect(page.getByLabel('Police station')).toBeDisabled();
     await page.unrouteAll();
 
-    // (b) The list of the subdivisions of a district.
-    await page.route('**/candidate/v1/masters/districts/*/subdivisions', (route) =>
+    // (b) The list of the districts.
+    await page.route('**/candidate/v1/masters/districts', (route) => route.abort('failed'));
+    await page.goto('/profile?edit=address');
+    await expect(notice).toHaveCount(0);
+    await page.getByLabel('State').selectOption({ label: 'West Bengal' });
+    await expect(notice).toHaveText(failed);
+    await expect(page.getByLabel('State')).toBeEnabled();
+    await expect(page.getByLabel('District')).toBeDisabled();
+    await expect(page.getByLabel('Police station')).toBeDisabled();
+    await page.unrouteAll();
+
+    // (c) The list of the police stations of a district.
+    await page.route('**/candidate/v1/masters/districts/*/police-stations', (route) =>
       route.abort('failed'),
     );
     await page.goto('/profile?edit=address');
     await expect(notice).toHaveCount(0);
+    await page.getByLabel('State').selectOption({ label: 'West Bengal' });
     await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
-    await expect(notice).toHaveText('We could not load the list. Reload the page.');
+    await expect(notice).toHaveText(failed);
     await expect(page.getByLabel('District')).toBeEnabled();
-    await expect(page.getByLabel('Subdivision')).toBeDisabled();
     await expect(page.getByLabel('Police station')).toBeDisabled();
   });
 
-  test('TC-R1-12-69 the 3 selects depend on each other and work with the keyboard', async ({
+  test('TC-R1-12-69 the state, the district and the police station depend on each other', async ({
     page,
     world,
   }) => {
@@ -210,40 +219,46 @@ test.describe('the edit form of the address', () => {
     expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
     await page.goto('/profile?edit=address');
 
-    const district = page.getByLabel('District');
-    const subdivision = page.getByLabel('Subdivision');
-    const station = page.getByLabel('Police station');
+    const group = page.getByRole('group', { name: 'Permanent address' });
+    const state = group.getByLabel('State');
+    const district = group.getByLabel('District');
+    const station = group.getByLabel('Police station');
+    await expect(state.locator('option')).toHaveText([
+      'Select state',
+      'Assam',
+      'Delhi',
+      'West Bengal',
+    ]);
+    // No state: the 2 lower selects are disabled and have only their empty option.
+    await expect(district).toBeDisabled();
+    await expect(station).toBeDisabled();
+    await expect(district.locator('option')).toHaveText(['Select district']);
+    await expect(station.locator('option')).toHaveText(['Select police station']);
+
+    // The keyboard only: the focus goes from the line to the state with Tab.
+    await group.getByLabel(LINE).focus();
+    await page.keyboard.press('Tab');
+    await expect(state).toBeFocused();
+    await page.keyboard.type('W');
+    await expect(state).toHaveValue(WEST_BENGAL_STATE_CODE);
+    await expect(district).toBeEnabled();
     await expect(district.locator('option')).toHaveText([
       'Select district',
       'Nadia',
       'Paschim Bardhaman',
     ]);
-    await expect(subdivision).toBeDisabled();
     await expect(station).toBeDisabled();
 
-    // The keyboard only: the focus goes from the line to the district with Tab.
-    await page.getByLabel(LINE).focus();
     await page.keyboard.press('Tab');
     await expect(district).toBeFocused();
     await page.keyboard.type('P');
     await expect(district).toHaveValue('TD1');
-    await expect(subdivision).toBeEnabled();
-    await expect(subdivision.locator('option')).toHaveText([
-      'Select subdivision',
-      'Asansol Sadar',
-      'Durgapur',
-    ]);
-    await expect(station).toBeDisabled();
-
-    await page.keyboard.press('Tab');
-    await expect(subdivision).toBeFocused();
-    await page.keyboard.type('A');
-    await expect(subdivision).toHaveValue('TS11');
     await expect(station).toBeEnabled();
     await expect(station.locator('option')).toHaveText([
       'Select police station',
       'Asansol (North)',
       'Asansol (South)',
+      'Durgapur',
     ]);
 
     await page.keyboard.press('Tab');
@@ -252,18 +267,28 @@ test.describe('the edit form of the address', () => {
     await expect(station).toHaveValue('TP111');
 
     await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Shift+Tab');
     await expect(district).toBeFocused();
     await page.keyboard.type('N');
     await expect(district).toHaveValue('TD2');
-    await expect(subdivision).toHaveValue('');
     await expect(station).toHaveValue('');
-    await expect(station).toBeDisabled();
-    await expect(subdivision.locator('option')).toHaveText([
-      'Select subdivision',
-      'Krishnanagar Sadar',
-    ]);
+    await expect(station.locator('option')).toHaveText(['Select police station', 'Kotwali']);
     await expect(page.locator('option', { hasText: 'Closed' })).toHaveCount(0);
+    await expect(page.locator('option', { hasText: 'Hidden' })).toHaveCount(0);
+    await expect(page.locator('option', { hasText: 'Lakshadweep' })).toHaveCount(0);
+    await expect(page.getByLabel('Subdivision')).toHaveCount(0);
+    await expect(page.getByLabel('Commissionerate')).toHaveCount(0);
+
+    // Another state: 2 empty text fields, and no select for them.
+    await page.keyboard.press('Shift+Tab');
+    await expect(state).toBeFocused();
+    await page.keyboard.type('A');
+    await expect(state).toHaveValue('IN-AS');
+    for (const field of [district, station]) {
+      await expect(field).toHaveJSProperty('tagName', 'INPUT');
+      await expect(field).toHaveAttribute('type', 'text');
+      await expect(field).toHaveValue('');
+    }
+    await expect(group.locator('select')).toHaveCount(1);
   });
 
   test('TC-R1-12-75 a stored HTML text shows as text', async ({ page, world }) => {
@@ -297,8 +322,8 @@ test.describe('the edit form of the address', () => {
     await page.goto('/profile?edit=address');
     await expect(page.getByLabel(LINE)).toHaveValue(HTML_LINE);
     // The stored master codes are the selected values.
+    await expect(page.getByLabel('State')).toHaveValue(ADDR1.stateCode);
     await expect(page.getByLabel('District')).toHaveValue('TD1');
-    await expect(page.getByLabel('Subdivision')).toHaveValue('TS11');
     await expect(page.getByLabel('Police station')).toHaveValue('TP111');
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
     expect(await page.evaluate(() => (window as { __x?: unknown }).__x)).toBeUndefined();

@@ -60,25 +60,42 @@ export const PERS1 = {
   fatherName: 'SUBRATA MONDAL',
   motherName: 'MITA MONDAL',
   gender: 'female',
-  category: 'OBC-A',
+  category: 'OBC',
 };
+// An address in West Bengal (IN-WB): the 2 master codes, no free-text names.
 export const ADDR1 = {
+  stateCode: 'IN-WB',
   line: '12/3 Station Road, Ushagram',
   districtCode: 'TD1',
-  subdivisionCode: 'TS11',
+  districtName: null,
   policeStationCode: 'TP111',
+  policeStationName: null,
   postOffice: 'Ushagram',
   pinCode: '713303',
   railwayStation: 'Asansol Junction',
 };
 export const ADDR2 = {
+  stateCode: 'IN-WB',
   line: '১২ স্টেশন রোড, কৃষ্ণনগর',
   districtCode: 'TD2',
-  subdivisionCode: 'TS21',
+  districtName: null,
   policeStationCode: 'TP211',
+  policeStationName: null,
   postOffice: 'Krishnanagar',
   pinCode: '741101',
   railwayStation: 'Krishnanagar City Junction',
+};
+// An address in another state (IN-AS): free-text names, no master codes.
+export const ADDR3 = {
+  stateCode: 'IN-AS',
+  line: '45 Lake View Road',
+  districtCode: null,
+  districtName: 'Sample District',
+  policeStationCode: null,
+  policeStationName: 'Sample Town',
+  postOffice: 'Sample Town',
+  pinCode: '560001',
+  railwayStation: 'Sample Town Halt',
 };
 export const EDU1 = [
   {
@@ -229,6 +246,8 @@ export function createWorld(connections: Connections): World {
         await c.query('delete from public.police_station');
         await c.query('delete from public.subdivision');
         await c.query('delete from public.district');
+        await c.query('delete from public.commissionerate');
+        await c.query('delete from public.state');
       });
       await loadMasters(migratorDb, { fileText: m0Text, reason: 'R1-12 e2e seed' });
       await redis.flushdb();

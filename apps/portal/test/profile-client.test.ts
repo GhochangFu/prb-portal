@@ -63,13 +63,18 @@ describe('the API calls of the profile forms in the browser', () => {
   });
 
   it('TC-R1-12-69 (client) loadMasters reads a list; an error gives undefined', async () => {
-    const list = [{ code: 'TD2', nameEn: 'Nadia', nameBn: 'নদিয়া' }];
-    const calls = answer(200, list);
-    await expect(loadMasters('districts/TD2/subdivisions')).resolves.toEqual(list);
-    expect(calls[0]?.url).toBe('/candidate/v1/masters/districts/TD2/subdivisions');
+    const states = [{ code: 'IN-AS', nameEn: 'Assam', nameBn: 'আসাম' }];
+    let calls = answer(200, states);
+    await expect(loadMasters('states')).resolves.toEqual(states);
+    expect(calls[0]?.url).toBe('/candidate/v1/masters/states');
+    expect(calls[0]?.init?.method ?? 'GET').toBe('GET');
+    const list = [{ code: 'TP211', nameEn: 'Kotwali', nameBn: 'কোতোয়ালি' }];
+    calls = answer(200, list);
+    await expect(loadMasters('districts/TD1/police-stations')).resolves.toEqual(list);
+    expect(calls[0]?.url).toBe('/candidate/v1/masters/districts/TD1/police-stations');
     expect(calls[0]?.init?.method ?? 'GET').toBe('GET');
     answer(404, { error: 'not_found', requestId: 'r' });
-    await expect(loadMasters('districts/TD9/subdivisions')).resolves.toBeUndefined();
+    await expect(loadMasters('districts/TD9/police-stations')).resolves.toBeUndefined();
     answer(200, { not: 'a list' });
     await expect(loadMasters('districts')).resolves.toBeUndefined();
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('network')));

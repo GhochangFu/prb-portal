@@ -41,6 +41,18 @@ const COPIES = [
   "normalize('NFC')",
 ];
 
+// The texts of a copy of the state rule: the code of West Bengal and the 2 code patterns.
+const STATE_COPIES = [
+  "'IN-WB'",
+  '"IN-WB"',
+  '`IN-WB`',
+  "'WB'",
+  '"WB"',
+  '`WB`',
+  'IN-[A-Z0-9]',
+  '[A-Z0-9]{1,16}',
+];
+
 const FORMS: [file: string, check: string][] = [
   ['components/profile/PersonalForm.tsx', 'checkPersonal'],
   ['components/profile/AddressForm.tsx', 'checkAddress'],
@@ -57,6 +69,14 @@ describe('the rules of the portal forms', () => {
       const names = imports.flatMap((match) => (match[1] ?? '').split(',').map((n) => n.trim()));
       expect(names, file).toContain(check);
     }
+    // The state rule of the address form comes from the rules.
+    for (const file of [
+      'components/profile/MasterSelects.tsx',
+      'components/profile/AddressForm.tsx',
+    ]) {
+      const text = readFileSync(join(appDir, file), 'utf8');
+      expect(text, file).toMatch(/from\s*'@prb\/profile\/rules'/);
+    }
 
     const files = sources(appDir);
     expect(files.length).toBeGreaterThan(0);
@@ -64,6 +84,13 @@ describe('the rules of the portal forms', () => {
       const name = relative(appDir, path);
       const text = readFileSync(path, 'utf8');
       for (const copy of COPIES) expect(text.includes(copy), `${name}: ${copy}`).toBe(false);
+      // No copy of the state rule or of a code pattern, and no field of a master that the
+      // portal does not show.
+      for (const copy of STATE_COPIES) expect(text.includes(copy), `${name}: ${copy}`).toBe(false);
+      expect(text.toLowerCase().includes('subdivision'), `${name}: subdivision`).toBe(false);
+      expect(text.toLowerCase().includes('commissionerate'), `${name}: commissionerate`).toBe(
+        false,
+      );
       // Only types come from the server entry of @prb/profile: its code must not go to the
       // browser.
       for (const match of text.matchAll(
