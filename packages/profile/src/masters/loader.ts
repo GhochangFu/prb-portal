@@ -1,7 +1,10 @@
-// The loader of the masters (planner decisions P3, P4 and P11). It reads 1 JSON file with all
-// rows, checks it, and writes the changes in 1 transaction with withAudit. It never deletes a row:
-// a row is made inactive with "active": false. Each statement is a fixed text; each value is a
-// parameter.
+// The loader of the masters (planner decisions P3, P4, P11, P37 and P38). It reads 1 JSON file
+// with the 5 lists (states, commissionerates, districts, subdivisions, police stations), checks
+// it, and writes the changes in 1 transaction with withAudit. A police station can name 1 active
+// commissionerate of the file; the commissionerate is not a parent, so a change of it is an
+// update. The loader does not check the form of a reference code: a reference with a wrong form
+// is never a code of its list. It never deletes a row: a row is made inactive with
+// "active": false. Each statement is a fixed text; each value is a parameter.
 import { createHash, randomUUID } from 'node:crypto';
 import { withAudit, type AuditContext } from '@prb/audit';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -20,7 +23,9 @@ export type MasterLoadErrorCode =
   | 'master_row_missing'
   | 'reason_required'
   | 'master_load_failed'
-  | 'master_wb_required';
+  | 'master_wb_required'
+  | 'master_commissionerate_unknown'
+  | 'master_commissionerate_inactive';
 
 // The message is the code. The row is the code of the row, or null. There is never a cause: a
 // database error does not go out.
@@ -113,13 +118,18 @@ interface FileRow {
   active: boolean;
 }
 
-// Checks 1 list row by row: the code, the names, a duplicate code, the parent.
+// The commissionerates of the file: the code and the active value.
+type Commissionerates = ReadonlyMap<string, boolean>;
+
+// Checks 1 list row by row: the code, the names, a duplicate code, the parent, the
+// commissionerate (police stations only: commissionerates is not null).
 function checkList<T extends FileRow>(
   rows: readonly T[],
   codePattern: RegExp,
   parentOf: (row: T) => string | null,
   parents: ReadonlySet<string> | null,
   commissionerateOf: (row: T) => string | null = () => null,
+  commissionerates: Commissionerates | null = null,
 ): Row[] {
   const seen = new Set<string>();
   return rows.map((row) => {
@@ -135,6 +145,13 @@ function checkList<T extends FileRow>(
       throw new MasterLoadError('master_parent_unknown', row.code);
     }
     const commissionerate = commissionerateOf(row);
+    if (commissionerates !== null && commissionerate !== null) {
+      const active = commissionerates.get(commissionerate);
+      if (active === undefined) {
+        throw new MasterLoadError('master_commissionerate_unknown', row.code);
+      }
+      if (!active) throw new MasterLoadError('master_commissionerate_inactive', row.code);
+    }
     return { code: row.code, parent, commissionerate, nameEn, nameBn, active: row.active };
   });
 }
@@ -168,6 +185,7 @@ export function parseMastersFile(fileText: string): MasterLists {
     (row) => row.subdivisionCode,
     new Set(subdivision.map((row) => row.code)),
     (row) => row.commissionerateCode ?? null,
+    new Map(commissionerate.map((row) => [row.code, row.active])),
   );
   return { state, commissionerate, district, subdivision, police_station: policeStation };
 }
@@ -265,8 +283,8 @@ async function updateRow(trx: Transaction<unknown>, table: Table, row: Row): Pro
       return;
     case 'police_station':
       await sql`update police_station
-        set name_en = ${row.nameEn}, name_bn = ${row.nameBn}, active = ${row.active},
-            updated_at = now()
+        set commissionerate_code = ${row.commissionerate}, name_en = ${row.nameEn},
+            name_bn = ${row.nameBn}, active = ${row.active}, updated_at = now()
         where code = ${row.code}`.execute(trx);
       return;
   }
@@ -310,7 +328,8 @@ async function apply(
       } else if (
         dbRow.name_en !== row.nameEn ||
         dbRow.name_bn !== row.nameBn ||
-        dbRow.active !== row.active
+        dbRow.active !== row.active ||
+        dbRow.commissionerate !== row.commissionerate
       ) {
         await updateRow(trx, table, row);
         updated += 1;
