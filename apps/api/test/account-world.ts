@@ -337,8 +337,12 @@ export function randomToken(): string {
 
 // Registers the hooks of the test file. With realClock, the apps and W use the real time and at()
 // has no effect. Before each test there is no account and Redis is empty, so each test can run
-// alone. The returned function gives the world of the running test.
-export function useAccountWorld(options: { realClock?: boolean } = {}): () => AccountWorld {
+// alone. The returned function gives the world of the running test. beforeTest runs before each
+// test after the reset of the accounts and before the watermark of the audit helpers (a world that
+// wraps this world puts its seed rows there).
+export function useAccountWorld(
+  options: { realClock?: boolean; beforeTest?: (pg: AuditWorld) => Promise<void> } = {},
+): () => AccountWorld {
   let own: OwnRedis | undefined;
   let admin: Redis | undefined;
   let pgWorld: AuditWorld | undefined;
@@ -374,9 +378,12 @@ export function useAccountWorld(options: { realClock?: boolean } = {}): () => Ac
     // No account and a new registration sequence: the first account is WBPRB26R0000001. The rows
     // go without a trigger (a test reset, not a change of the portal).
     await audit.guardOff(CENTRAL, async (c) => {
+      // The profile rows refer to the accounts (R1-12).
+      await c.query('delete from public.candidate_profile');
       await c.query('delete from public.candidate_account');
       await c.query('alter sequence public.candidate_registration_no_seq restart with 1');
     });
+    if (options.beforeTest !== undefined) await options.beforeTest(audit);
     // The watermark of the audit helpers: the highest id of each audit table before the test.
     const watermark = await withAdmin(audit, CENTRAL, async (c) => {
       const result = await c.query<{ event: string; change: string }>(

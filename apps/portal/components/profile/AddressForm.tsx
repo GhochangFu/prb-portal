@@ -1,0 +1,113 @@
+'use client';
+// The edit form of the address (p11): the permanent address, the question "the same address for
+// communication?", and the address for communication when the answer is No. The rules of
+// @prb/profile/rules check the values in the browser. The API checks them again, with the master
+// codes.
+import type { ProfileView } from '@prb/profile';
+import { checkAddress, WEST_BENGAL_STATE_CODE, type AddressInput } from '@prb/profile/rules';
+import { ChoiceGroup, t, type Lang } from '@prb/ui';
+import { useState, type ReactElement } from 'react';
+import { AddressFields } from './AddressFields';
+import { textOf } from './formData';
+import { SectionForm } from './SectionForm';
+import { useSectionSave } from './useSectionSave';
+
+export interface AddressFormProps {
+  lang: Lang;
+  version: number;
+  address: ProfileView['address'];
+}
+
+const SAME = 'communicationSame';
+// The address of the fields. No state: the 4 values of the district and the police station are
+// null. West Bengal: the 2 codes ('' gives null) and no names. Another state: the 2 names and no
+// codes.
+function addressOf(data: FormData, prefix: string): AddressInput {
+  const value = (field: keyof AddressInput): string => textOf(data, `${prefix}.${field}`);
+  const code = (field: 'districtCode' | 'policeStationCode'): string | null =>
+    value(field) === '' ? null : value(field);
+  const stateCode = value('stateCode') === '' ? null : value('stateCode');
+  const westBengal = stateCode === WEST_BENGAL_STATE_CODE;
+  const other = stateCode !== null && !westBengal;
+  return {
+    stateCode,
+    line: value('line'),
+    districtCode: westBengal ? code('districtCode') : null,
+    districtName: other ? value('districtName') : null,
+    policeStationCode: westBengal ? code('policeStationCode') : null,
+    policeStationName: other ? value('policeStationName') : null,
+    postOffice: value('postOffice'),
+    pinCode: value('pinCode'),
+    railwayStation: value('railwayStation'),
+  };
+}
+
+export function AddressForm({ lang, version, address }: AddressFormProps): ReactElement {
+  // A new address has the answer Yes.
+  const [same, setSame] = useState(address?.communicationSameAsPermanent !== false);
+  const save = useSectionSave({
+    lang,
+    section: 'address',
+    check: (data) => {
+      const permanent = addressOf(data, 'permanent');
+      const sameAsPermanent = textOf(data, SAME) !== 'no';
+      const communication = sameAsPermanent ? null : addressOf(data, 'communication');
+      const body = { permanent, communicationSameAsPermanent: sameAsPermanent, communication };
+      const checked = checkAddress(body);
+      if (checked.ok) return { ok: true, body: { version, ...body } };
+      // No district: the police station select is disabled, so a link of the error summary to
+      // it does nothing. Its error does not show.
+      const hidden = new Set(
+        checked.fields
+          .filter((error) => error.code === 'required' && error.path.endsWith('.districtCode'))
+          .map((error) => error.path.replace(/districtCode$/, 'policeStationCode')),
+      );
+      const fields = checked.fields.filter(
+        (error) => !(error.code === 'required' && hidden.has(error.path)),
+      );
+      return { ok: false, fields };
+    },
+  });
+  return (
+    <SectionForm lang={lang} title={t(lang, 'profile.section.address')} save={save}>
+      <AddressFields
+        lang={lang}
+        prefix="permanent"
+        legend={t(lang, 'profile.field.permanentAddress')}
+        stored={address?.permanent ?? null}
+        errorOf={save.errorOf}
+      />
+      <div
+        onChange={(event) => {
+          const target = event.target;
+          if (target instanceof HTMLInputElement && target.name === SAME) {
+            setSame(target.value === 'yes');
+          }
+        }}
+      >
+        <ChoiceGroup
+          type="radio"
+          inline
+          required
+          name={SAME}
+          lang={lang}
+          legend={t(lang, 'profile.communicationSame')}
+          options={[
+            { value: 'yes', label: t(lang, 'profile.yes') },
+            { value: 'no', label: t(lang, 'profile.no') },
+          ]}
+          defaultValues={[same ? 'yes' : 'no']}
+        />
+      </div>
+      {same ? null : (
+        <AddressFields
+          lang={lang}
+          prefix="communication"
+          legend={t(lang, 'profile.field.communicationAddress')}
+          stored={address?.communication ?? null}
+          errorOf={save.errorOf}
+        />
+      )}
+    </SectionForm>
+  );
+}

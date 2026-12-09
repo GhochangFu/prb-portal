@@ -176,13 +176,21 @@ describe('withAudit', () => {
         // R1-06 final wave A5: UPDATE only on the columns of the account store, not on the table
         // (TC-R1-06-06 checks the columns).
         candidate_account: both,
+        // R1-12: the same for candidate_profile (TC-R1-12-08 in @prb/db checks the columns).
+        candidate_profile: both,
         candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-12: no right on commissionerate (no code of the API reads it).
+        commissionerate: [],
+        district: ['SELECT'],
         drive_config_version: ['SELECT'],
         drive_database: ['SELECT'],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
         drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
         notification_log: both,
+        police_station: ['SELECT'],
         schema_migration: [],
+        state: ['SELECT'],
+        subdivision: ['SELECT'],
       },
       prb_read: {
         audit_chain_check: [],
@@ -192,13 +200,21 @@ describe('withAudit', () => {
         // R1-06: prb_read has SELECT on each column of candidate_account except password_hash
         // (a column right, not a table right; TC-R1-06-06 in @prb/db).
         candidate_account: [],
+        // R1-12: prb_read has SELECT on each column of candidate_profile except
+        // aadhaar_ciphertext (TC-R1-12-08 in @prb/db), and SELECT on the 5 master tables.
+        candidate_profile: [],
         candidate_summary: [],
+        commissionerate: ['SELECT'],
+        district: ['SELECT'],
         drive_config_version: [],
         drive_database: [],
         drive_statistic: [],
         drive_statistic_run: [],
         notification_log: [],
+        police_station: ['SELECT'],
         schema_migration: [],
+        state: ['SELECT'],
+        subdivision: ['SELECT'],
       },
     });
     expect(await rights(DRIVE)).toEqual({

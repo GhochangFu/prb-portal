@@ -1,11 +1,16 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // 'server-only' of Next.js is not a package of the repository (Next.js resolves it in the build).
+  resolve: {
+    alias: { 'server-only': fileURLToPath(new URL('test/server-only.ts', import.meta.url)) },
+  },
   test: {
     include: ['test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['app/**/*.ts', 'lib/**/*.ts', 'proxy.ts', 'next.config.ts'],
+      include: ['app/**/*.ts', 'components/**/*.ts', 'lib/**/*.ts', 'proxy.ts', 'next.config.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
       thresholds: { lines: 80 },
     },

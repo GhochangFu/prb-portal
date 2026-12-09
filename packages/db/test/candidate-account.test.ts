@@ -2,13 +2,13 @@
 // numbers, the function candidate_has_mobile(text) and the login prb_otp_dir of the recipient
 // directory of apps/otp. @prb/db cannot use withAudit (plan change P2): "in withAudit" of the test
 // cases is inCandidateActor here.
-import { randomBytes, randomUUID } from 'node:crypto';
-import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { testPassword } from '@prb/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUDIT_REDACTED_COLUMNS, auditTriggerProblems } from '../src/audit-triggers.js';
 import { bootstrapRoles, migrateCentral } from '../src/index.js';
+import { a1, insertIn, insertWith, type Account } from './support/accounts.js';
 import { inCandidateActor, withTestActor } from './support/actor.js';
 import { historyOf, withAdmin, withLogin } from './support/clients.js';
 import { rejection } from './support/errors.js';
@@ -37,50 +37,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await world.stop();
 });
-
-// A random text of the Argon2id form (PHC text). No password verifies it.
-function fakeHash(): string {
-  const b64 = (n: number): string => randomBytes(n).toString('base64').replace(/=+$/, '');
-  return `$argon2id$v=19$m=19456,t=2,p=1$${b64(16)}$${b64(32)}`;
-}
-
-interface Account {
-  id: string;
-  registration_no: string;
-  name: string;
-  date_of_birth: string;
-  mobile: string;
-  email: string;
-  password_hash: string;
-}
-
-// A1 of the test-case file (the ID is a UUID: the column is uuid).
-function a1(change: Partial<Account> = {}): Account {
-  return {
-    id: randomUUID(),
-    registration_no: 'WBPRB26R0000001',
-    name: 'ANANYA MONDAL',
-    date_of_birth: '2003-08-14',
-    mobile: '9876500001',
-    email: 'ananya@example.test',
-    password_hash: fakeHash(),
-    ...change,
-  };
-}
-
-// Inserts the row with a plain client (the caller gives the actor).
-function insertWith(client: pg.Client, a: Account): Promise<unknown> {
-  return client.query(
-    'insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, now(), now(), now())',
-    [a.id, a.registration_no, a.name, a.date_of_birth, a.mobile, a.email, a.password_hash],
-  );
-}
-
-function insertIn(trx: Transaction<unknown>, a: Account): Promise<unknown> {
-  return sql`insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) values (${a.id}, ${a.registration_no}, ${a.name}, ${a.date_of_birth}, ${a.mobile}, ${a.email}, ${a.password_hash}, now(), now(), now())`.execute(
-    trx,
-  );
-}
 
 function open(url: string): Kysely<unknown> {
   const pool = new pg.Pool({ connectionString: url, max: 1 });
@@ -168,6 +124,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
+        '0008_candidate_profile',
         '0008_drive_config_version',
       ],
     });

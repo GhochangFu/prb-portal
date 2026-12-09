@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./name": {
+      "types": "./dist/rules/name.d.ts",
+      "default": "./dist/rules/name.js"
     }
   },
   "files": [

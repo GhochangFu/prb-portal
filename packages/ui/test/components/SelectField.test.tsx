@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { formFixtures } from '../../src/fixtures/form.js';
 import { SelectField } from '../../src/form/index.js';
 import { all, isAfter, one, renderDom, text } from '../support/form-dom.js';
@@ -102,5 +103,32 @@ describe('SelectField', () => {
       expect(html).not.toContain(' style="');
       expect(all(root, 'select.rb-select').length).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe('SelectField events', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('R1-12 base: SelectField can be disabled and reports a change', () => {
+    const { root } = renderDom(<SelectField {...DISTRICT} />);
+    expect(one(root, 'select#district').hasAttribute('disabled')).toBe(false);
+    const { root: off } = renderDom(<SelectField {...DISTRICT} disabled />);
+    expect(one(off, 'select#district').hasAttribute('disabled')).toBe(true);
+
+    const values: string[] = [];
+    render(
+      <SelectField
+        {...DISTRICT}
+        onValueChange={(value) => {
+          values.push(value);
+        }}
+      />,
+    );
+    const select = screen.getByRole('combobox', { name: 'District' });
+    fireEvent.change(select, { target: { value: 'nadia' } });
+    fireEvent.change(select, { target: { value: '' } });
+    expect(values).toEqual(['nadia', '']);
   });
 });

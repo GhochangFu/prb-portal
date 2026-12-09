@@ -20,6 +20,7 @@
     "@prb/drive-config": "workspace:*",
     "@prb/drives": "workspace:*",
     "@prb/notify": "workspace:*",
+    "@prb/profile": "workspace:*",
     "@prb/summary": "workspace:*",
     "@prb/testing": "workspace:*",
     "@types/pg": "^8.23.1",

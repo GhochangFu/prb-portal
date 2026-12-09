@@ -1,0 +1,333 @@
+// The profile page p08 (ux §5.2): the summary, the list of the 5 sections with a tick for each
+// complete section, and the read view of each section. React writes each value as text.
+import type { AddressView, ProfileView, SectionName } from '@prb/profile';
+import {
+  Button,
+  Icon,
+  Identifier,
+  Notice,
+  PageHeader,
+  formatDate,
+  t,
+  toBengaliDigits,
+  type Lang,
+  type MessageKey,
+} from '@prb/ui';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import type { ReactElement, ReactNode } from 'react';
+import { SESSION_COOKIE, loadAccount, loadProfile } from '../../lib/candidate-api.server';
+import { logInHref } from '../../lib/profile-paths';
+import { AadhaarForm } from './AadhaarForm';
+import { AddressForm } from './AddressForm';
+import { EducationForm } from './EducationForm';
+import { aadhaarMask, addressLine, formatMobile } from './format';
+import { LanguagesForm } from './LanguagesForm';
+import {
+  ABILITY_KEYS,
+  CATEGORY_KEYS,
+  GENDER_KEYS,
+  LANGUAGE_KEYS,
+  LEVEL_KEYS,
+  savedKey as savedKeyOf,
+} from './messages';
+import { PersonalForm } from './PersonalForm';
+import { ProfileSummary } from './ProfileSummary';
+import { SectionRead, type EditableSection } from './SectionRead';
+
+const SECTIONS: readonly SectionName[] = [
+  'personal',
+  'contact',
+  'address',
+  'education',
+  'languages',
+];
+
+// The title of each section. "Language" and the key of the language switch have the same text.
+const SECTION_KEYS: Readonly<Record<SectionName, MessageKey>> = {
+  personal: 'profile.section.personal',
+  contact: 'profile.section.contact',
+  address: 'profile.section.address',
+  education: 'profile.section.education',
+  languages: 'shell.language',
+};
+
+/**
+ * The text of a stored code from a closed list. A code that the list does not have shows as it
+ * is (the API checks each code, so this does not occur).
+ */
+function choice(lang: Lang, keys: Readonly<Record<string, MessageKey>>, code: string): string {
+  const key = keys[code];
+  return key === undefined ? code : t(lang, key);
+}
+
+// The forms of the page (?edit=<form>, planner decision P15): the edit form of each section, and
+// the Aadhaar form (in place of the personal details).
+type EditForm = EditableSection | 'aadhaar';
+const EDIT_FORMS: readonly EditForm[] = [
+  'personal',
+  'address',
+  'education',
+  'languages',
+  'aadhaar',
+];
+
+export type PageQuery = Promise<Record<string, string | string[] | undefined>>;
+
+function one(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * The page /profile or /bn/profile: it reads the session cookie and loads the profile and the
+ * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
+ * in place of its read view; ?saved=<value> shows the status message of the save.
+ */
+export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactElement> {
+  const params = await query;
+  const editParam = one(params.edit);
+  const edit = EDIT_FORMS.find((form) => form === editParam);
+  const remove = edit === 'aadhaar' && one(params.remove) === '1';
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const [profile, account] = await Promise.all([loadProfile(token), loadAccount(token)]);
+  if (profile.status !== 'ok' || account.status !== 'ok') redirect(logInHref(lang));
+  return (
+    <ProfileScreen
+      lang={lang}
+      profile={profile.value}
+      registrationNumber={account.value.registrationNumber}
+      edit={edit}
+      removeAadhaar={remove}
+      savedKey={savedKeyOf(one(params.saved))}
+    />
+  );
+}
+
+export interface ProfileScreenProps {
+  lang: Lang;
+  profile: ProfileView;
+  registrationNumber: string;
+  /** The form that shows in place of the read view of its section. */
+  edit?: EditForm | undefined;
+  /** With edit 'aadhaar': the confirmation of the removal of the number. */
+  removeAadhaar?: boolean | undefined;
+  /** The text of the status message after a save. */
+  savedKey?: MessageKey | undefined;
+}
+
+export function ProfileScreen({
+  lang,
+  profile,
+  registrationNumber,
+  edit,
+  removeAadhaar = false,
+  savedKey,
+}: ProfileScreenProps): ReactElement {
+  const complete = new Set(profile.completeSections);
+  const notGiven = t(lang, 'profile.notGiven');
+  const text = (value: string | null): string => value ?? notGiven;
+  const address = (value: AddressView | null): string =>
+    value === null ? notGiven : addressLine(value, lang);
+  const digits = (value: number): string =>
+    lang === 'bn' ? toBengaliDigits(String(value)) : String(value);
+  const { personal, contact } = profile;
+
+  const aadhaarLabel = t(lang, 'profile.field.aadhaar');
+  // The Aadhaar row: no number, the last 4 digits, or a stored number that does not decrypt
+  // (owner answer Q11 B).
+  const stored = profile.aadhaar;
+  const removeAction =
+    stored === null ? null : (
+      <Button variant="tertiary" size="sm" href="?edit=aadhaar&remove=1">
+        {t(lang, 'upload.remove')}
+        <span className="rb-sr"> {aadhaarLabel}</span>
+      </Button>
+    );
+  const aadhaar: ReactNode =
+    stored !== null && 'unreadable' in stored ? (
+      <>
+        {t(lang, 'profile.aadhaar.unreadable')}{' '}
+        <Button variant="tertiary" size="sm" href="?edit=aadhaar">
+          {t(lang, 'profile.aadhaar.enterAgain')}
+          <span className="rb-sr"> {aadhaarLabel}</span>
+        </Button>
+        {removeAction}
+      </>
+    ) : (
+      <>
+        {stored === null ? notGiven : <Identifier>{aadhaarMask(stored.last4)}</Identifier>}{' '}
+        <Button variant="tertiary" size="sm" href="?edit=aadhaar">
+          {t(lang, 'review.change')}
+          <span className="rb-sr"> {aadhaarLabel}</span>
+        </Button>
+        {removeAction}
+      </>
+    );
+
+  const communication = (): string => {
+    if (profile.address === null) return notGiven;
+    if (profile.address.communicationSameAsPermanent === true) {
+      return t(lang, 'profile.sameAsPermanent');
+    }
+    return address(profile.address.communication);
+  };
+
+  const education =
+    profile.education.length === 0
+      ? [{ label: t(lang, 'profile.section.education'), value: notGiven }]
+      : profile.education.map((item, index) => ({
+          // 2 items of the level "other" can have the same label: the label gets the item number.
+          label:
+            item.level === 'other'
+              ? `${choice(lang, LEVEL_KEYS, item.level)} ${digits(index + 1)}`
+              : choice(lang, LEVEL_KEYS, item.level),
+          value: (
+            <>
+              {item.board}, {digits(item.year)}
+              {item.rollNumber === null ? null : (
+                <span className="rb-dd-sub">
+                  {t(lang, 'profile.field.rollNumber')} <Identifier>{item.rollNumber}</Identifier>
+                </span>
+              )}
+            </>
+          ),
+        }));
+
+  const languages =
+    profile.languages.length === 0
+      ? [{ label: t(lang, 'shell.language'), value: notGiven }]
+      : profile.languages.map((item) => ({
+          label: choice(lang, LANGUAGE_KEYS, item.language),
+          value: choice(lang, ABILITY_KEYS, item.ability),
+        }));
+
+  return (
+    <>
+      <PageHeader title={t(lang, 'profile.title')} lead={t(lang, 'profile.intro')} />
+      <ProfileSummary
+        lang={lang}
+        name={personal.name}
+        registrationNumber={registrationNumber}
+        completeCount={profile.completeSections.length}
+      />
+      <div className="rb-app rb-app-2">
+        <nav className="rb-secnav" aria-label={t(lang, 'profile.sectionsNav')}>
+          <ul>
+            {SECTIONS.map((section) => (
+              <li key={section}>
+                <a href={`#${section}`}>
+                  {complete.has(section) ? <Icon name="check" /> : null}
+                  {t(lang, SECTION_KEYS[section])}
+                  {complete.has(section) ? (
+                    <span className="rb-sr"> ({t(lang, 'profile.complete')})</span>
+                  ) : null}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="rb-app-main">
+          {savedKey === undefined ? null : (
+            <Notice tone="success" announce>
+              {t(lang, savedKey)}
+            </Notice>
+          )}
+          {edit === 'personal' ? (
+            <div id="personal">
+              <PersonalForm lang={lang} version={profile.version} personal={personal} />
+            </div>
+          ) : edit === 'aadhaar' ? (
+            <div id="personal">
+              <AadhaarForm lang={lang} version={profile.version} remove={removeAadhaar} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="personal"
+              edit="personal"
+              title={t(lang, SECTION_KEYS.personal)}
+              rows={[
+                { label: t(lang, 'profile.field.name'), value: personal.name },
+                {
+                  label: t(lang, 'profile.field.dateOfBirth'),
+                  value: formatDate(personal.dateOfBirth, lang),
+                },
+                { label: t(lang, 'profile.field.fatherName'), value: text(personal.fatherName) },
+                { label: t(lang, 'profile.field.motherName'), value: text(personal.motherName) },
+                {
+                  label: t(lang, 'profile.field.gender'),
+                  value:
+                    personal.gender === null
+                      ? notGiven
+                      : choice(lang, GENDER_KEYS, personal.gender),
+                },
+                {
+                  label: t(lang, 'frame.category'),
+                  value:
+                    personal.category === null
+                      ? notGiven
+                      : choice(lang, CATEGORY_KEYS, personal.category),
+                },
+                { label: aadhaarLabel, value: aadhaar },
+              ]}
+            />
+          )}
+          <SectionRead
+            lang={lang}
+            id="contact"
+            title={t(lang, SECTION_KEYS.contact)}
+            rows={[
+              { label: t(lang, 'profile.field.mobile'), value: formatMobile(contact.mobile) },
+              { label: t(lang, 'profile.field.email'), value: contact.email },
+            ]}
+          />
+          {edit === 'address' ? (
+            <div id="address">
+              <AddressForm lang={lang} version={profile.version} address={profile.address} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="address"
+              edit="address"
+              title={t(lang, SECTION_KEYS.address)}
+              rows={[
+                {
+                  label: t(lang, 'profile.field.permanentAddress'),
+                  value: address(profile.address?.permanent ?? null),
+                },
+                { label: t(lang, 'profile.field.communicationAddress'), value: communication() },
+              ]}
+            />
+          )}
+          {edit === 'education' ? (
+            <div id="education">
+              <EducationForm lang={lang} version={profile.version} items={profile.education} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="education"
+              edit="education"
+              title={t(lang, SECTION_KEYS.education)}
+              rows={education}
+            />
+          )}
+          {edit === 'languages' ? (
+            <div id="languages">
+              <LanguagesForm lang={lang} version={profile.version} items={profile.languages} />
+            </div>
+          ) : (
+            <SectionRead
+              lang={lang}
+              id="languages"
+              edit="languages"
+              title={t(lang, SECTION_KEYS.languages)}
+              rows={languages}
+            />
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
