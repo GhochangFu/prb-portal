@@ -22,8 +22,10 @@
   "dependencies": {
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
+    "@prb/http": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/summary": "workspace:*",
+    "@prb/telemetry": "workspace:*",
     "bullmq": "^6.7.10",
     "ioredis": "^6.1.0",
     "pino": "^10.4.0"
