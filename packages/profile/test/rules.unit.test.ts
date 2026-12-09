@@ -35,22 +35,37 @@ const PERS1 = {
   category: 'OBC',
 };
 const ADDR1 = {
+  stateCode: 'IN-WB',
   line: '12/3 Station Road, Ushagram',
   districtCode: 'TD1',
-  subdivisionCode: 'TS11',
+  districtName: null,
   policeStationCode: 'TP111',
+  policeStationName: null,
   postOffice: 'Ushagram',
   pinCode: '713303',
   railwayStation: 'Asansol Junction',
 };
 const ADDR2 = {
+  stateCode: 'IN-WB',
   line: '১২ স্টেশন রোড, কৃষ্ণনগর',
   districtCode: 'TD2',
-  subdivisionCode: 'TS21',
+  districtName: null,
   policeStationCode: 'TP211',
+  policeStationName: null,
   postOffice: 'Krishnanagar',
   pinCode: '741101',
   railwayStation: 'Krishnanagar City Junction',
+};
+const ADDR3 = {
+  stateCode: 'IN-AS',
+  line: '45 Lake View Road',
+  districtCode: null,
+  districtName: 'Sample District',
+  policeStationCode: null,
+  policeStationName: 'Sample Town',
+  postOffice: 'Sample Town',
+  pinCode: '560001',
+  railwayStation: 'Sample Town Halt',
 };
 const MADHYAMIK = {
   level: 'madhyamik',
@@ -325,19 +340,28 @@ describe('the shared field rules', () => {
     expect(MASTER_CODE_PATTERN.flags).toBe('');
   });
 
-  it('TC-R1-12-64 address: the inputs of TC-R1-12-47 and TC-R1-12-43 give the codes ...', () => {
-    const body = (change: Record<string, unknown>, top: Record<string, unknown> = {}) => ({
+  it('TC-R1-12-64 address: the inputs of TC-R1-12-43, -47, -48, -84 and -89 give the codes', () => {
+    const body = (
+      change: Record<string, unknown>,
+      top: Record<string, unknown> = {},
+      base: Record<string, unknown> = ADDR1,
+    ) => ({
       version: 2,
-      permanent: { ...ADDR1, ...change },
+      permanent: { ...base, ...change },
       communicationSameAsPermanent: true,
       communication: null,
       ...top,
     });
-    const same = (permanent: Record<string, unknown>) => ({
-      permanent: { ...ADDR1, ...permanent },
+    const body3 = (change: Record<string, unknown>) => body(change, {}, ADDR3);
+    const same = (permanent: Record<string, unknown>, base: Record<string, unknown> = ADDR1) => ({
+      permanent: { ...base, ...permanent },
       communicationSameAsPermanent: true,
       communication: null,
     });
+    const same3 = (permanent: Record<string, unknown>) => same(permanent, ADDR3);
+    const NAME_100 = 'n'.repeat(100);
+    const DISTRICT_BN = 'নমুনা জেলা'.normalize('NFC');
+    const STATION_BN = 'নমুনা থানা'.normalize('NFC');
     const rows: Row[] = [
       { name: '47 (a)', body: body({ pinCode: '100000' }), value: same({ pinCode: '100000' }) },
       { name: '47 (b)', body: body({ pinCode: '999999' }), value: same({ pinCode: '999999' }) },
@@ -423,6 +447,134 @@ describe('the shared field rules', () => {
         value: same({ line: '<img src=x onerror=alert(1)>' }),
       },
       { name: '48 (f)', body: body({ policeStationCode: "TP111' OR '1'='1" }), form: false },
+      { name: '44 (b)', body: body({ subdivisionCode: 'TS11' }), form: false },
+      { name: '84 (a)', body: body3({}), value: same3({}) },
+      {
+        name: '84 (b)',
+        body: body3({ districtCode: 'TD1' }),
+        fields: field('permanent.districtCode', 'not_allowed'),
+      },
+      {
+        name: '84 (c)',
+        body: body3({ policeStationCode: 'TP111' }),
+        fields: field('permanent.policeStationCode', 'not_allowed'),
+      },
+      {
+        name: '84 (d)',
+        body: body3({ districtName: null }),
+        fields: field('permanent.districtName', 'required'),
+      },
+      {
+        name: '84 (e)',
+        body: body3({ districtName: ' ' }),
+        fields: field('permanent.districtName', 'required'),
+      },
+      {
+        name: '84 (f)',
+        body: body3({ districtName: NAME_100, policeStationName: NAME_100 }),
+        value: same3({ districtName: NAME_100, policeStationName: NAME_100 }),
+      },
+      {
+        name: '84 (g)',
+        body: body3({ districtName: `${NAME_100}n`, policeStationName: `${NAME_100}n` }),
+        fields: [
+          { path: 'permanent.districtName', code: 'too_long' },
+          { path: 'permanent.policeStationName', code: 'too_long' },
+        ],
+      },
+      {
+        name: '84 (h)',
+        body: body3({
+          districtName: DISTRICT_BN.normalize('NFD'),
+          policeStationName: STATION_BN.normalize('NFD'),
+        }),
+        value: same3({ districtName: DISTRICT_BN, policeStationName: STATION_BN }),
+      },
+      {
+        name: '84 (i)',
+        body: body3({ policeStationName: null }),
+        fields: field('permanent.policeStationName', 'required'),
+      },
+      {
+        name: '84 (j)',
+        body: body({ districtName: 'Paschim Bardhaman' }),
+        fields: field('permanent.districtName', 'not_allowed'),
+      },
+      {
+        name: '84 (k)',
+        body: body({ policeStationName: 'Asansol (North)' }),
+        fields: field('permanent.policeStationName', 'not_allowed'),
+      },
+      {
+        name: '84 (l)',
+        body: body({ districtCode: null }),
+        fields: field('permanent.districtCode', 'required'),
+      },
+      {
+        name: '84 (m)',
+        body: body({ policeStationCode: null }),
+        fields: field('permanent.policeStationCode', 'required'),
+      },
+      {
+        name: '84 (p)',
+        body: body3({ stateCode: null }),
+        fields: field('permanent.stateCode', 'required'),
+      },
+      { name: '84 (q) in-as', body: body3({ stateCode: 'in-as' }), form: false },
+      { name: '84 (q) WB', body: body3({ stateCode: 'WB' }), form: false },
+      {
+        name: '84 (r)',
+        body: body3({ pinCode: '056001' }),
+        fields: field('permanent.pinCode', 'pin_invalid'),
+      },
+      {
+        name: '84 (s)',
+        body: {
+          version: 2,
+          permanent: Object.fromEntries(
+            Object.entries(ADDR3).filter(([key]) => key !== 'districtName'),
+          ),
+          communicationSameAsPermanent: true,
+          communication: null,
+        },
+        form: false,
+      },
+      {
+        name: '84 (u)',
+        body: body({ stateCode: 'IN-AS' }),
+        fields: [
+          { path: 'permanent.districtCode', code: 'not_allowed' },
+          { path: 'permanent.districtName', code: 'required' },
+          { path: 'permanent.policeStationCode', code: 'not_allowed' },
+          { path: 'permanent.policeStationName', code: 'required' },
+        ],
+      },
+      {
+        name: '89 (c)',
+        body: body({ line: '12/3 Road \ud800' }),
+        fields: field('permanent.line', 'invalid_character'),
+      },
+      {
+        name: '89 (d)',
+        body: body({ postOffice: 'Usha\udfffgram' }),
+        fields: field('permanent.postOffice', 'invalid_character'),
+      },
+      {
+        name: '89 (e)',
+        body: body({ railwayStation: '\ude00\ud83d' }),
+        fields: field('permanent.railwayStation', 'invalid_character'),
+      },
+      {
+        name: '89 (f)',
+        body: body3({ districtName: 'Sample \ud800' }),
+        fields: field('permanent.districtName', 'invalid_character'),
+      },
+      { name: '89 (j)', body: body({ districtCode: 'TD1\ud800' }), form: false },
+      {
+        name: '89 (k)',
+        body: body({ line: '12/3 Road 😀' }),
+        value: same({ line: '12/3 Road 😀' }),
+      },
       {
         name: 'the order of the keys',
         body: body(
@@ -442,18 +594,48 @@ describe('the shared field rules', () => {
         ],
       },
       {
+        name: 'the order of the 9 keys with another state',
+        body: body3({
+          stateCode: 'IN-DL',
+          line: '',
+          districtCode: 'TD1',
+          districtName: '\u0007',
+          policeStationCode: 'TP111',
+          policeStationName: null,
+          postOffice: '',
+          pinCode: '1',
+          railwayStation: '',
+        }),
+        fields: [
+          { path: 'permanent.line', code: 'required' },
+          { path: 'permanent.districtCode', code: 'not_allowed' },
+          { path: 'permanent.districtName', code: 'invalid_character' },
+          { path: 'permanent.policeStationCode', code: 'not_allowed' },
+          { path: 'permanent.policeStationName', code: 'required' },
+          { path: 'permanent.postOffice', code: 'required' },
+          { path: 'permanent.pinCode', code: 'pin_invalid' },
+          { path: 'permanent.railwayStation', code: 'required' },
+        ],
+      },
+      {
         name: 'a joiner is allowed, another format character is not',
         body: body({ line: 'স্‌মিতা‍', postOffice: 'a­b' }),
         fields: field('permanent.postOffice', 'invalid_character'),
       },
       { name: 'an unknown key', body: body({ marks: 1 }), form: false },
+      {
+        name: 'the key commissionerateCode',
+        body: body({ commissionerateCode: '17' }),
+        form: false,
+      },
       { name: 'a lower case master code', body: body({ districtCode: 'td1' }), form: false },
-      { name: 'an empty master code', body: body({ subdivisionCode: '' }), form: false },
+      { name: 'an empty master code', body: body({ policeStationCode: '' }), form: false },
       {
         name: 'a master code of 17 characters',
         body: body({ districtCode: 'D'.repeat(17) }),
         form: false,
       },
+      { name: 'a name that is not a string', body: body3({ districtName: 1 }), form: false },
       { name: 'a missing key', body: { version: 2, permanent: ADDR1 }, form: false },
       {
         name: 'same is not a boolean',
@@ -462,6 +644,22 @@ describe('the shared field rules', () => {
       },
     ];
     runRows(rows, parseAddressForm, checkAddress);
+  });
+
+  it('TC-R1-12-104 (body form) the code rules of the address form', () => {
+    const body = (change: Record<string, unknown>) => ({
+      version: 1,
+      permanent: { ...ADDR1, ...change },
+      communicationSameAsPermanent: true,
+      communication: null,
+    });
+    expect(parseAddressForm(body({})).ok).toBe(true);
+    expect(parseAddressForm(body({ stateCode: 'WB' }))).toStrictEqual({ ok: false });
+    expect(parseAddressForm(body({ districtCode: 'IN-WB' }))).toStrictEqual({ ok: false });
+    expect(parseAddressForm(body({ districtCode: '17', policeStationCode: '170101' })).ok).toBe(
+      true,
+    );
+    expect(parseAddressForm(body({ districtCode: 17 }))).toStrictEqual({ ok: false });
   });
 
   it('TC-R1-12-64 education and languages: the inputs of TC-R1-12-51 and TC-R1-12-52 give the codes ...', () => {
