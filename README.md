@@ -81,10 +81,13 @@ limit.
    docker compose -f infra/dev/docker-compose.yml up -d --wait
    ```
 
-2. Copy the settings. `.env.example` has fake values only. Git ignores `.env`.
+2. Copy the settings. `.env.example` has fake values only. Git ignores `.env`. The candidate group
+   needs an Aadhaar key (see [Aadhaar keys](#aadhaar-keys)): make a new key for your `.env` only.
 
    ```sh
    cp .env.example .env
+   echo "AADHAAR_ENC_KEYS=k1:$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))")" >> .env
+   echo "AADHAAR_ENC_ACTIVE_KEY_ID=k1" >> .env
    ```
 
 3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`,
@@ -115,6 +118,14 @@ limit.
    ```
 
    Expected: `{"status":"ok","service":"otp","checks":{"redis":"up"}}`.
+
+   The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
+   pages need `CANDIDATE_API_URL`, the origin of the candidate group (see
+   [The profile screens of the portal](#the-profile-screens-of-the-portal)):
+
+   ```sh
+   echo "CANDIDATE_API_URL=http://localhost:3000" > apps/portal/.env.local
+   ```
 
 5. Stop the stack: `docker compose -f infra/dev/docker-compose.yml down`.
 
@@ -1004,21 +1015,50 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                             |
 | `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                         |
 | `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                    |
+| `AADHAAR_ENC_KEYS`                | Required (the candidate group only). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.   |
+| `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group only). The ID of the key that encrypts a new Aadhaar number. It must be an ID of `AADHAAR_ENC_KEYS`.                                  |
 
 `OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1). The OTP
 texts give its whole minutes (see [DLT values](#dlt-values)).
+
+#### Aadhaar keys
+
+`AADHAAR_ENC_KEYS` and `AADHAAR_ENC_ACTIVE_KEY_ID` are secrets of the candidate group only (R1-12).
+They come from the secret manager into the environment. The admin group does not read them.
+`.env.example` has them only in comment lines, with no key. A bad or missing setting stops the
+candidate group with exit code 1; the message names the setting and never shows a key. This
+command makes a new key:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+To change the key (rotation):
+
+1. Make a new key. Add it to `AADHAAR_ENC_KEYS` with a new ID, for example
+   `k1:<old key>,k2:<new key>`.
+2. Set `AADHAAR_ENC_ACTIVE_KEY_ID` to the new ID and restart the candidate group. A new Aadhaar
+   number is encrypted with the new key. A stored number keeps its key ID and decrypts with its
+   old key.
+3. Keep the old key in `AADHAAR_ENC_KEYS` while a row uses it (`aadhaar_key_id` of
+   `candidate_profile`). Remove it only when no row uses it. If you remove a key too soon, the
+   numbers of that key become unreadable: the profile shows `{ "unreadable": true }`, and the log
+   gets the event `aadhaar_decrypt_failed` with the key ID. Put the key back to repair it.
 
 ### Routes
 
 All routes are in the candidate group under `/candidate/v1`. The OTP service has the challenge
 route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health` and
 `GET /candidate/v1/meta` are public. Each other route needs a session (deny by default): with no
-valid session cookie it gives `401`. No route takes an account ID or a registration number of
-another account: the account is always the account of the session.
+valid session cookie it gives `401`. A request that changes data with a wrong `Origin` gets `403`
+before this check (see [Sessions](#sessions)). No route takes an account ID or a registration
+number of another account: the account is always the account of the session.
 
 Each body is strict: an unknown key, a missing key or a value of a wrong type gives `400`
 `bad_request`. A token field is a text of 1 to 100 characters; a token of a bad form gives the same
 `422` as a used token. `ACC` is `{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}`.
+A JSON body of the candidate group has at most 16384 bytes; a larger body gives `413`
+`payload_too_large`.
 
 | Route                                 | Session                          | Body                                                          | Answers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------- | -------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1052,6 +1092,10 @@ Each body is strict: an unknown key, a missing key or a value of a wrong type gi
 Each error body is exactly `{ "error": <code>, "requestId": <uuid> }`. No answer shows a technical
 detail, a value of a row or whether an account exists (only the person who can read the code
 of a number or an address learns that it has an account).
+Only `profile_invalid` also has `fields`:
+`{ "error": "profile_invalid", "fields": [{ "path", "code" }], "requestId" }`, with 1 item for each
+field that fails, in the order of the body (for example `{ "path": "permanent.pinCode", "code":
+"pin_invalid" }`). An item never holds the value.
 
 | Code                      | Status | When                                                                                                                              |
 | ------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -1072,6 +1116,9 @@ of a number or an address learns that it has an account).
 | `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                                                           |
 | `current_password_wrong`  | 422    | The current password of a password change is wrong.                                                                               |
 | `password_same`           | 422    | The new password of a password change is the current password (after NFC).                                                        |
+| `profile_invalid`         | 422    | A field of a profile change fails a rule (also a master code). The body also has `fields`.                                        |
+| `profile_changed`         | 409    | The `version` of a profile change is not the stored version, and the values are not the stored values.                            |
+| `aadhaar_invalid`         | 422    | The Aadhaar number is not 12 digits, starts with 0 or 1, or has a wrong check digit.                                              |
 | `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).                                               |
 | `too_many_requests`       | 429    | A limit, the login lock or the day limit of the password change. `Retry-After` gives the whole seconds to wait.                   |
 | `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message.                                           |
@@ -1098,8 +1145,9 @@ __Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite
   the header `Origin` equal to `PORTAL_ORIGIN`, else `403` (owner answer Q14). This holds also for
   the routes with no session (the login, the registration, the password reset, the challenge): a
   form of another site cannot log a browser in to another account (login CSRF). The check comes
-  before any work of the route: no bot-check count, no OTP, no draft, no cookie. A request with a
-  session and a wrong `Origin` does not move the idle end.
+  before any work of the route: no bot-check count, no OTP, no draft, no cookie. Since R1-12 it
+  also comes before the session check: a request with a wrong `Origin` gets `403`, not `401`, with
+  or without a session. A request with a session and a wrong `Origin` does not move the idle end.
 - A login never uses the cookie of the request as the new token. When the request has a session
   cookie, that session ends after the new session exists and before the log line
   `login_succeeded`; an error of that end gives `500` and no cookie. Registration step 3 does the
@@ -1252,6 +1300,306 @@ Q11); the worker sends them. An error of the queue does not fail the answer
 | `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                                                                         |
 | `account_security_notice_sms`   | sms     | `1007000000000000015` | After a password reset or a password change (to the mobile number); after a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number). |
 | `account_security_notice_email` | email   | —                     | After a change of the e-mail address, to the old address.                                                                                                                                             |
+
+## Candidate profile
+
+The profile of a candidate (R1-12): the personal details, the address with the state, district and
+police station, the education list, the language list and the optional Aadhaar number. The data is
+in `candidate_profile` of `prb_central`, 1 row for each account. The name, the date of birth, the
+mobile number and the e-mail address come from the account of R1-06: the profile shows them, and
+only the routes of R1-06 change them. The Aadhaar number is stored encrypted with a key of
+`AADHAAR_ENC_KEYS` (see [Aadhaar keys](#aadhaar-keys)); an answer shows only its last 4 digits.
+
+The masters are 5 tables: the states, the commissionerates, the districts, the subdivisions and the
+police stations. A police station can have a commissionerate. The commissionerate is a master of
+its own: no route shows it and no address holds it. The subdivision is only a link between the
+district and the police station: an address does not hold it.
+
+There is no real master data yet. The real masters come later in a different change, with the same
+loader and the same file format (see [The masters loader](#the-masters-loader)). No row comes from
+the legacy system. The test file `packages/profile/test/fixtures/masters-test.json` has made-up
+rows only.
+
+### Profile routes
+
+All routes are in the candidate group under `/candidate/v1` and need a session (`401` without a
+valid session cookie). A `PUT` also needs the `Origin` of the portal (`403`); this check comes
+before the session check. The account is always the account of the session. Each body is strict:
+an unknown key, a missing key or a value of a wrong type gives `400` `bad_request`. A district or
+police station code must match `^[A-Z0-9]{1,16}$` and a state code must match `^IN-[A-Z0-9]{2}$`
+(else `400`). The answer of a `GET` of the profile and of each successful `PUT` is the profile view
+`PV`: `{ version, personal, contact, aadhaar, address, education, languages, completeSections }`.
+`aadhaar` is `null`, `{ "last4" }` or `{ "unreadable": true }` (the stored number does not
+decrypt). `completeSections` lists, in this order, the sections that are complete: `personal`,
+`contact` (always), `address`, `education`, `languages`.
+
+An address is
+`{ stateCode, line, districtCode, districtName, policeStationCode, policeStationName, postOffice, pinCode, railwayStation }`.
+The rule depends on the state:
+
+- West Bengal (`stateCode` is `IN-WB`): `districtCode` and `policeStationCode` are required, and
+  the police station must be in the district. `districtName` and `policeStationName` must be
+  `null`.
+- Another state: `districtName` and `policeStationName` are required free text (at most 100 code
+  points each). `districtCode` and `policeStationCode` must be `null`.
+
+The state must be an active state of the masters. The address in an answer has `state`,
+`district`, `districtName`, `subdivision`, `policeStation` and `policeStationName`: a master row is
+`{ code, nameEn, nameBn, active }`. The subdivision is the subdivision of the police station and is
+`null` for another state. No answer has the commissionerate.
+
+| Route                                          | Body                                                                                            | Answers                                                                                                                                |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /profile`                                 | —                                                                                               | `200` `PV`. An account with no row gets version `0` and no write. `Cache-Control: no-store`.                                           |
+| `PUT /profile/personal`                        | `{ version, fatherName, motherName, gender, category }`                                         | `200` `PV`. `gender`: `male`, `female`, `transgender`. `category`: `UR`, `SC`, `ST`, `OBC`, `EWS`.                                     |
+| `PUT /profile/address`                         | `{ version, permanent, communicationSameAsPermanent, communication }`                           | `200` `PV`. The address form is above. `communication` is `null` when the 2 addresses are the same.                                    |
+| `PUT /profile/education`                       | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time, except `other` (it can repeat). `year` from 1950 to the year of today in IST.       |
+| `PUT /profile/languages`                       | `{ version, items: [{ language, ability }] }`                                                   | `200` `PV`. `language`: `bengali`, `nepali`; `ability`: `read_write_speak`, `none`.                                                    |
+| `PUT /profile/aadhaar`                         | `{ version, aadhaar }`: 12 digits, or 3 groups of 4 digits with 1 space between them, or `null` | `200` `PV`. `null` removes the number. A bad number gives `422` `aadhaar_invalid`. A JSON number gives `400`.                          |
+| `GET /masters/states`                          | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active states, sorted by `nameEn`, then `code`.                                                |
+| `GET /masters/districts`                       | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active districts, sorted by `nameEn`, then `code`.                                             |
+| `GET /masters/districts/:code/police-stations` | —                                                                                               | `200` the active police stations of the active subdivisions of an active district; `404` when the district is not there or not active. |
+
+The masters routes have no cache: each request reads the database, so a master load shows at once.
+The district list has no state: the districts are the districts of West Bengal.
+
+### The version rule
+
+Each row has a `version`. A new account has version `0`, and each write adds 1. A `PUT` sends the
+version that the browser read. The order of the checks of a `PUT` is: `413`; `Origin` (`403`);
+session (`401`); body form (`400`); field rules (`422`); the read of the row; the masters (`422`,
+address only); then:
+
+- the values are the stored values: `200` with the current view, no write and no audit row (a retry
+  after a lost answer, also with an old version);
+- else the version is not the stored version: `409` `profile_changed`;
+- else the write, in 1 transaction (read committed) with the audit rows. When 2 changes of the same
+  row run at the same time, 1 writes and the other gets `409` (or `200` when its values are now the
+  stored values). Never 2 writes with the same version, never a `500`.
+
+The decryption of the stored Aadhaar number is not a check. A stored number that does not decrypt
+(its key ID is not in the key ring, or its bytes are wrong) never stops a request and never gives
+`500`:
+
+- a read gives `"aadhaar": { "unreadable": true }`;
+- the removal (`"aadhaar": null`) does not decrypt the number: it clears the 2 Aadhaar columns;
+- a new number replaces the stored number; an unreadable number is never the same as it;
+- a save of another section does not touch the 2 Aadhaar columns.
+
+The Aadhaar number is compared with the decrypted stored number: the same number writes nothing and
+makes no new encryption. Only a change encrypts it again, with the active key.
+
+### Profile error codes
+
+| Code                | Status | When                                                                                                                  |
+| ------------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| `bad_request`       | 400    | The body form is wrong, or a master code in the path has a wrong form.                                                |
+| `unauthorized`      | 401    | No valid session.                                                                                                     |
+| `forbidden`         | 403    | A `PUT` without the `Origin` of the portal.                                                                           |
+| `not_found`         | 404    | A police station list of a district that is not there or not active.                                                  |
+| `profile_changed`   | 409    | The `version` is not the stored version, and the values are not the stored values.                                    |
+| `payload_too_large` | 413    | A JSON body of more than 16384 bytes.                                                                                 |
+| `profile_invalid`   | 422    | A field fails a rule (also a master code). The body also has `fields` (see the field codes).                          |
+| `aadhaar_invalid`   | 422    | The Aadhaar number does not have 12 digits, starts with 0 or 1, or has a wrong Verhoeff check digit. No other detail. |
+| `internal_error`    | 500    | An error of the database or of Redis. No detail. A stored Aadhaar number that does not decrypt is not a cause.        |
+
+### Field codes
+
+An item of `fields` is `{ path, code }`. The path is the key of the field in the body, for example
+`fatherName`, `permanent.pinCode` or `items.1.level`. An item never holds the value.
+
+| Code                | When                                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required`          | The value is empty after the spaces at the 2 ends are removed.                                                                                                                |
+| `too_long`          | The text has more code points than the limit (`line` 200, `districtName` 100, `policeStationName` 100, `postOffice` 100, `railwayStation` 100, `board` 200, `rollNumber` 30). |
+| `name_invalid`      | A name has a character that the name rule of R1-06 does not allow, or a lone surrogate.                                                                                       |
+| `name_mixed_script` | A name has Latin and Bengali letters.                                                                                                                                         |
+| `value_not_allowed` | The value is not in the list of the field (`gender`, `category`, `level`, `language`, `ability`).                                                                             |
+| `invalid_character` | A free text has a control character, a lone surrogate or another character that is not allowed.                                                                               |
+| `pin_invalid`       | The PIN code is not 6 digits that do not start with 0.                                                                                                                        |
+| `year_out_of_range` | The year is before 1950 or after the year of today in IST.                                                                                                                    |
+| `too_many`          | A list has more than 10 items.                                                                                                                                                |
+| `duplicate`         | A `level` (not `other`) or a `language` is 2 times in the list.                                                                                                               |
+| `not_allowed`       | `communication` is not `null` while `communicationSameAsPermanent` is `true`, or a field is set that the state does not use.                                                  |
+| `master_unknown`    | The master code is not in the table.                                                                                                                                          |
+| `master_inactive`   | The master row is not active.                                                                                                                                                 |
+| `master_mismatch`   | The police station is not in the district.                                                                                                                                    |
+
+### Profile audit actions
+
+Each write is in `withAudit`: 1 `audit_event` row and the `audit_change` rows of the trigger, in 1
+transaction. The trigger writes the marker `{"redacted":true,"changed":true}` (or `false`) for
+`aadhaar_ciphertext`, never the bytes. A change of a row by SQL is in `audit_change` too, with the
+database user.
+
+| Action                     | Actor                    | `old_value` and `new_value`                                                                  |
+| -------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `profile.personal_update`  | `candidate`, the account | The changed keys of `fatherName`, `motherName`, `gender`, `category`.                        |
+| `profile.address_update`   | `candidate`, the account | The changed keys of `permanent`, `communicationSameAsPermanent`, `communication`.            |
+| `profile.education_update` | `candidate`, the account | `{ "education": [...] }`.                                                                    |
+| `profile.languages_update` | `candidate`, the account | `{ "languages": [...] }`.                                                                    |
+| `profile.aadhaar_set`      | `candidate`, the account | `{ "aadhaar": null }` or the marker, then the marker. Never the number or its digits.        |
+| `profile.aadhaar_remove`   | `candidate`, the account | The marker, then `{ "aadhaar": null }`.                                                      |
+| `master.load`              | `system`, no actor ID    | `new_value`: `{ file (sha256 of the file), inserted, updated }`; `reason` is the `--reason`. |
+
+An address value has the 9 keys of the address form. The subdivision has no key in it: it is only
+in `audit_change`, as a column of the row. The object of a profile action is `candidate_profile`
+with the account ID; `ip`, `device` and `request_id` come from the request. The object of
+`master.load` is `master`.
+
+### Profile log events
+
+A line has the base fields of the logger and the fields below only. No line holds a value of the
+profile, a name, a mobile number, an e-mail address, the Aadhaar number or its digits, a
+ciphertext or a key.
+
+| Event                    | Level | Fields                                                                           | What it means                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------ | ----- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profile_updated`        | info  | `accountId`, `section`, `result` (`changed` or `unchanged`), `requestId`         | A `PUT` gave `200`.                                                                                                                                                                                                                                                                                                                                 |
+| `profile_conflict`       | info  | `accountId`, `section`, `requestId`                                              | A `PUT` gave `409` `profile_changed`.                                                                                                                                                                                                                                                                                                               |
+| `profile_update_failed`  | error | `accountId`, `section`, `changeCommitted`, `errorName`, `errorCode`, `requestId` | A `PUT` gave `500`.                                                                                                                                                                                                                                                                                                                                 |
+| `profile_read_failed`    | error | `errorName`, `errorCode`, `requestId`                                            | A `GET` of the profile or of a masters list gave `500` (database or Redis).                                                                                                                                                                                                                                                                         |
+| `aadhaar_decrypt_failed` | error | `accountId`, `keyId` (the stored key ID), `requestId`                            | The stored number does not decrypt: its key ID is not in `AADHAAR_ENC_KEYS`, or the bytes or the row are not the bytes of the encryption. The answer is not `500`: the view has `{ "unreadable": true }`. The line comes at most 1 time for each request. The operator puts the old key back in the ring, or the candidate enters the number again. |
+
+### The masters loader
+
+```sh
+pnpm --filter @prb/profile cli masters load --file <path> --reason <text>
+```
+
+The loader uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`, as `cli migrate` of `@prb/db`).
+The file is JSON with 5 lists: `states`, `commissionerates`, `districts`, `subdivisions` and
+`policeStations`. The format is in [The masters file](#the-masters-file). The loader checks the
+lists and writes them in this order: states, commissionerates, districts, subdivisions, police
+stations. A row comes after the rows it names. The file must have each row of the tables: the
+loader never deletes a row (a row is made inactive with `"active": false`), and it never moves a
+row to another parent. All changes are in 1 transaction with 1 `master.load` audit event; a file
+that changes nothing writes nothing. The load takes the lock of the masters, so a save of an
+address waits for it and then checks the new rows.
+
+The output is 1 JSON line. On success, exit code 0 and on stdout:
+`{"event":"masters_loaded","inserted":<n>,"updated":<n>,"unchanged":<n>}`. On failure, exit code
+1 and on stderr: `{"event":"masters_load_failed","error":<code>,"row":<code of the row or null>}`.
+The row is a code only when it has the form of a code; a code that is not safe to print is `null`.
+
+| Error                             | When                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `reason_required`                 | No `--reason`, or an empty reason or only white space.                                                                          |
+| `master_file_invalid`             | No `--file`, the file cannot be read, or it is not JSON of the form of the file (a missing list, an unknown key, a wrong type). |
+| `master_code_invalid`             | The code of a state does not match `^IN-[A-Z0-9]{2}$`, or the code of another row does not match `^[A-Z0-9]{1,16}$`.            |
+| `master_name_invalid`             | `nameEn` or `nameBn` is empty, has only white space, has a lone surrogate, or has more than 100 code points.                    |
+| `master_duplicate`                | A code is 2 times in the same list.                                                                                             |
+| `master_parent_unknown`           | The `districtCode` of a subdivision or the `subdivisionCode` of a police station is not in the file.                            |
+| `master_row_missing`              | A row of the tables is not in the file.                                                                                         |
+| `master_parent_changed`           | The file gives a row another parent.                                                                                            |
+| `master_wb_required`              | The state `IN-WB` is not in `states`, or it is not active.                                                                      |
+| `master_commissionerate_unknown`  | The `commissionerateCode` of a police station is not in `commissionerates`.                                                     |
+| `master_commissionerate_inactive` | The `commissionerateCode` of a police station is a commissionerate that is not active.                                          |
+| `master_load_failed`              | A wrong command, or another error (for example of the database). No detail.                                                     |
+
+#### The masters file
+
+The file is 1 JSON object with exactly these 5 keys, each a list: `states`, `commissionerates`,
+`districts`, `subdivisions` and `policeStations`. A missing key, an unknown key or a list that is
+not a list gives `master_file_invalid`. A list can be empty, except `states`, which must have the
+row `IN-WB`.
+
+Each row has `code`, `nameEn`, `nameBn` and `active`. A subdivision also has `districtCode`. A
+police station also has `subdivisionCode` and, if it has one, `commissionerateCode`.
+
+- **Codes.** Each code is a JSON string. A state code is the ISO 3166-2:IN code and must match
+  `^IN-[A-Z0-9]{2}$`, for example `IN-WB`. Each other code must match `^[A-Z0-9]{1,16}$`. A code
+  that is a number in the source data is written as text, for example `"17"`. The system compares
+  codes as text, so `"17"` and `"017"` are 2 codes.
+- **Names.** `nameEn` and `nameBn` are required and not empty. Each has 1 to 100 code points and
+  is stored in NFC. A missing or `null` `nameBn` gives `master_file_invalid`. `nameBn` can hold
+  the English name until the Board gives the Bengali name.
+- **Commissionerate.** `commissionerateCode` is optional: a string, or `null`. No key and `null`
+  mean "no commissionerate". A police station can name only an active commissionerate of the same
+  file. To close a commissionerate, 1 file makes it inactive and removes it from each police
+  station.
+- **West Bengal.** The row `IN-WB` must be in `states` and must be active
+  (`master_wb_required`).
+- **The tables are complete.** The file must hold each row of the tables (`master_row_missing`).
+  A row is closed with `"active": false`, never removed. A row never moves to another parent
+  (`master_parent_changed`).
+
+Example of a file, with made-up rows:
+
+```json
+{
+  "states": [
+    { "code": "IN-WB", "nameEn": "West Bengal", "nameBn": "পশ্চিমবঙ্গ", "active": true },
+    { "code": "IN-AS", "nameEn": "Assam", "nameBn": "আসাম", "active": true }
+  ],
+  "commissionerates": [
+    {
+      "code": "17",
+      "nameEn": "Test Commissionerate Seventeen",
+      "nameBn": "পরীক্ষা কমিশনারেট সতেরো",
+      "active": true
+    }
+  ],
+  "districts": [
+    { "code": "TD1", "nameEn": "Paschim Bardhaman", "nameBn": "পশ্চিম বর্ধমান", "active": true }
+  ],
+  "subdivisions": [
+    {
+      "code": "TS11",
+      "districtCode": "TD1",
+      "nameEn": "Asansol Sadar",
+      "nameBn": "আসানসোল সদর",
+      "active": true
+    }
+  ],
+  "policeStations": [
+    {
+      "code": "TP111",
+      "subdivisionCode": "TS11",
+      "commissionerateCode": "17",
+      "nameEn": "Asansol (North)",
+      "nameBn": "আসানসোল (উত্তর)",
+      "active": true
+    }
+  ]
+}
+```
+
+### The profile screens of the portal
+
+The portal shows the profile at `/profile` and `/bn/profile` (p08). `?edit=<form>` opens a form in
+place of the read view of its section: `personal`, `address`, `education`, `languages` or
+`aadhaar`. `?edit=aadhaar&remove=1` asks the candidate to confirm the removal of the Aadhaar
+number. The address form has a state select (the active states of `GET /masters/states`). For
+`IN-WB` the form shows a district select and a police station select (the stations of the chosen
+district). For another state it shows 2 text fields, the district name and the police station
+name. There is no subdivision select. The Aadhaar field is always empty: the page never gets the
+full number, and it shows only `XXXX XXXX` and the last 4 digits. When the stored number does not
+decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, and the candidate
+can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
+`sessionStorage`, no URL); the form clears the field after a save.
+
+| Variable            | Values                                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CANDIDATE_API_URL` | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it. |
+
+The browser calls the candidate group on the origin of the portal. The CDN or the ingress must send
+each request whose path starts with `/candidate/v1/` to the candidate group, and each other path
+to the portal. So the session cookie `__Host-prb_session` and the `Origin` rule work with 1 origin.
+
+#### The profile browser tests
+
+```sh
+pnpm build
+pnpm --filter portal exec playwright test --project=profile
+```
+
+The project `profile` needs Docker. Its setup project starts PostgreSQL (all central migrations),
+Redis, the candidate group, the OTP service, the notification worker with the fake adapters and a
+proxy of 1 origin on `http://localhost:3100`, which does the work of the CDN. New Aadhaar keys are
+made at each run. The tests run one at a time on 1 database; each test starts with no account and
+the test masters. To use a Chromium that is already installed, set `PLAYWRIGHT_CHROMIUM_PATH`.
+`pnpm --filter portal test:e2e` runs this project with the other browser tests of the portal.
 
 ## Rule engine
 

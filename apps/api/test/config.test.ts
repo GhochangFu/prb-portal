@@ -2,9 +2,11 @@
 // group candidate the settings of the candidate accounts (R1-06). A bad setting gives 1 ConfigError
 // that names the variables, never a value.
 import { readFileSync } from 'node:fs';
+import { inspect } from 'node:util';
 import { ConfigError } from '@prb/config';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import { loadOtpConfig } from '@prb/notify';
+import { AadhaarKeyRing, createAadhaarKeyRing, decryptAadhaar, encryptAadhaar } from '@prb/profile';
 import { accountTestEnv, notifyTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
@@ -73,6 +75,7 @@ function secretsOf(env: Record<string, string>): string[] {
     env.BOT_CHECK_HMAC_KEY,
     env.OTP_HMAC_KEY,
     env.NOTIFY_JOB_KEY,
+    env.AADHAAR_ENC_KEYS,
   ].filter((value): value is string => value !== undefined);
 }
 
@@ -92,6 +95,7 @@ describe('loadApiConfig, candidate accounts', () => {
       registrationDraftTtlSeconds: 1800,
       argon2: { memoryKib: 19456, timeCost: 2, parallelism: 1 },
       portalOrigin: 'https://portal.prb.example.test',
+      aadhaarKeys: expect.any(AadhaarKeyRing) as unknown,
     });
     expect(config.apiGroup).toBe('candidate');
     // The values of the settings of the candidate group.
@@ -211,6 +215,8 @@ describe('loadApiConfig, candidate accounts', () => {
       'OTP_HMAC_KEY',
       'NOTIFY_JOB_KEY',
       'BOT_CHECK_ADAPTER',
+      'AADHAAR_ENC_KEYS',
+      'AADHAAR_ENC_ACTIVE_KEY_ID',
     ]);
     const bad: Record<string, string> = {};
     for (const [name] of CANDIDATE_NUMERIC) bad[name] = 'x';
@@ -236,9 +242,16 @@ describe('loadApiConfig, candidate accounts', () => {
     expectNoValue(all, secretsOf(env));
   });
 
-  it('TC-R1-06-03 (names) no setting starts with AADHAAR', () => {
+  it('TC-R1-06-03 (names) only the candidate group reads the AADHAAR settings', () => {
+    // R1-12: the candidate group reads AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. The admin
+    // group reads none: a bad value or no value is not seen.
+    const admin = loadApiConfig({
+      ...without(s1(), 'AADHAAR_ENC_ACTIVE_KEY_ID'),
+      API_GROUP: 'admin',
+      AADHAAR_ENC_KEYS: 'x',
+    });
+    expect(admin.candidate).toBeNull();
     for (const file of [
-      '../src/config.ts',
       '../../otp/src/config.ts',
       '../../../packages/bot-check/src/config.ts',
       '../../../packages/notify/src/config.ts',
@@ -254,5 +267,69 @@ describe('loadApiConfig, candidate accounts', () => {
     for (const nodeEnv of ['development', 'test']) {
       expect(loadApiConfig({ ...env, NODE_ENV: nodeEnv }).candidate?.botCheck.adapter).toBe('fake');
     }
+  });
+});
+
+// KEY1 and KEY2 of S2: the base64 texts in AADHAAR_ENC_KEYS (`k1:<KEY1>,k2:<KEY2>`).
+function keysOf(env: Record<string, string>): [string, string] {
+  const items = (env.AADHAAR_ENC_KEYS ?? '').split(',');
+  const key = (id: string): string => {
+    const item = items.find((value) => value.startsWith(`${id}:`));
+    expect(item, id).toBeDefined();
+    return (item ?? '').slice(id.length + 1);
+  };
+  return [key('k1'), key('k2')];
+}
+
+// Each part of 8 characters of the text.
+function partsOf(text: string): string[] {
+  const parts: string[] = [];
+  for (let at = 0; at + 8 <= text.length; at += 1) parts.push(text.slice(at, at + 8));
+  return parts;
+}
+
+describe('loadApiConfig, Aadhaar key ring', () => {
+  it('TC-R1-12-01 the settings give the key ring and do not show a key', () => {
+    const env = s1();
+    const config = loadApiConfig(env);
+    const ring = config.candidate?.aadhaarKeys;
+    expect(ring?.keyIds).toEqual(['k1', 'k2']);
+    expect(ring?.activeKeyId).toBe('k2');
+    if (ring === undefined) return;
+    expect(env.AADHAAR_ENC_ACTIVE_KEY_ID).toBe('k2');
+    const [key1, key2] = keysOf(env);
+    // Each key of the settings has the 32 bytes of its setting: a text that a test ring encrypts
+    // with k1 and with k2 decrypts with the ring of the settings.
+    const bytes = new Map([
+      ['k1', Buffer.from(key1, 'base64')],
+      ['k2', Buffer.from(key2, 'base64')],
+    ]);
+    expect(bytes.get('k1')?.length).toBe(32);
+    expect(bytes.get('k2')?.length).toBe(32);
+    const accountId = '7b0c2b8e-3f43-4d4a-9a55-0e1f6b1c2d3e';
+    for (const keyId of ['k1', 'k2']) {
+      const test = createAadhaarKeyRing(bytes, keyId);
+      const stored = encryptAadhaar(test, accountId, '234123412346');
+      expect(stored.keyId).toBe(keyId);
+      expect(decryptAadhaar(ring, accountId, stored)).toBe('234123412346');
+    }
+    // No text of the settings shows a key.
+    const texts = [JSON.stringify(config), inspect(config, { depth: 10, showHidden: true })];
+    for (const text of texts) {
+      for (const part of [...partsOf(key1), ...partsOf(key2)]) {
+        expect(text.includes(part), part).toBe(false);
+      }
+    }
+  });
+
+  it('TC-R1-12-02 (m) the candidate group does not start with no key in production', () => {
+    const full: Record<string, string> = { ...s1(), NODE_ENV: 'production' };
+    const error = failure(() => loadApiConfig(without(full, 'AADHAAR_ENC_KEYS')));
+    expect(error.variables).toEqual(['AADHAAR_ENC_KEYS']);
+    // No part of 8 characters of a key of the list.
+    const keyParts = (full.AADHAAR_ENC_KEYS ?? '')
+      .split(',')
+      .flatMap((item) => partsOf(item.slice(item.indexOf(':') + 1)));
+    expectNoValue(error, [...secretsOf(full), ...keyParts]);
   });
 });

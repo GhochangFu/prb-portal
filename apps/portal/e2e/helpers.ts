@@ -12,17 +12,21 @@ export type ThemeName = (typeof THEMES)[number];
 
 export const BASE_URL = 'http://127.0.0.1:3101';
 
-/** Puts the display cookies in the context, as the server sets them. */
+/**
+ * Puts the display cookies in the context, as the server sets them. The cookies are for the URL
+ * (default BASE_URL; the profile tests give the origin of their proxy).
+ */
 export async function setDisplayCookies(
   context: BrowserContext,
   values: { theme?: ThemeName; size?: '90' | '100' | '120' },
+  url: string = BASE_URL,
 ): Promise<void> {
   const cookies = [];
   if (values.theme !== undefined) {
-    cookies.push({ name: 'prb_theme', value: values.theme, url: BASE_URL });
+    cookies.push({ name: 'prb_theme', value: values.theme, url });
   }
   if (values.size !== undefined) {
-    cookies.push({ name: 'prb_text_size', value: values.size, url: BASE_URL });
+    cookies.push({ name: 'prb_text_size', value: values.size, url });
   }
   await context.addCookies(cookies);
 }

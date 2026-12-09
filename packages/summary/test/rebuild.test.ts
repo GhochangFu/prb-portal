@@ -1384,6 +1384,7 @@ describe('runSummaryRebuild', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
+        '0008_candidate_profile',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

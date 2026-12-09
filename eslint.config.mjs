@@ -65,6 +65,12 @@ export default tseslint.config(
     },
   },
   {
+    // Playwright reads the names of the fixtures that a fixture needs from the object pattern of
+    // its first parameter. A fixture that needs no other fixture has the pattern {}.
+    files: ['apps/*/e2e/**/*.ts'],
+    rules: { 'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }] },
+  },
+  {
     files: ['**/*.mjs', '**/*.js'],
     ...tseslint.configs.disableTypeChecked,
   },

@@ -235,10 +235,10 @@ describe('loadOtpAppConfig', () => {
     }
   });
 
-  it('TC-R1-06-03 (names) no setting starts with AADHAAR', () => {
+  it('TC-R1-06-03 (names) the OTP service reads no AADHAAR setting', () => {
+    // R1-12: only the candidate group of apps/api reads the 2 AADHAAR settings.
     for (const file of [
       '../src/config.ts',
-      '../../api/src/config.ts',
       '../../../packages/bot-check/src/config.ts',
       '../../../packages/notify/src/config.ts',
     ]) {

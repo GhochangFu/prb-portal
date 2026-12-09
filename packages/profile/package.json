@@ -1,0 +1,40 @@
+{
+  "name": "@prb/profile",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./rules": {
+      "types": "./dist/rules/index.d.ts",
+      "default": "./dist/rules/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "cli": "node --env-file-if-exists=../../.env dist/cli.js",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm run build && vitest run --coverage",
+    "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
+  },
+  "dependencies": {
+    "@prb/accounts": "workspace:*",
+    "@prb/audit": "workspace:*",
+    "@prb/config": "workspace:*",
+    "@prb/db": "workspace:*",
+    "kysely": "^0.29.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@prb/test-world": "workspace:*"
+  }
+}

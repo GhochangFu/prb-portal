@@ -1,8 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
+import { API_PORT, E2E_ORIGIN, PORTAL_PORT } from './e2e/profile/proxy';
 
-const port = 3101;
+const port = PORTAL_PORT;
 // A Chromium that is already installed can be used (PLAYWRIGHT_CHROMIUM_PATH).
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+const browser = {
+  ...devices['Desktop Chrome'],
+  ...(executablePath ? { launchOptions: { executablePath } } : {}),
+};
 
 export default defineConfig({
   testDir: 'e2e',
@@ -16,10 +21,33 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        ...(executablePath ? { launchOptions: { executablePath } } : {}),
-      },
+      testIgnore: 'profile/**',
+      use: browser,
+    },
+    {
+      // The services of the profile tests: PostgreSQL, Redis, the candidate group C, the OTP
+      // service, the notification worker and the proxy of 1 origin (planner decisions P16, P17).
+      // Only the project `profile` needs them (and Docker).
+      name: 'profile-setup',
+      testDir: 'e2e/profile',
+      testMatch: 'services.setup.ts',
+      teardown: 'profile-teardown',
+    },
+    {
+      name: 'profile-teardown',
+      testDir: 'e2e/profile',
+      testMatch: 'services.teardown.ts',
+    },
+    {
+      // The profile screens (R1-12): the browser uses the origin of the proxy, which sends
+      // /candidate/v1/* to C and each other path to next start. The tests share 1 database, so
+      // they run one at a time.
+      name: 'profile',
+      testDir: 'e2e/profile',
+      dependencies: ['profile-setup'],
+      fullyParallel: false,
+      workers: 1,
+      use: { ...browser, baseURL: E2E_ORIGIN },
     },
   ],
   webServer: {
@@ -27,5 +55,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${String(port)}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
+    // The server pages of the portal call C at this origin (planner decision P16).
+    env: { CANDIDATE_API_URL: `http://127.0.0.1:${String(API_PORT)}` },
   },
 });

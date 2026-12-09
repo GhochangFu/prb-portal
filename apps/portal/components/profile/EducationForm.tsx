@@ -1,0 +1,140 @@
+'use client';
+// The edit form of the education list: the stored items, "Add a qualification" (up to the limit
+// of the rules) and "Remove" on each item. Each item has the level, the board, the year and the
+// roll number (optional).
+import {
+  EDUCATION_LEVELS,
+  LIMITS,
+  checkEducation,
+  istYearOf,
+  type EducationItem,
+} from '@prb/profile/rules';
+import { Button, SelectField, TextField, formatNumber, t, type Lang } from '@prb/ui';
+import { useState, type ReactElement } from 'react';
+import { textOf } from './formData';
+import { LEVEL_KEYS } from './messages';
+import { SectionForm } from './SectionForm';
+import { useSectionSave } from './useSectionSave';
+
+export interface EducationFormProps {
+  lang: Lang;
+  version: number;
+  items: readonly EducationItem[];
+}
+
+// The year as a number. A text that is not a whole number gives 0, which the rule refuses.
+function yearOf(text: string): number {
+  const year = Number(text.trim());
+  return Number.isInteger(year) ? year : 0;
+}
+
+export function EducationForm({ lang, version, items }: EducationFormProps): ReactElement {
+  // Each row has a key that does not change, so that React keeps the values of the other rows
+  // when a row is removed.
+  const [rows, setRows] = useState<{ key: number; item: EducationItem | undefined }[]>(() =>
+    items.map((item, index) => ({ key: index, item })),
+  );
+  const [nextKey, setNextKey] = useState(items.length);
+
+  const save = useSectionSave({
+    lang,
+    section: 'education',
+    check: (data) => {
+      const values = rows.map((_, index) => {
+        const roll = textOf(data, `items.${String(index)}.rollNumber`);
+        return {
+          level: textOf(data, `items.${String(index)}.level`),
+          board: textOf(data, `items.${String(index)}.board`),
+          year: yearOf(textOf(data, `items.${String(index)}.year`)),
+          rollNumber: roll === '' ? null : roll,
+        };
+      });
+      const checked = checkEducation(values, istYearOf(new Date()));
+      return checked.ok ? { ok: true, body: { version, items: values } } : checked;
+    },
+  });
+
+  // The ids of the fields come from the row numbers, so a change of the rows clears the errors.
+  const add = (): void => {
+    save.clearErrors();
+    setRows([...rows, { key: nextKey, item: undefined }]);
+    setNextKey(nextKey + 1);
+  };
+
+  return (
+    <SectionForm lang={lang} title={t(lang, 'profile.section.education')} save={save}>
+      {rows.map(({ key, item }, index) => {
+        const id = `items-${String(index)}`;
+        const name = `items.${String(index)}`;
+        const legend = t(lang, 'profile.education.item', { n: formatNumber(index + 1, lang) });
+        return (
+          <fieldset key={key} className="rb-fieldset rb-group">
+            <legend className="rb-legend">{legend}</legend>
+            <div className="rb-grid-2">
+              <SelectField
+                id={`${id}-level`}
+                name={`${name}.level`}
+                lang={lang}
+                required
+                label={t(lang, 'profile.field.level')}
+                placeholder={t(lang, 'profile.select.level')}
+                options={EDUCATION_LEVELS.map((value) => ({
+                  value,
+                  label: t(lang, LEVEL_KEYS[value]),
+                }))}
+                defaultValue={item?.level ?? ''}
+                error={save.errorOf(`${id}-level`)}
+              />
+              <TextField
+                id={`${id}-board`}
+                name={`${name}.board`}
+                lang={lang}
+                required
+                label={t(lang, 'profile.field.board')}
+                defaultValue={item?.board ?? ''}
+                error={save.errorOf(`${id}-board`)}
+              />
+              <TextField
+                id={`${id}-year`}
+                name={`${name}.year`}
+                lang={lang}
+                required
+                width="xs"
+                inputMode="numeric"
+                label={t(lang, 'field.year')}
+                defaultValue={item === undefined ? '' : String(item.year)}
+                error={save.errorOf(`${id}-year`)}
+              />
+              <TextField
+                id={`${id}-rollNumber`}
+                name={`${name}.rollNumber`}
+                lang={lang}
+                label={t(lang, 'profile.field.rollNumber')}
+                defaultValue={item?.rollNumber ?? ''}
+                error={save.errorOf(`${id}-rollNumber`)}
+              />
+            </div>
+            <Button
+              variant="tertiary"
+              size="sm"
+              onClick={() => {
+                save.clearErrors();
+                setRows(rows.filter((row) => row.key !== key));
+              }}
+            >
+              {t(lang, 'upload.remove')}
+              <span className="rb-sr"> {legend}</span>
+            </Button>
+          </fieldset>
+        );
+      })}
+      {rows.length < LIMITS.items ? (
+        <p>
+          <Button variant="secondary" onClick={add}>
+            {t(lang, 'profile.education.add')}
+          </Button>
+        </p>
+      ) : null}
+    </SectionForm>
+  );
+}

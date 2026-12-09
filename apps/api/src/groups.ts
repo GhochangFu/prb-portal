@@ -4,7 +4,9 @@ import { ContactChangeModule } from './account/contact-change/contact-change.mod
 import { PasswordResetModule } from './account/password-reset/password-reset.module.js';
 import { PasswordModule } from './account/password/password.module.js';
 import { RegistrationModule } from './account/registration/registration.module.js';
+import { MastersModule } from './masters/masters.module.js';
 import { AdminMetaModule, CandidateMetaModule } from './meta/meta.controller.js';
+import { ProfileModule } from './profile/profile.module.js';
 
 // The modules of each deployment group (design §5.1). A later item registers its module in the
 // group that serves it. A module that is not in the list of a group has no route in that group.
@@ -16,6 +18,8 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     PasswordResetModule,
     PasswordModule,
     ContactChangeModule,
+    MastersModule,
+    ProfileModule,
   ],
   admin: [AdminMetaModule],
 };

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { loadAuditJobsConfig } from '@prb/audit';
@@ -197,7 +198,13 @@ describe('.env.example', () => {
     const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
     const parsed = parseEnv(text);
     const load = await loaders();
-    expect(load.api(parsed).candidate?.portalOrigin).toBe(parsed.PORTAL_ORIGIN);
+    // R1-12: the 2 key settings are only in comment lines (TC-R1-12-01). The test adds them, made
+    // at run time.
+    const keys = {
+      AADHAAR_ENC_KEYS: `k1:${randomBytes(32).toString('base64')}`,
+      AADHAAR_ENC_ACTIVE_KEY_ID: 'k1',
+    };
+    expect(load.api({ ...parsed, ...keys }).candidate?.portalOrigin).toBe(parsed.PORTAL_ORIGIN);
     expect(load.otp(parsed).directoryDatabaseUrl).toBe(parsed.OTP_DIRECTORY_DATABASE_URL);
     for (const name of NEW_OTHER) expect(parsed[name], name).toBeDefined();
     expect(parsed.BOT_CHECK_ADAPTER).toBe('pow');
@@ -239,5 +246,39 @@ describe('.env.example', () => {
     expect(rowOf('OTP_TTL_SECONDS')).toContain('Default 600');
     // The 3 roles of cli bootstrap (R1-06): the README no longer says 2.
     expect(readme.join('\n')).not.toContain('Passwords for the 2 roles');
+  });
+
+  it('TC-R1-12-01 .env.example has the key names only in comment lines', () => {
+    const lines = readFileSync(`${repoRoot}.env.example`, 'utf8').split('\n');
+    const keys = lines.filter((line) => line.startsWith('# AADHAAR_ENC_KEYS='));
+    expect(keys).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('# AADHAAR_ENC_ACTIVE_KEY_ID='))).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('AADHAAR_'))).toEqual([]);
+    // No part after a colon is a canonical base64 text of 32 bytes: the value is not a key.
+    const value = (keys[0] ?? '').slice('# AADHAAR_ENC_KEYS='.length);
+    for (const part of value.split(',').flatMap((item) => item.split(':').slice(1))) {
+      const bytes = Buffer.from(part, 'base64');
+      const key = bytes.length === 32 && bytes.toString('base64') === part;
+      expect(key, part).toBe(false);
+    }
+  });
+});
+
+describe('the setting CANDIDATE_API_URL of the portal', () => {
+  it('TC-R1-12-72 (setting) .env.example and the steps of "Run locally" name it', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    // A comment line: the API and the worker do not read it, and the list of the settings does not
+    // change.
+    expect(parseEnv(text).CANDIDATE_API_URL).toBeUndefined();
+    const lines = text.split('\n').filter((line) => line.startsWith('# CANDIDATE_API_URL='));
+    expect(lines).toHaveLength(1);
+    const url = new URL((lines[0] ?? '').slice('# CANDIDATE_API_URL='.length));
+    expect(url.origin).toBe(`http://localhost:${parseEnv(text).PORT ?? ''}`);
+    // The steps tell where the portal server reads the setting (not from the root .env).
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
+    const start = readme.indexOf('## Run locally');
+    const steps = readme.slice(start, readme.indexOf('\n## ', start + 1));
+    expect(steps).toContain('CANDIDATE_API_URL');
+    expect(steps).toContain('apps/portal/.env.local');
   });
 });

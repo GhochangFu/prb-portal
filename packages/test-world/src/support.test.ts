@@ -89,6 +89,7 @@ describe('the support of the test world', () => {
       '0006_audit_anchor',
       '0006_audit_redaction',
       '0007_candidate_account',
+      '0008_candidate_profile',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

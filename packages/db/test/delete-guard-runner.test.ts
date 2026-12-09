@@ -7,6 +7,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   auditTriggerProblems,
+  CANDIDATE_PROFILE_MIGRATION,
   DELETE_GUARD_MIGRATION,
   REDACTION_MIGRATION,
 } from '../src/audit-triggers.js';
@@ -325,6 +326,7 @@ describe('R1-42 the migration runner', () => {
         '0006_audit_anchor',
         REDACTION_MIGRATION,
         '0007_candidate_account',
+        CANDIDATE_PROFILE_MIGRATION,
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
