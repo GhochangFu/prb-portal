@@ -39,8 +39,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: gitleaks (full history)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4@sha256:75bdb2b2f4db213cde0b8295f13a88d6b333091bbfbf3012a4e083d00d31caba detect --source /repo --redact --verbose
+      # The checkout has each branch of the repository (fetch-depth 0). Without --log-opts,
+      # gitleaks runs `git log --all` and also scans the other open branches, so a finding on one
+      # branch fails the check of each pull request. --log-opts limits the scan to the full history
+      # of the checked-out commit: on a pull request, main and the commits of that pull request.
+      - name: gitleaks (full history of the checked-out commit)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4@sha256:75bdb2b2f4db213cde0b8295f13a88d6b333091bbfbf3012a4e083d00d31caba detect --source /repo --redact --verbose --log-opts="--full-history HEAD"
 
   sast:
     runs-on: ubuntu-latest
