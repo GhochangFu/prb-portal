@@ -28,10 +28,12 @@ time is short, M7 items R1-29 and R1-30 move to a later release.
 R1-39, R1-40 and R1-41 come from design revision 3 (the external review of 2026-12-07,
 [report](docs/reviews/2026-12-07-chatgpt-architecture-review.md)). R1-40 must be done before M3 starts.
 
-- CI note (2026-12-09): the `test` job took 27 to 29 min after R1-12 and R1-10, and more than 30 min
-  on main after both (run 48275276755 was cancelled at the limit; each test passed). The limit is
-  45 min. Follow-up: split the job into parallel jobs, or make the tests of `@prb/audit` faster
-  (444 tests in 20 min).
+- CI note (2026-12-09): the `test` job took 27 to 29 min after R1-12 and R1-10, and 21 to 30 min
+  on main after both (run 48275276755 was cancelled at the old limit; each test passed). Done in
+  [#44](https://github.com/GhochangFu/prb-portal/pull/44): the job is split into 4 parallel jobs
+  by package (`test (audit)`, `test (db)`, `test (apps)`, `test (e2e)`), each with its own
+  PostgreSQL and Redis; the longest took 10.8 min on the pull request. The limit of each job is
+  30 min. Follow-up only if a job comes near 20 min: make the tests of `@prb/audit` faster.
 
 ## M1 Identity
 

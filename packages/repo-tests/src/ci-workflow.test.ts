@@ -5,20 +5,31 @@ import { parse } from 'yaml';
 import { repoRoot } from './paths.js';
 
 interface Step {
+  name?: string;
   uses?: string;
   run?: string;
   if?: string;
+  env?: Record<string, string>;
 }
 interface Job {
+  name?: string;
   permissions?: Record<string, string>;
   services?: Record<string, { image: string }>;
-  strategy?: { matrix?: { app?: string[] } };
+  env?: Record<string, string>;
+  strategy?: {
+    'fail-fast'?: boolean;
+    matrix?: { app?: string[]; include?: { group: string; filter: string }[] };
+  };
   steps?: Step[];
 }
 interface Workflow {
   permissions?: Record<string, string>;
   jobs: Record<string, Job>;
 }
+
+// The parallel run of the packages of 1 group of the test job: the root script test:ci with the
+// filter of the group.
+const PARALLEL_RUN = 'pnpm test:ci $FILTER';
 
 describe('.github/workflows/ci.yml', () => {
   it('TC-R1-01-40 has all gate jobs, pinned actions and least permissions', () => {
@@ -78,7 +89,7 @@ describe('the timing tests in CI', () => {
   it('TC-R1-05-55 (CI) the timing tests of apps/otp run alone, after all other tests', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
     const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run ?? '');
-    const all = runs.findIndex((run) => run.trim() === 'pnpm test:ci');
+    const all = runs.findIndex((run) => run.trim() === PARALLEL_RUN);
     const timing = runs.findIndex((run) => run.trim() === 'pnpm --filter otp test:timing:ci');
     expect(all).toBeGreaterThanOrEqual(0);
     expect(timing).toBeGreaterThan(all);
@@ -100,10 +111,10 @@ describe('the parallel test run in CI', () => {
     // All packages share 1 PostgreSQL and 1 Redis in the CI test job: more parallel tasks make the
     // database tests slow (owner decision of 2026-12-08).
     expect(root.scripts['test:ci']).toBe('turbo run test:ci --concurrency=4');
-    // The CI step does not change (TC-R1-05-55, TC-R1-01-51).
+    // Each group of the test job runs the root script for its packages (TC-R1-05-55, TC-R1-01-51).
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
     const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run?.trim() ?? '');
-    expect(runs).toContain('pnpm test:ci');
+    expect(runs).toContain(PARALLEL_RUN);
   });
 });
 
@@ -111,7 +122,7 @@ describe('the entry file tests in CI', () => {
   it('TC-R1-01-51 the entry file tests of api, worker and otp run alone, after all other tests', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
     const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run?.trim() ?? '');
-    const all = runs.indexOf('pnpm test:ci');
+    const all = runs.indexOf(PARALLEL_RUN);
     expect(all).toBeGreaterThanOrEqual(0);
     const entryTests: Record<string, string> = {
       api: 'test/timing/main.test.ts',
@@ -184,5 +195,87 @@ describe('the lint run in CI', () => {
       readFileSync(`${repoRoot}packages/summary/package.json`, 'utf8'),
     ) as { scripts: Record<string, string> };
     expect(summary.scripts.lint).toBe('eslint .');
+  });
+});
+
+// The name of each package of apps/* and packages/* that has a test:ci script.
+function testCiPackages(): string[] {
+  const names: string[] = [];
+  for (const group of ['apps', 'packages']) {
+    for (const entry of readdirSync(`${repoRoot}${group}`, { withFileTypes: true })) {
+      const file = `${repoRoot}${group}/${entry.name}/package.json`;
+      if (!entry.isDirectory() || !existsSync(file)) continue;
+      const pkg = JSON.parse(readFileSync(file, 'utf8')) as {
+        name: string;
+        scripts?: Record<string, string>;
+      };
+      if (pkg.scripts?.['test:ci'] !== undefined) names.push(pkg.name);
+    }
+  }
+  return names.sort();
+}
+
+// The packages that a filter of turbo selects. Only `--filter=<name>` (these packages) or only
+// `--filter=!<name>` (all packages except these) are allowed: no paths, globs or `...`.
+function selected(filter: string, all: readonly string[]): string[] {
+  const words = filter.split(/\s+/).filter((word) => word !== '');
+  for (const word of words) expect(word).toMatch(/^--filter=!?(@prb\/)?[a-z][a-z0-9-]*$/);
+  const names = words.map((word) => word.slice('--filter='.length));
+  const out = names.filter((name) => name.startsWith('!'));
+  if (out.length === 0) return [...names].sort();
+  expect(out).toHaveLength(names.length);
+  return all.filter((name) => !out.includes(`!${name}`));
+}
+
+describe('the parallel test jobs in CI', () => {
+  it('TC-R1-01-53 the test job runs in parallel groups that take their packages by name', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const job = wf.jobs.test;
+    // Each group is its own job with its own PostgreSQL, Redis and the same environment.
+    expect(job?.name).toBe('test (${{ matrix.group }})');
+    expect(job?.strategy?.['fail-fast']).toBe(false);
+    expect(Object.keys(job?.services ?? {}).sort()).toEqual(['postgres', 'redis']);
+    expect(Object.keys(job?.env ?? {}).sort()).toEqual(['TEST_POSTGRES_URL', 'TEST_REDIS_URL']);
+    const groups = job?.strategy?.matrix?.include ?? [];
+    expect(groups.map((g) => g.group)).toEqual(['audit', 'db', 'apps', 'e2e']);
+
+    // Each package with a test:ci script runs in exactly 1 group. The group `apps` takes each
+    // package that no other group names, so a new package needs no change of the workflow.
+    const all = testCiPackages();
+    expect(all.length).toBeGreaterThan(15);
+    const byGroup = Object.fromEntries(
+      groups.filter((g) => g.group !== 'e2e').map((g) => [g.group, selected(g.filter, all)]),
+    );
+    for (const names of Object.values(byGroup)) {
+      for (const name of names) expect(all).toContain(name);
+    }
+    expect(Object.values(byGroup).flat().sort()).toEqual(all);
+    expect(byGroup.audit).toEqual(['@prb/audit']);
+    expect(groups.find((g) => g.group === 'apps')?.filter).not.toMatch(/--filter=[^!]/);
+    expect(groups.find((g) => g.group === 'e2e')?.filter).toBe('');
+
+    // The parallel run takes the filter of its group; the e2e group has no parallel run.
+    const steps = job?.steps ?? [];
+    const parallel = steps.find((st) => st.run?.trim() === PARALLEL_RUN);
+    expect(parallel?.if).toBe("matrix.group != 'e2e'");
+    expect(parallel?.env).toEqual({ FILTER: '${{ matrix.filter }}' });
+
+    // The timing runs are in the group of their packages, after its parallel run (TC-R1-01-51).
+    const timing = steps.filter((st) => st.run?.includes('test:timing:ci'));
+    expect(timing.map((st) => st.run?.trim())).toEqual([
+      'pnpm --filter otp test:timing:ci',
+      'pnpm --filter api test:timing:ci',
+      'pnpm --filter worker test:timing:ci',
+      'pnpm --filter @prb/rules test:timing:ci',
+    ]);
+    for (const st of timing) expect(st.if).toBe("matrix.group == 'apps'");
+    expect(byGroup.apps).toEqual(expect.arrayContaining(['otp', 'api', 'worker', '@prb/rules']));
+    const e2e = steps.find((st) => st.name === 'e2e (Playwright)');
+    expect(e2e?.if).toBe("matrix.group == 'e2e'");
+
+    // Each group keeps its reports under its own artifact name.
+    const upload = steps.find((st) => st.uses?.startsWith('actions/upload-artifact@'));
+    expect(upload?.if).toBe('always()');
+    expect(JSON.stringify(upload)).toContain('test-reports-${{ matrix.group }}');
   });
 });
