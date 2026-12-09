@@ -355,7 +355,9 @@ describe('loadApiConfig, Aadhaar key ring', () => {
     const bad = { OTEL_EXPORTER_OTLP_ENDPOINT: 'otel-collector:4318', PORT: '0' };
     const candidate = failure(() => loadApiConfig({ ...s1(), ...bad }));
     expect(candidate.variables).toEqual(['PORT', 'OTEL_EXPORTER_OTLP_ENDPOINT']);
-    expect(candidate.message).toBe('Invalid or missing settings: PORT, OTEL_EXPORTER_OTLP_ENDPOINT');
+    expect(candidate.message).toBe(
+      'Invalid or missing settings: PORT, OTEL_EXPORTER_OTLP_ENDPOINT',
+    );
     expectNoValue(candidate, ['otel-collector', '4318']);
     // The admin group names the same 2 settings.
     const admin = failure(() =>

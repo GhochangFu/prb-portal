@@ -146,6 +146,8 @@ async function start(
       portalOrigin: E2E_ORIGIN,
       otp: loadOtpConfig(env),
       botCheck: loadBotCheckConfig(env),
+      // No telemetry in the e2e run (R1-40).
+      telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
     },
     { logStream: createWriteStream(join(dir, 'otp.log')), otp: { queuePrefix: QUEUE_PREFIX } },
   );

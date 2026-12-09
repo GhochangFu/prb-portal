@@ -24,6 +24,7 @@ import {
   type Notifier,
   type OtpService,
 } from '@prb/notify';
+import { traceRedis, type Telemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import type { CandidateConfig } from '../config.js';
@@ -46,6 +47,8 @@ export interface AccountAppOptions {
   queuePrefix?: string; // the BullMQ prefix
   // Wraps the hash functions (a test counts the calls).
   hasher?: (inner: PasswordHasher) => PasswordHasher;
+  // The telemetry handle of the group (R1-40): the spans of the queue `notification`.
+  telemetry?: Telemetry;
 }
 
 export interface PasswordHasher {
@@ -131,10 +134,13 @@ export async function openAccountRuntime(
     parseConnectionUrl(connections.centralDatabaseUrl),
     ACCOUNT_POOL_MAX,
   );
-  const redis = new Redis(connections.redisUrl, {
-    maxRetriesPerRequest: 1,
-    commandTimeout: COMMAND_TIMEOUT_MS,
-  });
+  // The client spans of Redis (R1-40): the command name, never an argument.
+  const redis = traceRedis(
+    new Redis(connections.redisUrl, {
+      maxRetriesPerRequest: 1,
+      commandTimeout: COMMAND_TIMEOUT_MS,
+    }),
+  );
   redis.on('error', ignore);
   // The Redis of the queue (design §15): its own client with the same time limits.
   const queueRedis = new Redis(connections.redisQueueUrl, {
@@ -142,9 +148,12 @@ export async function openAccountRuntime(
     commandTimeout: COMMAND_TIMEOUT_MS,
   });
   queueRedis.on('error', ignore);
+  // The PRODUCER spans of the queue (R1-40); undefined with telemetry off.
+  const bullmq = options.telemetry?.bullmq();
   const queue = openNotificationQueue({
     connection: queueRedis,
     ...(options.queuePrefix === undefined ? {} : { prefix: options.queuePrefix }),
+    ...(bullmq === undefined ? {} : { telemetry: bullmq }),
   });
   queue.on('error', ignore);
   const notifier = createNotifier({

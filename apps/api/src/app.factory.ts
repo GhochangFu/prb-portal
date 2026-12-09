@@ -9,7 +9,15 @@ import {
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { createHttpLogger, createLogger, LOGGER, PinoNestLogger, SafeErrorFilter } from '@prb/http';
+import {
+  createHttpLogger,
+  createLogger,
+  httpTelemetry,
+  LOGGER,
+  PinoNestLogger,
+  SafeErrorFilter,
+} from '@prb/http';
+import type { Telemetry } from '@prb/telemetry';
 import helmet from 'helmet';
 import type { DestinationStream, Logger } from 'pino';
 import { AccountCoreModule } from './account/account-core.module.js';
@@ -40,6 +48,11 @@ export interface CreateAppOptions {
   account?: AccountAppOptions;
   // The clock and the hasher of the staff accounts (tests).
   staff?: StaffAppOptions;
+  // The telemetry handle of the group (R1-40). Default: no spans and no metrics.
+  telemetry?: Telemetry;
+  // false: no handlers of SIGTERM and SIGINT. main.ts stops the app and then flushes the
+  // telemetry itself (planner decision P9). Default true.
+  signals?: boolean;
 }
 
 function loggerModule(logger: Logger): Type {
@@ -47,6 +60,10 @@ function loggerModule(logger: Logger): Type {
   @Module({ providers: [{ provide: LOGGER, useValue: logger }], exports: [LOGGER] })
   class LoggerModule {}
   return LoggerModule;
+}
+
+function telemetryOption(options: CreateAppOptions): { telemetry?: Telemetry } {
+  return options.telemetry === undefined ? {} : { telemetry: options.telemetry };
 }
 
 // The core modules that need the settings: the candidate accounts in the candidate group (R1-06),
@@ -60,11 +77,13 @@ function groupCoreModules(config: ApiConfig, options: CreateAppOptions): Dynamic
   if (config.apiGroup === 'admin') {
     // loadApiConfig gives the settings of the staff accounts for this group.
     if (config.staff === undefined) throw new Error('staff_settings_missing');
-    return [StaffCoreModule.forConfig(config.staff, options.staff ?? {}, connections)];
+    const staff = { ...options.staff, ...telemetryOption(options) };
+    return [StaffCoreModule.forConfig(config.staff, staff, connections)];
   }
   // loadApiConfig gives the settings of the candidate group for this group.
   if (config.candidate === null) throw new Error('candidate_settings_missing');
-  return [AccountCoreModule.forConfig(config.candidate, options.account ?? {}, connections)];
+  const account = { ...options.account, ...telemetryOption(options) };
+  return [AccountCoreModule.forConfig(config.candidate, account, connections)];
 }
 
 export async function createApp(
@@ -89,6 +108,8 @@ export async function createApp(
   // req.ip is the client address that the last trustProxyHops proxies give in X-Forwarded-For.
   // With 0, X-Forwarded-For is not used and req.ip is the address of the connection.
   app.set('trust proxy', config.trustProxyHops);
+  // The SERVER span comes first: each log line of the request has its trace fields (R1-40).
+  if (options.telemetry !== undefined) app.use(httpTelemetry(options.telemetry));
   app.use(createHttpLogger(logger));
   app.use(helmet());
   // No browser or CDN keeps an answer of the API (TC-R1-06-111, TC-R1-07-51).
@@ -102,6 +123,6 @@ export async function createApp(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
   app.useGlobalFilters(new SafeErrorFilter(logger));
-  app.enableShutdownHooks();
+  if (options.signals ?? true) app.enableShutdownHooks();
   return app;
 }

@@ -10,6 +10,7 @@ import { type AppConfig, ConfigError, loadConfig, namesOf, portalOriginSchema } 
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
 import { type AadhaarKeyRing, loadAadhaarKeyRing } from '@prb/profile';
 import { loadStaffConfig, type StaffConfig } from '@prb/staff';
+import { loadTelemetryConfig, type TelemetryConfig } from '@prb/telemetry';
 import { z } from 'zod';
 
 export interface CandidateConfig {
@@ -43,8 +44,12 @@ function keyRingNames(env: NodeJS.ProcessEnv): string[] {
 }
 
 // candidate is null in the admin group. staff is there only in the admin group: the candidate
-// group has no staff field.
-export type ApiConfig = AppConfig & { candidate: CandidateConfig | null; staff?: StaffConfig };
+// group has no staff field. telemetry: the settings of R1-40 (both groups).
+export type ApiConfig = AppConfig & {
+  candidate: CandidateConfig | null;
+  staff?: StaffConfig;
+  telemetry: TelemetryConfig;
+};
 
 // A whole number from min to max (at most 7 digits). No value gives the default.
 function wholeNumber(min: number, max: number, fallback: number) {
@@ -78,8 +83,14 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
   const names = namesOf(() => loadConfig(env));
   if (env.API_GROUP !== 'candidate') {
     if (env.API_GROUP === 'admin') names.push(...namesOf(() => loadStaffConfig(env)));
+    names.push(...namesOf(() => loadTelemetryConfig(env)));
     if (names.length > 0) throw new ConfigError(names);
-    return { ...loadConfig(env), candidate: null, staff: loadStaffConfig(env) };
+    return {
+      ...loadConfig(env),
+      candidate: null,
+      staff: loadStaffConfig(env),
+      telemetry: loadTelemetryConfig(env),
+    };
   }
   const schema = candidateSchema(env);
   const result = schema.safeParse(env);
@@ -91,6 +102,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
   names.push(...namesOf(() => loadOtpConfig(env)));
   names.push(...namesOf(() => loadBotCheckConfig(env)));
   names.push(...keyRingNames(env));
+  names.push(...namesOf(() => loadTelemetryConfig(env)));
   if (names.length > 0 || !result.success) throw new ConfigError(names);
   const s = result.data;
   return {
@@ -113,5 +125,6 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       portalOrigin: s.PORTAL_ORIGIN,
       aadhaarKeys: loadAadhaarKeyRing(env),
     },
+    telemetry: loadTelemetryConfig(env),
   };
 }
