@@ -11,3 +11,10 @@ paths = [
   # generic-api-key reads photographer user names (for example "author":"Clairecato321") as keys.
   '''^\.claude/skills/hallmark/scripts/photos\.json$''',
 ]
+# Values that are fake by their own text. `.env.example` and the tests use fake keys that start
+# with "fake-" (for example fake-dev-...), or the standard base64 of such a text, which starts with
+# "ZmFrZS". The rule generic-api-key reads them as keys. A real key never starts with these.
+regexes = [
+  '''^fake-''',
+  '''^ZmFrZS''',
+]
