@@ -8,13 +8,24 @@ import { describe, expect, it } from 'vitest';
 import { codeLinesOf } from './code-lines.js';
 import { repoRoot } from './paths.js';
 
-// Each .ts file under a folder of the repository (no node_modules, dist or coverage).
+// Each .ts file under a folder of the repository. The walk does not go into node_modules, dist or
+// coverage: the tests of other packages write and remove these folders at the same time.
+const SKIPPED = new Set(['node_modules', 'dist', 'coverage']);
+
 function tsFiles(dir: string): string[] {
-  const root = join(repoRoot, dir);
-  return readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((name) => name.endsWith('.ts'))
-    .filter((name) => !/(^|\/)(node_modules|dist|coverage)\//.test(name))
-    .map((name) => join(root, name));
+  const files: string[] = [];
+  const walk = (folder: string): void => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) {
+        if (!SKIPPED.has(entry.name)) walk(path);
+      } else if (entry.name.endsWith('.ts')) {
+        files.push(path);
+      }
+    }
+  };
+  walk(join(repoRoot, dir));
+  return files.sort();
 }
 
 // The files of the test folder of the api whose names start with the prefix.
