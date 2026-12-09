@@ -1,0 +1,4958 @@
+{
+  "states": [
+    {
+      "code": "IN-AN",
+      "nameEn": "Andaman and Nicobar Islands",
+      "nameBn": "Andaman and Nicobar Islands",
+      "active": true
+    },
+    {
+      "code": "IN-AP",
+      "nameEn": "Andhra Pradesh",
+      "nameBn": "Andhra Pradesh",
+      "active": true
+    },
+    {
+      "code": "IN-AR",
+      "nameEn": "Arunachal Pradesh",
+      "nameBn": "Arunachal Pradesh",
+      "active": true
+    },
+    {
+      "code": "IN-AS",
+      "nameEn": "Assam",
+      "nameBn": "Assam",
+      "active": true
+    },
+    {
+      "code": "IN-BR",
+      "nameEn": "Bihar",
+      "nameBn": "Bihar",
+      "active": true
+    },
+    {
+      "code": "IN-CH",
+      "nameEn": "Chandigarh",
+      "nameBn": "Chandigarh",
+      "active": true
+    },
+    {
+      "code": "IN-CG",
+      "nameEn": "Chhattisgarh",
+      "nameBn": "Chhattisgarh",
+      "active": true
+    },
+    {
+      "code": "IN-DH",
+      "nameEn": "Dadra and Nagar Haveli and Daman and Diu",
+      "nameBn": "Dadra and Nagar Haveli and Daman and Diu",
+      "active": true
+    },
+    {
+      "code": "IN-DL",
+      "nameEn": "Delhi",
+      "nameBn": "Delhi",
+      "active": true
+    },
+    {
+      "code": "IN-GA",
+      "nameEn": "Goa",
+      "nameBn": "Goa",
+      "active": true
+    },
+    {
+      "code": "IN-GJ",
+      "nameEn": "Gujarat",
+      "nameBn": "Gujarat",
+      "active": true
+    },
+    {
+      "code": "IN-HR",
+      "nameEn": "Haryana",
+      "nameBn": "Haryana",
+      "active": true
+    },
+    {
+      "code": "IN-HP",
+      "nameEn": "Himachal Pradesh",
+      "nameBn": "Himachal Pradesh",
+      "active": true
+    },
+    {
+      "code": "IN-JK",
+      "nameEn": "Jammu and Kashmir",
+      "nameBn": "Jammu and Kashmir",
+      "active": true
+    },
+    {
+      "code": "IN-JH",
+      "nameEn": "Jharkhand",
+      "nameBn": "Jharkhand",
+      "active": true
+    },
+    {
+      "code": "IN-KA",
+      "nameEn": "Karnataka",
+      "nameBn": "Karnataka",
+      "active": true
+    },
+    {
+      "code": "IN-KL",
+      "nameEn": "Kerala",
+      "nameBn": "Kerala",
+      "active": true
+    },
+    {
+      "code": "IN-LA",
+      "nameEn": "Ladakh",
+      "nameBn": "Ladakh",
+      "active": true
+    },
+    {
+      "code": "IN-LD",
+      "nameEn": "Lakshadweep",
+      "nameBn": "Lakshadweep",
+      "active": true
+    },
+    {
+      "code": "IN-MP",
+      "nameEn": "Madhya Pradesh",
+      "nameBn": "Madhya Pradesh",
+      "active": true
+    },
+    {
+      "code": "IN-MH",
+      "nameEn": "Maharashtra",
+      "nameBn": "Maharashtra",
+      "active": true
+    },
+    {
+      "code": "IN-MN",
+      "nameEn": "Manipur",
+      "nameBn": "Manipur",
+      "active": true
+    },
+    {
+      "code": "IN-ML",
+      "nameEn": "Meghalaya",
+      "nameBn": "Meghalaya",
+      "active": true
+    },
+    {
+      "code": "IN-MZ",
+      "nameEn": "Mizoram",
+      "nameBn": "Mizoram",
+      "active": true
+    },
+    {
+      "code": "IN-NL",
+      "nameEn": "Nagaland",
+      "nameBn": "Nagaland",
+      "active": true
+    },
+    {
+      "code": "IN-OD",
+      "nameEn": "Odisha",
+      "nameBn": "Odisha",
+      "active": true
+    },
+    {
+      "code": "IN-PY",
+      "nameEn": "Puducherry",
+      "nameBn": "Puducherry",
+      "active": true
+    },
+    {
+      "code": "IN-PB",
+      "nameEn": "Punjab",
+      "nameBn": "Punjab",
+      "active": true
+    },
+    {
+      "code": "IN-RJ",
+      "nameEn": "Rajasthan",
+      "nameBn": "Rajasthan",
+      "active": true
+    },
+    {
+      "code": "IN-SK",
+      "nameEn": "Sikkim",
+      "nameBn": "Sikkim",
+      "active": true
+    },
+    {
+      "code": "IN-TN",
+      "nameEn": "Tamil Nadu",
+      "nameBn": "Tamil Nadu",
+      "active": true
+    },
+    {
+      "code": "IN-TS",
+      "nameEn": "Telangana",
+      "nameBn": "Telangana",
+      "active": true
+    },
+    {
+      "code": "IN-TR",
+      "nameEn": "Tripura",
+      "nameBn": "Tripura",
+      "active": true
+    },
+    {
+      "code": "IN-UP",
+      "nameEn": "Uttar Pradesh",
+      "nameBn": "Uttar Pradesh",
+      "active": true
+    },
+    {
+      "code": "IN-UK",
+      "nameEn": "Uttarakhand",
+      "nameBn": "Uttarakhand",
+      "active": true
+    },
+    {
+      "code": "IN-WB",
+      "nameEn": "West Bengal",
+      "nameBn": "West Bengal",
+      "active": true
+    }
+  ],
+  "commissionerates": [
+    {
+      "code": "1",
+      "nameEn": "Asansol Durgapur Police Commissionerate",
+      "nameBn": "Asansol Durgapur Police Commissionerate",
+      "active": true
+    },
+    {
+      "code": "2",
+      "nameEn": "Barasat Police District",
+      "nameBn": "Barasat Police District",
+      "active": true
+    },
+    {
+      "code": "3",
+      "nameEn": "Barrackpore Police Commissionerate",
+      "nameBn": "Barrackpore Police Commissionerate",
+      "active": true
+    },
+    {
+      "code": "4",
+      "nameEn": "Baruipur Police District",
+      "nameBn": "Baruipur Police District",
+      "active": true
+    },
+    {
+      "code": "5",
+      "nameEn": "Basirhat Police District",
+      "nameBn": "Basirhat Police District",
+      "active": true
+    },
+    {
+      "code": "6",
+      "nameEn": "Murshidabad Police District",
+      "nameBn": "Murshidabad Police District",
+      "active": true
+    },
+    {
+      "code": "7",
+      "nameEn": "Bidhannagar Police Commissionerate",
+      "nameBn": "Bidhannagar Police Commissionerate",
+      "active": true
+    },
+    {
+      "code": "8",
+      "nameEn": "Bongaon Police District",
+      "nameBn": "Bongaon Police District",
+      "active": true
+    },
+    {
+      "code": "9",
+      "nameEn": "Chandannagar Police Commissionerate",
+      "nameBn": "Chandannagar Police Commissionerate",
+      "active": true
+    },
+    {
+      "code": "10",
+      "nameEn": "Diamond Harbour Police District",
+      "nameBn": "Diamond Harbour Police District",
+      "active": true
+    },
+    {
+      "code": "11",
+      "nameEn": "Hooghly Rural District",
+      "nameBn": "Hooghly Rural District",
+      "active": true
+    },
+    {
+      "code": "12",
+      "nameEn": "Howrah Police Commissionerate",
+      "nameBn": "Howrah Police Commissionerate",
+      "active": true
+    },
+    {
+      "code": "13",
+      "nameEn": "Howrah Rural District",
+      "nameBn": "Howrah Rural District",
+      "active": true
+    },
+    {
+      "code": "14",
+      "nameEn": "Islampur Police District",
+      "nameBn": "Islampur Police District",
+      "active": true
+    },
+    {
+      "code": "15",
+      "nameEn": "Jangipur Police District",
+      "nameBn": "Jangipur Police District",
+      "active": true
+    },
+    {
+      "code": "16",
+      "nameEn": "Krishnagar Police District",
+      "nameBn": "Krishnagar Police District",
+      "active": true
+    },
+    {
+      "code": "17",
+      "nameEn": "Raiganj Police District",
+      "nameBn": "Raiganj Police District",
+      "active": true
+    },
+    {
+      "code": "18",
+      "nameEn": "Ranaghat Police District",
+      "nameBn": "Ranaghat Police District",
+      "active": true
+    },
+    {
+      "code": "19",
+      "nameEn": "Siliguri Police Commissionerate",
+      "nameBn": "Siliguri Police Commissionerate",
+      "active": true
+    },
+    {
+      "code": "20",
+      "nameEn": "Sundarban Police District",
+      "nameBn": "Sundarban Police District",
+      "active": true
+    }
+  ],
+  "districts": [
+    {
+      "code": "1",
+      "nameEn": "South 24 Parganas",
+      "nameBn": "South 24 Parganas",
+      "active": true
+    },
+    {
+      "code": "2",
+      "nameEn": "North 24 Parganas",
+      "nameBn": "North 24 Parganas",
+      "active": true
+    },
+    {
+      "code": "3",
+      "nameEn": "Howrah",
+      "nameBn": "Howrah",
+      "active": true
+    },
+    {
+      "code": "4",
+      "nameEn": "Murshidabad",
+      "nameBn": "Murshidabad",
+      "active": true
+    },
+    {
+      "code": "5",
+      "nameEn": "Nadia",
+      "nameBn": "Nadia",
+      "active": true
+    },
+    {
+      "code": "6",
+      "nameEn": "Jalpaiguri",
+      "nameBn": "Jalpaiguri",
+      "active": true
+    },
+    {
+      "code": "7",
+      "nameEn": "Cooch Behar",
+      "nameBn": "Cooch Behar",
+      "active": true
+    },
+    {
+      "code": "8",
+      "nameEn": "Darjeeling",
+      "nameBn": "Darjeeling",
+      "active": true
+    },
+    {
+      "code": "9",
+      "nameEn": "Uttar Dinajpur",
+      "nameBn": "Uttar Dinajpur",
+      "active": true
+    },
+    {
+      "code": "10",
+      "nameEn": "Maldah",
+      "nameBn": "Maldah",
+      "active": true
+    },
+    {
+      "code": "11",
+      "nameEn": "Dakshin Dinajpur",
+      "nameBn": "Dakshin Dinajpur",
+      "active": true
+    },
+    {
+      "code": "12",
+      "nameEn": "Purba Medinipur",
+      "nameBn": "Purba Medinipur",
+      "active": true
+    },
+    {
+      "code": "13",
+      "nameEn": "Paschim Medinipur",
+      "nameBn": "Paschim Medinipur",
+      "active": true
+    },
+    {
+      "code": "14",
+      "nameEn": "Bankura",
+      "nameBn": "Bankura",
+      "active": true
+    },
+    {
+      "code": "15",
+      "nameEn": "Purulia",
+      "nameBn": "Purulia",
+      "active": true
+    },
+    {
+      "code": "16",
+      "nameEn": "Burdwan East",
+      "nameBn": "Burdwan East",
+      "active": true
+    },
+    {
+      "code": "17",
+      "nameEn": "Hooghly",
+      "nameBn": "Hooghly",
+      "active": true
+    },
+    {
+      "code": "18",
+      "nameEn": "Birbhum",
+      "nameBn": "Birbhum",
+      "active": true
+    },
+    {
+      "code": "19",
+      "nameEn": "Alipurduar",
+      "nameBn": "Alipurduar",
+      "active": true
+    },
+    {
+      "code": "20",
+      "nameEn": "Kolkata",
+      "nameBn": "Kolkata",
+      "active": true
+    },
+    {
+      "code": "21",
+      "nameEn": "Jhargram",
+      "nameBn": "Jhargram",
+      "active": true
+    },
+    {
+      "code": "22",
+      "nameEn": "Kalimpong",
+      "nameBn": "Kalimpong",
+      "active": true
+    },
+    {
+      "code": "23",
+      "nameEn": "Burdwan West",
+      "nameBn": "Burdwan West",
+      "active": true
+    }
+  ],
+  "subdivisions": [
+    {
+      "code": "6",
+      "districtCode": "1",
+      "nameEn": "Diamond Harbour Sub-Division",
+      "nameBn": "Diamond Harbour Sub-Division",
+      "active": true
+    },
+    {
+      "code": "7",
+      "districtCode": "1",
+      "nameEn": "Baruipur Sub-Division",
+      "nameBn": "Baruipur Sub-Division",
+      "active": true
+    },
+    {
+      "code": "8",
+      "districtCode": "1",
+      "nameEn": "Canning Sub-Division",
+      "nameBn": "Canning Sub-Division",
+      "active": true
+    },
+    {
+      "code": "9",
+      "districtCode": "1",
+      "nameEn": "Kakdwip Sub-Division",
+      "nameBn": "Kakdwip Sub-Division",
+      "active": true
+    },
+    {
+      "code": "10",
+      "districtCode": "1",
+      "nameEn": "Alipore Sub-Division",
+      "nameBn": "Alipore Sub-Division",
+      "active": true
+    },
+    {
+      "code": "1",
+      "districtCode": "2",
+      "nameEn": "Barasat Sadar",
+      "nameBn": "Barasat Sadar",
+      "active": true
+    },
+    {
+      "code": "2",
+      "districtCode": "2",
+      "nameEn": "Barrackpur Sub Division",
+      "nameBn": "Barrackpur Sub Division",
+      "active": true
+    },
+    {
+      "code": "3",
+      "districtCode": "2",
+      "nameEn": "Bongaon Sub-Division",
+      "nameBn": "Bongaon Sub-Division",
+      "active": true
+    },
+    {
+      "code": "4",
+      "districtCode": "2",
+      "nameEn": "Basirhat Sub-Division",
+      "nameBn": "Basirhat Sub-Division",
+      "active": true
+    },
+    {
+      "code": "5",
+      "districtCode": "2",
+      "nameEn": "Bidhannagar Sub-Div",
+      "nameBn": "Bidhannagar Sub-Div",
+      "active": true
+    },
+    {
+      "code": "33",
+      "districtCode": "3",
+      "nameEn": "Howrah (Sadar)",
+      "nameBn": "Howrah (Sadar)",
+      "active": true
+    },
+    {
+      "code": "34",
+      "districtCode": "3",
+      "nameEn": "Uluberia Sub-Division",
+      "nameBn": "Uluberia Sub-Division",
+      "active": true
+    },
+    {
+      "code": "12",
+      "districtCode": "4",
+      "nameEn": "Berhampur (Sadar)",
+      "nameBn": "Berhampur (Sadar)",
+      "active": true
+    },
+    {
+      "code": "13",
+      "districtCode": "4",
+      "nameEn": "Jangipur Sub-Division",
+      "nameBn": "Jangipur Sub-Division",
+      "active": true
+    },
+    {
+      "code": "14",
+      "districtCode": "4",
+      "nameEn": "Kandi Sub-Division",
+      "nameBn": "Kandi Sub-Division",
+      "active": true
+    },
+    {
+      "code": "15",
+      "districtCode": "4",
+      "nameEn": "Lalbagh Sub-Division",
+      "nameBn": "Lalbagh Sub-Division",
+      "active": true
+    },
+    {
+      "code": "16",
+      "districtCode": "4",
+      "nameEn": "Domkal Sub-Division",
+      "nameBn": "Domkal Sub-Division",
+      "active": true
+    },
+    {
+      "code": "25",
+      "districtCode": "5",
+      "nameEn": "Krishnagar (Sadar)",
+      "nameBn": "Krishnagar (Sadar)",
+      "active": true
+    },
+    {
+      "code": "26",
+      "districtCode": "5",
+      "nameEn": "Ranaghat",
+      "nameBn": "Ranaghat",
+      "active": true
+    },
+    {
+      "code": "27",
+      "districtCode": "5",
+      "nameEn": "Kalyani",
+      "nameBn": "Kalyani",
+      "active": true
+    },
+    {
+      "code": "28",
+      "districtCode": "5",
+      "nameEn": "Tehatta",
+      "nameBn": "Tehatta",
+      "active": true
+    },
+    {
+      "code": "37",
+      "districtCode": "6",
+      "nameEn": "Sadar Sub-division",
+      "nameBn": "Sadar Sub-division",
+      "active": true
+    },
+    {
+      "code": "38",
+      "districtCode": "6",
+      "nameEn": "Malbazar Sub-division",
+      "nameBn": "Malbazar Sub-division",
+      "active": true
+    },
+    {
+      "code": "50",
+      "districtCode": "7",
+      "nameEn": "Sadar",
+      "nameBn": "Sadar",
+      "active": true
+    },
+    {
+      "code": "51",
+      "districtCode": "7",
+      "nameEn": "Dinhata",
+      "nameBn": "Dinhata",
+      "active": true
+    },
+    {
+      "code": "52",
+      "districtCode": "7",
+      "nameEn": "Tufanganj",
+      "nameBn": "Tufanganj",
+      "active": true
+    },
+    {
+      "code": "53",
+      "districtCode": "7",
+      "nameEn": "Mathabhanga",
+      "nameBn": "Mathabhanga",
+      "active": true
+    },
+    {
+      "code": "54",
+      "districtCode": "7",
+      "nameEn": "Mekhliganj",
+      "nameBn": "Mekhliganj",
+      "active": true
+    },
+    {
+      "code": "55",
+      "districtCode": "8",
+      "nameEn": "Darjeeling",
+      "nameBn": "Darjeeling",
+      "active": true
+    },
+    {
+      "code": "56",
+      "districtCode": "8",
+      "nameEn": "Kurseong Sub-Division",
+      "nameBn": "Kurseong Sub-Division",
+      "active": true
+    },
+    {
+      "code": "57",
+      "districtCode": "8",
+      "nameEn": "Siliguri Sub-Division",
+      "nameBn": "Siliguri Sub-Division",
+      "active": true
+    },
+    {
+      "code": "68",
+      "districtCode": "8",
+      "nameEn": "Mirik",
+      "nameBn": "Mirik",
+      "active": true
+    },
+    {
+      "code": "46",
+      "districtCode": "9",
+      "nameEn": "Raiganj Sadar",
+      "nameBn": "Raiganj Sadar",
+      "active": true
+    },
+    {
+      "code": "47",
+      "districtCode": "9",
+      "nameEn": "Islampur",
+      "nameBn": "Islampur",
+      "active": true
+    },
+    {
+      "code": "35",
+      "districtCode": "10",
+      "nameEn": "Malda(Sadar)",
+      "nameBn": "Malda(Sadar)",
+      "active": true
+    },
+    {
+      "code": "36",
+      "districtCode": "10",
+      "nameEn": "Chachol Sub-Division",
+      "nameBn": "Chachol Sub-Division",
+      "active": true
+    },
+    {
+      "code": "48",
+      "districtCode": "11",
+      "nameEn": "Balurghat",
+      "nameBn": "Balurghat",
+      "active": true
+    },
+    {
+      "code": "49",
+      "districtCode": "11",
+      "nameEn": "Gangarampur",
+      "nameBn": "Gangarampur",
+      "active": true
+    },
+    {
+      "code": "29",
+      "districtCode": "12",
+      "nameEn": "Tamluk Sub-division(Sadar)",
+      "nameBn": "Tamluk Sub-division(Sadar)",
+      "active": true
+    },
+    {
+      "code": "30",
+      "districtCode": "12",
+      "nameEn": "Contai Sub-division",
+      "nameBn": "Contai Sub-division",
+      "active": true
+    },
+    {
+      "code": "31",
+      "districtCode": "12",
+      "nameEn": "Haldia",
+      "nameBn": "Haldia",
+      "active": true
+    },
+    {
+      "code": "32",
+      "districtCode": "12",
+      "nameEn": "Egra Sub-division",
+      "nameBn": "Egra Sub-division",
+      "active": true
+    },
+    {
+      "code": "17",
+      "districtCode": "13",
+      "nameEn": "Sadar Sub Division (Midnapore)",
+      "nameBn": "Sadar Sub Division (Midnapore)",
+      "active": true
+    },
+    {
+      "code": "18",
+      "districtCode": "13",
+      "nameEn": "Kharagpur Sub Division",
+      "nameBn": "Kharagpur Sub Division",
+      "active": true
+    },
+    {
+      "code": "19",
+      "districtCode": "13",
+      "nameEn": "Ghatal Sub Division",
+      "nameBn": "Ghatal Sub Division",
+      "active": true
+    },
+    {
+      "code": "40",
+      "districtCode": "14",
+      "nameEn": "Sadar Sub-Division",
+      "nameBn": "Sadar Sub-Division",
+      "active": true
+    },
+    {
+      "code": "41",
+      "districtCode": "14",
+      "nameEn": "Bishnupur Sub-Division",
+      "nameBn": "Bishnupur Sub-Division",
+      "active": true
+    },
+    {
+      "code": "42",
+      "districtCode": "14",
+      "nameEn": "Khatra Sub-Division",
+      "nameBn": "Khatra Sub-Division",
+      "active": true
+    },
+    {
+      "code": "59",
+      "districtCode": "15",
+      "nameEn": "Purulia Sadar East subdivision",
+      "nameBn": "Purulia Sadar East subdivision",
+      "active": true
+    },
+    {
+      "code": "60",
+      "districtCode": "15",
+      "nameEn": "Manbazar",
+      "nameBn": "Manbazar",
+      "active": true
+    },
+    {
+      "code": "61",
+      "districtCode": "15",
+      "nameEn": "Raghunathpur subdivision",
+      "nameBn": "Raghunathpur subdivision",
+      "active": true
+    },
+    {
+      "code": "69",
+      "districtCode": "15",
+      "nameEn": "Jhalda",
+      "nameBn": "Jhalda",
+      "active": true
+    },
+    {
+      "code": "62",
+      "districtCode": "16",
+      "nameEn": "Burdwan (Sadar)",
+      "nameBn": "Burdwan (Sadar)",
+      "active": true
+    },
+    {
+      "code": "63",
+      "districtCode": "16",
+      "nameEn": "Katwa",
+      "nameBn": "Katwa",
+      "active": true
+    },
+    {
+      "code": "64",
+      "districtCode": "16",
+      "nameEn": "Kalna",
+      "nameBn": "Kalna",
+      "active": true
+    },
+    {
+      "code": "21",
+      "districtCode": "17",
+      "nameEn": "Chinsurah",
+      "nameBn": "Chinsurah",
+      "active": true
+    },
+    {
+      "code": "22",
+      "districtCode": "17",
+      "nameEn": "Chandannagar",
+      "nameBn": "Chandannagar",
+      "active": true
+    },
+    {
+      "code": "23",
+      "districtCode": "17",
+      "nameEn": "Serampore",
+      "nameBn": "Serampore",
+      "active": true
+    },
+    {
+      "code": "24",
+      "districtCode": "17",
+      "nameEn": "Arambagh",
+      "nameBn": "Arambagh",
+      "active": true
+    },
+    {
+      "code": "43",
+      "districtCode": "18",
+      "nameEn": "Suri",
+      "nameBn": "Suri",
+      "active": true
+    },
+    {
+      "code": "44",
+      "districtCode": "18",
+      "nameEn": "Rampurhat",
+      "nameBn": "Rampurhat",
+      "active": true
+    },
+    {
+      "code": "45",
+      "districtCode": "18",
+      "nameEn": "Bolpur",
+      "nameBn": "Bolpur",
+      "active": true
+    },
+    {
+      "code": "39",
+      "districtCode": "19",
+      "nameEn": "Alipurduar Sub-division",
+      "nameBn": "Alipurduar Sub-division",
+      "active": true
+    },
+    {
+      "code": "11",
+      "districtCode": "20",
+      "nameEn": "Under Kolkata Police Jurisdiction",
+      "nameBn": "Under Kolkata Police Jurisdiction",
+      "active": true
+    },
+    {
+      "code": "20",
+      "districtCode": "21",
+      "nameEn": "Jhargram Sub Division",
+      "nameBn": "Jhargram Sub Division",
+      "active": true
+    },
+    {
+      "code": "58",
+      "districtCode": "22",
+      "nameEn": "Kalimpong Sub-Division",
+      "nameBn": "Kalimpong Sub-Division",
+      "active": true
+    },
+    {
+      "code": "65",
+      "districtCode": "23",
+      "nameEn": "Asansol",
+      "nameBn": "Asansol",
+      "active": true
+    },
+    {
+      "code": "66",
+      "districtCode": "23",
+      "nameEn": "Durgapur",
+      "nameBn": "Durgapur",
+      "active": true
+    }
+  ],
+  "policeStations": [
+    {
+      "code": "49",
+      "subdivisionCode": "6",
+      "commissionerateCode": "10",
+      "nameEn": "Diamond Harbour",
+      "nameBn": "Diamond Harbour",
+      "active": true
+    },
+    {
+      "code": "50",
+      "subdivisionCode": "6",
+      "commissionerateCode": "10",
+      "nameEn": "Falta",
+      "nameBn": "Falta",
+      "active": true
+    },
+    {
+      "code": "51",
+      "subdivisionCode": "6",
+      "commissionerateCode": "10",
+      "nameEn": "Ramnagar",
+      "nameBn": "Ramnagar",
+      "active": true
+    },
+    {
+      "code": "52",
+      "subdivisionCode": "6",
+      "commissionerateCode": "10",
+      "nameEn": "Usthi",
+      "nameBn": "Usthi",
+      "active": true
+    },
+    {
+      "code": "53",
+      "subdivisionCode": "6",
+      "commissionerateCode": "10",
+      "nameEn": "Mograhat",
+      "nameBn": "Mograhat",
+      "active": true
+    },
+    {
+      "code": "54",
+      "subdivisionCode": "6",
+      "commissionerateCode": "20",
+      "nameEn": "Mandirbazar",
+      "nameBn": "Mandirbazar",
+      "active": true
+    },
+    {
+      "code": "55",
+      "subdivisionCode": "6",
+      "commissionerateCode": "20",
+      "nameEn": "Raidighi",
+      "nameBn": "Raidighi",
+      "active": true
+    },
+    {
+      "code": "56",
+      "subdivisionCode": "6",
+      "commissionerateCode": "20",
+      "nameEn": "Mathurapur",
+      "nameBn": "Mathurapur",
+      "active": true
+    },
+    {
+      "code": "57",
+      "subdivisionCode": "6",
+      "commissionerateCode": "20",
+      "nameEn": "Kulpi",
+      "nameBn": "Kulpi",
+      "active": true
+    },
+    {
+      "code": "60",
+      "subdivisionCode": "6",
+      "commissionerateCode": "10",
+      "nameEn": "Diamond Harbour (Parulia) Coastal",
+      "nameBn": "Diamond Harbour (Parulia) Coastal",
+      "active": true
+    },
+    {
+      "code": "59",
+      "subdivisionCode": "7",
+      "commissionerateCode": "4",
+      "nameEn": "Maipith Coastal",
+      "nameBn": "Maipith Coastal",
+      "active": true
+    },
+    {
+      "code": "61",
+      "subdivisionCode": "7",
+      "commissionerateCode": "4",
+      "nameEn": "Sonarpur",
+      "nameBn": "Sonarpur",
+      "active": true
+    },
+    {
+      "code": "62",
+      "subdivisionCode": "7",
+      "commissionerateCode": "4",
+      "nameEn": "Baruipur",
+      "nameBn": "Baruipur",
+      "active": true
+    },
+    {
+      "code": "63",
+      "subdivisionCode": "7",
+      "commissionerateCode": "4",
+      "nameEn": "Joynagar",
+      "nameBn": "Joynagar",
+      "active": true
+    },
+    {
+      "code": "64",
+      "subdivisionCode": "7",
+      "commissionerateCode": "4",
+      "nameEn": "Kultali",
+      "nameBn": "Kultali",
+      "active": true
+    },
+    {
+      "code": "505",
+      "subdivisionCode": "7",
+      "commissionerateCode": "4",
+      "nameEn": "Narendrapur",
+      "nameBn": "Narendrapur",
+      "active": true
+    },
+    {
+      "code": "523",
+      "subdivisionCode": "7",
+      "commissionerateCode": "4",
+      "nameEn": "Bakultala",
+      "nameBn": "Bakultala",
+      "active": true
+    },
+    {
+      "code": "67",
+      "subdivisionCode": "8",
+      "commissionerateCode": "4",
+      "nameEn": "Canning",
+      "nameBn": "Canning",
+      "active": true
+    },
+    {
+      "code": "68",
+      "subdivisionCode": "8",
+      "commissionerateCode": "4",
+      "nameEn": "Gosaba",
+      "nameBn": "Gosaba",
+      "active": true
+    },
+    {
+      "code": "69",
+      "subdivisionCode": "8",
+      "commissionerateCode": "4",
+      "nameEn": "Jibantala",
+      "nameBn": "Jibantala",
+      "active": true
+    },
+    {
+      "code": "70",
+      "subdivisionCode": "8",
+      "commissionerateCode": "4",
+      "nameEn": "Basanti",
+      "nameBn": "Basanti",
+      "active": true
+    },
+    {
+      "code": "71",
+      "subdivisionCode": "8",
+      "commissionerateCode": "4",
+      "nameEn": "Sundarban Haldibari Coastal",
+      "nameBn": "Sundarban Haldibari Coastal",
+      "active": true
+    },
+    {
+      "code": "77",
+      "subdivisionCode": "8",
+      "commissionerateCode": "4",
+      "nameEn": "Jharkhali Coastal",
+      "nameBn": "Jharkhali Coastal",
+      "active": true
+    },
+    {
+      "code": "58",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Dholahat",
+      "nameBn": "Dholahat",
+      "active": true
+    },
+    {
+      "code": "72",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Kakdwip",
+      "nameBn": "Kakdwip",
+      "active": true
+    },
+    {
+      "code": "73",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Namkhana",
+      "nameBn": "Namkhana",
+      "active": true
+    },
+    {
+      "code": "74",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Sagar",
+      "nameBn": "Sagar",
+      "active": true
+    },
+    {
+      "code": "75",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Patharpratima",
+      "nameBn": "Patharpratima",
+      "active": true
+    },
+    {
+      "code": "76",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Fazerganj Coastal",
+      "nameBn": "Fazerganj Coastal",
+      "active": true
+    },
+    {
+      "code": "78",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Gobordhanpur Coastal",
+      "nameBn": "Gobordhanpur Coastal",
+      "active": true
+    },
+    {
+      "code": "79",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Gangasagar Coastal",
+      "nameBn": "Gangasagar Coastal",
+      "active": true
+    },
+    {
+      "code": "80",
+      "subdivisionCode": "9",
+      "commissionerateCode": "20",
+      "nameEn": "Harwood Point Coastal",
+      "nameBn": "Harwood Point Coastal",
+      "active": true
+    },
+    {
+      "code": "81",
+      "subdivisionCode": "10",
+      "commissionerateCode": "10",
+      "nameEn": "Mahestala",
+      "nameBn": "Mahestala",
+      "active": true
+    },
+    {
+      "code": "82",
+      "subdivisionCode": "10",
+      "commissionerateCode": "10",
+      "nameEn": "Rabindra Nagar",
+      "nameBn": "Rabindra Nagar",
+      "active": true
+    },
+    {
+      "code": "83",
+      "subdivisionCode": "10",
+      "commissionerateCode": "10",
+      "nameEn": "Budge Budge",
+      "nameBn": "Budge Budge",
+      "active": true
+    },
+    {
+      "code": "84",
+      "subdivisionCode": "10",
+      "commissionerateCode": "10",
+      "nameEn": "Bishnupur",
+      "nameBn": "Bishnupur",
+      "active": true
+    },
+    {
+      "code": "85",
+      "subdivisionCode": "10",
+      "commissionerateCode": "10",
+      "nameEn": "Nodakhali",
+      "nameBn": "Nodakhali",
+      "active": true
+    },
+    {
+      "code": "503",
+      "subdivisionCode": "10",
+      "nameEn": "Kolkata Leather Complex",
+      "nameBn": "Kolkata Leather Complex",
+      "active": true
+    },
+    {
+      "code": "521",
+      "subdivisionCode": "10",
+      "commissionerateCode": "10",
+      "nameEn": "Pujali",
+      "nameBn": "Pujali",
+      "active": true
+    },
+    {
+      "code": "522",
+      "subdivisionCode": "10",
+      "commissionerateCode": "10",
+      "nameEn": "Kalitala Ashuti",
+      "nameBn": "Kalitala Ashuti",
+      "active": true
+    },
+    {
+      "code": "2",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Barasat",
+      "nameBn": "Barasat",
+      "active": true
+    },
+    {
+      "code": "3",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Deganga",
+      "nameBn": "Deganga",
+      "active": true
+    },
+    {
+      "code": "4",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Ashokenagar",
+      "nameBn": "Ashokenagar",
+      "active": true
+    },
+    {
+      "code": "5",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Amdanga",
+      "nameBn": "Amdanga",
+      "active": true
+    },
+    {
+      "code": "6",
+      "subdivisionCode": "1",
+      "commissionerateCode": "7",
+      "nameEn": "Baguihati",
+      "nameBn": "Baguihati",
+      "active": true
+    },
+    {
+      "code": "7",
+      "subdivisionCode": "1",
+      "commissionerateCode": "7",
+      "nameEn": "New Town",
+      "nameBn": "New Town",
+      "active": true
+    },
+    {
+      "code": "8",
+      "subdivisionCode": "1",
+      "commissionerateCode": "7",
+      "nameEn": "Rajarhat",
+      "nameBn": "Rajarhat",
+      "active": true
+    },
+    {
+      "code": "9",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Habra",
+      "nameBn": "Habra",
+      "active": true
+    },
+    {
+      "code": "10",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Duttapukur",
+      "nameBn": "Duttapukur",
+      "active": true
+    },
+    {
+      "code": "11",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Madhyamgram",
+      "nameBn": "Madhyamgram",
+      "active": true
+    },
+    {
+      "code": "12",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Shasan",
+      "nameBn": "Shasan",
+      "active": true
+    },
+    {
+      "code": "25",
+      "subdivisionCode": "1",
+      "commissionerateCode": "7",
+      "nameEn": "Airport",
+      "nameBn": "Airport",
+      "active": true
+    },
+    {
+      "code": "507",
+      "subdivisionCode": "1",
+      "commissionerateCode": "2",
+      "nameEn": "Gobordanga",
+      "nameBn": "Gobordanga",
+      "active": true
+    },
+    {
+      "code": "517",
+      "subdivisionCode": "1",
+      "commissionerateCode": "7",
+      "nameEn": "Technocity",
+      "nameBn": "Technocity",
+      "active": true
+    },
+    {
+      "code": "518",
+      "subdivisionCode": "1",
+      "commissionerateCode": "7",
+      "nameEn": "Eco Park",
+      "nameBn": "Eco Park",
+      "active": true
+    },
+    {
+      "code": "519",
+      "subdivisionCode": "1",
+      "commissionerateCode": "7",
+      "nameEn": "Narayanpur",
+      "nameBn": "Narayanpur",
+      "active": true
+    },
+    {
+      "code": "13",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Bizpur",
+      "nameBn": "Bizpur",
+      "active": true
+    },
+    {
+      "code": "14",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Naihati",
+      "nameBn": "Naihati",
+      "active": true
+    },
+    {
+      "code": "15",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Jagatdal",
+      "nameBn": "Jagatdal",
+      "active": true
+    },
+    {
+      "code": "16",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Noapara",
+      "nameBn": "Noapara",
+      "active": true
+    },
+    {
+      "code": "17",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Titagarh",
+      "nameBn": "Titagarh",
+      "active": true
+    },
+    {
+      "code": "18",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Barrackpore",
+      "nameBn": "Barrackpore",
+      "active": true
+    },
+    {
+      "code": "19",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Khardah",
+      "nameBn": "Khardah",
+      "active": true
+    },
+    {
+      "code": "20",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Ghola",
+      "nameBn": "Ghola",
+      "active": true
+    },
+    {
+      "code": "21",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Belghoria",
+      "nameBn": "Belghoria",
+      "active": true
+    },
+    {
+      "code": "22",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Baranagar",
+      "nameBn": "Baranagar",
+      "active": true
+    },
+    {
+      "code": "23",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Nimta",
+      "nameBn": "Nimta",
+      "active": true
+    },
+    {
+      "code": "24",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Dum Dum",
+      "nameBn": "Dum Dum",
+      "active": true
+    },
+    {
+      "code": "26",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "New Barrackpore",
+      "nameBn": "New Barrackpore",
+      "active": true
+    },
+    {
+      "code": "27",
+      "subdivisionCode": "2",
+      "commissionerateCode": "7",
+      "nameEn": "N.S.C.B.I. (Airport)",
+      "nameBn": "N.S.C.B.I. (Airport)",
+      "active": true
+    },
+    {
+      "code": "506",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "BHATPARA",
+      "nameBn": "BHATPARA",
+      "active": true
+    },
+    {
+      "code": "508",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Jetia",
+      "nameBn": "Jetia",
+      "active": true
+    },
+    {
+      "code": "509",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Halisahar",
+      "nameBn": "Halisahar",
+      "active": true
+    },
+    {
+      "code": "510",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Shibdaspur",
+      "nameBn": "Shibdaspur",
+      "active": true
+    },
+    {
+      "code": "511",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Basudebpur",
+      "nameBn": "Basudebpur",
+      "active": true
+    },
+    {
+      "code": "512",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Mohanpur",
+      "nameBn": "Mohanpur",
+      "active": true
+    },
+    {
+      "code": "513",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Rahara",
+      "nameBn": "Rahara",
+      "active": true
+    },
+    {
+      "code": "514",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Nagerbazar",
+      "nameBn": "Nagerbazar",
+      "active": true
+    },
+    {
+      "code": "515",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Dakshineswar",
+      "nameBn": "Dakshineswar",
+      "active": true
+    },
+    {
+      "code": "516",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Kamarhati",
+      "nameBn": "Kamarhati",
+      "active": true
+    },
+    {
+      "code": "520",
+      "subdivisionCode": "2",
+      "commissionerateCode": "3",
+      "nameEn": "Basudevpur",
+      "nameBn": "Basudevpur",
+      "active": true
+    },
+    {
+      "code": "28",
+      "subdivisionCode": "3",
+      "commissionerateCode": "8",
+      "nameEn": "Bongaon",
+      "nameBn": "Bongaon",
+      "active": true
+    },
+    {
+      "code": "29",
+      "subdivisionCode": "3",
+      "commissionerateCode": "8",
+      "nameEn": "Bagda",
+      "nameBn": "Bagda",
+      "active": true
+    },
+    {
+      "code": "30",
+      "subdivisionCode": "3",
+      "commissionerateCode": "8",
+      "nameEn": "Gopal Nagar",
+      "nameBn": "Gopal Nagar",
+      "active": true
+    },
+    {
+      "code": "31",
+      "subdivisionCode": "3",
+      "commissionerateCode": "8",
+      "nameEn": "Gaighata",
+      "nameBn": "Gaighata",
+      "active": true
+    },
+    {
+      "code": "32",
+      "subdivisionCode": "3",
+      "commissionerateCode": "8",
+      "nameEn": "Petrapole",
+      "nameBn": "Petrapole",
+      "active": true
+    },
+    {
+      "code": "33",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Basirhat",
+      "nameBn": "Basirhat",
+      "active": true
+    },
+    {
+      "code": "34",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Hingalgunj",
+      "nameBn": "Hingalgunj",
+      "active": true
+    },
+    {
+      "code": "35",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Hasnabad",
+      "nameBn": "Hasnabad",
+      "active": true
+    },
+    {
+      "code": "36",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Sandeshkhali",
+      "nameBn": "Sandeshkhali",
+      "active": true
+    },
+    {
+      "code": "37",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Baduria",
+      "nameBn": "Baduria",
+      "active": true
+    },
+    {
+      "code": "38",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Swarupnagar",
+      "nameBn": "Swarupnagar",
+      "active": true
+    },
+    {
+      "code": "39",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Minakhan",
+      "nameBn": "Minakhan",
+      "active": true
+    },
+    {
+      "code": "40",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Haroa",
+      "nameBn": "Haroa",
+      "active": true
+    },
+    {
+      "code": "41",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Metia",
+      "nameBn": "Metia",
+      "active": true
+    },
+    {
+      "code": "42",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Nazat",
+      "nameBn": "Nazat",
+      "active": true
+    },
+    {
+      "code": "43",
+      "subdivisionCode": "4",
+      "commissionerateCode": "5",
+      "nameEn": "Hemnagar Coastal",
+      "nameBn": "Hemnagar Coastal",
+      "active": true
+    },
+    {
+      "code": "44",
+      "subdivisionCode": "5",
+      "commissionerateCode": "7",
+      "nameEn": "Bidhannagar (South)",
+      "nameBn": "Bidhannagar (South)",
+      "active": true
+    },
+    {
+      "code": "45",
+      "subdivisionCode": "5",
+      "commissionerateCode": "7",
+      "nameEn": "Bidhannagar (East)",
+      "nameBn": "Bidhannagar (East)",
+      "active": true
+    },
+    {
+      "code": "46",
+      "subdivisionCode": "5",
+      "commissionerateCode": "7",
+      "nameEn": "Bidhannagar (North)",
+      "nameBn": "Bidhannagar (North)",
+      "active": true
+    },
+    {
+      "code": "47",
+      "subdivisionCode": "5",
+      "commissionerateCode": "7",
+      "nameEn": "Electronic Complex",
+      "nameBn": "Electronic Complex",
+      "active": true
+    },
+    {
+      "code": "48",
+      "subdivisionCode": "5",
+      "commissionerateCode": "7",
+      "nameEn": "Lake Town",
+      "nameBn": "Lake Town",
+      "active": true
+    },
+    {
+      "code": "293",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Howrah",
+      "nameBn": "Howrah",
+      "active": true
+    },
+    {
+      "code": "294",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Shibpur",
+      "nameBn": "Shibpur",
+      "active": true
+    },
+    {
+      "code": "295",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Jagacha",
+      "nameBn": "Jagacha",
+      "active": true
+    },
+    {
+      "code": "296",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Golabari",
+      "nameBn": "Golabari",
+      "active": true
+    },
+    {
+      "code": "297",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Malipanchghora",
+      "nameBn": "Malipanchghora",
+      "active": true
+    },
+    {
+      "code": "298",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Dasnagar",
+      "nameBn": "Dasnagar",
+      "active": true
+    },
+    {
+      "code": "299",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Bally",
+      "nameBn": "Bally",
+      "active": true
+    },
+    {
+      "code": "300",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Liluah",
+      "nameBn": "Liluah",
+      "active": true
+    },
+    {
+      "code": "301",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Bantra",
+      "nameBn": "Bantra",
+      "active": true
+    },
+    {
+      "code": "302",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Chatterjeehat",
+      "nameBn": "Chatterjeehat",
+      "active": true
+    },
+    {
+      "code": "303",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "AJC Bose B. Garden",
+      "nameBn": "AJC Bose B. Garden",
+      "active": true
+    },
+    {
+      "code": "304",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Nischinda",
+      "nameBn": "Nischinda",
+      "active": true
+    },
+    {
+      "code": "305",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Belur",
+      "nameBn": "Belur",
+      "active": true
+    },
+    {
+      "code": "306",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Domjur",
+      "nameBn": "Domjur",
+      "active": true
+    },
+    {
+      "code": "307",
+      "subdivisionCode": "33",
+      "commissionerateCode": "13",
+      "nameEn": "Jagatballavpur",
+      "nameBn": "Jagatballavpur",
+      "active": true
+    },
+    {
+      "code": "308",
+      "subdivisionCode": "33",
+      "commissionerateCode": "13",
+      "nameEn": "Panchla",
+      "nameBn": "Panchla",
+      "active": true
+    },
+    {
+      "code": "309",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Sankrail",
+      "nameBn": "Sankrail",
+      "active": true
+    },
+    {
+      "code": "310",
+      "subdivisionCode": "33",
+      "commissionerateCode": "12",
+      "nameEn": "Santragachi",
+      "nameBn": "Santragachi",
+      "active": true
+    },
+    {
+      "code": "311",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Amta",
+      "nameBn": "Amta",
+      "active": true
+    },
+    {
+      "code": "312",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Bagnan",
+      "nameBn": "Bagnan",
+      "active": true
+    },
+    {
+      "code": "313",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Uluberia",
+      "nameBn": "Uluberia",
+      "active": true
+    },
+    {
+      "code": "314",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Udaynarayanpur",
+      "nameBn": "Udaynarayanpur",
+      "active": true
+    },
+    {
+      "code": "315",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Shyampur",
+      "nameBn": "Shyampur",
+      "active": true
+    },
+    {
+      "code": "316",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Joypur",
+      "nameBn": "Joypur",
+      "active": true
+    },
+    {
+      "code": "317",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Bauria",
+      "nameBn": "Bauria",
+      "active": true
+    },
+    {
+      "code": "524",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Rajapur",
+      "nameBn": "Rajapur",
+      "active": true
+    },
+    {
+      "code": "533",
+      "subdivisionCode": "34",
+      "commissionerateCode": "13",
+      "nameEn": "Penro",
+      "nameBn": "Penro",
+      "active": true
+    },
+    {
+      "code": "165",
+      "subdivisionCode": "12",
+      "commissionerateCode": "6",
+      "nameEn": "Berhampore",
+      "nameBn": "Berhampore",
+      "active": true
+    },
+    {
+      "code": "166",
+      "subdivisionCode": "12",
+      "commissionerateCode": "6",
+      "nameEn": "Daulatabad",
+      "nameBn": "Daulatabad",
+      "active": true
+    },
+    {
+      "code": "167",
+      "subdivisionCode": "12",
+      "commissionerateCode": "6",
+      "nameEn": "Beldanga",
+      "nameBn": "Beldanga",
+      "active": true
+    },
+    {
+      "code": "168",
+      "subdivisionCode": "12",
+      "commissionerateCode": "6",
+      "nameEn": "Rejinagar",
+      "nameBn": "Rejinagar",
+      "active": true
+    },
+    {
+      "code": "169",
+      "subdivisionCode": "12",
+      "commissionerateCode": "6",
+      "nameEn": "Hariharpara",
+      "nameBn": "Hariharpara",
+      "active": true
+    },
+    {
+      "code": "170",
+      "subdivisionCode": "12",
+      "commissionerateCode": "6",
+      "nameEn": "Nowda",
+      "nameBn": "Nowda",
+      "active": true
+    },
+    {
+      "code": "171",
+      "subdivisionCode": "12",
+      "commissionerateCode": "6",
+      "nameEn": "Saktipur",
+      "nameBn": "Saktipur",
+      "active": true
+    },
+    {
+      "code": "172",
+      "subdivisionCode": "13",
+      "commissionerateCode": "15",
+      "nameEn": "Raghunathganj",
+      "nameBn": "Raghunathganj",
+      "active": true
+    },
+    {
+      "code": "173",
+      "subdivisionCode": "13",
+      "commissionerateCode": "15",
+      "nameEn": "Farakka",
+      "nameBn": "Farakka",
+      "active": true
+    },
+    {
+      "code": "174",
+      "subdivisionCode": "13",
+      "commissionerateCode": "15",
+      "nameEn": "Sagardighi",
+      "nameBn": "Sagardighi",
+      "active": true
+    },
+    {
+      "code": "175",
+      "subdivisionCode": "13",
+      "commissionerateCode": "15",
+      "nameEn": "Suti",
+      "nameBn": "Suti",
+      "active": true
+    },
+    {
+      "code": "176",
+      "subdivisionCode": "13",
+      "commissionerateCode": "15",
+      "nameEn": "Samserganj",
+      "nameBn": "Samserganj",
+      "active": true
+    },
+    {
+      "code": "177",
+      "subdivisionCode": "14",
+      "commissionerateCode": "6",
+      "nameEn": "Kandi",
+      "nameBn": "Kandi",
+      "active": true
+    },
+    {
+      "code": "178",
+      "subdivisionCode": "14",
+      "commissionerateCode": "6",
+      "nameEn": "Burwan",
+      "nameBn": "Burwan",
+      "active": true
+    },
+    {
+      "code": "179",
+      "subdivisionCode": "14",
+      "commissionerateCode": "6",
+      "nameEn": "Khagram",
+      "nameBn": "Khagram",
+      "active": true
+    },
+    {
+      "code": "180",
+      "subdivisionCode": "14",
+      "commissionerateCode": "6",
+      "nameEn": "Bharatpur",
+      "nameBn": "Bharatpur",
+      "active": true
+    },
+    {
+      "code": "181",
+      "subdivisionCode": "14",
+      "commissionerateCode": "6",
+      "nameEn": "Salar",
+      "nameBn": "Salar",
+      "active": true
+    },
+    {
+      "code": "182",
+      "subdivisionCode": "15",
+      "commissionerateCode": "6",
+      "nameEn": "Murshidabad",
+      "nameBn": "Murshidabad",
+      "active": true
+    },
+    {
+      "code": "183",
+      "subdivisionCode": "15",
+      "commissionerateCode": "6",
+      "nameEn": "Nabagram",
+      "nameBn": "Nabagram",
+      "active": true
+    },
+    {
+      "code": "184",
+      "subdivisionCode": "15",
+      "commissionerateCode": "6",
+      "nameEn": "Jiaganj",
+      "nameBn": "Jiaganj",
+      "active": true
+    },
+    {
+      "code": "185",
+      "subdivisionCode": "15",
+      "commissionerateCode": "6",
+      "nameEn": "Bhagwangola",
+      "nameBn": "Bhagwangola",
+      "active": true
+    },
+    {
+      "code": "186",
+      "subdivisionCode": "15",
+      "commissionerateCode": "6",
+      "nameEn": "Ranitala",
+      "nameBn": "Ranitala",
+      "active": true
+    },
+    {
+      "code": "187",
+      "subdivisionCode": "15",
+      "commissionerateCode": "6",
+      "nameEn": "Lalgola",
+      "nameBn": "Lalgola",
+      "active": true
+    },
+    {
+      "code": "188",
+      "subdivisionCode": "16",
+      "commissionerateCode": "6",
+      "nameEn": "Domkal",
+      "nameBn": "Domkal",
+      "active": true
+    },
+    {
+      "code": "189",
+      "subdivisionCode": "16",
+      "commissionerateCode": "6",
+      "nameEn": "Jalangi",
+      "nameBn": "Jalangi",
+      "active": true
+    },
+    {
+      "code": "190",
+      "subdivisionCode": "16",
+      "commissionerateCode": "6",
+      "nameEn": "Islampur",
+      "nameBn": "Islampur",
+      "active": true
+    },
+    {
+      "code": "191",
+      "subdivisionCode": "16",
+      "commissionerateCode": "6",
+      "nameEn": "Raninagar",
+      "nameBn": "Raninagar",
+      "active": true
+    },
+    {
+      "code": "525",
+      "subdivisionCode": "16",
+      "commissionerateCode": "6",
+      "nameEn": "Sagarpara",
+      "nameBn": "Sagarpara",
+      "active": true
+    },
+    {
+      "code": "244",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Kotwali",
+      "nameBn": "Kotwali",
+      "active": true
+    },
+    {
+      "code": "245",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Krishnaganj",
+      "nameBn": "Krishnaganj",
+      "active": true
+    },
+    {
+      "code": "246",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Chapra",
+      "nameBn": "Chapra",
+      "active": true
+    },
+    {
+      "code": "247",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Dhubulia",
+      "nameBn": "Dhubulia",
+      "active": true
+    },
+    {
+      "code": "248",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Nakashipara",
+      "nameBn": "Nakashipara",
+      "active": true
+    },
+    {
+      "code": "249",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Kaliganj",
+      "nameBn": "Kaliganj",
+      "active": true
+    },
+    {
+      "code": "250",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Nabadwip",
+      "nameBn": "Nabadwip",
+      "active": true
+    },
+    {
+      "code": "266",
+      "subdivisionCode": "25",
+      "commissionerateCode": "16",
+      "nameEn": "Bhimpur",
+      "nameBn": "Bhimpur",
+      "active": true
+    },
+    {
+      "code": "252",
+      "subdivisionCode": "26",
+      "commissionerateCode": "18",
+      "nameEn": "Ranaghat",
+      "nameBn": "Ranaghat",
+      "active": true
+    },
+    {
+      "code": "253",
+      "subdivisionCode": "26",
+      "commissionerateCode": "18",
+      "nameEn": "Dhantala",
+      "nameBn": "Dhantala",
+      "active": true
+    },
+    {
+      "code": "254",
+      "subdivisionCode": "26",
+      "commissionerateCode": "18",
+      "nameEn": "Gangnapur",
+      "nameBn": "Gangnapur",
+      "active": true
+    },
+    {
+      "code": "255",
+      "subdivisionCode": "26",
+      "commissionerateCode": "18",
+      "nameEn": "Santipur",
+      "nameBn": "Santipur",
+      "active": true
+    },
+    {
+      "code": "256",
+      "subdivisionCode": "26",
+      "commissionerateCode": "18",
+      "nameEn": "Hanskhali",
+      "nameBn": "Hanskhali",
+      "active": true
+    },
+    {
+      "code": "257",
+      "subdivisionCode": "26",
+      "commissionerateCode": "18",
+      "nameEn": "Taherpur",
+      "nameBn": "Taherpur",
+      "active": true
+    },
+    {
+      "code": "258",
+      "subdivisionCode": "27",
+      "commissionerateCode": "18",
+      "nameEn": "Kalyani",
+      "nameBn": "Kalyani",
+      "active": true
+    },
+    {
+      "code": "259",
+      "subdivisionCode": "27",
+      "commissionerateCode": "18",
+      "nameEn": "Haringhata",
+      "nameBn": "Haringhata",
+      "active": true
+    },
+    {
+      "code": "260",
+      "subdivisionCode": "27",
+      "commissionerateCode": "18",
+      "nameEn": "Chakdaha",
+      "nameBn": "Chakdaha",
+      "active": true
+    },
+    {
+      "code": "251",
+      "subdivisionCode": "28",
+      "commissionerateCode": "16",
+      "nameEn": "Palashipara",
+      "nameBn": "Palashipara",
+      "active": true
+    },
+    {
+      "code": "261",
+      "subdivisionCode": "28",
+      "commissionerateCode": "16",
+      "nameEn": "Tehatta",
+      "nameBn": "Tehatta",
+      "active": true
+    },
+    {
+      "code": "262",
+      "subdivisionCode": "28",
+      "commissionerateCode": "16",
+      "nameEn": "Karimpur",
+      "nameBn": "Karimpur",
+      "active": true
+    },
+    {
+      "code": "263",
+      "subdivisionCode": "28",
+      "commissionerateCode": "16",
+      "nameEn": "Murutia",
+      "nameBn": "Murutia",
+      "active": true
+    },
+    {
+      "code": "264",
+      "subdivisionCode": "28",
+      "commissionerateCode": "16",
+      "nameEn": "Hogolberia",
+      "nameBn": "Hogolberia",
+      "active": true
+    },
+    {
+      "code": "265",
+      "subdivisionCode": "28",
+      "commissionerateCode": "16",
+      "nameEn": "Thanarpara",
+      "nameBn": "Thanarpara",
+      "active": true
+    },
+    {
+      "code": "332",
+      "subdivisionCode": "37",
+      "nameEn": "Kotwali",
+      "nameBn": "Kotwali",
+      "active": true
+    },
+    {
+      "code": "333",
+      "subdivisionCode": "37",
+      "commissionerateCode": "19",
+      "nameEn": "Bhaktinagar",
+      "nameBn": "Bhaktinagar",
+      "active": true
+    },
+    {
+      "code": "334",
+      "subdivisionCode": "37",
+      "nameEn": "Rajganj",
+      "nameBn": "Rajganj",
+      "active": true
+    },
+    {
+      "code": "335",
+      "subdivisionCode": "37",
+      "nameEn": "Maynaguri",
+      "nameBn": "Maynaguri",
+      "active": true
+    },
+    {
+      "code": "336",
+      "subdivisionCode": "37",
+      "nameEn": "Dhupguri",
+      "nameBn": "Dhupguri",
+      "active": true
+    },
+    {
+      "code": "337",
+      "subdivisionCode": "37",
+      "nameEn": "Banarhut",
+      "nameBn": "Banarhut",
+      "active": true
+    },
+    {
+      "code": "442",
+      "subdivisionCode": "37",
+      "commissionerateCode": "19",
+      "nameEn": "New Jalpaiguri",
+      "nameBn": "New Jalpaiguri",
+      "active": true
+    },
+    {
+      "code": "338",
+      "subdivisionCode": "38",
+      "nameEn": "Mal Bazar",
+      "nameBn": "Mal Bazar",
+      "active": true
+    },
+    {
+      "code": "339",
+      "subdivisionCode": "38",
+      "nameEn": "Nagrakata",
+      "nameBn": "Nagrakata",
+      "active": true
+    },
+    {
+      "code": "340",
+      "subdivisionCode": "38",
+      "nameEn": "Mateli",
+      "nameBn": "Mateli",
+      "active": true
+    },
+    {
+      "code": "413",
+      "subdivisionCode": "50",
+      "nameEn": "Kotwali",
+      "nameBn": "Kotwali",
+      "active": true
+    },
+    {
+      "code": "414",
+      "subdivisionCode": "50",
+      "nameEn": "Pundibari",
+      "nameBn": "Pundibari",
+      "active": true
+    },
+    {
+      "code": "415",
+      "subdivisionCode": "51",
+      "nameEn": "Dinhata",
+      "nameBn": "Dinhata",
+      "active": true
+    },
+    {
+      "code": "416",
+      "subdivisionCode": "51",
+      "nameEn": "Setai",
+      "nameBn": "Setai",
+      "active": true
+    },
+    {
+      "code": "417",
+      "subdivisionCode": "51",
+      "nameEn": "Nayar Hat",
+      "nameBn": "Nayar Hat",
+      "active": true
+    },
+    {
+      "code": "418",
+      "subdivisionCode": "51",
+      "nameEn": "Sahebganj",
+      "nameBn": "Sahebganj",
+      "active": true
+    },
+    {
+      "code": "419",
+      "subdivisionCode": "52",
+      "nameEn": "Tufanganj",
+      "nameBn": "Tufanganj",
+      "active": true
+    },
+    {
+      "code": "420",
+      "subdivisionCode": "52",
+      "nameEn": "Boxirhat",
+      "nameBn": "Boxirhat",
+      "active": true
+    },
+    {
+      "code": "421",
+      "subdivisionCode": "53",
+      "nameEn": "Mathabhanga",
+      "nameBn": "Mathabhanga",
+      "active": true
+    },
+    {
+      "code": "422",
+      "subdivisionCode": "53",
+      "nameEn": "Ghoksadanga",
+      "nameBn": "Ghoksadanga",
+      "active": true
+    },
+    {
+      "code": "423",
+      "subdivisionCode": "53",
+      "nameEn": "Sitalkuchi",
+      "nameBn": "Sitalkuchi",
+      "active": true
+    },
+    {
+      "code": "424",
+      "subdivisionCode": "54",
+      "nameEn": "Mekhliganj",
+      "nameBn": "Mekhliganj",
+      "active": true
+    },
+    {
+      "code": "425",
+      "subdivisionCode": "54",
+      "nameEn": "Haldibari",
+      "nameBn": "Haldibari",
+      "active": true
+    },
+    {
+      "code": "426",
+      "subdivisionCode": "54",
+      "nameEn": "Kuchlibari",
+      "nameBn": "Kuchlibari",
+      "active": true
+    },
+    {
+      "code": "427",
+      "subdivisionCode": "55",
+      "nameEn": "Sadar",
+      "nameBn": "Sadar",
+      "active": true
+    },
+    {
+      "code": "428",
+      "subdivisionCode": "55",
+      "nameEn": "Jor Bungalow",
+      "nameBn": "Jor Bungalow",
+      "active": true
+    },
+    {
+      "code": "429",
+      "subdivisionCode": "55",
+      "nameEn": "Rangli Rangliot",
+      "nameBn": "Rangli Rangliot",
+      "active": true
+    },
+    {
+      "code": "430",
+      "subdivisionCode": "55",
+      "nameEn": "Pul Bazar",
+      "nameBn": "Pul Bazar",
+      "active": true
+    },
+    {
+      "code": "431",
+      "subdivisionCode": "55",
+      "nameEn": "Lodhama",
+      "nameBn": "Lodhama",
+      "active": true
+    },
+    {
+      "code": "432",
+      "subdivisionCode": "55",
+      "nameEn": "Sukhia Pokhri",
+      "nameBn": "Sukhia Pokhri",
+      "active": true
+    },
+    {
+      "code": "434",
+      "subdivisionCode": "56",
+      "nameEn": "Kurseong",
+      "nameBn": "Kurseong",
+      "active": true
+    },
+    {
+      "code": "433",
+      "subdivisionCode": "57",
+      "nameEn": "Khoribari",
+      "nameBn": "Khoribari",
+      "active": true
+    },
+    {
+      "code": "436",
+      "subdivisionCode": "57",
+      "commissionerateCode": "19",
+      "nameEn": "Siliguri",
+      "nameBn": "Siliguri",
+      "active": true
+    },
+    {
+      "code": "437",
+      "subdivisionCode": "57",
+      "commissionerateCode": "19",
+      "nameEn": "Prodhan Nagar",
+      "nameBn": "Prodhan Nagar",
+      "active": true
+    },
+    {
+      "code": "438",
+      "subdivisionCode": "57",
+      "commissionerateCode": "19",
+      "nameEn": "Matigara",
+      "nameBn": "Matigara",
+      "active": true
+    },
+    {
+      "code": "439",
+      "subdivisionCode": "57",
+      "nameEn": "Naxal Bari",
+      "nameBn": "Naxal Bari",
+      "active": true
+    },
+    {
+      "code": "440",
+      "subdivisionCode": "57",
+      "nameEn": "Phansideura",
+      "nameBn": "Phansideura",
+      "active": true
+    },
+    {
+      "code": "441",
+      "subdivisionCode": "57",
+      "commissionerateCode": "19",
+      "nameEn": "Bagdogra",
+      "nameBn": "Bagdogra",
+      "active": true
+    },
+    {
+      "code": "435",
+      "subdivisionCode": "68",
+      "nameEn": "Mirik",
+      "nameBn": "Mirik",
+      "active": true
+    },
+    {
+      "code": "395",
+      "subdivisionCode": "46",
+      "commissionerateCode": "17",
+      "nameEn": "Raiganj",
+      "nameBn": "Raiganj",
+      "active": true
+    },
+    {
+      "code": "396",
+      "subdivisionCode": "46",
+      "commissionerateCode": "17",
+      "nameEn": "Hemtabad",
+      "nameBn": "Hemtabad",
+      "active": true
+    },
+    {
+      "code": "397",
+      "subdivisionCode": "46",
+      "commissionerateCode": "17",
+      "nameEn": "Kaliyaganj",
+      "nameBn": "Kaliyaganj",
+      "active": true
+    },
+    {
+      "code": "398",
+      "subdivisionCode": "46",
+      "commissionerateCode": "17",
+      "nameEn": "Itahar",
+      "nameBn": "Itahar",
+      "active": true
+    },
+    {
+      "code": "399",
+      "subdivisionCode": "46",
+      "commissionerateCode": "17",
+      "nameEn": "Karandighi",
+      "nameBn": "Karandighi",
+      "active": true
+    },
+    {
+      "code": "400",
+      "subdivisionCode": "47",
+      "commissionerateCode": "14",
+      "nameEn": "Islampur",
+      "nameBn": "Islampur",
+      "active": true
+    },
+    {
+      "code": "401",
+      "subdivisionCode": "47",
+      "commissionerateCode": "14",
+      "nameEn": "Chakulia",
+      "nameBn": "Chakulia",
+      "active": true
+    },
+    {
+      "code": "402",
+      "subdivisionCode": "47",
+      "commissionerateCode": "14",
+      "nameEn": "Chopra",
+      "nameBn": "Chopra",
+      "active": true
+    },
+    {
+      "code": "403",
+      "subdivisionCode": "47",
+      "commissionerateCode": "14",
+      "nameEn": "Goalpokher",
+      "nameBn": "Goalpokher",
+      "active": true
+    },
+    {
+      "code": "404",
+      "subdivisionCode": "47",
+      "commissionerateCode": "14",
+      "nameEn": "Dalkhola",
+      "nameBn": "Dalkhola",
+      "active": true
+    },
+    {
+      "code": "318",
+      "subdivisionCode": "35",
+      "nameEn": "Gazole",
+      "nameBn": "Gazole",
+      "active": true
+    },
+    {
+      "code": "319",
+      "subdivisionCode": "35",
+      "nameEn": "Bamongola",
+      "nameBn": "Bamongola",
+      "active": true
+    },
+    {
+      "code": "320",
+      "subdivisionCode": "35",
+      "nameEn": "Habibpur",
+      "nameBn": "Habibpur",
+      "active": true
+    },
+    {
+      "code": "321",
+      "subdivisionCode": "35",
+      "nameEn": "Malda",
+      "nameBn": "Malda",
+      "active": true
+    },
+    {
+      "code": "322",
+      "subdivisionCode": "35",
+      "nameEn": "English Bazar",
+      "nameBn": "English Bazar",
+      "active": true
+    },
+    {
+      "code": "323",
+      "subdivisionCode": "35",
+      "nameEn": "Manikchak",
+      "nameBn": "Manikchak",
+      "active": true
+    },
+    {
+      "code": "324",
+      "subdivisionCode": "35",
+      "nameEn": "Kaliachak",
+      "nameBn": "Kaliachak",
+      "active": true
+    },
+    {
+      "code": "325",
+      "subdivisionCode": "35",
+      "nameEn": "Baisnabnagar",
+      "nameBn": "Baisnabnagar",
+      "active": true
+    },
+    {
+      "code": "326",
+      "subdivisionCode": "35",
+      "nameEn": "Bhutni",
+      "nameBn": "Bhutni",
+      "active": true
+    },
+    {
+      "code": "327",
+      "subdivisionCode": "35",
+      "nameEn": "Mothabari",
+      "nameBn": "Mothabari",
+      "active": true
+    },
+    {
+      "code": "328",
+      "subdivisionCode": "36",
+      "nameEn": "Chanchal",
+      "nameBn": "Chanchal",
+      "active": true
+    },
+    {
+      "code": "329",
+      "subdivisionCode": "36",
+      "nameEn": "Ratua",
+      "nameBn": "Ratua",
+      "active": true
+    },
+    {
+      "code": "330",
+      "subdivisionCode": "36",
+      "nameEn": "Harishchandrapur",
+      "nameBn": "Harishchandrapur",
+      "active": true
+    },
+    {
+      "code": "331",
+      "subdivisionCode": "36",
+      "nameEn": "Pukhuria",
+      "nameBn": "Pukhuria",
+      "active": true
+    },
+    {
+      "code": "405",
+      "subdivisionCode": "48",
+      "nameEn": "Balurghat",
+      "nameBn": "Balurghat",
+      "active": true
+    },
+    {
+      "code": "406",
+      "subdivisionCode": "48",
+      "nameEn": "Kumarganj",
+      "nameBn": "Kumarganj",
+      "active": true
+    },
+    {
+      "code": "407",
+      "subdivisionCode": "48",
+      "nameEn": "Hili",
+      "nameBn": "Hili",
+      "active": true
+    },
+    {
+      "code": "408",
+      "subdivisionCode": "48",
+      "nameEn": "Tapan",
+      "nameBn": "Tapan",
+      "active": true
+    },
+    {
+      "code": "529",
+      "subdivisionCode": "48",
+      "nameEn": "Patiram",
+      "nameBn": "Patiram",
+      "active": true
+    },
+    {
+      "code": "409",
+      "subdivisionCode": "49",
+      "nameEn": "Gangarampur",
+      "nameBn": "Gangarampur",
+      "active": true
+    },
+    {
+      "code": "410",
+      "subdivisionCode": "49",
+      "nameEn": "Banshihari",
+      "nameBn": "Banshihari",
+      "active": true
+    },
+    {
+      "code": "411",
+      "subdivisionCode": "49",
+      "nameEn": "Harirampur",
+      "nameBn": "Harirampur",
+      "active": true
+    },
+    {
+      "code": "412",
+      "subdivisionCode": "49",
+      "nameEn": "Kushmandi",
+      "nameBn": "Kushmandi",
+      "active": true
+    },
+    {
+      "code": "267",
+      "subdivisionCode": "29",
+      "nameEn": "Tamluk",
+      "nameBn": "Tamluk",
+      "active": true
+    },
+    {
+      "code": "268",
+      "subdivisionCode": "29",
+      "nameEn": "Kolaghat",
+      "nameBn": "Kolaghat",
+      "active": true
+    },
+    {
+      "code": "269",
+      "subdivisionCode": "29",
+      "nameEn": "Panskura",
+      "nameBn": "Panskura",
+      "active": true
+    },
+    {
+      "code": "270",
+      "subdivisionCode": "29",
+      "nameEn": "Chandipur",
+      "nameBn": "Chandipur",
+      "active": true
+    },
+    {
+      "code": "271",
+      "subdivisionCode": "29",
+      "nameEn": "Nandakumar",
+      "nameBn": "Nandakumar",
+      "active": true
+    },
+    {
+      "code": "272",
+      "subdivisionCode": "29",
+      "nameEn": "Moyna",
+      "nameBn": "Moyna",
+      "active": true
+    },
+    {
+      "code": "273",
+      "subdivisionCode": "30",
+      "nameEn": "Contai",
+      "nameBn": "Contai",
+      "active": true
+    },
+    {
+      "code": "274",
+      "subdivisionCode": "30",
+      "nameEn": "Digha",
+      "nameBn": "Digha",
+      "active": true
+    },
+    {
+      "code": "275",
+      "subdivisionCode": "30",
+      "nameEn": "Digha Mohana Coastal",
+      "nameBn": "Digha Mohana Coastal",
+      "active": true
+    },
+    {
+      "code": "276",
+      "subdivisionCode": "30",
+      "nameEn": "Talpatighat Coastal",
+      "nameBn": "Talpatighat Coastal",
+      "active": true
+    },
+    {
+      "code": "277",
+      "subdivisionCode": "30",
+      "nameEn": "Junput Coastal",
+      "nameBn": "Junput Coastal",
+      "active": true
+    },
+    {
+      "code": "278",
+      "subdivisionCode": "30",
+      "nameEn": "Ramnagar",
+      "nameBn": "Ramnagar",
+      "active": true
+    },
+    {
+      "code": "279",
+      "subdivisionCode": "30",
+      "nameEn": "Marisda",
+      "nameBn": "Marisda",
+      "active": true
+    },
+    {
+      "code": "280",
+      "subdivisionCode": "30",
+      "nameEn": "Bhupatinagar",
+      "nameBn": "Bhupatinagar",
+      "active": true
+    },
+    {
+      "code": "281",
+      "subdivisionCode": "30",
+      "nameEn": "Khejuri",
+      "nameBn": "Khejuri",
+      "active": true
+    },
+    {
+      "code": "282",
+      "subdivisionCode": "30",
+      "nameEn": "Mandarmini Coastal",
+      "nameBn": "Mandarmini Coastal",
+      "active": true
+    },
+    {
+      "code": "283",
+      "subdivisionCode": "31",
+      "nameEn": "Haldia",
+      "nameBn": "Haldia",
+      "active": true
+    },
+    {
+      "code": "284",
+      "subdivisionCode": "31",
+      "nameEn": "Mahisadal",
+      "nameBn": "Mahisadal",
+      "active": true
+    },
+    {
+      "code": "285",
+      "subdivisionCode": "31",
+      "nameEn": "Bhabanipur",
+      "nameBn": "Bhabanipur",
+      "active": true
+    },
+    {
+      "code": "286",
+      "subdivisionCode": "31",
+      "nameEn": "Durgachak",
+      "nameBn": "Durgachak",
+      "active": true
+    },
+    {
+      "code": "287",
+      "subdivisionCode": "31",
+      "nameEn": "Sutahata",
+      "nameBn": "Sutahata",
+      "active": true
+    },
+    {
+      "code": "288",
+      "subdivisionCode": "31",
+      "nameEn": "Nandigram",
+      "nameBn": "Nandigram",
+      "active": true
+    },
+    {
+      "code": "289",
+      "subdivisionCode": "31",
+      "nameEn": "Nayachar Coastal",
+      "nameBn": "Nayachar Coastal",
+      "active": true
+    },
+    {
+      "code": "290",
+      "subdivisionCode": "32",
+      "nameEn": "Egra",
+      "nameBn": "Egra",
+      "active": true
+    },
+    {
+      "code": "291",
+      "subdivisionCode": "32",
+      "nameEn": "Bhagwanpur",
+      "nameBn": "Bhagwanpur",
+      "active": true
+    },
+    {
+      "code": "292",
+      "subdivisionCode": "32",
+      "nameEn": "Patashpur",
+      "nameBn": "Patashpur",
+      "active": true
+    },
+    {
+      "code": "192",
+      "subdivisionCode": "17",
+      "nameEn": "Kotwali",
+      "nameBn": "Kotwali",
+      "active": true
+    },
+    {
+      "code": "193",
+      "subdivisionCode": "17",
+      "nameEn": "Keshpur",
+      "nameBn": "Keshpur",
+      "active": true
+    },
+    {
+      "code": "194",
+      "subdivisionCode": "17",
+      "nameEn": "Garbeta",
+      "nameBn": "Garbeta",
+      "active": true
+    },
+    {
+      "code": "195",
+      "subdivisionCode": "17",
+      "nameEn": "Goaltore",
+      "nameBn": "Goaltore",
+      "active": true
+    },
+    {
+      "code": "196",
+      "subdivisionCode": "17",
+      "nameEn": "Salboni",
+      "nameBn": "Salboni",
+      "active": true
+    },
+    {
+      "code": "197",
+      "subdivisionCode": "17",
+      "nameEn": "Anandapur",
+      "nameBn": "Anandapur",
+      "active": true
+    },
+    {
+      "code": "198",
+      "subdivisionCode": "17",
+      "nameEn": "Gurguripal",
+      "nameBn": "Gurguripal",
+      "active": true
+    },
+    {
+      "code": "199",
+      "subdivisionCode": "18",
+      "nameEn": "Kharagpur (Town)",
+      "nameBn": "Kharagpur (Town)",
+      "active": true
+    },
+    {
+      "code": "200",
+      "subdivisionCode": "18",
+      "nameEn": "Kharagpur(Local)",
+      "nameBn": "Kharagpur(Local)",
+      "active": true
+    },
+    {
+      "code": "201",
+      "subdivisionCode": "18",
+      "nameEn": "Narayangarh",
+      "nameBn": "Narayangarh",
+      "active": true
+    },
+    {
+      "code": "202",
+      "subdivisionCode": "18",
+      "nameEn": "Keshiary",
+      "nameBn": "Keshiary",
+      "active": true
+    },
+    {
+      "code": "203",
+      "subdivisionCode": "18",
+      "nameEn": "Sabang",
+      "nameBn": "Sabang",
+      "active": true
+    },
+    {
+      "code": "204",
+      "subdivisionCode": "18",
+      "nameEn": "Pingla",
+      "nameBn": "Pingla",
+      "active": true
+    },
+    {
+      "code": "205",
+      "subdivisionCode": "18",
+      "nameEn": "Debra",
+      "nameBn": "Debra",
+      "active": true
+    },
+    {
+      "code": "206",
+      "subdivisionCode": "18",
+      "nameEn": "Belda",
+      "nameBn": "Belda",
+      "active": true
+    },
+    {
+      "code": "207",
+      "subdivisionCode": "18",
+      "nameEn": "Dantan",
+      "nameBn": "Dantan",
+      "active": true
+    },
+    {
+      "code": "208",
+      "subdivisionCode": "18",
+      "nameEn": "Mohanpur",
+      "nameBn": "Mohanpur",
+      "active": true
+    },
+    {
+      "code": "209",
+      "subdivisionCode": "19",
+      "nameEn": "Ghatal",
+      "nameBn": "Ghatal",
+      "active": true
+    },
+    {
+      "code": "210",
+      "subdivisionCode": "19",
+      "nameEn": "Chadrakona",
+      "nameBn": "Chadrakona",
+      "active": true
+    },
+    {
+      "code": "211",
+      "subdivisionCode": "19",
+      "nameEn": "Daspur",
+      "nameBn": "Daspur",
+      "active": true
+    },
+    {
+      "code": "349",
+      "subdivisionCode": "40",
+      "nameEn": "Bankura",
+      "nameBn": "Bankura",
+      "active": true
+    },
+    {
+      "code": "350",
+      "subdivisionCode": "40",
+      "nameEn": "Beliatore",
+      "nameBn": "Beliatore",
+      "active": true
+    },
+    {
+      "code": "351",
+      "subdivisionCode": "40",
+      "nameEn": "Borjora",
+      "nameBn": "Borjora",
+      "active": true
+    },
+    {
+      "code": "352",
+      "subdivisionCode": "40",
+      "nameEn": "Chhatna",
+      "nameBn": "Chhatna",
+      "active": true
+    },
+    {
+      "code": "353",
+      "subdivisionCode": "40",
+      "nameEn": "Gangajalghati",
+      "nameBn": "Gangajalghati",
+      "active": true
+    },
+    {
+      "code": "354",
+      "subdivisionCode": "40",
+      "nameEn": "Onda",
+      "nameBn": "Onda",
+      "active": true
+    },
+    {
+      "code": "355",
+      "subdivisionCode": "40",
+      "nameEn": "Mejia",
+      "nameBn": "Mejia",
+      "active": true
+    },
+    {
+      "code": "356",
+      "subdivisionCode": "40",
+      "nameEn": "Saltora",
+      "nameBn": "Saltora",
+      "active": true
+    },
+    {
+      "code": "357",
+      "subdivisionCode": "41",
+      "nameEn": "Bishnupur",
+      "nameBn": "Bishnupur",
+      "active": true
+    },
+    {
+      "code": "358",
+      "subdivisionCode": "41",
+      "nameEn": "Patrasayer",
+      "nameBn": "Patrasayer",
+      "active": true
+    },
+    {
+      "code": "359",
+      "subdivisionCode": "41",
+      "nameEn": "Indus",
+      "nameBn": "Indus",
+      "active": true
+    },
+    {
+      "code": "360",
+      "subdivisionCode": "41",
+      "nameEn": "Kotulpur",
+      "nameBn": "Kotulpur",
+      "active": true
+    },
+    {
+      "code": "361",
+      "subdivisionCode": "41",
+      "nameEn": "Joypur",
+      "nameBn": "Joypur",
+      "active": true
+    },
+    {
+      "code": "362",
+      "subdivisionCode": "41",
+      "nameEn": "Sonamukhi",
+      "nameBn": "Sonamukhi",
+      "active": true
+    },
+    {
+      "code": "363",
+      "subdivisionCode": "42",
+      "nameEn": "Khatra",
+      "nameBn": "Khatra",
+      "active": true
+    },
+    {
+      "code": "364",
+      "subdivisionCode": "42",
+      "nameEn": "Indpur",
+      "nameBn": "Indpur",
+      "active": true
+    },
+    {
+      "code": "365",
+      "subdivisionCode": "42",
+      "nameEn": "Barikul",
+      "nameBn": "Barikul",
+      "active": true
+    },
+    {
+      "code": "366",
+      "subdivisionCode": "42",
+      "nameEn": "Raipur",
+      "nameBn": "Raipur",
+      "active": true
+    },
+    {
+      "code": "367",
+      "subdivisionCode": "42",
+      "nameEn": "Ranibandh",
+      "nameBn": "Ranibandh",
+      "active": true
+    },
+    {
+      "code": "368",
+      "subdivisionCode": "42",
+      "nameEn": "Sarenga",
+      "nameBn": "Sarenga",
+      "active": true
+    },
+    {
+      "code": "369",
+      "subdivisionCode": "42",
+      "nameEn": "Simlapal",
+      "nameBn": "Simlapal",
+      "active": true
+    },
+    {
+      "code": "370",
+      "subdivisionCode": "42",
+      "nameEn": "Taldangra",
+      "nameBn": "Taldangra",
+      "active": true
+    },
+    {
+      "code": "371",
+      "subdivisionCode": "42",
+      "nameEn": "Hirbandh",
+      "nameBn": "Hirbandh",
+      "active": true
+    },
+    {
+      "code": "447",
+      "subdivisionCode": "59",
+      "nameEn": "Hura",
+      "nameBn": "Hura",
+      "active": true
+    },
+    {
+      "code": "452",
+      "subdivisionCode": "59",
+      "nameEn": "Purulia (Town)",
+      "nameBn": "Purulia (Town)",
+      "active": true
+    },
+    {
+      "code": "453",
+      "subdivisionCode": "59",
+      "nameEn": "Purulia (Muffasil)",
+      "nameBn": "Purulia (Muffasil)",
+      "active": true
+    },
+    {
+      "code": "454",
+      "subdivisionCode": "59",
+      "nameEn": "Arsha",
+      "nameBn": "Arsha",
+      "active": true
+    },
+    {
+      "code": "456",
+      "subdivisionCode": "59",
+      "nameEn": "Balarampur",
+      "nameBn": "Balarampur",
+      "active": true
+    },
+    {
+      "code": "504",
+      "subdivisionCode": "59",
+      "nameEn": "Tamna",
+      "nameBn": "Tamna",
+      "active": true
+    },
+    {
+      "code": "446",
+      "subdivisionCode": "60",
+      "nameEn": "Bandwan",
+      "nameBn": "Bandwan",
+      "active": true
+    },
+    {
+      "code": "448",
+      "subdivisionCode": "60",
+      "nameEn": "Manbazar",
+      "nameBn": "Manbazar",
+      "active": true
+    },
+    {
+      "code": "449",
+      "subdivisionCode": "60",
+      "nameEn": "Kenda",
+      "nameBn": "Kenda",
+      "active": true
+    },
+    {
+      "code": "450",
+      "subdivisionCode": "60",
+      "nameEn": "Puncha",
+      "nameBn": "Puncha",
+      "active": true
+    },
+    {
+      "code": "451",
+      "subdivisionCode": "60",
+      "nameEn": "Boro",
+      "nameBn": "Boro",
+      "active": true
+    },
+    {
+      "code": "457",
+      "subdivisionCode": "60",
+      "nameEn": "Barabazar",
+      "nameBn": "Barabazar",
+      "active": true
+    },
+    {
+      "code": "461",
+      "subdivisionCode": "61",
+      "nameEn": "Raghunathpur",
+      "nameBn": "Raghunathpur",
+      "active": true
+    },
+    {
+      "code": "463",
+      "subdivisionCode": "61",
+      "nameEn": "Adra",
+      "nameBn": "Adra",
+      "active": true
+    },
+    {
+      "code": "464",
+      "subdivisionCode": "61",
+      "nameEn": "Neturia",
+      "nameBn": "Neturia",
+      "active": true
+    },
+    {
+      "code": "465",
+      "subdivisionCode": "61",
+      "nameEn": "Para",
+      "nameBn": "Para",
+      "active": true
+    },
+    {
+      "code": "466",
+      "subdivisionCode": "61",
+      "nameEn": "Santaldih",
+      "nameBn": "Santaldih",
+      "active": true
+    },
+    {
+      "code": "467",
+      "subdivisionCode": "61",
+      "nameEn": "Santuri",
+      "nameBn": "Santuri",
+      "active": true
+    },
+    {
+      "code": "534",
+      "subdivisionCode": "61",
+      "nameEn": "Kashipur",
+      "nameBn": "Kashipur",
+      "active": true
+    },
+    {
+      "code": "455",
+      "subdivisionCode": "69",
+      "nameEn": "Baghmundi",
+      "nameBn": "Baghmundi",
+      "active": true
+    },
+    {
+      "code": "458",
+      "subdivisionCode": "69",
+      "nameEn": "Jaypur",
+      "nameBn": "Jaypur",
+      "active": true
+    },
+    {
+      "code": "459",
+      "subdivisionCode": "69",
+      "nameEn": "Jhalda",
+      "nameBn": "Jhalda",
+      "active": true
+    },
+    {
+      "code": "460",
+      "subdivisionCode": "69",
+      "nameEn": "Kotshila",
+      "nameBn": "Kotshila",
+      "active": true
+    },
+    {
+      "code": "468",
+      "subdivisionCode": "62",
+      "nameEn": "Burdwan (Kotwali)",
+      "nameBn": "Burdwan (Kotwali)",
+      "active": true
+    },
+    {
+      "code": "469",
+      "subdivisionCode": "62",
+      "nameEn": "Galsi",
+      "nameBn": "Galsi",
+      "active": true
+    },
+    {
+      "code": "470",
+      "subdivisionCode": "62",
+      "nameEn": "Bhatar",
+      "nameBn": "Bhatar",
+      "active": true
+    },
+    {
+      "code": "471",
+      "subdivisionCode": "62",
+      "nameEn": "Ausgram",
+      "nameBn": "Ausgram",
+      "active": true
+    },
+    {
+      "code": "472",
+      "subdivisionCode": "62",
+      "nameEn": "Memari",
+      "nameBn": "Memari",
+      "active": true
+    },
+    {
+      "code": "473",
+      "subdivisionCode": "62",
+      "nameEn": "Jamalpur",
+      "nameBn": "Jamalpur",
+      "active": true
+    },
+    {
+      "code": "474",
+      "subdivisionCode": "62",
+      "nameEn": "Raina",
+      "nameBn": "Raina",
+      "active": true
+    },
+    {
+      "code": "475",
+      "subdivisionCode": "62",
+      "nameEn": "Madhabdihi",
+      "nameBn": "Madhabdihi",
+      "active": true
+    },
+    {
+      "code": "476",
+      "subdivisionCode": "62",
+      "nameEn": "Khandaghosh",
+      "nameBn": "Khandaghosh",
+      "active": true
+    },
+    {
+      "code": "477",
+      "subdivisionCode": "62",
+      "nameEn": "Shaktigarh",
+      "nameBn": "Shaktigarh",
+      "active": true
+    },
+    {
+      "code": "478",
+      "subdivisionCode": "62",
+      "nameEn": "Dewandighi",
+      "nameBn": "Dewandighi",
+      "active": true
+    },
+    {
+      "code": "479",
+      "subdivisionCode": "63",
+      "nameEn": "Katwa",
+      "nameBn": "Katwa",
+      "active": true
+    },
+    {
+      "code": "480",
+      "subdivisionCode": "63",
+      "nameEn": "Mongolkote",
+      "nameBn": "Mongolkote",
+      "active": true
+    },
+    {
+      "code": "481",
+      "subdivisionCode": "63",
+      "nameEn": "Ketugram",
+      "nameBn": "Ketugram",
+      "active": true
+    },
+    {
+      "code": "482",
+      "subdivisionCode": "64",
+      "nameEn": "Kalna",
+      "nameBn": "Kalna",
+      "active": true
+    },
+    {
+      "code": "483",
+      "subdivisionCode": "64",
+      "nameEn": "Purbasthali",
+      "nameBn": "Purbasthali",
+      "active": true
+    },
+    {
+      "code": "484",
+      "subdivisionCode": "64",
+      "nameEn": "Nadan Ghat",
+      "nameBn": "Nadan Ghat",
+      "active": true
+    },
+    {
+      "code": "485",
+      "subdivisionCode": "64",
+      "nameEn": "Monteswar",
+      "nameBn": "Monteswar",
+      "active": true
+    },
+    {
+      "code": "221",
+      "subdivisionCode": "21",
+      "commissionerateCode": "9",
+      "nameEn": "Chinsurah",
+      "nameBn": "Chinsurah",
+      "active": true
+    },
+    {
+      "code": "222",
+      "subdivisionCode": "21",
+      "commissionerateCode": "11",
+      "nameEn": "Mogra",
+      "nameBn": "Mogra",
+      "active": true
+    },
+    {
+      "code": "223",
+      "subdivisionCode": "21",
+      "commissionerateCode": "11",
+      "nameEn": "Balagarh",
+      "nameBn": "Balagarh",
+      "active": true
+    },
+    {
+      "code": "224",
+      "subdivisionCode": "21",
+      "commissionerateCode": "11",
+      "nameEn": "Pandua",
+      "nameBn": "Pandua",
+      "active": true
+    },
+    {
+      "code": "225",
+      "subdivisionCode": "21",
+      "commissionerateCode": "11",
+      "nameEn": "Polba",
+      "nameBn": "Polba",
+      "active": true
+    },
+    {
+      "code": "226",
+      "subdivisionCode": "21",
+      "commissionerateCode": "11",
+      "nameEn": "Dadpur",
+      "nameBn": "Dadpur",
+      "active": true
+    },
+    {
+      "code": "227",
+      "subdivisionCode": "21",
+      "commissionerateCode": "11",
+      "nameEn": "Dhaniakhali",
+      "nameBn": "Dhaniakhali",
+      "active": true
+    },
+    {
+      "code": "228",
+      "subdivisionCode": "21",
+      "commissionerateCode": "11",
+      "nameEn": "Gurap",
+      "nameBn": "Gurap",
+      "active": true
+    },
+    {
+      "code": "229",
+      "subdivisionCode": "22",
+      "commissionerateCode": "9",
+      "nameEn": "Chandannagar",
+      "nameBn": "Chandannagar",
+      "active": true
+    },
+    {
+      "code": "230",
+      "subdivisionCode": "22",
+      "commissionerateCode": "9",
+      "nameEn": "Bhadreswar",
+      "nameBn": "Bhadreswar",
+      "active": true
+    },
+    {
+      "code": "231",
+      "subdivisionCode": "22",
+      "commissionerateCode": "11",
+      "nameEn": "Singur",
+      "nameBn": "Singur",
+      "active": true
+    },
+    {
+      "code": "232",
+      "subdivisionCode": "22",
+      "commissionerateCode": "11",
+      "nameEn": "Haripal",
+      "nameBn": "Haripal",
+      "active": true
+    },
+    {
+      "code": "233",
+      "subdivisionCode": "22",
+      "commissionerateCode": "11",
+      "nameEn": "Tarakeswar",
+      "nameBn": "Tarakeswar",
+      "active": true
+    },
+    {
+      "code": "234",
+      "subdivisionCode": "23",
+      "commissionerateCode": "9",
+      "nameEn": "Serampore",
+      "nameBn": "Serampore",
+      "active": true
+    },
+    {
+      "code": "235",
+      "subdivisionCode": "23",
+      "commissionerateCode": "9",
+      "nameEn": "Uttarpara",
+      "nameBn": "Uttarpara",
+      "active": true
+    },
+    {
+      "code": "236",
+      "subdivisionCode": "23",
+      "commissionerateCode": "11",
+      "nameEn": "Chanditala",
+      "nameBn": "Chanditala",
+      "active": true
+    },
+    {
+      "code": "237",
+      "subdivisionCode": "23",
+      "commissionerateCode": "9",
+      "nameEn": "Dankuni",
+      "nameBn": "Dankuni",
+      "active": true
+    },
+    {
+      "code": "238",
+      "subdivisionCode": "23",
+      "commissionerateCode": "11",
+      "nameEn": "Jangipara",
+      "nameBn": "Jangipara",
+      "active": true
+    },
+    {
+      "code": "239",
+      "subdivisionCode": "23",
+      "commissionerateCode": "9",
+      "nameEn": "Rishra",
+      "nameBn": "Rishra",
+      "active": true
+    },
+    {
+      "code": "240",
+      "subdivisionCode": "24",
+      "commissionerateCode": "11",
+      "nameEn": "Arambagh",
+      "nameBn": "Arambagh",
+      "active": true
+    },
+    {
+      "code": "241",
+      "subdivisionCode": "24",
+      "commissionerateCode": "11",
+      "nameEn": "Pursurah",
+      "nameBn": "Pursurah",
+      "active": true
+    },
+    {
+      "code": "242",
+      "subdivisionCode": "24",
+      "commissionerateCode": "11",
+      "nameEn": "Khanakul",
+      "nameBn": "Khanakul",
+      "active": true
+    },
+    {
+      "code": "243",
+      "subdivisionCode": "24",
+      "commissionerateCode": "11",
+      "nameEn": "Goghat",
+      "nameBn": "Goghat",
+      "active": true
+    },
+    {
+      "code": "372",
+      "subdivisionCode": "43",
+      "nameEn": "Suri",
+      "nameBn": "Suri",
+      "active": true
+    },
+    {
+      "code": "373",
+      "subdivisionCode": "43",
+      "nameEn": "Sadaipur",
+      "nameBn": "Sadaipur",
+      "active": true
+    },
+    {
+      "code": "374",
+      "subdivisionCode": "43",
+      "nameEn": "Rajnagar",
+      "nameBn": "Rajnagar",
+      "active": true
+    },
+    {
+      "code": "375",
+      "subdivisionCode": "43",
+      "nameEn": "Khayrasole",
+      "nameBn": "Khayrasole",
+      "active": true
+    },
+    {
+      "code": "376",
+      "subdivisionCode": "43",
+      "nameEn": "Md.Bazar",
+      "nameBn": "Md.Bazar",
+      "active": true
+    },
+    {
+      "code": "377",
+      "subdivisionCode": "43",
+      "nameEn": "Kankartala",
+      "nameBn": "Kankartala",
+      "active": true
+    },
+    {
+      "code": "378",
+      "subdivisionCode": "43",
+      "nameEn": "Sainthia",
+      "nameBn": "Sainthia",
+      "active": true
+    },
+    {
+      "code": "379",
+      "subdivisionCode": "43",
+      "nameEn": "Dubrajpur",
+      "nameBn": "Dubrajpur",
+      "active": true
+    },
+    {
+      "code": "380",
+      "subdivisionCode": "43",
+      "nameEn": "Lokpur",
+      "nameBn": "Lokpur",
+      "active": true
+    },
+    {
+      "code": "381",
+      "subdivisionCode": "43",
+      "nameEn": "Chandrapur",
+      "nameBn": "Chandrapur",
+      "active": true
+    },
+    {
+      "code": "382",
+      "subdivisionCode": "44",
+      "nameEn": "Nalhati",
+      "nameBn": "Nalhati",
+      "active": true
+    },
+    {
+      "code": "383",
+      "subdivisionCode": "44",
+      "nameEn": "Rampurhat",
+      "nameBn": "Rampurhat",
+      "active": true
+    },
+    {
+      "code": "384",
+      "subdivisionCode": "44",
+      "nameEn": "Margram",
+      "nameBn": "Margram",
+      "active": true
+    },
+    {
+      "code": "385",
+      "subdivisionCode": "44",
+      "nameEn": "Mayureswar",
+      "nameBn": "Mayureswar",
+      "active": true
+    },
+    {
+      "code": "386",
+      "subdivisionCode": "44",
+      "nameEn": "Tarapith",
+      "nameBn": "Tarapith",
+      "active": true
+    },
+    {
+      "code": "387",
+      "subdivisionCode": "44",
+      "nameEn": "Murarai",
+      "nameBn": "Murarai",
+      "active": true
+    },
+    {
+      "code": "388",
+      "subdivisionCode": "44",
+      "nameEn": "Mollarpur",
+      "nameBn": "Mollarpur",
+      "active": true
+    },
+    {
+      "code": "531",
+      "subdivisionCode": "44",
+      "nameEn": "Paikar",
+      "nameBn": "Paikar",
+      "active": true
+    },
+    {
+      "code": "389",
+      "subdivisionCode": "45",
+      "nameEn": "Illambazar",
+      "nameBn": "Illambazar",
+      "active": true
+    },
+    {
+      "code": "390",
+      "subdivisionCode": "45",
+      "nameEn": "Panrui",
+      "nameBn": "Panrui",
+      "active": true
+    },
+    {
+      "code": "391",
+      "subdivisionCode": "45",
+      "nameEn": "Labpur",
+      "nameBn": "Labpur",
+      "active": true
+    },
+    {
+      "code": "392",
+      "subdivisionCode": "45",
+      "nameEn": "Santiniketan",
+      "nameBn": "Santiniketan",
+      "active": true
+    },
+    {
+      "code": "393",
+      "subdivisionCode": "45",
+      "nameEn": "Nanoor",
+      "nameBn": "Nanoor",
+      "active": true
+    },
+    {
+      "code": "394",
+      "subdivisionCode": "45",
+      "nameEn": "Bolpur",
+      "nameBn": "Bolpur",
+      "active": true
+    },
+    {
+      "code": "530",
+      "subdivisionCode": "45",
+      "nameEn": "Kirnahar",
+      "nameBn": "Kirnahar",
+      "active": true
+    },
+    {
+      "code": "341",
+      "subdivisionCode": "39",
+      "nameEn": "Alipurduar",
+      "nameBn": "Alipurduar",
+      "active": true
+    },
+    {
+      "code": "342",
+      "subdivisionCode": "39",
+      "nameEn": "Samuktala",
+      "nameBn": "Samuktala",
+      "active": true
+    },
+    {
+      "code": "343",
+      "subdivisionCode": "39",
+      "nameEn": "Kumargram",
+      "nameBn": "Kumargram",
+      "active": true
+    },
+    {
+      "code": "344",
+      "subdivisionCode": "39",
+      "nameEn": "Kalchini",
+      "nameBn": "Kalchini",
+      "active": true
+    },
+    {
+      "code": "345",
+      "subdivisionCode": "39",
+      "nameEn": "Jaigaon",
+      "nameBn": "Jaigaon",
+      "active": true
+    },
+    {
+      "code": "346",
+      "subdivisionCode": "39",
+      "nameEn": "Falakata",
+      "nameBn": "Falakata",
+      "active": true
+    },
+    {
+      "code": "347",
+      "subdivisionCode": "39",
+      "nameEn": "Birpara",
+      "nameBn": "Birpara",
+      "active": true
+    },
+    {
+      "code": "348",
+      "subdivisionCode": "39",
+      "nameEn": "Madarihat",
+      "nameBn": "Madarihat",
+      "active": true
+    },
+    {
+      "code": "65",
+      "subdivisionCode": "11",
+      "commissionerateCode": "4",
+      "nameEn": "Bhangore",
+      "nameBn": "Bhangore",
+      "active": true
+    },
+    {
+      "code": "66",
+      "subdivisionCode": "11",
+      "commissionerateCode": "4",
+      "nameEn": "Uttar Kashipur",
+      "nameBn": "Uttar Kashipur",
+      "active": true
+    },
+    {
+      "code": "86",
+      "subdivisionCode": "11",
+      "nameEn": "Kolkata Leather Complex",
+      "nameBn": "Kolkata Leather Complex",
+      "active": true
+    },
+    {
+      "code": "87",
+      "subdivisionCode": "11",
+      "nameEn": "Rajabagan",
+      "nameBn": "Rajabagan",
+      "active": true
+    },
+    {
+      "code": "88",
+      "subdivisionCode": "11",
+      "nameEn": "Pragati Maidan",
+      "nameBn": "Pragati Maidan",
+      "active": true
+    },
+    {
+      "code": "89",
+      "subdivisionCode": "11",
+      "nameEn": "Anandapur",
+      "nameBn": "Anandapur",
+      "active": true
+    },
+    {
+      "code": "90",
+      "subdivisionCode": "11",
+      "nameEn": "Amherst Street",
+      "nameBn": "Amherst Street",
+      "active": true
+    },
+    {
+      "code": "91",
+      "subdivisionCode": "11",
+      "nameEn": "Beniapukur",
+      "nameBn": "Beniapukur",
+      "active": true
+    },
+    {
+      "code": "92",
+      "subdivisionCode": "11",
+      "nameEn": "Bowbazar",
+      "nameBn": "Bowbazar",
+      "active": true
+    },
+    {
+      "code": "93",
+      "subdivisionCode": "11",
+      "nameEn": "Burrabazar",
+      "nameBn": "Burrabazar",
+      "active": true
+    },
+    {
+      "code": "94",
+      "subdivisionCode": "11",
+      "nameEn": "Burtolla",
+      "nameBn": "Burtolla",
+      "active": true
+    },
+    {
+      "code": "95",
+      "subdivisionCode": "11",
+      "nameEn": "Girish Park",
+      "nameBn": "Girish Park",
+      "active": true
+    },
+    {
+      "code": "96",
+      "subdivisionCode": "11",
+      "nameEn": "Hare Street",
+      "nameBn": "Hare Street",
+      "active": true
+    },
+    {
+      "code": "97",
+      "subdivisionCode": "11",
+      "nameEn": "Hastings",
+      "nameBn": "Hastings",
+      "active": true
+    },
+    {
+      "code": "98",
+      "subdivisionCode": "11",
+      "nameEn": "Jorabagan",
+      "nameBn": "Jorabagan",
+      "active": true
+    },
+    {
+      "code": "99",
+      "subdivisionCode": "11",
+      "nameEn": "Jorasanko",
+      "nameBn": "Jorasanko",
+      "active": true
+    },
+    {
+      "code": "100",
+      "subdivisionCode": "11",
+      "nameEn": "Maidan",
+      "nameBn": "Maidan",
+      "active": true
+    },
+    {
+      "code": "101",
+      "subdivisionCode": "11",
+      "nameEn": "New Market",
+      "nameBn": "New Market",
+      "active": true
+    },
+    {
+      "code": "102",
+      "subdivisionCode": "11",
+      "nameEn": "Muchipara",
+      "nameBn": "Muchipara",
+      "active": true
+    },
+    {
+      "code": "103",
+      "subdivisionCode": "11",
+      "nameEn": "North Port",
+      "nameBn": "North Port",
+      "active": true
+    },
+    {
+      "code": "104",
+      "subdivisionCode": "11",
+      "nameEn": "Park Street",
+      "nameBn": "Park Street",
+      "active": true
+    },
+    {
+      "code": "105",
+      "subdivisionCode": "11",
+      "nameEn": "Posta",
+      "nameBn": "Posta",
+      "active": true
+    },
+    {
+      "code": "106",
+      "subdivisionCode": "11",
+      "nameEn": "Shakespeare Sarani",
+      "nameBn": "Shakespeare Sarani",
+      "active": true
+    },
+    {
+      "code": "107",
+      "subdivisionCode": "11",
+      "nameEn": "Shyampukur",
+      "nameBn": "Shyampukur",
+      "active": true
+    },
+    {
+      "code": "108",
+      "subdivisionCode": "11",
+      "nameEn": "South Port",
+      "nameBn": "South Port",
+      "active": true
+    },
+    {
+      "code": "109",
+      "subdivisionCode": "11",
+      "nameEn": "Taltala",
+      "nameBn": "Taltala",
+      "active": true
+    },
+    {
+      "code": "110",
+      "subdivisionCode": "11",
+      "nameEn": "Taltala (W)",
+      "nameBn": "Taltala (W)",
+      "active": true
+    },
+    {
+      "code": "111",
+      "subdivisionCode": "11",
+      "nameEn": "Ultadanga (W)",
+      "nameBn": "Ultadanga (W)",
+      "active": true
+    },
+    {
+      "code": "112",
+      "subdivisionCode": "11",
+      "nameEn": "Amherst Street (W)",
+      "nameBn": "Amherst Street (W)",
+      "active": true
+    },
+    {
+      "code": "113",
+      "subdivisionCode": "11",
+      "nameEn": "Watgunge (W)",
+      "nameBn": "Watgunge (W)",
+      "active": true
+    },
+    {
+      "code": "114",
+      "subdivisionCode": "11",
+      "nameEn": "Tollygunge (W)",
+      "nameBn": "Tollygunge (W)",
+      "active": true
+    },
+    {
+      "code": "115",
+      "subdivisionCode": "11",
+      "nameEn": "Rabindra Sarovar",
+      "nameBn": "Rabindra Sarovar",
+      "active": true
+    },
+    {
+      "code": "116",
+      "subdivisionCode": "11",
+      "nameEn": "Karaya (W)",
+      "nameBn": "Karaya (W)",
+      "active": true
+    },
+    {
+      "code": "117",
+      "subdivisionCode": "11",
+      "nameEn": "Patuli (W)",
+      "nameBn": "Patuli (W)",
+      "active": true
+    },
+    {
+      "code": "118",
+      "subdivisionCode": "11",
+      "nameEn": "Behala (W)",
+      "nameBn": "Behala (W)",
+      "active": true
+    },
+    {
+      "code": "119",
+      "subdivisionCode": "11",
+      "nameEn": "Topsia",
+      "nameBn": "Topsia",
+      "active": true
+    },
+    {
+      "code": "120",
+      "subdivisionCode": "11",
+      "nameEn": "Cossipore",
+      "nameBn": "Cossipore",
+      "active": true
+    },
+    {
+      "code": "121",
+      "subdivisionCode": "11",
+      "nameEn": "Sinthee",
+      "nameBn": "Sinthee",
+      "active": true
+    },
+    {
+      "code": "122",
+      "subdivisionCode": "11",
+      "nameEn": "Chitpur",
+      "nameBn": "Chitpur",
+      "active": true
+    },
+    {
+      "code": "123",
+      "subdivisionCode": "11",
+      "nameEn": "Tala",
+      "nameBn": "Tala",
+      "active": true
+    },
+    {
+      "code": "124",
+      "subdivisionCode": "11",
+      "nameEn": "Manictala",
+      "nameBn": "Manictala",
+      "active": true
+    },
+    {
+      "code": "125",
+      "subdivisionCode": "11",
+      "nameEn": "Ultadanga",
+      "nameBn": "Ultadanga",
+      "active": true
+    },
+    {
+      "code": "126",
+      "subdivisionCode": "11",
+      "nameEn": "Beliaghata",
+      "nameBn": "Beliaghata",
+      "active": true
+    },
+    {
+      "code": "127",
+      "subdivisionCode": "11",
+      "nameEn": "Phoolbagan",
+      "nameBn": "Phoolbagan",
+      "active": true
+    },
+    {
+      "code": "128",
+      "subdivisionCode": "11",
+      "nameEn": "Narkeldanga",
+      "nameBn": "Narkeldanga",
+      "active": true
+    },
+    {
+      "code": "129",
+      "subdivisionCode": "11",
+      "nameEn": "Entally",
+      "nameBn": "Entally",
+      "active": true
+    },
+    {
+      "code": "130",
+      "subdivisionCode": "11",
+      "nameEn": "Tangra",
+      "nameBn": "Tangra",
+      "active": true
+    },
+    {
+      "code": "131",
+      "subdivisionCode": "11",
+      "nameEn": "Jadavpur",
+      "nameBn": "Jadavpur",
+      "active": true
+    },
+    {
+      "code": "132",
+      "subdivisionCode": "11",
+      "nameEn": "Regent Park",
+      "nameBn": "Regent Park",
+      "active": true
+    },
+    {
+      "code": "133",
+      "subdivisionCode": "11",
+      "nameEn": "Behala",
+      "nameBn": "Behala",
+      "active": true
+    },
+    {
+      "code": "134",
+      "subdivisionCode": "11",
+      "nameEn": "Tiljala",
+      "nameBn": "Tiljala",
+      "active": true
+    },
+    {
+      "code": "135",
+      "subdivisionCode": "11",
+      "nameEn": "Puba Jadavpur",
+      "nameBn": "Puba Jadavpur",
+      "active": true
+    },
+    {
+      "code": "136",
+      "subdivisionCode": "11",
+      "nameEn": "Kasba",
+      "nameBn": "Kasba",
+      "active": true
+    },
+    {
+      "code": "137",
+      "subdivisionCode": "11",
+      "nameEn": "Thakurpukur",
+      "nameBn": "Thakurpukur",
+      "active": true
+    },
+    {
+      "code": "138",
+      "subdivisionCode": "11",
+      "nameEn": "Metiabruz",
+      "nameBn": "Metiabruz",
+      "active": true
+    },
+    {
+      "code": "139",
+      "subdivisionCode": "11",
+      "nameEn": "Nadial",
+      "nameBn": "Nadial",
+      "active": true
+    },
+    {
+      "code": "140",
+      "subdivisionCode": "11",
+      "nameEn": "Ballygunge",
+      "nameBn": "Ballygunge",
+      "active": true
+    },
+    {
+      "code": "141",
+      "subdivisionCode": "11",
+      "nameEn": "Gariahat",
+      "nameBn": "Gariahat",
+      "active": true
+    },
+    {
+      "code": "142",
+      "subdivisionCode": "11",
+      "nameEn": "Bhowanipore",
+      "nameBn": "Bhowanipore",
+      "active": true
+    },
+    {
+      "code": "143",
+      "subdivisionCode": "11",
+      "nameEn": "Kalighat",
+      "nameBn": "Kalighat",
+      "active": true
+    },
+    {
+      "code": "144",
+      "subdivisionCode": "11",
+      "nameEn": "Tollygunge",
+      "nameBn": "Tollygunge",
+      "active": true
+    },
+    {
+      "code": "145",
+      "subdivisionCode": "11",
+      "nameEn": "Lake",
+      "nameBn": "Lake",
+      "active": true
+    },
+    {
+      "code": "146",
+      "subdivisionCode": "11",
+      "nameEn": "Charu Market",
+      "nameBn": "Charu Market",
+      "active": true
+    },
+    {
+      "code": "147",
+      "subdivisionCode": "11",
+      "nameEn": "Alipore",
+      "nameBn": "Alipore",
+      "active": true
+    },
+    {
+      "code": "148",
+      "subdivisionCode": "11",
+      "nameEn": "New Alipore",
+      "nameBn": "New Alipore",
+      "active": true
+    },
+    {
+      "code": "149",
+      "subdivisionCode": "11",
+      "nameEn": "Chetla",
+      "nameBn": "Chetla",
+      "active": true
+    },
+    {
+      "code": "150",
+      "subdivisionCode": "11",
+      "nameEn": "Karaya",
+      "nameBn": "Karaya",
+      "active": true
+    },
+    {
+      "code": "151",
+      "subdivisionCode": "11",
+      "nameEn": "Watgunge",
+      "nameBn": "Watgunge",
+      "active": true
+    },
+    {
+      "code": "152",
+      "subdivisionCode": "11",
+      "nameEn": "Garden Reach",
+      "nameBn": "Garden Reach",
+      "active": true
+    },
+    {
+      "code": "153",
+      "subdivisionCode": "11",
+      "nameEn": "Taratala",
+      "nameBn": "Taratala",
+      "active": true
+    },
+    {
+      "code": "154",
+      "subdivisionCode": "11",
+      "nameEn": "Ekbalpore",
+      "nameBn": "Ekbalpore",
+      "active": true
+    },
+    {
+      "code": "155",
+      "subdivisionCode": "11",
+      "nameEn": "West Port",
+      "nameBn": "West Port",
+      "active": true
+    },
+    {
+      "code": "156",
+      "subdivisionCode": "11",
+      "nameEn": "Haridevpur",
+      "nameBn": "Haridevpur",
+      "active": true
+    },
+    {
+      "code": "157",
+      "subdivisionCode": "11",
+      "nameEn": "Bansdroni",
+      "nameBn": "Bansdroni",
+      "active": true
+    },
+    {
+      "code": "158",
+      "subdivisionCode": "11",
+      "nameEn": "Garfa",
+      "nameBn": "Garfa",
+      "active": true
+    },
+    {
+      "code": "159",
+      "subdivisionCode": "11",
+      "nameEn": "Netaji Nagar",
+      "nameBn": "Netaji Nagar",
+      "active": true
+    },
+    {
+      "code": "160",
+      "subdivisionCode": "11",
+      "nameEn": "Parnashree",
+      "nameBn": "Parnashree",
+      "active": true
+    },
+    {
+      "code": "161",
+      "subdivisionCode": "11",
+      "nameEn": "Patuli",
+      "nameBn": "Patuli",
+      "active": true
+    },
+    {
+      "code": "162",
+      "subdivisionCode": "11",
+      "nameEn": "Sarsuna",
+      "nameBn": "Sarsuna",
+      "active": true
+    },
+    {
+      "code": "163",
+      "subdivisionCode": "11",
+      "nameEn": "Survey Park",
+      "nameBn": "Survey Park",
+      "active": true
+    },
+    {
+      "code": "164",
+      "subdivisionCode": "11",
+      "nameEn": "Panchasayar",
+      "nameBn": "Panchasayar",
+      "active": true
+    },
+    {
+      "code": "532",
+      "subdivisionCode": "11",
+      "nameEn": "Golf Green",
+      "nameBn": "Golf Green",
+      "active": true
+    },
+    {
+      "code": "535",
+      "subdivisionCode": "11",
+      "nameEn": "Hatishala",
+      "nameBn": "Hatishala",
+      "active": true
+    },
+    {
+      "code": "536",
+      "subdivisionCode": "11",
+      "nameEn": "Polerhat",
+      "nameBn": "Polerhat",
+      "active": true
+    },
+    {
+      "code": "537",
+      "subdivisionCode": "11",
+      "nameEn": "Bijoyganj Bazar",
+      "nameBn": "Bijoyganj Bazar",
+      "active": true
+    },
+    {
+      "code": "538",
+      "subdivisionCode": "11",
+      "nameEn": "Madhabpur",
+      "nameBn": "Madhabpur",
+      "active": true
+    },
+    {
+      "code": "539",
+      "subdivisionCode": "11",
+      "nameEn": "Chandaneswar",
+      "nameBn": "Chandaneswar",
+      "active": true
+    },
+    {
+      "code": "212",
+      "subdivisionCode": "20",
+      "nameEn": "Jhargram",
+      "nameBn": "Jhargram",
+      "active": true
+    },
+    {
+      "code": "213",
+      "subdivisionCode": "20",
+      "nameEn": "Jamboni",
+      "nameBn": "Jamboni",
+      "active": true
+    },
+    {
+      "code": "214",
+      "subdivisionCode": "20",
+      "nameEn": "Binpur",
+      "nameBn": "Binpur",
+      "active": true
+    },
+    {
+      "code": "215",
+      "subdivisionCode": "20",
+      "nameEn": "Belpahari",
+      "nameBn": "Belpahari",
+      "active": true
+    },
+    {
+      "code": "216",
+      "subdivisionCode": "20",
+      "nameEn": "Lalgarh",
+      "nameBn": "Lalgarh",
+      "active": true
+    },
+    {
+      "code": "217",
+      "subdivisionCode": "20",
+      "nameEn": "Gopiballavpur",
+      "nameBn": "Gopiballavpur",
+      "active": true
+    },
+    {
+      "code": "218",
+      "subdivisionCode": "20",
+      "nameEn": "Beliabera",
+      "nameBn": "Beliabera",
+      "active": true
+    },
+    {
+      "code": "219",
+      "subdivisionCode": "20",
+      "nameEn": "Sankrail",
+      "nameBn": "Sankrail",
+      "active": true
+    },
+    {
+      "code": "220",
+      "subdivisionCode": "20",
+      "nameEn": "Nayagram",
+      "nameBn": "Nayagram",
+      "active": true
+    },
+    {
+      "code": "443",
+      "subdivisionCode": "58",
+      "nameEn": "Kalimpong",
+      "nameBn": "Kalimpong",
+      "active": true
+    },
+    {
+      "code": "444",
+      "subdivisionCode": "58",
+      "nameEn": "Gorubathan",
+      "nameBn": "Gorubathan",
+      "active": true
+    },
+    {
+      "code": "445",
+      "subdivisionCode": "58",
+      "nameEn": "Jaldakha",
+      "nameBn": "Jaldakha",
+      "active": true
+    },
+    {
+      "code": "526",
+      "subdivisionCode": "58",
+      "nameEn": "Lava",
+      "nameBn": "Lava",
+      "active": true
+    },
+    {
+      "code": "527",
+      "subdivisionCode": "58",
+      "nameEn": "Pedong",
+      "nameBn": "Pedong",
+      "active": true
+    },
+    {
+      "code": "528",
+      "subdivisionCode": "58",
+      "nameEn": "Reang",
+      "nameBn": "Reang",
+      "active": true
+    },
+    {
+      "code": "486",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Asansol (North)",
+      "nameBn": "Asansol (North)",
+      "active": true
+    },
+    {
+      "code": "487",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Asansol (South)",
+      "nameBn": "Asansol (South)",
+      "active": true
+    },
+    {
+      "code": "488",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Raniganj",
+      "nameBn": "Raniganj",
+      "active": true
+    },
+    {
+      "code": "489",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Jamuria",
+      "nameBn": "Jamuria",
+      "active": true
+    },
+    {
+      "code": "490",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Hirapur",
+      "nameBn": "Hirapur",
+      "active": true
+    },
+    {
+      "code": "491",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Barabani",
+      "nameBn": "Barabani",
+      "active": true
+    },
+    {
+      "code": "492",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Chittaranjan",
+      "nameBn": "Chittaranjan",
+      "active": true
+    },
+    {
+      "code": "493",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Salanpur",
+      "nameBn": "Salanpur",
+      "active": true
+    },
+    {
+      "code": "494",
+      "subdivisionCode": "65",
+      "commissionerateCode": "1",
+      "nameEn": "Kulti",
+      "nameBn": "Kulti",
+      "active": true
+    },
+    {
+      "code": "495",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "Durgapur",
+      "nameBn": "Durgapur",
+      "active": true
+    },
+    {
+      "code": "496",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "Cokeoven",
+      "nameBn": "Cokeoven",
+      "active": true
+    },
+    {
+      "code": "497",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "New Township",
+      "nameBn": "New Township",
+      "active": true
+    },
+    {
+      "code": "498",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "Andal",
+      "nameBn": "Andal",
+      "active": true
+    },
+    {
+      "code": "499",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "Bud Bud",
+      "nameBn": "Bud Bud",
+      "active": true
+    },
+    {
+      "code": "500",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "Pandaveswar",
+      "nameBn": "Pandaveswar",
+      "active": true
+    },
+    {
+      "code": "501",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "Kanksa",
+      "nameBn": "Kanksa",
+      "active": true
+    },
+    {
+      "code": "502",
+      "subdivisionCode": "66",
+      "commissionerateCode": "1",
+      "nameEn": "Lauda (Faridpur)",
+      "nameBn": "Lauda (Faridpur)",
+      "active": true
+    }
+  ]
+}
