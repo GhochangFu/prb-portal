@@ -2,7 +2,7 @@
 // of 57 characters with no 0, O, 1, l and I. Each character comes from crypto.randomBytes.
 import { randomBytes } from 'node:crypto';
 
-export const FIRST_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+export const FIRST_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; // gitleaks:allow
 
 const LENGTH = 20;
 // 228 is 4 times 57. A byte from 228 up is refused, so each character has the same chance.
