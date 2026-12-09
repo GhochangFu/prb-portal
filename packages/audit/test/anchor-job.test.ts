@@ -1084,7 +1084,9 @@ describe('runAuditAnchor', () => {
     expect(
       anchorOf(anchorsOf(await anchorObjects(root, bucket)), DRIVE_A, 'audit_change')?.seq,
     ).toBe(max);
-  }, 300_000);
+    // The seed of the large table must be cheap: on the shared CI runner the test took more than
+    // 300 s with 50 000 audited inserts and their link (main after #30).
+  }, 30_000);
 
   it('TC-R1-41-21 a second and a third run of the same hour put new keys, and no key gets a second version', async () => {
     const { bucket, store } = await fresh();
