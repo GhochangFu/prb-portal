@@ -82,4 +82,34 @@ describe('main.js', () => {
       expect(stderr + stdout).not.toContain(secret);
     }
   });
+
+  it('TC-R1-40-11 (otp) main.js stops on a bad endpoint', async () => {
+    const child = spawn(process.execPath, [mainJs], {
+      env: {
+        PATH: process.env.PATH,
+        NODE_ENV: 'test',
+        OTP_PORT: '39127',
+        REDIS_URL: 'redis://localhost:6379',
+        OTP_DIRECTORY_DATABASE_URL: 'postgres://prb_otp_dir@127.0.0.1:1/prb_central',
+        LOG_LEVEL: 'info',
+        OTEL_EXPORTER_OTLP_ENDPOINT: 'ftp://user:otel-pw-5531@otel-collector:4318',
+        ...notifyTestEnv(),
+        ...accountTestEnv(),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
+    child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
+    const code = await new Promise<number | null>((resolve) => child.on('exit', resolve));
+    clearTimeout(timer);
+    expect(code).toBe(1);
+    expect(stderr).toBe('Invalid or missing settings: OTEL_EXPORTER_OTLP_ENDPOINT\n');
+    expect(stdout).toBe('');
+    for (const secret of ['otel-pw-5531', 'otel-collector']) {
+      expect(stderr + stdout).not.toContain(secret);
+    }
+  });
 });

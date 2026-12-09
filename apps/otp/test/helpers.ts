@@ -25,6 +25,7 @@ export function testConfig(redisUrl: string, directoryDatabaseUrl = DIRECTORY_UR
     portalOrigin: ORIGIN,
     otp: loadOtpConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
     botCheck: loadBotCheckConfig({ NODE_ENV: 'test', ...accountTestEnv() }),
+    telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
   };
 }
 

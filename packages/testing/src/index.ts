@@ -16,3 +16,8 @@ export { staffTestEnv } from './staff-env.js';
 export type { StaffTestEnv } from './staff-env.js';
 export { startOtlpReceiver } from './otlp-receiver.js';
 export type { OtlpReceiver, OtlpRequest } from './otlp-receiver.js';
+export { freePort } from './free-port.js';
+export { startEntry, waitForHttp } from './entry-process.js';
+export type { EntryProcess } from './entry-process.js';
+export { otlpPoints, otlpSpans } from './otlp-decode.js';
+export type { OtlpPoint, OtlpSpan } from './otlp-decode.js';

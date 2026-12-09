@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import { ConfigError } from '@prb/config';
 import { loadOtpConfig } from '@prb/notify';
+import { loadTelemetryConfig } from '@prb/telemetry';
 import { accountTestEnv, notifyTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadOtpAppConfig } from '../src/config.js';
@@ -102,6 +103,7 @@ describe('loadOtpAppConfig', () => {
       portalOrigin: 'https://portal.prb.example.test',
       otp: loadOtpConfig(env),
       botCheck: loadBotCheckConfig(env),
+      telemetry: loadTelemetryConfig(env),
     });
     expect(loadOtpAppConfig({ ...env, TRUST_PROXY_HOPS: '2' }).trustProxyHops).toBe(2);
     // PORT is the port of the API. It does not replace OTP_PORT.
@@ -307,5 +309,20 @@ describe('loadOtpAppConfig', () => {
     expect(error.variables).toEqual(['OTP_PORT', 'REDIS_QUEUE_URL']);
     expect(error.message).toBe('Invalid or missing settings: OTP_PORT, REDIS_QUEUE_URL');
     expectNoValue(error, ['queue:6379', 'http://queue']);
+  });
+
+  it('TC-R1-40-10 (otp) a bad endpoint is named with the other bad settings', () => {
+    const error = failure(() =>
+      loadOtpAppConfig({
+        ...full(),
+        OTEL_EXPORTER_OTLP_ENDPOINT: 'otel-collector:4318',
+        OTP_PORT: '0',
+      }),
+    );
+    expect(error.variables).toEqual(['OTP_PORT', 'OTEL_EXPORTER_OTLP_ENDPOINT']);
+    expect(error.message).toBe(
+      'Invalid or missing settings: OTP_PORT, OTEL_EXPORTER_OTLP_ENDPOINT',
+    );
+    expectNoValue(error, ['otel-collector', '4318']);
   });
 });
