@@ -40,7 +40,9 @@ row, the anchor job reads again after it takes the advisory lock of the link of 
 at most 10 minutes for a link that runs). Thus a link transaction that started before the run, and
 that commits during the run, gives a point anchor and not an empty anchor. A wait that is longer
 than the lock timeout gives a `failed` table (`55P03`). A table with a linked row takes no lock. See
-TC-R1-41-57 to TC-R1-41-59. TC-R1-41-15 does its own runs.
+TC-R1-41-57 to TC-R1-41-59. TC-R1-41-15 does its own runs. The worker test `TC-R1-41-15 (delayed
+job)` checks the test helper that reads a delayed job: it reads the state of the job first, so
+that the job that it reads has the `failedReason` of the failed attempt.
 
 ## Values that the design does not give (proposals)
 
