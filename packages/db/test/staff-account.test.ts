@@ -173,7 +173,8 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['id', 'uuid', false],
     ['account_id', 'uuid', false],
     ['code', 'text', false],
-    ['drive_code', 'text', false],
+    // R1-08 (0010_duplicate_check): a grant of duplicate.check has no drive.
+    ['drive_code', 'text', true],
     ['board_code', 'text', true],
     ['venue_code', 'text', true],
     ['granted_at', 'timestamp with time zone', false],
@@ -193,8 +194,9 @@ describe('R1-07 the central staff tables', () => {
     await world.stateR();
     const before = await testFolder('central', {}, undefined, { only: await filesBeforeStaff() });
     await migrateCentral({ url: world.migratorUrl, migrationsDir: before });
+    // R1-08: the duplicate file sorts after the staff file.
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: [STAFF_ACCOUNT_MIGRATION],
+      applied: [STAFF_ACCOUNT_MIGRATION, '0010_duplicate_check'],
     });
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -230,6 +232,8 @@ describe('R1-07 the central staff tables', () => {
       expect(keys.rows.map((r) => r.name)).toEqual([
         'staff_account_email_key',
         'staff_permission_grant_active_key',
+        // R1-08 (0010_duplicate_check): 1 active grant with no drive for each account and code.
+        'staff_permission_grant_all_key',
       ]);
 
       const problems = await client.query(

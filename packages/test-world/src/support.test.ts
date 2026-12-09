@@ -93,6 +93,7 @@ describe('the support of the test world', () => {
       '0008_candidate_profile',
       '0008_drive_config_version',
       STAFF_ACCOUNT_MIGRATION,
+      '0010_duplicate_check',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
