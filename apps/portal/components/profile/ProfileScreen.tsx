@@ -16,7 +16,7 @@ import {
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
-import { loadAccount, loadProfile } from '../../lib/candidate-api.server';
+import { SESSION_COOKIE, loadAccount, loadProfile } from '../../lib/candidate-api.server';
 import { logInHref } from '../../lib/profile-paths';
 import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
@@ -34,8 +34,6 @@ import {
 import { PersonalForm } from './PersonalForm';
 import { ProfileSummary } from './ProfileSummary';
 import { SectionRead, type EditableSection } from './SectionRead';
-
-const SESSION_COOKIE = '__Host-prb_session';
 
 const SECTIONS: readonly SectionName[] = [
   'personal',

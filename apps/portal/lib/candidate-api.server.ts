@@ -7,15 +7,20 @@ import { candidateApiUrl } from './portal-env';
 
 export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' };
 
-const SESSION_COOKIE = '__Host-prb_session';
+/** The session cookie of R1-06. The page reads it, and each call to C sends it. */
+export const SESSION_COOKIE = '__Host-prb_session';
+
+/** Each call to C stops after this time; the portal then shows its error page. */
+export const CANDIDATE_API_TIMEOUT_MS = 10_000;
 
 // GET of a path of C with the session. No token, or 401: unauthorized. Each other status that is
-// not 200 throws: the portal shows its error page.
+// not 200, and a timeout, throws: the portal shows its error page.
 async function load(path: string, sessionToken: string | undefined): Promise<Loaded<unknown>> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
   const res = await fetch(`${candidateApiUrl()}${path}`, {
     headers: { cookie: `${SESSION_COOKIE}=${sessionToken}` },
     cache: 'no-store',
+    signal: AbortSignal.timeout(CANDIDATE_API_TIMEOUT_MS),
   });
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
