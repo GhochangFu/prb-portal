@@ -2,18 +2,21 @@
 // rules are in the check functions. An unknown key, a missing key or a wrong JSON type gives
 // { ok: false } with no detail (the API answers bad_request).
 import { z } from 'zod';
-import type { AddressValues } from './address.js';
-import { MASTER_CODE_PATTERN } from './codes.js';
+import type { AddressInput } from './address.js';
+import { MASTER_CODE_PATTERN, STATE_CODE_PATTERN } from './codes.js';
 import type { FormResult } from './codes.js';
 
 const version = z.number().int().min(0).max(2147483647);
-const masterCode = z.string().regex(MASTER_CODE_PATTERN);
+const masterCode = z.string().regex(MASTER_CODE_PATTERN).nullable();
 
+// The 9 keys of an address, in this order. Each key is required; a code or a name can be null.
 const addressValues = z.strictObject({
+  stateCode: z.string().regex(STATE_CODE_PATTERN).nullable(),
   line: z.string(),
   districtCode: masterCode,
-  subdivisionCode: masterCode,
+  districtName: z.string().nullable(),
   policeStationCode: masterCode,
+  policeStationName: z.string().nullable(),
   postOffice: z.string(),
   pinCode: z.string(),
   railwayStation: z.string(),
@@ -69,13 +72,12 @@ export function parsePersonalForm(body: unknown): FormResult<{
   return parseWith(personalForm, body);
 }
 
-export function parseAddressForm(body: unknown): FormResult<
-  { version: number } & {
-    permanent: AddressValues;
-    communicationSameAsPermanent: boolean;
-    communication: AddressValues | null;
-  }
-> {
+export function parseAddressForm(body: unknown): FormResult<{
+  version: number;
+  permanent: AddressInput;
+  communicationSameAsPermanent: boolean;
+  communication: AddressInput | null;
+}> {
   return parseWith(addressForm, body);
 }
 

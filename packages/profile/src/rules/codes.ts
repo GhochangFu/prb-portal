@@ -65,6 +65,8 @@ export const PIN_CODE_PATTERN = /^[1-9][0-9]{5}$/;
 // The maximum lengths in code points, the maximum number of items and the first year.
 export const LIMITS = {
   line: 200,
+  districtName: 100,
+  policeStationName: 100,
   postOffice: 100,
   railwayStation: 100,
   board: 200,

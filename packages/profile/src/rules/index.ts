@@ -30,7 +30,7 @@ export type {
 export { checkPersonal } from './personal.js';
 export type { PersonalValues } from './personal.js';
 export { checkAddress } from './address.js';
-export type { AddressSection, AddressValues } from './address.js';
+export type { AddressInput, AddressSection, AddressValues } from './address.js';
 export { checkEducation, istYearOf } from './education.js';
 export type { EducationItem } from './education.js';
 export { checkLanguages } from './languages.js';
