@@ -8,10 +8,14 @@ import {
 } from '../components/profile/format.js';
 import { logInHref } from '../lib/profile-paths.js';
 
-// ADDR1 with the masters of M0 (the test-case file, section "In all sections").
+const WEST_BENGAL = { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true };
+
+// The view of ADDR1 with the masters of M0 (the test-case file, section "In all sections").
 const ADDR1: AddressView = {
+  state: WEST_BENGAL,
   line: '12/3 Station Road, Ushagram',
   district: { code: 'TD1', nameEn: 'Paschim Bardhaman', nameBn: 'পশ্চিম বর্ধমান', active: true },
+  districtName: null,
   subdivision: { code: 'TS11', nameEn: 'Asansol Sadar', nameBn: 'আসানসোল সদর', active: true },
   policeStation: {
     code: 'TP111',
@@ -19,9 +23,24 @@ const ADDR1: AddressView = {
     nameBn: 'আসানসোল (উত্তর)',
     active: true,
   },
+  policeStationName: null,
   postOffice: 'Ushagram',
   pinCode: '713303',
   railwayStation: 'Asansol Junction',
+};
+
+// The view of ADDR3: an address in another state, with the 2 free-text names.
+const ADDR3: AddressView = {
+  state: { code: 'IN-AS', nameEn: 'Assam', nameBn: 'আসাম', active: true },
+  line: '45 Lake View Road',
+  district: null,
+  districtName: 'Sample District',
+  subdivision: null,
+  policeStation: null,
+  policeStationName: 'Sample Town',
+  postOffice: 'Sample Town',
+  pinCode: '560001',
+  railwayStation: 'Sample Town Halt',
 };
 
 describe('the formats of the profile read view', () => {
@@ -38,10 +57,16 @@ describe('the formats of the profile read view', () => {
     expect(formatMobile('9876500001')).toBe('+91 98765 00001');
     expect(aadhaarMask('2346')).toBe('XXXX XXXX 2346');
     expect(addressLine(ADDR1, 'en')).toBe(
-      '12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303',
+      '12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman, West Bengal 713303',
     );
     expect(addressLine(ADDR1, 'bn')).toBe(
-      '12/3 Station Road, Ushagram, আসানসোল (উত্তর), পশ্চিম বর্ধমান 713303',
+      '12/3 Station Road, Ushagram, আসানসোল (উত্তর), পশ্চিম বর্ধমান, পশ্চিমবঙ্গ 713303',
+    );
+    expect(addressLine(ADDR3, 'en')).toBe(
+      '45 Lake View Road, Sample Town, Sample District, Assam 560001',
+    );
+    expect(addressLine(ADDR3, 'bn')).toBe(
+      '45 Lake View Road, Sample Town, Sample District, আসাম 560001',
     );
   });
 });

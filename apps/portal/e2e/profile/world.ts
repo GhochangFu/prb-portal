@@ -162,9 +162,12 @@ export interface World {
   accountEvents(accountId: string): Promise<Row[]>;
   checkChain(): Promise<ChainCheckResult[]>; // audit_link, then checkAuditChain of the 2 tables
   messages(): Promise<SentMessage[]>;
-  // The stored key ID of the Aadhaar number of the account becomes k9 (no key of the ring), so
-  // each read of the profile gives 500 (TC-R1-12-60). No trigger runs.
-  breakStoredAadhaar(accountId: string): Promise<void>;
+  // BAD(bit) or BAD(k9) of the test-case file on the row of the account, as prb_migrator with
+  // prb.actor_id dba-test and prb.reason test. The stored number does not decrypt.
+  badAadhaar(accountId: string, kind: 'bit' | 'k9'): Promise<void>;
+  // Takes the SELECT right on candidate_profile from prb_app, so each profile read of C gives 500.
+  // reset() gives the right back.
+  breakProfileRead(): Promise<void>;
   // The secret texts: the 5 Aadhaar values, their spaced forms, KEY1, KEY2, and the hex and
   // base64 forms of each stored ciphertext.
   secretTexts(): Promise<string[]>;
@@ -219,7 +222,12 @@ export function openConnections(): Connections {
 
 // A superuser client of prb_central for the time of fn.
 async function asAdmin<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: setting('PRB_E2E_ADMIN_URL') });
+  return asUser('PRB_E2E_ADMIN_URL', fn);
+}
+
+// A client of the URL of the setting for the time of fn.
+async function asUser<T>(url: string, fn: (client: pg.Client) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: setting(url) });
   client.on('error', ignore);
   await client.connect();
   try {
@@ -248,6 +256,8 @@ export function createWorld(connections: Connections): World {
         await c.query('delete from public.district');
         await c.query('delete from public.commissionerate');
         await c.query('delete from public.state');
+        // breakProfileRead takes this right.
+        await c.query('grant select on public.candidate_profile to prb_app');
       });
       await loadMasters(migratorDb, { fileText: m0Text, reason: 'R1-12 e2e seed' });
       await redis.flushdb();
@@ -353,13 +363,27 @@ export function createWorld(connections: Connections): World {
         .filter((line) => line !== '')
         .map((line) => JSON.parse(line) as SentMessage);
     },
-    breakStoredAadhaar: (accountId) =>
-      asAdmin(async (c) => {
-        await c.query('set session_replication_role = replica');
+    badAadhaar: (accountId, kind) =>
+      asUser('PRB_E2E_MIGRATOR_URL', async (c) => {
+        await c.query('begin');
         await c.query(
-          "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1::uuid",
+          "select set_config('prb.actor_id', 'dba-test', true), set_config('prb.reason', 'test', true)",
+        );
+        const result = await c.query(
+          kind === 'k9'
+            ? "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1::uuid"
+            : 'update public.candidate_profile set aadhaar_ciphertext = set_byte(aadhaar_ciphertext, 20, get_byte(aadhaar_ciphertext, 20) # 1) where account_id = $1::uuid',
           [accountId],
         );
+        if (result.rowCount !== 1) {
+          await c.query('rollback');
+          throw new Error(`BAD(${kind}) changed ${String(result.rowCount)} rows`);
+        }
+        await c.query('commit');
+      }),
+    breakProfileRead: () =>
+      asAdmin(async (c) => {
+        await c.query('revoke select on public.candidate_profile from prb_app');
       }),
     async secretTexts() {
       const stored = await asAdmin(async (c) => {

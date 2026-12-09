@@ -65,7 +65,7 @@ test.describe('the profile read view', () => {
       ["Father's name", 'SUBRATA MONDAL'],
       ["Mother's name", 'MITA MONDAL'],
       ['Gender', 'Female'],
-      ['Category', 'Other Backward Classes (OBC-A)'],
+      ['Category', 'Other Backward Classes (OBC)'],
     ];
     for (const [label, value] of rows) {
       await expect(rowValue(personal, label), label).toHaveText(value);
@@ -81,7 +81,7 @@ test.describe('the profile read view', () => {
 
     const address = section(page, 'address');
     await expect(rowValue(address, 'Permanent address')).toHaveText(
-      '12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303',
+      '12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman, West Bengal 713303',
     );
     await expect(rowValue(address, 'Address for communication')).toHaveText(
       'Same as the permanent address',

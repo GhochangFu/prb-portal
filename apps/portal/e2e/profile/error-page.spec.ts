@@ -28,11 +28,11 @@ test('R1-12 base: an error of C shows the error page of the portal in the langua
   page,
   world,
 }) => {
-  const account = await world.seedAccount(A1);
+  await world.seedAccount(A1);
   await world.logIn(page, A1);
   await world.api(page).full();
   // Each GET of the profile from C now gives 500.
-  await world.breakStoredAadhaar(account.id);
+  await world.breakProfileRead();
   expect((await page.request.get('/candidate/v1/profile')).status()).toBe(500);
 
   for (const [path, lang] of [
