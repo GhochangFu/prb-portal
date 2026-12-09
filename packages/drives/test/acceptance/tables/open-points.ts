@@ -442,7 +442,7 @@ export const TC_87_C: readonly (CopyCase & { reference: string })[] = [
   },
 ];
 
-/** TC-R1-10-88 (a): the 2 drives, their values and their band (born 1995-06-15, service H). */
+/** TC-R1-10-88 (a): the 2 drives, their values and their band (born 1990-06-15, outside the normal band). */
 export const TC_88_A_DRIVES: readonly {
   exam: 32 | 34;
   values: Values;
@@ -451,13 +451,13 @@ export const TC_88_A_DRIVES: readonly {
 }[] = [
   {
     exam: 32,
-    values: { ...person('G', 'M', '36', '1995-06-15'), service_group: 'H' },
-    bandId: 'hg_g_mf',
+    values: { ...person('G', 'M', '36', '1990-06-15'), service_group: 'C' },
+    bandId: 'cv',
     fee: G_FULL_32,
   },
   {
     exam: 34,
-    values: { ...person('A', 'F', '36', '1995-06-15'), service_group: 'H' },
+    values: { ...person('A', 'F', '36', '1990-06-15'), service_group: 'H' },
     bandId: 'ex_hv',
     fee: { rowId: 'fee_full', online: 17000, esahaj: 19300 },
   },
@@ -469,10 +469,12 @@ export const TC_88_A_DAYS = [0, 28, 29] as const;
 
 /**
  * TC-R1-10-88 (b): a test-only copy of exam 34 with the reference 2024-03-31 (O12). A, F, 36,
- * service H 3/1/0. O12 follows the owner decision O4 (2026-12-08): whole years. The month of the
- * service does not count, so `min_age_after_service` has `bornOnOrBefore` 2024-03-31 − 21 years =
- * 2003-03-31. Legacy: born 2003-03-01 is 21 on 2024-03-31; 21 − 3 = 18: eligible. Born 2003-04-01
- * is 20; 20 − 3 = 17: not eligible.
+ * service H 16/1/0. O12 follows the owner decision O4 (2026-12-08): whole years. The month of the
+ * service does not count, so `min_age_after_service` has `bornOnOrBefore` 2024-03-31 − 34 years =
+ * 1990-03-31. Legacy: born 1990-03-01 is 34 on 2024-03-31; 34 − 16 = 18: eligible. Born 1990-04-01
+ * is 33; 33 − 16 = 17: not eligible. Owner rule O4 "normal band wins" (2026-12-09): the service
+ * rules apply only outside the normal band `abo_mf` (born on or after 1991-03-31 for this
+ * reference), so each birth date is in 1990.
  */
 export const TC_88_B_REFERENCE = '2024-03-31';
 
@@ -480,12 +482,12 @@ function case88b(born: string, outcome: 'meets' | 'does_not_meet'): CopyCase {
   const eligible = outcome === 'meets';
   return {
     id: `c34-88-b-${born}`,
-    note: `TC-R1-10-88 (b): reference 2024-03-31, service 3/1/0, born ${born}`,
+    note: `TC-R1-10-88 (b): reference 2024-03-31, service 16/1/0, born ${born}`,
     values: {
       ...baseValues(34),
       ...person('A', 'F', '36', born),
       service_group: 'H',
-      service_years: 3,
+      service_years: 16,
       service_months: 1,
       service_days: 0,
     },
@@ -500,7 +502,7 @@ function case88b(born: string, outcome: 'meets' | 'does_not_meet'): CopyCase {
         {
           ruleId: 'min_age_after_service',
           outcome,
-          limits: { minYears: 18, bornOnOrBefore: '2003-03-31' },
+          limits: { minYears: 18, bornOnOrBefore: '1990-03-31' },
         },
         { ruleId: 'service_group_wb', outcome: 'meets' },
       ],
@@ -511,10 +513,10 @@ function case88b(born: string, outcome: 'meets' | 'does_not_meet'): CopyCase {
 }
 
 export const TC_88_B: readonly CopyCase[] = [
-  case88b('2003-02-28', 'meets'),
-  { ...case88b('2003-03-01', 'meets'), legacy: { overall: 'eligible' }, openPoint: 'O12' },
+  case88b('1990-02-28', 'meets'),
+  { ...case88b('1990-03-01', 'meets'), legacy: { overall: 'eligible' }, openPoint: 'O12' },
   {
-    ...case88b('2003-04-01', 'does_not_meet'),
+    ...case88b('1990-04-01', 'does_not_meet'),
     legacy: { overall: 'not_eligible' },
     openPoint: 'O12',
   },

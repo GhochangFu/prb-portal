@@ -421,23 +421,23 @@ describe('TC-R1-10-78 to TC-R1-10-89 the open points', () => {
     // the end of the month do not change the limit.
     for (const result of b.results) {
       const rule = result.rules.find((entry) => entry.ruleId === 'min_age_after_service');
-      expect(rule?.limits?.bornOnOrBefore, result.id).toBe('2003-03-31');
+      expect(rule?.limits?.bornOnOrBefore, result.id).toBe('1990-03-31');
     }
     expect(
-      resultIn(b, 'c34-88-b-2003-02-28').rules.find(
+      resultIn(b, 'c34-88-b-1990-02-28').rules.find(
         (rule) => rule.ruleId === 'min_age_after_service',
       )?.outcome,
     ).toBe('meets');
     expect(b.openPointResults).toStrictEqual([
       {
-        candidateId: 'c34-88-b-2003-03-01',
+        candidateId: 'c34-88-b-1990-03-01',
         openPoint: 'O12',
         legacy: { overall: 'eligible' },
         actual: { overall: 'eligible' },
         differsFromLegacy: false,
       },
       {
-        candidateId: 'c34-88-b-2003-04-01',
+        candidateId: 'c34-88-b-1990-04-01',
         openPoint: 'O12',
         legacy: { overall: 'not_eligible' },
         actual: { overall: 'not_eligible' },

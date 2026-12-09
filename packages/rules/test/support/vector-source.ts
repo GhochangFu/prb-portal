@@ -72,6 +72,16 @@ function s1With(...changes: Change[]): JsonObject {
   });
 }
 
+/**
+ * S1 without the normal band `ur`. Owner rule O4 "normal band wins" (2026-12-09, R1-10 PR #36): a
+ * UR candidate inside `ur` meets the age check whatever the service claim, so the vectors of the
+ * service rules (TC-R1-09-51, TC-R1-09-70) remove `ur` and the band `cv` decides.
+ */
+function withoutUr(config: JsonObject): void {
+  const age = config.age as { bands: { id: string }[] };
+  age.bands = age.bands.filter((band) => band.id !== 'ur');
+}
+
 function setBand(id: string, change: { minYears?: number; maxYears?: number }): Change {
   return (config) => {
     Object.assign(bandOf(config, id), change);
@@ -1066,13 +1076,10 @@ function formVectors(): Vector[] {
       result({
         valuesUsed: home,
         ...shown(SERVICE_IDS),
-        eligibility: eligibility(
-          'not_eligible',
-          age('ex_hv'),
-          minService(10, 'meets'),
-          afterService('does_not_meet', '2000-06-15', 10, '1996-01-01'),
-          minPercent(),
-        ),
+        // Owner rule O4 "normal band wins" (2026-12-09): born 2000-06-15 is inside the normal band
+        // ur, so the home guard meets the age check and the service rules do not apply (it was
+        // not_eligible: 23 - 10 < 18 in the band ex_hv).
+        eligibility: eligibility('eligible', age('ur'), minPercent()),
         requiredDocuments: ['service_cert'],
       }),
     ),
@@ -1491,7 +1498,7 @@ function serviceVectors(): Vector[] {
       evalVector(
         `tc51-${name}`,
         51,
-        s1(),
+        s1With(withoutUr),
         values,
         result({
           valuesUsed: values,
@@ -1820,7 +1827,7 @@ function serviceLengthVectors(): Vector[] {
   const list: Vector[] = [];
   // Service values that are not normalised (months above 11, days above 29) and a negative
   // service value. The service fields permit them; band cv needs 1 year of service.
-  const tc70Config = s1With((config) => {
+  const tc70Config = s1With(withoutUr, (config) => {
     Object.assign(fieldOf(config, 'service_years'), { min: -5 });
     Object.assign(fieldOf(config, 'service_months'), { min: -5, max: 20 });
     Object.assign(fieldOf(config, 'service_days'), { max: 500 });

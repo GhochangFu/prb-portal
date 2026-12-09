@@ -334,6 +334,7 @@ export const TC_86: readonly AcceptanceCase[] = [
   {
     id: '86-a-h',
     exam: 32,
+    // Born inside the normal band g_mf: owner rule O4 (2026-12-09) gives the normal band.
     note: 'TC-R1-10-86 (a): service H with 5/0/0, the 3 service fields',
     values: {
       ...person('G', 'M', '36'),
@@ -342,7 +343,7 @@ export const TC_86: readonly AcceptanceCase[] = [
       service_months: 0,
       service_days: 0,
     },
-    expected: meets('eligible', 'hg_g_mf', [], {
+    expected: meets('eligible', 'g_mf', [], {
       fieldErrors: [],
       ...fields(after(SHOWN_32, 'service_group', SERVICE_FIELDS), ['graduation_year']),
     }),

@@ -14,6 +14,12 @@ export interface BandRow {
   band: string;
   a: string;
   b: string;
+  /**
+   * P6S only: the normal band of the category and gender (the band of service group N). Owner
+   * rule O4 "normal band wins" (2026-12-09): a birth date inside it meets the age check with that
+   * band, and the service rules do not apply.
+   */
+  normal?: { band: string; a: string; b: string };
 }
 
 /** An acceptance table: the drive, the values that all its rows share, and its rows. */
@@ -43,6 +49,11 @@ export function row(
     entry.serviceGroup = serviceGroup;
   }
   return entry;
+}
+
+/** The row with the normal band of its category and gender (P6S, typed by hand). */
+export function withNormal(entry: BandRow, band: string, a: string, b: string): BandRow {
+  return { ...entry, normal: { band, a, b } };
 }
 
 const SERVICE_E_5: Values = {

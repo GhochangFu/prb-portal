@@ -217,10 +217,46 @@ function p6Candidates(table: BandTable, row: BandRow): CandidateSource[] {
   });
 }
 
+/** The normal band of a P6S row when the birth date is inside it (both ends included). */
+function normalOf(row: BandRow, birthDate: string): BandRow['normal'] | undefined {
+  const normal = row.normal;
+  return normal !== undefined && normal.a <= birthDate && birthDate <= normal.b
+    ? normal
+    : undefined;
+}
+
 /** The 6 candidates of a P6S row. */
 function p6sCandidates(table: BandTable, row: BandRow): CandidateSource[] {
   return SIDES.map(({ side, label, birth }) => {
     const edge = P6S[side];
+    const normal = normalOf(row, birth(row));
+    if (normal !== undefined) {
+      // Owner rule O4 "normal band wins" (2026-12-09): the normal band, no service rule.
+      return {
+        id: `c${String(table.exam)}-${row.row}-${side}`,
+        note: `Table ${String(table.table)} row ${row.row}, ${label}, service ${String(edge.serviceYears)}/0/0, inside the normal band ${normal.band}`,
+        values: {
+          ...rowValues(table, row, birth(row)),
+          service_years: edge.serviceYears,
+          service_months: 0,
+          service_days: 0,
+        },
+        expected: {
+          overall: 'eligible',
+          ageResult: 'meets',
+          bandId: normal.band,
+          limits: { bornOnOrAfter: normal.a, bornOnOrBefore: normal.b },
+          rules: [
+            { ruleId: 'age', outcome: 'meets' },
+            { ruleId: 'service_group_wb', outcome: 'meets' },
+          ],
+          failedRules: [],
+          fieldErrors: [],
+          fee: feeOf(table.exam, row.category),
+          requiredDocuments: [],
+        },
+      };
+    }
     const bornOnOrBefore =
       edge.serviceYears === 5 ? AGE_AFTER_SERVICE_LIMIT.a : AGE_AFTER_SERVICE_LIMIT.b;
     return {
@@ -398,6 +434,9 @@ function tc67Candidates(): CandidateSource[] {
 
 /** A candidate of Table 72 or Table 73 in 1 drive. */
 function serviceCandidate(drive: ServiceDrive, entry: ServiceCase): CandidateSource {
+  if (entry.minService === null || entry.ageAfterService === null) {
+    return normalServiceCandidate(drive, entry);
+  }
   const [years, months, days] = entry.service;
   const known = entry.minService !== 'unknown';
   const outcomes = [
@@ -448,6 +487,44 @@ function serviceCandidate(drive: ServiceDrive, entry: ServiceCase): CandidateSou
           ? []
           : [{ path: `values.${entry.aboveMax}`, code: 'above_max' }],
       fee: feeOf(drive.exam, category),
+    },
+  };
+  if (entry.legacyOverall !== undefined) {
+    candidate.legacy = { overall: entry.legacyOverall };
+    candidate.openPoint = 'O4';
+  }
+  return candidate;
+}
+
+/**
+ * A candidate of Table 73 inside the normal band: owner rule O4 "normal band wins" (2026-12-09),
+ * the normal band and no service rule.
+ */
+function normalServiceCandidate(drive: ServiceDrive, entry: ServiceCase): CandidateSource {
+  const [years, months, days] = entry.service;
+  const candidate: CandidateSource = {
+    id: `c${String(drive.exam)}-${entry.id}`,
+    note: `Table ${entry.id.slice(0, 2)} case ${entry.id}, inside the normal band ${drive.normalBandId}; legacy: ${entry.legacy}`,
+    values: {
+      ...baseValues(drive.exam),
+      ...drive.values,
+      service_years: years,
+      service_months: months,
+      service_days: days,
+      birth_date: entry.birthDate,
+    },
+    expected: {
+      overall: entry.overall,
+      ageResult: 'meets',
+      bandId: drive.normalBandId,
+      rules: [
+        { ruleId: 'age', outcome: 'meets' },
+        { ruleId: 'service_group_wb', outcome: 'meets' },
+      ],
+      failedRules: [],
+      unknownRules: [],
+      fieldErrors: [],
+      fee: feeOf(drive.exam, String(drive.values.category)),
     },
   };
   if (entry.legacyOverall !== undefined) {

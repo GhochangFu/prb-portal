@@ -106,10 +106,12 @@ export function sample(id = 'c32-sample'): JsonObject {
 export function passingThree(): JsonObject[] {
   return [
     sample(),
+    // C, born 1990-06-15: outside the normal band g_mf, so the service band cv applies (owner
+    // rule O4, 2026-12-09).
     {
-      id: 'c32-sample-h',
-      values: { ...sample32(), service_group: 'H', service_years: 5 },
-      expected: { overall: 'eligible', ageResult: 'meets', bandId: 'hg_g_mf', fee: FULL_FEE },
+      id: 'c32-sample-cv',
+      values: { ...sample32(), service_group: 'C', service_years: 5, birth_date: '1990-06-15' },
+      expected: { overall: 'eligible', ageResult: 'meets', bandId: 'cv', fee: FULL_FEE },
     },
     {
       id: 'c32-sample-c-f',

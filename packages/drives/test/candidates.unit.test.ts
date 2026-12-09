@@ -559,24 +559,24 @@ describe('TC-R1-10-32 open points', () => {
     testPoint('O4', ['kp_cons_2024', 'wbp_cons_2024']),
   ]);
 
-  // A candidate that fails min_age_after_service (age 20 − 3 = 17). Owner decision O4 (2026-12-08):
-  // whole years; born 2002-10-01 (the case before O4) now meets. The legacy values of these tests
+  // A candidate that fails min_age_after_service (age 30 − 13 = 17). Owner decision O4 (2026-12-08):
+  // whole years. Born outside the normal band g_mf (owner rule O4, 2026-12-09). The legacy values of these tests
   // are made up for the mechanics of the report.
   function o4(): TestCandidate {
     return {
       id: 'c32-o4',
       values: {
         ...sample32(),
-        service_group: 'H',
-        service_years: 3,
+        service_group: 'C',
+        service_years: 13,
         service_months: 6,
         service_days: 0,
-        birth_date: '2003-01-02',
+        birth_date: '1993-06-15',
       },
       expected: {
         overall: 'not_eligible',
         ageResult: 'meets',
-        bandId: 'hg_g_mf',
+        bandId: 'cv',
         fee: { rowId: 'fee_full', online: 17000, esahaj: 19300 },
         failedRules: ['min_age_after_service'],
       },

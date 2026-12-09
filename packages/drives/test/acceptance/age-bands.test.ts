@@ -55,10 +55,16 @@ function expectTable(table: BandTable, count: number): CandidateSource[] {
       candidate.id.startsWith(`c${String(table.exam)}-${entry.row}-`),
     );
     const result = expectResult(code, candidate);
-    expect(result.bandId, candidate.id).toBe(row?.band);
+    // P6S: a birth date inside the normal band of the row gives that band (owner rule O4).
+    const birth = String(candidate.values.birth_date);
+    const normal =
+      row?.normal !== undefined && row.normal.a <= birth && birth <= row.normal.b
+        ? row.normal
+        : undefined;
+    expect(result.bandId, candidate.id).toBe(normal?.band ?? row?.band);
     expect(result.limits, candidate.id).toStrictEqual({
-      bornOnOrAfter: row?.a,
-      bornOnOrBefore: row?.b,
+      bornOnOrAfter: normal?.a ?? row?.a,
+      bornOnOrBefore: normal?.b ?? row?.b,
     });
     expect(result.fee, candidate.id).toStrictEqual(feeOf(table.exam, row?.category ?? ''));
     expect(result.fieldErrors, candidate.id).toStrictEqual([]);
@@ -184,8 +190,18 @@ describe('TC-R1-10-59 to TC-R1-10-71 the age bands of the 4 drives', () => {
   it('TC-R1-10-63 exam 32 Home Guard (Table 63, P6S)', () => {
     const candidates = expectTable(tableOf(P6S_TABLES, 63), 24);
     noLegacy(candidates);
+    // The Home Guard bands of exam 32 have the limits of the normal band (doc 07 §5). Owner rule
+    // O4 "normal band wins" (2026-12-09): each edge inside the band meets with the normal band and
+    // no service rule; only the 2 edges outside (A - 1 day, B + 1 day) keep the Home Guard band.
     for (const candidate of candidates) {
       const result = expectResult('kp_cons_2024', candidate);
+      const outside = /-(a-minus|b-plus)$/.test(candidate.id);
+      expect(result.bandId?.startsWith('hg_'), candidate.id).toBe(outside);
+      if (!outside) {
+        expect(result.overall, candidate.id).toBe('eligible');
+        expect(result.rules.map((entry) => entry.ruleId)).not.toContain('min_service');
+        continue;
+      }
       const rule = result.rules.find((entry) => entry.ruleId === 'min_age_after_service');
       const aSide = candidate.values.service_years === 5;
       expect(rule?.limits?.bornOnOrBefore, candidate.id).toBe(
@@ -198,9 +214,26 @@ describe('TC-R1-10-59 to TC-R1-10-71 the age bands of the 4 drives', () => {
   it('TC-R1-10-64 exam 32 civic volunteer (Table 64, P6S)', () => {
     const candidates = expectTable(tableOf(P6S_TABLES, 64), 18);
     noLegacy(candidates);
+    // Owner rule O4 "normal band wins" (2026-12-09): B - 1 day and B are inside the normal band;
+    // in row 64-03 (C, T: band ct 1989-01-01 to 2006-01-01) also A and A + 1 day.
+    const normalIds = [
+      'c32-64-01-b-minus',
+      'c32-64-01-b',
+      'c32-64-02-b-minus',
+      'c32-64-02-b',
+      'c32-64-03-a',
+      'c32-64-03-a-plus',
+      'c32-64-03-b-minus',
+      'c32-64-03-b',
+    ];
     for (const candidate of candidates) {
       const result = expectResult('kp_cons_2024', candidate);
-      expect(result.bandId).toBe('cv');
+      if (normalIds.includes(candidate.id)) {
+        expect(result.bandId, candidate.id).not.toBe('cv');
+        expect(result.overall, candidate.id).toBe('eligible');
+        continue;
+      }
+      expect(result.bandId, candidate.id).toBe('cv');
       expect(result.limits).toStrictEqual({
         bornOnOrAfter: '1989-01-01',
         bornOnOrBefore: '2006-01-01',
@@ -305,8 +338,12 @@ describe('TC-R1-10-59 to TC-R1-10-71 the age bands of the 4 drives', () => {
   it('TC-R1-10-70 exam 34 Home Guard and NVF (Table 70, P6S)', () => {
     const candidates = expectTable(tableOf(P6S_TABLES, 70), 24);
     noLegacy(candidates);
+    // Owner rule O4 "normal band wins" (2026-12-09): B - 1 day and B are inside the normal band.
     for (const candidate of candidates) {
-      expect(expectResult('wbp_cons_2024', candidate).bandId).toBe('ex_hv');
+      const inside = /-(b-minus|b)$/.test(candidate.id);
+      expect(expectResult('wbp_cons_2024', candidate).bandId === 'ex_hv', candidate.id).toBe(
+        !inside,
+      );
     }
   });
 

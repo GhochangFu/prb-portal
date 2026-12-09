@@ -722,16 +722,6 @@
             }
           },
           {
-            "id": "ur",
-            "minYears": 18,
-            "maxYears": 30,
-            "when": {
-              "op": "eq",
-              "field": "category",
-              "value": "UR"
-            }
-          },
-          {
             "id": "obc",
             "minYears": 18,
             "maxYears": 33,
@@ -1765,16 +1755,6 @@
                   "value": "T"
                 }
               ]
-            }
-          },
-          {
-            "id": "ur",
-            "minYears": 18,
-            "maxYears": 30,
-            "when": {
-              "op": "eq",
-              "field": "category",
-              "value": "UR"
             }
           },
           {
@@ -2814,16 +2794,6 @@
             }
           },
           {
-            "id": "ur",
-            "minYears": 18,
-            "maxYears": 30,
-            "when": {
-              "op": "eq",
-              "field": "category",
-              "value": "UR"
-            }
-          },
-          {
             "id": "obc",
             "minYears": 18,
             "maxYears": 33,
@@ -3857,16 +3827,6 @@
                   "value": "T"
                 }
               ]
-            }
-          },
-          {
-            "id": "ur",
-            "minYears": 18,
-            "maxYears": 30,
-            "when": {
-              "op": "eq",
-              "field": "category",
-              "value": "UR"
             }
           },
           {
@@ -4906,16 +4866,6 @@
             }
           },
           {
-            "id": "ur",
-            "minYears": 18,
-            "maxYears": 30,
-            "when": {
-              "op": "eq",
-              "field": "category",
-              "value": "UR"
-            }
-          },
-          {
             "id": "obc",
             "minYears": 18,
             "maxYears": 33,
@@ -5949,16 +5899,6 @@
                   "value": "T"
                 }
               ]
-            }
-          },
-          {
-            "id": "ur",
-            "minYears": 18,
-            "maxYears": 30,
-            "when": {
-              "op": "eq",
-              "field": "category",
-              "value": "UR"
             }
           },
           {

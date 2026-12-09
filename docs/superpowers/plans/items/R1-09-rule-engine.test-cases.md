@@ -394,3 +394,18 @@ cases now expect the whole-years results; the rows above keep the text of R1-09.
 | TC-R1-09-51              | `bornOnOrBefore` is the reference date minus 18 + whole years (3/6/15 gives 2003-01-01); case (e), born 2002-06-17, now meets; a new case (e2), born 2003-01-02, does not meet; case (g) 2/11/29 has the limit 2004-01-01. |
 | TC-R1-09-53              | A field error on the months or the days no longer makes the service rules `unknown`: the 10 whole years give `meets`. Years above 40 still give `unknown`.                                                                 |
 | TC-R1-09-70              | `min_service` compares whole years: 0/14/0 and 0/0/400 do not meet 1 year; 1/11/29 meets. A limit with months or days is refused by the schema.                                                                            |
+
+## Changed by the owner rule O4 "normal band wins" (2026-12-09, R1-10 PR #36)
+
+The owner ruled that a birth date inside the normal band of the category and gender meets the age
+check whatever the service claim; a service band only extends the upper age limit. In `@prb/rules`:
+when the band that applies has a service rule, the engine takes the first later band without a
+service rule whose `when` is true (the normal band); if the birth date is inside it, that band and
+its rules apply, and no service rule is in the result. New test case TC-R1-10-96 (rules part, in
+`test/age.unit.test.ts`) covers it.
+
+| Test case   | What changed                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TC-R1-09-39 | The home guard born 2000-06-15 is inside the normal band `ur`: `eligible` with band `ur` and no service rule (it was `not_eligible` in `ex_hv`). |
+| TC-R1-09-51 | The test and the vectors use S1 without the band `ur`, so the band `cv` and its service rules decide, as before.                                 |
+| TC-R1-09-70 | The same: S1 without the band `ur`.                                                                                                              |

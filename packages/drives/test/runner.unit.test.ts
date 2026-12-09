@@ -35,11 +35,15 @@ function sample(): TestCandidate {
   return { id: 'c32-sample', values: sample32(), expected: sampleExpected32() };
 }
 
-function sampleH(): TestCandidate {
+/**
+ * C, G, M, service 5/0/0, born 1990-06-15: outside the normal band g_mf (born on or after
+ * 1994-01-01), so the service band cv applies with its service rules (owner rule O4, 2026-12-09).
+ */
+function sampleCv(): TestCandidate {
   return {
-    id: 'c32-sample-h',
-    values: { ...sample32(), service_group: 'H', service_years: 5 },
-    expected: { overall: 'eligible', ageResult: 'meets', bandId: 'hg_g_mf', fee: FULL_FEE },
+    id: 'c32-sample-cv',
+    values: { ...sample32(), service_group: 'C', service_years: 5, birth_date: '1990-06-15' },
+    expected: { overall: 'eligible', ageResult: 'meets', bandId: 'cv', fee: FULL_FEE },
   };
 }
 
@@ -52,16 +56,17 @@ function sampleCF(): TestCandidate {
 }
 
 /**
- * H, G, M, West Bengal, service 3/6/0, born 2003-01-02: fails only min_age_after_service (age 20 −
- * 3 = 17). Owner decision O4 (2026-12-08): whole years; born 2002-10-01 (the case before O4) now meets.
+ * C, G, M, West Bengal, service 13/6/0, born 1993-06-15: fails only min_age_after_service (age 30 −
+ * 13 = 17; owner decision O4, 2026-12-08: whole years). The birth date is outside the normal band
+ * g_mf (owner rule O4, 2026-12-09: inside it no service rule applies).
  */
 function o4Values(): Record<string, unknown> {
   return {
     ...sample32(),
-    service_group: 'H',
-    service_years: 3,
+    service_group: 'C',
+    service_years: 13,
     service_months: 6,
-    birth_date: '2003-01-02',
+    birth_date: '1993-06-15',
   };
 }
 
@@ -76,7 +81,7 @@ function withoutBand(id: string): FileCopy {
 
 describe('the runner', () => {
   it('TC-R1-10-28 the result of 1 candidate', () => {
-    const report = run([sample(), sampleH()]);
+    const report = run([sample(), sampleCv()]);
     expect(report.status).toBe('passed');
     const result = resultOf(report, 'c32-sample');
     expect(result.overall).toBe('eligible');
@@ -121,8 +126,8 @@ describe('the runner', () => {
       'configVersion',
     ]);
 
-    const h = resultOf(report, 'c32-sample-h');
-    expect(h.bandId).toBe('hg_g_mf');
+    const h = resultOf(report, 'c32-sample-cv');
+    expect(h.bandId).toBe('cv');
     expect(h.rules).toContainEqual({
       ruleId: 'min_service',
       outcome: 'meets',
@@ -183,12 +188,12 @@ describe('the runner', () => {
         },
       },
       {
-        id: 'hg-after-service',
+        id: 'cv-after-service',
         values: o4Values(),
         expected: {
           overall: 'not_eligible',
           ageResult: 'meets',
-          bandId: 'hg_g_mf',
+          bandId: 'cv',
           fee: FULL_FEE,
           failedRules: ['min_age_after_service'],
         },
@@ -218,7 +223,7 @@ describe('the runner', () => {
       overall: 'unknown',
       limits: null,
     });
-    const hg = resultOf(report, 'hg-after-service');
+    const hg = resultOf(report, 'cv-after-service');
     expect(hg.ageResult).toBe('meets');
     expect(hg.failedRules).toEqual(['min_age_after_service']);
 
@@ -242,7 +247,7 @@ describe('the runner', () => {
   });
 
   it('TC-R1-10-30 a set with equal expected values passes', () => {
-    const report = run([sample(), sampleH(), sampleCF()]);
+    const report = run([sample(), sampleCv(), sampleCF()]);
     const loaded = loadDriveConfig(driveBytes(CODE), drivePath(CODE));
     if (!loaded.ok) {
       throw new Error('the committed file did not load');
@@ -263,7 +268,7 @@ describe('the runner', () => {
     });
     expect(report.results.map((result) => result.id)).toEqual([
       'c32-sample',
-      'c32-sample-h',
+      'c32-sample-cv',
       'c32-sample-c-f',
     ]);
     expect(Object.keys(report)).toEqual([
@@ -480,9 +485,9 @@ describe('the runner', () => {
   });
 
   it('TC-R1-10-30 (report) reportText gives the same text 2 times, with a new line at the end', () => {
-    const report = run([sample(), sampleH()]);
+    const report = run([sample(), sampleCv()]);
     const first = reportText(report);
-    const second = reportText(run([sample(), sampleH()]));
+    const second = reportText(run([sample(), sampleCv()]));
     expect(first).toBe(second);
     expect(first.endsWith('\n')).toBe(true);
     expect(first).toBe(`${JSON.stringify(report, null, 2)}\n`);

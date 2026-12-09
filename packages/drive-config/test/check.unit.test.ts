@@ -87,23 +87,24 @@ function expectNoTechnicalDetail(run: CheckRun): void {
 }
 
 /**
- * H, G, M, West Bengal, service 3/6/0, born 2003-01-02: fails only min_age_after_service. Owner
- * decision O4 (2026-12-08): whole years of service, so the earlier birth date 2002-10-01 meets.
+ * C, G, M, West Bengal, service 13/6/0, born 1993-06-15: fails only min_age_after_service (age 30 −
+ * 13 = 17; owner decision O4, 2026-12-08: whole years). The birth date is outside the normal band
+ * g_mf (owner rule O4, 2026-12-09: inside it no service rule applies).
  */
 function o4Candidate(more: JsonObject = {}): JsonObject {
   return {
     id: 'c32-o4',
     values: {
       ...sample32(),
-      service_group: 'H',
-      service_years: 3,
+      service_group: 'C',
+      service_years: 13,
       service_months: 6,
-      birth_date: '2003-01-02',
+      birth_date: '1993-06-15',
     },
     expected: {
       overall: 'not_eligible',
       ageResult: 'meets',
-      bandId: 'hg_g_mf',
+      bandId: 'cv',
       fee: FULL_FEE,
       failedRules: ['min_age_after_service'],
     },
@@ -146,7 +147,7 @@ describe('drive-config check', () => {
     expect(reportOf(run).contentHash).toMatch(/^[0-9a-f]{64}$/);
     expect(reportOf(run).results.map((result) => result.id)).toEqual([
       'c32-sample',
-      'c32-sample-h',
+      'c32-sample-cv',
       'c32-sample-c-f',
     ]);
   });

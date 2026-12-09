@@ -38,6 +38,16 @@ function setBand(
   };
 }
 
+/**
+ * S1 without the normal band `ur`. Owner rule O4 "normal band wins" (2026-12-09, R1-10 PR #36): a
+ * UR candidate inside `ur` meets the age check whatever the service claim, so the tests of the
+ * service rules remove `ur` and the band `cv` decides.
+ */
+function withoutUr(config: JsonObject): void {
+  const age = objectOf(config, 'age');
+  age.bands = listOf(age, 'bands').filter((band) => band.id !== 'ur');
+}
+
 function setRef(date: string): (config: JsonObject) => void {
   return (config) => {
     objectOf(config, 'age').referenceDate = date;
@@ -254,7 +264,7 @@ describe('TC-R1-09-51 checks the service length and the age after service', () =
     '(%s) service %i/%i/%i, birth %s',
     (_name, years, months, days, birth, before, afterOutcome, serviceOutcome) => {
       const result = runWith(
-        undefined,
+        withoutUr,
         c1({
           ...base,
           service_years: years,
@@ -495,6 +505,7 @@ describe('TC-R1-09-70 compares the whole years of service with min_service', () 
   /** S1 with service fields that permit values that are not normalised, and a limit of years. */
   function serviceConfig(years: number): (config: JsonObject) => void {
     return (config) => {
+      withoutUr(config);
       setRef('2024-01-01')(config);
       Object.assign(fieldOf(config, 'service_years'), { min: -5 });
       Object.assign(fieldOf(config, 'service_months'), { min: -5, max: 20 });
@@ -552,5 +563,107 @@ describe('TC-R1-09-70 compares the whole years of service with min_service', () 
       limits: { years: 1, months: 0, days: 0 },
     });
     expect(rule(result, 'min_age_after_service')).toMatchObject({ outcome: 'unknown' });
+  });
+});
+
+describe('TC-R1-10-96 (rules) the normal band wins over a service band', () => {
+  // Owner rule O4 "normal band wins" (2026-12-09, R1-10 PR #36): a birth date inside the normal
+  // band of the candidate meets the age check whatever the service claim; a service band only
+  // extends the upper age limit. S1, reference 2024-01-01: ur 1994-01-01 to 2006-01-01, cv
+  // 1989-01-01 to 2006-01-01 (service at least 3 years, age after service at least 18).
+  function civic(birth: string, years: number, more: Record<string, unknown> = {}) {
+    return runWith(
+      undefined,
+      c1({
+        sub_category: 'C',
+        birth_date: birth,
+        service_years: years,
+        service_months: 0,
+        service_days: 0,
+        ...more,
+      }),
+    );
+  }
+
+  it('(a) inside the normal band: the normal band, no service rule, eligible', () => {
+    const result = civic('1998-06-01', 2);
+    expect(ruleIds(result)).toEqual(['age', 'min_percent']);
+    expect(rule(result, 'age')).toEqual({
+      ruleId: 'age',
+      bandId: 'ur',
+      outcome: 'meets',
+      value: '1998-06-01',
+      limits: { bornOnOrAfter: '1994-01-01', bornOnOrBefore: '2006-01-01' },
+    });
+    expect(result.eligibility.overall).toBe('eligible');
+  });
+
+  it('(b) outside the normal band with 2 years of service: the service band, not eligible', () => {
+    const result = civic('1990-06-01', 2);
+    expect(ruleIds(result)).toEqual([
+      'age',
+      'min_service',
+      'min_age_after_service',
+      'min_percent',
+    ]);
+    expect(rule(result, 'age')).toMatchObject({ bandId: 'cv', outcome: 'meets' });
+    expect(rule(result, 'min_service')).toMatchObject({ outcome: 'does_not_meet' });
+    expect(result.eligibility.overall).toBe('not_eligible');
+  });
+
+  it('(c) outside the normal band with 4 years of service: the service band, eligible', () => {
+    const result = civic('1990-06-01', 4);
+    expect(rule(result, 'age')).toMatchObject({ bandId: 'cv', outcome: 'meets' });
+    expect(rule(result, 'min_service')).toMatchObject({ outcome: 'meets' });
+    expect(rule(result, 'min_age_after_service')).toEqual({
+      ruleId: 'min_age_after_service',
+      outcome: 'meets',
+      value: { birthDate: '1990-06-01', serviceYears: 4 },
+      limits: { minYears: 18, bornOnOrBefore: '2002-01-01' },
+    });
+    expect(result.eligibility.overall).toBe('eligible');
+  });
+
+  it.each([
+    ['1994-01-01', 'ur', 2],
+    ['1993-12-31', 'cv', 4],
+    ['2006-01-01', 'ur', 2],
+    ['2006-01-02', 'cv', 4],
+  ])('(d) born %s gives the band %s (the 2 ends of the normal band)', (birth, bandId, count) => {
+    const result = civic(birth, 0);
+    expect(rule(result, 'age')).toMatchObject({ bandId });
+    expect(ruleIds(result)).toHaveLength(count);
+  });
+
+  it('(e) a band without service rules is not replaced (ex_ye stays)', () => {
+    const result = civic('2000-06-15', 15, { sub_category: 'Y' });
+    expect(rule(result, 'age')).toMatchObject({ bandId: 'ex_ye', outcome: 'meets' });
+  });
+
+  it('(f) a departmental civic volunteer: the band dept is the normal band', () => {
+    const result = civic('1990-06-01', 0, { departmental: true });
+    expect(ruleIds(result)).toEqual(['age', 'min_percent']);
+    expect(rule(result, 'age')).toMatchObject({ bandId: 'dept', outcome: 'meets' });
+  });
+
+  it('(g) the normal band is not known (no category): the service band decides', () => {
+    const values = c1({
+      sub_category: 'C',
+      birth_date: '1998-06-01',
+      service_years: 2,
+      service_months: 0,
+      service_days: 0,
+    });
+    delete (values as Record<string, unknown>).category;
+    const result = runWith(undefined, values);
+    expect(rule(result, 'age')).toMatchObject({ bandId: 'cv', outcome: 'meets' });
+    expect(rule(result, 'min_service')).toMatchObject({ outcome: 'does_not_meet' });
+  });
+
+  it('(h) no birth date: the service band, with the age unknown', () => {
+    const values = c1({ sub_category: 'C', service_years: 2, service_months: 0, service_days: 0 });
+    delete (values as Record<string, unknown>).birth_date;
+    const result = runWith(undefined, values);
+    expect(rule(result, 'age')).toMatchObject({ bandId: 'cv', outcome: 'unknown' });
   });
 });

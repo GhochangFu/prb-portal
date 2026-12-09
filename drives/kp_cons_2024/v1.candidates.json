@@ -3300,7 +3300,7 @@
     },
     {
       "id": "c32-63-01-a",
-      "note": "Table 63 row 63-01, A, service 5/0/0",
+      "note": "Table 63 row 63-01, A, service 5/0/0, inside the normal band g_mf",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3320,7 +3320,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "limits": {
           "bornOnOrAfter": "1994-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3329,23 +3329,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -3364,7 +3347,7 @@
     },
     {
       "id": "c32-63-01-a-plus",
-      "note": "Table 63 row 63-01, A + 1 day, service 5/0/0",
+      "note": "Table 63 row 63-01, A + 1 day, service 5/0/0, inside the normal band g_mf",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3384,7 +3367,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "limits": {
           "bornOnOrAfter": "1994-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3393,23 +3376,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -3428,7 +3394,7 @@
     },
     {
       "id": "c32-63-01-b-minus",
-      "note": "Table 63 row 63-01, B - 1 day, service 3/0/0",
+      "note": "Table 63 row 63-01, B - 1 day, service 3/0/0, inside the normal band g_mf",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3446,9 +3412,9 @@
         "birth_date": "2005-12-31"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "limits": {
           "bornOnOrAfter": "1994-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3459,30 +3425,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -3494,7 +3441,7 @@
     },
     {
       "id": "c32-63-01-b",
-      "note": "Table 63 row 63-01, B, service 3/0/0",
+      "note": "Table 63 row 63-01, B, service 3/0/0, inside the normal band g_mf",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3512,9 +3459,9 @@
         "birth_date": "2006-01-01"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "limits": {
           "bornOnOrAfter": "1994-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3525,30 +3472,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -3693,7 +3621,7 @@
     },
     {
       "id": "c32-63-02-a",
-      "note": "Table 63 row 63-02, A, service 5/0/0",
+      "note": "Table 63 row 63-02, A, service 5/0/0, inside the normal band g_t",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3713,7 +3641,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_t",
+        "bandId": "g_t",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3722,23 +3650,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -3757,7 +3668,7 @@
     },
     {
       "id": "c32-63-02-a-plus",
-      "note": "Table 63 row 63-02, A + 1 day, service 5/0/0",
+      "note": "Table 63 row 63-02, A + 1 day, service 5/0/0, inside the normal band g_t",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3777,7 +3688,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_t",
+        "bandId": "g_t",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3786,23 +3697,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -3821,7 +3715,7 @@
     },
     {
       "id": "c32-63-02-b-minus",
-      "note": "Table 63 row 63-02, B - 1 day, service 3/0/0",
+      "note": "Table 63 row 63-02, B - 1 day, service 3/0/0, inside the normal band g_t",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3839,9 +3733,9 @@
         "birth_date": "2005-12-31"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_t",
+        "bandId": "g_t",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3852,30 +3746,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -3887,7 +3762,7 @@
     },
     {
       "id": "c32-63-02-b",
-      "note": "Table 63 row 63-02, B, service 3/0/0",
+      "note": "Table 63 row 63-02, B, service 3/0/0, inside the normal band g_t",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -3905,9 +3780,9 @@
         "birth_date": "2006-01-01"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_t",
+        "bandId": "g_t",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -3918,30 +3793,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -4086,7 +3942,7 @@
     },
     {
       "id": "c32-63-03-a",
-      "note": "Table 63 row 63-03, A, service 5/0/0",
+      "note": "Table 63 row 63-03, A, service 5/0/0, inside the normal band abo",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4106,7 +3962,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_abo",
+        "bandId": "abo",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4115,23 +3971,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -4150,7 +3989,7 @@
     },
     {
       "id": "c32-63-03-a-plus",
-      "note": "Table 63 row 63-03, A + 1 day, service 5/0/0",
+      "note": "Table 63 row 63-03, A + 1 day, service 5/0/0, inside the normal band abo",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4170,7 +4009,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_abo",
+        "bandId": "abo",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4179,23 +4018,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -4214,7 +4036,7 @@
     },
     {
       "id": "c32-63-03-b-minus",
-      "note": "Table 63 row 63-03, B - 1 day, service 3/0/0",
+      "note": "Table 63 row 63-03, B - 1 day, service 3/0/0, inside the normal band abo",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4232,9 +4054,9 @@
         "birth_date": "2005-12-31"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_abo",
+        "bandId": "abo",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4245,30 +4067,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -4280,7 +4083,7 @@
     },
     {
       "id": "c32-63-03-b",
-      "note": "Table 63 row 63-03, B, service 3/0/0",
+      "note": "Table 63 row 63-03, B, service 3/0/0, inside the normal band abo",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4298,9 +4101,9 @@
         "birth_date": "2006-01-01"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_abo",
+        "bandId": "abo",
         "limits": {
           "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4311,30 +4114,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -4479,7 +4263,7 @@
     },
     {
       "id": "c32-63-04-a",
-      "note": "Table 63 row 63-04, A, service 5/0/0",
+      "note": "Table 63 row 63-04, A, service 5/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4499,7 +4283,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_ct",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4508,23 +4292,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -4543,7 +4310,7 @@
     },
     {
       "id": "c32-63-04-a-plus",
-      "note": "Table 63 row 63-04, A + 1 day, service 5/0/0",
+      "note": "Table 63 row 63-04, A + 1 day, service 5/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4563,7 +4330,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_ct",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4572,23 +4339,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -4607,7 +4357,7 @@
     },
     {
       "id": "c32-63-04-b-minus",
-      "note": "Table 63 row 63-04, B - 1 day, service 3/0/0",
+      "note": "Table 63 row 63-04, B - 1 day, service 3/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4625,9 +4375,9 @@
         "birth_date": "2005-12-31"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_ct",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4638,30 +4388,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_sc_st",
@@ -4673,7 +4404,7 @@
     },
     {
       "id": "c32-63-04-b",
-      "note": "Table 63 row 63-04, B, service 3/0/0",
+      "note": "Table 63 row 63-04, B, service 3/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -4691,9 +4422,9 @@
         "birth_date": "2006-01-01"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_ct",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -4704,30 +4435,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_sc_st",
@@ -5000,7 +4712,7 @@
     },
     {
       "id": "c32-64-01-b-minus",
-      "note": "Table 64 row 64-01, B - 1 day, service 3/0/0",
+      "note": "Table 64 row 64-01, B - 1 day, service 3/0/0, inside the normal band g_mf",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5018,11 +4730,11 @@
         "birth_date": "2005-12-31"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "g_mf",
         "limits": {
-          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrAfter": "1994-01-01",
           "bornOnOrBefore": "2006-01-01"
         },
         "rules": [
@@ -5031,30 +4743,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -5066,7 +4759,7 @@
     },
     {
       "id": "c32-64-01-b",
-      "note": "Table 64 row 64-01, B, service 3/0/0",
+      "note": "Table 64 row 64-01, B, service 3/0/0, inside the normal band g_mf",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5084,11 +4777,11 @@
         "birth_date": "2006-01-01"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "g_mf",
         "limits": {
-          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrAfter": "1994-01-01",
           "bornOnOrBefore": "2006-01-01"
         },
         "rules": [
@@ -5097,30 +4790,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -5393,7 +5067,7 @@
     },
     {
       "id": "c32-64-02-b-minus",
-      "note": "Table 64 row 64-02, B - 1 day, service 3/0/0",
+      "note": "Table 64 row 64-02, B - 1 day, service 3/0/0, inside the normal band abo",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5411,11 +5085,11 @@
         "birth_date": "2005-12-31"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "abo",
         "limits": {
-          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
         },
         "rules": [
@@ -5424,30 +5098,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -5459,7 +5114,7 @@
     },
     {
       "id": "c32-64-02-b",
-      "note": "Table 64 row 64-02, B, service 3/0/0",
+      "note": "Table 64 row 64-02, B, service 3/0/0, inside the normal band abo",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5477,11 +5132,11 @@
         "birth_date": "2006-01-01"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "abo",
         "limits": {
-          "bornOnOrAfter": "1989-01-01",
+          "bornOnOrAfter": "1991-01-01",
           "bornOnOrBefore": "2006-01-01"
         },
         "rules": [
@@ -5490,30 +5145,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_full",
@@ -5658,7 +5294,7 @@
     },
     {
       "id": "c32-64-03-a",
-      "note": "Table 64 row 64-03, A, service 5/0/0",
+      "note": "Table 64 row 64-03, A, service 5/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5678,7 +5314,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -5687,23 +5323,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -5722,7 +5341,7 @@
     },
     {
       "id": "c32-64-03-a-plus",
-      "note": "Table 64 row 64-03, A + 1 day, service 5/0/0",
+      "note": "Table 64 row 64-03, A + 1 day, service 5/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5742,7 +5361,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -5751,23 +5370,6 @@
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2001-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -5786,7 +5388,7 @@
     },
     {
       "id": "c32-64-03-b-minus",
-      "note": "Table 64 row 64-03, B - 1 day, service 3/0/0",
+      "note": "Table 64 row 64-03, B - 1 day, service 3/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5804,9 +5406,9 @@
         "birth_date": "2005-12-31"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -5817,30 +5419,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_sc_st",
@@ -5852,7 +5435,7 @@
     },
     {
       "id": "c32-64-03-b",
-      "note": "Table 64 row 64-03, B, service 3/0/0",
+      "note": "Table 64 row 64-03, B, service 3/0/0, inside the normal band ct",
       "values": {
         "ews": false,
         "service_group": "C",
@@ -5870,9 +5453,9 @@
         "birth_date": "2006-01-01"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "ct",
         "limits": {
           "bornOnOrAfter": "1989-01-01",
           "bornOnOrBefore": "2006-01-01"
@@ -5883,30 +5466,11 @@
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "fieldErrors": [],
         "fee": {
           "rowId": "fee_sc_st",
@@ -5985,10 +5549,10 @@
     },
     {
       "id": "c32-72-01",
-      "note": "Table 72 case 72-01; legacy: 3 ≥ 3; 28 − 3 = 25: eligible",
+      "note": "Table 72 case 72-01; legacy: 3 ≥ 3; 33 − 3 = 30: eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
+        "service_group": "C",
         "service_years": 3,
         "service_months": 0,
         "service_days": 0,
@@ -6000,12 +5564,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "1995-06-15"
+        "birth_date": "1990-06-15"
       },
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6048,7 +5612,7 @@
       "note": "Table 72 case 72-02; legacy: ExpYY 2 < 3: not eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
+        "service_group": "C",
         "service_years": 2,
         "service_months": 11,
         "service_days": 29,
@@ -6060,12 +5624,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "1995-06-15"
+        "birth_date": "1990-06-15"
       },
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6110,7 +5674,7 @@
       "note": "Table 72 case 72-03; legacy: 0 < 3: not eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
+        "service_group": "C",
         "service_years": 0,
         "service_months": 0,
         "service_days": 0,
@@ -6122,12 +5686,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "1995-06-15"
+        "birth_date": "1990-06-15"
       },
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6169,10 +5733,10 @@
     },
     {
       "id": "c32-72-04",
-      "note": "Table 72 case 72-04; legacy: 28 − 40 < 18: not eligible",
+      "note": "Table 72 case 72-04; legacy: 33 − 40 < 18: not eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
+        "service_group": "C",
         "service_years": 40,
         "service_months": 0,
         "service_days": 0,
@@ -6184,12 +5748,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "1995-06-15"
+        "birth_date": "1990-06-15"
       },
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6231,11 +5795,11 @@
     },
     {
       "id": "c32-72-05",
-      "note": "Table 72 case 72-05; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 72 case 72-05; legacy: 33 − 15 = 18: eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
-        "service_years": 3,
+        "service_group": "C",
+        "service_years": 15,
         "service_months": 0,
         "service_days": 0,
         "nco": false,
@@ -6246,12 +5810,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "2003-01-01"
+        "birth_date": "1991-01-01"
       },
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6271,7 +5835,7 @@
             "outcome": "meets",
             "limits": {
               "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
+              "bornOnOrBefore": "1991-01-01"
             }
           },
           {
@@ -6291,11 +5855,11 @@
     },
     {
       "id": "c32-72-06",
-      "note": "Table 72 case 72-06; legacy: 20 − 3 = 17: not eligible",
+      "note": "Table 72 case 72-06; legacy: 32 − 15 = 17: not eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
-        "service_years": 3,
+        "service_group": "C",
+        "service_years": 15,
         "service_months": 0,
         "service_days": 0,
         "nco": false,
@@ -6306,12 +5870,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "2003-01-02"
+        "birth_date": "1991-01-02"
       },
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6331,7 +5895,7 @@
             "outcome": "does_not_meet",
             "limits": {
               "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
+              "bornOnOrBefore": "1991-01-01"
             }
           },
           {
@@ -6353,11 +5917,11 @@
     },
     {
       "id": "c32-72-07",
-      "note": "Table 72 case 72-07; legacy: 22 − 4 = 18: eligible",
+      "note": "Table 72 case 72-07; legacy: 34 − 16 = 18: eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
-        "service_years": 4,
+        "service_group": "C",
+        "service_years": 16,
         "service_months": 0,
         "service_days": 0,
         "nco": false,
@@ -6368,12 +5932,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "2002-01-01"
+        "birth_date": "1990-01-01"
       },
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6393,7 +5957,7 @@
             "outcome": "meets",
             "limits": {
               "minYears": 18,
-              "bornOnOrBefore": "2002-01-01"
+              "bornOnOrBefore": "1990-01-01"
             }
           },
           {
@@ -6413,11 +5977,11 @@
     },
     {
       "id": "c32-72-08",
-      "note": "Table 72 case 72-08; legacy: 21 − 4 = 17: not eligible",
+      "note": "Table 72 case 72-08; legacy: 33 − 16 = 17: not eligible",
       "values": {
         "ews": false,
-        "service_group": "H",
-        "service_years": 4,
+        "service_group": "C",
+        "service_years": 16,
         "service_months": 0,
         "service_days": 0,
         "nco": false,
@@ -6428,12 +5992,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "2002-01-02"
+        "birth_date": "1990-01-02"
       },
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6453,7 +6017,7 @@
             "outcome": "does_not_meet",
             "limits": {
               "minYears": 18,
-              "bornOnOrBefore": "2002-01-01"
+              "bornOnOrBefore": "1990-01-01"
             }
           },
           {
@@ -6478,7 +6042,7 @@
       "note": "Table 72 case 72-09; legacy: the form refuses days above 29",
       "values": {
         "ews": false,
-        "service_group": "H",
+        "service_group": "C",
         "service_years": 2,
         "service_months": 11,
         "service_days": 30,
@@ -6490,12 +6054,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "1995-06-15"
+        "birth_date": "1990-06-15"
       },
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6545,7 +6109,7 @@
       "note": "Table 72 case 72-10; legacy: the form refuses months above 11",
       "values": {
         "ews": false,
-        "service_group": "H",
+        "service_group": "C",
         "service_years": 2,
         "service_months": 12,
         "service_days": 0,
@@ -6557,12 +6121,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "1995-06-15"
+        "birth_date": "1990-06-15"
       },
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6612,7 +6176,7 @@
       "note": "Table 72 case 72-11; legacy: the form refuses years above 40",
       "values": {
         "ews": false,
-        "service_group": "H",
+        "service_group": "C",
         "service_years": 41,
         "service_months": 0,
         "service_days": 0,
@@ -6624,12 +6188,12 @@
         "category": "G",
         "gender": "M",
         "domicile_state": "36",
-        "birth_date": "1995-06-15"
+        "birth_date": "1990-06-15"
       },
       "expected": {
         "overall": "unknown",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "cv",
         "rules": [
           {
             "ruleId": "age",
@@ -6668,7 +6232,7 @@
     },
     {
       "id": "c32-73-01",
-      "note": "Table 73 case 73-01; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 73 case 73-01, inside the normal band g_mf; legacy: 21 − 3 = 18: eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -6688,28 +6252,11 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -6732,7 +6279,7 @@
     },
     {
       "id": "c32-73-02",
-      "note": "Table 73 case 73-02; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 73 case 73-02, inside the normal band g_mf; legacy: 21 − 3 = 18: eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -6752,28 +6299,11 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -6796,7 +6326,7 @@
     },
     {
       "id": "c32-73-03",
-      "note": "Table 73 case 73-03; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 73 case 73-03, inside the normal band g_mf; legacy: 21 − 3 = 18: eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -6816,28 +6346,11 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -6860,7 +6373,7 @@
     },
     {
       "id": "c32-73-04",
-      "note": "Table 73 case 73-04; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 73 case 73-04, inside the normal band g_mf; legacy: 21 − 3 = 18: eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -6880,28 +6393,11 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -6924,7 +6420,7 @@
     },
     {
       "id": "c32-73-05",
-      "note": "Table 73 case 73-05; legacy: 20 − 3 = 17: not eligible",
+      "note": "Table 73 case 73-05, inside the normal band g_mf; legacy: 20 − 3 = 17: not eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -6942,39 +6438,20 @@
         "birth_date": "2003-01-02"
       },
       "expected": {
-        "overall": "not_eligible",
+        "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
           },
           {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "does_not_meet",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
-          },
-          {
             "ruleId": "service_group_wb",
             "outcome": "meets"
           }
         ],
-        "failedRules": [
-          "min_age_after_service"
-        ],
+        "failedRules": [],
         "unknownRules": [],
         "fieldErrors": [],
         "fee": {
@@ -6990,7 +6467,7 @@
     },
     {
       "id": "c32-73-06",
-      "note": "Table 73 case 73-06; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 73 case 73-06, inside the normal band g_mf; legacy: 21 − 3 = 18: eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -7010,28 +6487,11 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -7054,7 +6514,7 @@
     },
     {
       "id": "c32-73-07",
-      "note": "Table 73 case 73-07; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 73 case 73-07, inside the normal band g_mf; legacy: 21 − 3 = 18: eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -7074,28 +6534,11 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -7118,7 +6561,7 @@
     },
     {
       "id": "c32-73-08",
-      "note": "Table 73 case 73-08; legacy: 21 − 3 = 18: eligible",
+      "note": "Table 73 case 73-08, inside the normal band g_mf; legacy: 21 − 3 = 18: eligible",
       "values": {
         "ews": false,
         "service_group": "H",
@@ -7138,28 +6581,11 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "rules": [
           {
             "ruleId": "age",
             "outcome": "meets"
-          },
-          {
-            "ruleId": "min_service",
-            "outcome": "meets",
-            "limits": {
-              "years": 3,
-              "months": 0,
-              "days": 0
-            }
-          },
-          {
-            "ruleId": "min_age_after_service",
-            "outcome": "meets",
-            "limits": {
-              "minYears": 18,
-              "bornOnOrBefore": "2003-01-01"
-            }
           },
           {
             "ruleId": "service_group_wb",
@@ -7239,7 +6665,7 @@
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "failedRules": [
           "service_group_wb"
         ],
@@ -7273,7 +6699,7 @@
       "expected": {
         "overall": "not_eligible",
         "ageResult": "meets",
-        "bandId": "cv",
+        "bandId": "g_mf",
         "failedRules": [
           "service_group_wb"
         ],
@@ -8267,7 +7693,7 @@
       "expected": {
         "overall": "eligible",
         "ageResult": "meets",
-        "bandId": "hg_g_mf",
+        "bandId": "g_mf",
         "failedRules": [],
         "fieldErrors": [],
         "visibleFields": [

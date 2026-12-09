@@ -139,13 +139,17 @@ describe('drive-config open-points', () => {
     expect(again.out).toEqual(run.out);
   });
 
-  it('TC-R1-10-73 (owner list) O4 shows no legacy difference (owner decision O4, whole years)', async () => {
-    // Owner decision O4 (2026-12-08): whole years of service as legacy. The 5 cases of each drive
-    // that differed with the exact service length now have the legacy result.
+  it('TC-R1-10-73 (owner list) O4 shows only the normal-band differences', async () => {
+    // Owner decision O4 (2026-12-08): whole years of service as legacy, so the cases that differed
+    // with the exact service length now have the legacy result. Owner rule O4 (2026-12-09): inside
+    // the normal band the service claim does not matter, so case 73-05 of each drive (legacy: not
+    // eligible) is eligible.
     const run = await cli(['open-points', '--root', REPO_DRIVES_ROOT]);
     expect(run.code).toBe(0);
     const part = partsOf(run.out).get('O4') ?? [];
-    expect(lineOf(part, 'Legacy differences')).toBe('0 test candidates');
+    expect(lineOf(part, 'Legacy differences')).toBe(
+      '2 test candidates (kp_cons_2024/c32-73-05, wbp_cons_2024/c34-73-05)',
+    );
     expect(committedCandidatesOf('O4', 'any')).toHaveLength(16);
   });
 

@@ -44,11 +44,15 @@ function expectServiceCases(drive: ServiceDrive, table: readonly ServiceCase[], 
   for (const entry of table) {
     const candidate = byId(candidates, `c${String(drive.exam)}-${entry.id}`);
     const result = expectResult(code, candidate);
-    expect(result.bandId, candidate.id).toBe(drive.bandId);
+    // Owner rule O4 "normal band wins" (2026-12-09): `null` outcomes mean the normal band.
+    const inNormal = entry.minService === null;
+    expect(result.bandId, candidate.id).toBe(inNormal ? drive.normalBandId : drive.bandId);
     expect(result.overall, candidate.id).toBe(entry.overall);
-    expect(ruleOf(code, candidate, 'min_service')?.outcome, candidate.id).toBe(entry.minService);
+    expect(ruleOf(code, candidate, 'min_service')?.outcome ?? null, candidate.id).toBe(
+      entry.minService,
+    );
     const ageAfterService = ruleOf(code, candidate, 'min_age_after_service');
-    expect(ageAfterService?.outcome, candidate.id).toBe(entry.ageAfterService);
+    expect(ageAfterService?.outcome ?? null, candidate.id).toBe(entry.ageAfterService);
     if (entry.ageAfterServiceLimit !== undefined) {
       expect(ageAfterService?.limits?.bornOnOrBefore, candidate.id).toBe(
         entry.ageAfterServiceLimit,
@@ -103,21 +107,17 @@ describe('TC-R1-10-72 to TC-R1-10-74 the service checks and the service groups',
       }
       const o4 = committedReport(code).openPointResults.filter((entry) => entry.openPoint === 'O4');
       expect(o4).toHaveLength(8);
-      // Owner decision O4 (2026-12-08, PR #36): the engine uses the legacy whole-years rule, so
-      // each case has the legacy result; 73-02, 73-03, 73-04, 73-07 and 73-08 are eligible.
+      // Owner rule O4 "normal band wins" (2026-12-09, PR #36): each case is inside the normal band
+      // and eligible. Only 73-05 differs from the legacy result (20 − 3 = 17: not eligible).
       for (const entry of o4) {
-        expect(entry.differsFromLegacy, entry.candidateId).toBe(false);
-        expect(entry.actual, entry.candidateId).toStrictEqual(entry.legacy);
+        expect(entry.actual, entry.candidateId).toStrictEqual({ overall: 'eligible' });
+        expect(entry.differsFromLegacy, entry.candidateId).toBe(
+          entry.candidateId === `c${String(drive.exam)}-73-05`,
+        );
       }
-      expect(
-        o4
-          .filter((entry) => JSON.stringify(entry.actual) === '{"overall":"eligible"}')
-          .map((entry) => entry.candidateId),
-      ).toStrictEqual(
-        ['73-01', '73-02', '73-03', '73-04', '73-06', '73-07', '73-08'].map(
-          (id) => `c${String(drive.exam)}-${id}`,
-        ),
-      );
+      expect(o4.find((entry) => entry.differsFromLegacy)?.legacy).toStrictEqual({
+        overall: 'not_eligible',
+      });
     }
   });
 
