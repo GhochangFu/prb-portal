@@ -65,6 +65,7 @@ export {
   activeGrantsOf,
   clearTotp,
   countActiveSuperAdmins,
+  countUsableSuperAdmins,
   enableTotp,
   findGrant,
   findStaffByEmail,

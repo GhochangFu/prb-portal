@@ -25,7 +25,7 @@ import {
   activeGrantsOf,
   checkGrant,
   clearTotp,
-  countActiveSuperAdmins,
+  countUsableSuperAdmins,
   findGrant,
   findStaffById,
   insertGrant,
@@ -246,7 +246,7 @@ export class StaffAdminService {
           if (
             to === 'disabled' &&
             target.role === 'super_admin' &&
-            (await countActiveSuperAdmins(trx)) <= 1
+            (await countUsableSuperAdmins(trx, now())) <= 1
           ) {
             throw refused(409, 'last_super_admin');
           }
@@ -429,7 +429,7 @@ export class StaffAdminService {
       if (
         target.role === 'super_admin' &&
         target.status === 'active' &&
-        (await countActiveSuperAdmins(trx)) <= 1
+        (await countUsableSuperAdmins(trx, now())) <= 1
       ) {
         throw refused(409, 'last_super_admin');
       }
