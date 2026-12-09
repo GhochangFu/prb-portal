@@ -1,6 +1,7 @@
-// The masters read routes of the candidate group (R1-12): the active districts, subdivisions and
-// police stations, sorted by the English name. They need a session, not an Origin. A missing or an
-// inactive parent gives 404; an active parent with no active child gives an empty list.
+// The masters read routes of the candidate group (R1-12): the active districts and the active
+// police stations of a district, sorted by the English name. They need a session, not an Origin. A
+// missing or an inactive district gives 404; an active district with no active police station gives
+// an empty list. There is no subdivision route (owner answer Q6 B).
 import { runProfileCli } from '@prb/profile';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,12 +13,11 @@ import { MASTERS, useProfileWorld, type MastersFile } from './profile-world.js';
 const world = useProfileWorld();
 
 const DISTRICTS = `${MASTERS}/districts`;
-const subdivisionsOf = (code: string) => `${MASTERS}/districts/${code}/subdivisions`;
-const policeStationsOf = (code: string) => `${MASTERS}/subdivisions/${code}/police-stations`;
-const ROUTES = [DISTRICTS, subdivisionsOf('TD1'), policeStationsOf('TS11')];
+const policeStationsOf = (code: string) => `${MASTERS}/districts/${code}/police-stations`;
+const ROUTES = [DISTRICTS, policeStationsOf('TD1')];
 
 // No answer has a stack, a SQL text or a table name.
-const TECHNICAL = /stack|select |SQLSTATE|district\b.*\bcode|police_station|subdivision_code/i;
+const TECHNICAL = /stack|select |SQLSTATE|police_station|subdivision_code|district_code/i;
 
 // The M1 file of TC-R1-12-15: TP112 with a new nameBn, TP121 inactive, a new row TP113.
 function m1(file: MastersFile): MastersFile {
@@ -67,34 +67,41 @@ describe('the masters read routes', () => {
     const get = (path: string) => c.send('get', path, { cookie: k1 });
     const answers = [];
 
-    // (a) The active subdivisions of TD1 (TS19 is inactive).
-    const a = await get(subdivisionsOf('TD1'));
+    // (a) The active police stations of TD1: TP119 is inactive; TP191 is active, but its
+    // subdivision TS19 is inactive. Each item has exactly 3 keys (no commissionerate).
+    const a = await get(policeStationsOf('TD1'));
     expect(a.status).toBe(200);
     expect(a.text).toBe(
-      '[{"code":"TS11","nameEn":"Asansol Sadar","nameBn":"আসানসোল সদর"},{"code":"TS12","nameEn":"Durgapur","nameBn":"দুর্গাপুর"}]',
+      '[{"code":"TP111","nameEn":"Asansol (North)","nameBn":"আসানসোল (উত্তর)"},{"code":"TP112","nameEn":"Asansol (South)","nameBn":"আসানসোল (দক্ষিণ)"},{"code":"TP121","nameEn":"Durgapur","nameBn":"দুর্গাপুর"}]',
     );
+    for (const item of a.body as object[]) {
+      expect(Object.keys(item)).toEqual(['code', 'nameEn', 'nameBn']);
+    }
     answers.push(a);
     // (b) An inactive district; (c) a district that is not there.
     for (const code of ['TD9', 'TD3']) {
-      const res = await get(subdivisionsOf(code));
+      const res = await get(policeStationsOf(code));
       expectError(res, 404, 'not_found');
       answers.push(res);
     }
-    // (d) The active police stations of TS11 (TP119 is inactive).
-    const d = await get(policeStationsOf('TS11'));
+    // (d) The police stations of TD2.
+    const d = await get(policeStationsOf('TD2'));
     expect(d.status).toBe(200);
-    expect(codesOf(d.body)).toEqual(['TP111', 'TP112']);
+    expect(codesOf(d.body)).toEqual(['TP211']);
     answers.push(d);
-    // (e) An inactive subdivision; (f) an active subdivision of an inactive district.
-    for (const code of ['TS19', 'TS91']) {
-      const res = await get(policeStationsOf(code));
+    // (e), (f) The 2 subdivision routes are removed.
+    for (const path of [
+      `${MASTERS}/districts/TD1/subdivisions`,
+      `${MASTERS}/subdivisions/TS11/police-stations`,
+    ]) {
+      const res = await get(path);
       expectError(res, 404, 'not_found');
       answers.push(res);
     }
     // (g) SQL text in the code (URL encoded); (h) a code in small letters.
     for (const path of [
-      `${MASTERS}/districts/TD1'%20OR%20'1'%3D'1/subdivisions`,
-      subdivisionsOf('td1'),
+      `${MASTERS}/districts/TD1'%20OR%20'1'%3D'1/police-stations`,
+      policeStationsOf('td1'),
     ]) {
       const res = await get(path);
       expectError(res, 400, 'bad_request');
@@ -123,29 +130,29 @@ describe('the masters read routes', () => {
   it('TC-R1-12-23 gives no old list after a master load', async () => {
     const w = world();
     const { c, k1 } = await loggedIn();
-    const path = policeStationsOf('TS12');
+    const path = policeStationsOf('TD1');
     const first = await c.send('get', path, { cookie: k1 });
     expect(first.status).toBe(200);
-    expect(codesOf(first.body)).toEqual(['TP121']);
+    expect(codesOf(first.body)).toContain('TP121');
 
     expect(await w.loadFile(m1(w.m0()), 'R1-12 test change')).toStrictEqual({
       inserted: 1,
       updated: 2,
-      unchanged: 13,
+      unchanged: 19,
     });
     const second = await c.send('get', path, { cookie: k1 });
     expect(second.status).toBe(200);
-    expect(second.text).toBe('[]');
+    expect(codesOf(second.body)).toEqual(['TP113', 'TP111', 'TP112']);
 
-    // An active district with no subdivision at all also gives an empty list; a district that is
-    // not there gives 404 (the 2 cases are not the same).
+    // An active district with no police station at all gives an empty list; a district that is not
+    // there gives 404 (the 2 cases are not the same).
     const file = m1(w.m0());
     file.districts.push({ code: 'TD4', nameEn: 'New District', nameBn: 'নতুন জেলা', active: true });
     await w.loadFile(file, 'R1-12 test change');
-    const empty = await c.send('get', subdivisionsOf('TD4'), { cookie: k1 });
+    const empty = await c.send('get', policeStationsOf('TD4'), { cookie: k1 });
     expect(empty.status).toBe(200);
     expect(empty.text).toBe('[]');
-    expectError(await c.send('get', subdivisionsOf('TD3'), { cookie: k1 }), 404, 'not_found');
+    expectError(await c.send('get', policeStationsOf('TD3'), { cookie: k1 }), 404, 'not_found');
   });
 
   it('TC-R1-12-18 a Bengali name in NFD and a name with SQL text are stored and given as text', async () => {
@@ -177,14 +184,14 @@ describe('the masters read routes', () => {
       );
       expect({ code, out, err }).toStrictEqual({
         code: 0,
-        out: ['{"event":"masters_loaded","inserted":0,"updated":1,"unchanged":14}'],
+        out: ['{"event":"masters_loaded","inserted":0,"updated":1,"unchanged":20}'],
         err: [],
       });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
     // The same file again changes nothing.
-    expect(await w.loadFile(m2)).toStrictEqual({ inserted: 0, updated: 0, unchanged: 15 });
+    expect(await w.loadFile(m2)).toStrictEqual({ inserted: 0, updated: 0, unchanged: 21 });
 
     const stored = await w.central(async (client) => {
       const districts = await client.query<{ count: number }>(
@@ -201,7 +208,7 @@ describe('the masters read routes', () => {
     expect(stored.ps?.name_bn).toContain('ো');
     expect(stored.ps?.name_bn).not.toContain('ো');
 
-    const res = await c.send('get', policeStationsOf('TS21'), { cookie: k1 });
+    const res = await c.send('get', policeStationsOf('TD2'), { cookie: k1 });
     expect(res.status).toBe(200);
     const items = res.body as { code: string; nameEn: string; nameBn: string }[];
     expect(items.map((item) => item.code)).toEqual(['TP211']);
