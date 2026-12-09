@@ -132,4 +132,21 @@ describe('worker main.js', () => {
       expect(() => JSON.parse(line) as unknown, line).not.toThrow();
     }
   });
+
+  it('TC-R1-40-11 (worker) main.js stops on a bad endpoint', async () => {
+    const bad = run({
+      ...base(redis.url),
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'ftp://user:otel-pw-5531@otel-collector:4318',
+    });
+    // A process that starts is stopped after 10 s: the test then fails, and no process stays.
+    const timer = setTimeout(() => bad.child.kill('SIGKILL'), 10_000);
+    const exit = await bad.exited;
+    clearTimeout(timer);
+    expect(exit.code).toBe(1);
+    expect(bad.output.stderr).toBe('Invalid or missing settings: OTEL_EXPORTER_OTLP_ENDPOINT\n');
+    expect(bad.output.stdout).toBe('');
+    for (const secret of ['otel-pw-5531', 'otel-collector']) {
+      expect(bad.output.stderr + bad.output.stdout).not.toContain(secret);
+    }
+  });
 });

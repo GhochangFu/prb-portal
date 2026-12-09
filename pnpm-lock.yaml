@@ -418,6 +418,12 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1179.0
         version: 3.1179.0
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@opentelemetry/sdk-trace':
+        specifier: 3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@prb/test-world':
         specifier: workspace:*
         version: link:../../packages/test-world

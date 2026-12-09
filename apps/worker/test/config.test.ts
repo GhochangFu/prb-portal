@@ -2,6 +2,7 @@
 // settings, the summary settings and the notify settings. A bad setting gives a ConfigError that
 // names the variables, never a value.
 import { ConfigError } from '@prb/config';
+import { loadTelemetryConfig } from '@prb/telemetry';
 import { notifyTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadWorkerConfig } from '../src/config.js';
@@ -107,6 +108,7 @@ describe('loadWorkerConfig', () => {
         allowFakeSenders: false,
         smtpRequireTls: false,
       },
+      telemetry: loadTelemetryConfig(env()),
     });
     for (const days of [1, 3650, 36500]) {
       expect(
@@ -451,5 +453,16 @@ describe('loadWorkerConfig', () => {
       emailAdapter: 'smtp',
       smtpUrl: 'smtp://127.0.0.1:1025',
     });
+  });
+
+  it('TC-R1-40-10 (worker) a bad endpoint is named with the other bad settings', () => {
+    const error = configError(
+      env({ OTEL_EXPORTER_OTLP_ENDPOINT: 'otel-collector:4318', PORT: '0' }),
+    );
+    expect(error.variables).toEqual(['PORT', 'OTEL_EXPORTER_OTLP_ENDPOINT']);
+    expect(error.message).toBe('Invalid or missing settings: PORT, OTEL_EXPORTER_OTLP_ENDPOINT');
+    for (const text of [error.message, String(error), JSON.stringify(error)]) {
+      expect(text).not.toContain('otel-collector');
+    }
   });
 });
