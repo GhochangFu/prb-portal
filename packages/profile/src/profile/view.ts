@@ -9,12 +9,17 @@ import type { AddressMasters, MasterView, ProfileRow } from './store.js';
 
 export type SectionName = 'personal' | 'contact' | 'address' | 'education' | 'languages';
 
-// An address with the 3 master rows in place of the 3 codes.
+// An address with the master rows in place of the codes. An address in another state has the 2
+// names and no district, subdivision or police station; a West Bengal address has the 3 master
+// rows (the subdivision of the police station) and no names.
 export interface AddressView {
+  state: MasterView;
   line: string;
-  district: MasterView;
-  subdivision: MasterView;
-  policeStation: MasterView;
+  district: MasterView | null;
+  districtName: string | null;
+  subdivision: MasterView | null;
+  policeStation: MasterView | null;
+  policeStationName: string | null;
   postOffice: string;
   pinCode: string;
   railwayStation: string;
@@ -43,24 +48,35 @@ export interface ProfileView {
   completeSections: SectionName[];
 }
 
+// A copy of a master row, or null.
+function copy(master: MasterView | null): MasterView | null {
+  return master === null ? null : { ...master };
+}
+
 function addressView(values: AddressValues, masters: AddressMasters): AddressView {
   return {
+    state: { ...masters.state },
     line: values.line,
-    district: { ...masters.district },
-    subdivision: { ...masters.subdivision },
-    policeStation: { ...masters.policeStation },
+    district: copy(masters.district),
+    districtName: values.districtName,
+    subdivision: copy(masters.subdivision),
+    policeStation: copy(masters.policeStation),
+    policeStationName: values.policeStationName,
     postOffice: values.postOffice,
     pinCode: values.pinCode,
     railwayStation: values.railwayStation,
   };
 }
 
+// The state is active and (West Bengal) the district, the subdivision and the police station are
+// active. readAddressMasters gives the 3 rows of each West Bengal address.
 function allActive(masters: AddressMasters | null): boolean {
   return (
     masters !== null &&
-    masters.district.active &&
-    masters.subdivision.active &&
-    masters.policeStation.active
+    masters.state.active &&
+    [masters.district, masters.subdivision, masters.policeStation].every(
+      (master) => master === null || master.active,
+    )
   );
 }
 

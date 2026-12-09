@@ -19,7 +19,8 @@ const FORBIDDEN = [
   'sql.table(',
 ];
 const STATEMENT = /\b(select|insert|update|delete) /i;
-const PROFILE_TABLES = /candidate_profile|police_station|subdivision|district/;
+const PROFILE_TABLES =
+  /candidate_profile|police_station|subdivision|district|commissionerate|\bstate\b/;
 // The code before a template of the Kysely tag: sql or sql<...> directly before the backtick.
 const AFTER_SQL = /(^|[^\w.$])sql(<[^`]*>)?$/;
 

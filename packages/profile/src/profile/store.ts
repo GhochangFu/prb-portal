@@ -3,6 +3,7 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { AadhaarCipherText } from '../aadhaar/crypto.js';
 import type { AddressSection, AddressValues } from '../rules/address.js';
+import { WEST_BENGAL_STATE_CODE } from '../rules/codes.js';
 import type { EducationItem } from '../rules/education.js';
 import type { LanguageItem } from '../rules/languages.js';
 import type { PersonalValues } from '../rules/personal.js';
@@ -30,17 +31,23 @@ export interface MasterView {
   active: boolean;
 }
 
+// The master rows of a stored address. For an address in another state, only the state.
 export interface AddressMasters {
-  district: MasterView;
-  subdivision: MasterView;
-  policeStation: MasterView;
+  state: MasterView;
+  district: MasterView | null; // null for an address in another state
+  subdivision: MasterView | null; // the subdivision of the police station
+  policeStation: MasterView | null;
 }
 
+// The 9 columns of an address (the subdivision column is not read: the view takes the subdivision
+// of the police station).
 interface AddressColumns {
+  state_code: string | null;
   line: string | null;
   district_code: string | null;
-  subdivision_code: string | null;
+  district_name: string | null;
   police_station_code: string | null;
+  police_station_name: string | null;
   post_office: string | null;
   pin_code: string | null;
   railway_station: string | null;
@@ -58,38 +65,39 @@ interface DbProfileRow {
   comm_same_as_perm: boolean | null;
   education: EducationItem[];
   languages: LanguageItem[];
+  perm_state_code: string | null;
   perm_line: string | null;
   perm_district_code: string | null;
-  perm_subdivision_code: string | null;
+  perm_district_name: string | null;
   perm_police_station_code: string | null;
+  perm_police_station_name: string | null;
   perm_post_office: string | null;
   perm_pin_code: string | null;
   perm_railway_station: string | null;
+  comm_state_code: string | null;
   comm_line: string | null;
   comm_district_code: string | null;
-  comm_subdivision_code: string | null;
+  comm_district_name: string | null;
   comm_police_station_code: string | null;
+  comm_police_station_name: string | null;
   comm_post_office: string | null;
   comm_pin_code: string | null;
   comm_railway_station: string | null;
 }
 
-// The 7 columns of an address: all null (no address) or all set (a check of the table).
+// An address is null when its state column is null. Else the checks of the table make sure that
+// the line, the post office, the PIN code and the railway station are set.
 function address(columns: AddressColumns): AddressValues | null {
   const {
+    state_code: stateCode,
     line,
-    district_code: districtCode,
-    subdivision_code: subdivisionCode,
-    police_station_code: policeStationCode,
     post_office: postOffice,
     pin_code: pinCode,
     railway_station: railwayStation,
   } = columns;
   if (
+    stateCode === null ||
     line === null ||
-    districtCode === null ||
-    subdivisionCode === null ||
-    policeStationCode === null ||
     postOffice === null ||
     pinCode === null ||
     railwayStation === null
@@ -97,10 +105,12 @@ function address(columns: AddressColumns): AddressValues | null {
     return null;
   }
   return {
+    stateCode,
     line,
-    districtCode,
-    subdivisionCode,
-    policeStationCode,
+    districtCode: columns.district_code,
+    districtName: columns.district_name,
+    policeStationCode: columns.police_station_code,
+    policeStationName: columns.police_station_name,
     postOffice,
     pinCode,
     railwayStation,
@@ -115,10 +125,12 @@ export async function readProfileRow(
   const result = await sql<DbProfileRow>`
     select account_id, version, father_name, mother_name, gender, category,
            aadhaar_ciphertext, aadhaar_key_id, comm_same_as_perm, education, languages,
-           perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code,
-           perm_post_office, perm_pin_code, perm_railway_station,
-           comm_line, comm_district_code, comm_subdivision_code, comm_police_station_code,
-           comm_post_office, comm_pin_code, comm_railway_station
+           perm_state_code, perm_line, perm_district_code, perm_district_name,
+           perm_police_station_code, perm_police_station_name, perm_post_office, perm_pin_code,
+           perm_railway_station,
+           comm_state_code, comm_line, comm_district_code, comm_district_name,
+           comm_police_station_code, comm_police_station_name, comm_post_office, comm_pin_code,
+           comm_railway_station
       from candidate_profile
      where account_id = ${accountId}`.execute(db);
   const row = result.rows[0];
@@ -135,20 +147,24 @@ export async function readProfileRow(
         ? null
         : { keyId: row.aadhaar_key_id, bytes: row.aadhaar_ciphertext },
     permanent: address({
+      state_code: row.perm_state_code,
       line: row.perm_line,
       district_code: row.perm_district_code,
-      subdivision_code: row.perm_subdivision_code,
+      district_name: row.perm_district_name,
       police_station_code: row.perm_police_station_code,
+      police_station_name: row.perm_police_station_name,
       post_office: row.perm_post_office,
       pin_code: row.perm_pin_code,
       railway_station: row.perm_railway_station,
     }),
     communicationSameAsPermanent: row.comm_same_as_perm,
     communication: address({
+      state_code: row.comm_state_code,
       line: row.comm_line,
       district_code: row.comm_district_code,
-      subdivision_code: row.comm_subdivision_code,
+      district_name: row.comm_district_name,
       police_station_code: row.comm_police_station_code,
+      police_station_name: row.comm_police_station_name,
       post_office: row.comm_post_office,
       pin_code: row.comm_pin_code,
       railway_station: row.comm_railway_station,
@@ -159,60 +175,77 @@ export async function readProfileRow(
 }
 
 interface DbAddressMasters {
-  d_code: string;
-  d_name_en: string;
-  d_name_bn: string;
-  d_active: boolean;
-  s_code: string;
-  s_name_en: string;
-  s_name_bn: string;
-  s_active: boolean;
-  p_code: string;
-  p_name_en: string;
-  p_name_bn: string;
-  p_active: boolean;
+  st_code: string;
+  st_name_en: string;
+  st_name_bn: string;
+  st_active: boolean;
+  d_code: string | null;
+  d_name_en: string | null;
+  d_name_bn: string | null;
+  d_active: boolean | null;
+  s_code: string | null;
+  s_name_en: string | null;
+  s_name_bn: string | null;
+  s_active: boolean | null;
+  p_code: string | null;
+  p_name_en: string | null;
+  p_name_bn: string | null;
+  p_active: boolean | null;
 }
 
-// The 3 master rows of a stored address, also when a row is not active. The foreign keys of the
-// table make sure that the rows are there and are linked; a missing row is an error.
+// A master row of a left join, or null when the join found no row.
+function masterView(
+  code: string | null,
+  nameEn: string | null,
+  nameBn: string | null,
+  active: boolean | null,
+): MasterView | null {
+  if (code === null || nameEn === null || nameBn === null || active === null) return null;
+  return { code, nameEn, nameBn, active };
+}
+
+// The master rows of a stored address, also when a row is not active: the state and, for West
+// Bengal, the police station, its subdivision and the district of the subdivision. The foreign
+// keys of the table make sure that the rows are there and are linked; a missing row is an error.
 export async function readAddressMasters(
   db: Kysely<unknown>,
   values: AddressValues,
 ): Promise<AddressMasters> {
   const result = await sql<DbAddressMasters>`
-    select d.code as d_code, d.name_en as d_name_en, d.name_bn as d_name_bn,
+    select st.code as st_code, st.name_en as st_name_en, st.name_bn as st_name_bn,
+           st.active as st_active,
+           d.code as d_code, d.name_en as d_name_en, d.name_bn as d_name_bn,
            d.active as d_active,
            s.code as s_code, s.name_en as s_name_en, s.name_bn as s_name_bn,
            s.active and d.active as s_active,
            p.code as p_code, p.name_en as p_name_en, p.name_bn as p_name_bn,
            p.active and s.active and d.active as p_active
-      from police_station p
-      join subdivision s on s.code = p.subdivision_code
-      join district d on d.code = s.district_code
-     where p.code = ${values.policeStationCode}
-       and s.code = ${values.subdivisionCode}
-       and d.code = ${values.districtCode}`.execute(db);
+      from state st
+      left join police_station p on p.code = ${values.policeStationCode}
+      left join subdivision s on s.code = p.subdivision_code
+      left join district d on d.code = s.district_code
+     where st.code = ${values.stateCode}`.execute(db);
   const row = result.rows[0];
   if (row === undefined) throw new Error('address_masters_missing');
+  const district = masterView(row.d_code, row.d_name_en, row.d_name_bn, row.d_active);
+  const subdivision = masterView(row.s_code, row.s_name_en, row.s_name_bn, row.s_active);
+  const policeStation = masterView(row.p_code, row.p_name_en, row.p_name_bn, row.p_active);
+  if (
+    values.stateCode === WEST_BENGAL_STATE_CODE &&
+    (district === null || subdivision === null || policeStation === null)
+  ) {
+    throw new Error('address_masters_missing');
+  }
   return {
-    district: {
-      code: row.d_code,
-      nameEn: row.d_name_en,
-      nameBn: row.d_name_bn,
-      active: row.d_active,
+    state: {
+      code: row.st_code,
+      nameEn: row.st_name_en,
+      nameBn: row.st_name_bn,
+      active: row.st_active,
     },
-    subdivision: {
-      code: row.s_code,
-      nameEn: row.s_name_en,
-      nameBn: row.s_name_bn,
-      active: row.s_active,
-    },
-    policeStation: {
-      code: row.p_code,
-      nameEn: row.p_name_en,
-      nameBn: row.p_name_bn,
-      active: row.p_active,
-    },
+    district,
+    subdivision,
+    policeStation,
   };
 }
 
@@ -266,33 +299,50 @@ export async function writeSection(
     const { permanent: p, communicationSameAsPermanent: same } = change.values;
     // The address for communication is null when it is the same as the permanent address.
     const c = change.values.communication;
+    // The subdivision is not a value of the body: the server takes the subdivision of the police
+    // station (planner decision P19). For an address in another state the police station code is
+    // null, so the subdivision is null.
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
         insert into candidate_profile (account_id, version,
-          perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code,
+          perm_state_code, perm_line, perm_district_code, perm_district_name,
+          perm_subdivision_code, perm_police_station_code, perm_police_station_name,
           perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm,
-          comm_line, comm_district_code, comm_subdivision_code, comm_police_station_code,
+          comm_state_code, comm_line, comm_district_code, comm_district_name,
+          comm_subdivision_code, comm_police_station_code, comm_police_station_name,
           comm_post_office, comm_pin_code, comm_railway_station)
         values (${accountId}, ${FIRST_VERSION},
-          ${p.line}, ${p.districtCode}, ${p.subdivisionCode}, ${p.policeStationCode},
+          ${p.stateCode}, ${p.line}, ${p.districtCode}, ${p.districtName},
+          (select ps.subdivision_code from police_station ps where ps.code = ${p.policeStationCode}),
+          ${p.policeStationCode}, ${p.policeStationName},
           ${p.postOffice}, ${p.pinCode}, ${p.railwayStation}, ${same},
-          ${c?.line ?? null}, ${c?.districtCode ?? null}, ${c?.subdivisionCode ?? null},
-          ${c?.policeStationCode ?? null}, ${c?.postOffice ?? null}, ${c?.pinCode ?? null},
-          ${c?.railwayStation ?? null})
+          ${c?.stateCode ?? null}, ${c?.line ?? null}, ${c?.districtCode ?? null},
+          ${c?.districtName ?? null},
+          (select ps.subdivision_code from police_station ps
+            where ps.code = ${c?.policeStationCode ?? null}),
+          ${c?.policeStationCode ?? null}, ${c?.policeStationName ?? null},
+          ${c?.postOffice ?? null}, ${c?.pinCode ?? null}, ${c?.railwayStation ?? null})
         on conflict (account_id) do nothing
         returning version`.execute(trx);
       return versionOfResult(result.rows);
     }
     const result = await sql<{ version: number }>`
       update candidate_profile
-         set perm_line = ${p.line}, perm_district_code = ${p.districtCode},
-             perm_subdivision_code = ${p.subdivisionCode},
+         set perm_state_code = ${p.stateCode}, perm_line = ${p.line},
+             perm_district_code = ${p.districtCode}, perm_district_name = ${p.districtName},
+             perm_subdivision_code = (select ps.subdivision_code from police_station ps
+                                       where ps.code = ${p.policeStationCode}),
              perm_police_station_code = ${p.policeStationCode},
+             perm_police_station_name = ${p.policeStationName},
              perm_post_office = ${p.postOffice}, perm_pin_code = ${p.pinCode},
              perm_railway_station = ${p.railwayStation}, comm_same_as_perm = ${same},
-             comm_line = ${c?.line ?? null}, comm_district_code = ${c?.districtCode ?? null},
-             comm_subdivision_code = ${c?.subdivisionCode ?? null},
+             comm_state_code = ${c?.stateCode ?? null}, comm_line = ${c?.line ?? null},
+             comm_district_code = ${c?.districtCode ?? null},
+             comm_district_name = ${c?.districtName ?? null},
+             comm_subdivision_code = (select ps.subdivision_code from police_station ps
+                                       where ps.code = ${c?.policeStationCode ?? null}),
              comm_police_station_code = ${c?.policeStationCode ?? null},
+             comm_police_station_name = ${c?.policeStationName ?? null},
              comm_post_office = ${c?.postOffice ?? null}, comm_pin_code = ${c?.pinCode ?? null},
              comm_railway_station = ${c?.railwayStation ?? null},
              version = version + 1, updated_at = now()
