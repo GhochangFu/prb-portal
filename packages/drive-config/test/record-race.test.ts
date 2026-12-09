@@ -113,7 +113,7 @@ describe('drive-config record at the same time', () => {
       await world.stateC();
       const results = await together(recordArgs(root, 1), recordArgs(root, 1));
       const counts = await world.counts();
-      expect(counts, `run ${String(run)}`).toEqual({
+      expect(counts, `run ${String(run)}`).toMatchObject({
         driveDatabases: 1,
         registryRows: 1,
         versionRows: 1,

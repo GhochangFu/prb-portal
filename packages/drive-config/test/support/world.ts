@@ -24,6 +24,10 @@ export interface Counts {
   versionChanges: number;
   /** The rows of `audit_event` with the action `drive_config.recorded`. */
   recordEvents: number;
+  /** All rows of `audit_change` (a refused run writes none, of any table). */
+  auditChanges: number;
+  /** All rows of `audit_event` (a refused run writes none, of any action). */
+  auditEvents: number;
 }
 
 export interface ConfigWorld {
@@ -129,7 +133,7 @@ export async function startConfigWorld(): Promise<ConfigWorld> {
     counts: () =>
       withClient(world.admin('prb_central'), async (client) => {
         const result = await client.query<Counts>(
-          'select (select count(*) from pg_database where datname like \'prb\\_drive\\_%\')::int as "driveDatabases", (select count(*) from drive_database)::int as "registryRows", (select count(*) from drive_config_version)::int as "versionRows", (select count(*) from audit_change where table_name = \'drive_config_version\')::int as "versionChanges", (select count(*) from audit_event where action = \'drive_config.recorded\')::int as "recordEvents"',
+          'select (select count(*) from pg_database where datname like \'prb\\_drive\\_%\')::int as "driveDatabases", (select count(*) from drive_database)::int as "registryRows", (select count(*) from drive_config_version)::int as "versionRows", (select count(*) from audit_change where table_name = \'drive_config_version\')::int as "versionChanges", (select count(*) from audit_event where action = \'drive_config.recorded\')::int as "recordEvents", (select count(*) from audit_change)::int as "auditChanges", (select count(*) from audit_event)::int as "auditEvents"',
         );
         const [row] = result.rows;
         if (row === undefined) {

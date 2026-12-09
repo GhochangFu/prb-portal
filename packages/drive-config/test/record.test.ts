@@ -266,6 +266,8 @@ describe('drive-config record', () => {
       versionRows: 2,
       versionChanges: before.versionChanges + 1,
       recordEvents: before.recordEvents + 1,
+      auditChanges: before.auditChanges + 1,
+      auditEvents: before.auditEvents + 1,
     });
 
     const third = await record(world.migratorUrl, root, CODE, 3);
