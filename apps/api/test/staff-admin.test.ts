@@ -559,6 +559,35 @@ describe('disable and enable', () => {
   }
 
   for (const kind of ['disable', 'demote'] as const) {
+    it(`TC-R1-07-73 [not usable target, ${kind}] the last usable super admin can change a super admin whose first password ended`, async () => {
+      const w = world();
+      const sa1 = await w.seed('SA1');
+      const sa3 = await w.seedAccount({
+        email: 'sa3@prb.example.test',
+        name: 'SUPER ADMIN THREE',
+        role: 'super_admin',
+        enrolled: true,
+        mustChange: true,
+      });
+      w.at(FIRST_PASSWORD_TTL_MS / 1000 + 60);
+      const m = await w.m();
+      const cookie = await w.login(m, sa1);
+      const res =
+        kind === 'disable'
+          ? await m.send('post', `${STAFF}/${sa3.account.id}/disable`, {
+              cookie,
+              body: { reason: 'x' },
+            })
+          : await m.send('put', `${STAFF}/${sa3.account.id}/role`, {
+              cookie,
+              body: { role: 'prb_admin', reason: 'x' },
+            });
+      expect(res.status).toBeLessThan(300);
+      expect(usableSuperAdmins(await staffRows(w), w.now())).toHaveLength(1);
+    });
+  }
+
+  for (const kind of ['disable', 'demote'] as const) {
     it(`TC-R1-07-73 [usable, ${kind}] an active super admin with an ended first password does not count`, async () => {
       const w = world();
       const [sa1, sa2] = await withExpiredSuperAdmin(w);
