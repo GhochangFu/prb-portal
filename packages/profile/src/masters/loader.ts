@@ -103,11 +103,15 @@ const TABLES: readonly Table[] = [
 // audit row is written.
 class NothingChanged extends Error {}
 
+// A name of a row (nameEn or nameBn): no lone surrogate, 1 to 100 code points in NFC, and not only
+// white space (P41). The value is stored as given, in NFC: not trimmed. The script is not checked.
 function name(value: string, code: string): string {
   if (hasLoneSurrogate(value)) throw new MasterLoadError('master_name_invalid', code);
   const nfc = value.normalize('NFC');
   const count = codePointCount(nfc);
-  if (count < 1 || count > NAME_MAX) throw new MasterLoadError('master_name_invalid', code);
+  if (count < 1 || count > NAME_MAX || nfc.trim() === '') {
+    throw new MasterLoadError('master_name_invalid', code);
+  }
   return nfc;
 }
 
