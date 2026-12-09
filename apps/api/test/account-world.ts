@@ -3,7 +3,8 @@
 // registration sequence before each test), the settings S1 with new keys for each test, a fake
 // clock at T0, apps of the candidate group C and of the admin group M (apps/api), apps of the OTP
 // service O (otp/app of apps/otp, planner decision P4) on the same Redis and BullMQ prefix, and
-// the notification worker W of @prb/notify with the fake adapters FS and FE.
+// the notification worker W of @prb/notify with the fake adapters FS and FE. With the option
+// queueRedis 'own' (R1-39), the queues of C, O and W are on a second own Redis (REDIS_QUEUE_URL).
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication, Type } from '@nestjs/common';
 import {
@@ -154,7 +155,10 @@ export interface LogRecorder extends NotifyLogger {
 export interface AccountWorld {
   env: Record<string, string>; // S1
   pg: AuditWorld; // startAuditWorld() with stateA()
-  redis: Redis;
+  redis: Redis; // a client of the Redis of REDIS_URL (ra)
+  queueRedis: Redis; // a client of the Redis of the queues (rq); the same client as redis with 'same'
+  ra: OwnRedis; // the Redis of REDIS_URL
+  rq: OwnRedis; // the Redis of the queues: a second own Redis with 'own', else ra
   fs: FakeSms;
   fe: MemoryEmail;
   queuePrefix: string; // the BullMQ prefix of C, O and W in this test
@@ -236,10 +240,16 @@ function logRecorder(): LogRecorder {
 // (2 s) while that INFO is in flight makes the start of the queue fail, and each later enqueue of
 // C fails too. The meta hash of the queue is no proof: another app with the same prefix (O) can
 // make it.
+// R1-39: the queue has its own client (queueRedis), so the wait is for that client too.
 async function runtimeIdle(app: INestApplication): Promise<void> {
-  const { redis } = app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
-  await until(() => Promise.resolve(redis.status === 'ready'));
-  await redis.ping();
+  const runtime = app.get<AccountRuntime & { queueRedis?: Redis }>(ACCOUNT_RUNTIME, {
+    strict: false,
+  });
+  for (const client of [runtime.redis, runtime.queueRedis]) {
+    if (client === undefined) continue;
+    await until(() => Promise.resolve(client.status === 'ready'));
+    await client.ping();
+  }
 }
 
 // The send function of an app (see ApiApp.send).
@@ -340,22 +350,39 @@ export function randomToken(): string {
 // has no effect. Before each test there is no account and Redis is empty, so each test can run
 // alone. The returned function gives the world of the running test. beforeTest runs before each
 // test after the reset of the accounts and before the watermark of the audit helpers (a world that
-// wraps this world puts its seed rows there).
+// wraps this world puts its seed rows there). queueRedis (R1-39): 'same' (default) puts the queues
+// on the 1 own Redis, as before; 'own' starts a second own Redis for the queues (FLUSHALL before
+// each test too) and gives its URL as REDIS_QUEUE_URL to C, O and W.
 export function useAccountWorld(
-  options: { realClock?: boolean; beforeTest?: (pg: AuditWorld) => Promise<void> } = {},
+  options: {
+    realClock?: boolean;
+    beforeTest?: (pg: AuditWorld) => Promise<void>;
+    queueRedis?: 'own' | 'same';
+  } = {},
 ): () => AccountWorld {
   let own: OwnRedis | undefined;
   let admin: Redis | undefined;
+  let ownQueue: OwnRedis | undefined;
+  let queueAdmin: Redis | undefined;
   let pgWorld: AuditWorld | undefined;
   let db: Kysely<unknown> | undefined;
   let world: AccountWorld | undefined;
   const closers: (() => Promise<unknown>)[] = [];
 
   beforeAll(async () => {
-    const [redis, audit] = await Promise.all([startOwnRedis(), startAuditWorld()]);
+    const [redis, audit, queueRedis] = await Promise.all([
+      startOwnRedis(),
+      startAuditWorld(),
+      options.queueRedis === 'own' ? startOwnRedis() : Promise.resolve(undefined),
+    ]);
     own = redis;
     admin = new Redis(own.url);
     admin.on('error', ignore);
+    if (queueRedis !== undefined) {
+      ownQueue = queueRedis;
+      queueAdmin = new Redis(queueRedis.url);
+      queueAdmin.on('error', ignore);
+    }
     pgWorld = audit;
     await audit.stateA();
     db = audit.appDb(CENTRAL);
@@ -363,7 +390,9 @@ export function useAccountWorld(
 
   afterAll(async () => {
     admin?.disconnect();
+    queueAdmin?.disconnect();
     await own?.stop();
+    await ownQueue?.stop();
     await pgWorld?.stop();
   });
 
@@ -373,9 +402,12 @@ export function useAccountWorld(
     }
     const ownRedis = own;
     const client = admin;
+    const queueRedis = ownQueue ?? ownRedis;
+    const queueClient = queueAdmin ?? client;
     const audit = pgWorld;
     const appDb = db;
     await client.flushall();
+    if (queueClient !== client) await queueClient.flushall();
     // No account and a new registration sequence: the first account is WBPRB26R0000001. The rows
     // go without a trigger (a test reset, not a change of the portal).
     await audit.guardOff(CENTRAL, async (c) => {
@@ -396,7 +428,7 @@ export function useAccountWorld(
     });
 
     const queuePrefix = `test-${randomUUID()}`;
-    const queueConnection = new Redis(ownRedis.url, { maxRetriesPerRequest: null });
+    const queueConnection = new Redis(queueRedis.url, { maxRetriesPerRequest: null });
     queueConnection.on('error', ignore);
     const queue = openNotificationQueue({ connection: queueConnection, prefix: queuePrefix });
     closers.push(
@@ -415,7 +447,7 @@ export function useAccountWorld(
     // Waits until the queue of the prefix has its meta hash: a Redis dump of a test is made after
     // it.
     const queueReady = () =>
-      until(async () => (await client.exists(`${queuePrefix}:notification:meta`)) === 1);
+      until(async () => (await queueClient.exists(`${queuePrefix}:notification:meta`)) === 1);
 
     const apiEnv = (group: 'candidate' | 'admin', nodeEnv: string): Record<string, string> => ({
       ...w.env,
@@ -424,6 +456,7 @@ export function useAccountWorld(
       PORT: '3000',
       CENTRAL_DATABASE_URL: audit.appUrl,
       REDIS_URL: ownRedis.url,
+      ...(queueRedis === ownRedis ? {} : { REDIS_QUEUE_URL: queueRedis.url }),
       LOG_LEVEL: 'info',
       TRUST_PROXY_HOPS: '1',
       ...(group === 'admin' ? staffTestEnv() : {}),
@@ -464,6 +497,9 @@ export function useAccountWorld(
       },
       pg: audit,
       redis: client,
+      queueRedis: queueClient,
+      ra: ownRedis,
+      rq: queueRedis,
       fs,
       fe,
       queuePrefix,
@@ -508,7 +544,7 @@ export function useAccountWorld(
             nodeEnv: 'test',
             port: 3001,
             redisUrl: ownRedis.url,
-            redisQueueUrl: ownRedis.url,
+            redisQueueUrl: queueRedis.url,
             directoryDatabaseUrl: audit.otpDirUrl,
             logLevel: 'info',
             trustProxyHops: 1,
@@ -523,7 +559,7 @@ export function useAccountWorld(
       async startW() {
         if (workerStarted) return;
         workerStarted = true;
-        const workerConnection = new Redis(ownRedis.url, { maxRetriesPerRequest: null });
+        const workerConnection = new Redis(queueRedis.url, { maxRetriesPerRequest: null });
         workerConnection.on('error', ignore);
         const worker = await startNotificationWorker({
           connection: workerConnection,
