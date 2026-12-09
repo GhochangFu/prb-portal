@@ -1,7 +1,8 @@
-// The duplicate queue of the admin group (R1-08, design §7, §10, §14): the list of the entries
-// and 1 entry. Each read is 1 withAudit with no data change (design §14 point 1, plan P13). An
+// The duplicate queue of the admin group (R1-08, design §7, §10, §14): the list of the entries,
+// 1 entry and the decision of an entry. Each read is 1 withAudit with no data change (design §14 point 1, plan P13). An
 // answer has only the data of the task: no account UUID, no mobile number, no e-mail address and
 // no hash. A database error gives 1 log line and 500 with no detail.
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   HttpException,
@@ -13,7 +14,9 @@ import { findAccountIdentities, type AccountIdentity } from '@prb/accounts';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import {
   DUPLICATE_ENTRY_OBJECT_TYPE,
+  decideEntry,
   findEntry,
+  insertLink,
   listEntries,
   type DuplicateDecision,
   type DuplicateEntry,
@@ -77,6 +80,15 @@ export interface EntryView {
     decidedBy: { name: string };
   } | null;
 }
+
+export interface DecisionResult {
+  id: string;
+  status: DuplicateDecision;
+  decidedAt: string; // ISO 8601
+}
+
+// The longest reason of a decision, in code points.
+export const MAX_REASON = 1000;
 
 export function duplicateNotFound(): CodedHttpException {
   return new CodedHttpException(404, 'duplicate_not_found');
@@ -189,6 +201,75 @@ export class DuplicateService {
           decision: await this.decisionOf(trx, entry),
         };
       });
+    });
+  }
+
+  // 422 reason_required, 422 reason_too_long, 404 duplicate_not_found, 409
+  // duplicate_already_decided. The decision, the link (for duplicate) and the audit event are 1
+  // transaction. The 2 accounts of the link come only from the stored entry. A match never blocks
+  // the candidate: no account, profile or session changes.
+  decide(
+    call: DuplicateCall,
+    id: string,
+    input: { decision: DuplicateDecision; reason?: string | null | undefined },
+  ): Promise<DecisionResult> {
+    return this.guarded(call, async () => {
+      const { decision, reason } = input;
+      if (reason === undefined || reason === null || reason.trim() === '') {
+        throw new CodedHttpException(422, 'reason_required');
+      }
+      if (Array.from(reason).length > MAX_REASON) {
+        throw new CodedHttpException(422, 'reason_too_long');
+      }
+      const at = this.runtime.now();
+      const context = call.auditOf({
+        action: 'duplicate.decide',
+        objectType: DUPLICATE_ENTRY_OBJECT_TYPE,
+        objectId: id,
+        oldValue: { status: 'open' },
+        newValue: { status: decision },
+        reason,
+        reasonRequired: true,
+      });
+      await withAudit(
+        this.runtime.db,
+        context,
+        async (trx) => {
+          const entry = await decideEntry(trx, {
+            id,
+            decision,
+            decidedBy: call.actor.id,
+            reason,
+            now: at,
+          });
+          if (entry === 'not_found') throw duplicateNotFound();
+          if (entry === 'already_decided') {
+            throw new CodedHttpException(409, 'duplicate_already_decided');
+          }
+          if (decision === 'duplicate') {
+            await insertLink(trx, {
+              id: randomUUID(),
+              accountA: entry.accountA,
+              accountB: entry.accountB,
+              entryId: entry.id,
+              linkedBy: call.actor.id,
+              now: at,
+            });
+          }
+        },
+        { isolationLevel: 'read committed' },
+      );
+      this.logger.info(
+        {
+          event: 'duplicate_decided',
+          entryId: id,
+          decision,
+          actorId: call.actor.id,
+          requestId: call.requestId,
+        },
+        'duplicate decided',
+      );
+      return { id, status: decision, decidedAt: at.toISOString() };
     });
   }
 

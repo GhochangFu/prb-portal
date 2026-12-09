@@ -1,4 +1,5 @@
-// The query of the queue list (R1-08). The global ValidationPipe refuses each other key (400).
+// The query of the queue list and the body of a decision (R1-08). The global ValidationPipe
+// refuses each other key (400).
 import { IsOptional, IsString, Matches } from 'class-validator';
 
 export class ListQueryDto {
@@ -16,4 +17,17 @@ export class ListQueryDto {
   @IsString()
   @Matches(/^[A-Za-z0-9_-]{1,400}\.[0-9a-f]{16}$/)
   cursor?: string;
+}
+
+// The body of a decision. The reason is checked by the service (422 reason_required or
+// reason_too_long); here only its type and an upper limit of the size of the text.
+export class DecisionDto {
+  @IsString()
+  @Matches(/^(duplicate|not_duplicate)$/)
+  decision!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reason?: string | null;
 }
