@@ -6,6 +6,7 @@ import { loadAuditJobsConfig } from '@prb/audit';
 import { loadConfig } from '@prb/config';
 import { loadNotifyConfig } from '@prb/notify';
 import { loadSummaryJobsConfig } from '@prb/summary';
+import { loadTelemetryConfig } from '@prb/telemetry';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -457,5 +458,62 @@ describe('the setting CANDIDATE_API_URL of the portal', () => {
     const steps = readme.slice(start, readme.indexOf('\n## ', start + 1));
     expect(steps).toContain('CANDIDATE_API_URL');
     expect(steps).toContain('apps/portal/.env.local');
+  });
+});
+
+describe('the telemetry settings (R1-40)', () => {
+  it('TC-R1-40-90 the README and .env.example name the telemetry settings', () => {
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
+    const start = readme.indexOf('\n## Telemetry\n');
+    expect(start).toBeGreaterThan(-1);
+    const section = readme.slice(start + 1, readme.indexOf('\n## ', start + 1));
+    const lines = section.split('\n');
+    const rowOf = (name: string): string => {
+      const rows = lines.filter((line) => line.startsWith(`| \`${name}\``));
+      expect(rows, name).toHaveLength(1);
+      return rows[0] ?? '';
+    };
+    const endpoint = rowOf('OTEL_EXPORTER_OTLP_ENDPOINT');
+    for (const text of ['http://', 'https://', '/v1/traces', '/v1/metrics']) {
+      expect(endpoint).toContain(text);
+    }
+    const exporter = rowOf('TELEMETRY_EXPORTER');
+    for (const text of ['otlp', 'console', 'none']) expect(exporter).toContain(text);
+    const interval = rowOf('OTEL_METRIC_EXPORT_INTERVAL');
+    expect(interval).toContain('1000 to 300000');
+    expect(interval).toContain('Default 60000');
+    for (const text of [
+      'prb-api-candidate',
+      'prb-api-admin',
+      'prb-otp',
+      'prb-worker',
+      'trace_id',
+      'span_id',
+      'http.server.request.duration',
+      'prb.worker.job.duration',
+    ]) {
+      expect(section).toContain(text);
+    }
+
+    const env = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    for (const prefix of [
+      '# OTEL_EXPORTER_OTLP_ENDPOINT=',
+      '# TELEMETRY_EXPORTER=',
+      '# OTEL_METRIC_EXPORT_INTERVAL=60000',
+    ]) {
+      expect(
+        env.split('\n').filter((line) => line.startsWith(prefix)),
+        prefix,
+      ).toHaveLength(1);
+    }
+    const parsed = parseEnv(env);
+    for (const key of [
+      'OTEL_EXPORTER_OTLP_ENDPOINT',
+      'TELEMETRY_EXPORTER',
+      'OTEL_METRIC_EXPORT_INTERVAL',
+    ]) {
+      expect(parsed[key], key).toBeUndefined();
+    }
+    expect(loadTelemetryConfig(parsed).exporter).toBe('none');
   });
 });
