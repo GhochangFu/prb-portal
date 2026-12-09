@@ -14,3 +14,5 @@ export { dumpRedis } from './redis-dump.js';
 export { testPassword } from './secrets.js';
 export { staffTestEnv } from './staff-env.js';
 export type { StaffTestEnv } from './staff-env.js';
+export { startOtlpReceiver } from './otlp-receiver.js';
+export type { OtlpReceiver, OtlpRequest } from './otlp-receiver.js';
