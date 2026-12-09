@@ -147,15 +147,38 @@ async function waitUntilLoaderWaits(): Promise<void> {
 }
 
 describe('masters loader', () => {
-  it('TC-R1-12-13 loads the 15 rows with 1 audit event', async () => {
+  it('TC-R1-12-13 loads the 21 rows with 1 audit event', async () => {
     await w.reset();
     const before = await lastEventId();
     const path = await w.file(w.m0Text);
 
     const result = await w.run(['masters', 'load', '--file', path, '--reason', 'R1-12 test seed']);
 
-    expect(result).toEqual({ code: 0, out: [loaded(15, 0, 0)], err: [] });
-    expect(await w.rows()).toEqual(fileRows(w.m0()));
+    expect(result).toEqual({ code: 0, out: [loaded(21, 0, 0)], err: [] });
+    const rows = await w.rows();
+    expect(rows).toEqual(fileRows(w.m0()));
+    const codesOf = (table: string) =>
+      rows
+        .filter((row) => row.table === table)
+        .map((row) => row.code)
+        .sort();
+    expect(codesOf('state')).toEqual(['IN-AS', 'IN-DL', 'IN-LD', 'IN-WB']);
+    expect(codesOf('commissionerate')).toEqual(['17', '19']);
+    expect(
+      Object.fromEntries(
+        rows
+          .filter((row) => row.table === 'police_station')
+          .map((row) => [row.code, row.commissionerate]),
+      ),
+    ).toEqual({
+      TP111: '17',
+      TP112: '17',
+      TP119: null,
+      TP121: null,
+      TP191: null,
+      TP211: null,
+      TP911: null,
+    });
     const loads = await newLoads(before);
     expect(loads).toHaveLength(1);
     const [load] = loads;
@@ -168,14 +191,14 @@ describe('masters loader', () => {
       reason: 'R1-12 test seed',
       object_type: 'master',
       object_id: null,
-      new_value: { file: sha256(w.m0Text), inserted: 15, updated: 0 },
+      new_value: { file: sha256(w.m0Text), inserted: 21, updated: 0 },
     });
     expect(load.event.request_id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
     // The R1-03 rule: for a login that is not prb_app, the trigger records only the database user
     // and the transaction (txid), not the request ID.
-    expect(load.changes).toHaveLength(15);
+    expect(load.changes).toHaveLength(21);
     for (const change of load.changes) {
       expect(change).toMatchObject({ operation: 'INSERT', db_user: 'prb_migrator' });
       expect(change.request_id).toBeNull();
@@ -198,7 +221,7 @@ describe('masters loader', () => {
 
     const result = await w.load(w.m0Text, 'R1-12 test seed');
 
-    expect(result).toEqual({ code: 0, out: [loaded(0, 0, 15)], err: [] });
+    expect(result).toEqual({ code: 0, out: [loaded(0, 0, 21)], err: [] });
     expect(await w.updatedAt()).toEqual(times);
     expect(await w.counts()).toEqual(counts);
     expect(await w.rows()).toEqual(fileRows(w.m0()));
@@ -218,7 +241,7 @@ describe('masters loader', () => {
       'R1-12 test change',
     ]);
 
-    expect(result).toEqual({ code: 0, out: [loaded(1, 2, 13)], err: [] });
+    expect(result).toEqual({ code: 0, out: [loaded(1, 2, 19)], err: [] });
     expect(await w.rows()).toEqual(fileRows(m1()));
     const loads = await newLoads(before);
     expect(loads).toHaveLength(1);
@@ -241,9 +264,16 @@ describe('masters loader', () => {
       table_name: 'police_station',
       operation: 'INSERT',
       old_row: null,
-      new_row: { code: 'TP113', subdivision_code: 'TS11', active: true },
+      new_row: {
+        code: 'TP113',
+        subdivision_code: 'TS11',
+        commissionerate_code: null,
+        active: true,
+      },
     });
     const rows = await w.rows();
+    expect(rows.filter((row) => row.table === 'state')).toHaveLength(4);
+    expect(rows.filter((row) => row.table === 'commissionerate')).toHaveLength(2);
     expect(rows.filter((row) => row.table === 'district')).toHaveLength(3);
     expect(rows.filter((row) => row.table === 'subdivision')).toHaveLength(5);
     expect(rows.filter((row) => row.table === 'police_station')).toHaveLength(8);
@@ -350,7 +380,7 @@ describe('masters loader', () => {
     await w.seed();
     expect(await w.load(newDistrict('ABCDEFGHIJKLMNOP'))).toEqual({
       code: 0,
-      out: [loaded(1, 0, 15)],
+      out: [loaded(1, 0, 21)],
       err: [],
     });
     // (f) a nameEn of 100 code points: 1 row updated.
@@ -358,7 +388,7 @@ describe('masters loader', () => {
     const long = withTd2((row) => {
       row.nameEn = 'N'.repeat(100);
     });
-    expect(await w.load(long)).toEqual({ code: 0, out: [loaded(0, 1, 14)], err: [] });
+    expect(await w.load(long)).toEqual({ code: 0, out: [loaded(0, 1, 20)], err: [] });
     expect(await w.rows()).toEqual(fileRows(long));
   });
 
@@ -404,7 +434,7 @@ describe('masters loader', () => {
         else await client.query('select pg_advisory_unlock_shared(7266, 1)');
         return load;
       });
-      expect(result).toEqual({ inserted: 1, updated: 2, unchanged: 13 });
+      expect(result).toEqual({ inserted: 1, updated: 2, unchanged: 19 });
       expect(await w.rows()).toEqual(fileRows(m1()));
     }
   });

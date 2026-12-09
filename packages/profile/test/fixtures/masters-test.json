@@ -1,8 +1,63 @@
 {
+  "states": [
+    {
+      "code": "IN-WB",
+      "nameEn": "West Bengal",
+      "nameBn": "পশ্চিমবঙ্গ",
+      "active": true
+    },
+    {
+      "code": "IN-AS",
+      "nameEn": "Assam",
+      "nameBn": "আসাম",
+      "active": true
+    },
+    {
+      "code": "IN-DL",
+      "nameEn": "Delhi",
+      "nameBn": "দিল্লি",
+      "active": true
+    },
+    {
+      "code": "IN-LD",
+      "nameEn": "Lakshadweep",
+      "nameBn": "লাক্ষাদ্বীপ",
+      "active": false
+    }
+  ],
+  "commissionerates": [
+    {
+      "code": "17",
+      "nameEn": "Test Commissionerate Seventeen",
+      "nameBn": "পরীক্ষা কমিশনারেট সতেরো",
+      "active": true
+    },
+    {
+      "code": "19",
+      "nameEn": "Closed Commissionerate",
+      "nameBn": "বন্ধ কমিশনারেট",
+      "active": false
+    }
+  ],
   "districts": [
-    { "code": "TD1", "nameEn": "Paschim Bardhaman", "nameBn": "পশ্চিম বর্ধমান", "active": true },
-    { "code": "TD2", "nameEn": "Nadia", "nameBn": "নদিয়া", "active": true },
-    { "code": "TD9", "nameEn": "Closed District", "nameBn": "বন্ধ জেলা", "active": false }
+    {
+      "code": "TD1",
+      "nameEn": "Paschim Bardhaman",
+      "nameBn": "পশ্চিম বর্ধমান",
+      "active": true
+    },
+    {
+      "code": "TD2",
+      "nameEn": "Nadia",
+      "nameBn": "নদিয়া",
+      "active": true
+    },
+    {
+      "code": "TD9",
+      "nameEn": "Closed District",
+      "nameBn": "বন্ধ জেলা",
+      "active": false
+    }
   ],
   "subdivisions": [
     {
@@ -45,6 +100,7 @@
     {
       "code": "TP111",
       "subdivisionCode": "TS11",
+      "commissionerateCode": "17",
       "nameEn": "Asansol (North)",
       "nameBn": "আসানসোল (উত্তর)",
       "active": true
@@ -52,6 +108,7 @@
     {
       "code": "TP112",
       "subdivisionCode": "TS11",
+      "commissionerateCode": "17",
       "nameEn": "Asansol (South)",
       "nameBn": "আসানসোল (দক্ষিণ)",
       "active": true
@@ -66,6 +123,7 @@
     {
       "code": "TP121",
       "subdivisionCode": "TS12",
+      "commissionerateCode": null,
       "nameEn": "Durgapur",
       "nameBn": "দুর্গাপুর",
       "active": true

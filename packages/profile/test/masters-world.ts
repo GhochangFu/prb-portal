@@ -18,9 +18,12 @@ export interface MasterFileRow {
   active: boolean;
   districtCode?: string;
   subdivisionCode?: string;
+  commissionerateCode?: string | null;
 }
 
 export interface MasterFile {
+  states: MasterFileRow[];
+  commissionerates: MasterFileRow[];
   districts: MasterFileRow[];
   subdivisions: MasterFileRow[];
   policeStations: MasterFileRow[];
@@ -28,9 +31,10 @@ export interface MasterFile {
 
 // 1 row of a master table, in the same form for the file and for the database.
 export interface MasterRow {
-  table: 'district' | 'subdivision' | 'police_station';
+  table: 'state' | 'commissionerate' | 'district' | 'subdivision' | 'police_station';
   code: string;
   parent: string | null;
+  commissionerate: string | null;
   nameEn: string;
   nameBn: string;
   active: boolean;
@@ -66,18 +70,28 @@ export interface MastersWorld {
 
 const FIXTURE = new URL('./fixtures/masters-test.json', import.meta.url);
 
-// The rows of a file, sorted by table and code.
+// The rows of a file, sorted by table (the order of TABLES of the loader) and code.
 export function fileRows(content: MasterFile): MasterRow[] {
+  const top = (table: 'state' | 'commissionerate' | 'district') => (row: MasterFileRow) => ({
+    table,
+    parent: null,
+    commissionerate: null,
+    ...pick(row),
+  });
   const rows: MasterRow[] = [
-    ...content.districts.map((row) => ({ table: 'district' as const, parent: null, ...pick(row) })),
+    ...content.states.map(top('state')),
+    ...content.commissionerates.map(top('commissionerate')),
+    ...content.districts.map(top('district')),
     ...content.subdivisions.map((row) => ({
       table: 'subdivision' as const,
       parent: row.districtCode ?? null,
+      commissionerate: null,
       ...pick(row),
     })),
     ...content.policeStations.map((row) => ({
       table: 'police_station' as const,
       parent: row.subdivisionCode ?? null,
+      commissionerate: row.commissionerateCode ?? null,
       ...pick(row),
     })),
   ];
@@ -89,7 +103,7 @@ function pick(row: MasterFileRow): Pick<MasterRow, 'code' | 'nameEn' | 'nameBn' 
 }
 
 function sortRows(rows: MasterRow[]): MasterRow[] {
-  const order = { district: 0, subdivision: 1, police_station: 2 };
+  const order = { state: 0, commissionerate: 1, district: 2, subdivision: 3, police_station: 4 };
   return [...rows].sort((a, b) =>
     a.table === b.table
       ? a.code < b.code
@@ -145,6 +159,8 @@ export async function startMastersWorld(): Promise<MastersWorld> {
         await admin.query('delete from police_station');
         await admin.query('delete from subdivision');
         await admin.query('delete from district');
+        await admin.query('delete from commissionerate');
+        await admin.query('delete from state');
       });
     },
     async seed() {
@@ -155,14 +171,14 @@ export async function startMastersWorld(): Promise<MastersWorld> {
     rows: () =>
       withAdmin(world, CENTRAL, async (admin) => {
         const result = await admin.query<MasterRow>(
-          'select \'district\' as "table", code, null as parent, name_en as "nameEn", name_bn as "nameBn", active from district union all select \'subdivision\', code, district_code, name_en, name_bn, active from subdivision union all select \'police_station\', code, subdivision_code, name_en, name_bn, active from police_station',
+          "select 'state' as \"table\", code, null::text as parent, null::text as commissionerate, name_en as \"nameEn\", name_bn as \"nameBn\", active from state union all select 'commissionerate', code, null, null, name_en, name_bn, active from commissionerate union all select 'district', code, null, null, name_en, name_bn, active from district union all select 'subdivision', code, district_code, null, name_en, name_bn, active from subdivision union all select 'police_station', code, subdivision_code, commissionerate_code, name_en, name_bn, active from police_station",
         );
         return sortRows(result.rows);
       }),
     updatedAt: () =>
       withAdmin(world, CENTRAL, async (admin) => {
         const result = await admin.query<{ key: string; at: string }>(
-          "select 'district:' || code as key, updated_at::text as at from district union all select 'subdivision:' || code, updated_at::text from subdivision union all select 'police_station:' || code, updated_at::text from police_station",
+          "select 'state:' || code as key, updated_at::text as at from state union all select 'commissionerate:' || code, updated_at::text from commissionerate union all select 'district:' || code, updated_at::text from district union all select 'subdivision:' || code, updated_at::text from subdivision union all select 'police_station:' || code, updated_at::text from police_station",
         );
         return Object.fromEntries(result.rows.map((row) => [row.key, row.at]));
       }),
