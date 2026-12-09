@@ -5,3 +5,12 @@
 # database; it was never a real secret. The test files now make their passwords at run time
 # (testPassword of @prb/testing).
 eb638c294585a2c1dd828f6a170944781aa468c5:packages/db/test/audit-tables.test.ts:generic-api-key:19
+#
+# 414c9ad (R1-07, branch claude/r1-07-staff-accounts): STAFF_TOTP_KEY in .env.example is the
+# base64 of "fake-dev-staff-totp-key-aaaaaaaa", a placeholder for local development, not a key.
+414c9ad50b2b8a4b62f47139749f32fdd249f4cf:.env.example:generic-api-key:104
+#
+# a065b6c (R1-07): FIRST_PASSWORD_ALPHABET is the list of the 57 characters a first password can
+# use (no 0, O, 1, l, I), not a password. gitleaks scans every fetched branch, so these findings
+# also fail the scan of other pull requests (added in R1-10, #36).
+a065b6cca6cc46fe8c76f592f244bccd33732707:packages/staff/src/first-password.ts:generic-api-key:5
