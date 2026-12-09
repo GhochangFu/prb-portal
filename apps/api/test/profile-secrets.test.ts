@@ -31,6 +31,7 @@ import {
   type ProfileSection,
   type ProfileWorld,
 } from './profile-world.js';
+import { bad } from './profile-bad.js';
 import { untilRowWait, withMigrator } from './profile-locks.js';
 
 const world = useProfileWorld();
@@ -437,12 +438,45 @@ describe('the log rules and the secrets of the profile', () => {
       ),
     );
     await get(k1, 200);
+    // The secret texts of the stored bytes change with each flow: they are read after each flow.
+    const flowSecrets: string[] = [];
+    const keepSecrets = async (): Promise<void> => {
+      await keep();
+      flowSecrets.push(...(await secretTexts(w)));
+    };
+    await keepSecrets();
+
+    // TC-R1-12-77: the removal of an unreadable number (k9 of the step above).
+    await put(k1, 'aadhaar', { version: await versionNow(a1.id), aadhaar: null }, 200);
+    await keepSecrets();
+    // TC-R1-12-78: a number, then BAD(bit), then a new number replaces it.
+    await put(k1, 'aadhaar', { version: await versionNow(a1.id), aadhaar: AA2 }, 200);
+    await bad(w, 'bit', a1.id);
+    await keepSecrets();
+    await get(k1, 200);
+    await put(k1, 'aadhaar', { version: await versionNow(a1.id), aadhaar: spaced(AA3) }, 200);
+    await keepSecrets();
+    // TC-R1-12-79: BAD(k9), then a save of another section.
+    await bad(w, 'k9', a1.id);
+    await keepSecrets();
+    await put(
+      k1,
+      'personal',
+      { version: await versionNow(a1.id), ...PERS1, fatherName: 'SUBRATA MONDAL' },
+      200,
+    );
+    await keepSecrets();
+    // TC-R1-12-60 (copy): BAD(copy) of the number of A2 into the row of A1.
+    await bad(w, 'copy', a1.id, a2.id);
+    await keepSecrets();
+    await get(k1, 200);
     await w.idle();
 
     // The secret texts: the 5 numbers and their spaced forms, KEY1 and KEY2, and the hex and
     // base64 forms of each ciphertext that was stored during the test.
     const secrets = [
       ...(await secretTexts(w)),
+      ...flowSecrets,
       ...seen.flatMap((bytes) => [bytes.toString('hex'), bytes.toString('base64')]),
     ];
     expect(secrets).toContain(key1);
