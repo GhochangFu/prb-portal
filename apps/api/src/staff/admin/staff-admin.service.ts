@@ -215,8 +215,9 @@ export class StaffAdminService {
     });
   }
 
-  // 404, 409 self_change_refused, 409 no_change, 409 last_super_admin, 422 reason_required. A
-  // disable ends each session of the account.
+  // 404, 409 self_change_refused, 409 no_change, 409 last_super_admin, 409 staff_email_taken (an
+  // enable when another active account has the e-mail), 422 reason_required. A disable ends each
+  // session of the account.
   setStatus(
     call: AdminCall,
     id: string,
@@ -249,9 +250,15 @@ export class StaffAdminService {
           ) {
             throw refused(409, 'last_super_admin');
           }
-          if (!(await updateStaffStatus(trx, { id, from, to, now: now() }))) {
-            throw new Error('staff_status_not_changed');
+          let changed: boolean;
+          try {
+            changed = await updateStaffStatus(trx, { id, from, to, now: now() });
+          } catch (error) {
+            // An enable when another active account has the same e-mail.
+            if (error instanceof StaffConflictError) throw refused(409, 'staff_email_taken');
+            throw error;
           }
+          if (!changed) throw new Error('staff_status_not_changed');
         });
       if (to === 'disabled') await this.thenEndSessions(id, change);
       else await change();

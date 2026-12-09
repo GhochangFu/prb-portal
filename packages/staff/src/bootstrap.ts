@@ -2,7 +2,8 @@
 // (P9) makes 2 runs at the same time wait for each other, so only 1 run makes an account. The
 // first password is new for each run and is only in the result: never in the audit rows (the
 // trigger writes a marker in place of the hash) and never in an error. It is a one-time password
-// that ends at firstPasswordExpiresAt (design §16).
+// that ends at firstPasswordExpiresAt (design §16). An active super admin whose first password
+// ended can never log in: the run disables it in the same transaction and does not count it.
 import { randomUUID } from 'node:crypto';
 import { withAudit } from '@prb/audit';
 import type { Kysely } from 'kysely';
@@ -11,14 +12,15 @@ import { newFirstPassword } from './first-password.js';
 import type { StaffPasswordHasher } from './password-hasher.js';
 import {
   STAFF_OBJECT_TYPE,
-  countActiveSuperAdmins,
+  countUsableSuperAdmins,
+  disableExpiredSuperAdmins,
   insertStaffAccount,
   lockSuperAdmins,
 } from './store.js';
 
 export const BOOTSTRAP_ACTION = 'staff.bootstrap_super_admin';
 
-// An active super admin exists: the command makes no account.
+// An active super admin that can log in exists: the command makes no account.
 export class StaffBootstrapError extends Error {
   readonly code = 'super_admin_exists';
 
@@ -57,7 +59,8 @@ export async function bootstrapSuperAdmin(
     },
     async (trx) => {
       await lockSuperAdmins(trx);
-      if ((await countActiveSuperAdmins(trx)) > 0) throw new StaffBootstrapError();
+      if ((await countUsableSuperAdmins(trx, input.now)) > 0) throw new StaffBootstrapError();
+      await disableExpiredSuperAdmins(trx, input.now);
       await insertStaffAccount(trx, {
         id,
         email: input.email,

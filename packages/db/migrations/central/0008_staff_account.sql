@@ -8,9 +8,11 @@
 -- the triggers audit_row (argument id), audit_truncate and audit_delete_guard to the 3 tables
 -- after this file.
 
--- The e-mail address is unique without regard to case (the index on lower(email)). The table has
--- no check "lower case": the store writes only the normal form, and a second address that is
--- different only in case gives SQLSTATE 23505. totp_enabled_at needs a secret. A system-made first
+-- The e-mail address of an active account is unique without regard to case (the index on
+-- lower(email) where the status is active). A disabled account keeps its e-mail, but a new account
+-- can have the same e-mail (the recovery path of a lost or expired first password: disable the
+-- account, then make a new one). The table has no check "lower case": the store writes only the
+-- normal form, and a second active address that is different only in case gives SQLSTATE 23505. totp_enabled_at needs a secret. A system-made first
 -- password (password_must_change true) is a one-time password: first_password_expires_at is its
 -- end (design §16). A password that the person chose has no end (null).
 create table staff_account (
@@ -37,7 +39,8 @@ create table staff_account (
   constraint staff_account_first_password_check
     check (password_must_change = (first_password_expires_at is not null))
 );
-create unique index staff_account_email_key on staff_account (lower(email));
+create unique index staff_account_email_key on staff_account (lower(email))
+  where status = 'active';
 
 -- A grant always names 1 drive (a foreign key to the drive list). A board code or a venue code
 -- makes the scope smaller; a grant has not both. A grant is never removed: revoked_at ends it. 1

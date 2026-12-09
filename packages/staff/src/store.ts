@@ -184,9 +184,15 @@ export async function findStaffById(db: Db, id: string): Promise<StaffAccount | 
   return findAccount(db, sql`id = ${id}::uuid`);
 }
 
-// email is the normal form (normalizeStaffEmail): lower case.
+// email is the normal form (normalizeStaffEmail): lower case. Only 1 active account has the
+// e-mail, but disabled accounts can have it too: the active account comes first, then the newest
+// disabled account.
 export async function findStaffByEmail(db: Db, email: string): Promise<StaffAccount | undefined> {
-  return findAccount(db, sql`lower(email) = ${email}`);
+  const status: StaffStatus = 'active';
+  return findAccount(
+    db,
+    sql`lower(email) = ${email} order by (status = ${status}) desc, created_at desc, id limit 1`,
+  );
 }
 
 export async function listStaff(db: Db): Promise<StaffAccount[]> {
@@ -222,6 +228,37 @@ export async function findGrant(db: Db, grantId: string): Promise<StaffGrant | u
 // that adds the first super admin (P9): 1 writer at a time. The lock ends with the transaction.
 export async function lockSuperAdmins(trx: Transaction<unknown>): Promise<void> {
   await sql`select pg_catalog.pg_advisory_xact_lock(${SUPER_ADMIN_LOCK}::int4, 1)`.execute(trx);
+}
+
+// The active super admins that can log in: no first password, or a first password that has not
+// ended at now (design §16: a first password is a one-time password).
+export async function countUsableSuperAdmins(
+  trx: Transaction<unknown>,
+  now: Date,
+): Promise<number> {
+  const role: StaffRole = 'super_admin';
+  const status: StaffStatus = 'active';
+  const result = await sql<{ n: number }>`select count(*)::int as n from public.staff_account
+    where role = ${role} and status = ${status}
+      and (first_password_expires_at is null or first_password_expires_at > ${now})`.execute(trx);
+  return result.rows[0]?.n ?? 0;
+}
+
+// Call it inside withAudit. Disables each active super admin whose first password ended at or
+// before now: such an account can never log in again. Returns the number of changed rows.
+export async function disableExpiredSuperAdmins(
+  trx: Transaction<unknown>,
+  now: Date,
+): Promise<number> {
+  const role: StaffRole = 'super_admin';
+  const from: StaffStatus = 'active';
+  const to: StaffStatus = 'disabled';
+  const result = await write(() =>
+    sql<{ id: string }>`update public.staff_account set status = ${to}, updated_at = ${now}
+      where role = ${role} and status = ${from} and first_password_expires_at <= ${now}
+      returning id::text as id`.execute(trx),
+  );
+  return result.rows.length;
 }
 
 export async function countActiveSuperAdmins(trx: Transaction<unknown>): Promise<number> {
