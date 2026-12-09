@@ -91,7 +91,7 @@ create index staff_recovery_code_account_idx on staff_recovery_code (account_id)
 revoke all on staff_account, staff_permission_grant, staff_recovery_code
   from public, prb_app, prb_read;
 grant select, insert on staff_account, staff_permission_grant, staff_recovery_code to prb_app;
-grant update (name, role, status, password_hash, password_must_change, first_password_expires_at,
+grant update (role, status, password_hash, password_must_change, first_password_expires_at,
   totp_secret_enc, totp_enabled_at, updated_at) on staff_account to prb_app;
 grant update (revoked_at) on staff_permission_grant to prb_app;
 grant update (used_at) on staff_recovery_code to prb_app;
