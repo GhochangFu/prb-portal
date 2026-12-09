@@ -13,8 +13,7 @@ export type SaveResult =
 
 export type ProfileSection = 'personal' | 'address' | 'education' | 'languages' | 'aadhaar';
 
-export type MastersPath =
-  'districts' | `districts/${string}/subdivisions` | `subdivisions/${string}/police-stations`;
+export type MastersPath = 'states' | 'districts' | `districts/${string}/police-stations`;
 
 export interface MasterOption {
   code: string;

@@ -36,5 +36,8 @@ export function aadhaarMask(last4: string): string {
 export function addressLine(address: AddressView, lang: Lang): string {
   const name = (master: { nameEn: string; nameBn: string }): string =>
     lang === 'bn' ? master.nameBn : master.nameEn;
-  return `${address.line}, ${name(address.policeStation)}, ${name(address.district)} ${address.pinCode}`;
+  const station =
+    address.policeStation === null ? address.policeStationName : name(address.policeStation);
+  const district = address.district === null ? address.districtName : name(address.district);
+  return `${address.line}, ${station ?? ''}, ${district ?? ''} ${address.pinCode}`;
 }

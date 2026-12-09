@@ -135,7 +135,7 @@ export function ProfileScreen({
   const aadhaarLabel = t(lang, 'profile.field.aadhaar');
   const aadhaar: ReactNode = (
     <>
-      {profile.aadhaar === null ? (
+      {profile.aadhaar === null || !('last4' in profile.aadhaar) ? (
         notGiven
       ) : (
         <Identifier>{aadhaarMask(profile.aadhaar.last4)}</Identifier>

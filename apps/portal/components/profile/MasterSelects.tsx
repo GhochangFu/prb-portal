@@ -1,34 +1,40 @@
 'use client';
-// The 3 dependent selects of an address: District, Subdivision and Police station (TC-R1-12-69).
-// The lists come from the masters routes of C. A change of a select empties the selects under it:
-// they get a new React key, so they have no selected value. A stored code that is not in the list
-// (an inactive row) shows as no selection. A list that does not load shows a notice, and its select
-// stays disabled.
-import { Notice, SelectField, t, type Lang } from '@prb/ui';
+// The state of an address and the 2 fields that depend on it (TC-R1-12-69): District and Police
+// station. The lists come from the masters routes of C. No state: the 2 fields are disabled
+// selects. West Bengal: 2 dependent selects with the master rows. Another state: 2 text fields.
+// A change of a field empties the fields under it: they get a new React key, so they have no
+// value. A stored code that is not in its list (an inactive row) shows as no selection. A list
+// that does not load shows a notice, and its select stays disabled.
+import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
+import { Notice, SelectField, TextField, t, type Lang } from '@prb/ui';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { loadMasters, type MasterOption, type MastersPath } from '../../lib/candidate-api.client';
 
-export interface MasterCodes {
+// The stored place of an address. '' is "no value".
+export interface AddressPlace {
+  stateCode: string;
   districtCode: string;
-  subdivisionCode: string;
   policeStationCode: string;
+  districtName: string;
+  policeStationName: string;
 }
 
 export interface MasterSelectsProps {
   lang: Lang;
   prefix: string; // the prefix of the names and ids, for example permanent
-  stored: MasterCodes | undefined;
+  stored: AddressPlace | undefined;
   errorOf: (field: string) => string | undefined;
   /** The other fields of the address, in the same grid as the selects. */
   children?: ReactNode;
 }
 
-// A list: undefined while it loads, 'failed' when it did not load.
+// A list: undefined while it loads (or when there is no list to load), 'failed' when it did not
+// load.
 type List = readonly MasterOption[] | 'failed' | undefined;
 
-// The list of the children of 1 parent code.
-interface Children {
-  parent: string;
+// The list of 1 path.
+interface Loaded {
+  path: MastersPath;
   list: readonly MasterOption[] | 'failed';
 }
 
@@ -42,26 +48,22 @@ function known(list: List, code: string): string {
   return rowsOf(list).some((item) => item.code === code) ? code : '';
 }
 
-// Loads the list of the path when the parent code is not ''. A list that comes after the parent
-// changed is not used.
-function useChildren(parent: string, path: (code: string) => MastersPath): List {
-  const [loaded, setLoaded] = useState<Children | undefined>(undefined);
+// Loads the list of the path. undefined: no list. A list that comes after the path changed is
+// not used.
+function useList(path: MastersPath | undefined): List {
+  const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   useEffect(() => {
-    if (parent === '') return undefined;
+    if (path === undefined) return undefined;
     let live = true;
-    void loadMasters(path(parent)).then((list) => {
-      if (live) setLoaded({ parent, list: list ?? 'failed' });
+    void loadMasters(path).then((list) => {
+      if (live) setLoaded({ path, list: list ?? 'failed' });
     });
     return () => {
       live = false;
     };
-    // path is a fixed function of the caller.
-  }, [parent, path]);
-  return parent !== '' && loaded?.parent === parent ? loaded.list : undefined;
+  }, [path]);
+  return path !== undefined && loaded?.path === path ? loaded.list : undefined;
 }
-
-const subdivisionsOf = (code: string): MastersPath => `districts/${code}/subdivisions`;
-const stationsOf = (code: string): MastersPath => `subdivisions/${code}/police-stations`;
 
 export function MasterSelects({
   lang,
@@ -70,25 +72,18 @@ export function MasterSelects({
   errorOf,
   children,
 }: MasterSelectsProps): ReactElement {
-  const [districts, setDistricts] = useState<List>(undefined);
+  const [state, setState] = useState(stored?.stateCode ?? '');
   const [district, setDistrict] = useState(stored?.districtCode ?? '');
-  const [subdivision, setSubdivision] = useState(stored?.subdivisionCode ?? '');
   const [station, setStation] = useState(stored?.policeStationCode ?? '');
 
-  useEffect(() => {
-    let live = true;
-    void loadMasters('districts').then((list) => {
-      if (live) setDistricts(list ?? 'failed');
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-
+  const states = useList('states');
+  const stateValue = known(states, state);
+  const westBengal = stateValue === WEST_BENGAL_STATE_CODE;
+  const districts = useList(westBengal ? 'districts' : undefined);
   const districtValue = known(districts, district);
-  const subdivisions = useChildren(districtValue, subdivisionsOf);
-  const subdivisionValue = known(subdivisions, subdivision);
-  const stations = useChildren(subdivisionValue, stationsOf);
+  const stations = useList(
+    districtValue === '' ? undefined : `districts/${districtValue}/police-stations`,
+  );
   const stationValue = known(stations, station);
 
   const options = (list: List): { value: string; label: string }[] =>
@@ -98,7 +93,92 @@ export function MasterSelects({
     }));
   const ready = (list: List): string =>
     list === undefined ? 'wait' : list === 'failed' ? 'failed' : 'ready';
-  const failed = [districts, subdivisions, stations].includes('failed');
+  const failed = [states, districts, stations].includes('failed');
+  const usable = (list: List): boolean => list !== undefined && list !== 'failed';
+
+  // A select of a lower field: District or Police station.
+  const select = (
+    field: 'districtCode' | 'policeStationCode',
+    list: List,
+    value: string,
+    key: string,
+    onValueChange: (value: string) => void,
+  ): ReactElement => {
+    const name = field === 'districtCode' ? 'district' : 'policeStation';
+    return (
+      <SelectField
+        key={key}
+        id={`${prefix}-${field}`}
+        name={`${prefix}.${field}`}
+        lang={lang}
+        required
+        disabled={!usable(list)}
+        label={t(lang, `profile.field.${name}`)}
+        placeholder={t(lang, `profile.select.${name}`)}
+        options={options(list)}
+        defaultValue={value}
+        error={errorOf(`${prefix}-${field}`)}
+        onValueChange={onValueChange}
+      />
+    );
+  };
+
+  // A text field of a lower field in another state. The stored name shows only for the stored
+  // state.
+  const text = (field: 'districtName' | 'policeStationName'): ReactElement => (
+    <TextField
+      key={`${field}-${stateValue}`}
+      id={`${prefix}-${field}`}
+      name={`${prefix}.${field}`}
+      lang={lang}
+      required
+      label={t(
+        lang,
+        field === 'districtName' ? 'profile.field.district' : 'profile.field.policeStation',
+      )}
+      defaultValue={stateValue === stored?.stateCode ? stored[field] : ''}
+      error={errorOf(`${prefix}-${field}`)}
+    />
+  );
+
+  let lower: ReactElement;
+  if (stateValue === '') {
+    lower = (
+      <>
+        {select('districtCode', undefined, '', 'district-none', setDistrict)}
+        {select('policeStationCode', undefined, '', 'station-none', setStation)}
+      </>
+    );
+  } else if (westBengal) {
+    lower = (
+      <>
+        {select(
+          'districtCode',
+          districts,
+          districtValue,
+          `district-${stateValue}-${ready(districts)}`,
+          (value) => {
+            setDistrict(value);
+            setStation('');
+          },
+        )}
+        {select(
+          'policeStationCode',
+          stations,
+          stationValue,
+          `station-${stateValue}-${districtValue}-${ready(stations)}`,
+          setStation,
+        )}
+      </>
+    );
+  } else {
+    lower = (
+      <>
+        {text('districtName')}
+        {text('policeStationName')}
+      </>
+    );
+  }
 
   return (
     <>
@@ -109,54 +189,24 @@ export function MasterSelects({
       ) : null}
       <div className="rb-grid-2">
         <SelectField
-          key={`district-${ready(districts)}`}
-          id={`${prefix}-districtCode`}
-          name={`${prefix}.districtCode`}
+          key={`state-${ready(states)}`}
+          id={`${prefix}-stateCode`}
+          name={`${prefix}.stateCode`}
           lang={lang}
           required
-          disabled={districts === 'failed'}
-          label={t(lang, 'profile.field.district')}
-          placeholder={t(lang, 'profile.select.district')}
-          options={options(districts)}
-          defaultValue={districtValue}
-          error={errorOf(`${prefix}-districtCode`)}
+          disabled={states === 'failed'}
+          label={t(lang, 'profile.field.state')}
+          placeholder={t(lang, 'profile.select.state')}
+          options={options(states)}
+          defaultValue={stateValue}
+          error={errorOf(`${prefix}-stateCode`)}
           onValueChange={(value) => {
-            setDistrict(value);
-            setSubdivision('');
+            setState(value);
+            setDistrict('');
             setStation('');
           }}
         />
-        <SelectField
-          key={`subdivision-${districtValue}-${ready(subdivisions)}`}
-          id={`${prefix}-subdivisionCode`}
-          name={`${prefix}.subdivisionCode`}
-          lang={lang}
-          required
-          disabled={subdivisions === undefined || subdivisions === 'failed'}
-          label={t(lang, 'profile.field.subdivision')}
-          placeholder={t(lang, 'profile.select.subdivision')}
-          options={options(subdivisions)}
-          defaultValue={subdivisionValue}
-          error={errorOf(`${prefix}-subdivisionCode`)}
-          onValueChange={(value) => {
-            setSubdivision(value);
-            setStation('');
-          }}
-        />
-        <SelectField
-          key={`station-${subdivisionValue}-${ready(stations)}`}
-          id={`${prefix}-policeStationCode`}
-          name={`${prefix}.policeStationCode`}
-          lang={lang}
-          required
-          disabled={stations === undefined || stations === 'failed'}
-          label={t(lang, 'profile.field.policeStation')}
-          placeholder={t(lang, 'profile.select.policeStation')}
-          options={options(stations)}
-          defaultValue={stationValue}
-          error={errorOf(`${prefix}-policeStationCode`)}
-          onValueChange={setStation}
-        />
+        {lower}
         {children}
       </div>
     </>

@@ -1,6 +1,6 @@
 'use client';
-// The fields of 1 address (p11): the line, the 3 dependent selects, the post office, the PIN code
-// and the nearest railway station. The names have the prefix of the body, for example
+// The fields of 1 address (p11): the line, the state with the district and the police station,
+// the post office, the PIN code and the nearest railway station. The names have the prefix of the body, for example
 // permanent.pinCode; the ids have a hyphen, for example permanent-pinCode.
 import type { AddressView } from '@prb/profile';
 import { TextField, t, type Lang } from '@prb/ui';
@@ -48,9 +48,11 @@ export function AddressFields({
           stored === null
             ? undefined
             : {
-                districtCode: stored.district.code,
-                subdivisionCode: stored.subdivision.code,
-                policeStationCode: stored.policeStation.code,
+                stateCode: stored.state.code,
+                districtCode: stored.district?.code ?? '',
+                policeStationCode: stored.policeStation?.code ?? '',
+                districtName: stored.districtName ?? '',
+                policeStationName: stored.policeStationName ?? '',
               }
         }
         errorOf={errorOf}
