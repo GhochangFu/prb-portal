@@ -28,6 +28,7 @@ export { runCli, type CliIo } from './run-cli.js';
 export {
   CANDIDATE_PROFILE_MIGRATION,
   REDACTION_LISTS,
+  STAFF_ACCOUNT_MIGRATION,
   redactionListFor,
   type RedactionList,
 } from './audit-triggers.js';

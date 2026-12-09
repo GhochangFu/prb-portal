@@ -5,12 +5,14 @@ import { LoginGuard } from './common/login.guard.js';
 import { GROUP_MODULES } from './groups.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
+import { StaffGuard } from './staff/staff.guard.js';
 import { API_GROUP } from './tokens.js';
 
 @Module({})
 export class AppModule {
   // The modules of one group, plus the parts that each group has (health, login guard). The extra
-  // modules can be dynamic modules (the account core of the candidate group).
+  // modules can be dynamic modules (the account core of the candidate group, the staff core of the
+  // admin group). The admin group has the guard of the staff accounts (R1-07).
   static forGroup(config: AppConfig, extraModules: (Type | DynamicModule)[] = []): DynamicModule {
     return {
       module: AppModule,
@@ -22,7 +24,10 @@ export class AppModule {
           provide: HealthService,
           useFactory: () => new HealthService(config.centralDatabaseUrl, config.redisUrl),
         },
-        { provide: APP_GUARD, useClass: LoginGuard },
+        {
+          provide: APP_GUARD,
+          useClass: config.apiGroup === 'admin' ? StaffGuard : LoginGuard,
+        },
       ],
     };
   }

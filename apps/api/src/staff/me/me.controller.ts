@@ -1,0 +1,80 @@
+// The routes of the own account (R1-07). GET /admin/v1/me: the own account and the own active
+// grants, from the state that StaffGuard read from PostgreSQL for this request. The answer has no
+// hash, no secret and no grant of another account. PUT /admin/v1/me/password: the password change
+// (also of the first password); the answer is 204 with the cookie of the new session token, or
+// with a cleared cookie when the rotation was refused or failed. An account that must change its
+// password can use the 2 routes. StaffGuard already checked req.ip, the Origin of the console and
+// the Content-Type.
+import { Body, Controller, Get, HttpCode, Inject, Put, Req, Res } from '@nestjs/common';
+import { cookieText, requestIdOf } from '@prb/http';
+import type { StaffRole } from '@prb/staff';
+import type { Request, Response } from 'express';
+import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
+import { StaffSession } from '../access.decorators.js';
+import { staffOf } from '../request.js';
+import { STAFF_SESSION_COOKIE } from '../session/staff-session.store.js';
+import { StaffPasswordDto } from './password.dto.js';
+import { StaffPasswordService } from './password.service.js';
+
+export interface MePermission {
+  code: string;
+  driveCode: string;
+  boardCode: string | null;
+  venueCode: string | null;
+}
+
+export interface MeBody {
+  id: string;
+  email: string;
+  name: string;
+  role: StaffRole;
+  passwordMustChange: boolean;
+  permissions: MePermission[]; // in the order of granted_at
+}
+
+@Controller('admin/v1/me')
+export class MeController {
+  constructor(@Inject(StaffPasswordService) private readonly passwords: StaffPasswordService) {}
+
+  @StaffSession({ whenPasswordMustChange: true })
+  @Get()
+  me(@Req() req: Request): MeBody {
+    const { account, grants } = staffOf(req);
+    return {
+      id: account.id,
+      email: account.email,
+      name: account.name,
+      role: account.role,
+      passwordMustChange: account.passwordMustChange,
+      permissions: grants.map((grant) => ({
+        code: grant.code,
+        driveCode: grant.driveCode,
+        boardCode: grant.boardCode,
+        venueCode: grant.venueCode,
+      })),
+    };
+  }
+
+  @StaffSession({ whenPasswordMustChange: true })
+  @Put('password')
+  @HttpCode(204)
+  async changePassword(
+    @Body() body: StaffPasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const result = await this.passwords.change({
+      state: staffOf(req),
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+      auditOf: (action: AuditAction) => auditContextOf(req, action),
+      requestId: requestIdOf(req),
+    });
+    res.append(
+      'Set-Cookie',
+      result === 'clear'
+        ? cookieText(STAFF_SESSION_COOKIE, '', { maxAgeSeconds: 0 })
+        : cookieText(STAFF_SESSION_COOKIE, result.token),
+    );
+  }
+}

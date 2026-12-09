@@ -10,6 +10,7 @@ import {
   CANDIDATE_PROFILE_MIGRATION,
   DELETE_GUARD_MIGRATION,
   REDACTION_MIGRATION,
+  STAFF_ACCOUNT_MIGRATION,
 } from '../src/audit-triggers.js';
 import { createDriveDatabase, migrateAllDrives, migrateCentral } from '../src/index.js';
 import { executeMigrationSql } from '../src/migration-sql.js';
@@ -328,6 +329,7 @@ describe('R1-42 the migration runner', () => {
         '0007_candidate_account',
         CANDIDATE_PROFILE_MIGRATION,
         '0008_drive_config_version',
+        STAFF_ACCOUNT_MIGRATION,
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

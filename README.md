@@ -55,6 +55,8 @@ console.
 | `pnpm --filter @prb/db cli bootstrap`                                            | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
 | `pnpm --filter @prb/db migrate`                                                  | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>`                                  | Make a drive database. `--host` and `--port` for another server.                                           |
+| `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>`  | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 12).                |
+| `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>`             | Break glass: remove the 2FA of an active super admin (runbook 12).                                         |
 | `pnpm --filter portal test:e2e`                                                  | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
 | `pnpm --filter @prb/rules test:browser`                                          | The rule engine vectors in headless Chromium (2 time zones).                                               |
 | `pnpm --filter @prb/drive-config cli check <file>`                               | Run the test candidates of a configuration file. No database. Exit code 0, 1 or 2.                         |
@@ -109,6 +111,13 @@ limit.
    pnpm --filter @prb/db cli create-drive dev
    ```
 
+   For the admin group, make the first super admin 1 time. The output shows the first password 1
+   time (runbook 12).
+
+   ```sh
+   pnpm --filter @prb/staff cli create-super-admin --email sa1@prb.example.test --name "Dev Admin"
+   ```
+
 4. Start the API (group `candidate`; set `API_GROUP=admin` for the admin group) and check it.
 
    ```sh
@@ -150,12 +159,13 @@ limit.
 | `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database. |
 | `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.            |
 | `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.            |
-| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only the tool of `@prb/db`.          |
+| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.     |
 | `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                      |
 | `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.         |
 | `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).     |
 
-The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts).
+The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
+settings of the staff accounts are in [Staff accounts](#staff-accounts).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
@@ -974,7 +984,8 @@ and `packages/bot-check` (`@prb/bot-check`).
 ### Settings
 
 The candidate group of the API (`apps/api`, `API_GROUP=candidate`) reads the settings of the
-table below, and the OTP settings and the bot-check settings. The admin group reads none of them.
+table below, and the OTP settings and the bot-check settings. The admin group reads none of them,
+except the 3 Argon2 settings (see [Staff accounts](#staff-accounts)).
 The OTP service reads the bot-check settings and `OTP_DIRECTORY_DATABASE_URL`.
 
 The OTP service and the candidate group must have the same `REDIS_URL`, `OTP_HMAC_KEY`,
@@ -1624,6 +1635,328 @@ made at each run. The tests run one at a time on 1 database; each test starts wi
 the test masters. To use a Chromium that is already installed, set `PLAYWRIGHT_CHROMIUM_PATH`.
 `pnpm --filter portal test:e2e` runs this project with the other browser tests of the portal.
 
+## Staff accounts
+
+A staff member has a personal account in the admin group of the API (`API_GROUP=admin`, R1-07).
+The login has 2 steps: a password, then an authenticator code or a recovery code. The code is in
+`apps/api/src/staff` and `packages/staff` (`@prb/staff`).
+
+### Settings
+
+The admin group of the API reads the settings of the table below and the 3 Argon2 settings of
+[Candidate accounts](#settings-2) (the same ranges and defaults). The candidate group reads none of
+them. A bad or missing setting stops the service with exit code 1. The message names the variables
+and never shows a value.
+
+`STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` are secrets. They come from the secret manager into
+the environment. Never put a real key in a file. `STAFF_TOTP_KEY` encrypts the authenticator
+secrets in the database: a new key makes each stored secret unreadable. Each stored secret is bound
+to its account (AES-256-GCM with the account ID as associated data): a copy in another account row
+cannot be read.
+
+| Variable                             | Values                                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                                   |
+| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                                    |
+| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes.           |
+| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                                    |
+| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                                 |
+| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                                        |
+| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong tries in 1 window that lock the login of 1 account.                                                                                |
+| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of the wrong tries.                                                                                                     |
+| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. Time of a lock.                                                                                                                     |
+| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                               |
+| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                         |
+| `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin` and the create) expires after this time. The command reads it too. |
+
+### Routes of the login
+
+All routes are in the admin group under `/admin/v1`. Each route has exactly 1 access marker
+(deny by default); the app does not start when a route has none. `GET /health`,
+`GET /admin/v1/meta`, `POST /admin/v1/session` and `DELETE /admin/v1/session` are public. A
+request that changes data needs the header `Origin` of `CONSOLE_ORIGIN` (else `403`) and, with a
+body, `Content-Type: application/json` (else `415`). Each body is strict: an unknown key, a
+missing key or a value of a wrong type gives `400` `bad_request`.
+
+- `POST /admin/v1/session` (public), body `{ "email", "password" }`: step 1. The e-mail is
+  compared in its normal form (no white space at the 2 ends, lower case). A bad e-mail or a
+  password of more than 256 code points gives `400`. A wrong e-mail, a wrong password, a
+  disabled account and an account with the role `vle_operator` give the same `401`
+  `unauthorized`, after exactly 1 Argon2 verify, and each counts as a failure (design §5.1: the
+  VLE login is in the candidate group, R1-21). `200`
+  `{ "next": "totp" | "enrol" }` and only the pending cookie. A lock or the IP limit gives `429`
+  `too_many_requests` with `Retry-After`.
+- `POST /admin/v1/session/second-factor` (the pending cookie), body `{ "code" }` (6 digits) or
+  `{ "recoveryCode" }` (exactly 1 of the 2, else `400`): step 2. `204`, the session cookie, and the
+  pending cookie with `Max-Age=0`. A wrong, used or old code gives `401` `second_factor_invalid`.
+  An account with no 2FA gives `409` `enrolment_required`. No pending state gives `401`
+  `unauthorized`.
+- `POST /admin/v1/session/enrol` (the pending cookie of an account with no active 2FA), no body:
+  the enrolment start. `200` `{ "secret", "otpauthUri" }`: a new authenticator secret (32
+  characters of base32) and its `otpauth://totp/...` URI for the QR code. The answer is the only
+  place of the secret: the database keeps it encrypted with `STAFF_TOTP_KEY`. A second start with
+  the same pending state gives `409` `enrolment_started` (step 1 again gives a new pending state
+  and a new secret). A start whose write failed (`500`) stores no secret, and a new start with the
+  same pending state works. An account with an active 2FA gives `409` `already_enrolled`.
+- `POST /admin/v1/session/enrol/verify` (the pending cookie), body `{ "code" }` (6 digits): the
+  first code of the authenticator app. `200` `{ "recoveryCodes": [10 codes XXXX-XXXX-XXXX] }`, the
+  session cookie and the pending cookie with `Max-Age=0`. The 2FA is then active. The answer is the
+  only place of the recovery codes: the database keeps only a keyed hash of each code. A wrong code
+  gives `401` `second_factor_invalid` and counts for the lock of the second factor. No enrolment
+  start gives `409` `enrolment_required`.
+- A recovery code is valid 1 time, only for its own account, in the second-factor route
+  (`{ "recoveryCode" }`). The case, the dashes and white space do not matter. No route shows a code
+  again: when the codes are used, a super admin resets the 2FA.
+- `DELETE /admin/v1/session` (public; it reads the session cookie): ends the session, writes 1
+  audit event `staff.logout`, and gives `204` with the session cookie and `Max-Age=0`. With no
+  session it gives `204` and writes no audit row. The audit event commits before the session ends:
+  when the audit write or the end fails, the answer is `500`, the session can stay, and a retry ends
+  it.
+- `GET /admin/v1/me` (a session): the own account and the own active grants.
+- `PUT /admin/v1/me/password` (a session), body `{ "currentPassword", "newPassword" }` (each 1 to
+  1024 characters, else `400`): the password change. See
+  [The first password and the password change](#the-first-password-and-the-password-change).
+
+### The first password and the password change
+
+- The command `create-super-admin` and `POST /admin/v1/staff` make a first password: 20 random
+  characters of `ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789`. It is shown 1 time
+  (the command output or the answer of the create). Give it to the person on a safe path.
+- A first password is a one-time password: it is valid only until the forced change, and it
+  expires `STAFF_FIRST_PASSWORD_TTL_SECONDS` after it was made (default 72 h; the column
+  `staff_account.first_password_expires_at`, null for a password that the person chose). Step 1
+  with an expired first password gives `401` as a wrong password (the same work, a counted
+  failure) and writes `staff.login_failed` with `new_value`
+  `{ "emailMasked", "reason": "first_password_expired" }`. Then a super admin disables the
+  account and makes a new one.
+- An account with a first password (`passwordMustChange` `true`) logs in and enrols the
+  authenticator as usual. Then it can only use `GET /admin/v1/me`,
+  `PUT /admin/v1/me/password` and the log out. Each other route gives `403`
+  `password_change_required` and changes nothing.
+- The password rules: 12 to 256 code points (in NFC), and no part of the e-mail before the `@` and
+  no word of the name of 3 or more code points (case does not matter). A refusal gives `422`
+  `password_too_short`, `password_too_long` or `password_personal_data`. A new password that is
+  the current password gives `422` `password_same`.
+- A wrong current password gives `422` `current_password_wrong` and counts as a wrong password of
+  the login: 5 wrong passwords (`STAFF_LOGIN_MAX_FAILURES`) lock step 1 of the login and the
+  password change for `STAFF_LOGIN_LOCK_SECONDS` (`429` `too_many_requests` with `Retry-After`).
+- A first password after its end (`first_password_expires_at`) is a wrong current password: the
+  change gives `422` `current_password_wrong`, counted and audited as above.
+- A change writes the new Argon2id hash, sets `password_must_change` to `false` (and
+  `first_password_expires_at` to null) and writes 1 audit
+  event `staff.password_change` (the hash only as the redacted marker). Each other session of the
+  account ends, and the answer `204` gives the session a new token in the cookie
+  `__Host-prb_staff`. When the new session cannot be made, all sessions of the account end and the
+  answer clears the cookie: log in again with the new password.
+- R1-07 has no staff password reset (design §16 asks for an OTP for a password reset). For a
+  person who forgot the password, a super admin disables the account and makes a new one. The new
+  account can have the same e-mail: only an active account holds its e-mail. An enable of the old
+  account then gives `409` `staff_email_taken`.
+
+### Sessions
+
+- The session cookie is `__Host-prb_staff=<token>; Path=/; HttpOnly; Secure; SameSite=Strict`
+  (no `Domain`, no `Max-Age`). The pending cookie of step 1 is `__Host-prb_staff_pending` with
+  `Max-Age` of `STAFF_PENDING_SECONDS`. A token is 32 random bytes (43 characters of base64url).
+  Only the cookie is a session: the header `Authorization` is not read. The candidate cookie
+  `__Host-prb_session` is never a staff session, and a staff token is never a candidate session.
+- Only step 2 makes a session. A TOTP code is valid for the steps `s-1` to `s+1` (30 s each), and
+  each step 1 time: the step of an accepted code and each earlier step are refused after it.
+- A session ends `STAFF_SESSION_IDLE_SECONDS` after its last request and
+  `STAFF_SESSION_ABSOLUTE_SECONDS` after the login. A new login ends the session of the session
+  cookie of its request. A disabled account loses all its sessions at its next request.
+- 5 wrong passwords (`STAFF_LOGIN_MAX_FAILURES`) in the window lock step 1 of the account for
+  `STAFF_LOGIN_LOCK_SECONDS`, with no hash. 5 wrong codes lock the second factor of the account
+  for the same time, and end the pending state. Step 1 of an account with a locked second factor
+  gives `429` only after the right password; a wrong password gives `401`, as for any account. The count is for each account, and
+  for each e-mail with no account.
+- Each answer of the admin group has `Cache-Control: no-store`.
+- Each session writes exactly 1 audit event for the login (the actor is the account, with the IP
+  address, the device and the request ID): `staff.login` for a TOTP code. A login with a recovery
+  code or with the enrolment verify is 1 transaction with its change and 1 event: the action of
+  the change (`staff.recovery_code_used` or `staff.totp_enrolled`) with a `new_value` that records
+  the login. The pending state ends only after the commit: when the change is refused or fails, the
+  new session ends, no login event stays, and the same pending state can try again. A failed try and a lock also write 1 audit event each,
+  with no data change (design §14 point 1). A request that the lock or the IP limit refuses before
+  the hash writes no row. A failed step 1 with no account writes the same event (the same work).
+  When the audit write of a failure fails, the answer is `500` with 1 log line `staff_login_error`.
+
+### Audit actions of the staff login
+
+The actor of each event is the account (its role), with the IP address, the device and the
+request ID. A failed step 1 or a lock of an e-mail with no account has `actor_id` null,
+`actor_role` `anonymous` and `object_id` null; its `new_value` is only `{ "emailMasked" }`, never
+the e-mail. No audit value has a password, a secret, a code or a hash: `audit_change` shows
+`password_hash`, `totp_secret_enc` and `code_hash` only as
+`{"redacted":true,"changed":<true or false>}`.
+
+| Action                         | When                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff.login`                  | A session was made with a TOTP code in step 2                                                                                                                                   |
+| `staff.logout`                 | A log out ended a session                                                                                                                                                       |
+| `staff.password_rehash`        | A login made a new hash of an old password hash                                                                                                                                 |
+| `staff.password_change`        | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                                      |
+| `staff.totp_enrol_started`     | The enrolment start stored a new encrypted secret                                                                                                                               |
+| `staff.totp_enrolled`          | The enrolment verify made a session, the 2FA active and 10 recovery codes in 1 transaction; `new_value` `{ "login": true, "secondFactor": "totp", "enrolled": true }`           |
+| `staff.login_failed`           | Step 1 refused (wrong e-mail or password, not active, `vle_operator`); `new_value` `{ "emailMasked" }`, with `"reason": "first_password_expired"` for an expired first password |
+| `staff.login_locked`           | The wrong password of step 1 or of the password change (`new_value` `{ "emailMasked" }`) or the wrong code (`new_value` `{ "factor": "second_factor" }`) that sets the lock     |
+| `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                                |
+| `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                                |
+| `staff.recovery_code_used`     | A recovery code made a session in the second-factor route, in 1 transaction; `new_value` `{ "login": true, "secondFactor": "recovery_code" }`                                   |
+
+### Redis keys of the staff login
+
+Each key has a keyed hash (HMAC-SHA-256 with `STAFF_SESSION_HMAC_KEY`), never a clear token, ID,
+e-mail or IP address. The clock of the service decides each end; the TTL only removes old keys.
+
+| Key                   | Holds                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `staff:sess:<h>`      | 1 session: the account ID, the login time and the time of the last request                         |
+| `staff:sess:acct:<h>` | The session keys of 1 account                                                                      |
+| `staff:sess:gen:<h>`  | The generation of the sessions of 1 account (no TTL)                                               |
+| `staff:pend:<h>`      | 1 pending login between step 1 and step 2                                                          |
+| `staff:try:pw:<h>`    | The wrong passwords and the lock of 1 account or e-mail                                            |
+| `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account                                     |
+| `staff:ip:<h>`        | The login requests of 1 IP limit key in the window                                                 |
+| `staff:totp:step:<h>` | The last accepted TOTP step of 1 account (TTL 600 s); a 2FA reset and an enrolment start remove it |
+
+### Log events of the staff login
+
+The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
+`ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
+
+| Event                          | Level | When                                                                                                                                     |
+| ------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)      |
+| `staff_login_locked`           | warn  | The wrong password (of step 1 or of the password change) that sets the lock                                                              |
+| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                     |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                                 |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                        |
+| `staff_login_succeeded`        | info  | A session was made                                                                                                                       |
+| `staff_logout`                 | info  | A log out ended a session                                                                                                                |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                              |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                              |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                                |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                           |
+| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                         |
+| `staff_password_change_error`  | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed) |
+
+### Roles and permissions
+
+Each staff account has exactly 1 role. The guard of the admin group reads the role and the active
+grants from PostgreSQL for each request, so a change applies at the next request of an open
+session. The browser never names the role, the permission or the scope.
+
+| Role           | Permissions                                                                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                                                                                                                                                                                |
+| `prb_admin`    | `dashboard.read`, `results.confirm` and `audit.read` in all drives. No grant.                                                                                                                                                                    |
+| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
+| `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
+
+The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/catalogue.ts`. A
+grant always names 1 drive of `drive_database`, and at most 1 board or 1 venue.
+
+| Code                  | Scopes of a grant   | Roles                         |
+| --------------------- | ------------------- | ----------------------------- |
+| `staff.manage`        | all (no grant)      | `super_admin`                 |
+| `audit.read`          | all (no grant)      | `super_admin`, `prb_admin`    |
+| `dashboard.read`      | all (no grant)      | `super_admin`, `prb_admin`    |
+| `results.confirm`     | drive               | `super_admin`, `prb_admin`    |
+| `helpdesk.search`     | drive               | `super_admin`, `prb_user`     |
+| `verification.work`   | drive, board, venue | `super_admin`, `prb_user`     |
+| `document.check`      | drive, board, venue | `super_admin`, `prb_user`     |
+| `interview.marks`     | drive, venue        | `super_admin`, `prb_user`     |
+| `payment.reconcile`   | drive               | `super_admin`, `prb_user`     |
+| `caste_change.review` | drive               | `super_admin`, `prb_user`     |
+| `duplicate.review`    | drive               | `super_admin`, `prb_user`     |
+| `esahaj.kiosk`        | drive               | `super_admin`, `vle_operator` |
+
+### Routes of the staff management
+
+Each route needs the permission `staff.manage` (`super_admin`); another role gets `403`
+`forbidden`. The target ID comes only from the path: not a UUID gives `400`. Each body is strict
+(an unknown key such as `password` or `id` gives `400`) and has `reason`: no reason or only white
+space gives `422` `reason_required`, more than 1000 code points gives `400`. A refused request
+writes no row and no audit row.
+
+- `GET /admin/v1/staff`, `GET /admin/v1/staff/:id`: the accounts with `id`, `email`, `name`,
+  `role`, `status`, `totpEnabled`, `passwordMustChange` and the active grants (`grantId`, `code`,
+  `driveCode`, `boardCode`, `venueCode`). No hash, no secret and no recovery code. An unknown ID
+  gives `404` `staff_not_found` (no audit row). Each read writes 1 audit event with no data
+  change: `staff.list_read`, or `staff.read` with the account as the object.
+- `POST /admin/v1/staff`, body `{ "email", "name", "role", "reason" }`: `201`
+  `{ "id", "initialPassword" }`. The e-mail (at most 254 characters, stored in lower case) is the
+  identity of the account; the name (1 to 200 code points) is stored in NFC. The first password
+  (20 random characters) is shown only in this answer; it is a one-time password that expires
+  after `STAFF_FIRST_PASSWORD_TTL_SECONDS`. The account must change it after its first login, and
+  it enrols the authenticator at that login. A bad e-mail or name gives `400`, an
+  unknown role `422` `invalid_role`, an e-mail in use `409` `staff_email_taken`.
+- `POST /admin/v1/staff/:id/disable` and `/enable`, body `{ "reason" }`: `200` `{ "status" }`. A
+  disable ends each session of the account; an enable does not give them back. The same status
+  gives `409` `no_change`. The last active super admin cannot be disabled: `409`
+  `last_super_admin`.
+- `PUT /admin/v1/staff/:id/role`, body `{ "role", "reason" }`: `200` `{ "role" }`. The sessions
+  stay, except for a change to `vle_operator`: then each session of the account ends. The same role gives `409` `no_change`; an account with an active grant gives `409`
+  `grants_exist` (revoke the grants first); the last active super admin gives `409`
+  `last_super_admin`.
+- `POST /admin/v1/staff/:id/permissions`, body `{ "code", "driveCode", "boardCode"?, "venueCode"?,
+"reason" }`: `201` `{ "grantId" }`. The catalogue refuses with `422`: `unknown_permission`,
+  `role_takes_no_grants` (`super_admin`, `prb_admin`), `permission_not_allowed` (the role of the
+  account), `scope_not_allowed` (no drive, or a board or venue that the code does not take, or
+  both). A drive that is not in `drive_database` gives `422` `unknown_drive`; the same active grant
+  gives `409` `grant_exists`.
+- `DELETE /admin/v1/staff/:id/permissions/:grantId`, body `{ "reason" }`: `204`. The row stays with
+  `revoked_at` set. No active grant of this account with the ID gives `404` `grant_not_found`.
+- `POST /admin/v1/staff/:id/totp-reset`, body `{ "reason" }`: `204`. The authenticator secret goes,
+  each recovery code becomes unusable, and each session of the account ends. The password does not
+  change. The next login enrols the authenticator again. No 2FA gives `409` `no_change`.
+- A super admin cannot disable, change the role of, or reset the 2FA of the own account: `409`
+  `self_change_refused`.
+
+The audit actions of these routes are `staff.create` (`new_value` `{ email, name, role }`),
+`staff.disable` and `staff.enable` (`{ status }`), `staff.role_change` (`{ role }`),
+`staff.permission_grant` (`new_value` the grant), `staff.permission_revoke` (`old_value` the
+grant), `staff.totp_reset`, and for the reads `staff.list_read` and `staff.read` (no data change,
+no reason). The actor is the super admin, with the IP address, the device, the request ID and the
+reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`, and the command
+`reset-super-admin-2fa` writes `staff.totp_reset_cli` (actor `system`).
+An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error,
+the account ID of the actor, the request ID and the error name) and `500`.
+
+### Error codes of the staff accounts
+
+Each error answer of the admin group is exactly `{ "error": "<code>", "requestId": "<uuid>" }`,
+with no technical detail. The common codes are `bad_request` (400), `unauthorized` (401: no
+session, no pending state or a wrong password), `forbidden` (403: another `Origin`, or no
+permission or scope), `unsupported_media_type` (415), `too_many_requests` (429, with
+`Retry-After`) and `internal_error` (500). The R1-06 codes `password_too_short`,
+`password_too_long`, `password_personal_data`, `password_same` and `current_password_wrong` (422)
+are used again for the password change. The codes of R1-07:
+
+| Code                       | Status | When                                                                     |
+| -------------------------- | ------ | ------------------------------------------------------------------------ |
+| `second_factor_invalid`    | 401    | A wrong, used or old code in step 2 or in the enrolment verify           |
+| `password_change_required` | 403    | The account must change its first password before this route             |
+| `staff_not_found`          | 404    | No account with the ID of the path                                       |
+| `grant_not_found`          | 404    | No active grant of the account with the ID of the path                   |
+| `enrolment_required`       | 409    | Step 2 or the verify of an account with no 2FA, or no enrolment start    |
+| `enrolment_started`        | 409    | A second enrolment start with the same pending state                     |
+| `already_enrolled`         | 409    | The enrolment start of an account with an active 2FA                     |
+| `staff_email_taken`        | 409    | The e-mail of the new account is in use                                  |
+| `no_change`                | 409    | The status or the role is already the value, or no 2FA to reset          |
+| `self_change_refused`      | 409    | A super admin disables, changes or resets the 2FA of the own account     |
+| `last_super_admin`         | 409    | The change would leave no active super admin                             |
+| `grants_exist`             | 409    | A role change of an account with an active grant                         |
+| `grant_exists`             | 409    | The same active grant exists                                             |
+| `invalid_role`             | 422    | The role is not `super_admin`, `prb_admin`, `prb_user` or `vle_operator` |
+| `reason_required`          | 422    | A change of a super admin with no reason or only white space             |
+| `unknown_permission`       | 422    | The code is not in the catalogue                                         |
+| `scope_not_allowed`        | 422    | The code does not take this scope (no drive, or a board or venue)        |
+| `permission_not_allowed`   | 422    | The role of the account does not take this code                          |
+| `role_takes_no_grants`     | 422    | A grant to a `super_admin` or a `prb_admin`                              |
+| `unknown_drive`            | 422    | The drive is not in `drive_database`                                     |
+
 ## Rule engine
 
 `packages/rules` (`@prb/rules`) checks the rules of a drive configuration and applies them to the
@@ -1947,6 +2280,52 @@ of the root is not valid (1 line on stderr for each error).
     keys (`sess:<h>`, `sess:acct:<h>`), the login locks and the OTP state also must not be removed
     before their end. When the memory is full, `noeviction` makes a write fail with an error and
     removes no key.
+
+12. **The first super admin** (R1-07). Run
+    `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>` 1 time, after
+    `migrate`. It uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`) and the `ARGON2_*`
+    settings, and writes 1 audit event `staff.bootstrap_super_admin`. When an active super admin
+    exists, it refuses with exit code 1 and the line `a super admin exists`. The command has no
+    password option: it makes a random first password and shows it 1 time in its output, with
+    the time when it expires (`STAFF_FIRST_PASSWORD_TTL_SECONDS`, default 72 h). The person logs
+    in with it before that time, enrols the authenticator and changes the password. After that
+    time, run the command again: an active super admin whose first password has ended does not
+    stop the command. The command disables that account and makes the new one in the same
+    transaction (the same e-mail is allowed). Do not keep the output in a ticket, a chat or a log.
+
+    **Break glass: a super admin lost the authenticator and the recovery codes.** When no other
+    super admin can reset the 2FA, run
+    `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>` (the same login
+    `prb_migrator` as `create-super-admin`; no other option). For an active super admin with
+    that e-mail, it removes the authenticator secret and the recovery codes, and writes 1 audit
+    event `staff.totp_reset_cli` (actor `system`). The password does not change. The command has
+    no Redis: each session of the account ends at its next request, because the admin group
+    refuses a session of an account with no 2FA. At the next login the person enrols the
+    authenticator again. The output is 1 JSON line
+    `{"event":"staff_totp_reset_cli","account":"<id>","email":"<masked e-mail>"}`. An unknown
+    e-mail, another role, a disabled account or an account with no 2FA gives exit code 1, 1 JSON
+    line `{"error":"<code>"}` on the error output (`staff_not_found`, `not_super_admin`,
+    `staff_not_active` or `no_change`) and no change.
+
+13. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
+    `maxmemory-policy noeviction`, as in point 11. The generation keys `staff:sess:gen:<h>` have
+    no TTL: when Redis removes one, a session that a disable, a 2FA reset or a password change
+    ended can come back. The other staff keys (sessions, pending logins, tries, locks, the last
+    TOTP step) also must not be removed before their end.
+
+14. **Do not change `STAFF_TOTP_KEY` after the first enrolment** (R1-07, open question Q7). The key
+    encrypts each stored authenticator secret and makes the hashes of the recovery codes. With a
+    new key, no stored secret can be read and no recovery code matches: each staff member must
+    then get a 2FA reset (`POST /admin/v1/staff/:id/totp-reset`) and enrol again, and the super
+    admins need the command `reset-super-admin-2fa` (point 12). There is no rotation in R1-07: the
+    stored text has the version mark `v1.`, so a later item can add a key ID and a re-encrypt job.
+    Keep the key in the secret manager with a backup.
+
+15. **The deployment order of R1-07.** (a) `pnpm --filter @prb/db migrate`: the migration of the
+    staff tables. (b) Start the admin group (`API_GROUP=admin`) with the 3 new settings
+    `CONSOLE_ORIGIN`, `STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` from the secret manager. An
+    admin group without them does not start. (c) Run `create-super-admin` 1 time (point 12). The
+    candidate group needs none of the new settings.
 
 ## Source control
 

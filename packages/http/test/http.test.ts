@@ -291,6 +291,44 @@ describe('@prb/http', () => {
     );
   });
 
+  it('TC-R1-07-27 (filter) a coded 401 gives its code', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    // The codes of the staff accounts (R1-07).
+    const codes: [number, HttpErrorCode][] = [
+      [401, 'second_factor_invalid'],
+      [409, 'enrolment_required'],
+      [409, 'enrolment_started'],
+      [409, 'already_enrolled'],
+      [403, 'password_change_required'],
+      [409, 'staff_email_taken'],
+      [409, 'no_change'],
+      [409, 'self_change_refused'],
+      [409, 'last_super_admin'],
+      [409, 'grants_exist'],
+      [409, 'grant_exists'],
+      [422, 'invalid_role'],
+      [422, 'reason_required'],
+      [422, 'unknown_permission'],
+      [422, 'scope_not_allowed'],
+      [422, 'permission_not_allowed'],
+      [422, 'role_takes_no_grants'],
+      [422, 'unknown_drive'],
+      [404, 'grant_not_found'],
+      [404, 'staff_not_found'],
+    ];
+    for (const [status, code] of codes) {
+      const { host, sent } = hostOf(`req-${code}`);
+      filter.catch(new CodedHttpException(status, code), host);
+      expect(sent).toEqual({
+        status,
+        headers: {},
+        body: { error: code, requestId: `req-${code}` },
+      });
+    }
+    expect(logs.lines).toEqual([]);
+  });
+
   it('TC-R1-05-67 (unit) clientIpOf takes req.ip only, and requestIdOf the ID of the HTTP logger', () => {
     const req = (fields: Record<string, unknown>) => fields as unknown as Request;
     expect(clientIpOf(req({ ip: '203.0.113.7' }))).toBe('203.0.113.7');

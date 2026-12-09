@@ -12,7 +12,10 @@ import { repoRoot } from './paths.js';
 // The 2 loaders of R1-06. The files are in the apps (no package exports them): the test loads
 // them from the source files.
 interface ConfigLoaders {
-  api: (env: NodeJS.ProcessEnv) => { candidate: { portalOrigin: string } | null };
+  api: (env: NodeJS.ProcessEnv) => {
+    candidate: { portalOrigin: string } | null;
+    staff?: { consoleOrigin: string; sessionHmacKey: string; totpKey: Buffer };
+  };
   otp: (env: NodeJS.ProcessEnv) => { directoryDatabaseUrl: string };
 }
 
@@ -50,6 +53,54 @@ const NEW_OTHER = [
   'PORTAL_ORIGIN',
   'OTP_DIRECTORY_DATABASE_URL',
   'PRB_OTP_DIR_PASSWORD',
+] as const;
+// The settings of R1-07: [name, default].
+const STAFF_NUMERIC = [
+  ['STAFF_SESSION_IDLE_SECONDS', 900],
+  ['STAFF_SESSION_ABSOLUTE_SECONDS', 28800],
+  ['STAFF_PENDING_SECONDS', 300],
+  ['STAFF_LOGIN_MAX_FAILURES', 5],
+  ['STAFF_LOGIN_FAILURE_WINDOW_SECONDS', 900],
+  ['STAFF_LOGIN_LOCK_SECONDS', 900],
+  ['STAFF_LOGIN_IP_LIMIT', 20],
+  ['STAFF_LOGIN_IP_WINDOW_SECONDS', 600],
+  ['STAFF_FIRST_PASSWORD_TTL_SECONDS', 259200],
+] as const;
+const STAFF_OTHER = ['CONSOLE_ORIGIN', 'STAFF_SESSION_HMAC_KEY', 'STAFF_TOTP_KEY'] as const;
+// The ranges of the numeric settings of R1-07: [name, lowest, highest].
+const STAFF_RANGES = [
+  ['STAFF_SESSION_IDLE_SECONDS', 300, 3600],
+  ['STAFF_SESSION_ABSOLUTE_SECONDS', 3600, 43200],
+  ['STAFF_PENDING_SECONDS', 60, 600],
+  ['STAFF_LOGIN_MAX_FAILURES', 3, 10],
+  ['STAFF_LOGIN_FAILURE_WINDOW_SECONDS', 60, 86400],
+  ['STAFF_LOGIN_LOCK_SECONDS', 60, 3600],
+  ['STAFF_LOGIN_IP_LIMIT', 5, 1000],
+  ['STAFF_LOGIN_IP_WINDOW_SECONDS', 60, 3600],
+  ['STAFF_FIRST_PASSWORD_TTL_SECONDS', 3600, 604800],
+] as const;
+// The error codes of the staff accounts (R1-07): [code, status].
+const STAFF_ERRORS = [
+  ['second_factor_invalid', 401],
+  ['password_change_required', 403],
+  ['staff_not_found', 404],
+  ['grant_not_found', 404],
+  ['enrolment_required', 409],
+  ['enrolment_started', 409],
+  ['already_enrolled', 409],
+  ['staff_email_taken', 409],
+  ['no_change', 409],
+  ['self_change_refused', 409],
+  ['last_super_admin', 409],
+  ['grants_exist', 409],
+  ['grant_exists', 409],
+  ['invalid_role', 422],
+  ['reason_required', 422],
+  ['unknown_permission', 422],
+  ['scope_not_allowed', 422],
+  ['permission_not_allowed', 422],
+  ['role_takes_no_grants', 422],
+  ['unknown_drive', 422],
 ] as const;
 
 describe('.env.example', () => {
@@ -190,6 +241,7 @@ describe('.env.example', () => {
         'SMS_DLT_ENTITY_ID',
         'NOTIFY_ALLOW_FAKE_SENDERS',
         ...NEW_OTHER,
+        ...STAFF_OTHER,
       ].sort(),
     );
   });
@@ -246,6 +298,84 @@ describe('.env.example', () => {
     expect(rowOf('OTP_TTL_SECONDS')).toContain('Default 600');
     // The 3 roles of cli bootstrap (R1-06): the README no longer says 2.
     expect(readme.join('\n')).not.toContain('Passwords for the 2 roles');
+  });
+
+  it('TC-R1-07-05 (.env.example) each staff setting is there with a fake value or its default', async () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const parsed = parseEnv(text);
+    const load = await loaders();
+    const staff = load.api({ ...parsed, API_GROUP: 'admin' }).staff;
+    expect(staff?.consoleOrigin).toBe(parsed.CONSOLE_ORIGIN);
+    expect(staff?.sessionHmacKey).toBe(parsed.STAFF_SESSION_HMAC_KEY);
+    expect(staff?.totpKey).toHaveLength(32);
+    for (const name of STAFF_OTHER) expect(parsed[name], name).toBeDefined();
+    // The 2 keys are fake, and only .env.example has them.
+    expect(parsed.STAFF_SESSION_HMAC_KEY?.startsWith('fake-dev-')).toBe(true);
+    expect(Buffer.from(parsed.STAFF_TOTP_KEY ?? '', 'base64').toString('ascii')).toMatch(
+      /^fake-dev-/,
+    );
+    for (const name of ['STAFF_SESSION_HMAC_KEY', 'STAFF_TOTP_KEY'] as const) {
+      const files = execFileSync('git', ['grep', '-l', '-F', '-e', parsed[name] ?? ''], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      expect(
+        files.split('\n').filter((file) => file !== ''),
+        name,
+      ).toEqual(['.env.example']);
+    }
+    // The 9 numeric settings are comment lines with their defaults.
+    const lines = text.split('\n');
+    for (const [name, fallback] of STAFF_NUMERIC) {
+      expect(lines, name).toContain(`# ${name}=${String(fallback)}`);
+    }
+  });
+
+  it('TC-R1-07-05 (README) each staff setting has its range and default, and the command is there', () => {
+    const text = readFileSync(`${repoRoot}README.md`, 'utf8');
+    // The rows of the section "Staff accounts" only: other sections can have the same code names.
+    const section = text.slice(text.indexOf('\n## Staff accounts'));
+    const readme = section.slice(0, section.indexOf('\n## ', 1)).split('\n');
+    const rowOf = (name: string): string => {
+      const row = readme.find((line) => line.startsWith(`| \`${name}\``));
+      expect(row, name).toBeDefined();
+      return row ?? '';
+    };
+    // The 12 settings: the 9 numeric ones with the range and the default.
+    for (const name of STAFF_OTHER) rowOf(name);
+    for (const [name, min, max] of STAFF_RANGES) {
+      const fallback = STAFF_NUMERIC.find(([numeric]) => numeric === name)?.[1];
+      const row = rowOf(name);
+      expect(row, name).toContain(`${String(min)} to ${String(max)}`);
+      expect(row, name).toContain(`Default ${String(fallback)}`);
+    }
+    expect(STAFF_RANGES).toHaveLength(STAFF_NUMERIC.length);
+    expect(text).toContain('pnpm --filter @prb/staff cli create-super-admin');
+    // The error codes of the staff accounts, each with its status.
+    for (const [code, status] of STAFF_ERRORS) {
+      expect(rowOf(code), code).toContain(`| ${String(status)} `);
+    }
+    // R1-07 has no staff password reset (plan Q3), so no code and no route of it.
+    expect(readme.find((line) => line.startsWith('| `staff_not_active`'))).toBeUndefined();
+    expect(text).not.toContain('/admin/v1/staff/:id/password-reset');
+    // The runbook points 11 to 14 of R1-07.
+    const runbook = text.slice(text.indexOf('## Database operations (runbook)'));
+    const pointOf = (n: number): string => {
+      const start = runbook.indexOf(`\n${String(n)}. `);
+      expect(start, `runbook ${String(n)}`).toBeGreaterThan(0);
+      const end = runbook.indexOf(`\n${String(n + 1)}. `, start);
+      return runbook.slice(start, end === -1 ? runbook.indexOf('\n## ', start) : end);
+    };
+    expect(pointOf(12)).toContain('create-super-admin');
+    expect(pointOf(13)).toContain('maxmemory-policy noeviction');
+    expect(pointOf(13)).toContain('staff:sess:gen:<h>');
+    expect(pointOf(14)).toContain('STAFF_TOTP_KEY');
+    const order = pointOf(15);
+    const steps = ['migrate', 'STAFF_TOTP_KEY', 'create-super-admin'].map((word) =>
+      order.indexOf(word),
+    );
+    expect(steps.every((at) => at >= 0)).toBe(true);
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
   });
 
   it('TC-R1-12-01 .env.example has the key names only in comment lines', () => {

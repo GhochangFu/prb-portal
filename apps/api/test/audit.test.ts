@@ -13,6 +13,8 @@ import { LogCapture, testConfig, UUID_V4 } from './helpers.js';
 const urls = { postgresUrl: inject('postgresUrl'), redisUrl: inject('redisUrl') };
 const DRIVE_A = driveDb('drive_a');
 const CLIENT_IPS = ['127.0.0.1', '::ffff:127.0.0.1'];
+// The admin group refuses a request that changes data from another site (R1-07).
+const CONSOLE_ORIGIN = 'https://console.prb.example.test';
 
 let world: AuditWorld;
 let driveA: Kysely<unknown>;
@@ -105,6 +107,7 @@ describe('the audit context of a request', () => {
     const before = await counts();
     const res = await request(server)
       .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
       .set('User-Agent', 'TestAgent/1.0')
       .set('X-Actor-Id', 'staff-999')
       .send({ name: 'Rahim Sk' });
@@ -141,6 +144,7 @@ describe('the audit context of a request', () => {
     const before = await counts();
     const res = await request(server)
       .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
       .send({ name: 'Rahim Sk', actorId: 'staff-999', actorRole: 'super_admin' });
     expect(res.status).toBe(400);
     expect(await counts()).toEqual(before);
@@ -158,6 +162,7 @@ describe('the audit context of a request', () => {
     const before = await counts();
     const res = await request(server)
       .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
       .set('X-Forwarded-For', '198.51.100.5')
       .send({ name: 'Rahim Sk' });
     expect(res.status).toBe(201);
@@ -171,6 +176,7 @@ describe('the audit context of a request', () => {
     const before = await counts();
     const res = await request(server)
       .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
       .set('X-Forwarded-For', '198.51.100.5, 203.0.113.9')
       .send({ name: 'Rahim Sk' });
     expect(res.status).toBe(201);
@@ -184,6 +190,7 @@ describe('the audit context of a request', () => {
     const before = await counts();
     const res = await request(server)
       .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
       .set('X-Forwarded-For', "1.2.3.4'); drop table audit_event; --, 203.0.113.9")
       .send({ name: 'Rahim Sk' });
     expect(res.status).toBe(201);
@@ -211,6 +218,7 @@ describe('the audit context of a request', () => {
       const before = await counts();
       const res = await request(server)
         .post('/test/audit')
+        .set('Origin', CONSOLE_ORIGIN)
         .set('X-Forwarded-For', forwardedFor)
         .send({ name: 'Rahim Sk' });
       expect(res.status).toBe(400);
@@ -222,7 +230,10 @@ describe('the audit context of a request', () => {
   it('TC-R1-03-47 (e) with TRUST_PROXY_HOPS 1 and no X-Forwarded-For, the connection address is used', async () => {
     const { server } = await app({ guard: TestSessionGuard, trustProxyHops: 1 });
     const before = await counts();
-    const res = await request(server).post('/test/audit').send({ name: 'Rahim Sk' });
+    const res = await request(server)
+      .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
+      .send({ name: 'Rahim Sk' });
     expect(res.status).toBe(201);
     const events = await newRows('audit_event', before.audit_event);
     expect(events).toHaveLength(1);
@@ -234,6 +245,7 @@ describe('the audit context of a request', () => {
     const before = await counts();
     const res = await request(server)
       .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
       .set('X-Forwarded-For', '198.51.100.5, 2001:db8::9')
       .send({ name: 'Rahim Sk' });
     expect(res.status).toBe(201);
@@ -264,7 +276,10 @@ describe('the audit context of a request', () => {
   ])('TC-R1-03-48 (%s) gets 401 and changes nothing', async (_label, sessionUser) => {
     const { server } = await app({ guard: sessionGuard(sessionUser) });
     const before = await counts();
-    const res = await request(server).post('/test/audit').send({ name: 'Rahim Sk' });
+    const res = await request(server)
+      .post('/test/audit')
+      .set('Origin', CONSOLE_ORIGIN)
+      .send({ name: 'Rahim Sk' });
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: 'unauthorized', requestId: res.headers['x-request-id'] });
     expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);

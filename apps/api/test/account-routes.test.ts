@@ -166,7 +166,8 @@ describe('the routes of the candidate group', () => {
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',
     ]);
-    expect(routesOf(m.app)).toEqual(['GET /admin/v1/meta', 'GET /health']);
+    // The admin group has no route of the candidate group (its routes: TC-R1-07-56).
+    expect(routesOf(m.app).filter((route) => route.includes('/candidate/'))).toEqual([]);
 
     // Each route with a valid body and no cookie. Only the public routes do not give 401.
     const bodies = validBodies();

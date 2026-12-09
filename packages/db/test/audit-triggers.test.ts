@@ -189,6 +189,9 @@ const KEYS: Record<string, string[]> = {
   subdivision: ['code'],
   police_station: ['code'],
   candidate_profile: ['account_id'],
+  staff_account: ['id'],
+  staff_permission_grant: ['id'],
+  staff_recovery_code: ['id'],
   summary_outbox: ['id'],
 };
 
@@ -527,6 +530,9 @@ describe('the data triggers', () => {
           'police_station',
           'candidate_profile',
           'drive_config_version',
+          'staff_account',
+          'staff_permission_grant',
+          'staff_recovery_code',
         ],
         all: [
           'audit_chain_check',
@@ -545,6 +551,9 @@ describe('the data triggers', () => {
           'notification_log',
           'police_station',
           'schema_migration',
+          'staff_account',
+          'staff_permission_grant',
+          'staff_recovery_code',
           'state',
           'subdivision',
         ],

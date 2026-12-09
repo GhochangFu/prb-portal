@@ -12,6 +12,7 @@ import {
   auditRecordChangeSource,
   CANDIDATE_PROFILE_MIGRATION,
   REDACTION_LISTS,
+  STAFF_ACCOUNT_MIGRATION,
   REDACTION_MIGRATION,
   redactionListFor,
 } from '../src/audit-triggers.js';
@@ -65,9 +66,12 @@ describe('the redaction list of the audit trigger', () => {
     expect(REDACTION_LISTS.map((l) => l.migration)).toEqual([
       REDACTION_MIGRATION,
       CANDIDATE_PROFILE_MIGRATION,
+      STAFF_ACCOUNT_MIGRATION,
     ]);
     expect(REDACTION_LISTS[0]?.columns).toEqual([PASSWORD_PAIR]);
-    expect(AUDIT_REDACTED_COLUMNS).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
+    // R1-07: the newest list is the staff list; it starts with the 2 pairs of R1-12.
+    expect(AUDIT_REDACTED_COLUMNS).toEqual(REDACTION_LISTS.at(-1)?.columns);
+    expect(AUDIT_REDACTED_COLUMNS.slice(0, 2)).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
 
     const source = auditRecordChangeSource();
     expect(auditRecordChangeSource(AUDIT_REDACTED_COLUMNS)).toBe(source);
@@ -88,7 +92,7 @@ describe('the redaction list of the audit trigger', () => {
     // The pair is in the body as a fixed value, and the body has no dynamic SQL.
     expect(first).toContain("(values ('candidate_account', 'password_hash'))");
     expect(source).toContain(
-      "(values ('candidate_account', 'password_hash'), ('candidate_profile', 'aadhaar_ciphertext'))",
+      "(values ('candidate_account', 'password_hash'), ('candidate_profile', 'aadhaar_ciphertext'), ",
     );
     expect(source.toLowerCase()).not.toMatch(/\bexecute\b/);
     expect(source.toLowerCase()).not.toMatch(/\bformat\s*\(/);
@@ -129,10 +133,12 @@ describe('the redaction list of the audit trigger', () => {
   it('TC-R1-12-11 (unit) the function body of the R1-12 file is auditRecordChangeSource()', () => {
     const file = migrationFile('central', CANDIDATE_PROFILE_MIGRATION);
     expect(CANDIDATE_PROFILE_MIGRATION).toBe('0008_candidate_profile');
+    // R1-07: the staff list comes after the list of this file.
+    const last = REDACTION_LISTS.find((list) => list.migration === CANDIDATE_PROFILE_MIGRATION);
     expect(oneSpace(replacedBody(file, 'audit_record_change'))).toBe(
-      oneSpace(auditRecordChangeSource()),
+      oneSpace(auditRecordChangeSource(last?.columns ?? [])),
     );
-    expect(AUDIT_REDACTED_COLUMNS).toEqual([
+    expect(last?.columns).toEqual([
       ['candidate_account', 'password_hash'],
       ['candidate_profile', 'aadhaar_ciphertext'],
     ]);
@@ -142,9 +148,7 @@ describe('the redaction list of the audit trigger', () => {
       );
     }
     expect(REDACTION_LISTS[0]?.digest).toBe(DIGEST_0006);
-    const last = REDACTION_LISTS[REDACTION_LISTS.length - 1];
-    expect(last?.migration).toBe(CANDIDATE_PROFILE_MIGRATION);
-    expect(last?.digest).toBe(auditFunctionDigest(auditRecordChangeSource()));
+    expect(last?.digest).toBe(auditFunctionDigest(auditRecordChangeSource(last?.columns ?? [])));
     // The check of the file has the digest of its list, and no other digest is in the file.
     expect(digestsIn(replacedBody(file, 'audit_trigger_problems'))).toEqual([last?.digest]);
     expect(digestsIn(file)).toEqual([last?.digest]);

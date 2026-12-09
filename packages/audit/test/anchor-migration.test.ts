@@ -1,6 +1,6 @@
 // R1-41: the central migration 0006 adds the reasons anchor_mismatch, anchor_missing and
 // anchor_orphan (owner review of #35) to audit_chain_check. The rows and the applied files that exist do not change, and prb_app keeps SELECT and INSERT only.
-import { migrateCentral } from '@prb/db';
+import { migrateCentral, STAFF_ACCOUNT_MIGRATION } from '@prb/db';
 import { sqlState, startAuditWorld, testFolder, withAdmin, type AuditWorld } from '@prb/test-world';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -115,6 +115,7 @@ describe('migration 0006_audit_anchor', () => {
         '0007_candidate_account',
         '0008_candidate_profile',
         '0008_drive_config_version',
+        STAFF_ACCOUNT_MIGRATION,
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -122,12 +123,14 @@ describe('migration 0006_audit_anchor', () => {
     const historyAfter = await history();
     // R1-06: the files 0006_audit_redaction and 0007_candidate_account sort after 0006_audit_anchor.
     // R1-12: the file 0008_candidate_profile too.
+    // R1-07: the staff file sorts after them.
     const newFiles = [
       '0006_audit_anchor',
       '0006_audit_redaction',
       '0007_candidate_account',
       '0008_candidate_profile',
       '0008_drive_config_version',
+      STAFF_ACCOUNT_MIGRATION,
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

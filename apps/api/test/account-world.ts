@@ -37,6 +37,7 @@ import {
   accountTestEnv,
   dumpRedis,
   notifyTestEnv,
+  staffTestEnv,
   startOwnRedis,
   testPassword,
   type OwnRedis,
@@ -425,6 +426,7 @@ export function useAccountWorld(
       REDIS_URL: ownRedis.url,
       LOG_LEVEL: 'info',
       TRUST_PROXY_HOPS: '1',
+      ...(group === 'admin' ? staffTestEnv() : {}),
     });
 
     const started = async (

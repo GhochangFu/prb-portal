@@ -6,7 +6,11 @@ import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { testPassword } from '@prb/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AUDIT_REDACTED_COLUMNS, auditTriggerProblems } from '../src/audit-triggers.js';
+import {
+  AUDIT_REDACTED_COLUMNS,
+  auditTriggerProblems,
+  STAFF_ACCOUNT_MIGRATION,
+} from '../src/audit-triggers.js';
 import { bootstrapRoles, migrateCentral } from '../src/index.js';
 import { a1, insertIn, insertWith, type Account } from './support/accounts.js';
 import { inCandidateActor, withTestActor } from './support/actor.js';
@@ -126,6 +130,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0007_candidate_account',
         '0008_candidate_profile',
         '0008_drive_config_version',
+        STAFF_ACCOUNT_MIGRATION,
       ],
     });
 

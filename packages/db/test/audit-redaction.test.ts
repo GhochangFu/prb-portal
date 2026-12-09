@@ -11,6 +11,7 @@ import {
   auditTriggerProblems,
   CANDIDATE_PROFILE_MIGRATION,
   REDACTION_LISTS,
+  STAFF_ACCOUNT_MIGRATION,
 } from '../src/audit-triggers.js';
 import { MigrationError } from '../src/errors.js';
 import { migrateAllDrives, migrateCentral } from '../src/index.js';
@@ -139,8 +140,9 @@ describe('R1-06 the redaction of the audit trigger', () => {
     // the list of 0006 (1 pair).
     const central = await functionSource(CENTRAL);
     expect(oneSpace(central)).toBe(oneSpace(auditRecordChangeSource()));
+    // R1-07: the newest list is the staff list, with the 2 pairs of R1-12 first.
     expect(oneSpace(central)).toContain(
-      "(values ('candidate_account', 'password_hash'), ('candidate_profile', 'aadhaar_ciphertext'))",
+      "(values ('candidate_account', 'password_hash'), ('candidate_profile', 'aadhaar_ciphertext'), ",
     );
     const drive = await functionSource(DRIVE_A);
     expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(FIRST_COLUMNS)));
@@ -309,7 +311,7 @@ describe('R1-12 the redaction lists with versions', () => {
       oneSpace(auditRecordChangeSource(FIRST_COLUMNS)),
     );
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: [CANDIDATE_PROFILE_MIGRATION, '0008_drive_config_version'],
+      applied: [CANDIDATE_PROFILE_MIGRATION, '0008_drive_config_version', STAFF_ACCOUNT_MIGRATION],
     });
   });
 
@@ -330,7 +332,10 @@ describe('R1-12 the redaction lists with versions', () => {
     ]) {
       expect(definition).toContain(name);
     }
-    expect(REDACTION_LISTS.at(-1)?.columns).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
+    // R1-07: the staff list comes after the list of this file.
+    expect(
+      REDACTION_LISTS.find((list) => list.migration === CANDIDATE_PROFILE_MIGRATION)?.columns,
+    ).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
   });
 
   it('TC-R1-12-11 (c) the body of 0006 on a migrated central database is a problem', async () => {

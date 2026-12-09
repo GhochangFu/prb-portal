@@ -7,7 +7,7 @@ import { ConfigError } from '@prb/config';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import { loadOtpConfig } from '@prb/notify';
 import { AadhaarKeyRing, createAadhaarKeyRing, decryptAadhaar, encryptAadhaar } from '@prb/profile';
-import { accountTestEnv, notifyTestEnv } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
@@ -130,11 +130,17 @@ describe('loadApiConfig, candidate accounts', () => {
       CENTRAL_DATABASE_URL: 'postgres://prb_app@localhost:5432/prb_central',
       REDIS_URL: 'redis://localhost:6379',
       LOG_LEVEL: 'info',
+      ...staffTestEnv(),
     });
     expect(config.candidate).toBeNull();
     expect(config.apiGroup).toBe('admin');
     // The admin group reads none of the candidate settings: a bad value is not seen.
-    const bad = loadApiConfig({ ...s1(), API_GROUP: 'admin', SESSION_HMAC_KEY: 'short' });
+    const bad = loadApiConfig({
+      ...s1(),
+      ...staffTestEnv(),
+      API_GROUP: 'admin',
+      SESSION_HMAC_KEY: 'short',
+    });
     expect(bad.candidate).toBeNull();
   });
 
@@ -247,6 +253,7 @@ describe('loadApiConfig, candidate accounts', () => {
     // group reads none: a bad value or no value is not seen.
     const admin = loadApiConfig({
       ...without(s1(), 'AADHAAR_ENC_ACTIVE_KEY_ID'),
+      ...staffTestEnv(),
       API_GROUP: 'admin',
       AADHAAR_ENC_KEYS: 'x',
     });

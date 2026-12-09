@@ -1,0 +1,184 @@
+// The permission catalogue and the decision function (design §10). Deny by default.
+import { describe, expect, it } from 'vitest';
+import {
+  GRANT_ROLES,
+  PERMISSIONS,
+  PRB_ADMIN_PERMISSIONS,
+  STAFF_ROLES,
+  allows,
+  checkGrant,
+  isPermissionCode,
+  isStaffRole,
+} from '../src/index.js';
+import type { GrantView, PermissionCode, Target } from '../src/index.js';
+
+const CODES = Object.keys(PERMISSIONS) as PermissionCode[];
+const DRIVE: Target = { kind: 'drive', driveCode: 'kpsi26' };
+const TARGETS: Target[] = [
+  { kind: 'all' },
+  DRIVE,
+  { kind: 'board', driveCode: 'kpsi26', boardCode: 'B1' },
+  { kind: 'venue', driveCode: 'kpsi26', venueCode: 'V1' },
+];
+
+function grant(code: string, driveCode: string, extra: Partial<GrantView> = {}): GrantView {
+  return { code, driveCode, boardCode: null, venueCode: null, revokedAt: null, ...extra };
+}
+
+describe('the decision function', () => {
+  it('TC-R1-07-65 the decision function denies by default', () => {
+    expect(STAFF_ROLES).toEqual(['super_admin', 'prb_admin', 'prb_user', 'vle_operator']);
+    expect(GRANT_ROLES).toEqual(['prb_user', 'vle_operator']);
+    expect(isStaffRole('prb_user')).toBe(true);
+    expect(isStaffRole('admin')).toBe(false);
+    expect(isStaffRole(undefined)).toBe(false);
+    expect(isPermissionCode('staff.manage')).toBe(true);
+    expect(isPermissionCode('no.such.code')).toBe(false);
+    expect(isPermissionCode('toString')).toBe(false);
+    expect(isPermissionCode(3)).toBe(false);
+
+    // (a) super_admin with no grant: each code, each target.
+    for (const code of CODES) {
+      for (const target of TARGETS) expect(allows('super_admin', [], code, target)).toBe(true);
+    }
+    // (b) prb_admin: only its built-in set, in each target.
+    expect(allows('prb_admin', [], 'dashboard.read', DRIVE)).toBe(true);
+    expect(allows('prb_admin', [], 'staff.manage', { kind: 'all' })).toBe(false);
+    for (const code of CODES) {
+      for (const target of TARGETS) {
+        expect(allows('prb_admin', [], code, target)).toBe(PRB_ADMIN_PERMISSIONS.includes(code));
+      }
+    }
+    // (c) prb_user with no grant.
+    expect(allows('prb_user', [], 'helpdesk.search', DRIVE)).toBe(false);
+    // (d) a revoked grant.
+    const revoked = grant('helpdesk.search', 'kpsi26', { revokedAt: new Date() });
+    expect(allows('prb_user', [revoked], 'helpdesk.search', DRIVE)).toBe(false);
+    expect(allows('prb_user', [grant('helpdesk.search', 'kpsi26')], 'helpdesk.search', DRIVE)).toBe(
+      true,
+    );
+    // (e) a grant in kpsi26 does not give wbpc26.
+    const kiosk = [grant('esahaj.kiosk', 'kpsi26')];
+    expect(allows('vle_operator', kiosk, 'esahaj.kiosk', DRIVE)).toBe(true);
+    expect(
+      allows('vle_operator', kiosk, 'esahaj.kiosk', { kind: 'drive', driveCode: 'wbpc26' }),
+    ).toBe(false);
+    // A grant of the drive never gives the target `all`, and never another code.
+    expect(allows('vle_operator', kiosk, 'esahaj.kiosk', { kind: 'all' })).toBe(false);
+    expect(allows('vle_operator', kiosk, 'helpdesk.search', DRIVE)).toBe(false);
+    // (f) an unknown role, also with a grant.
+    expect(allows('admin', [grant('helpdesk.search', 'kpsi26')], 'helpdesk.search', DRIVE)).toBe(
+      false,
+    );
+    // (g) an unknown code, also for super_admin and with a grant of the same text.
+    expect(allows('super_admin', [], 'no.such.code', DRIVE)).toBe(false);
+    expect(allows('prb_user', [grant('no.such.code', 'kpsi26')], 'no.such.code', DRIVE)).toBe(
+      false,
+    );
+    // A role that is not in the roles of the code: a grant does not help.
+    expect(allows('prb_user', [grant('esahaj.kiosk', 'kpsi26')], 'esahaj.kiosk', DRIVE)).toBe(
+      false,
+    );
+    // With an empty grant list, prb_user and vle_operator get deny for each code and target.
+    for (const role of ['prb_user', 'vle_operator']) {
+      for (const code of CODES) {
+        for (const target of TARGETS) expect(allows(role, [], code, target)).toBe(false);
+      }
+    }
+  });
+
+  it('TC-R1-07-65 (board and venue) a grant for 1 board does not give the drive', () => {
+    const board = [grant('verification.work', 'kpsi26', { boardCode: 'B1' })];
+    const at = (target: Target): boolean => allows('prb_user', board, 'verification.work', target);
+    expect(at({ kind: 'board', driveCode: 'kpsi26', boardCode: 'B1' })).toBe(true);
+    expect(at({ kind: 'board', driveCode: 'kpsi26', boardCode: 'B2' })).toBe(false);
+    expect(at({ kind: 'board', driveCode: 'kpsi26', boardCode: 'b1' })).toBe(false);
+    expect(at(DRIVE)).toBe(false);
+    expect(at({ kind: 'venue', driveCode: 'kpsi26', venueCode: 'B1' })).toBe(false);
+    expect(at({ kind: 'board', driveCode: 'KPSI26', boardCode: 'B1' })).toBe(false);
+    expect(at({ kind: 'drive', driveCode: 'KPSI26' })).toBe(false);
+
+    const venue = [grant('interview.marks', 'kpsi26', { venueCode: 'V1' })];
+    const atVenue = (target: Target): boolean =>
+      allows('prb_user', venue, 'interview.marks', target);
+    expect(atVenue({ kind: 'venue', driveCode: 'kpsi26', venueCode: 'V1' })).toBe(true);
+    expect(atVenue({ kind: 'venue', driveCode: 'kpsi26', venueCode: 'V2' })).toBe(false);
+    expect(atVenue({ kind: 'board', driveCode: 'kpsi26', boardCode: 'V1' })).toBe(false);
+    expect(atVenue(DRIVE)).toBe(false);
+
+    // A grant of the whole drive gives each board and each venue of that drive.
+    const whole = [grant('verification.work', 'kpsi26')];
+    expect(
+      allows('prb_user', whole, 'verification.work', {
+        kind: 'board',
+        driveCode: 'kpsi26',
+        boardCode: 'B2',
+      }),
+    ).toBe(true);
+    expect(
+      allows('prb_user', whole, 'verification.work', {
+        kind: 'venue',
+        driveCode: 'kpsi26',
+        venueCode: 'V9',
+      }),
+    ).toBe(true);
+    expect(
+      allows('prb_user', whole, 'verification.work', {
+        kind: 'board',
+        driveCode: 'wbpc26',
+        boardCode: 'B2',
+      }),
+    ).toBe(false);
+  });
+
+  it('TC-R1-07-65 (grant rules) checkGrant gives the first refusal', () => {
+    const drive = { driveCode: 'kpsi26', boardCode: null, venueCode: null };
+    // (a)
+    expect(checkGrant('prb_user', 'no.such.code', drive)).toBe('unknown_permission');
+    expect(checkGrant('prb_admin', 'no.such.code', drive)).toBe('unknown_permission');
+    // (b) no drive: a grant always names 1 drive.
+    expect(checkGrant('prb_user', 'helpdesk.search', { ...drive, driveCode: '' })).toBe(
+      'scope_not_allowed',
+    );
+    expect(checkGrant('prb_user', 'interview.marks', { ...drive, driveCode: '' })).toBe(
+      'scope_not_allowed',
+    );
+    // (d)
+    expect(checkGrant('prb_user', 'staff.manage', drive)).toBe('permission_not_allowed');
+    // (e)
+    expect(checkGrant('prb_user', 'payment.reconcile', { ...drive, boardCode: 'B1' })).toBe(
+      'scope_not_allowed',
+    );
+    // (f)
+    expect(
+      checkGrant('prb_user', 'verification.work', { ...drive, boardCode: 'B1', venueCode: 'V1' }),
+    ).toBe('scope_not_allowed');
+    // (g)
+    expect(checkGrant('prb_user', 'esahaj.kiosk', drive)).toBe('permission_not_allowed');
+    // (h)
+    expect(checkGrant('prb_admin', 'helpdesk.search', drive)).toBe('role_takes_no_grants');
+    expect(checkGrant('super_admin', 'helpdesk.search', drive)).toBe('role_takes_no_grants');
+    // The grants that the catalogue accepts.
+    expect(checkGrant('prb_user', 'helpdesk.search', drive)).toBeNull();
+    expect(checkGrant('prb_user', 'verification.work', { ...drive, boardCode: 'B1' })).toBeNull();
+    expect(checkGrant('prb_user', 'interview.marks', { ...drive, venueCode: 'V1' })).toBeNull();
+    expect(checkGrant('prb_user', 'interview.marks', { ...drive, boardCode: 'B1' })).toBe(
+      'scope_not_allowed',
+    );
+    expect(checkGrant('vle_operator', 'esahaj.kiosk', drive)).toBeNull();
+    expect(checkGrant('vle_operator', 'helpdesk.search', drive)).toBe('permission_not_allowed');
+  });
+
+  it('TC-R1-07-65 (dashboard) only super_admin and prb_admin have dashboard.read (§10)', () => {
+    const drive = { driveCode: 'kpsi26', boardCode: null, venueCode: null };
+    expect(PERMISSIONS['dashboard.read'].roles).toEqual(['super_admin', 'prb_admin']);
+    expect(checkGrant('prb_user', 'dashboard.read', drive)).toBe('permission_not_allowed');
+    expect(checkGrant('vle_operator', 'dashboard.read', drive)).toBe('permission_not_allowed');
+    // A grant row that the catalogue does not allow gives no permission.
+    expect(allows('prb_user', [grant('dashboard.read', 'kpsi26')], 'dashboard.read', DRIVE)).toBe(
+      false,
+    );
+    expect(allows('prb_admin', [], 'dashboard.read', DRIVE)).toBe(true);
+    expect(allows('super_admin', [], 'dashboard.read', DRIVE)).toBe(true);
+  });
+});

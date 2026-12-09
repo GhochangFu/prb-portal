@@ -1,0 +1,111 @@
+// The settings of the staff accounts (R1-07). Only the admin group of the API reads them. A bad
+// setting gives 1 ConfigError that names the variables, never a value: a value can be a key.
+import type { Argon2Params } from '@prb/accounts';
+import { ConfigError, portalOriginSchema } from '@prb/config';
+import { z } from 'zod';
+
+export interface StaffConfig {
+  consoleOrigin: string; // CONSOLE_ORIGIN
+  sessionHmacKey: string; // STAFF_SESSION_HMAC_KEY, 32 characters or more
+  totpKey: Buffer; // STAFF_TOTP_KEY: standard base64 of exactly 32 bytes
+  sessionIdleSeconds: number; // 300 to 3600, default 900
+  sessionAbsoluteSeconds: number; // 3600 to 43200, default 28800
+  pendingSeconds: number; // 60 to 600, default 300
+  loginMaxFailures: number; // 3 to 10, default 5
+  loginFailureWindowSeconds: number; // 60 to 86400, default 900
+  loginLockSeconds: number; // 60 to 3600, default 900
+  loginIpLimit: number; // 5 to 1000, default 20
+  loginIpWindowSeconds: number; // 60 to 3600, default 600
+  firstPasswordTtlSeconds: number; // 3600 to 604800, default 259200 (72 h)
+  argon2: Argon2Params;
+}
+
+// A whole number from min to max (at most 7 digits). No value gives the default.
+function wholeNumber(min: number, max: number, fallback: number) {
+  return z
+    .string()
+    .regex(/^[0-9]{1,7}$/)
+    .refine((value) => Number(value) >= min && Number(value) <= max)
+    .optional()
+    .transform((value) => (value === undefined ? fallback : Number(value)));
+}
+
+// The bounds are inside the bounds of the verify of @prb/accounts (memory 8 to 1048576 KiB, time
+// 1 to 10, parallelism 1 to 16).
+// The life of a system-made first password (a one-time password, design §16). The command
+// create-super-admin reads it too.
+const firstPasswordShape = {
+  STAFF_FIRST_PASSWORD_TTL_SECONDS: wholeNumber(3600, 604800, 259200),
+};
+
+const argon2Shape = {
+  ARGON2_MEMORY_KIB: wholeNumber(19456, 1048576, 19456),
+  ARGON2_TIME_COST: wholeNumber(2, 10, 2),
+  ARGON2_PARALLELISM: wholeNumber(1, 8, 1),
+};
+
+// The settings, in the order of their names in a ConfigError.
+function staffSchema(env: NodeJS.ProcessEnv) {
+  return z.object({
+    // https, or http in development and test; no path, no query and no fragment (@prb/config).
+    CONSOLE_ORIGIN: portalOriginSchema(env),
+    STAFF_SESSION_HMAC_KEY: z.string().min(32),
+    // 43 characters and '=' are always exactly 32 bytes.
+    STAFF_TOTP_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/),
+    STAFF_SESSION_IDLE_SECONDS: wholeNumber(300, 3600, 900),
+    STAFF_SESSION_ABSOLUTE_SECONDS: wholeNumber(3600, 43200, 28800),
+    STAFF_PENDING_SECONDS: wholeNumber(60, 600, 300),
+    STAFF_LOGIN_MAX_FAILURES: wholeNumber(3, 10, 5),
+    STAFF_LOGIN_FAILURE_WINDOW_SECONDS: wholeNumber(60, 86400, 900),
+    STAFF_LOGIN_LOCK_SECONDS: wholeNumber(60, 3600, 900),
+    STAFF_LOGIN_IP_LIMIT: wholeNumber(5, 1000, 20),
+    STAFF_LOGIN_IP_WINDOW_SECONDS: wholeNumber(60, 3600, 600),
+    ...firstPasswordShape,
+    ...argon2Shape,
+  });
+}
+
+// Parse the environment, or throw 1 ConfigError with the names of the bad settings. Only the paths
+// of the issues go into the error: an issue can hold the received value.
+function parse<T extends z.ZodObject>(schema: T, env: NodeJS.ProcessEnv): z.output<T> {
+  const result = schema.safeParse(env);
+  if (result.success) return result.data;
+  const bad = new Set(result.error.issues.map((issue) => String(issue.path[0])));
+  throw new ConfigError(Object.keys(schema.shape).filter((name) => bad.has(name)));
+}
+
+export function loadArgon2Params(env: NodeJS.ProcessEnv): Argon2Params {
+  const s = parse(z.object(argon2Shape), env);
+  return {
+    memoryKib: s.ARGON2_MEMORY_KIB,
+    timeCost: s.ARGON2_TIME_COST,
+    parallelism: s.ARGON2_PARALLELISM,
+  };
+}
+
+export function loadFirstPasswordTtlSeconds(env: NodeJS.ProcessEnv): number {
+  return parse(z.object(firstPasswordShape), env).STAFF_FIRST_PASSWORD_TTL_SECONDS;
+}
+
+export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
+  const s = parse(staffSchema(env), env);
+  return {
+    consoleOrigin: s.CONSOLE_ORIGIN,
+    sessionHmacKey: s.STAFF_SESSION_HMAC_KEY,
+    totpKey: Buffer.from(s.STAFF_TOTP_KEY, 'base64'),
+    sessionIdleSeconds: s.STAFF_SESSION_IDLE_SECONDS,
+    sessionAbsoluteSeconds: s.STAFF_SESSION_ABSOLUTE_SECONDS,
+    pendingSeconds: s.STAFF_PENDING_SECONDS,
+    loginMaxFailures: s.STAFF_LOGIN_MAX_FAILURES,
+    loginFailureWindowSeconds: s.STAFF_LOGIN_FAILURE_WINDOW_SECONDS,
+    loginLockSeconds: s.STAFF_LOGIN_LOCK_SECONDS,
+    loginIpLimit: s.STAFF_LOGIN_IP_LIMIT,
+    loginIpWindowSeconds: s.STAFF_LOGIN_IP_WINDOW_SECONDS,
+    firstPasswordTtlSeconds: s.STAFF_FIRST_PASSWORD_TTL_SECONDS,
+    argon2: {
+      memoryKib: s.ARGON2_MEMORY_KIB,
+      timeCost: s.ARGON2_TIME_COST,
+      parallelism: s.ARGON2_PARALLELISM,
+    },
+  };
+}

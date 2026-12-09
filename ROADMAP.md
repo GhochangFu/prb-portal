@@ -39,8 +39,9 @@ R1-39, R1-40 and R1-41 come from design revision 3 (the external review of 2026-
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------ | -------- | --------------------------------------------------------------------- | ------------------------------------------------------- |
 | R1-05 | OTP and notification service: cryptographic OTP, Redis limits, SMS and email adapters (fake first), DLT template IDs, queue                                                                                                                       | §5.2, §16, §18 | R1-01        | `done`   | [item plan](docs/superpowers/plans/items/R1-05-otp-notification.md)   | [#19](https://github.com/GhochangFu/prb-portal/pull/19) |
 | R1-06 | Candidate accounts: registration with mobile and email OTP, Argon2id login, sessions, password reset, change of mobile or email with 2 OTPs, optional encrypted Aadhaar, bot check (CAPTCHA after a limit) on registration and on the OTP request | §7, §16, §16.1 | R1-03, R1-05 | `review` | [item plan](docs/superpowers/plans/items/R1-06-candidate-accounts.md) | [#30](https://github.com/GhochangFu/prb-portal/pull/30) |
-| R1-07 | Staff accounts: roles, permissions, scope, authenticator 2FA, admin group guard                                                                                                                                                                   | §10, §16       | R1-03        | `todo`   |                                                                       |                                                         |
+| R1-07 | Staff accounts: roles, permissions, scope, authenticator 2FA, admin group guard                                                                                                                                                                   | §10, §16       | R1-03        | `review` | [item plan](docs/superpowers/plans/items/R1-07-staff-accounts.md)     | [#38](https://github.com/GhochangFu/prb-portal/pull/38) |
 | R1-08 | Duplicate check: name, date of birth and father's name with tolerance (Bengali and English), queue, link decision                                                                                                                                 | §7             | R1-06, R1-07 | `todo`   |                                                                       |                                                         |
+| R1-46 | Login lock per account and IP address or device, or a growing delay, for staff and candidates (ASVS 2.2.1), follow-up of R1-07 Q15                                                                                                                | §16            | R1-06, R1-07 | `todo`   |                                                                       |                                                         |
 
 R1-05 follow-ups (owner answers of 2026-12-07 in the review of #19):
 
@@ -136,13 +137,14 @@ with the apps, and the admin console uses the same tokens.
 
 ## M6 Admin console
 
-| ID    | Item                                                             | Design    | Depends             | State  | Plan | PR  |
-| ----- | ---------------------------------------------------------------- | --------- | ------------------- | ------ | ---- | --- |
-| R1-24 | Admin console shell and live dashboard from the drive statistics | §11.2     | R1-04, R1-07, R1-38 | `todo` |      |     |
-| R1-25 | Helpdesk search, read only                                       | §11.2     | R1-24               | `todo` |      |     |
-| R1-26 | Duplicate-check queue screen                                     | §7, §11.2 | R1-08, R1-24        | `todo` |      |     |
-| R1-27 | Reconciliation screen                                            | §13       | R1-20, R1-24        | `todo` |      |     |
-| R1-28 | Audit log view and export                                        | §14       | R1-03, R1-24        | `todo` |      |     |
+| ID    | Item                                                                                     | Design    | Depends             | State  | Plan | PR  |
+| ----- | ---------------------------------------------------------------------------------------- | --------- | ------------------- | ------ | ---- | --- |
+| R1-24 | Admin console shell and live dashboard from the drive statistics                         | §11.2     | R1-04, R1-07, R1-38 | `todo` |      |     |
+| R1-25 | Helpdesk search, read only                                                               | §11.2     | R1-24               | `todo` |      |     |
+| R1-26 | Duplicate-check queue screen                                                             | §7, §11.2 | R1-08, R1-24        | `todo` |      |     |
+| R1-27 | Reconciliation screen                                                                    | §13       | R1-20, R1-24        | `todo` |      |     |
+| R1-28 | Audit log view and export                                                                | §14       | R1-03, R1-24        | `todo` |      |     |
+| R1-45 | Staff password reset with an OTP to the staff e-mail (design §16), follow-up of R1-07 Q3 | §16       | R1-07               | `todo` |      |     |
 
 ## M7 Configuration publish and editors
 

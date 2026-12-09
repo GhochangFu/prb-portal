@@ -644,7 +644,9 @@ describe('R1-12 the central tables of the candidate profile', () => {
       expect(names.filter((n) => /key/.test(n.slice(n.indexOf('.') + 1)))).toEqual(
         KEY_NAMED_COLUMNS,
       );
-      expect(names.filter((n) => /secret/.test(n))).toEqual([]);
+      // R1-07: the only such column is the encrypted authenticator secret of the staff accounts
+      // (AES-256-GCM; the audit trigger writes a marker in place of its value).
+      expect(names.filter((n) => /secret/.test(n))).toEqual(['staff_account.totp_secret_enc']);
 
       const problems = await client.query(
         'select table_name, problem from audit_trigger_problems()',

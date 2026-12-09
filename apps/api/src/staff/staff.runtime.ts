@@ -1,0 +1,121 @@
+// The runtime of the staff accounts (R1-07): 1 pool to prb_central with the login prb_app, 1 Redis
+// client, the password hasher, the HMAC key of the recovery codes, the session store, the pending
+// logins, the tries of the password and of the second factor, the IP limit of the login and the
+// last accepted TOTP steps. It has the shape of the runtime of the candidate accounts
+// (apps/api/src/account/account.runtime.ts), with no queue: the admin group sends no message.
+import type { OnModuleDestroy } from '@nestjs/common';
+import { openDatabase, parseConnectionUrl } from '@prb/audit';
+import {
+  createStaffPasswordHasher,
+  recoveryCodeKey,
+  type StaffConfig,
+  type StaffPasswordHasher,
+} from '@prb/staff';
+import { Redis } from 'ioredis';
+import type { Kysely } from 'kysely';
+import { createStaffAttempts, type StaffAttempts } from './session/attempts.store.js';
+import { createStaffIpLimit, type StaffIpLimit } from './session/ip-limit.store.js';
+import { createPendingStore, type PendingStore } from './session/pending.store.js';
+import { createStaffSessionStore, type StaffSessionStore } from './session/staff-session.store.js';
+import { createTotpStepStore, type TotpStepStore } from './session/totp-step.store.js';
+
+export const STAFF_POOL_MAX = 10;
+
+export interface StaffAppOptions {
+  now?: () => Date; // the clock of the staff services
+  // Wraps the hash functions (a test counts the calls).
+  hasher?: (inner: StaffPasswordHasher) => StaffPasswordHasher;
+}
+
+export interface StaffRuntime {
+  config: StaffConfig;
+  now: () => Date;
+  db: Kysely<unknown>; // prb_central as prb_app
+  redis: Redis;
+  hasher: StaffPasswordHasher;
+  recoveryKey: Buffer; // recoveryCodeKey(config.totpKey)
+  sessions: StaffSessionStore;
+  pending: PendingStore;
+  passwordTries: StaffAttempts;
+  secondFactorTries: StaffAttempts;
+  ipLimit: StaffIpLimit;
+  totpSteps: TotpStepStore;
+}
+
+// The connections of the group (the settings of all services).
+export interface StaffConnections {
+  centralDatabaseUrl: string;
+  redisUrl: string;
+}
+
+// A Redis command that does not get an answer fails after 2 seconds (as in apps/otp).
+const COMMAND_TIMEOUT_MS = 2000;
+
+function ignore(): void {
+  // The health check reports a lost Redis. A command that fails gives its error to the route.
+}
+
+// Opens the runtime. The pool and the Redis client connect at their first use: the start does not
+// wait for PostgreSQL or Redis. onModuleDestroy closes Redis and the pool.
+export async function openStaffRuntime(
+  config: StaffConfig,
+  connections: StaffConnections,
+  options: StaffAppOptions = {},
+): Promise<StaffRuntime & OnModuleDestroy> {
+  const now = options.now ?? (() => new Date());
+  const inner = await createStaffPasswordHasher(config.argon2);
+  const hasher = options.hasher === undefined ? inner : options.hasher(inner);
+  const db = openDatabase<unknown>(
+    parseConnectionUrl(connections.centralDatabaseUrl),
+    STAFF_POOL_MAX,
+  );
+  const redis = new Redis(connections.redisUrl, {
+    maxRetriesPerRequest: 1,
+    commandTimeout: COMMAND_TIMEOUT_MS,
+  });
+  redis.on('error', ignore);
+  const hmacKey = config.sessionHmacKey;
+  const tries = (prefix: 'staff:try:pw:' | 'staff:try:2f:'): StaffAttempts =>
+    createStaffAttempts({
+      redis,
+      hmacKey,
+      prefix,
+      maxFailures: config.loginMaxFailures,
+      lockSeconds: config.loginLockSeconds,
+      windowSeconds: config.loginFailureWindowSeconds,
+      now,
+    });
+  return {
+    config,
+    now,
+    db,
+    redis,
+    hasher,
+    recoveryKey: recoveryCodeKey(config.totpKey),
+    sessions: createStaffSessionStore({
+      redis,
+      hmacKey,
+      idleSeconds: config.sessionIdleSeconds,
+      absoluteSeconds: config.sessionAbsoluteSeconds,
+      now,
+    }),
+    pending: createPendingStore({ redis, hmacKey, pendingSeconds: config.pendingSeconds, now }),
+    passwordTries: tries('staff:try:pw:'),
+    secondFactorTries: tries('staff:try:2f:'),
+    ipLimit: createStaffIpLimit({
+      redis,
+      hmacKey,
+      limit: config.loginIpLimit,
+      windowSeconds: config.loginIpWindowSeconds,
+      now,
+    }),
+    totpSteps: createTotpStepStore({ redis, hmacKey }),
+    async onModuleDestroy() {
+      try {
+        redis.disconnect();
+      } finally {
+        await db.destroy();
+      }
+    },
+  };
+}

@@ -4,7 +4,7 @@
 // migration 0004 replaces audit_ensure_triggers() and audit_trigger_problems() (lead change L9).
 // Migration 0006 (R1-06) replaces audit_record_change() and audit_trigger_problems(): the
 // redaction list. Central migration 0008 (R1-12) replaces them again: the redaction list with 2
-// pairs.
+// pairs. The staff file (R1-07, central migration 0009) replaces them again: the list with 5 pairs.
 import { createHash } from 'node:crypto';
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
 import { MigrationError } from './errors.js';
@@ -20,6 +20,9 @@ export const REDACTION_MIGRATION = '0006_audit_redaction';
 // The central file of R1-12 (candidate profile). It sets the redaction list with the Aadhaar
 // column. Each other source file uses this constant, not the name.
 export const CANDIDATE_PROFILE_MIGRATION = '0008_candidate_profile';
+// The central file of R1-07 (staff accounts). It makes the staff tables and sets the redaction list
+// with the staff secrets. Each other source file and each test uses this constant, not the name.
+export const STAFF_ACCOUNT_MIGRATION = '0009_staff_account';
 
 // A redaction list: fixed pairs of table and column. The trigger writes a marker
 // {"redacted": true, "changed": <boolean>} in old_row and new_row in place of the value.
@@ -48,11 +51,22 @@ const PROFILE_LIST: RedactionList = {
   ],
   digest: '46b2d02674e98c5a52bc66d19b88dbad1356d8a3ce99115615a61e10133789ee',
 };
-export const REDACTION_LISTS: readonly RedactionList[] = [PASSWORD_LIST, PROFILE_LIST];
+const STAFF_LIST: RedactionList = {
+  migration: STAFF_ACCOUNT_MIGRATION,
+  columns: [
+    ['candidate_account', 'password_hash'],
+    ['candidate_profile', 'aadhaar_ciphertext'],
+    ['staff_account', 'password_hash'],
+    ['staff_account', 'totp_secret_enc'],
+    ['staff_recovery_code', 'code_hash'],
+  ],
+  digest: 'd30dd6acafe0a899f9fa7008d8daa10b333f3071c3766b06bc0d515ff2bcd6df',
+};
+export const REDACTION_LISTS: readonly RedactionList[] = [PASSWORD_LIST, PROFILE_LIST, STAFF_LIST];
 
 // The columns of the newest list.
 export const AUDIT_REDACTED_COLUMNS: readonly (readonly [table: string, column: string])[] =
-  PROFILE_LIST.columns;
+  STAFF_LIST.columns;
 
 // The newest list whose migration file is in the set of applied file names, or undefined when no
 // list file is applied (a database before 0006).
