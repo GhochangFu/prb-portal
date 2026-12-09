@@ -1,8 +1,9 @@
 // The reader of the stored Aadhaar number of 1 request (R1-12, owner answer Q11 B). A stored number
 // that does not decrypt (its key ID is not in the key ring, or the bytes or the row are not the
 // bytes of the encryption) is "unreadable": the request goes on, the view shows the flag
-// { unreadable: true }, and the reader writes 1 log line aadhaar_decrypt_failed with the account ID,
-// the stored key ID and the request ID only (no error field, no value, no message of the error).
+// { unreadable: true }, and the reader writes 1 log line aadhaar_decrypt_failed with the account
+// ID, the stored key ID and the request ID only (no error field, no value, no message of the
+// error).
 import {
   AadhaarCryptoError,
   decryptAadhaar,
