@@ -74,7 +74,22 @@ describe('startOwnRedis with a password', () => {
     } finally {
       withPassword.disconnect();
     }
-    await expect(withClient(own.url, (r) => r.ping())).rejects.toThrow(/NOAUTH/);
+    // ioredis 6 sends HELLO at the connect: the server answers NOAUTH (an 'error' event), and the
+    // PING rejects.
+    const errors: string[] = [];
+    const withoutPassword = new Redis(own.url, {
+      lazyConnect: true,
+      connectTimeout: 1000,
+      maxRetriesPerRequest: 0,
+      retryStrategy: () => null,
+    });
+    withoutPassword.on('error', (error: Error) => errors.push(error.message));
+    try {
+      await expect(withoutPassword.connect().then(() => withoutPassword.ping())).rejects.toThrow();
+    } finally {
+      withoutPassword.disconnect();
+    }
+    expect(errors.some((message) => message.includes('NOAUTH'))).toBe(true);
   });
 });
 

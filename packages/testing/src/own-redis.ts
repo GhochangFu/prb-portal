@@ -24,12 +24,13 @@ function ignore(): void {
   // The rejected connect() gives the error to the caller.
 }
 
-async function ping(url: string): Promise<boolean> {
+async function ping(url: string, password: string | undefined): Promise<boolean> {
   const redis = new Redis(url, {
     lazyConnect: true,
     connectTimeout: 1000,
     maxRetriesPerRequest: 0,
     retryStrategy: () => null,
+    ...(password === undefined ? {} : { password }),
   });
   redis.on('error', ignore);
   try {
@@ -43,24 +44,33 @@ async function ping(url: string): Promise<boolean> {
   }
 }
 
-async function waitForPong(url: string): Promise<void> {
+async function waitForPong(url: string, password: string | undefined): Promise<void> {
   const deadline = Date.now() + 60_000;
-  while (!(await ping(url))) {
+  while (!(await ping(url, password))) {
     if (Date.now() > deadline) throw new Error('own Redis does not answer PING');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
 
-export async function startOwnRedis(): Promise<OwnRedis> {
+// With a password, the server starts with --requirepass. The URL does not hold the password.
+export async function startOwnRedis(options: { password?: string } = {}): Promise<OwnRedis> {
+  const { password } = options;
   const port = await freePort();
   const container = await new GenericContainer(IMAGE)
-    .withCommand(['redis-server', '--save', '', '--appendonly', 'no'])
+    .withCommand([
+      'redis-server',
+      '--save',
+      '',
+      '--appendonly',
+      'no',
+      ...(password === undefined ? [] : ['--requirepass', password]),
+    ])
     .withExposedPorts({ container: CONTAINER_PORT, host: port })
     .withWaitStrategy(Wait.forListeningPorts())
     .start();
   const url = `redis://${container.getHost()}:${String(port)}`;
   const id = container.getId();
-  await waitForPong(url);
+  await waitForPong(url, password);
   return {
     url,
     async stopServer() {
@@ -68,7 +78,7 @@ export async function startOwnRedis(): Promise<OwnRedis> {
     },
     async startServer() {
       await run('docker', ['start', id]);
-      await waitForPong(url);
+      await waitForPong(url, password);
     },
     async stop() {
       await container.stop();
