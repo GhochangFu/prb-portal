@@ -1,0 +1,290 @@
+// The store of the duplicate check (R1-08): the entries, the decisions, the links and the work
+// items, as prb_app. Each write runs in withAudit with a system context.
+import { randomUUID } from 'node:crypto';
+import { withAudit } from '@prb/audit';
+import { rejection } from '@prb/test-world';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  claimWork,
+  decideEntry,
+  findEntry,
+  insertEntries,
+  insertLink,
+  linkedAccountsOf,
+  listEntries,
+  markWorkProcessed,
+  pairOf,
+  pendingWork,
+  type DuplicateEntry,
+  type MatchFields,
+} from '../src/index.js';
+import {
+  adminRows,
+  changesAfter,
+  maxChangeId,
+  resetDuplicatesWorld,
+  seedCandidate,
+  seedStaff,
+  startDuplicatesWorld,
+  SYSTEM_CONTEXT,
+  T0,
+  type DuplicatesWorld,
+} from './support/world.js';
+
+const FIELDS: MatchFields = { name: true, dateOfBirth: true, fatherName: true };
+const R1 = 'Same person: same photo and same address';
+const at = (seconds: number): Date => new Date(T0.getTime() + seconds * 1000);
+
+let world: DuplicatesWorld;
+
+beforeAll(async () => {
+  world = await startDuplicatesWorld();
+});
+
+beforeEach(async () => {
+  await resetDuplicatesWorld(world);
+});
+
+afterAll(async () => {
+  await world.pg.stop();
+});
+
+// 1 open entry of the pair (in withAudit). Returns its ID.
+async function seedEntry(x: string, y: string, now: Date = T0): Promise<string> {
+  const id = randomUUID();
+  const count = await withAudit(world.db, SYSTEM_CONTEXT, (trx) =>
+    insertEntries(trx, { rows: [{ id, ...pairOf(x, y), score: 95, fields: FIELDS }], now }),
+  );
+  expect(count).toBe(1);
+  return id;
+}
+
+// The decision duplicate of the entry and its link (in 1 withAudit).
+async function confirm(entryId: string, staff: string, now: Date): Promise<DuplicateEntry> {
+  return withAudit(world.db, SYSTEM_CONTEXT, async (trx) => {
+    const entry = await decideEntry(trx, {
+      id: entryId,
+      decision: 'duplicate',
+      decidedBy: staff,
+      reason: R1,
+      now,
+    });
+    if (typeof entry === 'string') throw new Error(entry);
+    await insertLink(trx, {
+      id: randomUUID(),
+      accountA: entry.accountA,
+      accountB: entry.accountB,
+      entryId: entry.id,
+      linkedBy: staff,
+      now,
+    });
+    return entry;
+  });
+}
+
+describe('the duplicate store', () => {
+  it('TC-R1-08-03 (store) pairOf gives the canonical order, and insertEntries writes a pair 1 time', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    const [ua = '', ub = ''] = [u1, u2].sort();
+    expect(pairOf(ub, ua)).toStrictEqual({ accountA: ua, accountB: ub });
+    expect(pairOf(ua.toUpperCase(), ub)).toStrictEqual({ accountA: ua, accountB: ub });
+    expect(() => pairOf(ua, ua)).toThrow('duplicate_pair_invalid');
+    expect(() => pairOf(ua, ua.toUpperCase())).toThrow('duplicate_pair_invalid');
+    expect(() => pairOf('abc', ub)).toThrow('duplicate_pair_invalid');
+
+    const first = await seedEntry(ub, ua);
+    const again = await withAudit(world.db, SYSTEM_CONTEXT, (trx) =>
+      insertEntries(trx, {
+        rows: [{ id: randomUUID(), ...pairOf(ua, ub), score: 80, fields: FIELDS }],
+        now: at(1),
+      }),
+    );
+    expect(again).toBe(0);
+    const rows = await adminRows(world, (admin) =>
+      admin.query<{ id: string }>('select id::text as id from duplicate_entry'),
+    );
+    expect(rows).toStrictEqual([{ id: first }]);
+
+    const entry = await findEntry(world.db, first);
+    expect(entry).toStrictEqual({
+      id: first,
+      accountA: ua,
+      accountB: ub,
+      score: 95,
+      fields: FIELDS,
+      status: 'open',
+      detectedAt: T0,
+      detectedAtText: '2026-12-09T10:00:00.000000Z',
+      decidedAt: null,
+      decidedBy: null,
+      decisionReason: null,
+    });
+    expect(await findEntry(world.db, randomUUID())).toBeUndefined();
+    expect(await findEntry(world.db, 'abc')).toBeUndefined();
+    expect(
+      await withAudit(world.db, SYSTEM_CONTEXT, (trx) => insertEntries(trx, { rows: [], now: T0 })),
+    ).toBe(0);
+  });
+
+  it('TC-R1-08-58 (store) decideEntry and insertLink write the decision and the link', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    const [ua = '', ub = ''] = [u1, u2].sort();
+    const staff = await seedStaff(world);
+    const entryId = await seedEntry(ua, ub);
+    const before = await maxChangeId(world);
+
+    const entry = await confirm(entryId, staff, at(600));
+    expect(entry).toMatchObject({
+      id: entryId,
+      accountA: ua,
+      accountB: ub,
+      status: 'duplicate',
+      decidedBy: staff,
+      decidedAt: at(600),
+      decisionReason: R1,
+    });
+    expect(await findEntry(world.db, entryId)).toStrictEqual(entry);
+    expect(await linkedAccountsOf(world.db, ua)).toStrictEqual([ub]);
+    expect(await linkedAccountsOf(world.db, ub)).toStrictEqual([ua]);
+    expect(await linkedAccountsOf(world.db, ub.toUpperCase())).toStrictEqual([ua]);
+    expect(await linkedAccountsOf(world.db, 'abc')).toStrictEqual([]);
+
+    const changes = await changesAfter(world, before);
+    expect(changes.map((c) => [c.table_name, c.operation])).toStrictEqual([
+      ['duplicate_entry', 'UPDATE'],
+      ['candidate_link', 'INSERT'],
+    ]);
+    expect(changes[0]?.new_row).toMatchObject({ status: 'duplicate', decision_reason: R1 });
+    expect(changes[1]?.new_row).toMatchObject({
+      account_a: ua,
+      account_b: ub,
+      entry_id: entryId,
+      linked_by: staff,
+    });
+  });
+
+  it('TC-R1-08-64 (store) decideEntry gives already_decided and not_found', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    const staff = await seedStaff(world);
+    const entryId = await seedEntry(u1, u2);
+    const decide = (id: string, decision: 'duplicate' | 'not_duplicate', now: Date) =>
+      withAudit(world.db, SYSTEM_CONTEXT, (trx) =>
+        decideEntry(trx, { id, decision, decidedBy: staff, reason: R1, now }),
+      );
+    const first = await decide(entryId, 'not_duplicate', at(300));
+    expect(first).toMatchObject({ status: 'not_duplicate', decidedAt: at(300) });
+    const before = await findEntry(world.db, entryId);
+
+    expect(await decide(entryId, 'duplicate', at(600))).toBe('already_decided');
+    expect(await findEntry(world.db, entryId)).toStrictEqual(before);
+    expect(await decide(randomUUID(), 'duplicate', at(600))).toBe('not_found');
+    expect(await decide('abc', 'duplicate', at(600))).toBe('not_found');
+  });
+
+  it('TC-R1-08-68 (store) linkedAccountsOf follows links through other accounts', async () => {
+    const a = await seedCandidate(world, 'C1');
+    const b = await seedCandidate(world, 'C2');
+    const c = await seedCandidate(world, 'C10');
+    const lonely = await seedCandidate(world, 'C5');
+    const staff = await seedStaff(world);
+    await confirm(await seedEntry(a, b), staff, at(60));
+    await confirm(await seedEntry(b, c), staff, at(120));
+
+    expect(await linkedAccountsOf(world.db, a)).toStrictEqual([b, c].sort());
+    expect(await linkedAccountsOf(world.db, c)).toStrictEqual([a, b].sort());
+    expect(await linkedAccountsOf(world.db, b)).toStrictEqual([a, c].sort());
+    expect(await linkedAccountsOf(world.db, lonely)).toStrictEqual([]);
+  });
+
+  it('TC-R1-08-52 (store) listEntries gives pages in the order of detected_at and id', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    const u5 = await seedCandidate(world, 'C5');
+    const u10 = await seedCandidate(world, 'C10');
+    const staff = await seedStaff(world);
+    const first = await seedEntry(u1, u2, T0);
+    // 2 open entries with the same detected_at (1 call of insertEntries).
+    const same = [randomUUID(), randomUUID()];
+    await withAudit(world.db, SYSTEM_CONTEXT, (trx) =>
+      insertEntries(trx, {
+        rows: [
+          { id: same[0] ?? '', ...pairOf(u1, u5), score: 90, fields: FIELDS },
+          { id: same[1] ?? '', ...pairOf(u1, u10), score: 90, fields: FIELDS },
+        ],
+        now: at(1),
+      }),
+    );
+    const decided = await seedEntry(u2, u5, at(2));
+    await confirm(decided, staff, at(3));
+
+    const expected = [first, ...same.sort()];
+    const page1 = await listEntries(world.db, { status: 'open', limit: 2 });
+    expect(page1.map((e) => e.id)).toStrictEqual(expected.slice(0, 2));
+    const last = page1.at(-1);
+    if (last === undefined) throw new Error('empty page');
+    const page2 = await listEntries(world.db, {
+      status: 'open',
+      limit: 2,
+      after: { detectedAtText: last.detectedAtText, id: last.id },
+    });
+    expect(page2.map((e) => e.id)).toStrictEqual(expected.slice(2));
+    expect(page2[0]?.detectedAtText).toBe('2026-12-09T10:00:01.000000Z');
+
+    const done = await listEntries(world.db, { status: 'duplicate', limit: 10 });
+    expect(done.map((e) => e.id)).toStrictEqual([decided]);
+    expect(await listEntries(world.db, { status: 'not_duplicate', limit: 10 })).toStrictEqual([]);
+  });
+
+  it('TC-R1-08-27 (store) claimWork gives a work row to 1 transaction', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const work = await pendingWork(world.db, 10);
+    expect(work).toStrictEqual([{ id: expect.any(String) as unknown, accountId: u1 }]);
+    const id = work[0]?.id ?? '';
+
+    await withAudit(world.db, SYSTEM_CONTEXT, async (trx) => {
+      expect(await claimWork(trx, id)).toBe(true);
+      const other = await world.db.startTransaction().execute();
+      try {
+        expect(await claimWork(other, id)).toBe(false);
+      } finally {
+        await other.rollback().execute();
+      }
+      await markWorkProcessed(trx, id, at(5));
+    });
+
+    const again = await world.db.startTransaction().execute();
+    try {
+      expect(await claimWork(again, id)).toBe(false);
+    } finally {
+      await again.rollback().execute();
+    }
+    expect(await pendingWork(world.db, 10)).toStrictEqual([]);
+    const rows = await adminRows(world, (admin) =>
+      admin.query<{ processed_at: Date | null }>('select processed_at from duplicate_check_work'),
+    );
+    expect(rows).toStrictEqual([{ processed_at: at(5) }]);
+  });
+
+  it('TC-R1-08-03 (store, error) a write that the database refuses gives DuplicateStoreError with no value', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const error = await rejection(
+      withAudit(world.db, SYSTEM_CONTEXT, (trx) =>
+        insertEntries(trx, {
+          rows: [
+            { id: randomUUID(), accountA: u1, accountB: randomUUID(), score: 95, fields: FIELDS },
+          ],
+          now: T0,
+        }),
+      ),
+    );
+    expect(error).toMatchObject({
+      name: 'DuplicateStoreError',
+      message: 'duplicate_write_refused',
+      sqlState: expect.stringMatching(/^23/) as unknown,
+    });
+    expect(JSON.stringify(error)).not.toContain(u1);
+  });
+});
