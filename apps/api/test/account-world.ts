@@ -242,11 +242,8 @@ function logRecorder(): LogRecorder {
 // make it.
 // R1-39: the queue has its own client (queueRedis), so the wait is for that client too.
 async function runtimeIdle(app: INestApplication): Promise<void> {
-  const runtime = app.get<AccountRuntime & { queueRedis?: Redis }>(ACCOUNT_RUNTIME, {
-    strict: false,
-  });
+  const runtime = app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
   for (const client of [runtime.redis, runtime.queueRedis]) {
-    if (client === undefined) continue;
     await until(() => Promise.resolve(client.status === 'ready'));
     await client.ping();
   }

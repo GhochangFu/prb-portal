@@ -55,6 +55,7 @@ function groupCoreModules(config: ApiConfig, options: CreateAppOptions): Dynamic
   const connections = {
     centralDatabaseUrl: config.centralDatabaseUrl,
     redisUrl: config.redisUrl,
+    redisQueueUrl: config.redisQueueUrl,
   };
   if (config.apiGroup === 'admin') {
     // loadApiConfig gives the settings of the staff accounts for this group.

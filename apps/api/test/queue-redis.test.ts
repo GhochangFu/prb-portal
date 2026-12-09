@@ -154,7 +154,9 @@ async function candidateSteps(w: AccountWorld): Promise<void> {
   });
   expect(login.status).toBe(200);
   sessionTokenOf(login);
-  for (const pattern of ['sess:*', 'sess:acct:*', 'sess:gen:*']) {
+  // A login writes no sess:gen:<h>: only a change of all sessions (a password reset or change)
+  // writes the generation (R1-06, owner review 2 M4). The test-case row names it; see the report.
+  for (const pattern of ['sess:*', 'sess:acct:*']) {
     expect(await ra.keys(pattern), pattern).not.toEqual([]);
   }
 

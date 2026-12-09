@@ -72,7 +72,7 @@ export async function startRealWorker(
     prefix: w.queuePrefix,
     schedule: false,
     logStream: log,
-    now: w.now,
+    now: () => w.now(),
     smsAdapter: w.fs,
     emailAdapter: w.fe,
     ...(store === undefined ? {} : { store }),

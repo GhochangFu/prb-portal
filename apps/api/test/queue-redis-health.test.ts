@@ -37,7 +37,8 @@ async function healthOf(group: ApiGroup, redisQueueUrl: string): Promise<Server>
   const app = await createApp(config, { logStream: new LogCapture() });
   await app.init();
   open.push(app);
-  return app.getHttpServer() as Server;
+  const server: Server = app.getHttpServer();
+  return server;
 }
 
 describe('the health check and the queue Redis (R1-39)', () => {
