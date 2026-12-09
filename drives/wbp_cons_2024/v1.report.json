@@ -5070,11 +5070,11 @@
     },
     {
       "id": "c34-70-01-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "g_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1994-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -5082,25 +5082,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1994-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -5111,9 +5094,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -5159,11 +5140,11 @@
     },
     {
       "id": "c34-70-01-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "g_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1994-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -5171,25 +5152,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1994-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -5200,9 +5164,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -5601,11 +5563,11 @@
     },
     {
       "id": "c34-70-02-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -5613,25 +5575,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -5642,9 +5587,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -5690,11 +5633,11 @@
     },
     {
       "id": "c34-70-02-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -5702,25 +5645,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -5731,9 +5657,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -6138,11 +6062,11 @@
     },
     {
       "id": "c34-70-03-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "ct_t",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1986-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -6150,25 +6074,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1986-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -6179,9 +6086,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -6229,11 +6134,11 @@
     },
     {
       "id": "c34-70-03-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "ct_t",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1986-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -6241,25 +6146,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1986-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -6270,9 +6158,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -6675,11 +6561,11 @@
     },
     {
       "id": "c34-70-04-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "ct_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1989-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -6687,25 +6573,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1989-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -6716,9 +6585,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -6764,11 +6631,11 @@
     },
     {
       "id": "c34-70-04-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "ct_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1989-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -6776,25 +6643,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1989-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -6805,9 +6655,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -7206,11 +7054,11 @@
     },
     {
       "id": "c34-71-01-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_g",
+      "bandId": "g_mf",
       "limits": {
-        "bornOnOrAfter": "1989-01-01",
+        "bornOnOrAfter": "1994-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -7218,25 +7066,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1989-01-01",
+            "bornOnOrAfter": "1994-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -7247,9 +7078,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -7295,11 +7124,11 @@
     },
     {
       "id": "c34-71-01-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_g",
+      "bandId": "g_mf",
       "limits": {
-        "bornOnOrAfter": "1989-01-01",
+        "bornOnOrAfter": "1994-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -7307,25 +7136,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1989-01-01",
+            "bornOnOrAfter": "1994-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -7336,9 +7148,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -7743,11 +7553,11 @@
     },
     {
       "id": "c34-71-02-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_g",
+      "bandId": "g_t",
       "limits": {
-        "bornOnOrAfter": "1989-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -7755,25 +7565,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1989-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -7784,9 +7577,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -7834,11 +7625,11 @@
     },
     {
       "id": "c34-71-02-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_g",
+      "bandId": "g_t",
       "limits": {
-        "bornOnOrAfter": "1989-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -7846,25 +7637,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1989-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -7875,9 +7649,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -8280,11 +8052,11 @@
     },
     {
       "id": "c34-71-03-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -8292,25 +8064,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -8321,9 +8076,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -8369,11 +8122,11 @@
     },
     {
       "id": "c34-71-03-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -8381,25 +8134,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -8410,9 +8146,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -8817,11 +8551,11 @@
     },
     {
       "id": "c34-71-04-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_t",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1988-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -8829,25 +8563,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1988-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -8858,9 +8575,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -8908,11 +8623,11 @@
     },
     {
       "id": "c34-71-04-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_t",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1988-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -8920,25 +8635,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1988-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -8949,9 +8647,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -9354,11 +9050,11 @@
     },
     {
       "id": "c34-71-05-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_ct",
+      "bandId": "ct_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1989-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -9366,25 +9062,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1989-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -9395,9 +9074,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -9443,11 +9120,11 @@
     },
     {
       "id": "c34-71-05-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_ct",
+      "bandId": "ct_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1989-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -9455,25 +9132,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1989-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -9484,9 +9144,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -9891,11 +9549,11 @@
     },
     {
       "id": "c34-71-06-b-minus",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_ct",
+      "bandId": "ct_t",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1986-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -9903,25 +9561,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1986-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -9932,9 +9573,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -9982,11 +9621,11 @@
     },
     {
       "id": "c34-71-06-b",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_ct",
+      "bandId": "ct_t",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1986-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -9994,25 +9633,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1986-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -10023,9 +9645,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -10549,7 +10169,7 @@
           "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
+            "bornOnOrBefore": "1991-01-01"
           }
         },
         {
@@ -10636,7 +10256,7 @@
           "outcome": "does_not_meet",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
+            "bornOnOrBefore": "1991-01-01"
           }
         },
         {
@@ -10725,7 +10345,7 @@
           "outcome": "meets",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-01-01"
+            "bornOnOrBefore": "1990-01-01"
           }
         },
         {
@@ -10812,7 +10432,7 @@
           "outcome": "does_not_meet",
           "limits": {
             "minYears": 18,
-            "bornOnOrBefore": "2002-01-01"
+            "bornOnOrBefore": "1990-01-01"
           }
         },
         {
@@ -11165,9 +10785,9 @@
       "id": "c34-73-01",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11175,25 +10795,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11252,9 +10855,9 @@
       "id": "c34-73-02",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11262,25 +10865,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11339,9 +10925,9 @@
       "id": "c34-73-03",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11349,25 +10935,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11426,9 +10995,9 @@
       "id": "c34-73-04",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11436,25 +11005,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11511,11 +11063,11 @@
     },
     {
       "id": "c34-73-05",
-      "overall": "not_eligible",
+      "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11523,25 +11075,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "does_not_meet",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11552,9 +11087,7 @@
           }
         }
       ],
-      "failedRules": [
-        "min_age_after_service"
-      ],
+      "failedRules": [],
       "unknownRules": [],
       "fieldErrors": [],
       "fee": {
@@ -11602,9 +11135,9 @@
       "id": "c34-73-06",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11612,25 +11145,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11689,9 +11205,9 @@
       "id": "c34-73-07",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11699,25 +11215,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11776,9 +11275,9 @@
       "id": "c34-73-08",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "cv_abo",
+      "bandId": "abo_mf",
       "limits": {
-        "bornOnOrAfter": "1986-01-01",
+        "bornOnOrAfter": "1991-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11786,25 +11285,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1986-01-01",
+            "bornOnOrAfter": "1991-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2003-01-01"
           }
         },
         {
@@ -11863,9 +11345,9 @@
       "id": "c34-74-07",
       "overall": "not_eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "g_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1994-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11873,25 +11355,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1994-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2001-01-01"
           }
         },
         {
@@ -11961,9 +11426,9 @@
       "id": "c34-74-08",
       "overall": "eligible",
       "ageResult": "meets",
-      "bandId": "ex_hv",
+      "bandId": "g_mf",
       "limits": {
-        "bornOnOrAfter": "1984-01-01",
+        "bornOnOrAfter": "1994-01-01",
         "bornOnOrBefore": "2006-01-01"
       },
       "rules": [
@@ -11971,25 +11436,8 @@
           "ruleId": "age",
           "outcome": "meets",
           "limits": {
-            "bornOnOrAfter": "1984-01-01",
+            "bornOnOrAfter": "1994-01-01",
             "bornOnOrBefore": "2006-01-01"
-          }
-        },
-        {
-          "ruleId": "min_service",
-          "outcome": "meets",
-          "limits": {
-            "years": 3,
-            "months": 0,
-            "days": 0
-          }
-        },
-        {
-          "ruleId": "min_age_after_service",
-          "outcome": "meets",
-          "limits": {
-            "minYears": 18,
-            "bornOnOrBefore": "2001-01-01"
           }
         },
         {
@@ -14062,9 +13510,9 @@
         "overall": "not_eligible"
       },
       "actual": {
-        "overall": "not_eligible"
+        "overall": "eligible"
       },
-      "differsFromLegacy": false
+      "differsFromLegacy": true
     },
     {
       "candidateId": "c34-73-06",

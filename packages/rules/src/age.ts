@@ -39,14 +39,45 @@ function minServiceRule(limit: ServiceLength, years: number | null): RuleResult 
   };
 }
 
+/** True when the band has a service rule (`min_service` or `min_age_after_service`). */
+function hasServiceRules(band: AgeBand): boolean {
+  return band.minService !== undefined || band.minAgeAfterService !== undefined;
+}
+
+/** The limits of a band on the reference date. */
+function bandLimits(band: AgeBand, reference: CivilDate): { after: string; before: string } {
+  return {
+    after: formatIsoDate(minusYears(reference, band.maxYears, 'forward')),
+    before: formatIsoDate(minusYears(reference, band.minYears, 'back')),
+  };
+}
+
+/**
+ * The normal band of a candidate with a service claim: the first band after `index` that has no
+ * service rule and whose `when` is true. `null` when there is none, or when the `when` of the first
+ * such band is unknown.
+ */
+function normalBand(bands: readonly AgeBand[], index: number, used: Used): AgeBand | null {
+  for (const band of bands.slice(index + 1)) {
+    if (hasServiceRules(band)) {
+      continue;
+    }
+    const applies = evaluateCondition(band.when, used);
+    if (applies === false) {
+      continue;
+    }
+    return applies === true ? band : null;
+  }
+  return null;
+}
+
 function bandRules(
   band: AgeBand,
   reference: CivilDate,
   birthDate: string | null,
   used: Used,
 ): RuleResult[] {
-  const after = formatIsoDate(minusYears(reference, band.maxYears, 'forward'));
-  const before = formatIsoDate(minusYears(reference, band.minYears, 'back'));
+  const { after, before } = bandLimits(band, reference);
   const rules: RuleResult[] = [
     {
       ruleId: 'age',
@@ -101,7 +132,9 @@ function minAgeAfterService(
 
 /**
  * The age rules of a candidate: the rule `age` and, when the band has them, `min_service` and
- * `min_age_after_service`. A configuration without `age` gives an empty list.
+ * `min_age_after_service`. The first band whose `when` is true applies; when it has service rules
+ * and the birth date is inside the normal band (see `normalBand`), the normal band applies. A
+ * configuration without `age` gives an empty list.
  */
 export function evaluateAge(config: RuleConfig, used: Used): RuleResult[] {
   const age = config.age;
@@ -112,13 +145,23 @@ export function evaluateAge(config: RuleConfig, used: Used): RuleResult[] {
   const birthDate =
     typeof rawBirth === 'string' && parseIsoDate(rawBirth) !== null ? rawBirth : null;
   const reference = parseIsoDate(age.referenceDate);
-  for (const band of age.bands) {
+  for (const [index, band] of age.bands.entries()) {
     const applies = evaluateCondition(band.when, used);
     if (applies === false) {
       continue;
     }
     if (applies === null || reference === null) {
       return [{ ruleId: 'age', bandId: null, outcome: 'unknown', value: birthDate, limits: null }];
+    }
+    // Owner rule O4 "normal band wins" (2026-12-09, R1-10 PR #36): a service band only extends
+    // the upper age limit. A birth date inside the normal band of the candidate meets the age
+    // check whatever the service claim, and the service rules do not apply.
+    const normal = hasServiceRules(band) ? normalBand(age.bands, index, used) : null;
+    if (normal !== null && birthDate !== null) {
+      const { after, before } = bandLimits(normal, reference);
+      if (after <= birthDate && birthDate <= before) {
+        return bandRules(normal, reference, birthDate, used);
+      }
     }
     return bandRules(band, reference, birthDate, used);
   }
