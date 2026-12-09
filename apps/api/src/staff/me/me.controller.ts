@@ -18,7 +18,7 @@ import { StaffPasswordService } from './password.service.js';
 
 export interface MePermission {
   code: string;
-  driveCode: string;
+  driveCode: string | null; // null: a grant with no drive (duplicate.check, R1-08)
   boardCode: string | null;
   venueCode: string | null;
 }

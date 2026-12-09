@@ -53,7 +53,7 @@ import { STAFF_RUNTIME } from '../tokens.js';
 export interface StaffPermissionView {
   grantId: string;
   code: string;
-  driveCode: string;
+  driveCode: string | null; // null: a grant with no drive (duplicate.check, R1-08)
   boardCode: string | null;
   venueCode: string | null;
 }

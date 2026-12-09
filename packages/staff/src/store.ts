@@ -90,7 +90,7 @@ interface GrantRow {
   id: string;
   account_id: string;
   code: string;
-  drive_code: string;
+  drive_code: string | null;
   board_code: string | null;
   venue_code: string | null;
   granted_at: Date;
@@ -101,6 +101,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const CONFLICT_KEYS: Readonly<Record<string, 'email' | 'grant'>> = {
   staff_account_email_key: 'email',
   staff_permission_grant_active_key: 'grant',
+  staff_permission_grant_all_key: 'grant',
 };
 
 const ACCOUNT_COLUMNS = sql`id::text as id, email, name, role, status, password_hash,
