@@ -34,6 +34,7 @@ console.
 | `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).            |
 | `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`) and the read functions of the recorded versions. |
 | `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                         |
+| `packages/telemetry`    | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").               |
 | `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                |
 | `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                         |
 | `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                           |
@@ -169,7 +170,8 @@ limit.
 | `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).                              |
 
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
-settings of the staff accounts are in [Staff accounts](#staff-accounts).
+settings of the staff accounts are in [Staff accounts](#staff-accounts). The telemetry settings are
+in [Telemetry](#telemetry).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
@@ -2197,6 +2199,75 @@ test candidates whose engine result differs from the legacy result (at most 10 i
 number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
 of the root is not valid (1 line on stderr for each error).
 
+## Telemetry
+
+The API groups, the OTP service and the worker send traces and metrics with OpenTelemetry
+(`@prb/telemetry`, R1-40) over OTLP HTTP to a collector. The 2 web apps send no telemetry yet.
+
+| Variable                      | Values                                                                                                                                                                                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | The base URL of the collector: `http://` or `https://`, a host, an optional port and path, no user name and no password. The service sends to `<endpoint>/v1/traces` and `<endpoint>/v1/metrics`. Not set or empty: no telemetry.              |
+| `TELEMETRY_EXPORTER`          | `otlp`, `console` or `none`. Not set or empty: `otlp` with an endpoint, else `none`. `console` writes the spans to the standard error and is for development only (`NODE_ENV` `development` or `test`). `otlp` with no endpoint: no telemetry. |
+| `OTEL_METRIC_EXPORT_INTERVAL` | Milliseconds between 2 metric exports, 1000 to 300000. Default 60000.                                                                                                                                                                          |
+
+A bad setting stops the service with exit code 1. The message names the variable and never shows
+a value. With no endpoint the service runs and sends nothing. In production it writes 1 warn line
+`telemetry_disabled`. The other `OTEL_EXPORTER_OTLP_*` variables are not supported.
+
+A collector that is down does not stop a service. Spans are lost after the buffer is full. At a
+stop (`SIGTERM` or `SIGINT`) a service sends its last spans (5 s at most), then exits with code 0.
+
+### Service names
+
+The resource attribute `service.name` is `prb-api-candidate` (the candidate group),
+`prb-api-admin` (the admin group), `prb-otp` (the OTP service) or `prb-worker` (the worker).
+
+### Traces
+
+- A request starts a new trace. The headers `traceparent`, `tracestate` and `baggage` of a caller
+  are not used. An answer has no trace header.
+- Each request has 1 `SERVER` span, also `GET /health`. A query of PostgreSQL and a command of
+  Redis in the request have a `CLIENT` span.
+- A job carries the trace context in its options, not in its data. The worker continues the trace
+  of the request that added the job: the `PRODUCER` span of the add is the parent of the `CONSUMER`
+  span of each try. A scheduled job starts its own trace. Baggage does not go to a job.
+- The span attributes come from fixed lists:
+  - `SERVER` span: `http.request.method`, `http.route` (only when a route matched),
+    `http.response.status_code`, `url.path` (only for a route with no parameter), `error.type`
+    (only for a `5xx` status).
+  - PostgreSQL span: `db.system.name` `postgresql`, `db.query.text` (the SQL text with `$1`
+    parameters, never a value).
+  - Redis span: `db.system.name` `redis`, `db.operation.name` (the command name, never a key or an
+    argument).
+  - Job span: `messaging.system` `bullmq`, `messaging.destination.name`,
+    `messaging.operation.name`, `prb.job.name`, `bullmq.job.id`, `bullmq.job.attempts.made`. A
+    failed try has the status `ERROR` and 1 event `exception` with the error name, never the
+    message.
+  - Summary copy span `summary.copy.drive`: `prb.drive`, `prb.summary.processed`,
+    `prb.summary.written`.
+
+### Log fields
+
+A log line written in a span has `trace_id`, `span_id` and `trace_flags`. With no telemetry a line
+has none of them.
+
+### Metrics
+
+| Metric                         | Type and unit  | Attributes                                                                                                                                                               |
+| ------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `http.server.request.duration` | histogram, `s` | `http.request.method`, `http.route` (the route template, for example `/candidate/v1/masters/districts/:code/police-stations`), `http.response.status_code`, `error.type` |
+| `prb.worker.job.duration`      | histogram, `s` | `prb.queue`, `prb.job.name` (`other` for a name the worker does not know), `prb.job.result` (`completed` or `failed`)                                                    |
+
+A path with no route has no `http.route`. No metric attribute holds a mobile number, an e-mail
+address, an IP address, a name or an ID.
+
+### The rule for developers
+
+An attribute key is a fixed text. An attribute value is never a value of a request body, a row or
+a job. No span and no log line holds an OTP, a password, a TOTP secret or code, a recovery code, an
+Aadhaar number, a cookie or a token; the tests of `apps/api/test/telemetry` run the real flows and
+search all outputs for these values, and `packages/repo-tests` checks the source.
+
 ## Database operations (runbook)
 
 1. **No schema migration on a drive during its application window** (owner decision
@@ -2341,6 +2412,10 @@ of the root is not valid (1 line on stderr for each error).
     another policy Redis can remove a waiting job. Give the same value to the OTP service, the
     candidate group and the worker. Change the value only when the queues are empty: a job on the
     old Redis is not moved. The Redis of `REDIS_URL` keeps `noeviction` (points 11 and 13).
+17. **Telemetry (R1-40).** Give `OTEL_EXPORTER_OTLP_ENDPOINT` to the API groups, the OTP service
+    and the worker. The endpoint is a collector in the private network. Do not put a user name or
+    a password in the URL. Check after a deployment that each of the 4 service names
+    (`prb-api-candidate`, `prb-api-admin`, `prb-otp`, `prb-worker`) sends spans.
 
 ## Source control
 
