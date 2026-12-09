@@ -8,8 +8,19 @@ import {
   startTelemetry,
   traceRedis,
   withTraceCarrier,
+  type KyselyLogEvent,
+  type RedisCommandLike,
   type TelemetryMemory,
 } from './index.js';
+
+// Test events and commands with more fields than the types (the real objects have them).
+function event(value: object): KyselyLogEvent {
+  return value as KyselyLogEvent;
+}
+
+function command(value: object): RedisCommandLike {
+  return value as RedisCommandLike;
+}
 
 const M = startTelemetry(
   { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
@@ -39,23 +50,35 @@ describe('kyselyTraceLog', () => {
   it('TC-R1-40-92 (pg) a query event in a span gives 1 CLIENT span with the SQL text and no value', async () => {
     const log = kyselyTraceLog();
     await inJob(() => {
-      log({
-        level: 'query',
-        query: { sql: 'select * from t where a = $1', parameters: ['234123412346'] },
-        queryDurationMillis: 12,
-      } as never);
-      log({
-        level: 'error',
-        error: new Error('duplicate key 234123412346'),
-        query: { sql: 'insert into t (a) values ($1)', parameters: ['234123412346'] },
-        queryDurationMillis: 3,
-      } as never);
-      log({
-        level: 'query',
-        query: { sql: `  ${'x'.repeat(5000)}`, parameters: [] },
-        queryDurationMillis: 1,
-      } as never);
-      log({ level: 'query', query: { sql: '(select 1)', parameters: [] }, queryDurationMillis: 1 });
+      log(
+        event({
+          level: 'query',
+          query: { sql: 'select * from t where a = $1', parameters: ['234123412346'] },
+          queryDurationMillis: 12,
+        }),
+      );
+      log(
+        event({
+          level: 'error',
+          error: new Error('duplicate key 234123412346'),
+          query: { sql: 'insert into t (a) values ($1)', parameters: ['234123412346'] },
+          queryDurationMillis: 3,
+        }),
+      );
+      log(
+        event({
+          level: 'query',
+          query: { sql: `  ${'x'.repeat(5000)}`, parameters: [] },
+          queryDurationMillis: 1,
+        }),
+      );
+      log(
+        event({
+          level: 'query',
+          query: { sql: '(select 1)', parameters: [] },
+          queryDurationMillis: 1,
+        }),
+      );
     });
     const parent = job();
     const spans = memory.spans.filter((s) => s.kind === SpanKind.CLIENT);
@@ -80,11 +103,7 @@ describe('kyselyTraceLog', () => {
   });
 
   it('TC-R1-40-92 (pg, no span) a query event with no handle in the context makes no span', () => {
-    kyselyTraceLog()({
-      level: 'query',
-      query: { sql: 'select 1' } as never,
-      queryDurationMillis: 1,
-    });
+    kyselyTraceLog()({ level: 'query', query: { sql: 'select 1' }, queryDurationMillis: 1 });
     expect(memory.spans).toEqual([]);
   });
 });
@@ -112,13 +131,13 @@ describe('traceRedis', () => {
     await inJob(async () => {
       const promise = Promise.resolve('OK');
       const result: unknown = client.sendCommand(
-        { name: 'set', args: ['otp:state:x', '482913'], promise } as never,
+        command({ name: 'set', args: ['otp:state:x', '482913'], promise }),
         'stream',
       );
       expect(result).toBe(promise);
       await promise;
       const failed = Promise.reject(new Error('WRONGTYPE 482913'));
-      await expect(client.sendCommand({ name: 'get', promise: failed } as never)).rejects.toThrow();
+      await expect(client.sendCommand(command({ name: 'get', promise: failed }))).rejects.toThrow();
     });
     await new Promise((resolve) => setImmediate(resolve));
     expect(calls).toEqual([
@@ -143,7 +162,7 @@ describe('traceRedis', () => {
     const { client, calls } = fakeClient();
     traceRedis(client);
     const promise = Promise.resolve(1);
-    expect(client.sendCommand({ name: 'ping', promise } as never)).toBe(promise);
+    expect(client.sendCommand(command({ name: 'ping', promise }))).toBe(promise);
     await promise;
     expect(calls).toEqual([['me', 'ping']]);
     expect(memory.spans).toEqual([]);
@@ -153,7 +172,7 @@ describe('traceRedis', () => {
     const { client, calls } = fakeClient();
     traceRedis(client);
     await inJob(() => {
-      client.sendCommand({ name: 42, promise: undefined } as never);
+      void client.sendCommand(command({ name: 42, promise: undefined }));
     });
     expect(calls).toEqual([['me', 42]]);
     const spans = memory.spans.filter((s) => s.kind === SpanKind.CLIENT);
