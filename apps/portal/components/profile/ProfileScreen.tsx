@@ -133,25 +133,35 @@ export function ProfileScreen({
   const { personal, contact } = profile;
 
   const aadhaarLabel = t(lang, 'profile.field.aadhaar');
-  const aadhaar: ReactNode = (
-    <>
-      {profile.aadhaar === null || !('last4' in profile.aadhaar) ? (
-        notGiven
-      ) : (
-        <Identifier>{aadhaarMask(profile.aadhaar.last4)}</Identifier>
-      )}{' '}
-      <Button variant="tertiary" size="sm" href="?edit=aadhaar">
-        {t(lang, 'review.change')}
+  // The Aadhaar row: no number, the last 4 digits, or a stored number that does not decrypt
+  // (owner answer Q11 B).
+  const stored = profile.aadhaar;
+  const removeAction =
+    stored === null ? null : (
+      <Button variant="tertiary" size="sm" href="?edit=aadhaar&remove=1">
+        {t(lang, 'upload.remove')}
         <span className="rb-sr"> {aadhaarLabel}</span>
       </Button>
-      {profile.aadhaar === null ? null : (
-        <Button variant="tertiary" size="sm" href="?edit=aadhaar&remove=1">
-          {t(lang, 'upload.remove')}
+    );
+  const aadhaar: ReactNode =
+    stored !== null && 'unreadable' in stored ? (
+      <>
+        {t(lang, 'profile.aadhaar.unreadable')}{' '}
+        <Button variant="tertiary" size="sm" href="?edit=aadhaar">
+          {t(lang, 'profile.aadhaar.enterAgain')}
+        </Button>
+        {removeAction}
+      </>
+    ) : (
+      <>
+        {stored === null ? notGiven : <Identifier>{aadhaarMask(stored.last4)}</Identifier>}{' '}
+        <Button variant="tertiary" size="sm" href="?edit=aadhaar">
+          {t(lang, 'review.change')}
           <span className="rb-sr"> {aadhaarLabel}</span>
         </Button>
-      )}
-    </>
-  );
+        {removeAction}
+      </>
+    );
 
   const communication = (): string => {
     if (profile.address === null) return notGiven;

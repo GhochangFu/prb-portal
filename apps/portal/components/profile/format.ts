@@ -2,6 +2,9 @@
 import type { AddressView } from '@prb/profile';
 import type { Lang } from '@prb/ui';
 
+// A master row of the view.
+type MasterView = AddressView['state'];
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 function firstGrapheme(word: string): string {
@@ -32,12 +35,17 @@ export function aadhaarMask(last4: string): string {
   return `XXXX XXXX ${last4}`;
 }
 
-/** The line, the police station, the district and the PIN code of an address. */
+/**
+ * `${line}, ${police station}, ${district}, ${state} ${pinCode}`. The police station and the
+ * district: the master name of the language, or the free-text name for another state. The state:
+ * the master name of the language.
+ */
 export function addressLine(address: AddressView, lang: Lang): string {
   const name = (master: { nameEn: string; nameBn: string }): string =>
     lang === 'bn' ? master.nameBn : master.nameEn;
-  const station =
-    address.policeStation === null ? address.policeStationName : name(address.policeStation);
-  const district = address.district === null ? address.districtName : name(address.district);
-  return `${address.line}, ${station ?? ''}, ${district ?? ''} ${address.pinCode}`;
+  const either = (master: MasterView | null, text: string | null): string =>
+    master === null ? (text ?? '') : name(master);
+  const station = either(address.policeStation, address.policeStationName);
+  const district = either(address.district, address.districtName);
+  return `${address.line}, ${station}, ${district}, ${name(address.state)} ${address.pinCode}`;
 }
