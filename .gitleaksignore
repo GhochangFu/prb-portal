@@ -5,3 +5,7 @@
 # database; it was never a real secret. The test files now make their passwords at run time
 # (testPassword of @prb/testing).
 eb638c294585a2c1dd828f6a170944781aa468c5:packages/db/test/audit-tables.test.ts:generic-api-key:19
+#
+# a065b6c (R1-07, branch claude/r1-07-staff-accounts): FIRST_PASSWORD_ALPHABET is the list of the
+# characters of a first password, not a secret. R1-07 puts an inline gitleaks:allow on the line.
+a065b6cca6cc46fe8c76f592f244bccd33732707:packages/staff/src/first-password.ts:generic-api-key:5
