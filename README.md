@@ -1041,7 +1041,9 @@ To change the key (rotation):
    number is encrypted with the new key. A stored number keeps its key ID and decrypts with its
    old key.
 3. Keep the old key in `AADHAAR_ENC_KEYS` while a row uses it (`aadhaar_key_id` of
-   `candidate_profile`). Remove it only when no row uses it.
+   `candidate_profile`). Remove it only when no row uses it. If you remove a key too soon, the
+   numbers of that key become unreadable: the profile shows `{ "unreadable": true }`, and the log
+   gets the event `aadhaar_decrypt_failed` with the key ID. Put the key back to repair it.
 
 ### Routes
 
@@ -1482,7 +1484,7 @@ The row is a code only when it has the form of a code; a code that is not safe t
 
 | Error                             | When                                                                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `reason_required`                 | No `--reason`, or an empty reason.                                                                                              |
+| `reason_required`                 | No `--reason`, or an empty reason or only white space.                                                                          |
 | `master_file_invalid`             | No `--file`, the file cannot be read, or it is not JSON of the form of the file (a missing list, an unknown key, a wrong type). |
 | `master_code_invalid`             | The code of a state does not match `^IN-[A-Z0-9]{2}$`, or the code of another row does not match `^[A-Z0-9]{1,16}$`.            |
 | `master_name_invalid`             | `nameEn` or `nameBn` is empty, has only white space, has a lone surrogate, or has more than 100 code points.                    |
@@ -1510,7 +1512,8 @@ police station also has `subdivisionCode` and, if it has one, `commissionerateCo
   that is a number in the source data is written as text, for example `"17"`. The system compares
   codes as text, so `"17"` and `"017"` are 2 codes.
 - **Names.** `nameEn` and `nameBn` are required and not empty. Each has 1 to 100 code points and
-  is stored in NFC. `nameBn` can hold the English name until the Board gives the Bengali name.
+  is stored in NFC. A missing or `null` `nameBn` gives `master_file_invalid`. `nameBn` can hold
+  the English name until the Board gives the Bengali name.
 - **Commissionerate.** `commissionerateCode` is optional: a string, or `null`. No key and `null`
   mean "no commissionerate". A police station can name only an active commissionerate of the same
   file. To close a commissionerate, 1 file makes it inactive and removes it from each police
@@ -1567,8 +1570,8 @@ Example of a file, with made-up rows:
 The portal shows the profile at `/profile` and `/bn/profile` (p08). `?edit=<form>` opens a form in
 place of the read view of its section: `personal`, `address`, `education`, `languages` or
 `aadhaar`. `?edit=aadhaar&remove=1` asks the candidate to confirm the removal of the Aadhaar
-number. The address form has a state select (the active states of `GET /masters/states`). For `IN-WB`
-the form shows a district select and a police station select (the stations of the chosen
+number. The address form has a state select (the active states of `GET /masters/states`). For
+`IN-WB` the form shows a district select and a police station select (the stations of the chosen
 district). For another state it shows 2 text fields, the district name and the police station
 name. There is no subdivision select. The Aadhaar field is always empty: the page never gets the
 full number, and it shows only `XXXX XXXX` and the last 4 digits. When the stored number does not
