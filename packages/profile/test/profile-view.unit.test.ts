@@ -1,8 +1,10 @@
 // The profile view (PV of the test-case notes) of the address section (R1-12, Part 2): the state,
-// the 2 names of an address in another state and the subdivision of the police station.
+// the 2 names of an address in another state and the subdivision of the police station. Also the
+// Aadhaar value of the view: the last 4 digits, the unreadable flag or null.
 import { describe, expect, it } from 'vitest';
 import {
   buildProfileView,
+  type AadhaarView,
   type AddressMasters,
   type AddressValues,
   type ProfileRow,
@@ -88,13 +90,17 @@ function row(permanent: AddressValues): ProfileRow {
   };
 }
 
-function view(permanent: AddressValues, masters: AddressMasters) {
+function view(
+  permanent: AddressValues,
+  masters: AddressMasters,
+  aadhaar: AadhaarView | null = null,
+) {
   return buildProfileView({
     account: ACCOUNT,
     row: row(permanent),
     permanentMasters: masters,
     communicationMasters: null,
-    aadhaarLast4: null,
+    aadhaar,
   });
 }
 
@@ -142,5 +148,19 @@ describe('the address view', () => {
       subdivision: { code: 'TS11', nameEn: 'Asansol Sadar', nameBn: 'আসানসোল সদর', active: false },
     });
     expect(closedSubdivision.completeSections).not.toContain('address');
+  });
+});
+
+describe('the Aadhaar value of the view', () => {
+  it('TC-R1-12-60 (view) the view has last4, the unreadable flag or null', () => {
+    const unreadable = view(ADDR1, ADDR1_MASTERS, { unreadable: true });
+    expect(unreadable.aadhaar).toStrictEqual({ unreadable: true });
+    const readable = view(ADDR1, ADDR1_MASTERS, { last4: '2346' });
+    expect(readable.aadhaar).toStrictEqual({ last4: '2346' });
+    const none = view(ADDR1, ADDR1_MASTERS, null);
+    expect(none.aadhaar).toBeNull();
+    // The Aadhaar value does not change the complete sections.
+    expect(unreadable.completeSections).toStrictEqual(none.completeSections);
+    expect(readable.completeSections).toStrictEqual(none.completeSections);
   });
 });
