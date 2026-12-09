@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { errorKey } from '../components/profile/messages.js';
+import { CATEGORIES, GENDERS } from '@prb/profile/rules';
+import { CATEGORY_KEYS, errorKey } from '../components/profile/messages.js';
 
 type Messages = Record<string, string>;
 
@@ -64,9 +65,14 @@ describe('the error texts of the profile forms', () => {
       ['postOffice', TEXT_CODES],
       ['railwayStation', TEXT_CODES],
       ['pinCode', ['required', 'pin_invalid']],
-      ['districtCode', ['required', 'master_unknown', 'master_inactive']],
-      ['subdivisionCode', ['required', 'master_unknown', 'master_inactive', 'master_mismatch']],
-      ['policeStationCode', ['required', 'master_unknown', 'master_inactive', 'master_mismatch']],
+      ['stateCode', ['required', 'master_unknown', 'master_inactive']],
+      ['districtCode', ['required', 'not_allowed', 'master_unknown', 'master_inactive']],
+      ['districtName', [...TEXT_CODES, 'not_allowed']],
+      [
+        'policeStationCode',
+        ['required', 'not_allowed', 'master_unknown', 'master_inactive', 'master_mismatch'],
+      ],
+      ['policeStationName', [...TEXT_CODES, 'not_allowed']],
     ];
     for (const prefix of ['permanent', 'communication']) {
       for (const [field, codes] of pairs) {
@@ -87,17 +93,100 @@ describe('the error texts of the profile forms', () => {
     );
     expect(text('permanent.pinCode', 'required')).toBe(text('permanent.pinCode', 'pin_invalid'));
     expect(text('permanent.policeStationCode', 'master_mismatch')).toBe(
-      'Select a police station of the chosen subdivision',
+      'Select a police station of the chosen district',
     );
-    expect(text('permanent.subdivisionCode', 'master_mismatch')).toBe(
-      'Select a subdivision of the chosen district',
+    expect(text('permanent.stateCode', 'required')).toBe('Select your state');
+    expect(text('permanent.districtName', 'required')).toBe('Enter your district');
+    expect(text('permanent.policeStationName', 'required')).toBe('Enter your police station');
+    expect(text('permanent.districtCode', 'not_allowed')).toBe(
+      'This field is not used for the state that you selected',
     );
+    // The path of the address form has no subdivision field.
+    expect(errorKey('address', 'permanent.subdivisionCode', 'required')).toBe(GENERIC);
     expect(text('permanent.districtCode', 'master_inactive')).toBe(
       'This district is not in the list now. Select another one.',
     );
     expect(text('permanent.districtCode', 'master_unknown')).toBe(
       text('permanent.districtCode', 'master_inactive'),
     );
+  });
+
+  it('TC-R1-12-82 the category, gender, state and Aadhaar texts are in en and bn', () => {
+    expect(CATEGORIES).toStrictEqual(['UR', 'SC', 'ST', 'OBC', 'EWS']);
+    expect(GENDERS).toStrictEqual(['male', 'female', 'transgender']);
+    expect(Object.keys(CATEGORY_KEYS)).toStrictEqual(['UR', 'SC', 'ST', 'OBC', 'EWS']);
+    const english: Record<string, string> = {
+      UR: 'Unreserved (UR)',
+      SC: 'Scheduled Caste (SC)',
+      ST: 'Scheduled Tribe (ST)',
+      OBC: 'Other Backward Classes (OBC)',
+      EWS: 'Economically Weaker Sections (EWS)',
+    };
+    for (const code of CATEGORIES) {
+      expect(CATEGORY_KEYS[code], code).toBe(`profile.category.${code}`);
+      expect(en[`profile.category.${code}`], code).toBe(english[code]);
+      const bengali = bn[`profile.category.${code}`] ?? '';
+      expect(bengali, code).toBe(bengali.normalize('NFC'));
+      expect(bengali, code).toMatch(/[\u0980-\u09FF]/u);
+    }
+    expect(bn['profile.category.OBC']).toBe('অন্যান্য অনগ্রসর শ্রেণি (ওবিসি)');
+    expect(bn['profile.category.EWS']).toBe('আর্থিকভাবে দুর্বল শ্রেণি (ইডব্লিউএস)');
+    expect(bn['profile.gender.transgender']).toBe('রূপান্তরকামী');
+    for (const messages of [en, bn]) {
+      for (const key of Object.keys(messages)) {
+        expect(key.startsWith('profile.category.OBC-'), key).toBe(false);
+        expect(key.toLowerCase(), key).not.toContain('subdivision');
+      }
+    }
+    for (const key of [
+      'profile.aadhaar.unreadable',
+      'profile.aadhaar.enterAgain',
+      'profile.field.state',
+    ]) {
+      expect(en[key], key).toBeTruthy();
+      expect(bn[key], key).toMatch(/[\u0980-\u09FF]/u);
+      expect(bn[key], key).toBe(bn[key]?.normalize('NFC'));
+    }
+    expect(en['profile.aadhaar.unreadable']).toBe(
+      'We cannot read your Aadhaar number. Enter it again.',
+    );
+    expect(en['profile.aadhaar.enterAgain']).toBe('Enter it again');
+    expect(en['profile.field.state']).toBe('State');
+    expect(en['profile.select.state']).toBe('Select state');
+
+    // The pairs of field and code of TC-R1-12-84, TC-R1-12-87 and TC-R1-12-89.
+    const pairs: [section: string, path: string, codes: string[]][] = [
+      ['address', 'permanent.districtCode', ['not_allowed', 'required']],
+      [
+        'address',
+        'permanent.policeStationCode',
+        ['not_allowed', 'required', 'master_mismatch', 'master_inactive'],
+      ],
+      [
+        'address',
+        'communication.districtName',
+        ['required', 'too_long', 'not_allowed', 'invalid_character'],
+      ],
+      ['address', 'communication.policeStationName', ['required', 'too_long', 'not_allowed']],
+      ['address', 'permanent.stateCode', ['required', 'master_unknown', 'master_inactive']],
+      ['address', 'permanent.pinCode', ['pin_invalid']],
+      ['personal', 'fatherName', ['name_invalid']],
+      ['personal', 'motherName', ['name_invalid']],
+      ['address', 'permanent.line', ['invalid_character']],
+      ['address', 'permanent.postOffice', ['invalid_character']],
+      ['address', 'permanent.railwayStation', ['invalid_character']],
+      ['education', 'items.0.board', ['invalid_character']],
+      ['education', 'items.0.rollNumber', ['invalid_character']],
+    ];
+    for (const [section, path, codes] of pairs) {
+      for (const code of codes) {
+        const key = errorKey(section, path, code);
+        const name = `${section} ${path} ${code}`;
+        expect(key, name).not.toBe(GENERIC);
+        expect(en[key], name).toBeTruthy();
+        expect(bn[key], name).toBeTruthy();
+      }
+    }
   });
 
   it('TC-R1-12-69 (texts) the notice of a list that does not load is in en and bn', () => {
