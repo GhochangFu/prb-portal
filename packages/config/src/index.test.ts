@@ -124,6 +124,7 @@ describe('loadConfig', () => {
       'logLevel',
       'nodeEnv',
       'port',
+      'redisQueueUrl',
       'redisUrl',
       'trustProxyHops',
     ]);
@@ -180,5 +181,123 @@ describe('the shared rules of the apps', () => {
         throw other;
       }),
     ).toThrow(other);
+  });
+});
+
+describe('REDIS_QUEUE_URL (R1-39)', () => {
+  // ENV of the test-case file: no REDIS_QUEUE_URL key.
+  const ENV = {
+    NODE_ENV: 'test',
+    API_GROUP: 'candidate',
+    PORT: '3000',
+    CENTRAL_DATABASE_URL: 'postgres://prb_app:fake@127.0.0.1:5432/prb_central',
+    REDIS_URL: 'redis://127.0.0.1:6379',
+    LOG_LEVEL: 'info',
+  };
+
+  function expectCE(env: NodeJS.ProcessEnv, ...names: string[]): ConfigError {
+    const e = configError(env);
+    expect(e.variables).toEqual(names);
+    expect(e.message).toBe(`Invalid or missing settings: ${names.join(', ')}`);
+    return e;
+  }
+
+  it('TC-R1-39-01 no REDIS_QUEUE_URL gives the value of REDIS_URL', () => {
+    const config = loadConfig(ENV);
+    expect(config.redisQueueUrl).toBe('redis://127.0.0.1:6379');
+    expect(config.redisUrl).toBe('redis://127.0.0.1:6379');
+  });
+
+  it('TC-R1-39-02 an empty REDIS_QUEUE_URL gives the value of REDIS_URL', () => {
+    expect(loadConfig({ ...ENV, REDIS_QUEUE_URL: '' }).redisQueueUrl).toBe(
+      'redis://127.0.0.1:6379',
+    );
+  });
+
+  it('TC-R1-39-03 a set REDIS_QUEUE_URL is used and REDIS_URL does not change', () => {
+    const config = loadConfig({ ...ENV, REDIS_QUEUE_URL: 'redis://queue-redis:6380' });
+    expect(config.redisQueueUrl).toBe('redis://queue-redis:6380');
+    expect(config.redisUrl).toBe('redis://127.0.0.1:6379');
+  });
+
+  it('TC-R1-39-04 the TLS form, a password and a database number are accepted unchanged', () => {
+    for (const value of [
+      'rediss://queue.example.net:6380',
+      'rediss://queue.example.net',
+      'redis://:queue-pw-4471@queue-redis:6380/2',
+    ]) {
+      expect(loadConfig({ ...ENV, REDIS_QUEUE_URL: value }).redisQueueUrl).toBe(value);
+    }
+  });
+
+  it('TC-R1-39-05 REDIS_QUEUE_URL has the rule of REDIS_URL', () => {
+    const V = [
+      'redis://h:6379',
+      'rediss://h',
+      'REDIS://h:6379',
+      'redis://h',
+      'redis://:pw@h:6379/1',
+      'redis://[::1]:6379',
+      'http://h:6379',
+      'https://h',
+      'redis://',
+      'redis:///0',
+      'h:6379',
+      '   ',
+      'redis+sentinel://h:26379',
+      'unix:///tmp/redis.sock',
+    ];
+    V.forEach((v, index) => {
+      if (index < 6) {
+        expect(() => loadConfig({ ...ENV, REDIS_URL: v }), v).not.toThrow();
+        expect(() => loadConfig({ ...ENV, REDIS_QUEUE_URL: v }), v).not.toThrow();
+      } else {
+        expectCE({ ...ENV, REDIS_URL: v }, 'REDIS_URL');
+        expectCE({ ...ENV, REDIS_QUEUE_URL: v }, 'REDIS_QUEUE_URL');
+      }
+    });
+  });
+
+  it('TC-R1-39-06 a bad scheme names REDIS_QUEUE_URL only', () => {
+    const e = expectCE({ ...ENV, REDIS_QUEUE_URL: 'http://queue-redis:6379' }, 'REDIS_QUEUE_URL');
+    expect(e.message).toBe('Invalid or missing settings: REDIS_QUEUE_URL');
+  });
+
+  it('TC-R1-39-07 no host, no scheme and only spaces are refused', () => {
+    for (const value of ['redis://', 'queue-redis:6379', '   ']) {
+      expectCE({ ...ENV, REDIS_QUEUE_URL: value }, 'REDIS_QUEUE_URL');
+    }
+  });
+
+  it('TC-R1-39-08 the error does not show the value', () => {
+    const e = expectCE(
+      { ...ENV, REDIS_QUEUE_URL: 'ftp://:queue-pw-4471@queue-redis:6380' },
+      'REDIS_QUEUE_URL',
+    );
+    for (const text of [e.message, String(e), e.stack ?? '', JSON.stringify(e)]) {
+      for (const secret of ['queue-pw-4471', 'queue-redis', '6380', 'ftp:']) {
+        expect(text).not.toContain(secret);
+      }
+    }
+  });
+
+  it('TC-R1-39-09 a bad REDIS_URL with no REDIS_QUEUE_URL names REDIS_URL only', () => {
+    const e = expectCE({ ...ENV, REDIS_URL: 'http://cache:6379' }, 'REDIS_URL');
+    expect(e.variables).not.toContain('REDIS_QUEUE_URL');
+  });
+
+  it('TC-R1-39-10 2 bad URLs give 1 error with the 2 names', () => {
+    expectCE(
+      { ...ENV, REDIS_URL: 'http://cache:6379', REDIS_QUEUE_URL: 'http://queue:6379' },
+      'REDIS_URL',
+      'REDIS_QUEUE_URL',
+    );
+  });
+
+  it('TC-R1-39-11 a good queue URL with a bad REDIS_URL names REDIS_URL only', () => {
+    expectCE(
+      { ...ENV, REDIS_URL: 'redis://', REDIS_QUEUE_URL: 'redis://queue-redis:6380' },
+      'REDIS_URL',
+    );
   });
 });

@@ -339,4 +339,15 @@ describe('loadApiConfig, Aadhaar key ring', () => {
       .flatMap((item) => partsOf(item.slice(item.indexOf(':') + 1)));
     expectNoValue(error, [...secretsOf(full), ...keyParts]);
   });
+
+  it('TC-R1-39-14 the 2 groups read REDIS_QUEUE_URL', () => {
+    const candidate = s1();
+    const admin = { ...s1(), ...staffTestEnv(), API_GROUP: 'admin' };
+    for (const environment of [candidate, admin]) {
+      const set = loadApiConfig({ ...environment, REDIS_QUEUE_URL: 'redis://queue-redis:6380' });
+      expect(set.redisQueueUrl, environment.API_GROUP).toBe('redis://queue-redis:6380');
+      const unset = loadApiConfig(environment);
+      expect(unset.redisQueueUrl, environment.API_GROUP).toBe(unset.redisUrl);
+    }
+  });
 });

@@ -91,4 +91,22 @@ describe('worker main.js', () => {
       await queue.close();
     }
   });
+
+  it('TC-R1-39-15 (worker) main.js stops on a bad REDIS_QUEUE_URL', async () => {
+    const bad = run({
+      ...base(redis.url),
+      REDIS_QUEUE_URL: 'ftp://:queue-pw-4471@queue-redis:6380',
+    });
+    // A process that starts is stopped after 10 s: the test then fails, and no process stays.
+    const timer = setTimeout(() => bad.child.kill('SIGKILL'), 10_000);
+    const exit = await bad.exited;
+    clearTimeout(timer);
+    expect(exit.code).toBe(1);
+    expect(bad.output.stderr).toBe('Invalid or missing settings: REDIS_QUEUE_URL\n');
+    expect(bad.output.stdout).toBe('');
+    for (const secret of ['queue-pw-4471', 'queue-redis']) {
+      expect(bad.output.stderr + bad.output.stdout).not.toContain(secret);
+    }
+  });
 });
+

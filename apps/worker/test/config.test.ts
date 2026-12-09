@@ -67,6 +67,7 @@ describe('loadWorkerConfig', () => {
       port: 3000,
       centralDatabaseUrl: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
       redisUrl: 'redis://localhost:6379',
+      redisQueueUrl: 'redis://localhost:6379',
       logLevel: 'info',
       trustProxyHops: 0,
       audit: {
@@ -125,6 +126,20 @@ describe('loadWorkerConfig', () => {
     expect(
       variablesOf(env({ REDIS_URL: 'http://localhost:6379', AUDIT_RETENTION_DAYS: '0' })),
     ).toEqual(['REDIS_URL', 'AUDIT_RETENTION_DAYS']);
+  });
+
+  it('TC-R1-39-13 the worker reads REDIS_QUEUE_URL', () => {
+    // (a) No setting: the value of REDIS_URL.
+    const unset = loadWorkerConfig(env());
+    expect(unset.redisQueueUrl).toBe(unset.redisUrl);
+    // (b) A set value.
+    expect(
+      loadWorkerConfig(env({ REDIS_QUEUE_URL: 'redis://queue-redis:6380' })).redisQueueUrl,
+    ).toBe('redis://queue-redis:6380');
+    // (c) A bad value is named together with a bad audit setting.
+    expect(
+      variablesOf(env({ REDIS_QUEUE_URL: 'queue-redis', AUDIT_RETENTION_DAYS: 'abc' })),
+    ).toEqual(['REDIS_QUEUE_URL', 'AUDIT_RETENTION_DAYS']);
   });
 
   it('TC-R1-03-80 (endpoint) AUDIT_S3_ENDPOINT is optional, and must be an http or https URL', () => {
