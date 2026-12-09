@@ -210,6 +210,37 @@ test.describe('the edit form of the address', () => {
     await expect(page.getByLabel('Police station')).toBeDisabled();
   });
 
+  test('TC-R1-12-69 (loading) the state select is disabled while its list loads', async ({
+    page,
+    world,
+  }) => {
+    await world.seedAccount(A2);
+    await world.logIn(page, A2);
+    expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
+
+    // The answer of the list of the states waits until the test releases it.
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let asked = false;
+    await page.route('**/candidate/v1/masters/states', async (route) => {
+      asked = true;
+      await held;
+      await route.continue();
+    });
+    await page.goto('/profile?edit=address');
+    await expect.poll(() => asked).toBe(true);
+    const state = page.getByLabel('State');
+    await expect(state).toBeDisabled();
+    await expect(page.getByLabel('District')).toBeDisabled();
+    await expect(page.getByLabel('Police station')).toBeDisabled();
+
+    release();
+    await expect(state).toBeEnabled();
+    await expect(state.locator('option')).toHaveCount(4);
+  });
+
   test('TC-R1-12-69 the state, the district and the police station depend on each other', async ({
     page,
     world,
