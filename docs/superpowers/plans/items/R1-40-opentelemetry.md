@@ -572,13 +572,12 @@ context`: `getMetadata(ctx)` of a context with a recorded span `Q` is
 - [ ] **Step 1: Write the failing tests in `clients.test.ts`** (a memory handle; fake events and a
       fake client; no database).
   - `TC-R1-40-92 (pg) a query event in a span gives 1 CLIENT span with the SQL text and no value`:
-    in `withSpan` of a handle, call the log function with `{ level: 'query', query: { sql: 'select
-
-* from t where a = $1', parameters: ['234123412346'] }, queryDurationMillis: 12 }`. 1 new span:
-  kind `CLIENT`, name `SELECT`, parent = the active span, `db.system.name` `postgresql`,
-  `db.query.text`the SQL text, a duration from 11 to 13 ms. The text of the span has no
- `234123412346`. An event with `level` `'error'`gives the status`ERROR`and no error message.
-  A SQL text of 5000 characters gives a`db.query.text` of 2000 characters.
+    in `withSpan` of a handle, call the log function with
+    `{ level: 'query', query: { sql: 'select * from t where a = $1', parameters: ['234123412346'] }, queryDurationMillis: 12 }`. 1 new span:
+    kind `CLIENT`, name `SELECT`, parent = the active span, `db.system.name` `postgresql`,
+    `db.query.text` the SQL text, a duration from 11 to 13 ms. The text of the span has no
+    `234123412346`. An event with `level` `'error'` gives the status `ERROR` and no error message.
+    A SQL text of 5000 characters gives a `db.query.text` of 2000 characters.
   - `TC-R1-40-92 (pg, no span) a query event with no handle in the context makes no span`.
   - `TC-R1-40-92 (redis) a command in a span gives 1 CLIENT span with only the command name`: a
     fake client whose `sendCommand` returns `command.promise`. `traceRedis(client)` returns the
@@ -587,7 +586,6 @@ context`: `getMetadata(ctx)` of a context with a recorded span `Q` is
     `db.operation.name` `SET`; no other attribute; the text has no `482913` and no `otp:state`. A
     rejected promise gives the status `ERROR`. Outside a span: no span, and the call passes
     through.
-
 - [ ] **Step 2: Run and see them fail.** `pnpm --filter @prb/telemetry exec vitest run src/clients.test.ts`.
 - [ ] **Step 3: Commit.** `test(red): TC-R1-40-92`
 - [ ] **Step 4: Write the code.**
