@@ -384,6 +384,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/duplicates':
+        specifier: workspace:*
+        version: link:../../packages/duplicates
       '@prb/notify':
         specifier: workspace:*
         version: link:../../packages/notify

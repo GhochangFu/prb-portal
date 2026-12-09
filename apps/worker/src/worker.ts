@@ -22,16 +22,24 @@ import type { DestinationStream, Logger } from 'pino';
 import type { WorkerConfig } from './config.js';
 import { createWorkerLogger } from './logger.js';
 import { createAuditProcessor } from './processors/audit.processor.js';
+import { createDuplicateProcessor } from './processors/duplicate.processor.js';
 import { createSummaryProcessor } from './processors/summary.processor.js';
 import { processSystemJob } from './processors/system.processor.js';
-import { AUDIT_JOBS, QUEUES, SUMMARY_JOBS } from './queues.js';
+import {
+  AUDIT_JOBS,
+  DUPLICATE_CHECK_INTERVAL_MS,
+  DUPLICATE_JOBS,
+  QUEUES,
+  SUMMARY_JOBS,
+} from './queues.js';
 
 export interface WorkerOptions {
   // The BullMQ key prefix. Default: `bull`.
   prefix?: string;
   // Default true: register the 4 audit job schedulers (audit-link on the queue `audit-link`,
   // audit-anchor on the queue `audit-anchor`, the other 2 on the queue `audit`) and the 2 summary
-  // job schedulers (summary-copy and drive-statistics, each on its queue).
+  // job schedulers (summary-copy and drive-statistics, each on its queue), and the scheduler of
+  // the duplicate check (duplicate-check, each 5 s).
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
@@ -125,11 +133,15 @@ async function scheduleSummary(
   );
 }
 
-// 1 error line for each failed attempt of a job of the worker (`event`: audit_job_failed or
-// summary_job_failed), so that a job that fails (for example because the store does not answer)
+// 1 error line for each failed attempt of a job of the worker (`event`: audit_job_failed,
+// summary_job_failed or duplicate_job_failed), so that a job that fails (for example because the store does not answer)
 // is visible. Only the name and the string code of the error (errorFields of @prb/audit), never
 // its message: it can hold a URL.
-function logFailures(worker: Worker, logger: Logger, kind: 'audit' | 'summary'): void {
+function logFailures(
+  worker: Worker,
+  logger: Logger,
+  kind: 'audit' | 'summary' | 'duplicate',
+): void {
   worker.on('failed', (job, error) => {
     logger.error(
       {
@@ -264,20 +276,34 @@ export async function startWorker(
     summaryWorker(QUEUES.driveStatistics, SUMMARY_JOBS.statistics),
     summaryWorker(QUEUES.summaryRebuild, SUMMARY_JOBS.rebuild),
   ];
-  const workers = [system, audit, link, anchor, ...summary];
+  // 1 duplicate check worker, 1 job at a time (R1-08).
+  const duplicate = new Worker(
+    QUEUES.duplicateCheck,
+    createDuplicateProcessor({ config, logger, now: options.now }),
+    { connection, concurrency: 1, ...prefix },
+  );
+  logFailures(duplicate, logger, 'duplicate');
+  const workers = [system, audit, link, anchor, ...summary, duplicate];
   const queue = new Queue(QUEUES.audit, { connection, ...prefix });
   const linkQueue = new Queue(QUEUES.auditLink, { connection, ...prefix });
   const anchorQueue = new Queue(AUDIT_ANCHOR_QUEUE, { connection, ...prefix });
   const copyQueue = new Queue(QUEUES.summaryCopy, { connection, ...prefix });
   const statisticsQueue = new Queue(QUEUES.driveStatistics, { connection, ...prefix });
   // The queue summary-rebuild needs no Queue object here: it has no scheduler.
-  const queues = [queue, linkQueue, anchorQueue, copyQueue, statisticsQueue];
+  const duplicateQueue = new Queue(QUEUES.duplicateCheck, { connection, ...prefix });
+  const queues = [queue, linkQueue, anchorQueue, copyQueue, statisticsQueue, duplicateQueue];
   // An older worker version had the scheduler audit-link on the queue `audit`: remove it, so that
   // the link does not run twice.
   await queue.removeJobScheduler(AUDIT_JOBS.link);
   if (options.schedule ?? true) {
     await schedule(queue, linkQueue, anchorQueue, config);
     await scheduleSummary(copyQueue, statisticsQueue, config);
+    // 1 attempt: the next run of the scheduler is the retry.
+    await duplicateQueue.upsertJobScheduler(
+      DUPLICATE_JOBS.check,
+      { every: DUPLICATE_CHECK_INTERVAL_MS },
+      { name: DUPLICATE_JOBS.check, opts: SUMMARY_TEMPLATE_OPTIONS },
+    );
   }
   const close = async (): Promise<void> => {
     await Promise.all(workers.map((worker) => worker.close()));
