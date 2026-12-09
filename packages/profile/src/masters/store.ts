@@ -48,35 +48,6 @@ export async function listDistricts(db: Kysely<unknown>): Promise<MasterItem[]> 
   return result.rows.map((row) => ({ code: row.code, nameEn: row.name_en, nameBn: row.name_bn }));
 }
 
-// undefined: the district is not there, or it is not active.
-export async function listSubdivisions(
-  db: Kysely<unknown>,
-  districtCode: string,
-): Promise<MasterItem[] | undefined> {
-  const result = await sql<ChildRow>`
-    select s.code, s.name_en, s.name_bn
-      from district d
-      left join subdivision s on s.district_code = d.code and s.active
-     where d.code = ${districtCode} and d.active
-     order by s.name_en, s.code`.execute(db);
-  return children(result.rows);
-}
-
-// undefined: the subdivision is not there, or it or its district is not active.
-export async function listPoliceStations(
-  db: Kysely<unknown>,
-  subdivisionCode: string,
-): Promise<MasterItem[] | undefined> {
-  const result = await sql<ChildRow>`
-    select p.code, p.name_en, p.name_bn
-      from subdivision s
-      join district d on d.code = s.district_code and d.active
-      left join police_station p on p.subdivision_code = s.code and p.active
-     where s.code = ${subdivisionCode} and s.active
-     order by p.name_en, p.code`.execute(db);
-  return children(result.rows);
-}
-
 // The active police stations of the active subdivisions of the district, order by name_en, code.
 // undefined: the district is not there, or it is not active.
 export async function listPoliceStationsOfDistrict(

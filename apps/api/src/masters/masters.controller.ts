@@ -1,8 +1,9 @@
-// The masters read routes (R1-12, planner decisions P13 and P14). They need a session: LoginGuard
-// checks the session cookie (a GET does not need the Origin). Each list has only the active rows
-// whose parents are active, sorted by the English name. A code that does not have the form of a
-// master code (isMasterCode) gives 400. A parent that is not there or is not active gives 404.
-// There is no cache: each request reads the database.
+// The masters read routes (R1-12, planner decisions P13 and P14; owner answer Q6 B: no subdivision
+// route, the police stations come by district). They need a session: LoginGuard checks the session
+// cookie (a GET does not need the Origin). Each list has only the active rows whose parents are
+// active, sorted by the English name. A code that does not have the form of a master code
+// (isMasterCode) gives 400. A district that is not there or is not active gives 404. There is no
+// cache: each request reads the database.
 import {
   BadRequestException,
   Controller,
@@ -18,8 +19,7 @@ import { LOGGER, requestIdOf } from '@prb/http';
 import {
   isMasterCode,
   listDistricts,
-  listPoliceStations,
-  listSubdivisions,
+  listPoliceStationsOfDistrict,
   type MasterItem,
 } from '@prb/profile';
 import type { Request } from 'express';
@@ -40,24 +40,11 @@ export class MastersController {
     return this.read(req, listDistricts);
   }
 
-  @Get('districts/:code/subdivisions')
-  subdivisions(@Param('code') code: string, @Req() req: Request): Promise<MasterItem[]> {
-    return this.children(req, code, listSubdivisions);
-  }
-
-  @Get('subdivisions/:code/police-stations')
-  policeStations(@Param('code') code: string, @Req() req: Request): Promise<MasterItem[]> {
-    return this.children(req, code, listPoliceStations);
-  }
-
-  // The children of a parent code. undefined from the store: no active parent (404).
-  private async children(
-    req: Request,
-    code: string,
-    list: (db: Kysely<unknown>, code: string) => Promise<MasterItem[] | undefined>,
-  ): Promise<MasterItem[]> {
+  // The active police stations of the district. undefined from the store: no active district (404).
+  @Get('districts/:code/police-stations')
+  async policeStations(@Param('code') code: string, @Req() req: Request): Promise<MasterItem[]> {
     if (!isMasterCode(code)) throw new BadRequestException();
-    const items = await this.read(req, (db) => list(db, code));
+    const items = await this.read(req, (db) => listPoliceStationsOfDistrict(db, code));
     if (items === undefined) throw new NotFoundException();
     return items;
   }
