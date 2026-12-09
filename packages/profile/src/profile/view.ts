@@ -1,13 +1,18 @@
 // The profile view (PV of the test-case notes): the answer of GET /candidate/v1/profile and of each
 // profile change. The name, the date of birth, the mobile number and the e-mail address come from
 // the account. The view never holds the full Aadhaar number, its ciphertext or its key ID: only
-// the last 4 digits.
+// the last 4 digits, or the flag { unreadable: true } when the stored number does not decrypt
+// (owner answer Q11 B).
 import type { AddressValues } from '../rules/address.js';
 import type { EducationItem } from '../rules/education.js';
 import type { LanguageItem } from '../rules/languages.js';
 import type { AddressMasters, MasterView, ProfileRow } from './store.js';
 
 export type SectionName = 'personal' | 'contact' | 'address' | 'education' | 'languages';
+
+// The Aadhaar value of the view: the last 4 digits of the stored number, or the flag of a stored
+// number that does not decrypt. null: no stored number.
+export type AadhaarView = { last4: string } | { unreadable: true };
 
 // An address with the master rows in place of the codes. An address in another state has the 2
 // names and no district, subdivision or police station; a West Bengal address has the 3 master
@@ -37,7 +42,7 @@ export interface ProfileView {
     category: string | null;
   };
   contact: { mobile: string; email: string };
-  aadhaar: { last4: string } | null;
+  aadhaar: AadhaarView | null;
   address: {
     permanent: AddressView;
     communicationSameAsPermanent: boolean | null;
@@ -85,7 +90,7 @@ export function buildProfileView(input: {
   row: ProfileRow | undefined;
   permanentMasters: AddressMasters | null;
   communicationMasters: AddressMasters | null;
-  aadhaarLast4: string | null;
+  aadhaar: AadhaarView | null;
 }): ProfileView {
   const { account, row, permanentMasters, communicationMasters } = input;
   const personal = {
@@ -138,7 +143,7 @@ export function buildProfileView(input: {
     version: row?.version ?? 0,
     personal,
     contact: { mobile: account.mobile, email: account.email },
-    aadhaar: input.aadhaarLast4 === null ? null : { last4: input.aadhaarLast4 },
+    aadhaar: input.aadhaar === null ? null : { ...input.aadhaar },
     address:
       permanent === null
         ? null

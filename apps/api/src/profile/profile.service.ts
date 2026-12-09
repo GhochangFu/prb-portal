@@ -17,7 +17,8 @@
 // section, the result and the request ID only: never a value of the profile, never the number.
 // A stored number that does not decrypt (its key ID is not in the key ring, or the bytes or the
 // row are not the bytes of the encryption) gives 1 log line aadhaar_decrypt_failed with the
-// account ID, the stored key ID and the request ID, and 500. No write runs after it.
+// account ID, the stored key ID and the request ID. A read then gives 200 with the flag
+// { unreadable: true } (AadhaarReader). A change still gives 500, and no write runs after it.
 import {
   BadRequestException,
   HttpException,
@@ -50,6 +51,7 @@ import {
   sectionDiff,
   writeSection,
   type AadhaarCipherText,
+  type AadhaarView,
   type AddressSection,
   type FieldError,
   type ProfileRow,
@@ -65,6 +67,7 @@ import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
+import { AadhaarReader, aadhaarViewOf } from './aadhaar-reader.js';
 
 // A change of a section with a body form (all sections except Aadhaar).
 type FormChange = Exclude<SectionChange, { section: 'aadhaar' }>;
@@ -99,6 +102,11 @@ class MastersRefused extends Error {
   constructor(readonly fields: FieldError[]) {
     super('MastersRefused');
   }
+}
+
+// The Aadhaar value of the view from the last 4 digits (the save of this task).
+function last4View(last4: string | null): AadhaarView | null {
+  return last4 === null ? null : { last4 };
 }
 
 function profileInvalid(fields: FieldError[]): CodedHttpException {
@@ -191,14 +199,20 @@ export class ProfileService {
   ) {}
 
   // A session with no account gives 401. A stored Aadhaar number that does not decrypt gives 1 log
-  // line aadhaar_decrypt_failed and 500. An error of the database or of Redis gives 1 log line
+  // line aadhaar_decrypt_failed and the flag { unreadable: true } in the view. An error of the database or of Redis gives 1 log line
   // profile_read_failed (the name and the code of the error) and 500: a database message can hold
   // a value.
   async read(req: Request): Promise<ProfileView> {
     try {
       const { account } = await sessionAccountOf(this.runtime, req);
       const row = await readProfileRow(this.runtime.db, account.id);
-      return await this.viewOf(account, row, this.last4Of(req, account.id, row));
+      const reader = new AadhaarReader(
+        this.runtime.config.aadhaarKeys,
+        this.logger,
+        requestIdOf(req),
+        account.id,
+      );
+      return await this.viewOf(account, row, aadhaarViewOf(reader.read(row?.aadhaar ?? null)));
     } catch (error) {
       if (error instanceof HttpException) throw error;
       this.logger.error(
@@ -383,7 +397,7 @@ export class ProfileService {
       return await this.viewOf(
         account,
         changedRow(row, account.id, change, written),
-        plan.last4After === undefined ? aadhaarLast4 : plan.last4After,
+        last4View(plan.last4After === undefined ? aadhaarLast4 : plan.last4After),
       );
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -410,7 +424,7 @@ export class ProfileService {
     aadhaarLast4: string | null,
     section: SectionChange['section'],
   ): Promise<ProfileView> {
-    const view = await this.viewOf(account, row, aadhaarLast4);
+    const view = await this.viewOf(account, row, last4View(aadhaarLast4));
     this.logger.info(
       {
         event: 'profile_updated',
@@ -469,7 +483,7 @@ export class ProfileService {
   private async viewOf(
     account: CandidateAccount,
     row: ProfileRow | undefined,
-    aadhaarLast4: string | null,
+    aadhaar: AadhaarView | null,
   ): Promise<ProfileView> {
     const { db } = this.runtime;
     const permanent = row?.permanent ?? null;
@@ -487,7 +501,7 @@ export class ProfileService {
       row,
       permanentMasters,
       communicationMasters,
-      aadhaarLast4,
+      aadhaar,
     });
   }
 }

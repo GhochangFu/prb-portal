@@ -41,4 +41,4 @@ export type { AddressMasters, MasterView, ProfileRow, SectionChange } from './pr
 export { sectionDiff } from './profile/changes.js';
 export type { SectionDiff } from './profile/changes.js';
 export { buildProfileView } from './profile/view.js';
-export type { AddressView, ProfileView, SectionName } from './profile/view.js';
+export type { AadhaarView, AddressView, ProfileView, SectionName } from './profile/view.js';
