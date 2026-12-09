@@ -194,7 +194,7 @@ export function MasterSelects({
           name={`${prefix}.stateCode`}
           lang={lang}
           required
-          disabled={states === 'failed'}
+          disabled={!usable(states)}
           label={t(lang, 'profile.field.state')}
           placeholder={t(lang, 'profile.select.state')}
           options={options(states)}
