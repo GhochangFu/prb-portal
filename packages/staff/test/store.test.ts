@@ -231,6 +231,49 @@ describe('the staff store', () => {
     expect(all.map((g) => g.id)).not.toContain(grant.id);
   });
 
+  it('TC-R1-08-41 (store) insertGrant writes a grant with no drive, and a second one is a conflict', async () => {
+    const pu = await seedStaff(world, 'prb_user');
+    const before = await maxIds();
+    const scope = { driveCode: null, boardCode: null, venueCode: null };
+    const grant = await withAudit(world.db, SEED_CONTEXT, (trx) =>
+      insertGrant(trx, {
+        ...scope,
+        id: randomUUID(),
+        accountId: pu.id,
+        code: 'duplicate.check',
+        now: T0,
+      }),
+    );
+    expect(grant).toEqual({
+      ...scope,
+      id: grant.id,
+      accountId: pu.id,
+      code: 'duplicate.check',
+      grantedAt: T0,
+      revokedAt: null,
+    });
+    expect(await activeGrantsOf(world.db, pu.id)).toEqual([grant]);
+
+    const error = await rejection(
+      withAudit(world.db, SEED_CONTEXT, (trx) =>
+        insertGrant(trx, {
+          ...scope,
+          id: randomUUID(),
+          accountId: pu.id,
+          code: 'duplicate.check',
+          now: T1,
+        }),
+      ),
+    );
+    expect(error).toBeInstanceOf(StaffConflictError);
+    expect((error as StaffConflictError).kind).toBe('grant');
+
+    const changes = await changesOf('staff_permission_grant', before.change);
+    expect(changes.map((c) => [c.operation, c.new_row?.id, c.new_row?.drive_code])).toEqual([
+      ['INSERT', grant.id, null],
+    ]);
+  });
+
   it('TC-R1-07-77 (store) a grant for a drive that is not in drive_database gives StaffStoreError 23503', async () => {
     const pu = await seedStaff(world, 'prb_user');
     const before = await maxIds();
