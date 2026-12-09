@@ -4,6 +4,8 @@ import { withAdmin } from '@prb/test-world';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   checkAddressMasters,
+  listPoliceStationsOfDistrict,
+  listStates,
   loadMasters,
   lockMastersShared,
   MASTERS_LOCK,
@@ -22,14 +24,39 @@ afterAll(async () => {
   await w.stop();
 });
 
+// The addresses of the test-case notes (Part 2b): ADDR1 and ADDR2 in West Bengal, ADDR3 in Assam.
 const ADDR1: AddressValues = {
+  stateCode: 'IN-WB',
   line: '12/3 Station Road, Ushagram',
   districtCode: 'TD1',
-  subdivisionCode: 'TS11',
+  districtName: null,
   policeStationCode: 'TP111',
+  policeStationName: null,
   postOffice: 'Ushagram',
   pinCode: '713303',
   railwayStation: 'Asansol Junction',
+};
+const ADDR2: AddressValues = {
+  stateCode: 'IN-WB',
+  line: '১২ স্টেশন রোড, কৃষ্ণনগর',
+  districtCode: 'TD2',
+  districtName: null,
+  policeStationCode: 'TP211',
+  policeStationName: null,
+  postOffice: 'Krishnanagar',
+  pinCode: '741101',
+  railwayStation: 'Krishnanagar City Junction',
+};
+const ADDR3: AddressValues = {
+  stateCode: 'IN-AS',
+  line: '45 Lake View Road',
+  districtCode: null,
+  districtName: 'Sample District',
+  policeStationCode: null,
+  policeStationName: 'Sample Town',
+  postOffice: 'Sample Town',
+  pinCode: '560001',
+  railwayStation: 'Sample Town Halt',
 };
 
 function check(prefix: 'permanent' | 'communication', changes: Partial<AddressValues>) {
@@ -47,51 +74,78 @@ async function loaderWaits(): Promise<boolean> {
 }
 
 describe('the master checks of an address', () => {
-  it('TC-R1-12-44 an unknown code and a code of another parent', async () => {
+  it('TC-R1-12-44 an unknown code and a police station of another district', async () => {
     expect(await check('permanent', {})).toEqual([]);
-    expect(await check('permanent', { policeStationCode: 'TP121' })).toEqual([
+    // (a) A police station of another district.
+    expect(await check('permanent', { policeStationCode: 'TP211' })).toEqual([
       { path: 'permanent.policeStationCode', code: 'master_mismatch' },
     ]);
-    expect(
-      await check('permanent', { subdivisionCode: 'TS21', policeStationCode: 'TP211' }),
-    ).toEqual([{ path: 'permanent.subdivisionCode', code: 'master_mismatch' }]);
-    expect(await check('communication', { policeStationCode: 'TP999' })).toEqual([
-      { path: 'communication.policeStationCode', code: 'master_unknown' },
-    ]);
-    expect(
-      await check('permanent', {
-        districtCode: 'TD8',
-        subdivisionCode: 'TS88',
-        policeStationCode: 'TP888',
-      }),
-    ).toEqual([
-      { path: 'permanent.districtCode', code: 'master_unknown' },
-      { path: 'permanent.subdivisionCode', code: 'master_unknown' },
+    // (c) An unknown police station.
+    expect(await check('permanent', { policeStationCode: 'TP999' })).toEqual([
       { path: 'permanent.policeStationCode', code: 'master_unknown' },
     ]);
+    // (d) The district TD2 with the police station TP111 of TD1.
+    expect(await check('permanent', { districtCode: 'TD2' })).toEqual([
+      { path: 'permanent.policeStationCode', code: 'master_mismatch' },
+    ]);
+    // (f) An unknown district: TP111 is not a police station of it.
+    expect(await check('permanent', { districtCode: 'TD8' })).toEqual([
+      { path: 'permanent.districtCode', code: 'master_unknown' },
+      { path: 'permanent.policeStationCode', code: 'master_mismatch' },
+    ]);
+    // (e) The address for communication: ADDR2 with TP111.
+    expect(
+      await checkAddressMasters(w.appDb, 'communication', { ...ADDR2, policeStationCode: 'TP111' }),
+    ).toEqual([{ path: 'communication.policeStationCode', code: 'master_mismatch' }]);
+    expect(await checkAddressMasters(w.appDb, 'communication', ADDR2)).toEqual([]);
   });
 
   it('TC-R1-12-45 a row or a parent that is not active', async () => {
+    // (a) An inactive police station.
     expect(await check('permanent', { policeStationCode: 'TP119' })).toEqual([
       { path: 'permanent.policeStationCode', code: 'master_inactive' },
     ]);
-    expect(
-      await check('permanent', { subdivisionCode: 'TS19', policeStationCode: 'TP191' }),
-    ).toEqual([
-      { path: 'permanent.subdivisionCode', code: 'master_inactive' },
+    // (b) TP191 is active, but its subdivision TS19 is inactive.
+    expect(await check('permanent', { policeStationCode: 'TP191' })).toEqual([
       { path: 'permanent.policeStationCode', code: 'master_inactive' },
     ]);
-    expect(
-      await check('permanent', {
-        districtCode: 'TD9',
-        subdivisionCode: 'TS91',
-        policeStationCode: 'TP911',
-      }),
-    ).toEqual([
+    // (c) An inactive district and its police station.
+    expect(await check('permanent', { districtCode: 'TD9', policeStationCode: 'TP911' })).toEqual([
       { path: 'permanent.districtCode', code: 'master_inactive' },
-      { path: 'permanent.subdivisionCode', code: 'master_inactive' },
       { path: 'permanent.policeStationCode', code: 'master_inactive' },
     ]);
+  });
+
+  it('TC-R1-12-84 (masters) the state of an address', async () => {
+    expect(await checkAddressMasters(w.appDb, 'permanent', ADDR3)).toEqual([]);
+    expect(
+      await checkAddressMasters(w.appDb, 'permanent', { ...ADDR3, stateCode: 'IN-LD' }),
+    ).toEqual([{ path: 'permanent.stateCode', code: 'master_inactive' }]);
+    expect(
+      await checkAddressMasters(w.appDb, 'permanent', { ...ADDR3, stateCode: 'IN-ZZ' }),
+    ).toEqual([{ path: 'permanent.stateCode', code: 'master_unknown' }]);
+  });
+
+  it('TC-R1-12-83 (masters) the active states sorted by the English name', async () => {
+    expect(await listStates(w.appDb)).toStrictEqual([
+      { code: 'IN-AS', nameEn: 'Assam', nameBn: 'আসাম' },
+      { code: 'IN-DL', nameEn: 'Delhi', nameBn: 'দিল্লি' },
+      { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ' },
+    ]);
+  });
+
+  it('TC-R1-12-21 (masters) the police stations of a district', async () => {
+    // TP119 is inactive; TP191 is active, but its subdivision TS19 is inactive.
+    expect(await listPoliceStationsOfDistrict(w.appDb, 'TD1')).toStrictEqual([
+      { code: 'TP111', nameEn: 'Asansol (North)', nameBn: 'আসানসোল (উত্তর)' },
+      { code: 'TP112', nameEn: 'Asansol (South)', nameBn: 'আসানসোল (দক্ষিণ)' },
+      { code: 'TP121', nameEn: 'Durgapur', nameBn: 'দুর্গাপুর' },
+    ]);
+    const td2 = await listPoliceStationsOfDistrict(w.appDb, 'TD2');
+    expect(td2?.map((item) => item.code)).toStrictEqual(['TP211']);
+    // TD9 is inactive; TD3 is not there.
+    expect(await listPoliceStationsOfDistrict(w.appDb, 'TD9')).toBeUndefined();
+    expect(await listPoliceStationsOfDistrict(w.appDb, 'TD3')).toBeUndefined();
   });
 
   it('TC-R1-12-49 (lock key) the masters use the advisory lock (7266, 1)', () => {
