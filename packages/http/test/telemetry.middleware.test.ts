@@ -1,8 +1,9 @@
 // The HTTP middleware of @prb/telemetry (R1-40, planner decisions P4 and P5): 1 SERVER root span
 // for each request with a fixed attribute list, and the HTTP metric.
 import 'reflect-metadata';
+import type { Server } from 'node:http';
 import { Writable } from 'node:stream';
-import { Controller, Get, Module, Param } from '@nestjs/common';
+import { Controller, Get, Logger, Module, Param } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -49,7 +50,9 @@ class TestController {
 }
 
 @Module({ controllers: [TestController] })
-class TestModule {}
+class TestModule {
+  readonly name = 'telemetry-test';
+}
 
 class LogCapture extends Writable {
   readonly lines: string[] = [];
@@ -61,7 +64,7 @@ class LogCapture extends Writable {
 }
 
 async function makeApp(telemetry: Telemetry, log?: LogCapture): Promise<INestApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(TestModule, { logger: false });
+  const app = await NestFactory.create<NestExpressApplication>(TestModule);
   app.use(httpTelemetry(telemetry));
   if (log !== undefined) {
     app.use(
@@ -71,6 +74,13 @@ async function makeApp(telemetry: Telemetry, log?: LogCapture): Promise<INestApp
   await app.init();
   return app;
 }
+
+function http(nest: INestApplication): Server {
+  return nest.getHttpServer() as Server;
+}
+
+// No Nest start lines in the test output.
+Logger.overrideLogger(false);
 
 let app: INestApplication;
 const log = new LogCapture();
@@ -98,7 +108,7 @@ function text(span: ReadableSpan): string {
 
 describe('httpTelemetry', () => {
   it('TC-R1-40-93 (span) a request gives 1 SERVER root span with the route template', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await request(http(app))
       .get('/a/9876543210?mobile=9876543210')
       .set('traceparent', `00-${TRACE}-00f067aa0ba902b7-01`)
       .set('Cookie', '__Host-prb=sess-9876543210')
@@ -119,7 +129,7 @@ describe('httpTelemetry', () => {
     expect(text(span as ReadableSpan)).not.toContain('9876543210');
 
     memory.clear();
-    await request(app.getHttpServer()).get('/plain?x=1').expect(200);
+    await request(http(app)).get('/plain?x=1').expect(200);
     expect(servers()[0]?.attributes).toEqual({
       'http.request.method': 'GET',
       'http.route': '/plain',
@@ -129,7 +139,7 @@ describe('httpTelemetry', () => {
   });
 
   it('TC-R1-40-93 (no route) a path with no route has no http.route and no url.path', async () => {
-    await request(app.getHttpServer()).get('/candidate/v1/9876543210').expect(404);
+    await request(http(app)).get('/candidate/v1/9876543210').expect(404);
     const [span] = servers();
     expect(span?.name).toBe('GET');
     expect(span?.attributes).toEqual({
@@ -139,7 +149,7 @@ describe('httpTelemetry', () => {
   });
 
   it('TC-R1-40-93 (error) a 500 gives the status ERROR and error.type', async () => {
-    await request(app.getHttpServer()).get('/boom').expect(500);
+    await request(http(app)).get('/boom').expect(500);
     const [span] = servers();
     expect(span?.status).toEqual({ code: 2 });
     expect(span?.attributes['error.type']).toBe('500');
@@ -148,7 +158,7 @@ describe('httpTelemetry', () => {
   });
 
   it('TC-R1-40-93 (metric) each request records http.server.request.duration with the fixed keys', async () => {
-    const server = app.getHttpServer();
+    const server = http(app);
     await request(server).get('/a/1').expect(200);
     await request(server).get('/a/2').expect(200);
     await request(server).get('/boom').expect(500);
@@ -161,8 +171,10 @@ describe('httpTelemetry', () => {
       expect(point.service).toBe('prb-api-candidate');
       expect(point.sum).toBeGreaterThan(0);
     }
+    const sorted = (attributes: Record<string, unknown>) =>
+      JSON.stringify(Object.entries(attributes).sort(([a], [b]) => a.localeCompare(b)));
     const count = (attributes: Record<string, unknown>) =>
-      points.find((p) => JSON.stringify(p.attributes) === JSON.stringify(attributes))?.count;
+      points.find((p) => sorted(p.attributes) === sorted(attributes))?.count;
     expect(
       count({
         'http.request.method': 'GET',
@@ -183,7 +195,7 @@ describe('httpTelemetry', () => {
   });
 
   it('TC-R1-40-93 (log) the line of pino-http at the end of the request has the trace_id of the span', async () => {
-    await request(app.getHttpServer()).get('/plain').expect(200);
+    await request(http(app)).get('/plain').expect(200);
     const [span] = servers();
     const lines = log.lines.map((line) => JSON.parse(line) as Record<string, unknown>);
     const done = lines.find((line) => line.msg === 'request completed');
@@ -195,8 +207,8 @@ describe('httpTelemetry', () => {
     const off = startTelemetry(OFF, { serviceName: 'prb-api-candidate' });
     const offApp = await makeApp(off);
     try {
-      await request(offApp.getHttpServer()).get('/a/1').expect(200);
-      await request(offApp.getHttpServer()).get('/boom').expect(500);
+      await request(http(offApp)).get('/a/1').expect(200);
+      await request(http(offApp)).get('/boom').expect(500);
     } finally {
       await offApp.close();
     }
