@@ -1,0 +1,18 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/drives/**"],
+      "env": ["TEST_POSTGRES_URL", "TEST_REDIS_URL"],
+      "outputs": ["coverage/**"]
+    },
+    "test:ci": {
+      "dependsOn": ["^build", "build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/drives/**"],
+      "env": ["TEST_POSTGRES_URL", "TEST_REDIS_URL"],
+      "outputs": ["coverage/**", "reports/**"]
+    }
+  }
+}

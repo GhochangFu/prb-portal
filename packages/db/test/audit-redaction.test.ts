@@ -309,7 +309,7 @@ describe('R1-12 the redaction lists with versions', () => {
       oneSpace(auditRecordChangeSource(FIRST_COLUMNS)),
     );
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: [CANDIDATE_PROFILE_MIGRATION],
+      applied: [CANDIDATE_PROFILE_MIGRATION, '0008_drive_config_version'],
     });
   });
 

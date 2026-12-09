@@ -72,6 +72,16 @@ function s1With(...changes: Change[]): JsonObject {
   });
 }
 
+/**
+ * S1 without the normal band `ur`. Owner rule O4 "normal band wins" (2026-12-09, R1-10 PR #36): a
+ * UR candidate inside `ur` meets the age check whatever the service claim, so the vectors of the
+ * service rules (TC-R1-09-51, TC-R1-09-70) remove `ur` and the band `cv` decides.
+ */
+function withoutUr(config: JsonObject): void {
+  const age = config.age as { bands: { id: string }[] };
+  age.bands = age.bands.filter((band) => band.id !== 'ur');
+}
+
 function setBand(id: string, change: { minYears?: number; maxYears?: number }): Change {
   return (config) => {
     Object.assign(bandOf(config, id), change);
@@ -335,8 +345,10 @@ function domicileCategory(outcome: string, value: string | null): Rule {
 
 const SERVICE_LIMIT = { years: 3, months: 0, days: 0 };
 
-function minService(years: number, months: number, days: number, outcome: string): Rule {
-  return { ruleId: 'min_service', outcome, value: { years, months, days }, limits: SERVICE_LIMIT };
+// Owner decision O4 (2026-12-08, PR #36): whole years of service (the months and the days do not
+// count); the age after service is the age in whole years minus those years.
+function minService(years: number, outcome: string): Rule {
+  return { ruleId: 'min_service', outcome, value: { years }, limits: SERVICE_LIMIT };
 }
 
 const MIN_SERVICE_UNKNOWN: Rule = {
@@ -349,13 +361,13 @@ const MIN_SERVICE_UNKNOWN: Rule = {
 function afterService(
   outcome: string,
   birthDate: string,
-  serviceStart: string,
+  serviceYears: number,
   bornOnOrBefore: string,
 ): Rule {
   return {
     ruleId: 'min_age_after_service',
     outcome,
-    value: { birthDate, serviceStart },
+    value: { birthDate, serviceYears },
     limits: { minYears: 18, bornOnOrBefore },
   };
 }
@@ -1064,13 +1076,10 @@ function formVectors(): Vector[] {
       result({
         valuesUsed: home,
         ...shown(SERVICE_IDS),
-        eligibility: eligibility(
-          'not_eligible',
-          age('ex_hv'),
-          minService(10, 0, 0, 'meets'),
-          afterService('does_not_meet', '2000-06-15', '2014-01-01', '1996-01-01'),
-          minPercent(),
-        ),
+        // Owner rule O4 "normal band wins" (2026-12-09): born 2000-06-15 is inside the normal band
+        // ur, so the home guard meets the age check and the service rules do not apply (it was
+        // not_eligible: 23 - 10 < 18 in the band ex_hv).
+        eligibility: eligibility('eligible', age('ur'), minPercent()),
         requiredDocuments: ['service_cert'],
       }),
     ),
@@ -1422,56 +1431,65 @@ function serviceVectors(): Vector[] {
       [5, 0, 0],
       '2000-06-01',
       'eligible',
-      minService(5, 0, 0, 'meets'),
-      afterService('meets', '2000-06-01', '2019-01-01', '2001-01-01'),
+      minService(5, 'meets'),
+      afterService('meets', '2000-06-01', 5, '2001-01-01'),
     ],
     [
       'b',
       [5, 0, 0],
       '2001-01-01',
       'eligible',
-      minService(5, 0, 0, 'meets'),
-      afterService('meets', '2001-01-01', '2019-01-01', '2001-01-01'),
+      minService(5, 'meets'),
+      afterService('meets', '2001-01-01', 5, '2001-01-01'),
     ],
     [
       'c',
       [5, 0, 0],
       '2001-01-02',
       'not_eligible',
-      minService(5, 0, 0, 'meets'),
-      afterService('does_not_meet', '2001-01-02', '2019-01-01', '2001-01-01'),
+      minService(5, 'meets'),
+      afterService('does_not_meet', '2001-01-02', 5, '2001-01-01'),
     ],
     [
       'd',
       [3, 6, 15],
       '2002-06-16',
       'eligible',
-      minService(3, 6, 15, 'meets'),
-      afterService('meets', '2002-06-16', '2020-06-16', '2002-06-16'),
+      minService(3, 'meets'),
+      afterService('meets', '2002-06-16', 3, '2003-01-01'),
     ],
     [
       'e',
       [3, 6, 15],
       '2002-06-17',
+      // O4: was not_eligible with the exact service start 2020-06-16.
+      'eligible',
+      minService(3, 'meets'),
+      afterService('meets', '2002-06-17', 3, '2003-01-01'),
+    ],
+    [
+      'e2',
+      [3, 6, 15],
+      '2003-01-02',
       'not_eligible',
-      minService(3, 6, 15, 'meets'),
-      afterService('does_not_meet', '2002-06-17', '2020-06-16', '2002-06-16'),
+      minService(3, 'meets'),
+      afterService('does_not_meet', '2003-01-02', 3, '2003-01-01'),
     ],
     [
       'f',
       [3, 0, 0],
       '2000-06-01',
       'eligible',
-      minService(3, 0, 0, 'meets'),
-      afterService('meets', '2000-06-01', '2021-01-01', '2003-01-01'),
+      minService(3, 'meets'),
+      afterService('meets', '2000-06-01', 3, '2003-01-01'),
     ],
     [
       'g',
       [2, 11, 29],
       '2000-06-01',
       'not_eligible',
-      minService(2, 11, 29, 'does_not_meet'),
-      afterService('meets', '2000-06-01', '2021-01-03', '2003-01-03'),
+      minService(2, 'does_not_meet'),
+      afterService('meets', '2000-06-01', 2, '2004-01-01'),
     ],
   ];
   for (const [name, [years, months, days], birth, overall, service, after] of tc51) {
@@ -1480,7 +1498,7 @@ function serviceVectors(): Vector[] {
       evalVector(
         `tc51-${name}`,
         51,
-        s1(),
+        s1With(withoutUr),
         values,
         result({
           valuesUsed: values,
@@ -1515,8 +1533,8 @@ function serviceVectors(): Vector[] {
         eligibility: eligibility(
           'eligible',
           age('ex_hv', 'meets', '1985-03-10'),
-          minService(10, 0, 0, 'meets'),
-          afterService('meets', '1985-03-10', '2014-01-01', '1996-01-01'),
+          minService(10, 'meets'),
+          afterService('meets', '1985-03-10', 10, '1996-01-01'),
           minPercent(),
         ),
         requiredDocuments: ['service_cert'],
@@ -1533,8 +1551,8 @@ function serviceVectors(): Vector[] {
         eligibility: eligibility(
           'not_eligible',
           age('ex_hv', 'meets', '1985-03-10'),
-          minService(0, 0, 0, 'does_not_meet'),
-          afterService('meets', '1985-03-10', '2024-01-01', '2006-01-01'),
+          minService(0, 'does_not_meet'),
+          afterService('meets', '1985-03-10', 0, '2006-01-01'),
           minPercent(),
         ),
         requiredDocuments: ['service_cert'],
@@ -1585,14 +1603,16 @@ function serviceVectors(): Vector[] {
         eligibility: eligibility(
           'not_eligible',
           age('ex_hv', 'meets', '1985-03-10'),
-          minService(40, 11, 29, 'meets'),
-          afterService('does_not_meet', '1985-03-10', '1983-01-03', '1965-01-03'),
+          minService(40, 'meets'),
+          afterService('does_not_meet', '1985-03-10', 40, '1966-01-01'),
           minPercent(),
         ),
         requiredDocuments: ['service_cert'],
       }),
     ),
   );
+  // O4 (owner decision 2026-12-08): only the years are read. A field error on the months or the
+  // days stays, but the service rules use the 10 whole years.
   const tc53: [string, [number, number, number], string, ErrorObject][] = [
     ['41-0-0', [41, 0, 0], 'service_years', fe('service_years', 'above_max', { max: 40 })],
     ['10-12-0', [10, 12, 0], 'service_months', fe('service_months', 'above_max', { max: 11 })],
@@ -1611,6 +1631,7 @@ function serviceVectors(): Vector[] {
       },
       [bad],
     );
+    const yearsBad = bad === 'service_years';
     list.push(
       evalVector(
         `tc53-${name}`,
@@ -1621,13 +1642,21 @@ function serviceVectors(): Vector[] {
           valuesUsed: used,
           ...shown(SERVICE_IDS),
           fieldErrors: [err],
-          eligibility: eligibility(
-            'unknown',
-            age('ex_hv', 'meets', '1985-03-10'),
-            MIN_SERVICE_UNKNOWN,
-            AFTER_SERVICE_UNKNOWN,
-            minPercent(),
-          ),
+          eligibility: yearsBad
+            ? eligibility(
+                'unknown',
+                age('ex_hv', 'meets', '1985-03-10'),
+                MIN_SERVICE_UNKNOWN,
+                AFTER_SERVICE_UNKNOWN,
+                minPercent(),
+              )
+            : eligibility(
+                'eligible',
+                age('ex_hv', 'meets', '1985-03-10'),
+                minService(10, 'meets'),
+                afterService('meets', '1985-03-10', 10, '1996-01-01'),
+                minPercent(),
+              ),
           requiredDocuments: ['service_cert'],
         }),
       ),
@@ -1790,26 +1819,29 @@ function textVectors(): Vector[] {
   return list;
 }
 
-/** TC-R1-09-70: the service length of `min_service` with values that are not normalised. */
+/**
+ * TC-R1-09-70: `min_service` compares whole years. Owner decision O4 (2026-12-08, PR #36): the
+ * months and the days of the service do not count, also when they are more than 1 year.
+ */
 function serviceLengthVectors(): Vector[] {
   const list: Vector[] = [];
-  // Service values that are not normalised (months above 11, days above 29) and a
-  // negative service value. The service fields permit them; band cv needs 1 year of service.
-  const tc70Config = s1With((config) => {
+  // Service values that are not normalised (months above 11, days above 29) and a negative
+  // service value. The service fields permit them; band cv needs 1 year of service.
+  const tc70Config = s1With(withoutUr, (config) => {
+    Object.assign(fieldOf(config, 'service_years'), { min: -5 });
     Object.assign(fieldOf(config, 'service_months'), { min: -5, max: 20 });
     Object.assign(fieldOf(config, 'service_days'), { max: 500 });
     bandOf(config, 'cv').minService = { years: 1, months: 0, days: 0 };
   });
   const oneYear = { years: 1, months: 0, days: 0 };
-  const tc70: [string, [number, number, number], string, string, string, string][] = [
-    ['0-14-0', [0, 14, 0], 'meets', '2022-11-01', '2004-11-01', 'eligible'],
-    ['0-0-400', [0, 0, 400], 'meets', '2022-11-27', '2004-11-27', 'eligible'],
-    ['0-0-365', [0, 0, 365], 'meets', '2023-01-01', '2005-01-01', 'eligible'],
-    ['0-0-364', [0, 0, 364], 'does_not_meet', '2023-01-02', '2005-01-02', 'not_eligible'],
-    ['0-11-30', [0, 11, 30], 'does_not_meet', '2023-01-02', '2005-01-02', 'not_eligible'],
-    ['0-10-0', [0, 10, 0], 'does_not_meet', '2023-03-01', '2005-03-01', 'not_eligible'],
+  const tc70: [string, [number, number, number], string, string, string][] = [
+    ['1-0-0', [1, 0, 0], 'meets', '2005-01-01', 'eligible'],
+    ['1-11-29', [1, 11, 29], 'meets', '2005-01-01', 'eligible'],
+    ['0-14-0', [0, 14, 0], 'does_not_meet', '2006-01-01', 'not_eligible'],
+    ['0-0-400', [0, 0, 400], 'does_not_meet', '2006-01-01', 'not_eligible'],
+    ['0-11-29', [0, 11, 29], 'does_not_meet', '2006-01-01', 'not_eligible'],
   ];
-  for (const [name, [years, months, days], outcome, start, before, overall] of tc70) {
+  for (const [name, [years, months, days], outcome, before, overall] of tc70) {
     const values = serviceValues('C', '2000-06-01', years, months, days);
     list.push(
       evalVector(
@@ -1823,8 +1855,8 @@ function serviceLengthVectors(): Vector[] {
           eligibility: eligibility(
             overall,
             age('cv', 'meets', '2000-06-01'),
-            { ruleId: 'min_service', outcome, value: { years, months, days }, limits: oneYear },
-            afterService('meets', '2000-06-01', start, before),
+            { ruleId: 'min_service', outcome, value: { years }, limits: oneYear },
+            afterService('meets', '2000-06-01', years, before),
             minPercent(),
           ),
           requiredDocuments: ['service_cert'],
@@ -1832,10 +1864,10 @@ function serviceLengthVectors(): Vector[] {
       ),
     );
   }
-  const negative = serviceValues('C', '2000-06-01', 2, -1, 0);
+  const negative = serviceValues('C', '2000-06-01', -1, 0, 0);
   list.push(
     evalVector(
-      'tc70-2-minus-1-0',
+      'tc70-minus-1-0-0',
       70,
       tc70Config,
       negative,
@@ -1848,7 +1880,7 @@ function serviceLengthVectors(): Vector[] {
           {
             ruleId: 'min_service',
             outcome: 'unknown',
-            value: { years: 2, months: -1, days: 0 },
+            value: { years: -1 },
             limits: oneYear,
           },
           AFTER_SERVICE_UNKNOWN,

@@ -327,6 +327,7 @@ describe('R1-42 the migration runner', () => {
         REDACTION_MIGRATION,
         '0007_candidate_account',
         CANDIDATE_PROFILE_MIGRATION,
+        '0008_drive_config_version',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

@@ -377,6 +377,7 @@ describe('R1-42 all audited tables (the guard)', () => {
         'candidate_summary',
         'commissionerate',
         'district',
+        'drive_config_version',
         'drive_database',
         'drive_statistic',
         'drive_statistic_run',
