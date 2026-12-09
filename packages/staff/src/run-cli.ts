@@ -1,4 +1,5 @@
-// The command line tool of the staff accounts: create-super-admin (R1-07, lead 4). A password
+// The command line tool of the staff accounts (R1-07): create-super-admin (lead 4) and the
+// break-glass command reset-super-admin-2fa (owner change 1). A password
 // never comes from the command line, and an error line never holds an argument value. Every line
 // goes through redact() before it reaches the output, so no URL and no URL password is shown
 // (design 16; a staff copy of redact() of @prb/db).
@@ -9,8 +10,9 @@ import { loadMigrationConfig } from '@prb/db';
 import { StaffBootstrapError, bootstrapSuperAdmin } from './bootstrap.js';
 import { loadArgon2Params, loadFirstPasswordTtlSeconds } from './config.js';
 import { createStaffPasswordHasher } from './password-hasher.js';
-import { normalizeStaffEmail, normalizeStaffName } from './rules.js';
+import { maskStaffEmail, normalizeStaffEmail, normalizeStaffName } from './rules.js';
 import { StaffConflictError } from './store.js';
+import { StaffTotpResetError, resetSuperAdminTotp } from './totp-reset.js';
 
 export interface StaffCliIo {
   out(line: string): void;
@@ -19,15 +21,54 @@ export interface StaffCliIo {
 
 export interface StaffCliDeps {
   bootstrap?: typeof bootstrapSuperAdmin; // tests give a fake store
+  resetTotp?: typeof resetSuperAdminTotp; // tests give a fake store
   now?: () => Date;
 }
 
-const COMMAND = 'create-super-admin';
-const USAGE = `usage: ${COMMAND} --email <email> --name <name>`;
-const OPTIONS = ['email', 'name'];
+const CREATE = 'create-super-admin';
+const RESET = 'reset-super-admin-2fa';
+type Command = typeof CREATE | typeof RESET;
+const USAGES: Record<Command, string> = {
+  [CREATE]: `${CREATE} --email <email> --name <name>`,
+  [RESET]: `${RESET} --email <email>`,
+};
+const OPTIONS: Record<Command, readonly string[]> = {
+  [CREATE]: ['email', 'name'],
+  [RESET]: ['email'],
+};
+
+function usageOf(command: Command | undefined): string {
+  return command === undefined
+    ? `usage: ${USAGES[CREATE]} | ${USAGES[RESET]}`
+    : `usage: ${USAGES[command]}`;
+}
+
+// The first positional argument, when it is a command. The checks of the arguments are in parse().
+function commandOf(argv: readonly string[]): Command | undefined {
+  const args = argv[0] === '--' ? argv.slice(1) : argv;
+  let first: string | undefined;
+  try {
+    first = parseArgs({
+      args: [...args],
+      allowPositionals: true,
+      strict: false,
+      options: { email: { type: 'string' }, name: { type: 'string' } },
+    }).positionals[0];
+  } catch {
+    return undefined;
+  }
+  return first === CREATE || first === RESET ? first : undefined;
+}
 
 // A bad argument. The message is fixed text and never holds the value.
-class UsageError extends Error {}
+class UsageError extends Error {
+  constructor(
+    message: string,
+    readonly command: Command | undefined,
+  ) {
+    super(message);
+  }
+}
 
 function urlPassword(value: string | undefined): string[] {
   if (value === undefined || !URL.canParse(value)) return [];
@@ -47,22 +88,26 @@ function redact(text: string, secrets: readonly string[]): string {
   return result.replace(/postgres(ql)?:\/\/\S+/g, 'postgres://***');
 }
 
-// The first argument that starts with -- and is not --email or --name. Its name only, with no
-// value (--password=x gives 'password').
-function unknownOption(args: readonly string[]): string | undefined {
+// The first argument that starts with -- and is not an option of the command. Its name only, with
+// no value (--password=x gives 'password').
+function unknownOption(args: readonly string[], options: readonly string[]): string | undefined {
   for (const arg of args) {
     if (!arg.startsWith('--')) continue;
     const name = arg.slice(2).split('=')[0] ?? '';
-    if (!OPTIONS.includes(name)) return name;
+    if (!options.includes(name)) return name;
   }
   return undefined;
 }
 
-function parse(argv: readonly string[]): { email: string; name: string } {
+function parse(
+  argv: readonly string[],
+  command: Command,
+): { email: string; name: string | undefined } {
   // pnpm can pass a first-level `--`.
   const args = argv[0] === '--' ? argv.slice(1) : argv;
-  const unknown = unknownOption(args);
-  if (unknown !== undefined) throw new UsageError(`unknown option --${unknown}`);
+  const fail = (message: string): UsageError => new UsageError(message, command);
+  const unknown = unknownOption(args, OPTIONS[command]);
+  if (unknown !== undefined) throw fail(`unknown option --${unknown}`);
   let parsed;
   try {
     parsed = parseArgs({
@@ -73,25 +118,26 @@ function parse(argv: readonly string[]): { email: string; name: string } {
     });
   } catch {
     // The text of a parseArgs error can hold a value.
-    throw new UsageError('the arguments are not valid');
+    throw fail('the arguments are not valid');
   }
-  if (parsed.positionals.length !== 1 || parsed.positionals[0] !== COMMAND) {
-    throw new UsageError('unknown command');
+  if (parsed.positionals.length !== 1 || parsed.positionals[0] !== command) {
+    throw new UsageError('unknown command', undefined);
   }
   const { email, name } = parsed.values;
-  if (email === undefined) throw new UsageError('option --email is missing');
+  if (email === undefined) throw fail('option --email is missing');
   let normalEmail: string;
   try {
     normalEmail = normalizeStaffEmail(email);
   } catch {
-    throw new UsageError('option --email is not valid');
+    throw fail('option --email is not valid');
   }
-  if (name === undefined) throw new UsageError('option --name is missing');
+  if (command === RESET) return { email: normalEmail, name: undefined };
+  if (name === undefined) throw fail('option --name is missing');
   let normalName: string;
   try {
     normalName = normalizeStaffName(name);
   } catch {
-    throw new UsageError('option --name is not valid');
+    throw fail('option --name is not valid');
   }
   return { email: normalEmail, name: normalName };
 }
@@ -102,7 +148,7 @@ async function createSuperAdmin(
   io: StaffCliIo,
   deps: StaffCliDeps,
 ): Promise<number> {
-  const { email, name } = parse(argv);
+  const { email, name = '' } = parse(argv, CREATE);
   const { migrationDatabaseUrl: url } = loadMigrationConfig(env);
   const ttlSeconds = loadFirstPasswordTtlSeconds(env);
   const hasher = await createStaffPasswordHasher(loadArgon2Params(env));
@@ -116,6 +162,30 @@ async function createSuperAdmin(
     io.out(`super admin ${email}: created`);
     io.out(`first password: ${created.firstPassword}`);
     io.out(`the first password expires at ${firstPasswordExpiresAt.toISOString()}`);
+    return 0;
+  } finally {
+    await db.destroy();
+  }
+}
+
+// 1 JSON line on success, with the masked e-mail. A refusal is 1 JSON line with a fixed code on
+// the error output (see runStaffCli), and the command changes nothing.
+async function resetSuperAdmin2fa(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  io: StaffCliIo,
+  deps: StaffCliDeps,
+): Promise<number> {
+  const { email } = parse(argv, RESET);
+  const { migrationDatabaseUrl: url } = loadMigrationConfig(env);
+  const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
+  try {
+    const reset = deps.resetTotp ?? resetSuperAdminTotp;
+    const now = (deps.now ?? (() => new Date()))();
+    const { id } = await reset(db, { email, now });
+    io.out(
+      JSON.stringify({ event: 'staff_totp_reset_cli', account: id, email: maskStaffEmail(email) }),
+    );
     return 0;
   } finally {
     await db.destroy();
@@ -138,10 +208,15 @@ export async function runStaffCli(
     },
   };
   try {
-    return await createSuperAdmin(argv, env, safe, deps);
+    const command = commandOf(argv);
+    if (command === RESET) return await resetSuperAdmin2fa(argv, env, safe, deps);
+    if (command === CREATE) return await createSuperAdmin(argv, env, safe, deps);
+    throw new UsageError('unknown command', undefined);
   } catch (error) {
     if (error instanceof UsageError) {
-      safe.err(`${error.message}. ${USAGE}`);
+      safe.err(`${error.message}. ${usageOf(error.command)}`);
+    } else if (error instanceof StaffTotpResetError) {
+      safe.err(JSON.stringify({ error: error.code }));
     } else if (error instanceof ConfigError) {
       safe.err(error.message);
     } else if (error instanceof StaffBootstrapError) {

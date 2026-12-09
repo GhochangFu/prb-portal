@@ -85,5 +85,7 @@ export {
 } from './store.js';
 export type { PasswordKind, StaffAccount, StaffGrant, StaffStatus } from './store.js';
 export { BOOTSTRAP_ACTION, StaffBootstrapError, bootstrapSuperAdmin } from './bootstrap.js';
+export { StaffTotpResetError, TOTP_RESET_CLI_ACTION, resetSuperAdminTotp } from './totp-reset.js';
+export type { StaffTotpResetCode } from './totp-reset.js';
 export { runStaffCli } from './run-cli.js';
 export type { StaffCliDeps, StaffCliIo } from './run-cli.js';

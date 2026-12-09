@@ -349,9 +349,7 @@ describe('reset-super-admin-2fa', () => {
   ): Promise<{ secret: boolean; enabled: boolean; unused: number }> {
     const rows = await adminRows((admin) =>
       admin.query<{ secret: boolean; enabled: boolean; unused: number }>(
-        `select totp_secret_enc is not null as secret, totp_enabled_at is not null as enabled,
-          (select count(*)::int from staff_recovery_code where account_id = $1 and used_at is null) as unused
-          from staff_account where id = $1`,
+        'select totp_secret_enc is not null as secret, totp_enabled_at is not null as enabled, (select count(*)::int from staff_recovery_code where account_id = $1 and used_at is null) as unused from staff_account where id = $1',
         [id],
       ),
     );

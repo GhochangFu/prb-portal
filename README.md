@@ -56,6 +56,7 @@ console.
 | `pnpm --filter @prb/db migrate`                                                  | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>`                                  | Make a drive database. `--host` and `--port` for another server.                                           |
 | `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>`  | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 12).                |
+| `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>`             | Break glass: remove the 2FA of an active super admin (runbook 12).                                         |
 | `pnpm --filter portal test:e2e`                                                  | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
 | `pnpm --filter @prb/rules test:browser`                                          | The rule engine vectors in headless Chromium (2 time zones).                                               |
 | `pnpm --filter @prb/drive-config cli check <file>`                               | Run the test candidates of a configuration file. No database. Exit code 0, 1 or 2.                         |
@@ -1903,7 +1904,8 @@ The audit actions of these routes are `staff.create` (`new_value` `{ email, name
 `staff.permission_grant` (`new_value` the grant), `staff.permission_revoke` (`old_value` the
 grant), `staff.totp_reset`, and for the reads `staff.list_read` and `staff.read` (no data change,
 no reason). The actor is the super admin, with the IP address, the device, the request ID and the
-reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`.
+reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`, and the command
+`reset-super-admin-2fa` writes `staff.totp_reset_cli` (actor `system`).
 An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error,
 the account ID of the actor, the request ID and the error name) and `500`.
 
@@ -2276,6 +2278,20 @@ of the root is not valid (1 line on stderr for each error).
     stop the command. The command disables that account and makes the new one in the same
     transaction (the same e-mail is allowed). Do not keep the output in a ticket, a chat or a log.
 
+    **Break glass: a super admin lost the authenticator and the recovery codes.** When no other
+    super admin can reset the 2FA, run
+    `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>` (the same login
+    `prb_migrator` as `create-super-admin`; no other option). For an active super admin with
+    that e-mail, it removes the authenticator secret and the recovery codes, and writes 1 audit
+    event `staff.totp_reset_cli` (actor `system`). The password does not change. The command has
+    no Redis: each session of the account ends at its next request, because the admin group
+    refuses a session of an account with no 2FA. At the next login the person enrols the
+    authenticator again. The output is 1 JSON line
+    `{"event":"staff_totp_reset_cli","account":"<id>","email":"<masked e-mail>"}`. An unknown
+    e-mail, another role, a disabled account or an account with no 2FA gives exit code 1, 1 JSON
+    line `{"error":"<code>"}` on the error output (`staff_not_found`, `not_super_admin`,
+    `staff_not_active` or `no_change`) and no change.
+
 13. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
     `maxmemory-policy noeviction`, as in point 11. The generation keys `staff:sess:gen:<h>` have
     no TTL: when Redis removes one, a session that a disable, a 2FA reset or a password change
@@ -2286,7 +2302,7 @@ of the root is not valid (1 line on stderr for each error).
     encrypts each stored authenticator secret and makes the hashes of the recovery codes. With a
     new key, no stored secret can be read and no recovery code matches: each staff member must
     then get a 2FA reset (`POST /admin/v1/staff/:id/totp-reset`) and enrol again, and the super
-    admins need a new account from `create-super-admin`. There is no rotation in R1-07: the
+    admins need the command `reset-super-admin-2fa` (point 12). There is no rotation in R1-07: the
     stored text has the version mark `v1.`, so a later item can add a key ID and a re-encrypt job.
     Keep the key in the secret manager with a backup.
 
