@@ -403,6 +403,30 @@ as $$${auditRecordChangeSource(REDACTION_LISTS[0]?.columns)}$$;`;
     }
   });
 
+  it('TC-R1-07-07 [update rights] prb_app can change only the columns that the store changes', async () => {
+    const rows = await withAdmin(world, CENTRAL, async (admin) =>
+      (
+        await admin.query<{ table_name: string; column_name: string }>(
+          "select table_name, column_name from information_schema.column_privileges where grantee = 'prb_app' and privilege_type = 'UPDATE' and table_name like 'staff%' order by table_name, column_name",
+        )
+      ).rows.map((row) => `${row.table_name}.${row.column_name}`),
+    );
+    // No name, email, id or created_at: no store function changes them (design §16, least
+    // privilege).
+    expect(rows).toEqual([
+      'staff_account.first_password_expires_at',
+      'staff_account.password_hash',
+      'staff_account.password_must_change',
+      'staff_account.role',
+      'staff_account.status',
+      'staff_account.totp_enabled_at',
+      'staff_account.totp_secret_enc',
+      'staff_account.updated_at',
+      'staff_permission_grant.revoked_at',
+      'staff_recovery_code.used_at',
+    ]);
+  });
+
   it('TC-R1-07-08 (marker) the trigger writes the marker for the 3 staff columns', async () => {
     await world.stateC();
     const secret = fakeSecret();
