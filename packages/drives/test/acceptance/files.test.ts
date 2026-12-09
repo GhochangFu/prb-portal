@@ -57,6 +57,15 @@ describe('TC-R1-10-36 the committed folder drives/', () => {
     expect(o4).toContain('whole years');
     expect(o4).toContain('MST_Category');
     expect(byId.get('O4')?.current).toContain('whole years');
+    // Owner review of 2026-12-09: exam 32 has no V option; the exact-length mode was removed, not
+    // kept as an option; the normal band wins over a service band.
+    expect(o4).toContain('Exam 32 has no V option');
+    expect(o4).not.toMatch(/exam 32[^.]*V the Ex band/i);
+    expect(o4).toContain('normal band wins');
+    const o4Options = (byId.get('O4')?.options ?? []).join(' ');
+    expect(o4Options).toContain('removed');
+    expect(o4Options).not.toContain('a new option');
+    expect(byId.get('O4')?.current).toContain('removed');
     expect(byId.get('O12')?.decision?.text).toContain('O4');
     for (const id of ['O1', 'O2', 'O3', 'O5', 'O6', 'O7', 'O8', 'O9', 'O10', 'O11']) {
       expect(byId.get(id)?.decision?.text, id).toMatch(/^A\b/);
