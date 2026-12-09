@@ -47,6 +47,8 @@ dependency.
 TC-R1-12-76). The row of a test case in that file is the source of each test: its Given, When and
 Then. This plan gives the task, the file, the test name and the minimum assertions.
 
+> Superseded in part 2026-12-09: see Part 2 (89 cases).
+
 **Roadmap:** The lead agent changes the row R1-12 of `ROADMAP.md` (state, plan link, pull request
 link). No task of this plan changes `ROADMAP.md`.
 
@@ -65,6 +67,8 @@ Do not take these back to the owner.
    not change them and does not copy that flow.
 
 ## Open questions (not decided)
+
+> Superseded in part 2026-12-09: see Part 2, "Owner decisions of 2026-12-09".
 
 The questions Q1 to Q12 of the test-case file are open. The lead agent told the planner to build
 the proposal of the test designer for each question. These are proposals, not owner decisions. An
@@ -110,6 +114,8 @@ Then the lead agent tells the test designer.
 | P16 | Portal: the server page calls the candidate group at the new setting `CANDIDATE_API_URL` (server side only; required). In production, the CDN or the ingress sends `/candidate/v1/*` of the portal origin to the candidate group (§16.1). The portal has no forwarding code. The e2e tests use a small reverse proxy of `node:http` in the test setup for this.                                                                                                                                                |
 | P17 | Portal e2e: the origin is `http://localhost:3100` (the proxy), with `NODE_ENV=test` (R1-06 planner decision P7 allows `http:`). If Chromium refuses the `Secure` cookie `__Host-prb_session` on `http://localhost`, the proxy uses HTTPS with a certificate that the setup makes at run time (see Task 15 step 1).                                                                                                                                                                                             |
 | P18 | A profile route writes these log events: `profile_updated`, `profile_conflict`, `profile_update_failed`, `profile_read_failed`, `aadhaar_decrypt_failed`. The loader writes `masters_loaded` and `masters_load_failed` on stdout and stderr.                                                                                                                                                                                                                                                                   |
+
+> Superseded in part 2026-12-09: see Part 2, P23, Tasks 34 and 35.
 
 ---
 
@@ -306,6 +312,8 @@ the right, `c = d[c][p[i % 8][digit]]`; the number is valid when `c` is 0.
 - [ ] **Step 6: Commit.** `git commit -m "feat(profile): package and Aadhaar check with Verhoeff"`
 
 ## Task 2: Field rules and body forms (`@prb/profile/rules`)
+
+> Superseded in part 2026-12-09: see Part 2, Tasks 22 and 25.
 
 **Depends on:** Task 1. **Parallel with:** Tasks 3, 4, 7.
 
@@ -615,6 +623,8 @@ equal to its code and no `cause`.
 
 ## Task 4: Redaction lists with versions, and the migration `candidate_profile`
 
+> Superseded in part 2026-12-09: see Part 2, Tasks 19, 20 and 21.
+
 **Depends on:** nothing. **Parallel with:** Tasks 1, 2, 3, 7.
 
 **Files:**
@@ -766,6 +776,8 @@ The planner cannot calculate a SHA-256 value. The unit test below fails when the
 - [ ] **Step 6: Commit.** `git commit -m "feat(db): candidate_profile and masters tables, redaction list with versions"`
 
 ## Task 5: Masters store, loader and CLI
+
+> Superseded in part 2026-12-09: see Part 2, Tasks 23, 24, 26 and 28.
 
 **Depends on:** Tasks 1, 4. **Parallel with:** Task 6.
 
@@ -1056,6 +1068,8 @@ export const CANDIDATE_BODY_LIMIT_BYTES = 16384;
 
 ## Task 8: Masters read routes
 
+> Superseded in part 2026-12-09: see Part 2, Tasks 28 and 29.
+
 **Depends on:** Tasks 5, 6, 7.
 
 **Files:**
@@ -1125,6 +1139,8 @@ export function expectFieldErrors(res: request.Response, fields: { path: string;
 - [ ] **Step 6: Commit.** `git commit -m "feat(api): masters read routes"`
 
 ## Task 9: Profile read
+
+> Superseded in part 2026-12-09: see Part 2, Tasks 27 and 34.
 
 **Depends on:** Tasks 2, 3, 8.
 
@@ -1318,6 +1334,8 @@ steps, in the order of planner decision P10:
 
 ## Task 11: Address with masters
 
+> Superseded in part 2026-12-09: see Part 2, Tasks 26 and 32.
+
 **Depends on:** Task 10.
 
 **Files:**
@@ -1447,6 +1465,8 @@ values" uses the checked items (deep equal, the same order).
 
 ## Task 13: Aadhaar route, and the access checks of all profile routes
 
+> Superseded in part 2026-12-09: see Part 2, Task 35.
+
 **Depends on:** Task 12.
 
 **Files:**
@@ -1542,6 +1562,8 @@ line, no error and no audit value. The answer has `aadhaar: { last4 }` from the 
 
 ## Task 14: Key failures, log rules and cross checks
 
+> Superseded in part 2026-12-09: see Part 2, Task 34.
+
 **Depends on:** Task 13. **Parallel with:** Tasks 15 to 18.
 
 **Files:**
@@ -1630,6 +1652,8 @@ runs after it. It gives no line `profile_read_failed`.
 - [ ] **Step 6: Commit.** `git commit -m "feat(api): Aadhaar decryption failure event; profile documents"`
 
 ## Task 15: Portal test setup and the profile read view
+
+> Superseded in part 2026-12-09: see Part 2, Tasks 38 and 40.
 
 **Depends on:** Task 13. **Parallel with:** Task 14.
 
@@ -1893,6 +1917,8 @@ texts (`profile.education.add` "Add a qualification", `profile.education.level.m
 
 ## Task 17: Portal address form with dependent masters
 
+> Superseded in part 2026-12-09: see Part 2, Tasks 38 and 39.
+
 **Depends on:** Task 16.
 
 **Files:**
@@ -1989,6 +2015,8 @@ for `required`, `too_long`, `invalid_character`.
 - [ ] **Step 6: Commit.** `git commit -m "feat(portal): address form with dependent masters"`
 
 ## Task 18: Portal Aadhaar form, Bengali, accessibility and the full flow
+
+> Superseded in part 2026-12-09: see Part 2, Task 41.
 
 **Depends on:** Task 17.
 
@@ -2253,3 +2281,1940 @@ there and tells the lead agent.
 
 None. No decision of the design changes. The open points are proposals of the test-case file
 (questions Q1 to Q12, not decided) and the notes for the lead agent above.
+
+---
+
+# Part 2: Owner review 2026-12-09 (Tasks 19 to 42)
+
+The owner reviewed the built item on 2026-12-09 (draft pull request #37, branch
+`claude/r1-12-candidate-profile`) and asked for changes. The test designer changed the test-case
+file first: it has 89 cases now (TC-R1-12-01 to TC-R1-12-89). Section M (TC-R1-12-77 to
+TC-R1-12-89) is new. 29 earlier cases have the mark "Changed 2026-12-09".
+
+Part 2 does not change the text of Tasks 1 to 18. Those tasks are built. Where Part 1 and Part 2
+do not agree, Part 2 is correct. The row of a test case in the test-case file is the source of each
+test: its Given, When and Then. Part 2 gives the task, the file, the test name and the minimum
+assertions.
+
+Part 2 is written in ASD-STE100 Simplified Technical English. Code, commands and names stay as
+they are.
+
+## Owner decisions of 2026-12-09 (fixed)
+
+Do not take these back to the owner. They replace the table "Open questions (not decided)" of
+Part 1. Only Q9 has work in another item (R1-44).
+
+| Question | Answer of the owner                                                              |
+| -------- | -------------------------------------------------------------------------------- |
+| Q1       | A. The name and the date of birth are read only in the profile.                  |
+| Q2       | `category`: `UR`, `SC`, `ST`, `OBC`, `EWS`. 1 OBC. No `OBC-A`, no `OBC-B`.       |
+| Q3       | A. The Board gives the education and language lists later.                       |
+| Q4       | A. First digit 2 to 9. No Bengali digits. No uniqueness rule now.                |
+| Q5       | A state master. West Bengal: district and police station masters. Another state: |
+|          | free-text district name and police station name. PIN code 6 digits.              |
+| Q6       | B. No subdivision select. The subdivision comes from the police station.         |
+| Q7       | Keep the JSON loader and the made-up fixture. The README gives the file format.  |
+| Q8       | A. A row that is not in a new file gives `master_row_missing`.                   |
+| Q9       | The item R1-44 builds the log-in screen. `/log-in` has no page until then.       |
+| Q10      | A. 1 version for the whole profile.                                              |
+| Q11      | B. A stored Aadhaar number that does not decrypt never gives `500`.              |
+| Q12      | The last 4 digits for staff are decided in R1-25.                                |
+| Q13      | A. The Bengali label of `transgender` is `রূপান্তরকামী`.                           |
+
+The real masters come later, in a different pull request of the lead session. No task of this plan
+adds a real master row. No task copies data from the legacy system. The only real name in the
+fixture is the row `WB` ("West Bengal").
+
+## Superseded text of Part 1
+
+| Part 1 text                                                       | Replaced by          |
+| ----------------------------------------------------------------- | -------------------- |
+| Header: "76 cases"; the goal words "district, subdivision and     | This part (89 cases) |
+| police station from masters"; "the 3 master tables"               |                      |
+| Table "Open questions (not decided)", rows Q1 to Q12              | The table above      |
+| P10: "decryption of the stored Aadhaar (`500` on failure)"        | P23; Tasks 34, 35    |
+| P12: "the 7 keys of `ADDRESS`"                                    | P20; Task 27         |
+| Global Constraints: "the 4 tables"                                | 5 tables (Task 20)   |
+| Task 2: `CATEGORIES` with `OBC-A`, `OBC-B`                        | Task 22              |
+| Task 2: `AddressValues` with `subdivisionCode`; the address rules | Task 25              |
+| Task 2: the free-text rule (no rule for a lone surrogate)         | Task 22              |
+| Task 4: the columns and checks of `candidate_profile`; 3 masters  | Tasks 19, 20, 21     |
+| Task 5: the file with 3 keys; `M0` with 15 rows; the counts       | Tasks 23, 24         |
+| Task 5: `listSubdivisions`, `listPoliceStations`                  | Tasks 26, 28         |
+| Task 8: the 2 routes with `subdivisions` in the path              | Tasks 28, 29         |
+| Task 9: `AddressMasters`, `AddressView`, `aadhaarLast4`           | Tasks 27, 34         |
+| Task 10: step 3 ("the decryption of a stored Aadhaar")            | Tasks 34, 35         |
+| Task 11: `checkAddressMasters` with 3 codes; TC-R1-12-44, -45     | Tasks 26, 32         |
+| Task 13: `saveAadhaar` ("the decrypted stored number")            | Task 35              |
+| Task 14: "a missing key gives 500"; "gives 500 and no digit"      | Task 34              |
+| Task 15: the keys `profile.category.OBC-A`, `.OBC-B`;             | Tasks 38, 40         |
+| `addressLine`; the Aadhaar row                                    |                      |
+| Task 17: the 3 selects with `Subdivision`; the subdivision texts  | Tasks 38, 39         |
+| Task 18: TC-R1-12-70, TC-R1-12-76 (the address steps)             | Task 41              |
+| "Tests of other items that change": TC-R1-06-58                   | Part 2 table (below) |
+
+## Planner decisions of Part 2
+
+The owner did not state these points. The lead agent can change one. Then the lead agent tells the
+test designer.
+
+| No. | Decision                                                                                  |
+| --- | ----------------------------------------------------------------------------------------- |
+| P19 | The write statement of an address takes the subdivision from the police station row       |
+|     | (a fixed subquery). No TypeScript value holds the subdivision code of a body.             |
+| P20 | `AddressInput` (the body) and `AddressValues` (after the rules) have the 9 keys of        |
+|     | `ADDRESS`, in the order of the test-case notes. The audit values use these 9 keys.        |
+| P21 | When `stateCode` is `null`, the rules give `required` on `stateCode` and do not check     |
+|     | `districtCode`, `districtName`, `policeStationCode`, `policeStationName`.                 |
+| P22 | The master check of a police station: not in the table: `master_unknown`; else the        |
+|     | district of its subdivision is not `districtCode`: `master_mismatch`; else the row, its   |
+|     | subdivision or its district is inactive: `master_inactive`. The check of the district     |
+|     | and the check of the police station are independent (TC-R1-12-44 (f)).                    |
+| P23 | 1 `AadhaarReader` for each request. It writes `aadhaar_decrypt_failed` at most 1 time.    |
+|     | A removal never decrypts. A request that gives `409` builds no view, so it decrypts       |
+|     | only when the section is `aadhaar` with a number (the retry rule).                        |
+| P24 | The names of the new checks and foreign keys of `candidate_profile` (Tasks 19 and 21).    |
+| P25 | The table `district` gets no state column: all districts are in West Bengal. The          |
+|     | `active` value of a district does not depend on the state row.                            |
+| P26 | The file check is the exported function `parseMastersFile`. The rule `master_wb_required` |
+|     | runs after the row checks of the `states` list.                                           |
+| P27 | A master name with a lone surrogate gives `master_name_invalid`. The helper is            |
+|     | `hasLoneSurrogate` of `packages/profile/src/rules/text.ts`.                               |
+| P28 | Portal: the unreadable Aadhaar row has the actions `Enter it again` and `Remove`, and no  |
+|     | `Change`. The address text is `<line>, <police station>, <district>, <state> <PIN>`.      |
+| P29 | Portal e2e: the error page test cannot use an unreadable Aadhaar number (it gives `200`   |
+|     | now). It revokes `SELECT` on `candidate_profile` from `prb_app` for the test (Task 40).   |
+| P30 | The unit parts of TC-R1-12-80 and TC-R1-12-85 are in `packages/repo-tests`.               |
+|     | `packages/db` cannot import `@prb/profile` (a cycle).                                     |
+| P31 | The Bengali texts of Task 38 are proposals of the planner, except the 3 texts that        |
+|     | TC-R1-12-82 gives. A person who reads Bengali must check them before release.             |
+| P32 | The change of the key `aadhaar` of the view (`view.ts` of `@prb/profile`) is in Task 34,  |
+|     | with the service that uses it. A change in Task 27 breaks the API tests of Tasks 28 to    |
+|     | 33.                                                                                       |
+| P33 | TC-R1-12-35 and TC-R1-12-55 changed only in their Source cell. No test changes.           |
+
+**The order of the checks of a `PUT` (replaces P10).** `413`; `Origin` `403`; session `401`; form
+`400`; field rules `422`; read of the row; masters `422` (address only); same values: `200`, no
+write; version: `409`; then the write in `withAudit`. The decryption of the stored Aadhaar number
+is not a check: it never stops a request and never gives `500`.
+
+## Test case → task (Part 2)
+
+"Part" means: the task adds or changes 1 `it` with the ID and a text in brackets. The owner task
+has the test of the test-case row.
+
+| Test cases                               | Task | Test files                                                         |
+| ---------------------------------------- | ---- | ------------------------------------------------------------------ |
+| TC-R1-12-80                              | 19   | `packages/db/test/candidate-profile.test.ts`,                      |
+|                                          |      | `packages/repo-tests/src/profile-migration.test.ts`                |
+| TC-R1-12-08                              | 20   | `packages/db/test/candidate-profile.test.ts`                       |
+| TC-R1-12-07, -09, -85                    | 21   | `packages/db/test/candidate-profile.test.ts`                       |
+| Parts of TC-R1-12-64, -82                | 22   | `packages/profile/test/rules.unit.test.ts`                         |
+| TC-R1-12-13, -14, -15                    | 23   | `packages/profile/test/masters-loader.test.ts`                     |
+| TC-R1-12-86                              | 24   | `packages/profile/test/masters-loader.test.ts`                     |
+| TC-R1-12-64; part of TC-R1-12-85         | 25   | `packages/profile/test/rules.unit.test.ts`,                        |
+|                                          |      | `packages/repo-tests/src/profile-migration.test.ts`                |
+| Parts of TC-R1-12-21, -44, -45, -83, -84 | 26   | `packages/profile/test/masters-check.test.ts`                      |
+| Parts of TC-R1-12-25, -42, -84, -87      | 27   | `packages/profile/test/profile-store.test.ts`,                     |
+|                                          |      | `profile-view.unit.test.ts`, `profile-changes.unit.test.ts`        |
+| TC-R1-12-18, -21, -23                    | 28   | `apps/api/test/masters-routes.test.ts`                             |
+| TC-R1-12-22, -29, -83                    | 29   | `apps/api/test/masters-routes.test.ts`, `profile-read.test.ts`     |
+| TC-R1-12-30, -34                         | 30   | `apps/api/test/profile-personal.test.ts`                           |
+| TC-R1-12-25, -42, -43                    | 31   | `apps/api/test/profile-address.test.ts`, `profile-aadhaar.test.ts` |
+| TC-R1-12-44, -45, -87                    | 32   | `apps/api/test/profile-address.test.ts`                            |
+| TC-R1-12-84                              | 33   | `apps/api/test/profile-address-state.test.ts`                      |
+| TC-R1-12-59, -60                         | 34   | `apps/api/test/profile-keys.test.ts`                               |
+| TC-R1-12-77, -78, -79                    | 35   | `apps/api/test/profile-unreadable.test.ts`                         |
+| TC-R1-12-61                              | 36   | `apps/api/test/profile-secrets.test.ts`                            |
+| TC-R1-12-89                              | 37   | `apps/api/test/profile-surrogate.test.ts`                          |
+| TC-R1-12-82                              | 38   | `apps/portal/test/profile-messages.test.ts`                        |
+| TC-R1-12-68, -69; part of TC-R1-12-64    | 39   | `apps/portal/e2e/profile/address-form.spec.ts`,                    |
+|                                          |      | `apps/portal/test/profile-rules.test.ts`                           |
+| TC-R1-12-65, -81                         | 40   | `apps/portal/e2e/profile/read-view.spec.ts`,                       |
+|                                          |      | `aadhaar-unreadable.spec.ts`                                       |
+| TC-R1-12-70, -76                         | 41   | `apps/portal/e2e/profile/bengali.spec.ts`, `full-flow.spec.ts`     |
+| TC-R1-12-88                              | 42   | `packages/repo-tests/src/readme-masters.test.ts`                   |
+
+Owner tasks: 1 + 1 + 3 + 0 + 3 + 1 + 1 + 0 + 0 + 3 + 3 + 2 + 3 + 3 + 1 + 2 + 3 + 1 + 1 + 1 + 2 +
+2 + 2 + 1 = 40 test cases: the 13 new cases and 27 changed cases. The other 2 changed cases
+(TC-R1-12-35, TC-R1-12-55) have no test change (P33). Each test case that uses `ADDR1` or `ADDR2`
+and is not in this table keeps its intent with the new address form: Tasks 31, 32 and 33 change
+those tests. No test case goes to "Design conflicts".
+
+## Task order and the state of the build
+
+Do the tasks in sequence, 19 to 42. Each task is 1 pair of commits: `test(red)`, then the code.
+
+```
+Database:   19 → 20 → 21
+Package:    22 → 23 → 24 → 25 → 26 → 27          (@prb/profile)
+API:        28 → 29 → 30 → 31 → 32 → 33 → 34 → 35 → 36 → 37
+Portal:     38 → 39 → 40 → 41
+Documents:  42 (and the full gate)
+```
+
+Tasks 19 to 21 and Task 22 touch different packages and can run in parallel. All other tasks run in
+sequence.
+
+Some checks fail between tasks, because a lower layer changes before the layer above it. This is
+expected. Each task gives the commands that must pass at its end.
+
+| Check                                              | Fails from | Passes again at the end of |
+| -------------------------------------------------- | ---------- | -------------------------- |
+| The address and `FULL` tests of `apps/api`         | Task 21    | Task 33                    |
+| `pnpm --filter @prb/profile build` (types)         | Task 25    | Task 27                    |
+| `pnpm --filter api test` (all files)               | Task 21    | Task 33, then each task    |
+| `pnpm --filter portal typecheck`, the portal build | Task 22    | Task 40                    |
+| The profile e2e tests of `apps/portal`             | Task 21    | Task 41                    |
+| `pnpm lint && pnpm typecheck && pnpm test:ci`      | Task 21    | Task 42                    |
+
+Do not run an API task (28 or later) before Task 27 passes its build command: `apps/api` loads
+`@prb/profile` from `dist`.
+
+**Guard tasks.** Tasks 30, 31, 32, 33, 36 and 37 add API tests for code that Tasks 19 to 27 and 35
+build. Their new tests fail before the test files change (old values) and can pass at once after
+the change. Use the rule of Task 14: write "guard tests" in the commit message; for each test case,
+make the 1 change of the product code that the task names, see the failure, undo the change, and
+write the result in the pull request text. A test that fails shows a fault: keep it, commit it as
+red, then repair the product code.
+
+## Global Constraints (Part 2)
+
+The Global Constraints of Part 1 apply. These points are added or made more exact.
+
+- The migration file stays `packages/db/migrations/central/0008_candidate_profile.sql`. It is not
+  on `main`. Change it in place. Add no migration file.
+- Do not change a line of the 2 function bodies at the end of the migration file
+  (`audit_record_change()` and `audit_trigger_problems()`). Then the redaction list and its digest
+  `46b2d02674e98c5a52bc66d19b88dbad1356d8a3ce99115615a61e10133789ee` do not change, and the tests
+  that pin the digest (`packages/db/test/audit-redaction.unit.test.ts`, `audit-redaction.test.ts`,
+  `packages/repo-tests/src/audit-files.test.ts`) need no change. Run them in Tasks 19 to 21 to show
+  it. If a task must change a function body, stop and tell the lead agent.
+- Keep the advisory lock `(7266, 1)` of the masters (`MASTERS_LOCK`). The loader takes it first,
+  an address save takes it shared.
+- Only `packages/profile/src` has SQL for the 5 tables `candidate_profile`, `state`, `district`,
+  `subdivision` and `police_station`. Each statement is a fixed `sql` template with parameters.
+- Each write of the 5 tables is inside `withAudit`. No code deletes a row of the 5 tables.
+- Each error body is exactly `{ "error", "requestId" }`, except `profile_invalid` (also `fields`).
+- Log lines: `aadhaar_decrypt_failed` has only `accountId`, `keyId`, `requestId` and the base
+  fields of the logger.
+- Do not touch `packages/drives`, `packages/drive-config`, the admin group of `apps/api`, a drive
+  migration file, or `packages/rules`.
+- Test data is made up. Nothing comes from the legacy system.
+- Run `pnpm exec prettier --write` on each changed file before the commit.
+
+## Review Focus (Part 2)
+
+No Review Focus line of the build plan has "R1-12" as its owner. Lines 3 and 4 apply as in Part 1.
+
+- **Line 3 (a change with direct SQL is in the audit log).** Test steps: Task 19 (TC-R1-12-80 (d),
+  (i), (m)), Task 21 (TC-R1-12-85 (a), (e), (l); TC-R1-12-09 (i)), Task 34 (TC-R1-12-60: the SQL
+  changes wrote `audit_change` rows with the marker only).
+- **Line 4 (Bengali text in forms).** Test steps: Task 24 (TC-R1-12-86 (a)), Task 29 (TC-R1-12-83),
+  Task 33 (TC-R1-12-84 (h)), Task 38 (TC-R1-12-82), Task 40 (TC-R1-12-81 (c)), Task 41
+  (TC-R1-12-70).
+
+## Conventions of the tests (Part 2)
+
+These values replace the values of Part 1. They come from the test-case file.
+
+- `M0`: `packages/profile/test/fixtures/masters-test.json` with 4 lists: 4 states, 3 districts, 5
+  subdivisions, 7 police stations: 19 rows. The states: `WB` "West Bengal" "পশ্চিমবঙ্গ" (active);
+  `TST1` "Test State One" "পরীক্ষা রাজ্য এক" (active); `TUT1` "Test Union Territory" "পরীক্ষা
+  কেন্দ্রশাসিত অঞ্চল" (active); `TST9` "Closed State" "বন্ধ রাজ্য" (inactive).
+- `PERS1`: `category` is `OBC`.
+- `ADDR1`:
+  `{ stateCode: 'WB', line: '12/3 Station Road, Ushagram', districtCode: 'TD1', districtName: null, policeStationCode: 'TP111', policeStationName: null, postOffice: 'Ushagram', pinCode: '713303', railwayStation: 'Asansol Junction' }`.
+- `ADDR2`: the same form with `WB`, `১২ স্টেশন রোড, কৃষ্ণনগর`, `TD2`, `TP211`, `Krishnanagar`,
+  `741101`, `Krishnanagar City Junction`.
+- `ADDR3`:
+  `{ stateCode: 'TST1', line: '45 Lake View Road', districtCode: null, districtName: 'Sample District', policeStationCode: null, policeStationName: 'Sample Town', postOffice: 'Sample Town', pinCode: '560001', railwayStation: 'Sample Town Halt' }`.
+- `BAD(k9)`, `BAD(bit)`, `BAD(copy)`: the helper `bad(world, kind, accountId, fromAccountId?)` of
+  `apps/api/test/profile-bad.ts` (Task 34). It runs as `prb_migrator` in 1 transaction with
+  `prb.actor_id` `dba-test` and `prb.reason` `test`. `k9`: `aadhaar_key_id = 'k9'`. `bit`:
+  `aadhaar_ciphertext = set_byte(aadhaar_ciphertext, 20, get_byte(aadhaar_ciphertext, 20) # 1)`.
+  `copy`: the 2 Aadhaar columns of the row of `fromAccountId`. The version does not change.
+- "The base fields of the logger": `baseFieldNames(c)` of `apps/api/test/profile-world.ts`.
+
+---
+
+## Task 19: Database checks of the Aadhaar columns
+
+**Depends on:** nothing. **Test case:** TC-R1-12-80.
+
+**Files:**
+
+- Modify: `packages/db/migrations/central/0008_candidate_profile.sql`
+- Modify (tests): `packages/db/test/candidate-profile.test.ts`
+- Create (tests): `packages/repo-tests/src/profile-migration.test.ts`
+
+**Interfaces (exact):** 2 new constraints of `candidate_profile`, after
+`candidate_profile_aadhaar_check`:
+
+```sql
+constraint candidate_profile_aadhaar_length_check
+  check (aadhaar_ciphertext is null or octet_length(aadhaar_ciphertext) = 40),
+constraint candidate_profile_aadhaar_key_id_check
+  check (aadhaar_key_id is null or aadhaar_key_id ~ '^[a-z0-9]{1,16}$'),
+```
+
+The pattern is the text of `AADHAAR_KEY_ID_PATTERN` (`packages/profile/src/aadhaar/key-ring.ts`).
+The length is `AADHAAR_CIPHERTEXT_BYTES` (`crypto.ts`).
+
+- [ ] **Step 1: Write the failing tests.**
+  - `packages/db/test/candidate-profile.test.ts`:
+    `it('TC-R1-12-80 the database refuses a wrong length and a wrong key ID', ...)`: `prepare(a1)`
+    and 1 row of `validRow` for `u1` with 40 random bytes and `k2`. Each case is 1 `UPDATE` of
+    this row in `asMigrator`, from the start state: (a) 39 bytes; (b) 41 bytes; (c) 0 bytes
+    (`''::bytea`); (d) 40 other bytes; (e) `K2`; (f) `k-2`; (g) `k_2`; (h) `abcdefghijklmnopq`;
+    (i) `abcdefghijklmnop`; (j) `''`; (k) `'k2 '`; (l) `aadhaar_ciphertext = null`; (m) both
+    columns null; (n) `aadhaar_key_id = null`. (d), (i), (m): `rowCount` 1 and 1 new
+    `audit_change` row with `operation` `UPDATE` and `db_user` `prb_migrator`. Each other case:
+    `sqlState` `23514`, and the field `constraint` of the error is: (a), (b), (c)
+    `candidate_profile_aadhaar_length_check`; (e), (f), (g), (h), (j), (k)
+    `candidate_profile_aadhaar_key_id_check`; (l), (n) `candidate_profile_aadhaar_check`. After
+    each refused case, the JSON of the row and the audit counts are the same as before.
+  - `packages/repo-tests/src/profile-migration.test.ts`:
+    `it('TC-R1-12-80 (unit) the checks of the file use the values of @prb/profile', ...)`: read
+    the migration file. Exactly 1 match of `/aadhaar_key_id ~ '([^']+)'/`; its group is equal to
+    `AADHAAR_KEY_ID_PATTERN.source` and to `^[a-z0-9]{1,16}$`. Exactly 1 match of
+    `/octet_length\(aadhaar_ciphertext\) = ([0-9]+)/`; its number is `AADHAAR_CIPHERTEXT_BYTES`
+    and 40. The file still has the text `(aadhaar_ciphertext is null) = (aadhaar_key_id is null)`.
+- [ ] **Step 2: Run.**
+      `pnpm --filter @prb/db exec vitest run test/candidate-profile.test.ts; pnpm --filter @prb/repo-tests exec vitest run src/profile-migration.test.ts`
+      Expected: FAIL: (a) changes 1 row (no check); the file has no `octet_length`.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-80"`
+- [ ] **Step 4: Write the code.** The 2 constraints. Change the comment at the top of the file.
+- [ ] **Step 5: Run.**
+      `pnpm --filter @prb/db exec vitest run test/candidate-profile.test.ts test/audit-redaction.unit.test.ts test/audit-redaction.test.ts && pnpm --filter @prb/repo-tests exec vitest run src/profile-migration.test.ts src/audit-files.test.ts && pnpm --filter api exec vitest run test/profile-aadhaar.test.ts test/profile-keys.test.ts`
+      Expected: PASS. If an API test writes bytes of another length or another key ID form by
+      SQL, change that test value to 40 bytes and a key ID of the pattern.
+- [ ] **Step 6: Commit.** `git commit -m "feat(db): length and key ID checks of the Aadhaar columns"`
+
+## Task 20: The table `state`
+
+**Depends on:** Task 19 (the same file). **Test case:** TC-R1-12-08.
+
+**Files:**
+
+- Modify: `packages/db/migrations/central/0008_candidate_profile.sql`
+- Modify (tests): `packages/db/test/candidate-profile.test.ts`,
+  `packages/db/test/audit-triggers.test.ts`, `packages/db/test/delete-guard-refusal.test.ts`,
+  `packages/audit/test/with-audit.test.ts`
+
+**Interfaces (exact):** before `create table district`:
+
+```sql
+create table state (
+  code       text        not null,
+  name_en    text        not null,
+  name_bn    text        not null,
+  active     boolean     not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint state_pkey primary key (code),
+  constraint state_code_check check (code ~ '^[A-Z0-9]{1,16}$'),
+  constraint state_name_en_check check (char_length(name_en) between 1 and 100),
+  constraint state_name_bn_check check (char_length(name_bn) between 1 and 100)
+);
+```
+
+Rights: add `state` to the `revoke all` list, and
+`grant select on state, district, subdivision, police_station to prb_app, prb_read;`. No right for
+`prb_otp_dir`. No `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` right for `prb_app`. The file adds no
+trigger: the runner adds `audit_row` (argument `code`), `audit_truncate` and `audit_delete_guard`.
+
+- [ ] **Step 1: Write the failing tests.** `packages/db/test/candidate-profile.test.ts`:
+  - `TABLES` is `['state', 'district', 'subdivision', 'police_station', 'candidate_profile']`. A
+    new list `STATES` with the 4 rows of `M0`. `seedMasters` inserts the states first.
+  - `it('TC-R1-12-08 the logins have only the rights they need', ...)`: as `prb_app`: `insert`,
+    `update` and `delete` on each of the 4 master tables, `delete from candidate_profile`,
+    `truncate candidate_profile`, `update candidate_profile set account_id = ...`: each `42501`;
+    `select` on each of the 5 tables passes. As `prb_read`: `select *` and
+    `select aadhaar_ciphertext` from `candidate_profile`: `42501`;
+    `select father_name, aadhaar_key_id`: 1 row; `select code from state`: 4 rows. As
+    `prb_otp_dir`: `select` on each of the 5 tables: `42501`. The JSON of the row and the audit
+    counts are the same after the refused statements.
+  - The lists of the central tables in the tests of other items (find each with a search for
+    `police_station`): `audit-triggers.test.ts` (`KEYS` gets `state: ['code']`; the list `data`
+    gets `'state'` before `'district'`; the sorted list `all` gets `'state'` after
+    `'schema_migration'`); `delete-guard-refusal.test.ts` (the sorted list gets `'state'` after
+    `'schema_migration'`); `packages/audit/test/with-audit.test.ts` (`state: ['SELECT']` for
+    `prb_app` and for `prb_read`; the comment says "the 4 master tables").
+- [ ] **Step 2: Run.** `pnpm --filter @prb/db exec vitest run test/candidate-profile.test.ts`
+      Expected: FAIL, the relation `state` does not exist.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-08"`
+- [ ] **Step 4: Write the code.** The table and the rights. Change the comments of the file: 4
+      master tables, 5 tables.
+- [ ] **Step 5: Run.** `pnpm --filter @prb/db test && pnpm --filter @prb/audit test`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(db): state master table"`
+
+## Task 21: Address columns with the state, and their checks
+
+**Depends on:** Task 20. **Test cases:** TC-R1-12-07, TC-R1-12-09, TC-R1-12-85.
+
+**Files:**
+
+- Modify: `packages/db/migrations/central/0008_candidate_profile.sql`
+- Modify (tests): `packages/db/test/candidate-profile.test.ts`
+
+**Interfaces (exact):** the address columns of `candidate_profile`, all `text`, in this order:
+`perm_state_code`, `perm_line`, `perm_district_code`, `perm_district_name`,
+`perm_subdivision_code`, `perm_police_station_code`, `perm_police_station_name`,
+`perm_post_office`, `perm_pin_code`, `perm_railway_station`; then `comm_same_as_perm boolean`; then
+the same 10 columns with the prefix `comm_`. The constraints of the permanent address (they
+replace `candidate_profile_perm_check` of today):
+
+```sql
+constraint candidate_profile_perm_check
+  check (num_nonnulls(perm_state_code, perm_line, perm_post_office, perm_pin_code,
+    perm_railway_station) in (0, 5)),
+constraint candidate_profile_perm_no_state_check
+  check (perm_state_code is not null or num_nonnulls(perm_district_code, perm_district_name,
+    perm_subdivision_code, perm_police_station_code, perm_police_station_name) = 0),
+constraint candidate_profile_perm_wb_check
+  check (perm_state_code is distinct from 'WB' or (num_nonnulls(perm_district_code,
+    perm_subdivision_code, perm_police_station_code) = 3 and num_nonnulls(perm_district_name,
+    perm_police_station_name) = 0)),
+constraint candidate_profile_perm_other_state_check
+  check (perm_state_code is null or perm_state_code = 'WB' or (num_nonnulls(perm_district_code,
+    perm_subdivision_code, perm_police_station_code) = 0 and num_nonnulls(perm_district_name,
+    perm_police_station_name) = 2)),
+constraint candidate_profile_perm_district_name_check
+  check (char_length(perm_district_name) between 1 and 100),
+constraint candidate_profile_perm_police_station_name_check
+  check (char_length(perm_police_station_name) between 1 and 100),
+constraint candidate_profile_perm_pin_code_check check (perm_pin_code ~ '^[1-9][0-9]{5}$'),
+constraint candidate_profile_perm_state_fkey
+  foreign key (perm_state_code) references state (code),
+```
+
+The foreign keys `candidate_profile_perm_subdivision_fkey` and
+`candidate_profile_perm_police_station_fkey` stay as they are.
+
+The address for communication:
+
+- `candidate_profile_comm_same_check`: `comm_same_as_perm is not true or num_nonnulls(<the 10
+comm columns>) = 0`.
+- `candidate_profile_comm_none_check`: the same with `is not null`.
+- `candidate_profile_comm_other_check`: `comm_same_as_perm is not false or
+num_nonnulls(comm_state_code, comm_line, comm_post_office, comm_pin_code, comm_railway_station)
+= 5`.
+- `candidate_profile_comm_wb_check`, `candidate_profile_comm_other_state_check`,
+  `candidate_profile_comm_district_name_check`, `candidate_profile_comm_police_station_name_check`,
+  `candidate_profile_comm_pin_code_check`, `candidate_profile_comm_state_fkey`: the text of the
+  `perm` constraint with the prefix `comm_`.
+- The 2 foreign keys `candidate_profile_comm_subdivision_fkey` and
+  `candidate_profile_comm_police_station_fkey` stay.
+
+Rights: add the 6 new columns (`perm_state_code`, `perm_district_name`,
+`perm_police_station_name` and the 3 `comm_` columns) to the `update (...)` grant of `prb_app` and
+to the `select (...)` grant of `prb_read`.
+
+The text `'WB'` is in exactly 4 places of the file (2 for `perm`, 2 for `comm`). Task 25 adds the
+unit test that compares it with `WEST_BENGAL_STATE_CODE`.
+
+- [ ] **Step 1: Write the failing tests.** `packages/db/test/candidate-profile.test.ts`. The list
+      `ADDRESS` has the 10 column names. `validRow` has `perm_state_code` `'WB'`, the 2 name
+      columns null and `category` `'OBC'`.
+  - `it('TC-R1-12-07 the 5 tables have the columns, the keys, the checks and the triggers', ...)`:
+    from `information_schema.columns`: the exact column names and types of the 5 tables. From
+    `pg_constraint`: each constraint name of this task and of Task 19, also
+    `candidate_profile_aadhaar_length_check` and `candidate_profile_aadhaar_key_id_check`. No
+    column of `candidate_profile` is named `name`, `date_of_birth`, `mobile`, `email` or
+    `aadhaar_last4`. For each address: the 4 code columns (`state`, `district`, `subdivision`,
+    `police_station`) and the 2 name columns have the type `text`. Each of the 5 tables has
+    `audit_row`, `audit_truncate`, `audit_delete_guard`. `auditTriggerProblems` gives `[]`. No
+    column of the schema `public` matches `/key/` except `aadhaar_key_id`, and none matches
+    `/secret/`.
+  - `it('TC-R1-12-09 the database refuses a wrong master pair and a half Aadhaar', ...)`: each
+    insert has `perm_state_code` `WB` and the 2 name columns null. (a) `TD1`, `TS11`, `TP121`;
+    (b) `TD2`, `TS11`, `TP111`; (h) an `account_id` with no account: `23503`. (c) 40 bytes and
+    key ID null; (d) key ID `k1` and bytes null; (e) `perm_pin_code` `013303`; (f) `perm_line`
+    set and `perm_district_code` null; (g) `comm_same_as_perm` true and `comm_line` set: `23514`.
+    (i) `TD1`, `TS11`, `TP111`: 1 row and 1 `audit_change` `INSERT` row with `db_user`
+    `prb_migrator`.
+  - `it('TC-R1-12-85 the database checks the state rules of an address', ...)`: account `u2`, each
+    insert from no row, as `prb_migrator`: the cases (a) to (m) of the test-case file. (a), (e),
+    (l): 1 row and 1 `audit_change` `INSERT` row with `db_user` `prb_migrator`. (i) (state
+    `ZZ1`): `23503`. Each other case: `23514`, and the `constraint` field of the error starts with
+    `candidate_profile_perm_` or `candidate_profile_comm_`.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/db exec vitest run test/candidate-profile.test.ts`
+      Expected: FAIL, the column `perm_state_code` does not exist.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-07, TC-R1-12-09, TC-R1-12-85"`
+- [ ] **Step 4: Write the code.** The columns, the constraints, the rights and the comment of the
+      table. Do not change the 2 function bodies.
+- [ ] **Step 5: Run.**
+      `pnpm --filter @prb/db test && pnpm --filter @prb/audit test && pnpm --filter @prb/repo-tests exec vitest run src/audit-files.test.ts src/profile-migration.test.ts`
+      Expected: PASS. From this commit, an address save of `apps/api` fails until Task 27 (see
+      "Task order and the state of the build").
+- [ ] **Step 6: Commit.** `git commit -m "feat(db): address columns with state and free-text names"`
+
+## Task 22: Rules: 5 categories, and no lone surrogate in a text
+
+**Depends on:** nothing. **Test cases:** parts of TC-R1-12-64 and TC-R1-12-82.
+
+**Files:**
+
+- Modify: `packages/profile/src/rules/codes.ts`, `packages/profile/src/rules/text.ts`
+- Modify (tests): `packages/profile/test/rules.unit.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// codes.ts
+export const CATEGORIES = ['UR', 'SC', 'ST', 'OBC', 'EWS'] as const;
+
+// text.ts
+// True when the text has a UTF-16 surrogate (U+D800 to U+DFFF) that is not part of a valid pair.
+export function hasLoneSurrogate(value: string): boolean;
+// checkText: a lone surrogate gives { ok: false, code: 'invalid_character' }.
+```
+
+`hasLoneSurrogate` reads the text with `for (const char of value)`: a lone surrogate is then 1
+item whose `codePointAt(0)` is in `0xD800..0xDFFF`. `isForbidden` of `text.ts` refuses the same
+range, so `checkText` gives `invalid_character` before the trim. The name rule (`checkName`) and
+`checkAadhaar` already refuse a lone surrogate: this task adds only their tests.
+
+- [ ] **Step 1: Write the failing tests.** `packages/profile/test/rules.unit.test.ts`:
+  - Change `TC-R1-12-64 personal: ...`: the category inputs of TC-R1-12-34: `OBC-C`, `obc`,
+    `OBC-A`, `OBC-B` give `[{ path: 'category', code: 'value_not_allowed' }]`; `''` gives
+    `required`; `OBC` and `EWS` pass with the same value.
+  - `it('TC-R1-12-64 lone surrogates: the inputs of TC-R1-12-89 give the codes', ...)`:
+    `checkPersonal` with `fatherName` `'SUBRATA \ud800'` gives
+    `[{ path: 'fatherName', code: 'name_invalid' }]`; `motherName` `'\udc00'` gives
+    `name_invalid`. `checkEducation` with `board` `'WB \ud800 Board'` gives
+    `[{ path: 'items.0.board', code: 'invalid_character' }]`; `rollNumber` `'0412\udbff'` gives
+    `[{ path: 'items.0.rollNumber', code: 'invalid_character' }]`; `board` `'WB 😀 Board'`
+    passes with the same text. `checkAadhaar('2341 2341 234\ud800')` is
+    `{ ok: false, error: 'aadhaar_invalid' }`. `hasLoneSurrogate`: `'\ud800'`, `'\ude00\ud83d'`
+    and `'a\ud83d'` give true; `''`, `'abc'` and `'😀'` give false. No result has U+FFFD.
+  - `it('TC-R1-12-82 (rules) the category list and the gender list', ...)`: `CATEGORIES` is
+    `toStrictEqual(['UR', 'SC', 'ST', 'OBC', 'EWS'])`; `GENDERS` is
+    `toStrictEqual(['male', 'female', 'transgender'])`.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/rules.unit.test.ts`
+      Expected: FAIL: `EWS` gives `value_not_allowed`; the board with `\ud800` passes.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-64 (categories, lone surrogates), TC-R1-12-82 (rules)"`
+- [ ] **Step 4: Write the code.** The 2 files.
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile exec vitest run test/rules.unit.test.ts test/aadhaar-check.unit.test.ts && pnpm --filter @prb/profile build`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(profile): categories UR, SC, ST, OBC, EWS; no lone surrogate in a text"`
+
+## Task 23: The loader loads the states; `M0` with 4 states
+
+**Depends on:** Tasks 20, 22. **Test cases:** TC-R1-12-13, TC-R1-12-14, TC-R1-12-15.
+
+**Files:**
+
+- Modify: `packages/profile/src/masters/loader.ts`,
+  `packages/profile/test/fixtures/masters-test.json`, `packages/profile/test/masters-world.ts`
+- Modify (tests): `packages/profile/test/masters-loader.test.ts`
+
+**Interfaces (exact):** the file is
+`{ "states": [...], "districts": [...], "subdivisions": [...], "policeStations": [...] }`. Each
+key is required. A state row and a district row have exactly `code`, `nameEn`, `nameBn`, `active`.
+In `loader.ts`: `type Table = 'state' | 'district' | 'subdivision' | 'police_station'`, and
+`TABLES` has this order. The checks of the file, the read of the tables, the `master_row_missing`
+check, the insert and the update each include `state` first (a state has no parent). The
+statements for `state` are new fixed `sql` templates in the form of the `district` statements. The
+signature of `loadMasters` does not change.
+
+The fixture gets the list `states` as the first key, with the 4 rows of "Conventions of the tests
+(Part 2)".
+
+- [ ] **Step 1: Write the failing tests.**
+  - `masters-world.ts`: `MasterFile` gets `states`; `MasterRow.table` gets `'state'`; `fileRows`
+    and `sortRows` put `state` first; `reset()` also runs `delete from state` (last); `rows()` and
+    `updatedAt()` also read `state`.
+  - `it('TC-R1-12-13 loads the 19 rows with 1 audit event', ...)`: exit code 0; stdout is exactly
+    `{"event":"masters_loaded","inserted":19,"updated":0,"unchanged":0}`; the 4 tables are equal
+    to `M0` (4 rows in `state`); 1 `audit_event` with `action` `master.load`, `actor_role`
+    `system`, `actor_id` null, `ip` null, `reason` `R1-12 test seed`, `object_type` `master`,
+    `new_value` `{ file: sha256(M0), inserted: 19, updated: 0 }`; 19 `audit_change` rows with
+    `operation` `INSERT`, the `txid` of the event, `db_user` `prb_migrator` and `request_id` null;
+    `checkAuditChain` gives no break.
+  - `it('TC-R1-12-14 a second load of the same file writes nothing', ...)`: stdout
+    `{"event":"masters_loaded","inserted":0,"updated":0,"unchanged":19}`; each `updated_at` is the
+    same; the audit counts are the same.
+  - `it('TC-R1-12-15 changes a name, makes a row inactive and adds a row', ...)`: stdout
+    `{"event":"masters_loaded","inserted":1,"updated":2,"unchanged":17}`; the row counts are 4, 3,
+    5, 8; the other assertions stay.
+  - TC-R1-12-16, TC-R1-12-17 and TC-R1-12-19: no new intent. Change only the counts that include
+    the states.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-loader.test.ts`
+      Expected: FAIL: the loader refuses the key `states` (`master_file_invalid`).
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-13, TC-R1-12-14, TC-R1-12-15"`
+- [ ] **Step 4: Write the code.** `loader.ts` and the fixture.
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-loader.test.ts test/masters-check.test.ts && pnpm --filter @prb/profile build`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(profile): the masters loader loads states"`
+
+## Task 24: The loader rules of the state list, and the file check
+
+**Depends on:** Task 23. **Test case:** TC-R1-12-86.
+
+**Files:**
+
+- Modify: `packages/profile/src/masters/loader.ts`, `packages/profile/src/index.ts`
+- Modify (tests): `packages/profile/test/masters-loader.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// masters/loader.ts
+export type MasterLoadErrorCode = /* the 9 codes of today */ 'master_wb_required';
+export interface MasterFileRow {
+  code: string;
+  parent: string | null; // null for a state and a district
+  nameEn: string; // NFC
+  nameBn: string; // NFC
+  active: boolean;
+}
+export interface MasterLists {
+  state: MasterFileRow[];
+  district: MasterFileRow[];
+  subdivision: MasterFileRow[];
+  police_station: MasterFileRow[];
+}
+// The file check of the loader, with no database (today: the private function parseFile).
+// Throws MasterLoadError.
+export function parseMastersFile(fileText: string): MasterLists;
+```
+
+Rules (exact):
+
+- After the row checks of the `states` list: when the list has no row `WB`
+  (`WEST_BENGAL_STATE_CODE` comes in Task 25; use the text `'WB'` in a private constant
+  `REQUIRED_STATE` now, and Task 25 replaces it), or the row `WB` has `active` false:
+  `new MasterLoadError('master_wb_required', 'WB')`.
+- A name (`nameEn`, `nameBn`) for which `hasLoneSurrogate` gives true: `master_name_invalid` with
+  the code of the row. This check runs before `normalize('NFC')`.
+- `index.ts` exports `parseMastersFile`, `MasterFileRow`, `MasterLists`.
+
+- [ ] **Step 1: Write the failing tests.** `packages/profile/test/masters-loader.test.ts`:
+  - `it('TC-R1-12-86 loads a change of the states and refuses a bad state list', ...)`: from the
+    state after `M0`. (a) `M5` (`TST1` `nameBn` `পরীক্ষা রাজ্য ১`, `TUT1` `active` false, new
+    `TST2` "Test State Two" "পরীক্ষা রাজ্য দুই" active): exit code 0, stdout
+    `{"event":"masters_loaded","inserted":1,"updated":2,"unchanged":17}`, 1 new `master.load`
+    event, 2 `audit_change` `UPDATE` rows with `table_name` `state` (`TST1`: the old and the new
+    `name_bn`; `TUT1`: `active` true then false), 1 `INSERT` row of `state` for `TST2`. Then,
+    each from the state after (a), `M5` with 1 change: (b) no key `states`; (h) a state row with
+    the key `districtCode`: `master_file_invalid`, `row` null. (c) no row `WB`; (d) `WB` with
+    `"active": false`: `master_wb_required`, `row` `WB`. (e) a state code `wb`:
+    `master_code_invalid`. (f) `TST2` 2 times: `master_duplicate`, `TST2`. (g) no row `TST1`:
+    `master_row_missing`, `TST1`. (i) `TST2` `nameEn` of 101 code points; (j) `TST2` `nameBn`
+    with the JSON escape `\ud800` (the file text has the 6 characters `\ud800`):
+    `master_name_invalid`, `TST2`. Each of (b) to (j): exit code 1, exactly 1 stderr line, the
+    rows and the audit counts the same. (k) the file of (a) again: exit code 0,
+    `{"event":"masters_loaded","inserted":0,"updated":0,"unchanged":20}`, no audit row.
+  - `it('TC-R1-12-88 (file check) parseMastersFile checks a file with no database', ...)`:
+    `parseMastersFile(m0Text)` gives lists of 4, 3, 5 and 7 rows; a text that is not JSON throws
+    `MasterLoadError` with `master_file_invalid`; `M0` with no row `WB` throws
+    `master_wb_required` with `row` `WB`.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-loader.test.ts`
+      Expected: FAIL: (c) and (d) give exit code 0; (j) does not give `master_name_invalid`;
+      `parseMastersFile` is not exported.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-86"`
+- [ ] **Step 4: Write the code.**
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-loader.test.ts && pnpm --filter @prb/profile build`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(profile): West Bengal is required in the state list; file check"`
+
+## Task 25: Rules: the address with a state
+
+**Depends on:** Task 22. **Test cases:** TC-R1-12-64 (owner), part of TC-R1-12-85.
+
+**Files:**
+
+- Modify: `packages/profile/src/rules/codes.ts`, `address.ts`, `forms.ts`, `index.ts`,
+  `packages/profile/src/masters/loader.ts` (the constant)
+- Modify (tests): `packages/profile/test/rules.unit.test.ts`,
+  `packages/repo-tests/src/profile-migration.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// codes.ts
+export const WEST_BENGAL_STATE_CODE = 'WB';
+export const LIMITS = {
+  line: 200,
+  districtName: 100,
+  policeStationName: 100,
+  postOffice: 100,
+  railwayStation: 100,
+  board: 200,
+  rollNumber: 30,
+  items: 10,
+  yearMin: 1950,
+} as const;
+
+// address.ts
+// The address of a body, after the body form. The 9 keys of ADDRESS, in this order.
+export interface AddressInput {
+  stateCode: string | null;
+  line: string;
+  districtCode: string | null;
+  districtName: string | null;
+  policeStationCode: string | null;
+  policeStationName: string | null;
+  postOffice: string;
+  pinCode: string;
+  railwayStation: string;
+}
+// The address after the rules: the same 9 keys; stateCode is not null.
+export interface AddressValues extends AddressInput {
+  stateCode: string;
+}
+export interface AddressSection {
+  permanent: AddressValues;
+  communicationSameAsPermanent: boolean;
+  communication: AddressValues | null;
+}
+export function checkAddress(input: {
+  permanent: AddressInput;
+  communicationSameAsPermanent: boolean;
+  communication: AddressInput | null;
+}): RuleResult<AddressSection>;
+
+// forms.ts
+export function parseAddressForm(body: unknown): FormResult<{
+  version: number;
+  permanent: AddressInput;
+  communicationSameAsPermanent: boolean;
+  communication: AddressInput | null;
+}>;
+```
+
+Rules (exact):
+
+- Form: an address is a strict object with exactly the 9 keys. `stateCode`, `districtCode` and
+  `policeStationCode`: a string that matches `MASTER_CODE_PATTERN`, or `null`. `districtName` and
+  `policeStationName`: a string or `null`. A body with the key `subdivisionCode` gives
+  `{ ok: false }`.
+- The order of the errors of 1 address is the order of the 9 keys.
+- `stateCode` `null`: `required`. Then the 4 keys of the district and the police station are not
+  checked (P21).
+- `stateCode` is `WEST_BENGAL_STATE_CODE`: `districtCode` `null`: `required`. `districtName` not
+  `null`: `not_allowed`. `policeStationCode` `null`: `required`. `policeStationName` not `null`:
+  `not_allowed`.
+- `stateCode` is another code: `districtCode` not `null`: `not_allowed`. `districtName` `null`:
+  `required`; else `checkText(districtName, LIMITS.districtName)`. `policeStationCode` not `null`:
+  `not_allowed`. `policeStationName` `null`: `required`; else
+  `checkText(policeStationName, LIMITS.policeStationName)`.
+- `line`, `postOffice`, `pinCode`, `railwayStation`: as today, for each state.
+- The value: the 9 keys, with the checked texts. For West Bengal the 2 names are `null`. For
+  another state the 2 codes are `null`.
+- `index.ts` (rules) exports `WEST_BENGAL_STATE_CODE` and the type `AddressInput`.
+- `loader.ts`: `REQUIRED_STATE` of Task 24 becomes `WEST_BENGAL_STATE_CODE`.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `rules.unit.test.ts`, change
+    `it('TC-R1-12-64 address: the inputs of TC-R1-12-43, -47, -48, -84 and -89 give the codes', ...)`.
+    Each row has the body, the form result and the codes. The test calls `parseAddressForm` and
+    then `checkAddress`. The rows: TC-R1-12-47 (a) to (n) with `ADDR1` in the new form;
+    TC-R1-12-43 (b), (c); TC-R1-12-48 (b), (c), (d), and (f) (form `{ ok: false }`); TC-R1-12-44
+    (b) (the extra key `subdivisionCode`: form `{ ok: false }`); TC-R1-12-84: (a) passes with the
+    value of `ADDR3`; (b) `[{ path: 'permanent.districtCode', code: 'not_allowed' }]`; (c)
+    `permanent.policeStationCode` `not_allowed`; (d), (e) `permanent.districtName` `required`; (f)
+    passes; (g) `permanent.districtName` `too_long` then `permanent.policeStationName` `too_long`;
+    (h) passes, and the 2 values are NFC; (i) `permanent.policeStationName` `required`; (j)
+    `permanent.districtName` `not_allowed`; (k) `permanent.policeStationName` `not_allowed`; (l)
+    `permanent.districtCode` `required`; (m) `permanent.policeStationCode` `required`; (p)
+    `permanent.stateCode` `required` (1 item only); (q) `stateCode` `wb` and (s) no key
+    `districtName`: form `{ ok: false }`; (r) `permanent.pinCode` `pin_invalid`. TC-R1-12-89: (c)
+    `permanent.line`, (d) `permanent.postOffice`, (e) `permanent.railwayStation`, (f)
+    `permanent.districtName` (with `ADDR3`): each `invalid_character`; (j) `districtCode`
+    `'TD1\ud800'`: form `{ ok: false }`; (k) `line` `'12/3 Road 😀'` passes with the same text.
+  - `packages/repo-tests/src/profile-migration.test.ts`:
+    `it('TC-R1-12-85 (unit) the state checks of the file use WEST_BENGAL_STATE_CODE', ...)`: the
+    matches of `/(?:perm|comm)_state_code (?:is distinct from|=) '([^']+)'/g` in the migration
+    file: exactly 4, and each group is equal to `WEST_BENGAL_STATE_CODE` (`WB`).
+- [ ] **Step 2: Run.**
+      `pnpm --filter @prb/profile exec vitest run test/rules.unit.test.ts; pnpm --filter @prb/repo-tests exec vitest run src/profile-migration.test.ts`
+      Expected: FAIL: the form refuses the key `stateCode`; `WEST_BENGAL_STATE_CODE` is not
+      exported.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-64 (address), TC-R1-12-85 (unit)"`
+- [ ] **Step 4: Write the code.**
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile exec vitest run test/rules.unit.test.ts`
+      Expected: PASS. The build of the package fails until Task 27 (`masters/store.ts` and
+      `profile/store.ts` use `subdivisionCode`). Do Tasks 26 and 27 next. After Task 27, run the
+      repo test of this task again.
+- [ ] **Step 6: Commit.** `git commit -m "feat(profile): address rules with a state"`
+
+## Task 26: Masters store: states, police stations of a district, the address check
+
+**Depends on:** Tasks 23, 25. **Test cases:** parts of TC-R1-12-21, -44, -45, -83, -84.
+
+**Files:**
+
+- Modify: `packages/profile/src/masters/store.ts`, `packages/profile/src/index.ts`
+- Modify (tests): `packages/profile/test/masters-check.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// The active states, order by name_en, code.
+export function listStates(db: Kysely<unknown>): Promise<MasterItem[]>;
+// The active police stations of the active subdivisions of the district, order by name_en, code.
+// undefined: the district is not there, or it is not active.
+export function listPoliceStationsOfDistrict(
+  db: Kysely<unknown>,
+  districtCode: string,
+): Promise<MasterItem[] | undefined>;
+// No change of the signature. New rules (P22).
+export function checkAddressMasters(
+  db: Kysely<unknown> | Transaction<unknown>,
+  prefix: 'permanent' | 'communication',
+  address: AddressValues,
+): Promise<FieldError[]>;
+```
+
+The statement of `listPoliceStationsOfDistrict` (the result goes through the helper `children`):
+
+```sql
+select p.code, p.name_en, p.name_bn
+  from district d
+  left join (subdivision s join police_station p on p.subdivision_code = s.code and p.active)
+    on s.district_code = d.code and s.active
+ where d.code = ${districtCode} and d.active
+ order by p.name_en, p.code
+```
+
+The statement of `checkAddressMasters` (1 row always):
+
+```sql
+select st.active as st_active,
+       d.active as d_active,
+       p.code as p_code,
+       ps.district_code as p_district_code,
+       p.active and ps.active and pd.active as p_active
+  from (select 1) as one
+  left join state st on st.code = ${address.stateCode}
+  left join district d on d.code = ${address.districtCode}
+  left join police_station p on p.code = ${address.policeStationCode}
+  left join subdivision ps on ps.code = p.subdivision_code
+  left join district pd on pd.code = ps.district_code
+```
+
+The errors, in this order:
+
+1. `${prefix}.stateCode`: `st_active` null: `master_unknown`; false: `master_inactive`.
+2. When `address.stateCode` is not `WEST_BENGAL_STATE_CODE`: no other check.
+3. `${prefix}.districtCode`: `d_active` null: `master_unknown`; false: `master_inactive`.
+4. `${prefix}.policeStationCode`: `p_code` null: `master_unknown`; else `p_district_code` is not
+   `address.districtCode`: `master_mismatch`; else `p_active` false: `master_inactive`.
+
+`index.ts` exports `listStates` and `listPoliceStationsOfDistrict`. Keep `listSubdivisions` and
+`listPoliceStations` in this task: the masters controller imports them until Task 28.
+
+- [ ] **Step 1: Write the failing tests.** `packages/profile/test/masters-check.test.ts` (the
+      masters world with `M0`):
+  - `it('TC-R1-12-44 an unknown code and a police station of another district', ...)`:
+    `checkAddressMasters(db, 'permanent', ...)` with `ADDR1` and: (a) `TP211`:
+    `[{ path: 'permanent.policeStationCode', code: 'master_mismatch' }]`; (c) `TP999`:
+    `master_unknown` on the police station; (d) `TD2` with `TP111`: `master_mismatch` on the
+    police station; (f) `TD8`: `permanent.districtCode` `master_unknown`, then
+    `permanent.policeStationCode` `master_mismatch`. With the prefix `communication` and `ADDR2`
+    with `TP111`: `communication.policeStationCode` `master_mismatch`. `ADDR1`: `[]`.
+  - `it('TC-R1-12-45 a row or a parent that is not active', ...)`: (a) `TP119`: `master_inactive`
+    on the police station; (b) `TP191`: the same (its subdivision `TS19` is inactive); (c) `TD9`
+    with `TP911`: `permanent.districtCode` `master_inactive`, then
+    `permanent.policeStationCode` `master_inactive`.
+  - `it('TC-R1-12-84 (masters) the state of an address', ...)`: `ADDR3`: `[]`; `ADDR3` with
+    `TST9`: `[{ path: 'permanent.stateCode', code: 'master_inactive' }]`; with `ZZ1`:
+    `master_unknown`.
+  - `it('TC-R1-12-83 (masters) the active states sorted by the English name', ...)`: `listStates`
+    gives the codes `['TST1', 'TUT1', 'WB']` with their names.
+  - `it('TC-R1-12-21 (masters) the police stations of a district', ...)`: `TD1`: the codes
+    `['TP111', 'TP112', 'TP121']`; `TD2`: `['TP211']`; `TD9` and `TD3`: `undefined`.
+  - The 2 lock tests of this file (TC-R1-12-49) stay. Give their addresses the new form.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-check.test.ts`
+      Expected: FAIL: `listStates` is not a function.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-21, -44, -45, -83, -84 (masters store)"`
+- [ ] **Step 4: Write the code.**
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-check.test.ts`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(profile): masters store with states; police stations by district"`
+
+## Task 27: Profile store, changes and view for the new address
+
+**Depends on:** Tasks 21, 26. **Test cases:** parts of TC-R1-12-25, -42, -84, -87.
+
+**Files:**
+
+- Modify: `packages/profile/src/profile/store.ts`, `view.ts`, `changes.ts` (only if the types need
+  it), `packages/profile/src/index.ts`, `packages/profile/test/masters-world.ts`
+- Create (tests): `packages/profile/test/profile-store.test.ts`,
+  `packages/profile/test/profile-view.unit.test.ts`
+- Modify (tests): `packages/profile/test/profile-changes.unit.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// profile/store.ts
+// ProfileRow: no change of the keys. permanent and communication are AddressValues (9 keys) or
+// null. An address is null when its state column is null.
+export interface AddressMasters {
+  state: MasterView;
+  district: MasterView | null; // null for an address in another state
+  subdivision: MasterView | null; // the subdivision of the police station
+  policeStation: MasterView | null;
+}
+export function readAddressMasters(
+  db: Kysely<unknown>,
+  values: AddressValues,
+): Promise<AddressMasters>;
+// writeSection: no change of the signature.
+
+// profile/view.ts
+export interface AddressView {
+  state: MasterView;
+  line: string;
+  district: MasterView | null;
+  districtName: string | null;
+  subdivision: MasterView | null;
+  policeStation: MasterView | null;
+  policeStationName: string | null;
+  postOffice: string;
+  pinCode: string;
+  railwayStation: string;
+}
+```
+
+Rules (exact):
+
+- `readProfileRow` reads the 20 address columns except the 2 subdivision columns.
+- `writeSection` for `address` (the insert and the update): it sets the 10 columns of each
+  address. The subdivision column is not a parameter (P19):
+  `perm_subdivision_code = (select ps.subdivision_code from police_station ps where ps.code =
+${p.policeStationCode})`, and the same for `comm_`. For an address in another state the police
+  station code is null, so the subquery gives null. When `communication` is null, the 10 `comm_`
+  columns are null.
+- `readAddressMasters`: 1 fixed statement from `state st` with
+  `left join police_station p on p.code = ${values.policeStationCode}`, then `subdivision s` on
+  `p.subdivision_code` and `district d` on `s.district_code`, `where st.code =
+${values.stateCode}`. `active`: the state `st.active`; the district `d.active`; the subdivision
+  `s.active and d.active`; the police station `p.active and s.active and d.active`. No row: throw
+  `new Error('address_masters_missing')`. For West Bengal, a null police station row also throws.
+- `buildProfileView`: the key order of `AddressView` is the order above. The address section is
+  complete when the permanent address is there, and for each stored address the state is active,
+  and (West Bengal) the district, the subdivision and the police station are active. The key
+  `aadhaar` does not change in this task (P32).
+- `sectionDiff`: an address value has the 9 keys. The code needs no change if it compares each
+  key of the 2 objects.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `masters-world.ts`: a helper `seedAccount()` that gives the ID of a new candidate account. It
+    uses `hashPassword`, `insertAccount` of `@prb/accounts` and `withAudit`, in the way of
+    `seedAccount` of `apps/api/test/account-world.ts`. The helper has no SQL text. `reset()` also
+    removes the rows of `candidate_profile` (first).
+  - `profile-store.test.ts` (the masters world with `M0`, the pool of `prb_app`, each write in
+    `withAudit` with a candidate context):
+    - `it('TC-R1-12-42 (row) the first address save writes the state and the subdivision', ...)`:
+      `writeSection(trx, id, 0, { section: 'address', values: { permanent: ADDR1, communicationSameAsPermanent: true, communication: null } })`
+      gives 1. The row: `perm_state_code` `WB`, `perm_district_code` `TD1`,
+      `perm_subdivision_code` `TS11`, `perm_police_station_code` `TP111`, the 2 name columns
+      null, the 10 `comm_` columns null. `readProfileRow` gives `permanent` `toStrictEqual(ADDR1)`.
+    - `it('TC-R1-12-87 (row) the subdivision follows the police station', ...)`: after the write
+      above, a write with version 1 and `TP121`: the row has `perm_subdivision_code` `TS12`. The
+      `audit_change` row has `TS11` in `old_row` and `TS12` in `new_row`.
+    - `it('TC-R1-12-84 (row) an address in another state has names and no codes', ...)`: a write
+      of `ADDR3`: `perm_state_code` `TST1`, the 3 code columns null, `perm_district_name`
+      `Sample District`, `perm_police_station_name` `Sample Town`. Then `ADDR1` with same
+      `false` and `communication` `ADDR3`: the `comm_` columns hold `TST1` and the 2 names.
+      `readAddressMasters` of `ADDR3` gives the state `TST1` with `active` true and the 3 other
+      keys null; of `ADDR1` gives `WB`, `TD1`, `TS11`, `TP111`, each with `active` true.
+  - `profile-view.unit.test.ts`:
+    `it('TC-R1-12-25 (view) the address view has the state, the names and the subdivision', ...)`:
+    `buildProfileView` with a row with `ADDR1` and masters: `address.permanent` is
+    `toStrictEqual` the object with the 10 keys (`districtName` null, `policeStationName` null),
+    and `Object.keys` has the order above. With `ADDR3`: exactly the object of TC-R1-12-84 (a).
+    `completeSections` has `address` in both cases; it has no `address` when the state has
+    `active` false, and none when the subdivision has `active` false.
+  - `profile-changes.unit.test.ts`: change `TC-R1-12-42 the address gives only the keys that
+change`: addresses with the 9 keys; the same address gives null; `ADDR1` to `ADDR3` gives
+    `oldValue` `{ permanent: ADDR1 }` and `newValue` `{ permanent: ADDR3 }`; no value has the key
+    `subdivisionCode`.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/profile-store.test.ts test/profile-view.unit.test.ts test/profile-changes.unit.test.ts`
+      Expected: FAIL: the insert gives SQLSTATE `23514` (no state column in the statement); the
+      view has no key `state`.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-25 (view), TC-R1-12-42, -84, -87 (row)"`
+- [ ] **Step 4: Write the code.**
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile test && pnpm --filter @prb/profile build && pnpm --filter @prb/repo-tests exec vitest run src/profile-boundaries.test.ts src/profile-migration.test.ts`
+      Expected: PASS. In `profile-boundaries.test.ts`, change `PROFILE_TABLES` to
+      `/candidate_profile|police_station|subdivision|district|\bstate\b/` in this task (the
+      table `state` is a profile table).
+- [ ] **Step 6: Commit.** `git commit -m "feat(profile): profile store and view with state; subdivision from the police station"`
+
+## Task 28: API test world; the police stations of a district
+
+**Depends on:** Task 27. **Test cases:** TC-R1-12-18, TC-R1-12-21, TC-R1-12-23.
+
+**Files:**
+
+- Modify: `apps/api/src/masters/masters.controller.ts`, `packages/profile/src/masters/store.ts`
+  and `packages/profile/src/index.ts` (remove `listSubdivisions` and `listPoliceStations`: no
+  caller is left)
+- Modify (tests): `apps/api/test/profile-world.ts`, `apps/api/test/masters-routes.test.ts`,
+  `apps/api/test/account-routes.test.ts` (TC-R1-06-58)
+
+**Interfaces (exact):**
+
+```ts
+// masters.controller.ts: @Controller('candidate/v1/masters'), no @Public()
+@Get('districts')                        districts(@Req() req: Request): Promise<MasterItem[]>
+@Get('districts/:code/police-stations')  policeStations(@Param('code') code: string, @Req() req: Request): Promise<MasterItem[]>
+// The 2 methods with `subdivisions` in the path are removed. policeStations uses
+// listPoliceStationsOfDistrict. A code that isMasterCode refuses: 400. undefined: 404.
+```
+
+`profile-world.ts`: `PERS1`, `ADDR1`, `ADDR2` and the new `ADDR3` have the values of "Conventions
+of the tests (Part 2)". `MastersFile` gets `states`. The reset of each test also runs
+`delete from public.state` (after `district`).
+
+- [ ] **Step 1: Write the failing tests.** `apps/api/test/masters-routes.test.ts`:
+  - `it('TC-R1-12-21 hides inactive rows and refuses a bad code', ...)`: (a)
+    `GET /masters/districts/TD1/police-stations`: `200`, `res.text` exactly
+    `[{"code":"TP111","nameEn":"Asansol (North)","nameBn":"আসানসোল (উত্তর)"},{"code":"TP112","nameEn":"Asansol (South)","nameBn":"আসানসোল (দক্ষিণ)"},{"code":"TP121","nameEn":"Durgapur","nameBn":"দুর্গাপুর"}]`;
+    (b) `TD9` and (c) `TD3`: `expectError(res, 404, 'not_found')`; (d) `TD2`: the codes
+    `['TP211']`; (e) `GET /masters/districts/TD1/subdivisions` and (f)
+    `GET /masters/subdivisions/TS11/police-stations`: `404` `not_found`; (g)
+    `/masters/districts/TD1'%20OR%20'1'%3D'1/police-stations` and (h) `td1`:
+    `expectError(res, 400, 'bad_request')`. No `res.text` matches
+    `/stack|select |SQLSTATE|police_station|subdivision_code|district_code/i`.
+  - `it('TC-R1-12-23 gives no old list after a master load', ...)`: the first
+    `GET /masters/districts/TD1/police-stations` has `TP121`; after `loadFile(M1)`, the same `GET`
+    at once gives `200` and the codes `['TP113', 'TP111', 'TP112']` in this order.
+  - `it('TC-R1-12-18 a Bengali name in NFD and a name with SQL text are stored and given as text', ...)`:
+    the load of `M2` gives stdout
+    `{"event":"masters_loaded","inserted":0,"updated":1,"unchanged":18}`; `district` has 3 rows;
+    `name_bn` of `TP211` is the NFC text; `GET /masters/districts/TD2/police-stations` gives
+    `nameEn` `Kotwali'); DROP TABLE district;--` and the NFC `nameBn`, compared as `Buffer`.
+  - TC-R1-06-58 in `account-routes.test.ts`: remove the 2 routes with `subdivisions`; add
+    `GET /candidate/v1/masters/districts/:code/police-stations`.
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/masters-routes.test.ts`
+      Expected: FAIL: (a) gives `404`.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-18, TC-R1-12-21, TC-R1-12-23"`
+- [ ] **Step 4: Write the code.**
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile build && pnpm --filter @prb/profile test && pnpm --filter api exec vitest run test/masters-routes.test.ts test/account-routes.test.ts`
+      Expected: PASS, except TC-R1-12-22 (Task 29 changes it).
+- [ ] **Step 6: Commit.** `git commit -m "feat(api): police stations of a district; no subdivision routes"`
+
+## Task 29: The states route
+
+**Depends on:** Task 28. **Test cases:** TC-R1-12-22, TC-R1-12-29, TC-R1-12-83.
+
+**Files:**
+
+- Modify: `apps/api/src/masters/masters.controller.ts`
+- Modify (tests): `apps/api/test/masters-routes.test.ts`, `apps/api/test/profile-read.test.ts`,
+  `apps/api/test/account-routes.test.ts` (TC-R1-06-58)
+
+**Interfaces (exact):**
+
+```ts
+@Get('states') states(@Req() req: Request): Promise<MasterItem[]> // listStates; the first method
+```
+
+The route needs a session (`LoginGuard`; no `@Public()`). It has no cache. A database error gives 1
+log line `profile_read_failed` and `500`, as the other masters routes.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `masters-routes.test.ts`:
+    - `it('TC-R1-12-83 gives the active states sorted by the English name', ...)`: (a) with `K1`:
+      `200`; `content-type` `application/json; charset=utf-8`; `cache-control` `no-store`;
+      `res.text` exactly
+      `[{"code":"TST1","nameEn":"Test State One","nameBn":"পরীক্ষা রাজ্য এক"},{"code":"TUT1","nameEn":"Test Union Territory","nameBn":"পরীক্ষা কেন্দ্রশাসিত অঞ্চল"},{"code":"WB","nameEn":"West Bengal","nameBn":"পশ্চিমবঙ্গ"}]`;
+      each `nameBn` is equal to its `normalize('NFC')`. (b) no cookie:
+      `expectError(res, 401, 'unauthorized')`. (c) after `loadFile(M6)` (`TST1` `active` false),
+      the same `GET` at once: the codes `['TUT1', 'WB']`. (d)
+      `GET /masters/states/WB/districts`: `404` `not_found`.
+    - `it('TC-R1-12-22 needs a session, not an Origin', ...)`: the 3 routes `/masters/states`,
+      `/masters/districts`, `/masters/districts/TD1/police-stations` with (a) no cookie and (c) a
+      session that is idle 1801 s: `401` `unauthorized`; (b) `K1` and `origin: null`: `200`.
+  - `profile-read.test.ts`: `TC-R1-12-29`: add `GET /candidate/v1/masters/states` to the requests
+    on the admin group: `404` `not_found`. (This part passes at once: the admin group has no
+    masters module.)
+  - TC-R1-06-58: add `GET /candidate/v1/masters/states`. The list has 27 routes again (18 of
+    R1-06 and 9 of R1-12).
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/masters-routes.test.ts test/profile-read.test.ts`
+      Expected: FAIL: `GET /masters/states` gives `404`.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-22, TC-R1-12-29, TC-R1-12-83"`
+- [ ] **Step 4: Write the code.**
+- [ ] **Step 5: Run.** `pnpm --filter api exec vitest run test/masters-routes.test.ts test/profile-read.test.ts test/account-routes.test.ts`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(api): states route"`
+
+## Task 30: API tests of the 5 categories (guard task)
+
+**Depends on:** Tasks 22, 28. **Test cases:** TC-R1-12-30, TC-R1-12-34.
+
+**Files:**
+
+- Modify (tests): `apps/api/test/profile-personal.test.ts`
+
+No product code changes: the rule is in Task 22.
+
+- [ ] **Step 1: Change the tests.**
+  - `TC-R1-12-30`: the body has `category` `OBC`; the answer and the `new_value` of the
+    `audit_event` have `OBC`. The other assertions stay.
+  - `TC-R1-12-34`: (a) `gender` `other`: `[{ path: 'gender', code: 'value_not_allowed' }]`; (b)
+    `OBC-C`, (c) `obc`, (f) `OBC-A`, (g) `OBC-B`:
+    `[{ path: 'category', code: 'value_not_allowed' }]`; (d) `''`: `required`; (e) `transgender`
+    and `SC`: `200`, version 2; (h) `EWS`: `200`, version 3, `category` `EWS`. The refused
+    requests are in `expectNoChange`.
+  - Each other test of the file that has the text `OBC-A`: change it to `OBC`.
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/profile-personal.test.ts`
+      Expected: PASS (guard tests).
+- [ ] **Step 3: Show that the tests can fail.** Put `'OBC-A'` in `CATEGORIES` of `codes.ts`,
+      build `@prb/profile`, run step 2: TC-R1-12-34 (f) fails. Take `'EWS'` out: TC-R1-12-34 (h)
+      and TC-R1-12-30 do not fail for (h) only, so for TC-R1-12-30 change `OBC` to `OBC-B` in the
+      list: TC-R1-12-30 fails with `422`. Undo each change and build again. Write the 2 results
+      in the pull request text.
+- [ ] **Step 4: Commit.** `git commit -m "test: TC-R1-12-30, TC-R1-12-34 (guard tests, categories)"`
+
+## Task 31: API tests of the address with a state (guard task)
+
+**Depends on:** Tasks 27, 28. **Test cases:** TC-R1-12-25, TC-R1-12-42, TC-R1-12-43.
+
+**Files:**
+
+- Modify (tests): `apps/api/test/profile-address.test.ts`, `apps/api/test/profile-aadhaar.test.ts`
+  (TC-R1-12-25), `apps/api/test/profile-first-save.test.ts`
+- Modify: `apps/api/src/profile/profile.service.ts` (only the comment at the top of the file)
+
+No product code changes, except the comment: the code is in Tasks 25 to 27.
+
+- [ ] **Step 1: Change the tests.**
+  - `it('TC-R1-12-42 saves the permanent address with typed master columns', ...)`: `200`,
+    version 2. `address.permanent` has `state`
+    `{ code: 'WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true }`, `district` `TD1`,
+    `subdivision` `TS11`, `policeStation` `TP111` (each with `active` true), `districtName` null,
+    `policeStationName` null, and the 4 text values of `ADDR1`. `completeSections` contains
+    `address`. The row: `perm_state_code` `WB`, `perm_district_code` `TD1`,
+    `perm_subdivision_code` `TS11`, `perm_police_station_code` `TP111`, `perm_district_name` and
+    `perm_police_station_name` null, `comm_same_as_perm` true, the 10 `comm_` columns null. 1
+    `audit_event` `profile.address_update`: `new_value` is
+    `{ permanent: ADDR1, communicationSameAsPermanent: true }`; `Object.keys` of
+    `new_value.permanent` are the 9 keys; the JSON text of `old_value` and `new_value` has no
+    `subdivisionCode`. 1 `audit_change` `UPDATE` row.
+  - `it('TC-R1-12-43 saves another address for communication with Bengali text', ...)`: (a)
+    `200`, version 3, `address.communication.line` equal to `১২ স্টেশন রোড, কৃষ্ণনগর` as `Buffer`;
+    the row has `comm_state_code` `WB`, `comm_district_code` `TD2`, `comm_subdivision_code`
+    `TS21`, `comm_police_station_code` `TP211`. (b)
+    `[{ path: 'communication', code: 'not_allowed' }]`. (c)
+    `[{ path: 'communication', code: 'required' }]`. (b), (c) in `expectNoChange`.
+  - `it('TC-R1-12-25 the full profile gives the last 4 digits and no secret', ...)` in
+    `profile-aadhaar.test.ts`: `version` 5; `aadhaar` `toStrictEqual({ last4: '2346' })`;
+    `address.permanent.state` is the `WB` object; `district`, `subdivision` (`TS11`) and
+    `policeStation` have the form `{ code, nameEn, nameBn, active: true }`; `districtName` and
+    `policeStationName` null; `communicationSameAsPermanent` true; `communication` null;
+    `completeSections` `['personal', 'contact', 'address', 'education', 'languages']`. `res.text`
+    and the headers contain no secret text and no key ID; `res.text` does not match
+    `/cipher|keyId/i`.
+  - `profile-first-save.test.ts`: `TC-R1-12-42 (first save)`: the body has the new form; the row
+    has `perm_state_code` `WB` and `perm_subdivision_code` `TS11`.
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/profile-address.test.ts -t "TC-R1-12-4[23]" && pnpm --filter api exec vitest run test/profile-aadhaar.test.ts test/profile-first-save.test.ts`
+      Expected: PASS (guard tests). The tests of `profile-aadhaar.test.ts` pass, because `FULL`
+      uses the new `ADDR1`.
+- [ ] **Step 3: Show that the tests can fail.** In `buildProfileView`, leave out the key `state`
+      of an address; build `@prb/profile`; TC-R1-12-42 and TC-R1-12-25 fail. Undo. In
+      `writeSection`, write `comm_state_code` as null always; TC-R1-12-43 (a) fails (`500`, the
+      check of the table). Undo and build. Write the results in the pull request text.
+- [ ] **Step 4: Commit.** `git commit -m "test: TC-R1-12-25, TC-R1-12-42, TC-R1-12-43 (guard tests, address with state)"`
+
+## Task 32: API tests: the subdivision of the police station; master errors (guard task)
+
+**Depends on:** Task 31. **Test cases:** TC-R1-12-44, TC-R1-12-45, TC-R1-12-87.
+
+**Files:**
+
+- Modify (tests): `apps/api/test/profile-address.test.ts`
+
+- [ ] **Step 1: Change the tests.**
+  - `it('TC-R1-12-44 refuses a police station of another district', ...)`: `PUT` address,
+    version 2, same `true`, `permanent` = `ADDR1` with: (a) `policeStationCode` `TP211`:
+    `expectFieldErrors(res, [{ path: 'permanent.policeStationCode', code: 'master_mismatch' }])`;
+    (b) the extra key `subdivisionCode: 'TS11'`: `expectError(res, 400, 'bad_request')`; (c)
+    `TP999`: `master_unknown` on `permanent.policeStationCode`; (d) `districtCode` `TD2`:
+    `master_mismatch` on `permanent.policeStationCode`; (e) same `false` and `communication` =
+    `ADDR2` with `TP111`: `master_mismatch` on `communication.policeStationCode`; (f)
+    `districtCode` `TD8`: `permanent.districtCode` `master_unknown`, then
+    `permanent.policeStationCode` `master_mismatch`. All in `expectNoChange`.
+  - `it('TC-R1-12-45 refuses an inactive master row', ...)`: (a) `TP119`: 1 item
+    `permanent.policeStationCode` `master_inactive`; (b) `TP191`: the same 1 item; (c) `TD9` and
+    `TP911`: `permanent.districtCode` `master_inactive`, then `permanent.policeStationCode`
+    `master_inactive`. All in `expectNoChange`.
+  - `it('TC-R1-12-87 the stored subdivision is the subdivision of the police station', ...)`:
+    `A1` with `PERS1`, version 1. (a) version 1, `ADDR1`: `200`, version 2, the row has
+    `perm_subdivision_code` `TS11`, `address.permanent.subdivision` is
+    `{ code: 'TS11', nameEn: 'Asansol Sadar', nameBn: 'আসানসোল সদর', active: true }`. (b) version
+    2, `TP121`: `200`, version 3, the row has `TS12` and `TP121`; the `audit_change` row has
+    `perm_subdivision_code` `TS11` in `old_row` and `TS12` in `new_row`; the JSON text of
+    `old_value` and `new_value` of the `audit_event` has no `subdivisionCode`. (c) version 3,
+    `TP211`: `master_mismatch` on `permanent.policeStationCode`, in `expectNoChange`. (d)
+    `loadFile(M7)` (`TS12` `active` false), then `GET`: `200`, `address.permanent.subdivision`
+    has `code` `TS12` and `active` false, `completeSections` has no `address`. (e) version 3,
+    `TP121` and `postOffice` `Ushagram Bazar`: `master_inactive` on
+    `permanent.policeStationCode`, in `expectNoChange`. (f) version 3, `ADDR1`: `200`, version 4,
+    `perm_subdivision_code` `TS11`, `completeSections` has `address`.
+  - Keep the intent of TC-R1-12-40, -46, -47, -48, -49 of this file and give their bodies the new
+    form (no `subdivisionCode`; the keys `stateCode`, `districtName`, `policeStationName`).
+    TC-R1-12-48: the pattern of "no technical detail" also has `perm_|comm_`.
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/profile-address.test.ts`
+      Expected: PASS (guard tests).
+- [ ] **Step 3: Show that the tests can fail.** (1) In `checkAddressMasters`, give no
+      `master_mismatch`: TC-R1-12-44 (a) fails (`500` from the foreign key). (2) Take `ps.active`
+      out of `p_active`: TC-R1-12-45 (b) fails. (3) In the update statement of the address, take
+      `perm_subdivision_code` out of the `set` list: TC-R1-12-87 (b) fails. Undo each change and
+      build `@prb/profile`. Write the 3 results in the pull request text.
+- [ ] **Step 4: Commit.** `git commit -m "test: TC-R1-12-44, TC-R1-12-45, TC-R1-12-87 (guard tests, masters of an address)"`
+
+## Task 33: API tests of an address in another state (guard task)
+
+**Depends on:** Task 32. **Test case:** TC-R1-12-84.
+
+**Files:**
+
+- Create (tests): `apps/api/test/profile-address-state.test.ts`
+- Modify (tests): each other file of `apps/api/test` that has a body with `subdivisionCode` or an
+  assertion on an address (search for `subdivisionCode`, `subdivision_code` and `OBC-A`):
+  `profile-cross.test.ts`, `profile-secrets.test.ts`, `profile-access.test.ts`
+
+- [ ] **Step 1: Write the tests.** `profile-address-state.test.ts`:
+      `it('TC-R1-12-84 an address in another state has free-text names and no master codes', ...)`:
+      `A1` with `PERS1`, version 1. Each request: `PUT` address with `K1`, the current version,
+      same `true`. (a) `ADDR3`: `200`, version 2; `address.permanent` is `toStrictEqual`
+      `{ state: { code: 'TST1', nameEn: 'Test State One', nameBn: 'পরীক্ষা রাজ্য এক', active: true }, line: '45 Lake View Road', district: null, districtName: 'Sample District', subdivision: null, policeStation: null, policeStationName: 'Sample Town', postOffice: 'Sample Town', pinCode: '560001', railwayStation: 'Sample Town Halt' }`;
+      `completeSections` has `address`; the row has `perm_state_code` `TST1`, the 3 code columns
+      null and the 2 names; 1 `audit_event` `profile.address_update`. (b) to (s): the `fields` or
+      the `400` of the test-case file, exactly: (b) `permanent.districtCode` `not_allowed`; (c)
+      `permanent.policeStationCode` `not_allowed`; (d), (e) `permanent.districtName` `required`;
+      (f) `200`; (g) `permanent.districtName` `too_long`, then `permanent.policeStationName`
+      `too_long`; (h) `200`, the 2 names in the row and in the answer are equal to the NFC text
+      as `Buffer`; (i) `permanent.policeStationName` `required`; (j) `permanent.districtName`
+      `not_allowed`; (k) `permanent.policeStationName` `not_allowed`; (l)
+      `permanent.districtCode` `required`; (m) `permanent.policeStationCode` `required`; (n)
+      `permanent.stateCode` `master_inactive`; (o) `permanent.stateCode` `master_unknown`; (p)
+      `permanent.stateCode` `required`; (q), (s) `400` `bad_request`; (r) `permanent.pinCode`
+      `pin_invalid`. (t) after (a): `ADDR1`: `200`; the row has `WB`, `TD1`, `TS11`, `TP111` and
+      the 2 name columns null; the `audit_change` row has the 2 names in `old_row` and JSON null
+      in `new_row`. Each refused request is in `expectNoChange`. No answer is `500`.
+- [ ] **Step 2: Run.** `pnpm --filter api test`
+      Expected: PASS for all files (the first full pass of `apps/api` after Task 21). The tests
+      of TC-R1-12-59 and TC-R1-12-60 still expect `500`: Task 34 changes them.
+- [ ] **Step 3: Show that the test can fail.** In `checkAddress`, give no `not_allowed` for
+      `districtCode` of another state; build `@prb/profile`: (b) fails. Undo and build. Write the
+      result in the pull request text.
+- [ ] **Step 4: Commit.** `git commit -m "test: TC-R1-12-84 (guard test, address in another state)"`
+
+## Task 34: A read with an unreadable Aadhaar number gives `200`
+
+**Depends on:** Task 33. **Test cases:** TC-R1-12-59, TC-R1-12-60.
+
+**Files:**
+
+- Create: `apps/api/src/profile/aadhaar-reader.ts`
+- Modify: `apps/api/src/profile/profile.service.ts`, `packages/profile/src/profile/view.ts`,
+  `packages/profile/src/index.ts`
+- Create (tests): `apps/api/test/profile-bad.ts`
+- Modify (tests): `apps/api/test/profile-keys.test.ts`,
+  `packages/profile/test/profile-view.unit.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// packages/profile/src/profile/view.ts
+export type AadhaarView = { last4: string } | { unreadable: true };
+// ProfileView.aadhaar: AadhaarView | null
+// buildProfileView input: `aadhaar: AadhaarView | null` replaces `aadhaarLast4: string | null`.
+
+// apps/api/src/profile/aadhaar-reader.ts
+export type StoredAadhaar =
+  { state: 'none' } | { state: 'readable'; number: string } | { state: 'unreadable' };
+// 1 reader for each request. read() decrypts the stored value with decryptAadhaar. An
+// AadhaarCryptoError gives { state: 'unreadable' } and 1 log line (level error):
+//   { event: 'aadhaar_decrypt_failed', accountId, keyId: stored.keyId, requestId }
+// The reader writes this line at most 1 time. It keeps the result for the same key ID and bytes,
+// so a second read of the same value does not decrypt again. Each other error goes to the caller.
+export class AadhaarReader {
+  constructor(ring: AadhaarKeyRing, logger: Logger, requestId: string, accountId: string);
+  read(stored: AadhaarCipherText | null): StoredAadhaar;
+}
+// none: null. readable: { last4: number.slice(-4) }. unreadable: { unreadable: true }.
+export function aadhaarViewOf(stored: StoredAadhaar): AadhaarView | null;
+
+// apps/api/test/profile-bad.ts
+export type BadKind = 'k9' | 'bit' | 'copy';
+export function bad(
+  w: ProfileWorld,
+  kind: BadKind,
+  accountId: string,
+  fromAccountId?: string, // required for 'copy'
+): Promise<void>;
+```
+
+In this task only `ProfileService.read` uses the reader:
+`aadhaarViewOf(reader.read(row?.aadhaar ?? null))`. The method `save` and its helpers `last4Of`
+and `decrypt` stay (Task 35 changes them); `save` gives `{ last4 }` or null to the view. The log
+line has no error field, no `err`, no `stack` and no message of the error.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `profile-view.unit.test.ts`:
+    `it('TC-R1-12-60 (view) the view has last4, the unreadable flag or null', ...)`:
+    `buildProfileView` with `aadhaar` `{ unreadable: true }` gives `aadhaar` exactly
+    `{ unreadable: true }`; with `{ last4: '2346' }` gives it; with null gives null. Aadhaar does
+    not change `completeSections`.
+  - `profile-keys.test.ts`:
+    - `it('TC-R1-12-59 an old key ID decrypts after a key change; a missing key gives the flag', ...)`:
+      (a) and (b) as today. (c) `C` with `k2:<KEY2>` only: `A1`: `200`, `{ last4: '1012' }`.
+      `A2`: `200`; `aadhaar` `toStrictEqual({ unreadable: true })`; `personal` has the values of
+      `PERS1`; `version` 2; exactly 1 log line `aadhaar_decrypt_failed` with `accountId` `u2` and
+      `keyId` `k1`; the row of `A2` is the same (`k1` and the bytes). No log field value contains
+      `KEY1` or `KEY2`.
+    - `it('TC-R1-12-60 a copied or changed ciphertext gives the flag and no digit', ...)`:
+      `FULL(A1)`, and `FULL(A2)` with `AA2`. (a) `bad(w, 'copy', u2, u1)`, `GET` with `K2`; (b)
+      as `prb_migrator`: 1 bit of the last byte (byte 39) of the bytes of `u1`, `GET` with `K1`;
+      (c) `bad(w, 'k9', u1)`, `GET` with `K1`. Each: `200`; `aadhaar`
+      `toStrictEqual({ unreadable: true })`; `completeSections` has the 5 names; each other
+      section has its values; `res.text` contains no `2346` and no `last4`. Each `GET` gives
+      exactly 1 line `aadhaar_decrypt_failed` for its `requestId`; `Object.keys` of the line are
+      exactly the base fields plus `event`, `accountId`, `keyId`, `requestId` (`accountId` `u2`,
+      `u1`, `u1`; `keyId` `k2`, `k2`, `k9`). No line `profile_read_failed`. No line has a level
+      above `error`. The profile row and the audit counts are the same before and after each
+      `GET`. The `audit_change` rows of the SQL changes have only the marker for
+      `aadhaar_ciphertext`.
+    - Change the helper `expectDecryptFailed` to `expectUnreadable` with these assertions.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/profile-view.unit.test.ts; pnpm --filter api exec vitest run test/profile-keys.test.ts`
+      Expected: FAIL: the view has no `aadhaar` value; each `GET` gives `500`.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-59, TC-R1-12-60"`
+- [ ] **Step 4: Write the code.** Leave the test `TC-R1-12-60 (save)` as it is in this task (a
+      save still gives `500`).
+- [ ] **Step 5: Run.** `pnpm --filter @prb/profile build && pnpm --filter @prb/profile test && pnpm --filter api test`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(api): a profile read with an unreadable Aadhaar number gives a flag, not 500"`
+
+## Task 35: Saves with an unreadable Aadhaar number
+
+**Depends on:** Task 34. **Test cases:** TC-R1-12-77, TC-R1-12-78, TC-R1-12-79.
+
+**Files:**
+
+- Modify: `apps/api/src/profile/profile.service.ts`
+- Create (tests): `apps/api/test/profile-unreadable.test.ts`
+- Modify (tests): `apps/api/test/profile-keys.test.ts` (delete the test `TC-R1-12-60 (save)`:
+  TC-R1-12-79 replaces it)
+
+**Interfaces (exact):** in `profile.service.ts`:
+
+```ts
+interface SavePlan {
+  section: SectionChange['section'];
+  action: string;
+  // stored: the stored number through the reader of the request. A plan calls it only when it
+  // needs the number.
+  diff(row: ProfileRow | undefined, stored: () => StoredAadhaar): SectionDiff | null;
+  change(accountId: string): SectionChange;
+  masters?: MasterCheck;
+  // The Aadhaar value of the answer after a write; undefined: the stored number does not change.
+  aadhaarAfter?: AadhaarView | null;
+}
+```
+
+Rules (exact):
+
+- `save` makes 1 `AadhaarReader`. It gives `() => reader.read(row?.aadhaar ?? null)` to
+  `plan.diff`. The old step "a stored number that does not decrypt stops the change" goes away.
+  The helpers `last4Of` and `decrypt` go away.
+- The view of an answer (`unchanged`, and after a write when `aadhaarAfter` is undefined) uses
+  `aadhaarViewOf(reader.read(row?.aadhaar ?? null))`. `save` calls this only when it builds a
+  view. So a request that gives `409` does not decrypt for the view.
+- Removal (`aadhaar` null): `diff` does not call `stored`. No stored value: null (no write). A
+  stored value: `{ oldValue: { aadhaar: AADHAAR_AUDIT_MARKER }, newValue: { aadhaar: null } }`.
+  `aadhaarAfter` is null.
+- A number: `diff` calls `stored()` 1 time. `none`: `{ aadhaar: null }` then the marker.
+  `readable` and the same number: null (no write, no new encryption). `readable` and another
+  number, or `unreadable`: the marker then the marker. `aadhaarAfter` is
+  `{ last4: number.slice(-4) }`.
+- Each other section: `diff` does not call `stored`. The write statements do not name the 2
+  Aadhaar columns (as today).
+- After `VersionMoved`, `plan.diff(fresh, ...)` uses the same reader.
+- A request never gives `500` because of the decryption, and never writes `profile_update_failed`
+  for it.
+
+- [ ] **Step 1: Write the failing tests.** `profile-unreadable.test.ts` (a log recorder on `C`;
+      the helper `bad`):
+  - `it('TC-R1-12-77 the removal works with no decryption', ...)`: 3 rounds (`k9`, `bit`,
+    `copy`), each from a new `FULL(A1)` and `FULL(A2)` with `AA2`. (a) `PUT` aadhaar,
+    `{ version: 5, aadhaar: null }`: `200`, version 6, `aadhaar` null; the 2 columns of `u1` are
+    null; 1 `audit_event` `profile.aadhaar_remove` with `old_value`
+    `{ aadhaar: { redacted: true, changed: true } }` and `new_value` `{ aadhaar: null }`; the
+    `audit_change` row has the marker in `old_row` and JSON null in `new_row`; 1 log line
+    `profile_updated` with `section` `aadhaar`, `result` `changed`; no line
+    `aadhaar_decrypt_failed` and no `profile_update_failed` for the request. (b) the same with
+    version 6: `200`, version 6, in `expectNoChange`, 1 line `profile_updated` with `result`
+    `unchanged`. (c) a 4th round from `bit`: version 4: `expectError(res, 409, 'profile_changed')`
+    in `expectNoChange`; no line `aadhaar_decrypt_failed`. In each round the row of `u2` is the
+    same as before.
+  - `it('TC-R1-12-78 a new number replaces an unreadable number', ...)`: the same 3 rounds. (a)
+    `{ version: 5, aadhaar: '4567 8901 2341' }`: `200`, version 6, `aadhaar`
+    `toStrictEqual({ last4: '2341' })`; `aadhaar_key_id` `k2`; 40 new bytes; the test decrypts
+    them with `KEY2` and the additional data `aadhaar:v1:<u1>:k2` and gets `456789012341`; 1
+    `audit_event` `profile.aadhaar_set` with the marker in `old_value` and in `new_value`;
+    exactly 1 line `aadhaar_decrypt_failed` (the keys of TC-R1-12-60; `keyId` `k9`, `k2`, `k2`
+    for the 3 rounds) and 1 line `profile_updated` with `result` `changed`. (b) the same request
+    again with version 5: `200`, version 6, in `expectNoChange`; no line
+    `aadhaar_decrypt_failed`. (c) a 4th round from `bit`: version 5 and `2341 2341 2346`: `200`,
+    version 6, `{ last4: '2346' }`, new bytes with `k2`. (d) a 5th round from `k9`: version 4 and
+    `4567 8901 2341`: `409` `profile_changed` in `expectNoChange`. In the `copy` round: no
+    `res.text` of a request of `A1` contains `1012`, and the row of `u2` still decrypts to `AA2`.
+  - `it('TC-R1-12-79 a save of another section does not touch the Aadhaar columns', ...)`:
+    `FULL(A1)`, `FULL(A2)` with `AA2`, `bad(w, 'bit', u1)`. `X0` = the bytes and the key ID of
+    `u1`. With `K1` and the current version: (a) personal with `fatherName`
+    `SUBRATA KUMAR MONDAL`; (b) address with `ADDR2`, same `true`; (c) education `[]`; (d)
+    languages `[{ language: 'bengali', ability: 'read_write_speak' }]`: `200`, versions 6, 7, 8,
+    9; each answer has `aadhaar` `toStrictEqual({ unreadable: true })` and the new values of the
+    section; after each, the 2 columns are equal to `X0` (the bytes as `Buffer`); each
+    `audit_change` row has `{ redacted: true, changed: false }` for `aadhaar_ciphertext` in
+    `old_row` and `new_row`, and the same `aadhaar_key_id` in both; no `old_value` or `new_value`
+    of the 4 `audit_event` rows has the key `aadhaar`. (e) the request of (a) again with version
+    5: `200`, version 9, in `expectNoChange`, `{ unreadable: true }`. (f) from a new `FULL(A1)`
+    with `bad(w, 'k9', u1)`: the request of (a): `200`, version 6, the same checks. Each of the 6
+    requests gives exactly 1 line `aadhaar_decrypt_failed` for its `requestId`, no
+    `profile_update_failed`, and no status `500`.
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/profile-unreadable.test.ts`
+      Expected: FAIL: each request on a row with an unreadable number gives `500`.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-77, TC-R1-12-78, TC-R1-12-79"`
+- [ ] **Step 4: Write the code.** Change the comment at the top of `profile.service.ts`.
+- [ ] **Step 5: Run.** `pnpm --filter api test` Expected: PASS (also TC-R1-12-53 to -58 and
+      TC-R1-12-10: the Aadhaar route did not change for a readable number).
+- [ ] **Step 6: Commit.** `git commit -m "feat(api): removal, replace and other saves work with an unreadable Aadhaar number"`
+
+## Task 36: The secret search with the new flows (guard task)
+
+**Depends on:** Task 35. **Test case:** TC-R1-12-61.
+
+**Files:**
+
+- Modify (tests): `apps/api/test/profile-secrets.test.ts`
+
+- [ ] **Step 1: Change the test.**
+      `it('TC-R1-12-61 the Aadhaar number is only in the column aadhaar_ciphertext', ...)`: add
+      the flows of TC-R1-12-77, TC-R1-12-78 and TC-R1-12-79 (1 round each, with `bad`) and the
+      `GET` requests of TC-R1-12-59 and TC-R1-12-60 to the flows of the test. The places that
+      the test reads do not change. New assertion: each answer body with the key `aadhaar` has
+      null, an object with only the key `last4` (4 digits), or exactly `{ unreadable: true }`.
+      `expectNoSecret` uses `secretTexts(world)`, read after each flow (the stored bytes change).
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/profile-secrets.test.ts`
+      Expected: PASS (guard test).
+- [ ] **Step 3: Show that the test can fail.** In `AadhaarReader`, add `keyId` and the hex of the
+      bytes as a field `bytes` to the log line: the test fails. Undo. Write the result in the
+      pull request text.
+- [ ] **Step 4: Commit.** `git commit -m "test: TC-R1-12-61 (guard test, flows with an unreadable number)"`
+
+## Task 37: A lone surrogate gives `422` at the API (guard task)
+
+**Depends on:** Tasks 22, 33. **Test case:** TC-R1-12-89.
+
+**Files:**
+
+- Create (tests): `apps/api/test/profile-surrogate.test.ts`
+
+No product code changes: the rule is in Tasks 22 and 25.
+
+- [ ] **Step 1: Write the test.**
+      `it('TC-R1-12-89 a lone surrogate in a text field gives 422, not 500', ...)`: a log
+      recorder on `C`. `A1` with `PERS1`, `ADDR1` and `EDU1`, version 3. Each body is a raw JSON
+      text with the escape as written (for example the 6 characters `\ud800`): build the text
+      with `JSON.stringify` of the valid body and replace a marker text with the escape; send it
+      with `world.put(section, K1, text, { headers: { 'Content-Type': 'application/json' } })`.
+      (a) `fatherName` `"SUBRATA \ud800"`:
+      `expectFieldErrors(res, [{ path: 'fatherName', code: 'name_invalid' }])`. (b) `motherName`
+      `"\udc00"`: `motherName` `name_invalid`. (c) `permanent.line` `"12/3 Road \ud800"`; (d)
+      `permanent.postOffice` `"Usha\udfffgram"`; (e) `permanent.railwayStation` `"\ude00\ud83d"`;
+      (f) `permanent` = `ADDR3` with `districtName` `"Sample \ud800"`; (g) `items.0.board`
+      `"WB \ud800 Board"`; (h) `items.0.rollNumber` `"0412\udbff"`: each
+      `[{ path: <the path>, code: 'invalid_character' }]`. (i) `aadhaar`
+      `"2341 2341 234\ud800"`: `res.body` `toStrictEqual({ error: 'aadhaar_invalid', requestId })`
+      with `422`. (j) `permanent.districtCode` `"TD1\ud800"`: `400` `bad_request`. (k)
+      `permanent.line` `"12/3 Road 😀"`: `200`; `convert_to(perm_line, 'UTF8')` ends with the
+      bytes `f0 9f 98 80`. (a) to (j) are in `expectNoChange`. After all requests: the JSON text
+      of the profile row has no U+FFFD; no status is `500`; no log line `profile_update_failed`.
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/profile-surrogate.test.ts`
+      Expected: PASS (guard test).
+- [ ] **Step 3: Show that the test can fail.** Take the range `0xD800..0xDFFF` out of
+      `isForbidden` of `text.ts`; build `@prb/profile`: (c) fails (`500`, or `200` with U+FFFD in
+      the row). Undo and build. Write the result in the pull request text.
+- [ ] **Step 4: Commit.** `git commit -m "test: TC-R1-12-89 (guard test, lone surrogate)"`
+
+## Task 38: Portal texts and keys
+
+**Depends on:** Tasks 22, 25. **Test case:** TC-R1-12-82.
+
+**Files:**
+
+- Modify: `packages/ui/i18n/en.json`, `packages/ui/i18n/bn.json`,
+  `apps/portal/components/profile/messages.ts`
+- Modify (tests): `apps/portal/test/profile-messages.test.ts`
+
+**Interfaces (exact):** `CATEGORY_KEYS` has the keys `UR`, `SC`, `ST`, `OBC`, `EWS`, in this
+order, with the values `profile.category.<code>`. `ERROR_KEYS` loses the 4 keys
+`profile.error.subdivisionCode.*` and gets the new keys below.
+
+New keys (`en.json`; `bn.json` gets each key):
+
+| Key                                                 | English text                                           |
+| --------------------------------------------------- | ------------------------------------------------------ |
+| `profile.category.OBC`                              | Other Backward Classes (OBC)                           |
+| `profile.category.EWS`                              | Economically Weaker Sections (EWS)                     |
+| `profile.aadhaar.unreadable`                        | We cannot read your Aadhaar number. Enter it again.    |
+| `profile.aadhaar.enterAgain`                        | Enter it again                                         |
+| `profile.field.state`                               | State                                                  |
+| `profile.select.state`                              | Select state                                           |
+| `profile.error.stateCode.required`                  | Select your state                                      |
+| `profile.error.stateCode.master_unknown`            | This state is not in the list now. Select another one. |
+| `profile.error.stateCode.master_inactive`           | This state is not in the list now. Select another one. |
+| `profile.error.districtName.required`               | Enter your district                                    |
+| `profile.error.policeStationName.required`          | Enter your police station                              |
+| `profile.error.districtName.too_long`,              | The words of `profile.error.postOffice.too_long`,      |
+| `profile.error.policeStationName.too_long`          | with the name of the field                             |
+| `profile.error.districtName.invalid_character`,     | The words of                                           |
+| `profile.error.policeStationName.invalid_character` | `profile.error.postOffice.invalid_character`           |
+| `profile.error.districtCode.not_allowed`,           | This field is not used for the state that you          |
+| `profile.error.policeStationCode.not_allowed`,      | selected                                               |
+| `profile.error.districtName.not_allowed`,           |                                                        |
+| `profile.error.policeStationName.not_allowed`       |                                                        |
+
+Changed key: `profile.error.policeStationCode.master_mismatch` is
+`Select a police station of the chosen district`.
+
+Removed keys (both files): `profile.category.OBC-A`, `profile.category.OBC-B`,
+`profile.field.subdivision`, `profile.select.subdivision`, and the 4 keys
+`profile.error.subdivisionCode.*`.
+
+Bengali texts (`bn.json`). TC-R1-12-82 gives 3: `profile.category.OBC` `অন্যান্য অনগ্রসর শ্রেণি
+(ওবিসি)`; `profile.category.EWS` `আর্থিকভাবে দুর্বল শ্রেণি (ইডব্লিউএস)`;
+`profile.gender.transgender` `রূপান্তরকামী` (it is in the file now; the test pins it). Proposals of
+the planner (P31): `profile.aadhaar.unreadable` `আমরা আপনার আধার নম্বর পড়তে পারছি না। আবার লিখুন।`;
+`profile.aadhaar.enterAgain` `আবার লিখুন`; `profile.field.state` `রাজ্য`. For each other new key,
+write the Bengali text in the words of the `bn.json` text of the same key for the district (for
+example `profile.select.district`, `profile.error.districtCode.required`), with `রাজ্য` (state),
+`জেলা` (district) or `থানা` (police station). Each Bengali value is NFC.
+
+- [ ] **Step 1: Write the failing tests.** `apps/portal/test/profile-messages.test.ts`:
+  - `it('TC-R1-12-82 the category, gender, state and Aadhaar texts are in en and bn', ...)`:
+    `CATEGORIES` is `toStrictEqual(['UR', 'SC', 'ST', 'OBC', 'EWS'])`; `GENDERS` is
+    `toStrictEqual(['male', 'female', 'transgender'])`; `Object.keys(CATEGORY_KEYS)` is the same
+    5 codes in this order. `en.json`: the 5 texts `Unreserved (UR)`, `Scheduled Caste (SC)`,
+    `Scheduled Tribe (ST)`, `Other Backward Classes (OBC)`, `Economically Weaker Sections (EWS)`.
+    `bn.json`: the same 5 keys; the 2 texts of TC-R1-12-82 for `OBC` and `EWS`; each value is
+    equal to its `normalize('NFC')` and matches `/[ঀ-৿]/`. No key of the 2 files starts
+    with `profile.category.OBC-`. `bn.json` `profile.gender.transgender` is `রূপান্তরকামী`. The
+    keys `profile.aadhaar.unreadable`, `profile.aadhaar.enterAgain` and `profile.field.state` are
+    in both files, with a Bengali letter in the `bn.json` value. No key of the 2 files has the
+    text `subdivision`.
+  - In the same test: for each pair of field and code that TC-R1-12-84, TC-R1-12-87 and
+    TC-R1-12-89 give, `errorKey('address', path, code)` (or the section of the pair) is not
+    `profile.error.generic`, and the key is in both files. The pairs: `districtCode`
+    `not_allowed`, `required`; `policeStationCode` `not_allowed`, `required`, `master_mismatch`,
+    `master_inactive`; `districtName` `required`, `too_long`, `not_allowed`, `invalid_character`;
+    `policeStationName` `required`, `too_long`, `not_allowed`; `stateCode` `required`,
+    `master_unknown`, `master_inactive`; `pinCode` `pin_invalid`; `fatherName` `name_invalid`;
+    `motherName` `name_invalid`; `line`, `postOffice`, `railwayStation`, `board`, `rollNumber`
+    `invalid_character`.
+  - Change `TC-R1-12-68 (texts) ...`: the paths of the address form have no `subdivisionCode`,
+    and have `stateCode`, `districtName` and `policeStationName`.
+- [ ] **Step 2: Run.** `pnpm --filter portal exec vitest run test/profile-messages.test.ts`
+      Expected: FAIL: `CATEGORY_KEYS` has `OBC-A`; the key `profile.category.EWS` is not there.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-82"`
+- [ ] **Step 4: Write the code.** The 2 JSON files and `messages.ts`.
+- [ ] **Step 5: Run.** `pnpm --filter @prb/ui test && pnpm --filter portal exec vitest run test/profile-messages.test.ts`
+      Expected: PASS. (`pnpm --filter portal typecheck` fails until Task 40.)
+- [ ] **Step 6: Commit.** `git commit -m "feat(portal): texts for 5 categories, the state and an unreadable Aadhaar number"`
+
+## Task 39: Portal address form: state select, no subdivision select
+
+**Depends on:** Tasks 29, 38. **Test cases:** TC-R1-12-68, TC-R1-12-69, part of TC-R1-12-64.
+
+**Files:**
+
+- Modify: `apps/portal/lib/candidate-api.client.ts`,
+  `apps/portal/components/profile/MasterSelects.tsx`, `AddressFields.tsx`, `AddressForm.tsx`
+- Modify (tests): `apps/portal/e2e/profile/world.ts`, `address-form.spec.ts`,
+  `apps/portal/test/profile-client.test.ts`, `apps/portal/test/profile-rules.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// candidate-api.client.ts
+export type MastersPath = 'states' | 'districts' | `districts/${string}/police-stations`;
+
+// MasterSelects.tsx
+// The stored place of an address. '' is "no value".
+export interface AddressPlace {
+  stateCode: string;
+  districtCode: string;
+  policeStationCode: string;
+  districtName: string;
+  policeStationName: string;
+}
+export interface MasterSelectsProps {
+  lang: Lang;
+  prefix: string;
+  stored: AddressPlace | undefined;
+  errorOf: (field: string) => string | undefined;
+  children?: ReactNode;
+}
+```
+
+Rules (exact):
+
+- `MasterSelects` shows, in this order: the select `State` (`${prefix}.stateCode`, the list of
+  `loadMasters('states')`, the empty option `Select state`), then the district field, then the
+  police station field.
+- No state is selected: `District` and `Police station` are 2 disabled selects with only their
+  empty option.
+- The state is `WEST_BENGAL_STATE_CODE` (import it from `@prb/profile/rules`; no text `'WB'` in
+  `apps/portal`): `District` is a select (`${prefix}.districtCode`, the list of
+  `loadMasters('districts')`). `Police station` is a select (`${prefix}.policeStationCode`, the
+  list of ``loadMasters(`districts/${code}/police-stations`)``). It is disabled until a district
+  is selected. A change of the district gives it a new React `key`, so it has no selected value.
+- Another state: `District` and `Police station` are 2 `TextField` (`${prefix}.districtName`,
+  `${prefix}.policeStationName`), empty or with the stored names. The page has no select for them.
+- A change of the state gives the 2 lower fields a new `key`.
+- The page has no field with the label `Subdivision`.
+- A stored code that is not in its list shows as no selection. A list that does not load shows
+  the notice `profile.mastersFailed`, and its select stays disabled.
+- `AddressForm.addressOf` builds an `AddressInput`: `stateCode` `''` gives null. For West Bengal:
+  an empty code gives null, and the 2 names are null. For another state: the 2 codes are null, and
+  the 2 names are the texts of the fields. For no state: the 4 values are null.
+- The browser check is `checkAddress` of `@prb/profile/rules` only. 1 filter stays: when
+  `${prefix}.districtCode` has the code `required`, the form drops the `required` error of
+  `${prefix}.policeStationCode` (that select is disabled, so a link to it does nothing).
+- `AddressFields` gives `stored` from the view: the codes of `state`, `district`, `policeStation`
+  (or `''`), and `districtName`, `policeStationName` (or `''`).
+
+`e2e/profile/world.ts`: `PERS1`, `ADDR1`, `ADDR2` and the new `ADDR3` have the values of
+"Conventions of the tests (Part 2)". `reset()` also runs `delete from public.state` (after
+`district`).
+
+- [ ] **Step 1: Write the failing tests.**
+  - `apps/portal/test/profile-client.test.ts`: `TC-R1-12-69 (client) ...`: `loadMasters('states')`
+    and `loadMasters('districts/TD1/police-stations')` call
+    `/candidate/v1/masters/states` and `/candidate/v1/masters/districts/TD1/police-stations`.
+  - `apps/portal/test/profile-rules.test.ts`: `TC-R1-12-64 (portal sources) ...`: add: no source
+    file of `apps/portal` (without `e2e` and `test`) contains `'WB'`, `"WB"` or `` `WB` ``;
+    `MasterSelects.tsx` and `AddressForm.tsx` import from `@prb/profile/rules`; no source file
+    contains `subdivision` (any letter case).
+  - `address-form.spec.ts`:
+    - `test('TC-R1-12-68 the browser check runs at Save; the server check still runs', ...)`:
+      `A2` with `PERS1`, version 1. (a) Open `Edit address`. Select `West Bengal`, select
+      `Paschim Bardhaman`, fill the other values of `ADDR1`, select no police station, type the
+      PIN code `71330`. `Save`. No request with the method `PUT` goes out. `getByRole('alert')`
+      has the title `There are 2 problems` and the links `Select your police station` and
+      `Enter the PIN code as 6 digits, like 713303`; the alert has the focus; a click on each
+      link moves the focus to its field; each of the 2 fields has `aria-invalid="true"` and an
+      `aria-describedby` whose element has the error text. (b) Correct the 2 fields. With
+      `page.route('**/candidate/v1/profile/address', ...)`, change
+      `permanent.policeStationCode` to `TP211` in the body (the district stays `TD1`). `Save`:
+      the answer is `422`; the summary has the title of `errsum.one` of `en.json` and 1 link;
+      under `Police station` the page shows the text of
+      `profile.error.policeStationCode.master_mismatch` of `en.json`
+      (`Select a police station of the chosen district`); the profile row is the same as before.
+    - `test('TC-R1-12-69 the state, the district and the police station depend on each other', ...)`:
+      keyboard only. The options of `State` are
+      `['Select state', 'Test State One', 'Test Union Territory', 'West Bengal']` (no
+      `Closed State`). Before a state is selected: `District` and `Police station` are disabled.
+      After `West Bengal`: `District` is a `select` with
+      `['Select district', 'Nadia', 'Paschim Bardhaman']`, and `Police station` is disabled.
+      After `Paschim Bardhaman`: `Police station` has `Asansol (North)`, `Asansol (South)`,
+      `Durgapur` after the empty option (no `Closed PS`, no `Hidden PS`). After
+      `Asansol (North)` and then `Nadia`: `Police station` has the value `''` and only `Kotwali`
+      after the empty option. `getByLabel('Subdivision')` has the count 0. After
+      `Test State One`: `getByLabel('District')` and `getByLabel('Police station')` are `input`
+      elements of the type `text` with the value `''`; the fieldset has only 1 `select` (the
+      state).
+    - Change the 2 support tests `TC-R1-12-68 (empty selects)` and `TC-R1-12-69 (load failure)`
+      for the new fields. Keep their intent.
+- [ ] **Step 2: Run.** `pnpm --filter portal exec vitest run test/profile-client.test.ts test/profile-rules.test.ts; pnpm build && pnpm --filter portal exec playwright test --project=profile e2e/profile/address-form.spec.ts`
+      Expected: FAIL: the portal build fails (types), and the form has no field `State`.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-64 (portal sources), TC-R1-12-68, TC-R1-12-69"`
+- [ ] **Step 4: Write the code.** The build of the portal can pass only after Task 40
+      (`format.ts` and `ProfileScreen.tsx` use the old view). To run the e2e tests of this task,
+      do the type changes of Task 40 step 4 for `format.ts` and `ProfileScreen.tsx` in the
+      smallest form here (the address text and the Aadhaar row compile; their final form and
+      their tests are in Task 40).
+- [ ] **Step 5: Run.** `pnpm --filter portal exec vitest run && pnpm build && pnpm --filter portal exec playwright test --project=profile e2e/profile/address-form.spec.ts`
+      Expected: PASS for these files (`TC-R1-12-75` of the same file too).
+- [ ] **Step 6: Commit.** `git commit -m "feat(portal): address form with a state; no subdivision select"`
+
+## Task 40: Portal read view: state in the address, unreadable Aadhaar row
+
+**Depends on:** Tasks 35, 39. **Test cases:** TC-R1-12-65, TC-R1-12-81.
+
+**Files:**
+
+- Modify: `apps/portal/components/profile/format.ts`, `ProfileScreen.tsx`
+- Modify (tests): `apps/portal/e2e/profile/world.ts`, `read-view.spec.ts`, `error-page.spec.ts`,
+  `apps/portal/test/profile-format.test.ts`
+- Create (tests): `apps/portal/e2e/profile/aadhaar-unreadable.spec.ts`
+
+**Interfaces (exact):**
+
+```ts
+// format.ts
+// `${line}, ${police station}, ${district}, ${state} ${pinCode}`. The police station and the
+// district: the master name of the language, or the free-text name for another state. The state:
+// the master name of the language.
+export function addressLine(address: AddressView, lang: Lang): string;
+
+// e2e/profile/world.ts (World)
+// BAD(bit) or BAD(k9) of the test-case file on the row of the account, as prb_migrator with
+// prb.actor_id dba-test and prb.reason test. It replaces breakStoredAadhaar.
+badAadhaar(accountId: string, kind: 'bit' | 'k9'): Promise<void>;
+// Takes the SELECT right on candidate_profile from prb_app, so each profile read of C gives 500.
+// reset() gives the right back (`grant select on candidate_profile to prb_app`).
+breakProfileRead(): Promise<void>;
+```
+
+The Aadhaar row of the read view:
+
+- `aadhaar` null: `Not given` and the action `Change` (as today).
+- `{ last4 }`: `XXXX XXXX <last4>`, `Change`, `Remove` (as today).
+- `{ unreadable: true }`: the text of `profile.aadhaar.unreadable`, a link with the text of
+  `profile.aadhaar.enterAgain` to `?edit=aadhaar`, and `Remove` (to `?edit=aadhaar&remove=1`). No
+  `Change`, no `XXXX XXXX`, no `Not given`. Use `'unreadable' in profile.aadhaar` to tell the 2
+  objects apart.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `profile-format.test.ts`: `TC-R1-12-65 (format) ...`: `addressLine` of the view of `ADDR1` in
+    `en` is `12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman, West Bengal 713303`;
+    in `bn` it has `আসানসোল (উত্তর)`, `পশ্চিম বর্ধমান` and `পশ্চিমবঙ্গ`. Of the view of `ADDR3` in
+    `en`: `45 Lake View Road, Sample Town, Sample District, Test State One 560001`.
+  - `read-view.spec.ts`: `TC-R1-12-65 ...`: the category row shows
+    `Other Backward Classes (OBC)`; the address row shows
+    `12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman, West Bengal 713303` and
+    `Same as the permanent address`. The other assertions stay.
+  - `aadhaar-unreadable.spec.ts`:
+    `test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an action', ...)`:
+    `FULL(A1)`, `world.badAadhaar(u1, 'bit')`, `A1` logged in, a recorder of the answer bodies.
+    (a) `/profile`: the `h1` `Your profile` is visible (no error page); the Aadhaar row has the
+    text of `profile.aadhaar.unreadable` of `en.json` and a link with the text of
+    `profile.aadhaar.enterAgain` whose `href` ends with `?edit=aadhaar`; the row has no text
+    `XXXX XXXX` and no text `Not given`; the other sections show their values;
+    `5 of 5 sections complete`. (b) Select the link, type `4567 8901 2341`, `Save`: the read view
+    shows `XXXX XXXX 2341` and `getByRole('status')` has the text of `profile.saved.aadhaar`. (c)
+    `world.badAadhaar(u1, 'bit')` again; `/bn/profile`: `html` has `lang="bn"`; the row has the
+    `bn.json` texts of the 2 keys. (d) `/profile`: select `Remove` on the Aadhaar row and
+    confirm: the row shows `Not given`. (e) `axeViolations` on the pages of (a) and (c):
+    `toEqual([])`. In all steps: no recorded answer body and no `page.content()` contains
+    `456789012341`, `4567 8901 2341`, `234123412346`, or the hex or base64 form of the stored
+    bytes (`world.secretTexts()`).
+  - `error-page.spec.ts`: the test `R1-12 base: an error of C shows the error page ...` uses
+    `world.breakProfileRead()` in place of `breakStoredAadhaar` (P29). The assertions stay.
+- [ ] **Step 2: Run.** `pnpm --filter portal exec vitest run test/profile-format.test.ts; pnpm build && pnpm --filter portal exec playwright test --project=profile e2e/profile/read-view.spec.ts e2e/profile/aadhaar-unreadable.spec.ts e2e/profile/error-page.spec.ts`
+      Expected: FAIL: the address text has no state; the Aadhaar row has no text for an
+      unreadable number.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-65, TC-R1-12-81"`
+- [ ] **Step 4: Write the code.**
+- [ ] **Step 5: Run.** `pnpm --filter portal typecheck && pnpm --filter portal test && pnpm build && pnpm --filter portal exec playwright test --project=profile e2e/profile/read-view.spec.ts e2e/profile/aadhaar-unreadable.spec.ts e2e/profile/error-page.spec.ts e2e/profile/aadhaar-form.spec.ts e2e/profile/session.spec.ts`
+      Expected: PASS.
+- [ ] **Step 6: Commit.** `git commit -m "feat(portal): state in the address text; unreadable Aadhaar row"`
+
+## Task 41: Portal: Bengali profile and the full flow with the new address
+
+**Depends on:** Task 40. **Test cases:** TC-R1-12-70, TC-R1-12-76.
+
+**Files:**
+
+- Modify (tests): `apps/portal/e2e/profile/bengali.spec.ts`, `full-flow.spec.ts`, `a11y.spec.ts`,
+  `list-forms.spec.ts` and `personal-form.spec.ts` (only where a test has an old value)
+- Modify: a file of `apps/portal/components/profile` only when a test of this task shows a fault
+
+- [ ] **Step 1: Change the tests.**
+  - `bengali.spec.ts`: `TC-R1-12-70 ...`: after the save of the father's name, open the Bengali
+    `Edit` of the address. The state options contain `পশ্চিমবঙ্গ`; the district options contain
+    `নদিয়া` and `পশ্চিম বর্ধমান`; the police station options contain `আসানসোল (উত্তর)`. The page has
+    no select or label with the `bn.json` text that Task 38 removed. The category row shows the
+    `bn.json` text of `profile.category.OBC`. The other assertions stay.
+  - `full-flow.spec.ts`: `TC-R1-12-76 ...`: the address step: the permanent address with the
+    values of `ADDR1` (`West Bengal`, `Paschim Bardhaman`, `Asansol (North)`); communication
+    `No`; then `Test State One`, the text `Sample District` in `District`, `Sample Town` in
+    `Police station`, and the other values of `ADDR3`. After the reload:
+    `5 of 5 sections complete`; the address for communication shows `Sample District`,
+    `Sample Town` and `Test State One`; Aadhaar shows `XXXX XXXX 2346`. The `action` values of
+    the `audit_event` rows of `A3` after `account.register` are exactly
+    `['profile.personal_update', 'profile.aadhaar_set', 'profile.address_update', 'profile.education_update', 'profile.languages_update']`.
+    `world.checkChain()` gives no break.
+  - `a11y.spec.ts` (TC-R1-12-74, no new intent): the address form with the 2 errors of
+    TC-R1-12-68 uses the new steps (state, district, no police station, PIN code `71330`). Add
+    the address form with `Test State One` selected to the pages of the `axe` run.
+- [ ] **Step 2: Run.** `pnpm build && pnpm --filter portal exec playwright test --project=profile`
+      Expected: the tests of this task that use an old step FAIL before the change of the test
+      (no select `Subdivision`). After the change: PASS. If TC-R1-12-70 or TC-R1-12-76 fails
+      after the change, it shows a fault of Tasks 38 to 40: commit the test as red, then repair
+      the code.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-70, TC-R1-12-76"` (when a test
+      passes at once: write "guard tests" in the message, show 1 failure for each test case, for
+      example show `nameEn` for `bn` in the state select, and write the result in the pull
+      request text).
+- [ ] **Step 4: Write the code** (only when step 2 shows a fault).
+- [ ] **Step 5: Run.** `pnpm --filter portal typecheck && pnpm --filter portal test && pnpm --filter portal test:e2e`
+      Expected: PASS (all projects of the portal).
+- [ ] **Step 6: Commit.** `git commit -m "feat(portal): Bengali profile and full flow with the state"`
+
+## Task 42: README, the masters file format, and the full gate
+
+**Depends on:** Task 41. **Test case:** TC-R1-12-88.
+
+**Files:**
+
+- Modify: `README.md`
+- Create (tests): `packages/repo-tests/src/readme-masters.test.ts`
+
+- [ ] **Step 1: Write the failing test.** `readme-masters.test.ts`:
+      `it('TC-R1-12-88 the README gives the JSON format of the masters file', ...)`: read
+      `README.md`. Under the heading `### The masters loader` (up to the next heading of level 2
+      or 3) there is exactly 1 heading `#### The masters file`. The text of this section (up to
+      the next heading) contains each of `` `states` ``, `` `districts` ``, `` `subdivisions` ``,
+      `` `policeStations` ``, `` `code` ``, `` `nameEn` ``, `` `nameBn` ``, `` `active` ``,
+      `` `districtCode` ``, `` `subdivisionCode` ``, `` `WB` ``, `` `master_wb_required` ``,
+      `` `master_row_missing` `` and `` `"active": false` ``. The section has exactly 1 code
+      block that starts with ` ```json `. `parseMastersFile(block)` does not throw, and each of
+      its 4 lists has 1 row or more. Each row of the result is `toStrictEqual` a row of
+      `parseMastersFile(<the text of M0>)` with the same code in the same list.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/repo-tests exec vitest run src/readme-masters.test.ts`
+      Expected: FAIL: the heading `#### The masters file` is not there.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-88"`
+- [ ] **Step 4: Write the documents.** `README.md`, section "Candidate profile":
+  - The first paragraphs: the state, district, subdivision and police station masters; there is
+    no real master data yet; the real masters come later in a different change, with the same
+    loader and file format; no row comes from the legacy system.
+  - "Profile routes": `aadhaar` is `null`, `{ "last4" }` or `{ "unreadable": true }`. `category`:
+    `UR`, `SC`, `ST`, `OBC`, `EWS`. An address is
+    `{ stateCode, line, districtCode, districtName, policeStationCode, policeStationName, postOffice, pinCode, railwayStation }`,
+    with the rule of West Bengal (`WB`) and of another state. The address view has `state`,
+    `district`, `districtName`, `subdivision`, `policeStation`, `policeStationName`. The masters
+    routes are `GET /masters/states`, `GET /masters/districts`,
+    `GET /masters/districts/:code/police-stations`. Remove the 2 rows with `subdivisions`.
+  - "The version rule": the order of the checks of Part 2. A stored number that does not decrypt
+    never stops a request: the read gives `{ "unreadable": true }`; the removal does not
+    decrypt; a new number replaces it; a save of another section does not touch the 2 Aadhaar
+    columns.
+  - "Profile error codes": `internal_error` has no Aadhaar cause.
+  - "Field codes": the limits `districtName` 100 and `policeStationName` 100; `not_allowed` also
+    for a field that the state of the address does not use; `master_mismatch`: the police station
+    is not in the district; `invalid_character` also for a lone surrogate; `name_invalid` also
+    for a lone surrogate in a name.
+  - "Profile audit actions": an address value has the 9 keys; the subdivision is only in
+    `audit_change`.
+  - "Profile log events": `aadhaar_decrypt_failed`: the answer is not `500`; the line comes at
+    most 1 time for each request; what the operator does (put the old key back in the ring, or
+    the candidate enters the number again).
+  - "The masters loader": the 4 keys; the error `master_wb_required`; and the new section
+    `#### The masters file` with: the 4 lists and their row keys; the code pattern
+    `^[A-Z0-9]{1,16}$`; names of 1 to 100 code points, stored in NFC; the rule that the row `WB`
+    must be in `states` and active; the rule that the file must hold each row of the tables (a
+    row becomes inactive with `"active": false`); the rule that a row never moves to another
+    parent; and exactly 1 `json` block with these rows of `M0`: the states `WB` and `TST1`, the
+    district `TD1`, the subdivision `TS11`, the police station `TP111`.
+  - "The profile screens of the portal": the state select, the 2 forms of the district and police
+    station fields, no subdivision select, the unreadable Aadhaar row.
+  - "Database operations (runbook)", only if it names the profile tables: 5 tables.
+- [ ] **Step 5: Run the full gate commands.**
+
+  ```sh
+  pnpm install --frozen-lockfile
+  pnpm lint && pnpm typecheck && pnpm format:check
+  pnpm test:ci
+  pnpm --filter portal --filter console --filter ui-gallery test:e2e
+  pnpm --filter otp test:timing:ci && pnpm --filter api test:timing:ci && pnpm --filter worker test:timing:ci
+  ```
+
+  Expected: PASS. Line coverage of `packages/profile`, `packages/db`, `apps/api` and
+  `packages/ui` is 80 % or more. Search the sources (not `docs`, not `packages/rules`) for
+  `OBC-A`, `subdivisionCode`, `listSubdivisions`, `breakStoredAadhaar` and `aadhaarLast4`: no
+  match is left.
+
+- [ ] **Step 6: Commit.** `git commit -m "docs: profile README for the owner review; masters file format"`
+      Then change the pull request text: the list of "Changes outside the item's own files
+      (Part 2)" and the results of the guard tasks.
+
+---
+
+## Tests of other items that change (Part 2)
+
+| Test case                       | File                                          | Change                                  | Task   |
+| ------------------------------- | --------------------------------------------- | --------------------------------------- | ------ |
+| TC-R1-06-58                     | `apps/api/test/account-routes.test.ts`        | The 9 routes of R1-12 are: the profile  | 28, 29 |
+|                                 |                                               | `GET`, the 5 `PUT`, and the masters     |        |
+|                                 |                                               | routes `states`, `districts`,           |        |
+|                                 |                                               | `districts/:code/police-stations`.      |        |
+| The lists of the central tables | `packages/db/test/audit-triggers.test.ts`,    | The table `state` (key `code`; `SELECT` | 20     |
+| (R1-03, R1-42)                  | `delete-guard-refusal.test.ts`,               | for `prb_app` and `prb_read`).          |        |
+|                                 | `packages/audit/test/with-audit.test.ts`      |                                         |        |
+| TC-R1-06-10, TC-R1-42-68        | `packages/db/test/audit-redaction*.test.ts`,  | No change. The function bodies and the  | none   |
+|                                 | `packages/repo-tests/src/audit-files.test.ts` | digest do not change.                   |        |
+
+## Changes outside the item's own files (Part 2)
+
+The item's own files are as in Part 1. These changes of Part 2 are outside them.
+
+| File                                                 | Change                                    | Task   |
+| ---------------------------------------------------- | ----------------------------------------- | ------ |
+| `packages/db/test/audit-triggers.test.ts`,           | The table `state` in the lists.           | 20     |
+| `packages/db/test/delete-guard-refusal.test.ts`,     |                                           |        |
+| `packages/audit/test/with-audit.test.ts`             |                                           |        |
+| `packages/repo-tests/src/profile-boundaries.test.ts` | `state` in the pattern of profile tables. | 27     |
+| `apps/api/test/account-routes.test.ts`               | TC-R1-06-58: the 3 masters routes.        | 28, 29 |
+| `packages/ui/i18n/en.json`, `bn.json`                | New, changed and removed keys.            | 38     |
+| `README.md`                                          | The section "Candidate profile".          | 42     |
+
+Not touched: `packages/drives`, `packages/drive-config`, `packages/rules`, the admin group of
+`apps/api`, each drive migration file, `packages/db/src` (no source change in Part 2),
+`packages/http`, `apps/api/src/common`, `apps/api/src/app.factory.ts`, `apps/api/src/groups.ts`,
+`.env.example`, `packages/ui/src`. No new migration file. No new dependency.
+
+## Notes for the lead agent (Part 2)
+
+1. **The migration file changes in place.** A database that has the old file applied (a local dev
+   stack) does not get the new columns. Make the local databases again. The test containers are
+   new at each run. If the runner keeps a checksum of an applied file, it refuses the changed
+   file on an old database: this is correct.
+2. **`packages/rules` (R1-09) uses `OBC-A` and `OBC-B`** in its test vectors and fixtures. Part 2
+   does not touch that package. The lead agent decides with the owner when the rule engine gets
+   the 1 `OBC` category.
+3. **Guard tasks.** Tasks 30, 31, 32, 33, 36 and 37 (and possibly 41) add tests that can pass at
+   once. Each names the change that must make it fail. The pull request text gets the results.
+4. **Checks that fail between tasks.** See "Task order and the state of the build". The branch
+   passes all checks again only at the end of Task 42.
+5. **The error page test of the portal (P29).** It needed a `500` of `C`, and it used an
+   unreadable Aadhaar number for this. That gives `200` now. Task 40 takes the `SELECT` right from
+   `prb_app` for the test and gives it back in `reset()`. If the lead agent wants another way,
+   change Task 40.
+6. **Bengali texts (P31).** The planner wrote 3 Bengali texts and asks the implementer for the
+   others in the words of the texts next to them. A person who reads Bengali must check them.
+7. **The unreadable Aadhaar row keeps `Remove` (P28).** TC-R1-12-81 (d) uses it. The row has no
+   `Change`, because `Enter it again` opens the same form.
+8. **TC-R1-12-13 and `request_id`.** Part 1 says "its `request_id`" for the `audit_change` rows of
+   a load. The test-case file says `request_id` null (the R1-03 rule for a login that is not
+   `prb_app`). Task 23 follows the test-case file. If the built test has another assertion that
+   passes, keep it and tell the test designer.
+9. **The view change is in Task 34 (P32).** It is a change of `packages/profile` in an API task.
+   This keeps the API tests of Tasks 28 to 33 correct.
+10. **`listSubdivisions` and `listPoliceStations`** go away in Task 28, not in Task 26, because
+    the masters controller imports them until then.
+11. **The district list has no state.** `GET /masters/districts` gives the districts of West
+    Bengal. The table `district` has no state column (P25). When the real masters come, this does
+    not change.
+12. **Library facts.** Part 2 uses no new library function. The planner did not check 2 small
+    points in the documents: that superagent sends a string body as it is when the
+    `Content-Type` is set (Task 37 step 1; if not, use `Buffer.from(text)`), and that the
+    PostgreSQL error object of `pg` has the field `constraint` (Task 19 uses it; the tests of
+    R1-06 already use `sqlState`).
+
+## Design conflicts (Part 2)
+
+None. No decision of the design changes. The owner answers of 2026-12-09 are in the test-case
+file. The points that the owner did not state are in "Planner decisions of Part 2".
