@@ -144,6 +144,7 @@ function withoutValue(res: request.Response, value: string): string {
   return res.text.split(JSON.stringify(value).slice(1, -1)).join('');
 }
 
+const IN_WB = { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true };
 const TD1 = { code: 'TD1', nameEn: 'Paschim Bardhaman', nameBn: 'পশ্চিম বর্ধমান', active: true };
 const TS11 = { code: 'TS11', nameEn: 'Asansol Sadar', nameBn: 'আসানসোল সদর', active: true };
 const TP111 = { code: 'TP111', nameEn: 'Asansol (North)', nameBn: 'আসানসোল (উত্তর)', active: true };
@@ -159,10 +160,13 @@ describe('the address of the profile', () => {
     expect(versionOf(res)).toBe(2);
     expect(addressOf(res)).toStrictEqual({
       permanent: {
+        state: IN_WB,
         line: ADDR1.line,
         district: TD1,
+        districtName: null,
         subdivision: TS11,
         policeStation: TP111,
+        policeStationName: null,
         postOffice: ADDR1.postOffice,
         pinCode: ADDR1.pinCode,
         railwayStation: ADDR1.railwayStation,
@@ -174,20 +178,27 @@ describe('the address of the profile', () => {
 
     const row = (await w.profileRow(id)) ?? {};
     expect(row).toMatchObject({
+      perm_state_code: 'IN-WB',
       perm_line: ADDR1.line,
       perm_district_code: 'TD1',
+      perm_district_name: null,
       perm_subdivision_code: 'TS11',
       perm_police_station_code: 'TP111',
+      perm_police_station_name: null,
       perm_post_office: ADDR1.postOffice,
       perm_pin_code: ADDR1.pinCode,
       perm_railway_station: ADDR1.railwayStation,
       comm_same_as_perm: true,
     });
+    // The 10 comm_ columns of an address.
     for (const column of [
+      'comm_state_code',
       'comm_line',
       'comm_district_code',
+      'comm_district_name',
       'comm_subdivision_code',
       'comm_police_station_code',
+      'comm_police_station_name',
       'comm_post_office',
       'comm_pin_code',
       'comm_railway_station',
@@ -206,6 +217,12 @@ describe('the address of the profile', () => {
     });
     expect(event.old_value).toStrictEqual({ permanent: null, communicationSameAsPermanent: null });
     expect(event.new_value).toStrictEqual({ permanent: ADDR1, communicationSameAsPermanent: true });
+    const newValue = event.new_value as { permanent: Record<string, unknown> };
+    // The 9 keys of the body (jsonb keeps no key order).
+    expect(Object.keys(newValue.permanent).sort()).toEqual(Object.keys(ADDR1).sort());
+    expect(Object.keys(newValue.permanent)).toHaveLength(9);
+    expect(JSON.stringify(event.old_value)).not.toContain('subdivisionCode');
+    expect(JSON.stringify(event.new_value)).not.toContain('subdivisionCode');
     const changes = (await w.auditChanges('candidate_profile')).slice(changesBefore);
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ operation: 'UPDATE', request_id: event.request_id });
@@ -224,6 +241,7 @@ describe('the address of the profile', () => {
     expect(addressOf(a).communicationSameAsPermanent).toBe(false);
     expect(await w.profileRow(id)).toMatchObject({
       comm_same_as_perm: false,
+      comm_state_code: 'IN-WB',
       comm_district_code: 'TD2',
       comm_subdivision_code: 'TS21',
       comm_police_station_code: 'TP211',

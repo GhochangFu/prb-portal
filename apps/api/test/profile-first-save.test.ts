@@ -81,6 +81,11 @@ describe('the first save of each section', () => {
       'address',
     ]);
     expect(event.old_value).toStrictEqual({ permanent: null, communicationSameAsPermanent: null });
+    // The subdivision comes from the police station.
+    expect(await w.profileRow(String(event.object_id))).toMatchObject({
+      perm_state_code: 'IN-WB',
+      perm_subdivision_code: 'TS11',
+    });
   });
 
   it('TC-R1-12-50 (first save) the education makes the row', async () => {

@@ -515,6 +515,7 @@ describe('the Aadhaar number of the profile', () => {
       aadhaar: { last4: '2346' },
       address: {
         permanent: {
+          state: { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true },
           line: ADDR1.line,
           district: {
             code: 'TD1',
@@ -522,6 +523,7 @@ describe('the Aadhaar number of the profile', () => {
             nameBn: 'পশ্চিম বর্ধমান',
             active: true,
           },
+          districtName: null,
           subdivision: {
             code: 'TS11',
             nameEn: 'Asansol Sadar',
@@ -534,6 +536,7 @@ describe('the Aadhaar number of the profile', () => {
             nameBn: 'আসানসোল (উত্তর)',
             active: true,
           },
+          policeStationName: null,
           postOffice: ADDR1.postOffice,
           pinCode: ADDR1.pinCode,
           railwayStation: ADDR1.railwayStation,
@@ -550,6 +553,7 @@ describe('the Aadhaar number of the profile', () => {
     expectNoSecret(res.text, secrets);
     expectNoSecret(headers, secrets);
     expect(res.text).not.toMatch(/cipher|keyId/i);
+    expect(res.text).not.toMatch(/commissionerate/i);
     // No key ID: the body and the headers have no text k1 or k2. The ETag is a hash of the body,
     // and its random letters can hold k1 or k2: it is not read.
     expect(res.text).not.toMatch(/k1|k2/);

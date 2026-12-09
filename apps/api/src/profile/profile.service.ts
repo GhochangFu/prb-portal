@@ -8,7 +8,10 @@
 // write (a retry after a lost answer), a version that is not the stored version gives 409
 // profile_changed, and else the write in 1 transaction with withAudit. The address also has the
 // master checks (422 profile_invalid) after the read of the row, and again in the transaction
-// after the shared lock of the masters (planner decision P11). The Aadhaar number has its own
+// after the shared lock of the masters (planner decision P11). An address has a state: an address
+// in West Bengal (IN-WB) has the district and the police station codes, and the store takes the
+// subdivision from the police station (owner answer Q6 B); an address in another state has the
+// district and the police station names as free text. The Aadhaar number has its own
 // checks (400, 422 aadhaar_invalid); it is the same when the decrypted stored number is the same,
 // and only a change encrypts it with the active key. The log lines have the account ID, the
 // section, the result and the request ID only: never a value of the profile, never the number.
