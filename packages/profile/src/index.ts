@@ -27,8 +27,13 @@ export {
   lockMastersShared,
 } from './masters/store.js';
 export type { MasterItem } from './masters/store.js';
-export { MasterLoadError, loadMasters } from './masters/loader.js';
-export type { MasterLoadErrorCode, MasterLoadResult } from './masters/loader.js';
+export { MasterLoadError, loadMasters, parseMastersFile } from './masters/loader.js';
+export type {
+  MasterFileRow,
+  MasterLists,
+  MasterLoadErrorCode,
+  MasterLoadResult,
+} from './masters/loader.js';
 export { runProfileCli } from './run-cli.js';
 // The profile row, the masters of a stored address, the write of a section and the profile view.
 export { readAddressMasters, readProfileRow, writeSection } from './profile/store.js';

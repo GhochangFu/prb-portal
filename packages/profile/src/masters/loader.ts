@@ -6,8 +6,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { withAudit, type AuditContext } from '@prb/audit';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { z } from 'zod';
-import { MASTER_CODE_PATTERN, STATE_CODE_PATTERN } from '../rules/codes.js';
-import { codePointCount } from '../rules/text.js';
+import { MASTER_CODE_PATTERN, STATE_CODE_PATTERN, WEST_BENGAL_STATE_CODE } from '../rules/codes.js';
+import { codePointCount, hasLoneSurrogate } from '../rules/text.js';
 import { MASTERS_LOCK } from './store.js';
 
 export type MasterLoadErrorCode =
@@ -19,7 +19,8 @@ export type MasterLoadErrorCode =
   | 'master_parent_changed'
   | 'master_row_missing'
   | 'reason_required'
-  | 'master_load_failed';
+  | 'master_load_failed'
+  | 'master_wb_required';
 
 // The message is the code. The row is the code of the row, or null. There is never a cause: a
 // database error does not go out.
@@ -42,8 +43,8 @@ export interface MasterLoadResult {
 }
 
 const NAME_MAX = 100;
-// A code text that can go into an error: letters and digits only, 1 to 16 characters.
-const SAFE_CODE = /^[A-Za-z0-9]{1,16}$/;
+// A code text that can go into an error: letters, digits and the hyphen only, 1 to 16 characters.
+const SAFE_CODE = /^[A-Za-z0-9-]{1,16}$/;
 
 const base = { code: z.string(), nameEn: z.string(), nameBn: z.string(), active: z.boolean() };
 const fileSchema = z.strictObject({
@@ -62,17 +63,27 @@ const fileSchema = z.strictObject({
 
 type Table = 'state' | 'commissionerate' | 'district' | 'subdivision' | 'police_station';
 
-interface Row {
+// 1 row of the file, after the file check.
+export interface MasterFileRow {
   code: string;
-  parent: string | null;
-  // The commissionerate of a police station; null for each other row.
-  commissionerate: string | null;
-  nameEn: string;
-  nameBn: string;
+  parent: string | null; // null for a state, a commissionerate and a district
+  commissionerate: string | null; // null for each row that is not a police station
+  nameEn: string; // NFC
+  nameBn: string; // NFC
   active: boolean;
 }
 
-type Lists = Record<Table, Row[]>;
+// The 5 lists of the file, after the file check.
+export interface MasterLists {
+  state: MasterFileRow[];
+  commissionerate: MasterFileRow[];
+  district: MasterFileRow[];
+  subdivision: MasterFileRow[];
+  police_station: MasterFileRow[];
+}
+
+type Row = MasterFileRow;
+type Lists = MasterLists;
 
 // The order of the checks, the reads and the writes: a row comes after the rows it names.
 const TABLES: readonly Table[] = [
@@ -88,6 +99,7 @@ const TABLES: readonly Table[] = [
 class NothingChanged extends Error {}
 
 function name(value: string, code: string): string {
+  if (hasLoneSurrogate(value)) throw new MasterLoadError('master_name_invalid', code);
   const nfc = value.normalize('NFC');
   const count = codePointCount(nfc);
   if (count < 1 || count > NAME_MAX) throw new MasterLoadError('master_name_invalid', code);
@@ -127,7 +139,8 @@ function checkList<T extends FileRow>(
   });
 }
 
-function parseFile(fileText: string): Lists {
+// The file check of the loader, with no database. Throws MasterLoadError.
+export function parseMastersFile(fileText: string): MasterLists {
   let json: unknown;
   try {
     json = JSON.parse(fileText);
@@ -138,6 +151,9 @@ function parseFile(fileText: string): Lists {
   if (!parsed.success) throw new MasterLoadError('master_file_invalid', null);
   const file = parsed.data;
   const state = checkList(file.states, STATE_CODE_PATTERN, () => null, null);
+  if (!state.some((row) => row.code === WEST_BENGAL_STATE_CODE && row.active)) {
+    throw new MasterLoadError('master_wb_required', WEST_BENGAL_STATE_CODE);
+  }
   const commissionerate = checkList(file.commissionerates, MASTER_CODE_PATTERN, () => null, null);
   const district = checkList(file.districts, MASTER_CODE_PATTERN, () => null, null);
   const subdivision = checkList(
@@ -310,7 +326,7 @@ export async function loadMasters(
   input: { fileText: string; reason: string },
 ): Promise<MasterLoadResult> {
   if (input.reason.trim() === '') throw new MasterLoadError('reason_required', null);
-  const lists = parseFile(input.fileText);
+  const lists = parseMastersFile(input.fileText);
   const total = TABLES.reduce((sum, table) => sum + lists[table].length, 0);
   const file = createHash('sha256').update(input.fileText, 'utf8').digest('hex');
   const context: AuditContext = {
