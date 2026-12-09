@@ -302,7 +302,7 @@ describe('the shared field rules', () => {
         body: body({ line: "12'; DROP TABLE candidate_profile;--" }),
         value: same({ line: "12'; DROP TABLE candidate_profile;--" }),
       },
-      ...['\u0000', '\u0007', '‮'].map((char, index) => ({
+      ...['\u0000', '\u0007', '\u202e'].map((char, index) => ({
         name: `48 (${'bcd'.charAt(index)})`,
         body: body({ line: `12/3 Road${char}` }),
         fields: field('permanent.line', 'invalid_character'),
@@ -319,7 +319,7 @@ describe('the shared field rules', () => {
           { line: '', postOffice: '\u0001', pinCode: 'x', railwayStation: '' },
           {
             communicationSameAsPermanent: false,
-            communication: { ...ADDR2, line: '⁦', pinCode: '' },
+            communication: { ...ADDR2, line: '\u2066', pinCode: '' },
           },
         ),
         fields: [

@@ -413,7 +413,7 @@ describe('the address of the profile', () => {
 
     // (b), (c), (d)
     await expectNoChange(w, id, async () => {
-      for (const line of ['12/3 Road\u0000', '12/3 Road\u0007', '12/3 Road‮']) {
+      for (const line of ['12/3 Road\u0000', '12/3 Road\u0007', '12/3 Road\u202e']) {
         const res = await address(w, cookie, version, { ...ADDR1, line });
         expectFieldErrors(res, [{ path: 'permanent.line', code: 'invalid_character' }]);
         answers.push(res);
