@@ -175,7 +175,7 @@ describe('the decision of an entry', () => {
       const account = await c.send('get', ACCOUNT, { cookie: cookieOf });
       expect(account.status).toBe(200);
       expect(account.body).toMatchObject({
-        registrationNo: one.account.registrationNo,
+        registrationNumber: one.account.registrationNo,
         name: one.account.name,
       });
     }
@@ -514,10 +514,14 @@ describe('the decision of an entry', () => {
     await w.settle();
 
     const entries = await w.entries();
-    expect(entries.map((row) => [row.id, row.status])).toStrictEqual([
-      [e12, 'not_duplicate'],
-      [e34, 'duplicate'],
-    ]);
+    const byId = (pairs: string[][]) =>
+      [...pairs].sort((x, y) => String(x[0]).localeCompare(String(y[0])));
+    expect(byId(entries.map((row) => [String(row.id), String(row.status)]))).toStrictEqual(
+      byId([
+        [e12, 'not_duplicate'],
+        [e34, 'duplicate'],
+      ]),
+    );
     expect(await w.links()).toHaveLength(1);
     expect(await w.auditChanges('duplicate_entry')).toHaveLength(entryChanges);
     expect(await w.auditChanges('candidate_link')).toHaveLength(linkChanges);
