@@ -2,7 +2,13 @@
 // (TC-R1-12-80, unit). The database refuses what the code of the profile cannot write.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AADHAAR_CIPHERTEXT_BYTES, AADHAAR_KEY_ID_PATTERN } from '@prb/profile';
+import {
+  AADHAAR_CIPHERTEXT_BYTES,
+  AADHAAR_KEY_ID_PATTERN,
+  MASTER_CODE_PATTERN,
+  STATE_CODE_PATTERN,
+  WEST_BENGAL_STATE_CODE,
+} from '@prb/profile';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -27,5 +33,34 @@ describe('the migration of the candidate profile', () => {
     expect(Number(lengths[0]?.[1])).toBe(40);
 
     expect(text).toContain('(aadhaar_ciphertext is null) = (aadhaar_key_id is null)');
+  });
+
+  it('TC-R1-12-104 (migration) the code checks of the file use the 2 patterns', () => {
+    const checks = [
+      ...migration().matchAll(/constraint (\w+)_code_check check \(code ~ '([^']+)'\)/g),
+    ];
+    expect(checks.map((match) => match[1])).toStrictEqual([
+      'state',
+      'commissionerate',
+      'district',
+      'subdivision',
+      'police_station',
+    ]);
+    for (const match of checks) {
+      const expected =
+        match[1] === 'state' ? STATE_CODE_PATTERN.source : MASTER_CODE_PATTERN.source;
+      expect(match[2], match[1]).toBe(expected);
+    }
+  });
+
+  it('TC-R1-12-85 (unit) the state checks of the file use WEST_BENGAL_STATE_CODE', () => {
+    const text = migration();
+    const states = [...text.matchAll(/(?:perm|comm)_state_code (?:is distinct from|=) '([^']+)'/g)];
+    expect(states).toHaveLength(4);
+    for (const match of states) {
+      expect(match[1]).toBe(WEST_BENGAL_STATE_CODE);
+      expect(match[1]).toBe('IN-WB');
+    }
+    expect(text).not.toContain("'WB'");
   });
 });

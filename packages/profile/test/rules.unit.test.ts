@@ -8,11 +8,16 @@ import { describe, expect, it } from 'vitest';
 import {
   CATEGORIES,
   GENDERS,
+  MASTER_CODE_PATTERN,
+  STATE_CODE_PATTERN,
+  WEST_BENGAL_STATE_CODE,
   checkAadhaar,
   checkAddress,
   checkEducation,
   checkLanguages,
   checkPersonal,
+  isMasterCode,
+  isStateCode,
   istYearOf,
   parseAadhaarForm,
   parseAddressForm,
@@ -281,6 +286,43 @@ describe('the shared field rules', () => {
   it('TC-R1-12-82 (rules) the category list and the gender list', () => {
     expect(CATEGORIES).toStrictEqual(['UR', 'SC', 'ST', 'OBC', 'EWS']);
     expect(GENDERS).toStrictEqual(['male', 'female', 'transgender']);
+  });
+
+  it('TC-R1-12-104 the state code rule and the master code rule', () => {
+    // (a) the state code.
+    for (const code of ['IN-WB', 'IN-AS', 'IN-DL', 'IN-LD', 'IN-TR']) {
+      expect(isStateCode(code), code).toBe(true);
+    }
+    for (const code of [
+      'WB',
+      'in-wb',
+      'IN-wb',
+      'IN_WB',
+      'IN-W',
+      'IN-WBX',
+      'IN-',
+      '',
+      ' IN-WB',
+      'IN-WB ',
+      'US-CA',
+      'IN-W\ud800',
+    ]) {
+      expect(isStateCode(code), JSON.stringify(code)).toBe(false);
+    }
+    // (b) the master code.
+    for (const code of ['17', '0', '017', 'TD1', '1234567890123456']) {
+      expect(isMasterCode(code), code).toBe(true);
+    }
+    for (const code of ['', '12345678901234567', 'td1', '1.7', '-17', '17 ', '১৭', 'IN-WB']) {
+      expect(isMasterCode(code), JSON.stringify(code)).toBe(false);
+    }
+    // (c) the 2 patterns and the code of West Bengal.
+    expect(STATE_CODE_PATTERN.source).toBe('^IN-[A-Z0-9]{2}$');
+    expect(MASTER_CODE_PATTERN.source).toBe('^[A-Z0-9]{1,16}$');
+    expect(WEST_BENGAL_STATE_CODE).toBe('IN-WB');
+    expect(isStateCode(WEST_BENGAL_STATE_CODE)).toBe(true);
+    expect(STATE_CODE_PATTERN.flags).toBe('');
+    expect(MASTER_CODE_PATTERN.flags).toBe('');
   });
 
   it('TC-R1-12-64 address: the inputs of TC-R1-12-47 and TC-R1-12-43 give the codes ...', () => {
