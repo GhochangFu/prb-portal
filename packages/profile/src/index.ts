@@ -36,7 +36,13 @@ export type {
 } from './masters/loader.js';
 export { runProfileCli } from './run-cli.js';
 // The profile row, the masters of a stored address, the write of a section and the profile view.
-export { readAddressMasters, readProfileRow, writeSection } from './profile/store.js';
+export {
+  fatherNamesStatement,
+  readAddressMasters,
+  readFatherNames,
+  readProfileRow,
+  writeSection,
+} from './profile/store.js';
 export type { AddressMasters, MasterView, ProfileRow, SectionChange } from './profile/store.js';
 export { sectionDiff } from './profile/changes.js';
 export type { SectionDiff } from './profile/changes.js';

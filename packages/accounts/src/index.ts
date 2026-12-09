@@ -22,11 +22,14 @@ export {
   AccountStoreError,
   accountHasEmail,
   accountHasMobile,
+  accountsBornOnStatement,
   findAccountById,
   findAccountByLogin,
+  findAccountIdentities,
+  findAccountsBornOn,
   insertAccount,
   updateContact,
   updatePasswordHash,
 } from './store.js';
-export type { CandidateAccount } from './store.js';
+export type { AccountIdentity, CandidateAccount } from './store.js';
 export { createAccountRecipientDirectory, createStoreRecipientDirectory } from './directory.js';

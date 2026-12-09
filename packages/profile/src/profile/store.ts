@@ -1,6 +1,6 @@
 // The read and write functions of the profile row and the read function of the masters of a stored
 // address. Each statement is a fixed text; each value is a parameter.
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { AadhaarCipherText } from '../aadhaar/crypto.js';
 import type { AddressSection, AddressValues } from '../rules/address.js';
 import { WEST_BENGAL_STATE_CODE } from '../rules/codes.js';
@@ -403,4 +403,26 @@ export async function writeSection(
      where account_id = ${accountId} and version = ${expectedVersion}
      returning version`.execute(trx);
   return versionOfResult(result.rows);
+}
+
+// The statement of readFatherNames (a test reads its plan with EXPLAIN): the father's name of
+// each account of the list that has one.
+export function fatherNamesStatement(
+  accountIds: readonly string[],
+): RawBuilder<{ account_id: string; father_name: string }> {
+  return sql<{ account_id: string; father_name: string }>`
+    select account_id::text as account_id, father_name
+      from candidate_profile
+     where account_id = any(${accountIds}::uuid[]) and father_name is not null`;
+}
+
+// The father's name of each account of the list that has one (the duplicate check of R1-08). The
+// key is the account ID. An empty list gives an empty map with no statement.
+export async function readFatherNames(
+  db: Kysely<unknown> | Transaction<unknown>,
+  accountIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (accountIds.length === 0) return new Map();
+  const result = await fatherNamesStatement(accountIds).execute(db);
+  return new Map(result.rows.map((row) => [row.account_id, row.father_name]));
 }

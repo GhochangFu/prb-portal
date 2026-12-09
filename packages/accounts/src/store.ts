@@ -149,6 +149,72 @@ export async function accountHasEmail(db: Db, email: string): Promise<boolean> {
   return exists(db, sql`email = ${email}`);
 }
 
+// The identity of an account for the duplicate check (R1-08): no mobile, no e-mail, no hash.
+export interface AccountIdentity {
+  id: string;
+  registrationNo: string;
+  name: string;
+  dateOfBirth: string; // YYYY-MM-DD
+  registeredAt: Date; // created_at
+}
+
+export interface AccountIdentityRow {
+  id: string;
+  registration_no: string;
+  name: string;
+  date_of_birth: string;
+  registered_at: Date;
+}
+
+const DATE_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+const IDENTITY_COLUMNS = sql`id::text as id, registration_no, name,
+  pg_catalog.to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth, created_at as registered_at`;
+
+function toIdentity(row: AccountIdentityRow): AccountIdentity {
+  return {
+    id: row.id,
+    registrationNo: row.registration_no,
+    name: row.name,
+    dateOfBirth: row.date_of_birth,
+    registeredAt: row.registered_at,
+  };
+}
+
+// The statement of findAccountsBornOn (a test reads its plan with EXPLAIN). It uses the index
+// candidate_account_date_of_birth_idx.
+export function accountsBornOnStatement(
+  dateOfBirth: string,
+  exceptId: string,
+): RawBuilder<AccountIdentityRow> {
+  return sql<AccountIdentityRow>`select ${IDENTITY_COLUMNS} from public.candidate_account
+    where date_of_birth = ${dateOfBirth}::date and id <> ${exceptId}::uuid order by id`;
+}
+
+// The accounts with the date of birth, without the account exceptId, in the order of id. A date
+// that is not YYYY-MM-DD, or an exceptId that is not a UUID: [].
+export async function findAccountsBornOn(
+  db: Db,
+  dateOfBirth: string,
+  exceptId: string,
+): Promise<AccountIdentity[]> {
+  if (!DATE_PATTERN.test(dateOfBirth) || !UUID_PATTERN.test(exceptId)) return [];
+  const result = await accountsBornOnStatement(dateOfBirth, exceptId).execute(db);
+  return result.rows.map(toIdentity);
+}
+
+// The accounts with the IDs, in the order of id. An ID that is not a UUID is ignored.
+export async function findAccountIdentities(
+  db: Db,
+  ids: readonly string[],
+): Promise<AccountIdentity[]> {
+  const valid = ids.filter((id) => UUID_PATTERN.test(id));
+  if (valid.length === 0) return [];
+  const result = await sql<AccountIdentityRow>`select ${IDENTITY_COLUMNS}
+    from public.candidate_account where id = any(${valid}::uuid[]) order by id`.execute(db);
+  return result.rows.map(toIdentity);
+}
+
 // Call it inside withAudit. id is the given UUID (the caller makes it before withAudit, for the
 // objectId of the audit context), or a new random UUID. The registration number comes from
 // nextval('public.candidate_registration_no_seq') and registrationNumber(now, value).
