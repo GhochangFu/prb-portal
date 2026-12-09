@@ -11,7 +11,10 @@ export {
   LIMITS,
   MASTER_CODE_PATTERN,
   PIN_CODE_PATTERN,
+  STATE_CODE_PATTERN,
+  WEST_BENGAL_STATE_CODE,
   isMasterCode,
+  isStateCode,
 } from './codes.js';
 export type {
   Ability,
