@@ -893,4 +893,165 @@ describe('masters loader', () => {
       expect(check.status).toBe('ok');
     }
   });
+
+  it('TC-R1-12-105 nameBn is required and is not empty', async () => {
+    const withRow = (
+      list: 'states' | 'commissionerates' | 'districts' | 'policeStations',
+      code: string,
+      fn: (row: Record<string, unknown>) => void,
+    ): string => {
+      const file = w.m0() as unknown as Record<typeof list, Record<string, unknown>[]>;
+      const row = file[list].find((item) => item.code === code);
+      if (row === undefined) throw new Error(`M0 has no ${code}`);
+      fn(row);
+      return JSON.stringify(file);
+    };
+    const nameBn = (value: unknown) => (row: Record<string, unknown>) => {
+      row.nameBn = value;
+    };
+    const refused: [string, string, string, string | null][] = [
+      [
+        '(a)',
+        withRow('districts', 'TD2', (row) => {
+          delete row.nameBn;
+        }),
+        'master_file_invalid',
+        null,
+      ],
+      ['(b)', withRow('districts', 'TD2', nameBn(null)), 'master_file_invalid', null],
+      ['(c)', withRow('districts', 'TD2', nameBn('')), 'master_name_invalid', 'TD2'],
+      ['(d)', withRow('districts', 'TD2', nameBn('   ')), 'master_name_invalid', 'TD2'],
+      ['(e)', withRow('states', 'IN-AS', nameBn('')), 'master_name_invalid', 'IN-AS'],
+      ['(f)', withRow('commissionerates', '17', nameBn('')), 'master_name_invalid', '17'],
+      ['(g)', withRow('policeStations', 'TP211', nameBn('\t')), 'master_name_invalid', 'TP211'],
+      [
+        'nameEn',
+        withRow('districts', 'TD2', (row) => {
+          row.nameEn = '  ';
+        }),
+        'master_name_invalid',
+        'TD2',
+      ],
+    ];
+    for (const [label, file, error, row] of refused) {
+      await w.seed();
+      await expectNoChange(async () => {
+        const result = await w.load(file);
+        expect(result.err, label).toHaveLength(1);
+        expectFailure(result, error, row);
+      });
+    }
+
+    // (h) the English name in nameBn.
+    await w.seed();
+    const before = await lastEventId();
+    expect(await w.load(withRow('districts', 'TD2', nameBn('Nadia')))).toEqual({
+      code: 0,
+      out: [loaded(0, 1, 20)],
+      err: [],
+    });
+    const loads = await newLoads(before);
+    expect(loads).toHaveLength(1);
+    const changes = loads[0]?.changes ?? [];
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({
+      table_name: 'district',
+      operation: 'UPDATE',
+      row_key: { code: 'TD2' },
+      old_row: { name_bn: 'নদিয়া'.normalize('NFC') },
+      new_row: { name_bn: 'Nadia' },
+    });
+
+    // (j) after (h), M0 again.
+    expect(await w.load(w.m0Text)).toEqual({ code: 0, out: [loaded(0, 1, 20)], err: [] });
+    const stored = await withAdmin(w.world, CENTRAL, async (admin) => {
+      const result = await admin.query<{ name_bn: string }>(
+        "select name_bn from district where code = 'TD2'",
+      );
+      return result.rows[0]?.name_bn ?? '';
+    });
+    expect(Buffer.from(stored, 'utf8')).toEqual(Buffer.from('নদিয়া'.normalize('NFC'), 'utf8'));
+
+    // (i) a nameBn of 1 code point.
+    await w.seed();
+    expect(await w.load(withRow('districts', 'TD2', nameBn('ন')))).toEqual({
+      code: 0,
+      out: [loaded(0, 1, 20)],
+      err: [],
+    });
+  });
+
+  it('TC-R1-12-103 (loader) codes are text: numeric IDs load, other forms do not', async () => {
+    const m10 = (): MasterFile => {
+      const file = w.m0();
+      file.districts.push(
+        {
+          code: '17',
+          nameEn: 'Test District Seventeen',
+          nameBn: 'পরীক্ষা জেলা সতেরো',
+          active: true,
+        },
+        {
+          code: '017',
+          nameEn: 'Test District Zero One Seven',
+          nameBn: 'পরীক্ষা জেলা শূন্য এক সাত',
+          active: true,
+        },
+      );
+      file.subdivisions.push({
+        code: '1701',
+        districtCode: '17',
+        nameEn: 'Test Subdivision',
+        nameBn: 'পরীক্ষা মহকুমা',
+        active: true,
+      });
+      file.policeStations.push({
+        code: '170101',
+        subdivisionCode: '1701',
+        commissionerateCode: '17',
+        nameEn: 'Test PS',
+        nameBn: 'পরীক্ষা থানা',
+        active: true,
+      });
+      return file;
+    };
+
+    // (a) M10.
+    await w.seed();
+    expect(await w.load(m10())).toEqual({ code: 0, out: [loaded(4, 0, 21)], err: [] });
+    const rows = await w.rows();
+    expect(rows).toEqual(fileRows(m10()));
+    expect(
+      rows
+        .filter((row) => row.table === 'district' && (row.code === '17' || row.code === '017'))
+        .map((row) => row.code)
+        .sort(),
+    ).toEqual(['017', '17']);
+
+    // (k) to (o): M10 with 1 new district, each from the database after (a).
+    const newDistrict = (code: unknown): string => {
+      const file = m10() as unknown as { districts: Record<string, unknown>[] };
+      file.districts.push({ code, nameEn: 'New District', nameBn: 'নতুন জেলা', active: true });
+      return JSON.stringify(file);
+    };
+    const refused: [string, string, string | null][] = [
+      [newDistrict(18), 'master_file_invalid', null],
+      [newDistrict('1.7'), 'master_code_invalid', null],
+      [newDistrict('-17'), 'master_code_invalid', '-17'],
+      [newDistrict('১৭'), 'master_code_invalid', null],
+      [newDistrict('17 '), 'master_code_invalid', null],
+    ];
+    for (const [file, error, row] of refused) {
+      await expectNoChange(async () => {
+        expectFailure(await w.load(file), error, row);
+      });
+    }
+
+    // (p) a code of 16 digits.
+    expect(await w.load(newDistrict('1234567890123456'))).toEqual({
+      code: 0,
+      out: [loaded(1, 0, 25)],
+      err: [],
+    });
+  });
 });
