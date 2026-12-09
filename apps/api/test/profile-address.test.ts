@@ -32,7 +32,8 @@ type Address = typeof ADDR1;
 const WORDS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'];
 
 // No answer shows a technical detail.
-const TECHNICAL = /stack|select |SQLSTATE|candidate_profile|police_station|23503|23514/i;
+const TECHNICAL =
+  /stack|select |SQLSTATE|candidate_profile|police_station|perm_|comm_|23503|23514/i;
 
 interface Started {
   c: ApiApp;
@@ -259,32 +260,39 @@ describe('the address of the profile', () => {
     });
   });
 
-  it('TC-R1-12-44 refuses a police station of another subdivision or district', async () => {
+  it('TC-R1-12-44 refuses a police station of another district', async () => {
     const w = world();
     const { id, cookie } = await startWithAddress(w);
 
     await expectNoChange(w, id, async () => {
-      expectFieldErrors(await address(w, cookie, 2, { ...ADDR1, policeStationCode: 'TP121' }), [
+      // (a) A police station of another district.
+      expectFieldErrors(await address(w, cookie, 2, { ...ADDR1, policeStationCode: 'TP211' }), [
         { path: 'permanent.policeStationCode', code: 'master_mismatch' },
       ]);
-      expectFieldErrors(
-        await address(w, cookie, 2, {
-          ...ADDR1,
-          subdivisionCode: 'TS21',
-          policeStationCode: 'TP211',
-        }),
-        [{ path: 'permanent.subdivisionCode', code: 'master_mismatch' }],
+      // (b) The subdivision is not a key of the body.
+      expectError(
+        await address(w, cookie, 2, { ...ADDR1, subdivisionCode: 'TS11' } as Address),
+        400,
+        'bad_request',
       );
+      // (c) A police station that is not there.
       expectFieldErrors(await address(w, cookie, 2, { ...ADDR1, policeStationCode: 'TP999' }), [
         { path: 'permanent.policeStationCode', code: 'master_unknown' },
       ]);
+      // (d) Another district with TP111.
       expectFieldErrors(await address(w, cookie, 2, { ...ADDR1, districtCode: 'TD2' }), [
-        { path: 'permanent.subdivisionCode', code: 'master_mismatch' },
+        { path: 'permanent.policeStationCode', code: 'master_mismatch' },
       ]);
+      // (e) The address for communication.
       expectFieldErrors(
         await address(w, cookie, 2, ADDR1, false, { ...ADDR2, policeStationCode: 'TP111' }),
         [{ path: 'communication.policeStationCode', code: 'master_mismatch' }],
       );
+      // (f) A district that is not there.
+      expectFieldErrors(await address(w, cookie, 2, { ...ADDR1, districtCode: 'TD8' }), [
+        { path: 'permanent.districtCode', code: 'master_unknown' },
+        { path: 'permanent.policeStationCode', code: 'master_mismatch' },
+      ]);
     });
   });
 
@@ -293,37 +301,91 @@ describe('the address of the profile', () => {
     const { id, cookie } = await startWithAddress(w);
 
     await expectNoChange(w, id, async () => {
-      // (a)
+      // (a) An inactive police station.
       expectFieldErrors(await address(w, cookie, 2, { ...ADDR1, policeStationCode: 'TP119' }), [
         { path: 'permanent.policeStationCode', code: 'master_inactive' },
       ]);
-      // (b)
+      // (b) An active police station of an inactive subdivision (TS19).
+      expectFieldErrors(await address(w, cookie, 2, { ...ADDR1, policeStationCode: 'TP191' }), [
+        { path: 'permanent.policeStationCode', code: 'master_inactive' },
+      ]);
+      // (c) An inactive district.
       expectFieldErrors(
-        await address(w, cookie, 2, {
-          ...ADDR1,
-          subdivisionCode: 'TS19',
-          policeStationCode: 'TP191',
-        }),
-        [
-          { path: 'permanent.subdivisionCode', code: 'master_inactive' },
-          { path: 'permanent.policeStationCode', code: 'master_inactive' },
-        ],
-      );
-      // (c)
-      expectFieldErrors(
-        await address(w, cookie, 2, {
-          ...ADDR1,
-          districtCode: 'TD9',
-          subdivisionCode: 'TS91',
-          policeStationCode: 'TP911',
-        }),
+        await address(w, cookie, 2, { ...ADDR1, districtCode: 'TD9', policeStationCode: 'TP911' }),
         [
           { path: 'permanent.districtCode', code: 'master_inactive' },
-          { path: 'permanent.subdivisionCode', code: 'master_inactive' },
           { path: 'permanent.policeStationCode', code: 'master_inactive' },
         ],
       );
     });
+  });
+
+  it('TC-R1-12-87 the stored subdivision is the subdivision of the police station', async () => {
+    const w = world();
+    const { id, cookie } = await start(w);
+
+    // (a)
+    const a = await address(w, cookie, 1, ADDR1);
+    expect(a.status).toBe(200);
+    expect(versionOf(a)).toBe(2);
+    expect(await w.profileRow(id)).toMatchObject({ perm_subdivision_code: 'TS11' });
+    expect(addressOf(a).permanent.subdivision).toStrictEqual(TS11);
+
+    // (b) Another police station of another subdivision of TD1.
+    const changesBefore = (await w.auditChanges('candidate_profile')).length;
+    const b = await address(w, cookie, 2, { ...ADDR1, policeStationCode: 'TP121' });
+    expect(b.status).toBe(200);
+    expect(versionOf(b)).toBe(3);
+    expect(await w.profileRow(id)).toMatchObject({
+      perm_subdivision_code: 'TS12',
+      perm_police_station_code: 'TP121',
+    });
+    const changes = (await w.auditChanges('candidate_profile')).slice(changesBefore);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]?.old_row).toMatchObject({ perm_subdivision_code: 'TS11' });
+    expect(changes[0]?.new_row).toMatchObject({ perm_subdivision_code: 'TS12' });
+    const event = (await w.auditEvents(ACTION)).at(-1) ?? {};
+    expect(event.request_id).toBe(b.headers['x-request-id']);
+    expect(JSON.stringify(event.old_value)).not.toContain('subdivisionCode');
+    expect(JSON.stringify(event.new_value)).not.toContain('subdivisionCode');
+
+    // (c) A police station of another district.
+    await expectNoChange(w, id, async () => {
+      expectFieldErrors(await address(w, cookie, 3, { ...ADDR1, policeStationCode: 'TP211' }), [
+        { path: 'permanent.policeStationCode', code: 'master_mismatch' },
+      ]);
+    });
+
+    // (d) M7: TS12 inactive.
+    await w.loadFile(inactive(w.m0(), 'TS12'));
+    const d = await w.getProfile(cookie);
+    expect(d.status).toBe(200);
+    expect(addressOf(d).permanent.subdivision).toStrictEqual({
+      code: 'TS12',
+      nameEn: 'Durgapur',
+      nameBn: 'দুর্গাপুর',
+      active: false,
+    });
+    expect(completeOf(d)).not.toContain('address');
+
+    // (e) The police station of the inactive subdivision.
+    await expectNoChange(w, id, async () => {
+      expectFieldErrors(
+        await address(w, cookie, 3, {
+          ...ADDR1,
+          policeStationCode: 'TP121',
+          postOffice: 'Ushagram Bazar',
+        }),
+        [{ path: 'permanent.policeStationCode', code: 'master_inactive' }],
+      );
+    });
+
+    // (f)
+    const f = await address(w, cookie, 3, ADDR1);
+    expect(f.status).toBe(200);
+    expect(versionOf(f)).toBe(4);
+    expect(await w.profileRow(id)).toMatchObject({ perm_subdivision_code: 'TS11' });
+    expect(completeOf(f)).toContain('address');
   });
 
   it('TC-R1-12-46 a row that becomes inactive after the save', async () => {
