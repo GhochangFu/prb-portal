@@ -1,19 +1,18 @@
--- R1-12: the candidate profile (design §6.2, §9.5, §11.1, §16; owner decisions 1 and 2 of
--- R1-12). The 5 master tables (state, commissionerate, district, subdivision, police station)
--- and 1 profile row for each candidate account. The name, the date of birth, the mobile number and the e-mail
--- address stay in candidate_account (owner decision 1): no column of this file holds them.
--- Aadhaar is optional.
--- The server stores it only encrypted (AES-256-GCM, packages/profile): aadhaar_ciphertext holds the
--- IV, the ciphertext and the tag (40 bytes, AADHAAR_CIPHERTEXT_BYTES), and aadhaar_key_id holds
--- the ID of the key (the text of AADHAAR_KEY_ID_PATTERN); the 2 columns are null together or not
--- null together, and the database checks the 3 rules. A key ID is not a key: no key is in a
--- table. The audit trigger writes a marker in place of the value of aadhaar_ciphertext (the
--- redaction list with 2 pairs, below). The runner adds the triggers
--- audit_row (argument the primary key), audit_truncate and audit_delete_guard to the 6 tables
--- after this file. No row of the 6 tables is deleted: a master row is made inactive.
--- The file name is a placeholder (item plan "Migration number"): the lead agent gives it the next
--- free central number at the merge. Only the central database gets this file. The drive databases
--- keep the redaction list of 0006 (packages/db/src/audit-triggers.ts, REDACTION_LISTS).
+-- R1-12: the candidate profile (design §6.2, §9.5, §11.1, §16; owner decisions 1 and 2 of R1-12).
+-- The 5 master tables (state, commissionerate, district, subdivision, police station) and 1 profile
+-- row for each candidate account. The name, the date of birth, the mobile number and the e-mail
+-- address stay in candidate_account (owner decision 1): no column of this file holds them. Aadhaar
+-- is optional. The server stores it only encrypted (AES-256-GCM, packages/profile):
+-- aadhaar_ciphertext holds the IV, the ciphertext and the tag (40 bytes, AADHAAR_CIPHERTEXT_BYTES),
+-- and aadhaar_key_id holds the ID of the key (the text of AADHAAR_KEY_ID_PATTERN); the 2 columns
+-- are null together or not null together, and the database checks the 3 rules. A key ID is not a
+-- key: no key is in a table. The audit trigger writes a marker in place of the value of
+-- aadhaar_ciphertext (the redaction list with 2 pairs, below). The runner adds the triggers
+-- audit_row (argument the primary key), audit_truncate and audit_delete_guard to the 6 tables after
+-- this file. No row of the 6 tables is deleted: a master row is made inactive. The file name is a
+-- placeholder (item plan "Migration number"): the lead agent gives it the next free central number
+-- at the merge. Only the central database gets this file. The drive databases keep the redaction
+-- list of 0006 (packages/db/src/audit-triggers.ts, REDACTION_LISTS).
 
 -- The masters. The code is the key that the profile and the loader use. The names are in English
 -- and in Bengali, 1 to 100 code points each. The code of a state is its ISO 3166-2:IN code: the
@@ -98,13 +97,17 @@ create table police_station (
   constraint police_station_name_bn_check check (char_length(name_bn) between 1 and 100)
 );
 
--- 1 row for each candidate account. version starts at 1, and each change adds 1. The permanent
--- address (perm_*) has all 7 values or none. The address for communication (comm_*) has no value
--- when it is the same as the permanent address (true) or not given (null), and all 7 values when
--- it is not the same (false). The district, the subdivision and the police station of each
--- address are 3 typed code columns. 2 foreign keys for each address make the database refuse a
--- subdivision of another district and a police station of another subdivision. The other rules
--- of the values (names, lists, lengths, active master rows) are in packages/profile.
+-- 1 row for each candidate account. version starts at 1, and each change adds 1. An address has
+-- 10 columns. The permanent address (perm_*) has the state, the line, the post office, the PIN
+-- code and the railway station, or none of them. The address for communication (comm_*) has no
+-- value when it is the same as the permanent address (true) or not given (null), and these 5
+-- values when it is not the same (false). The state of an address decides its other columns: an
+-- address in West Bengal (WEST_BENGAL_STATE_CODE of packages/profile) has the 3 typed
+-- code columns of the masters (district, subdivision, police station) and no free-text name; an
+-- address in another state has the 2 free-text names (district, police station) and no master
+-- code. 3 foreign keys for each address make the database refuse an unknown state, a subdivision
+-- of another district and a police station of another subdivision. The other rules of the values
+-- (names, lists, lengths, active master rows) are in packages/profile.
 create table candidate_profile (
   account_id               uuid        not null,
   version                  integer     not null,
@@ -114,18 +117,24 @@ create table candidate_profile (
   category                 text,
   aadhaar_ciphertext       bytea,
   aadhaar_key_id           text,
+  perm_state_code          text,
   perm_line                text,
   perm_district_code       text,
+  perm_district_name       text,
   perm_subdivision_code    text,
   perm_police_station_code text,
+  perm_police_station_name text,
   perm_post_office         text,
   perm_pin_code            text,
   perm_railway_station     text,
   comm_same_as_perm        boolean,
+  comm_state_code          text,
   comm_line                text,
   comm_district_code       text,
+  comm_district_name       text,
   comm_subdivision_code    text,
   comm_police_station_code text,
+  comm_police_station_name text,
   comm_post_office         text,
   comm_pin_code            text,
   comm_railway_station     text,
@@ -144,28 +153,58 @@ create table candidate_profile (
   constraint candidate_profile_aadhaar_key_id_check
     check (aadhaar_key_id is null or aadhaar_key_id ~ '^[a-z0-9]{1,16}$'),
   constraint candidate_profile_perm_check
-    check (num_nonnulls(perm_line, perm_district_code, perm_subdivision_code,
-      perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station) in (0, 7)),
-  constraint candidate_profile_comm_same_check
-    check (comm_same_as_perm is not true or num_nonnulls(comm_line, comm_district_code,
-      comm_subdivision_code, comm_police_station_code, comm_post_office, comm_pin_code,
-      comm_railway_station) = 0),
-  constraint candidate_profile_comm_none_check
-    check (comm_same_as_perm is not null or num_nonnulls(comm_line, comm_district_code,
-      comm_subdivision_code, comm_police_station_code, comm_post_office, comm_pin_code,
-      comm_railway_station) = 0),
-  constraint candidate_profile_comm_other_check
-    check (comm_same_as_perm is not false or num_nonnulls(comm_line, comm_district_code,
-      comm_subdivision_code, comm_police_station_code, comm_post_office, comm_pin_code,
-      comm_railway_station) = 7),
+    check (num_nonnulls(perm_state_code, perm_line, perm_post_office, perm_pin_code,
+      perm_railway_station) in (0, 5)),
+  constraint candidate_profile_perm_no_state_check
+    check (perm_state_code is not null or num_nonnulls(perm_district_code, perm_district_name,
+      perm_subdivision_code, perm_police_station_code, perm_police_station_name) = 0),
+  constraint candidate_profile_perm_wb_check
+    check (perm_state_code is distinct from 'IN-WB' or (num_nonnulls(perm_district_code,
+      perm_subdivision_code, perm_police_station_code) = 3 and num_nonnulls(perm_district_name,
+      perm_police_station_name) = 0)),
+  constraint candidate_profile_perm_other_state_check
+    check (perm_state_code is null or perm_state_code = 'IN-WB' or (num_nonnulls(perm_district_code,
+      perm_subdivision_code, perm_police_station_code) = 0 and num_nonnulls(perm_district_name,
+      perm_police_station_name) = 2)),
+  constraint candidate_profile_perm_district_name_check
+    check (char_length(perm_district_name) between 1 and 100),
+  constraint candidate_profile_perm_police_station_name_check
+    check (char_length(perm_police_station_name) between 1 and 100),
   constraint candidate_profile_perm_pin_code_check check (perm_pin_code ~ '^[1-9][0-9]{5}$'),
-  constraint candidate_profile_comm_pin_code_check check (comm_pin_code ~ '^[1-9][0-9]{5}$'),
+  constraint candidate_profile_perm_state_fkey
+    foreign key (perm_state_code) references state (code),
   constraint candidate_profile_perm_subdivision_fkey
     foreign key (perm_subdivision_code, perm_district_code)
     references subdivision (code, district_code),
   constraint candidate_profile_perm_police_station_fkey
     foreign key (perm_police_station_code, perm_subdivision_code)
     references police_station (code, subdivision_code),
+  constraint candidate_profile_comm_same_check
+    check (comm_same_as_perm is not true or num_nonnulls(comm_state_code, comm_line,
+      comm_district_code, comm_district_name, comm_subdivision_code, comm_police_station_code,
+      comm_police_station_name, comm_post_office, comm_pin_code, comm_railway_station) = 0),
+  constraint candidate_profile_comm_none_check
+    check (comm_same_as_perm is not null or num_nonnulls(comm_state_code, comm_line,
+      comm_district_code, comm_district_name, comm_subdivision_code, comm_police_station_code,
+      comm_police_station_name, comm_post_office, comm_pin_code, comm_railway_station) = 0),
+  constraint candidate_profile_comm_other_check
+    check (comm_same_as_perm is not false or num_nonnulls(comm_state_code, comm_line,
+      comm_post_office, comm_pin_code, comm_railway_station) = 5),
+  constraint candidate_profile_comm_wb_check
+    check (comm_state_code is distinct from 'IN-WB' or (num_nonnulls(comm_district_code,
+      comm_subdivision_code, comm_police_station_code) = 3 and num_nonnulls(comm_district_name,
+      comm_police_station_name) = 0)),
+  constraint candidate_profile_comm_other_state_check
+    check (comm_state_code is null or comm_state_code = 'IN-WB' or (num_nonnulls(comm_district_code,
+      comm_subdivision_code, comm_police_station_code) = 0 and num_nonnulls(comm_district_name,
+      comm_police_station_name) = 2)),
+  constraint candidate_profile_comm_district_name_check
+    check (char_length(comm_district_name) between 1 and 100),
+  constraint candidate_profile_comm_police_station_name_check
+    check (char_length(comm_police_station_name) between 1 and 100),
+  constraint candidate_profile_comm_pin_code_check check (comm_pin_code ~ '^[1-9][0-9]{5}$'),
+  constraint candidate_profile_comm_state_fkey
+    foreign key (comm_state_code) references state (code),
   constraint candidate_profile_comm_subdivision_fkey
     foreign key (comm_subdivision_code, comm_district_code)
     references subdivision (code, district_code),
@@ -174,27 +213,30 @@ create table candidate_profile (
     references police_station (code, subdivision_code)
 );
 
--- The rights. Each right is explicit (0002: no default rights). prb_app reads the masters (not
--- the commissionerates) and reads, adds and changes a profile; it cannot change the account ID or the time of the first
--- write, and it cannot remove a row (no DELETE, no TRUNCATE). The loader of the masters uses the
--- migration login. prb_read reads all, except the Aadhaar ciphertext. prb_otp_dir gets nothing.
+-- The rights. Each right is explicit (0002: no default rights). prb_app reads the masters (not the
+-- commissionerates) and reads, adds and changes a profile; it cannot change the account ID or the
+-- time of the first write, and it cannot remove a row (no DELETE, no TRUNCATE). The loader of the
+-- masters uses the migration login. prb_read reads all, except the Aadhaar ciphertext. prb_otp_dir
+-- gets nothing.
 revoke all on state, commissionerate, district, subdivision, police_station, candidate_profile
   from public, prb_app, prb_read, prb_otp_dir;
 grant select on state, district, subdivision, police_station to prb_app;
 grant select on state, commissionerate, district, subdivision, police_station to prb_read;
 grant select, insert on candidate_profile to prb_app;
 grant update (version, father_name, mother_name, gender, category, aadhaar_ciphertext,
-  aadhaar_key_id, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code,
-  perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, comm_line,
-  comm_district_code, comm_subdivision_code, comm_police_station_code, comm_post_office,
-  comm_pin_code, comm_railway_station, education, languages, updated_at) on candidate_profile
-  to prb_app;
+  aadhaar_key_id, perm_state_code, perm_line, perm_district_code, perm_district_name,
+  perm_subdivision_code, perm_police_station_code, perm_police_station_name, perm_post_office,
+  perm_pin_code, perm_railway_station, comm_same_as_perm, comm_state_code, comm_line,
+  comm_district_code, comm_district_name, comm_subdivision_code, comm_police_station_code,
+  comm_police_station_name, comm_post_office, comm_pin_code, comm_railway_station, education,
+  languages, updated_at) on candidate_profile to prb_app;
 grant select (account_id, version, father_name, mother_name, gender, category, aadhaar_key_id,
-  perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code,
-  perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, comm_line,
-  comm_district_code, comm_subdivision_code, comm_police_station_code, comm_post_office,
-  comm_pin_code, comm_railway_station, education, languages, created_at, updated_at)
-  on candidate_profile to prb_read;
+  perm_state_code, perm_line, perm_district_code, perm_district_name, perm_subdivision_code,
+  perm_police_station_code, perm_police_station_name, perm_post_office, perm_pin_code,
+  perm_railway_station, comm_same_as_perm, comm_state_code, comm_line, comm_district_code,
+  comm_district_name, comm_subdivision_code, comm_police_station_code, comm_police_station_name,
+  comm_post_office, comm_pin_code, comm_railway_station, education, languages, created_at,
+  updated_at) on candidate_profile to prb_read;
 
 -- The redaction list with 2 pairs: the trigger function of 0006 with the pair
 -- ('candidate_profile', 'aadhaar_ciphertext') added. aadhaar_key_id is not redacted. The text is
