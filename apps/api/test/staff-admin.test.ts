@@ -11,6 +11,7 @@ import {
   D1,
   ENROL,
   ENROL_VERIFY,
+  FIRST_PASSWORD_TTL_MS,
   IPA,
   IPB,
   ME,
@@ -529,6 +530,58 @@ describe('disable and enable', () => {
     expect(active).toHaveLength(1);
     expect(await w.auditEvents('staff.disable')).toHaveLength(1);
   });
+
+  // SA3 is an active super admin whose first password ended: it cannot log in. SA1 and SA2 change
+  // each other at the same time. Exactly 1 change is done: the last super admin that can log in
+  // stays (the count of usable super admins, not of active super admins).
+  async function withExpiredSuperAdmin(w: StaffWorld): Promise<[Seeded, Seeded]> {
+    const sa1 = await w.seed('SA1');
+    const sa2 = await w.seed('SA2');
+    await w.seedAccount({
+      email: 'sa3@prb.example.test',
+      name: 'SUPER ADMIN THREE',
+      role: 'super_admin',
+      enrolled: true,
+      mustChange: true,
+    });
+    w.at(FIRST_PASSWORD_TTL_MS / 1000 + 60);
+    return [sa1, sa2];
+  }
+
+  function usableSuperAdmins(rows: Row[], now: Date): Row[] {
+    return rows.filter(
+      (row) =>
+        row.role === 'super_admin' &&
+        row.status === 'active' &&
+        (row.first_password_expires_at === null ||
+          new Date(row.first_password_expires_at as string | Date) > now),
+    );
+  }
+
+  for (const kind of ['disable', 'demote'] as const) {
+    it(`TC-R1-07-73 [usable, ${kind}] an active super admin with an ended first password does not count`, async () => {
+      const w = world();
+      const [sa1, sa2] = await withExpiredSuperAdmin(w);
+      const m = await w.m();
+      const [c1, c2] = await logins(w, m, sa1, sa2);
+      const send = (cookie: string | undefined, target: Seeded) =>
+        kind === 'disable'
+          ? m.send('post', `${STAFF}/${target.account.id}/disable`, {
+              cookie: cookie ?? '',
+              body: { reason: 'x' },
+            })
+          : m.send('put', `${STAFF}/${target.account.id}/role`, {
+              cookie: cookie ?? '',
+              body: { role: 'prb_admin', reason: 'x' },
+            });
+      const results = await Promise.all([send(c1, sa2), send(c2, sa1)]);
+      expect(results.filter((res) => res.status < 300)).toHaveLength(1);
+      const refused = results.find((res) => res.status >= 300);
+      if (refused?.status === 409) expectError(refused, 409, 'last_super_admin');
+      else expect([401, 403]).toContain(refused?.status);
+      expect(usableSuperAdmins(await staffRows(w), w.now())).toHaveLength(1);
+    });
+  }
 
   it('TC-R1-07-37 a disable between step 1 and step 2 gives no session', async () => {
     const w = world();
