@@ -250,10 +250,10 @@ function withoutTime(line: LogLine): LogLine {
 type JobReads = Pick<Queue, 'getJob' | 'getJobState'>;
 
 // The job after its first failed attempt, when it waits in the delayed set for its retry. The
-// state is read first: BullMQ writes the failedReason and the stack trace in the same script that
-// makes the job delayed, so a read of the job after that state has them. (A read of the job
-// before the state can be from before the failure, without a failedReason.) The job stays
-// delayed for the backoff of 60 s.
+// helper reads the state first. BullMQ writes the failedReason, the stack trace and the state
+// delayed in 1 script. Thus a read of the job after the state delayed has the failedReason. A
+// read of the job before the state can come from before the failure. The job stays delayed for
+// the backoff of 60 s.
 async function delayedJob(queue: JobReads, id: string | undefined): Promise<Job> {
   const jobId = id ?? '';
   return waitFor(async () => {
@@ -866,11 +866,16 @@ describe('the queue audit-anchor of the worker', () => {
       },
     };
     const setup_ = await setup({ bucket, store });
+    // If the test fails before the reads, the put must end: the close of the worker waits for it.
+    closers.push(() => {
+      release();
+      return Promise.resolve();
+    });
     const added = await setup_.anchorQueue.add(AUDIT_ANCHOR_JOB, {}, RETRY);
     await waitFor(() => (putStarted ? true : undefined), 'the put of the anchor job starts');
     const queue = setup_.anchorQueue;
-    // Each read of the job is done while the attempt runs. The attempt then fails, and the read
-    // is returned only when the job is delayed. A read of the state releases the attempt too.
+    // The test reads the job while the attempt runs. Then the attempt fails, and the read returns
+    // only when the job is delayed. A read of the state also lets the attempt continue.
     const reads: JobReads = {
       getJob: async (id: string) => {
         const job = await queue.getJob(id);
