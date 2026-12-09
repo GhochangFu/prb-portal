@@ -1,0 +1,45 @@
+{
+  "rules": {
+    "version": "test_min.v1",
+    "schemaVersion": 1.0,
+    "form": {
+      "sections": [{ "id": "main", "title": { "en": "Main", "bn": "প্রধান" } }],
+      "fields": [
+        {
+          "id": "dob",
+          "section": "main",
+          "type": "date",
+          "label": { "en": "Date of birth", "bn": "জন্ম তারিখ" },
+          "required": true
+        }
+      ],
+      "crossFieldRules": []
+    },
+    "eligibility": { "rules": [] },
+    "age": {
+      "birthDateField": "dob",
+      "referenceDate": "2024-01-01",
+      "bands": [{ "id": "all", "minYears": 18, "maxYears": 30 }]
+    },
+    "fee": {
+      "rows": [
+        {
+          "id": "fee_all",
+          "applicationFee": 10000,
+          "processingCharge": 2000,
+          "channels": { "online": 0, "esahaj": 2300 }
+        }
+      ]
+    },
+    "documents": []
+  },
+  "names": { "en": "Test drive", "bn": "পরীক্ষা ড্রাইভ" },
+  "formatVersion": 1.0,
+  "driveCode": "test_min",
+  "version": 1,
+  "esahaj": { "enabled": true, "chargePaise": 2300 },
+  "advertisementNo": "TEST/MIN/2024",
+  "opensAt": "2024-03-01T00:00:01+05:30",
+  "closesAt": "2024-03-29T23:59:59+05:30",
+  "ageReferenceDate": "2024-01-01"
+}

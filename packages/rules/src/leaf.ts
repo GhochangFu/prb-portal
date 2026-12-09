@@ -7,10 +7,10 @@ import type { SnapObject } from './snapshot.js';
 export const paise = z.number().int().min(0).max(LIMITS.amount);
 /** An age in years: an integer from 0 to 100. */
 export const years = z.number().int().min(0).max(100);
-/** The years, months and days of a service length. */
+/** The years of a service length. */
 export const serviceYears = z.number().int().min(0).max(40);
-export const serviceMonths = z.number().int().min(0).max(11);
-export const serviceDays = z.number().int().min(0).max(29);
+/** The months and the days of a service limit: 0 (whole years, owner decision O4). */
+export const zero = z.literal(0);
 /** The id of a field. */
 export const fieldId = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 /** The id of a section, a rule, a band, a fee row or a document. */

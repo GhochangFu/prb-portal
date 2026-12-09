@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   formatIsoDate,
   isLeapYear,
-  minusDays,
-  minusMonths,
   minusYears,
   parseIsoDate,
   type CivilDate,
@@ -59,23 +57,9 @@ describe('TC-R1-09-50 (dates) a reference date near 29 February', () => {
   });
 });
 
-describe('TC-R1-09-51 (dates) service start', () => {
-  it('subtracts years, months and days in this order', () => {
-    const afterYears = minusYears(iso('2024-01-01'), 3, 'back');
-    expect(minusDays(minusMonths(afterYears, 6), 15)).toEqual(iso('2020-06-16'));
-  });
-
-  it('goes back to the last day of a short month', () => {
-    expect(minusMonths(iso('2024-03-31'), 1)).toEqual(iso('2024-02-29'));
-    expect(minusMonths(iso('2023-03-31'), 1)).toEqual(iso('2023-02-28'));
-    expect(minusMonths(iso('2024-01-15'), 2)).toEqual(iso('2023-11-15'));
-  });
-
-  it('subtracts days over a month and a year border', () => {
-    expect(minusDays(iso('2024-03-01'), 1)).toEqual(iso('2024-02-29'));
-    expect(minusDays(iso('2024-01-01'), 29)).toEqual(iso('2023-12-03'));
-  });
-
+// Owner decision O4 (2026-12-08, R1-10 PR #36): the service rules use whole years, so the engine
+// no longer subtracts months and days (the helpers of the service start were removed).
+describe('TC-R1-09-51 (dates) helpers', () => {
   it('knows the leap years', () => {
     expect([1900, 2000, 2023, 2024].map(isLeapYear)).toEqual([false, true, false, true]);
   });

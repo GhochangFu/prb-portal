@@ -991,9 +991,7 @@
               "ruleId": "min_service",
               "outcome": "meets",
               "value": {
-                "years": 40,
-                "months": 11,
-                "days": 29
+                "years": 40
               },
               "limits": {
                 "years": 3,
@@ -1006,11 +1004,11 @@
               "outcome": "does_not_meet",
               "value": {
                 "birthDate": "1985-03-10",
-                "serviceStart": "1983-01-03"
+                "serviceYears": 40
               },
               "limits": {
                 "minYears": 18,
-                "bornOnOrBefore": "1965-01-03"
+                "bornOnOrBefore": "1966-01-01"
               }
             },
             {
@@ -3078,7 +3076,7 @@
           }
         ],
         "eligibility": {
-          "overall": "unknown",
+          "overall": "eligible",
           "rules": [
             {
               "ruleId": "age",
@@ -3092,8 +3090,10 @@
             },
             {
               "ruleId": "min_service",
-              "outcome": "unknown",
-              "value": null,
+              "outcome": "meets",
+              "value": {
+                "years": 10
+              },
               "limits": {
                 "years": 3,
                 "months": 0,
@@ -3102,11 +3102,14 @@
             },
             {
               "ruleId": "min_age_after_service",
-              "outcome": "unknown",
-              "value": null,
+              "outcome": "meets",
+              "value": {
+                "birthDate": "1985-03-10",
+                "serviceYears": 10
+              },
               "limits": {
                 "minYears": 18,
-                "bornOnOrBefore": null
+                "bornOnOrBefore": "1996-01-01"
               }
             },
             {
@@ -4126,7 +4129,7 @@
           }
         ],
         "eligibility": {
-          "overall": "unknown",
+          "overall": "eligible",
           "rules": [
             {
               "ruleId": "age",
@@ -4140,8 +4143,10 @@
             },
             {
               "ruleId": "min_service",
-              "outcome": "unknown",
-              "value": null,
+              "outcome": "meets",
+              "value": {
+                "years": 10
+              },
               "limits": {
                 "years": 3,
                 "months": 0,
@@ -4150,11 +4155,14 @@
             },
             {
               "ruleId": "min_age_after_service",
-              "outcome": "unknown",
-              "value": null,
+              "outcome": "meets",
+              "value": {
+                "birthDate": "1985-03-10",
+                "serviceYears": 10
+              },
               "limits": {
                 "minYears": 18,
-                "bornOnOrBefore": null
+                "bornOnOrBefore": "1996-01-01"
               }
             },
             {
@@ -5174,7 +5182,7 @@
           }
         ],
         "eligibility": {
-          "overall": "unknown",
+          "overall": "eligible",
           "rules": [
             {
               "ruleId": "age",
@@ -5188,8 +5196,10 @@
             },
             {
               "ruleId": "min_service",
-              "outcome": "unknown",
-              "value": null,
+              "outcome": "meets",
+              "value": {
+                "years": 10
+              },
               "limits": {
                 "years": 3,
                 "months": 0,
@@ -5198,11 +5208,14 @@
             },
             {
               "ruleId": "min_age_after_service",
-              "outcome": "unknown",
-              "value": null,
+              "outcome": "meets",
+              "value": {
+                "birthDate": "1985-03-10",
+                "serviceYears": 10
+              },
               "limits": {
                 "minYears": 18,
-                "bornOnOrBefore": null
+                "bornOnOrBefore": "1996-01-01"
               }
             },
             {

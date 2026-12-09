@@ -4000,42 +4000,16 @@
         ],
         "fieldErrors": [],
         "eligibility": {
-          "overall": "not_eligible",
+          "overall": "eligible",
           "rules": [
             {
               "ruleId": "age",
-              "bandId": "ex_hv",
+              "bandId": "ur",
               "outcome": "meets",
               "value": "2000-06-15",
               "limits": {
-                "bornOnOrAfter": "1984-01-01",
+                "bornOnOrAfter": "1994-01-01",
                 "bornOnOrBefore": "2006-01-01"
-              }
-            },
-            {
-              "ruleId": "min_service",
-              "outcome": "meets",
-              "value": {
-                "years": 10,
-                "months": 0,
-                "days": 0
-              },
-              "limits": {
-                "years": 3,
-                "months": 0,
-                "days": 0
-              }
-            },
-            {
-              "ruleId": "min_age_after_service",
-              "outcome": "does_not_meet",
-              "value": {
-                "birthDate": "2000-06-15",
-                "serviceStart": "2014-01-01"
-              },
-              "limits": {
-                "minYears": 18,
-                "bornOnOrBefore": "1996-01-01"
               }
             },
             {

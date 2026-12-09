@@ -1,0 +1,319 @@
+{
+  "formatVersion": 1,
+  "points": [
+    {
+      "id": "O1",
+      "source": "doc 07 §8 point 1",
+      "drives": ["wbp_si_2024"],
+      "current": "Exam 33 uses the bands of MST_Category (higher limits, with E and O), not MST_Category_OLD_EID33.",
+      "question": "Which age bands did the advertisement of WBP SI 2024 give?",
+      "options": [
+        "A: the bands of MST_Category (G 20 to 30, with E and O).",
+        "B: the bands of MST_Category_OLD_EID33 (G 20 to 27)."
+      ],
+      "recommendation": "A. 13,341 submitted UR applications need the higher bands. The Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O2",
+      "source": "doc 07 §8 point 2",
+      "drives": ["wbp_si_2024"],
+      "current": "Exam 33: a departmental candidate from another state gets the normal band.",
+      "question": "Does a departmental candidate from another state get the departmental age band?",
+      "options": [
+        "A: no, the normal band (legacy result).",
+        "B: yes, the departmental band for each state."
+      ],
+      "recommendation": "A, until the Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O3",
+      "source": "doc 07 §8 point 3",
+      "drives": ["kp_cons_2024"],
+      "current": "Exam 32: the Ex band is 18 to 40 (the dates), not MaxAgeEx 33, 36, 38.",
+      "question": "Is the ex-serviceman band of KP Constable 2024 18 to 40 for each category?",
+      "options": [
+        "A: 18 to 40 (the legacy dates and the legacy result).",
+        "B: the MaxAgeEx values 33, 36 and 38."
+      ],
+      "recommendation": "A. The Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O4",
+      "source": "doc 07 §8 point 4",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "min_service and min_age_after_service use whole years of service (owner decision O4, 2026-12-08); the exact-length mode is removed from @prb/rules. A birth date inside the normal band meets the age check whatever the service claim (owner rule, 2026-12-09). R1-10 changed the engine.",
+      "question": "\"Age minus service is 18 or more\": with the exact service length, or with whole years as legacy?",
+      "options": [
+        "A: the exact length (@prb/rules before the decision; stricter in 5 test cases of each drive). Not chosen: removed from @prb/rules.",
+        "B: whole years as legacy (a developer change of @prb/rules that replaces the exact length)."
+      ],
+      "recommendation": "B before a real drive uses a service band.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "B: whole years, as legacy. (1) Age is the full years of age on the reference date; the service is ServiceYear only (the months and days are not used); pass if ServiceYear >= MinYrExp (3) and age - ServiceYear >= MinAgeEx (18); no exact service start date. (2) The bands come from the configuration with the legacy MST_Category values (normal, Ex and OA bands), not \"category benefit + service benefit\": exam 34 C uses the OA band, H and V the Ex band (1984-01-01); exam 32 C uses the OA band, H the normal band. Exam 32 has no V option (as the legacy form); the V-to-Ex mapping is only for exam 34. (3) The normal band wins (owner rule, 2026-12-09): a birth date inside the normal band of the category and gender meets the age check whatever the service claim; a service band (H, C, V with service >= 3 whole years and age - service >= 18) only extends the upper age limit. The exact-length mode was removed from @prb/rules, not kept as an option. O12 follows O4."
+      }
+    },
+    {
+      "id": "O5",
+      "source": "doc 07 §8 point 5",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Categories O and E pay the full fee. No legacy result exists.",
+      "question": "Which fee do the categories O (OBC) and E (EWS) pay?",
+      "options": [
+        "A: the full fee, as the legacy form charged.",
+        "B: another fee from the advertisement."
+      ],
+      "recommendation": "A. No legacy application has these categories.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O6",
+      "source": "doc 07 §8 point 6",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "Home Guard: exam 32 normal band, exam 34 Ex band.",
+      "question": "Is the Home Guard band different in the 2 constable drives?",
+      "options": [
+        "A: yes, as legacy (exam 32 the normal band, exam 34 the ex-serviceman band).",
+        "B: the same band in both."
+      ],
+      "recommendation": "A, until the Board confirms each advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O7",
+      "source": "doc 07 §8 point 7",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "Ex-servicemen: no minimum service. The service fields show for E.",
+      "question": "Does an ex-serviceman need a minimum service? Does the form ask the service length?",
+      "options": [
+        "A: no minimum; the form asks the length (legacy result).",
+        "B: a minimum of 6 years, as the legacy table says."
+      ],
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O8",
+      "source": "doc 07 §8 point 8",
+      "drives": ["wbp_si_2024"],
+      "current": "The category change matrix of exam 33 is not in the R1-10 files. The edit item R1-22 configures it.",
+      "question": "Is the category change matrix of exam 33 a copy error (OBC-A to OBC-A not allowed)?",
+      "options": [
+        "A: not in the R1-10 files; the edit item R1-22 configures the matrix.",
+        "B: R1-22 copies the legacy matrix as it is."
+      ],
+      "recommendation": "A. The Board gives the correct matrix for R1-22.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O9",
+      "source": "doc 07 §8 point 9",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Class X year: a fixed maximum of 2023 in each file, not \"the current year\".",
+      "question": "How does a drive limit the Class X year?",
+      "options": [
+        "A: a fixed highest year in each file (2023 in the 4 files).",
+        "B: a new part \"not after the year of the reference date\"."
+      ],
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O10",
+      "source": "doc 07 §8 point 10",
+      "drives": ["kp_si_2023", "wbp_si_2024"],
+      "current": "HS and graduation year checks, and the link of previous attempts to departmental candidates, run on the server too.",
+      "question": "Do the checks \"HS 2 years after Class X\", \"graduation 2 years after HS\" and \"previous attempts only for departmental candidates\" run on the server?",
+      "options": [
+        "A: yes (design §8.2; a direct request with wrong years is refused).",
+        "B: only in the browser, as legacy."
+      ],
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O11",
+      "source": "R1-09 Q1",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "29 February: bornOnOrBefore goes back to 28 February, bornOnOrAfter goes forward to 1 March.",
+      "question": "Reference date minus N years on 29 February: which limits?",
+      "options": [
+        "A: the rule of R1-09 (born-on-or-before goes back to 28 February, born-on-or-after goes forward to 1 March).",
+        "B: another rule of the Board."
+      ],
+      "recommendation": "A. It agrees with doc 07 §3. No 2023–2024 drive had such a reference date.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O12",
+      "source": "R1-09 Q4",
+      "drives": ["kp_cons_2024", "wbp_cons_2024"],
+      "current": "Whole years of service (owner decision O4): the months and days of the service are not used, so no date arithmetic is needed.",
+      "question": "Service length when the month of the result has no such day (for example 31 March minus 1 month)?",
+      "options": [
+        "A: the date arithmetic of R1-09 (the last day of the month).",
+        "B: whole years only (see O4)."
+      ],
+      "recommendation": "The same decision as O4.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "B, as O4: whole years only."
+      }
+    },
+    {
+      "id": "O13",
+      "source": "R1-09 Q5",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "A rule whose when is false is not in the rule list.",
+      "question": "Is a rule whose condition does not apply left out of the eligibility list?",
+      "options": ["A: yes (R1-09 now).", "B: it is in the list as \"does not apply\"."],
+      "recommendation": "A. The first screen with the list (R1-13) can ask again.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O14",
+      "source": "R1-09 (#29)",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "A fee row with an unknown when gives no fee (missing_value).",
+      "question": "A fee row needs a value that the candidate did not give: which fee shows?",
+      "options": ["A: no fee, with the code missing_value.", "B: the highest fee of the drive."],
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O15",
+      "source": "doc 07 §4.3, §6",
+      "drives": ["wbp_si_2024"],
+      "current": "Exam 33, category E: not WB is refused (domicile_ur); EWS = Yes is allowed with E.",
+      "question": "Category E: is it for West Bengal only, and can it have EWS = Yes?",
+      "options": [
+        "A: another state is refused (domicile_ur); EWS = Yes is allowed with E.",
+        "B: E is allowed for each state."
+      ],
+      "recommendation": "A (doc 07 §6).",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O16",
+      "source": "doc 07 §4.1, §5",
+      "drives": ["kp_si_2023"],
+      "current": "Exam 31: the OA dates of MST_Category are not used (no departmental band).",
+      "question": "Does a departmental candidate of KP SI 2023 get the higher age band?",
+      "options": [
+        "A: no (legacy result; the OA dates of the table were not used).",
+        "B: yes, the OA band."
+      ],
+      "recommendation": "A, until the Board confirms with the advertisement.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O17",
+      "source": "doc 07 §7, §7.1",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "No challan channel. Only online and esahaj.",
+      "question": "Is there a challan payment channel?",
+      "options": [
+        "A: no; only online and esahaj (design §13, §8.7).",
+        "B: a challan channel with the bank charge of Rs. 36."
+      ],
+      "recommendation": "A. All legacy payments of the 4 drives were online.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O18",
+      "source": "doc 07 §2",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Edit window times 00:00:00 to 23:59:59 IST (doc 07 gives the days only).",
+      "question": "Which times does an edit window have?",
+      "options": [
+        "A: 00:00:00 of the first day to 23:59:59 of the last day, IST.",
+        "B: other times of the Board."
+      ],
+      "recommendation": "A.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O19",
+      "source": "doc 07 §6",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "Legacy rules that the parts of R1-09 cannot express are in notConfigured of the drive, not in the configuration.",
+      "question": "4 legacy rules need a new part of the library. Are they necessary?",
+      "options": [
+        "A: yes, in a later item: MSP from-year, Class X year not before the birth year, the year of a previous attempt, the language list by district.",
+        "B: no."
+      ],
+      "recommendation": "A. 3 rules need a part \"compare with the year of a date field\"; the language list needs the masters of R1-12.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A, as the recommendation."
+      }
+    },
+    {
+      "id": "O20",
+      "source": "owner decision O4 (2026-12-08), related rule; doc 07 §5",
+      "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
+      "current": "R1-10 gives 1 result for each candidate and has no vacancy type. A candidate with a service claim and a birth date inside the normal band gets the normal band (owner rule O4, 2026-12-09); outside it, the band of the service group applies and the service rules (min_service, min_age_after_service) decide the result.",
+      "question": "A candidate competes for several vacancy types together (for example the general vacancy and the vacancy of the service group). How does the portal give the eligibility for each vacancy type?",
+      "options": [
+        "A: R1-11 adds the vacancy types to the seat matrix, and R1-22 checks each candidate for each vacancy type together. Inside the normal band of the category and gender the service claim does not matter for the general vacancy.",
+        "B: 1 result for each candidate, as R1-10 (a candidate who fails a service rule is eligible for no vacancy)."
+      ],
+      "recommendation": "A, in R1-11 and R1-22. R1-10 does not build vacancy types.",
+      "decision": {
+        "date": "2026-12-08",
+        "text": "A: the owner rule \"a candidate competes for several vacancy types together\". R1-11 and R1-22 build it; R1-10 does not."
+      }
+    }
+  ]
+}

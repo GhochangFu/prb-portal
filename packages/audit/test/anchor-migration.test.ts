@@ -114,6 +114,7 @@ describe('migration 0006_audit_anchor', () => {
         '0006_audit_redaction',
         '0007_candidate_account',
         '0008_candidate_profile',
+        '0008_drive_config_version',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -126,6 +127,7 @@ describe('migration 0006_audit_anchor', () => {
       '0006_audit_redaction',
       '0007_candidate_account',
       '0008_candidate_profile',
+      '0008_drive_config_version',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

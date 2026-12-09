@@ -182,6 +182,7 @@ describe('withAudit', () => {
         // R1-12: no right on commissionerate (no code of the API reads it).
         commissionerate: [],
         district: ['SELECT'],
+        drive_config_version: ['SELECT'],
         drive_database: ['SELECT'],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
         drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
@@ -205,6 +206,7 @@ describe('withAudit', () => {
         candidate_summary: [],
         commissionerate: ['SELECT'],
         district: ['SELECT'],
+        drive_config_version: [],
         drive_database: [],
         drive_statistic: [],
         drive_statistic_run: [],

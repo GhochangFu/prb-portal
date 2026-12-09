@@ -1,0 +1,795 @@
+{
+  "formatVersion": 1,
+  "driveCode": "wbp_cons_2024",
+  "version": 1,
+  "names": {
+    "en": "WBP Constable / Lady Constable 2024",
+    "bn": "পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪"
+  },
+  "advertisementNo": "CONLADYCON24",
+  "opensAt": "2024-03-07T00:00:01+05:30",
+  "closesAt": "2024-04-05T23:59:59+05:30",
+  "editWindow": {
+    "opensAt": "2024-04-08T00:00:00+05:30",
+    "closesAt": "2024-04-14T23:59:59+05:30",
+    "maxEdits": 1
+  },
+  "ageReferenceDate": "2024-01-01",
+  "esahaj": {
+    "enabled": true,
+    "chargePaise": 2300
+  },
+  "rules": {
+    "schemaVersion": 1,
+    "version": "wbp_cons_2024.v1",
+    "form": {
+      "sections": [
+        {
+          "id": "personal",
+          "title": {
+            "en": "Personal details",
+            "bn": "ব্যক্তিগত তথ্য"
+          }
+        },
+        {
+          "id": "service",
+          "title": {
+            "en": "Service",
+            "bn": "পরিষেবা"
+          }
+        },
+        {
+          "id": "education",
+          "title": {
+            "en": "Education",
+            "bn": "শিক্ষা"
+          }
+        }
+      ],
+      "fields": [
+        {
+          "id": "birth_date",
+          "section": "personal",
+          "type": "date",
+          "label": {
+            "en": "Date of birth",
+            "bn": "জন্ম তারিখ"
+          },
+          "required": true
+        },
+        {
+          "id": "gender",
+          "section": "personal",
+          "type": "pick_list",
+          "label": {
+            "en": "Gender",
+            "bn": "লিঙ্গ"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "M",
+              "label": {
+                "en": "Male",
+                "bn": "পুরুষ"
+              }
+            },
+            {
+              "code": "F",
+              "label": {
+                "en": "Female",
+                "bn": "মহিলা"
+              }
+            },
+            {
+              "code": "T",
+              "label": {
+                "en": "Transgender",
+                "bn": "রূপান্তরকামী"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tg_declaration",
+          "section": "personal",
+          "type": "yes_no",
+          "label": {
+            "en": "Transgender declaration",
+            "bn": "রূপান্তরকামী ঘোষণা"
+          },
+          "required": true,
+          "showIf": {
+            "op": "eq",
+            "field": "gender",
+            "value": "T"
+          }
+        },
+        {
+          "id": "category",
+          "section": "personal",
+          "type": "pick_list",
+          "label": {
+            "en": "Category",
+            "bn": "শ্রেণি"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "G",
+              "label": {
+                "en": "General",
+                "bn": "সাধারণ"
+              }
+            },
+            {
+              "code": "A",
+              "label": {
+                "en": "OBC-A",
+                "bn": "ওবিসি-এ"
+              }
+            },
+            {
+              "code": "B",
+              "label": {
+                "en": "OBC-B",
+                "bn": "ওবিসি-বি"
+              }
+            },
+            {
+              "code": "O",
+              "label": {
+                "en": "OBC",
+                "bn": "ওবিসি"
+              }
+            },
+            {
+              "code": "C",
+              "label": {
+                "en": "SC",
+                "bn": "তফসিলি জাতি"
+              }
+            },
+            {
+              "code": "T",
+              "label": {
+                "en": "ST",
+                "bn": "তফসিলি উপজাতি"
+              }
+            }
+          ]
+        },
+        {
+          "id": "domicile_state",
+          "section": "personal",
+          "type": "pick_list",
+          "label": {
+            "en": "State of domicile",
+            "bn": "স্থায়ী বসবাসের রাজ্য"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "36",
+              "label": {
+                "en": "West Bengal",
+                "bn": "পশ্চিমবঙ্গ"
+              }
+            },
+            {
+              "code": "10",
+              "label": {
+                "en": "Another state",
+                "bn": "অন্য রাজ্য"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ews",
+          "section": "personal",
+          "type": "yes_no",
+          "label": {
+            "en": "Economically weaker section",
+            "bn": "আর্থিকভাবে দুর্বল শ্রেণি"
+          },
+          "required": true
+        },
+        {
+          "id": "service_group",
+          "section": "service",
+          "type": "pick_list",
+          "label": {
+            "en": "Service group",
+            "bn": "পরিষেবা গোষ্ঠী"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "N",
+              "label": {
+                "en": "None",
+                "bn": "কোনোটিই নয়"
+              }
+            },
+            {
+              "code": "E",
+              "label": {
+                "en": "Ex-serviceman",
+                "bn": "প্রাক্তন সেনাকর্মী"
+              }
+            },
+            {
+              "code": "H",
+              "label": {
+                "en": "Home Guard",
+                "bn": "হোম গার্ড"
+              }
+            },
+            {
+              "code": "C",
+              "label": {
+                "en": "Civic volunteer",
+                "bn": "সিভিক ভলান্টিয়ার"
+              }
+            },
+            {
+              "code": "V",
+              "label": {
+                "en": "NVF",
+                "bn": "এনভিএফ"
+              }
+            }
+          ]
+        },
+        {
+          "id": "service_years",
+          "section": "service",
+          "type": "number",
+          "label": {
+            "en": "Service: years",
+            "bn": "পরিষেবা: বছর"
+          },
+          "required": true,
+          "showIf": {
+            "op": "in",
+            "field": "service_group",
+            "values": ["E", "H", "C", "V"]
+          },
+          "min": 0,
+          "max": 40,
+          "decimals": 0
+        },
+        {
+          "id": "service_months",
+          "section": "service",
+          "type": "number",
+          "label": {
+            "en": "Service: months",
+            "bn": "পরিষেবা: মাস"
+          },
+          "required": true,
+          "showIf": {
+            "op": "in",
+            "field": "service_group",
+            "values": ["E", "H", "C", "V"]
+          },
+          "min": 0,
+          "max": 11,
+          "decimals": 0
+        },
+        {
+          "id": "service_days",
+          "section": "service",
+          "type": "number",
+          "label": {
+            "en": "Service: days",
+            "bn": "পরিষেবা: দিন"
+          },
+          "required": true,
+          "showIf": {
+            "op": "in",
+            "field": "service_group",
+            "values": ["E", "H", "C", "V"]
+          },
+          "min": 0,
+          "max": 29,
+          "decimals": 0
+        },
+        {
+          "id": "nco",
+          "section": "service",
+          "type": "yes_no",
+          "label": {
+            "en": "Non-commissioned officer",
+            "bn": "নন-কমিশন্ড অফিসার"
+          },
+          "required": true
+        },
+        {
+          "id": "msp",
+          "section": "service",
+          "type": "yes_no",
+          "label": {
+            "en": "Military service",
+            "bn": "সামরিক পরিষেবা"
+          },
+          "required": true
+        },
+        {
+          "id": "msp_from",
+          "section": "service",
+          "type": "date",
+          "label": {
+            "en": "Military service from",
+            "bn": "সামরিক পরিষেবা শুরুর তারিখ"
+          },
+          "required": true,
+          "showIf": {
+            "op": "is_true",
+            "field": "msp"
+          }
+        },
+        {
+          "id": "msp_to",
+          "section": "service",
+          "type": "date",
+          "label": {
+            "en": "Military service to",
+            "bn": "সামরিক পরিষেবা শেষের তারিখ"
+          },
+          "required": true,
+          "showIf": {
+            "op": "is_true",
+            "field": "msp"
+          }
+        },
+        {
+          "id": "class_x_year",
+          "section": "education",
+          "type": "number",
+          "label": {
+            "en": "Class X: year of pass",
+            "bn": "দশম শ্রেণি: পাসের বছর"
+          },
+          "required": true,
+          "min": 1970,
+          "max": 2023,
+          "decimals": 0
+        },
+        {
+          "id": "hs_passed",
+          "section": "education",
+          "type": "yes_no",
+          "label": {
+            "en": "Higher Secondary passed",
+            "bn": "উচ্চ মাধ্যমিক পাস"
+          },
+          "required": true
+        },
+        {
+          "id": "hs_year",
+          "section": "education",
+          "type": "number",
+          "label": {
+            "en": "Higher Secondary: year of pass",
+            "bn": "উচ্চ মাধ্যমিক: পাসের বছর"
+          },
+          "required": true,
+          "showIf": {
+            "op": "is_true",
+            "field": "hs_passed"
+          },
+          "min": 1970,
+          "max": 2024,
+          "decimals": 0
+        },
+        {
+          "id": "graduation_year",
+          "section": "education",
+          "type": "number",
+          "label": {
+            "en": "Graduation: year of pass",
+            "bn": "স্নাতক: পাসের বছর"
+          },
+          "required": false,
+          "showIf": {
+            "op": "is_true",
+            "field": "hs_passed"
+          },
+          "min": 1970,
+          "max": 2024,
+          "decimals": 0
+        }
+      ],
+      "crossFieldRules": [
+        {
+          "id": "msp_order",
+          "left": "msp_to",
+          "op": "gt",
+          "right": "msp_from"
+        }
+      ]
+    },
+    "eligibility": {
+      "rules": [
+        {
+          "id": "domicile_ur",
+          "kind": "condition",
+          "when": {
+            "op": "ne",
+            "field": "domicile_state",
+            "value": "36"
+          },
+          "check": {
+            "op": "in",
+            "field": "category",
+            "values": ["G"]
+          }
+        },
+        {
+          "id": "ews_wb",
+          "kind": "condition",
+          "when": {
+            "op": "is_true",
+            "field": "ews"
+          },
+          "check": {
+            "op": "eq",
+            "field": "domicile_state",
+            "value": "36"
+          }
+        },
+        {
+          "id": "ews_ur",
+          "kind": "condition",
+          "when": {
+            "op": "is_true",
+            "field": "ews"
+          },
+          "check": {
+            "op": "in",
+            "field": "category",
+            "values": ["G"]
+          }
+        },
+        {
+          "id": "service_group_wb",
+          "kind": "condition",
+          "when": {
+            "op": "in",
+            "field": "service_group",
+            "values": ["H", "C", "V"]
+          },
+          "check": {
+            "op": "eq",
+            "field": "domicile_state",
+            "value": "36"
+          }
+        },
+        {
+          "id": "nco_wb",
+          "kind": "condition",
+          "when": {
+            "op": "is_true",
+            "field": "nco"
+          },
+          "check": {
+            "op": "eq",
+            "field": "domicile_state",
+            "value": "36"
+          }
+        },
+        {
+          "id": "msp_from_min",
+          "kind": "condition",
+          "when": {
+            "op": "is_true",
+            "field": "msp"
+          },
+          "check": {
+            "op": "gte",
+            "field": "msp_from",
+            "value": "2021-01-01"
+          }
+        },
+        {
+          "id": "msp_to_max",
+          "kind": "condition",
+          "when": {
+            "op": "is_true",
+            "field": "msp"
+          },
+          "check": {
+            "op": "lte",
+            "field": "msp_to",
+            "value": "2024-01-01"
+          }
+        }
+      ]
+    },
+    "age": {
+      "birthDateField": "birth_date",
+      "referenceDate": "2024-01-01",
+      "bands": [
+        {
+          "id": "ex",
+          "when": {
+            "op": "eq",
+            "field": "service_group",
+            "value": "E"
+          },
+          "minYears": 18,
+          "maxYears": 40
+        },
+        {
+          "id": "ex_hv",
+          "when": {
+            "op": "in",
+            "field": "service_group",
+            "values": ["H", "V"]
+          },
+          "minYears": 18,
+          "maxYears": 40,
+          "minService": {
+            "years": 3,
+            "months": 0,
+            "days": 0
+          },
+          "minAgeAfterService": 18,
+          "serviceFields": {
+            "years": "service_years",
+            "months": "service_months",
+            "days": "service_days"
+          }
+        },
+        {
+          "id": "cv_g",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "eq",
+                "field": "service_group",
+                "value": "C"
+              },
+              {
+                "op": "eq",
+                "field": "category",
+                "value": "G"
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 35,
+          "minService": {
+            "years": 3,
+            "months": 0,
+            "days": 0
+          },
+          "minAgeAfterService": 18,
+          "serviceFields": {
+            "years": "service_years",
+            "months": "service_months",
+            "days": "service_days"
+          }
+        },
+        {
+          "id": "cv_abo",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "eq",
+                "field": "service_group",
+                "value": "C"
+              },
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["A", "B", "O"]
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 38,
+          "minService": {
+            "years": 3,
+            "months": 0,
+            "days": 0
+          },
+          "minAgeAfterService": 18,
+          "serviceFields": {
+            "years": "service_years",
+            "months": "service_months",
+            "days": "service_days"
+          }
+        },
+        {
+          "id": "cv_ct",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "eq",
+                "field": "service_group",
+                "value": "C"
+              },
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["C", "T"]
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 40,
+          "minService": {
+            "years": 3,
+            "months": 0,
+            "days": 0
+          },
+          "minAgeAfterService": 18,
+          "serviceFields": {
+            "years": "service_years",
+            "months": "service_months",
+            "days": "service_days"
+          }
+        },
+        {
+          "id": "g_mf",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "eq",
+                "field": "category",
+                "value": "G"
+              },
+              {
+                "op": "in",
+                "field": "gender",
+                "values": ["M", "F"]
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 30
+        },
+        {
+          "id": "g_t",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "eq",
+                "field": "category",
+                "value": "G"
+              },
+              {
+                "op": "eq",
+                "field": "gender",
+                "value": "T"
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 33
+        },
+        {
+          "id": "abo_mf",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["A", "B", "O"]
+              },
+              {
+                "op": "in",
+                "field": "gender",
+                "values": ["M", "F"]
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 33
+        },
+        {
+          "id": "abo_t",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["A", "B", "O"]
+              },
+              {
+                "op": "eq",
+                "field": "gender",
+                "value": "T"
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 36
+        },
+        {
+          "id": "ct_mf",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["C", "T"]
+              },
+              {
+                "op": "in",
+                "field": "gender",
+                "values": ["M", "F"]
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 35
+        },
+        {
+          "id": "ct_t",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["C", "T"]
+              },
+              {
+                "op": "eq",
+                "field": "gender",
+                "value": "T"
+              }
+            ]
+          },
+          "minYears": 18,
+          "maxYears": 38
+        }
+      ]
+    },
+    "fee": {
+      "rows": [
+        {
+          "id": "fee_sc_st",
+          "when": {
+            "op": "in",
+            "field": "category",
+            "values": ["C", "T"]
+          },
+          "applicationFee": 0,
+          "processingCharge": 2000,
+          "channels": {
+            "online": 0,
+            "esahaj": 2300
+          }
+        },
+        {
+          "id": "fee_full",
+          "when": {
+            "op": "in",
+            "field": "category",
+            "values": ["G", "A", "B", "O"]
+          },
+          "applicationFee": 15000,
+          "processingCharge": 2000,
+          "channels": {
+            "online": 0,
+            "esahaj": 2300
+          }
+        }
+      ]
+    },
+    "documents": []
+  }
+}
