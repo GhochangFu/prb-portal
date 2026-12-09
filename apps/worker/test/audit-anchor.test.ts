@@ -249,11 +249,16 @@ function withoutTime(line: LogLine): LogLine {
 // The reads of a queue that delayedJob uses.
 type JobReads = Pick<Queue, 'getJob' | 'getJobState'>;
 
-// The job after its first failed attempt, when it waits in the delayed set for its retry.
+// The job after its first failed attempt, when it waits in the delayed set for its retry. The
+// state is read first: BullMQ writes the failedReason and the stack trace in the same script that
+// makes the job delayed, so a read of the job after that state has them. (A read of the job
+// before the state can be from before the failure, without a failedReason.) The job stays
+// delayed for the backoff of 60 s.
 async function delayedJob(queue: JobReads, id: string | undefined): Promise<Job> {
+  const jobId = id ?? '';
   return waitFor(async () => {
-    const found: Job | undefined = await queue.getJob(id ?? '');
-    return found !== undefined && (await found.getState()) === 'delayed' ? found : undefined;
+    if ((await queue.getJobState(jobId)) !== 'delayed') return undefined;
+    return queue.getJob(jobId);
   }, 'the delayed retry');
 }
 
