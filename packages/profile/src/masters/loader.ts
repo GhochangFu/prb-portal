@@ -6,7 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { withAudit, type AuditContext } from '@prb/audit';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { z } from 'zod';
-import { MASTER_CODE_PATTERN } from '../rules/codes.js';
+import { MASTER_CODE_PATTERN, STATE_CODE_PATTERN } from '../rules/codes.js';
 import { codePointCount } from '../rules/text.js';
 import { MASTERS_LOCK } from './store.js';
 
@@ -47,28 +47,41 @@ const SAFE_CODE = /^[A-Za-z0-9]{1,16}$/;
 
 const base = { code: z.string(), nameEn: z.string(), nameBn: z.string(), active: z.boolean() };
 const fileSchema = z.strictObject({
+  states: z.array(z.strictObject(base)),
+  commissionerates: z.array(z.strictObject(base)),
   districts: z.array(z.strictObject(base)),
   subdivisions: z.array(z.strictObject({ ...base, districtCode: z.string() })),
-  policeStations: z.array(z.strictObject({ ...base, subdivisionCode: z.string() })),
+  policeStations: z.array(
+    z.strictObject({
+      ...base,
+      subdivisionCode: z.string(),
+      commissionerateCode: z.string().nullable().optional(),
+    }),
+  ),
 });
 
-type Table = 'district' | 'subdivision' | 'police_station';
+type Table = 'state' | 'commissionerate' | 'district' | 'subdivision' | 'police_station';
 
 interface Row {
   code: string;
   parent: string | null;
+  // The commissionerate of a police station; null for each other row.
+  commissionerate: string | null;
   nameEn: string;
   nameBn: string;
   active: boolean;
 }
 
-interface Lists {
-  district: Row[];
-  subdivision: Row[];
-  police_station: Row[];
-}
+type Lists = Record<Table, Row[]>;
 
-const TABLES: readonly Table[] = ['district', 'subdivision', 'police_station'];
+// The order of the checks, the reads and the writes: a row comes after the rows it names.
+const TABLES: readonly Table[] = [
+  'state',
+  'commissionerate',
+  'district',
+  'subdivision',
+  'police_station',
+];
 
 // The marker of a load that changes nothing: fn throws it, so the transaction rolls back and no
 // audit row is written.
@@ -81,26 +94,36 @@ function name(value: string, code: string): string {
   return nfc;
 }
 
+interface FileRow {
+  code: string;
+  nameEn: string;
+  nameBn: string;
+  active: boolean;
+}
+
 // Checks 1 list row by row: the code, the names, a duplicate code, the parent.
-function checkList(
-  rows: readonly { code: string; nameEn: string; nameBn: string; active: boolean }[],
-  parentOf: (index: number) => string | null,
+function checkList<T extends FileRow>(
+  rows: readonly T[],
+  codePattern: RegExp,
+  parentOf: (row: T) => string | null,
   parents: ReadonlySet<string> | null,
+  commissionerateOf: (row: T) => string | null = () => null,
 ): Row[] {
   const seen = new Set<string>();
-  return rows.map((row, index) => {
-    if (!MASTER_CODE_PATTERN.test(row.code)) {
+  return rows.map((row) => {
+    if (!codePattern.test(row.code)) {
       throw new MasterLoadError('master_code_invalid', SAFE_CODE.test(row.code) ? row.code : null);
     }
     const nameEn = name(row.nameEn, row.code);
     const nameBn = name(row.nameBn, row.code);
     if (seen.has(row.code)) throw new MasterLoadError('master_duplicate', row.code);
     seen.add(row.code);
-    const parent = parentOf(index);
+    const parent = parentOf(row);
     if (parents !== null && (parent === null || !parents.has(parent))) {
       throw new MasterLoadError('master_parent_unknown', row.code);
     }
-    return { code: row.code, parent, nameEn, nameBn, active: row.active };
+    const commissionerate = commissionerateOf(row);
+    return { code: row.code, parent, commissionerate, nameEn, nameBn, active: row.active };
   });
 }
 
@@ -114,40 +137,55 @@ function parseFile(fileText: string): Lists {
   const parsed = fileSchema.safeParse(json);
   if (!parsed.success) throw new MasterLoadError('master_file_invalid', null);
   const file = parsed.data;
-  const district = checkList(file.districts, () => null, null);
+  const state = checkList(file.states, STATE_CODE_PATTERN, () => null, null);
+  const commissionerate = checkList(file.commissionerates, MASTER_CODE_PATTERN, () => null, null);
+  const district = checkList(file.districts, MASTER_CODE_PATTERN, () => null, null);
   const subdivision = checkList(
     file.subdivisions,
-    (index) => file.subdivisions[index]?.districtCode ?? null,
+    MASTER_CODE_PATTERN,
+    (row) => row.districtCode,
     new Set(district.map((row) => row.code)),
   );
   const policeStation = checkList(
     file.policeStations,
-    (index) => file.policeStations[index]?.subdivisionCode ?? null,
+    MASTER_CODE_PATTERN,
+    (row) => row.subdivisionCode,
     new Set(subdivision.map((row) => row.code)),
+    (row) => row.commissionerateCode ?? null,
   );
-  return { district, subdivision, police_station: policeStation };
+  return { state, commissionerate, district, subdivision, police_station: policeStation };
 }
 
 interface DbRow {
   code: string;
   parent: string | null;
+  commissionerate: string | null;
   name_en: string;
   name_bn: string;
   active: boolean;
 }
 
-// The rows of the 3 tables, by code (byte order).
+// The rows of the 5 tables, by code (byte order).
 async function readTables(trx: Transaction<unknown>): Promise<Record<Table, DbRow[]>> {
+  const state = await sql<DbRow>`
+    select code, null::text as parent, null::text as commissionerate, name_en, name_bn, active
+      from state order by code collate "C"`.execute(trx);
+  const commissionerate = await sql<DbRow>`
+    select code, null::text as parent, null::text as commissionerate, name_en, name_bn, active
+      from commissionerate order by code collate "C"`.execute(trx);
   const district = await sql<DbRow>`
-    select code, null::text as parent, name_en, name_bn, active
+    select code, null::text as parent, null::text as commissionerate, name_en, name_bn, active
       from district order by code collate "C"`.execute(trx);
   const subdivision = await sql<DbRow>`
-    select code, district_code as parent, name_en, name_bn, active
+    select code, district_code as parent, null::text as commissionerate, name_en, name_bn, active
       from subdivision order by code collate "C"`.execute(trx);
   const policeStation = await sql<DbRow>`
-    select code, subdivision_code as parent, name_en, name_bn, active
+    select code, subdivision_code as parent, commissionerate_code as commissionerate, name_en,
+           name_bn, active
       from police_station order by code collate "C"`.execute(trx);
   return {
+    state: state.rows,
+    commissionerate: commissionerate.rows,
     district: district.rows,
     subdivision: subdivision.rows,
     police_station: policeStation.rows,
@@ -156,6 +194,14 @@ async function readTables(trx: Transaction<unknown>): Promise<Record<Table, DbRo
 
 async function insertRow(trx: Transaction<unknown>, table: Table, row: Row): Promise<void> {
   switch (table) {
+    case 'state':
+      await sql`insert into state (code, name_en, name_bn, active)
+        values (${row.code}, ${row.nameEn}, ${row.nameBn}, ${row.active})`.execute(trx);
+      return;
+    case 'commissionerate':
+      await sql`insert into commissionerate (code, name_en, name_bn, active)
+        values (${row.code}, ${row.nameEn}, ${row.nameBn}, ${row.active})`.execute(trx);
+      return;
     case 'district':
       await sql`insert into district (code, name_en, name_bn, active)
         values (${row.code}, ${row.nameEn}, ${row.nameBn}, ${row.active})`.execute(trx);
@@ -167,16 +213,28 @@ async function insertRow(trx: Transaction<unknown>, table: Table, row: Row): Pro
       );
       return;
     case 'police_station':
-      await sql`insert into police_station (code, subdivision_code, name_en, name_bn, active)
-        values (${row.code}, ${row.parent}, ${row.nameEn}, ${row.nameBn}, ${row.active})`.execute(
-        trx,
-      );
+      await sql`insert into police_station
+          (code, subdivision_code, commissionerate_code, name_en, name_bn, active)
+        values (${row.code}, ${row.parent}, ${row.commissionerate}, ${row.nameEn}, ${row.nameBn},
+          ${row.active})`.execute(trx);
       return;
   }
 }
 
 async function updateRow(trx: Transaction<unknown>, table: Table, row: Row): Promise<void> {
   switch (table) {
+    case 'state':
+      await sql`update state
+        set name_en = ${row.nameEn}, name_bn = ${row.nameBn}, active = ${row.active},
+            updated_at = now()
+        where code = ${row.code}`.execute(trx);
+      return;
+    case 'commissionerate':
+      await sql`update commissionerate
+        set name_en = ${row.nameEn}, name_bn = ${row.nameBn}, active = ${row.active},
+            updated_at = now()
+        where code = ${row.code}`.execute(trx);
+      return;
     case 'district':
       await sql`update district
         set name_en = ${row.nameEn}, name_bn = ${row.nameBn}, active = ${row.active},
@@ -207,11 +265,9 @@ async function apply(
     trx,
   );
   const tables = await readTables(trx);
-  const fileMaps = {
-    district: new Map(lists.district.map((row) => [row.code, row])),
-    subdivision: new Map(lists.subdivision.map((row) => [row.code, row])),
-    police_station: new Map(lists.police_station.map((row) => [row.code, row])),
-  };
+  const fileMaps = Object.fromEntries(
+    TABLES.map((table) => [table, new Map(lists[table].map((row) => [row.code, row]))]),
+  ) as Record<Table, Map<string, Row>>;
   for (const table of TABLES) {
     for (const dbRow of tables[table]) {
       if (!fileMaps[table].has(dbRow.code)) {
@@ -255,7 +311,7 @@ export async function loadMasters(
 ): Promise<MasterLoadResult> {
   if (input.reason.trim() === '') throw new MasterLoadError('reason_required', null);
   const lists = parseFile(input.fileText);
-  const total = lists.district.length + lists.subdivision.length + lists.police_station.length;
+  const total = TABLES.reduce((sum, table) => sum + lists[table].length, 0);
   const file = createHash('sha256').update(input.fileText, 'utf8').digest('hex');
   const context: AuditContext = {
     actorRole: 'system',

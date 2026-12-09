@@ -116,7 +116,7 @@ describe('the master checks of an address', () => {
       // The load waits: the check in the transaction still sees TP111 active.
       expect(await checkAddressMasters(trx, 'permanent', ADDR1)).toEqual([]);
     });
-    expect(await load).toEqual({ inserted: 0, updated: 1, unchanged: 14 });
+    expect(await load).toEqual({ inserted: 0, updated: 1, unchanged: 20 });
     expect(await check('permanent', {})).toEqual([
       { path: 'permanent.policeStationCode', code: 'master_inactive' },
     ]);
