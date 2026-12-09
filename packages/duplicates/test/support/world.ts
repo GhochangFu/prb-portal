@@ -127,7 +127,10 @@ async function asAdmin<T>(
 export async function seedCandidate(
   world: DuplicatesWorld,
   name: CandidateName,
-  options: { father?: boolean; values?: { name?: string; father?: string } } = {},
+  options: {
+    father?: boolean;
+    values?: { name?: string; father?: string; dateOfBirth?: string };
+  } = {},
 ): Promise<string> {
   const row = CANDIDATES[name];
   const id = randomUUID();
@@ -139,7 +142,7 @@ export async function seedCandidate(
         id,
         `WBPRB26R${number}`,
         options.values?.name ?? row.name,
-        row.dateOfBirth,
+        options.values?.dateOfBirth ?? row.dateOfBirth,
         row.mobile,
         `${name.toLowerCase()}@example.test`,
         fakeHash(),

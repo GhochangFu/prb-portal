@@ -10,6 +10,7 @@ import {
   type AadhaarKeyRing,
   type MasterLoadResult,
 } from '@prb/profile';
+import type { AuditWorld } from '@prb/test-world';
 import { sql, type Kysely } from 'kysely';
 import request from 'supertest';
 import { afterAll, expect } from 'vitest';
@@ -151,7 +152,15 @@ const CENTRAL = 'prb_central';
 // Registers the hooks of the test file (see useAccountWorld). Before each test: no profile row,
 // and the master tables have exactly the rows of M0. The rows of the seed are before the watermark
 // of the audit helpers.
-export function useProfileWorld(options: { realClock?: boolean } = {}): () => ProfileWorld {
+// beforeTest runs after the reset of the profile world (a world that wraps this world puts its
+// reset and its seed rows there).
+export function useProfileWorld(
+  options: {
+    realClock?: boolean;
+    drives?: string[];
+    beforeTest?: (pg: AuditWorld) => Promise<void>;
+  } = {},
+): () => ProfileWorld {
   // The pool of prb_migrator opens at the first test: the PostgreSQL of the account world starts
   // in its own beforeAll.
   let migratorDb: Kysely<unknown> | undefined;
@@ -161,8 +170,9 @@ export function useProfileWorld(options: { realClock?: boolean } = {}): () => Pr
     return migratorDb;
   };
 
+  const { beforeTest, ...accountOptions } = options;
   const account = useAccountWorld({
-    ...options,
+    ...accountOptions,
     async beforeTest(pg) {
       migratorDb ??= openDatabase<unknown>(parseConnectionUrl(pg.migratorUrl), 2);
       if (m0Text === '') m0Text = await readFile(M0_FILE, 'utf8');
@@ -176,6 +186,7 @@ export function useProfileWorld(options: { realClock?: boolean } = {}): () => Pr
         await c.query('delete from public.state');
       });
       await loadMasters(migrator(), { fileText: m0Text, reason: 'R1-12 test seed' });
+      if (beforeTest !== undefined) await beforeTest(pg);
     },
   });
 

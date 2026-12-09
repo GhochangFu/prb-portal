@@ -155,6 +155,7 @@ export interface AccountWorld {
   env: Record<string, string>; // S1
   pg: AuditWorld; // startAuditWorld() with stateA()
   redis: Redis;
+  redisUrl: string; // the URL of the own Redis of the test file
   fs: FakeSms;
   fe: MemoryEmail;
   queuePrefix: string; // the BullMQ prefix of C, O and W in this test
@@ -342,7 +343,11 @@ export function randomToken(): string {
 // test after the reset of the accounts and before the watermark of the audit helpers (a world that
 // wraps this world puts its seed rows there).
 export function useAccountWorld(
-  options: { realClock?: boolean; beforeTest?: (pg: AuditWorld) => Promise<void> } = {},
+  options: {
+    realClock?: boolean;
+    beforeTest?: (pg: AuditWorld) => Promise<void>;
+    drives?: string[]; // more drives of state A (in drive_database, state ready)
+  } = {},
 ): () => AccountWorld {
   let own: OwnRedis | undefined;
   let admin: Redis | undefined;
@@ -357,7 +362,7 @@ export function useAccountWorld(
     admin = new Redis(own.url);
     admin.on('error', ignore);
     pgWorld = audit;
-    await audit.stateA();
+    await audit.stateA(...(options.drives ?? []));
     db = audit.appDb(CENTRAL);
   });
 
@@ -464,6 +469,7 @@ export function useAccountWorld(
       },
       pg: audit,
       redis: client,
+      redisUrl: ownRedis.url,
       fs,
       fe,
       queuePrefix,

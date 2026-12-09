@@ -169,10 +169,11 @@ describe('the cross checks of the profile', () => {
     expect(await driveCounts(w)).toStrictEqual(drivesBefore);
     expect(Object.keys(drivesBefore)).toContain(DRIVE);
     expect(await summaryJson(w)).toBe(summaryBefore);
-    // The new audit rows are in prb_central: 3 events and 3 changes of candidate_profile.
+    // The new audit rows are in prb_central: 3 events, 3 changes of candidate_profile and 1
+    // INSERT of the work item of the duplicate check (R1-08: the new father's name).
     const centralAfter = await w.auditCounts();
     expect(centralAfter.event - centralBefore.event).toBe(3);
-    expect(centralAfter.change - centralBefore.change).toBe(3);
+    expect(centralAfter.change - centralBefore.change).toBe(4);
   });
 
   it('TC-R1-12-63 a change with SQL is in the audit log with the database user', async () => {
@@ -181,7 +182,10 @@ describe('the cross checks of the profile', () => {
     const c = await w.c();
     const k1 = await w.login(c, '9876500001', P1);
     await w.full(k1);
-    const before = (await w.auditChanges()).length;
+    // The work items of the duplicate check (R1-08) are not part of this test.
+    const changesOfTest = async () =>
+      (await w.auditChanges()).filter((row) => row.table_name !== 'duplicate_check_work');
+    const before = (await changesOfTest()).length;
 
     await asMigrator(w, CENTRAL, (client) =>
       client.query(
@@ -196,7 +200,7 @@ describe('the cross checks of the profile', () => {
       ),
     );
 
-    const changes = (await w.auditChanges()).slice(before);
+    const changes = (await changesOfTest()).slice(before);
     expect(changes).toHaveLength(2);
     const [profile, station] = changes as {
       table_name: string;
