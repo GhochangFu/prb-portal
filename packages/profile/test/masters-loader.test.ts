@@ -676,12 +676,16 @@ describe('masters loader', () => {
       for (const row of await w.rows()) counts[row.table] = (counts[row.table] ?? 0) + 1;
       return counts;
     };
-    const lowest: Record<string, number> = {};
-    // No run deletes a row: each count stays at or above the lowest count seen after a seed.
+    // No run deletes a row: after each run, each count is at or above the count after the seed.
+    let seeded: Record<string, number> = {};
+    const seed = async (): Promise<void> => {
+      await w.seed();
+      seeded = await tableCounts();
+    };
     const noRowDeleted = async (): Promise<void> => {
-      for (const [table, count] of Object.entries(await tableCounts())) {
-        expect(count, table).toBeGreaterThanOrEqual(lowest[table] ?? 0);
-        lowest[table] = Math.max(lowest[table] ?? 0, count);
+      const counts = await tableCounts();
+      for (const [table, count] of Object.entries(seeded)) {
+        expect(counts[table] ?? 0, table).toBeGreaterThanOrEqual(count);
       }
     };
     const change = (fn: (file: MasterFile) => void): MasterFile => {
@@ -704,8 +708,7 @@ describe('masters loader', () => {
         ?.commissionerate;
 
     // (a) M8.
-    await w.seed();
-    await noRowDeleted();
+    await seed();
     let before = await lastEventId();
     const m8 = change((file) => {
       station(file, 'TP121').commissionerateCode = '17';
@@ -733,7 +736,7 @@ describe('masters loader', () => {
     await noRowDeleted();
 
     // (b) no key commissionerateCode in TP121.
-    await w.seed();
+    await seed();
     await expectNoChange(async () => {
       const file = change((item) => {
         delete station(item, 'TP121').commissionerateCode;
@@ -744,7 +747,7 @@ describe('masters loader', () => {
     await noRowDeleted();
 
     // (c) a new commissionerate 18, and TP211 names it.
-    await w.seed();
+    await seed();
     before = await lastEventId();
     const c = change((file) => {
       file.commissionerates.push({
@@ -855,7 +858,7 @@ describe('masters loader', () => {
       ],
     ];
     for (const [label, file, error, row] of refused) {
-      await w.seed();
+      await seed();
       await expectNoChange(async () => {
         const result = await w.load(file);
         expect(result.err, label).toHaveLength(1);
@@ -865,7 +868,7 @@ describe('masters loader', () => {
     }
 
     // (n) M9: 17 inactive, and no police station names it.
-    await w.seed();
+    await seed();
     before = await lastEventId();
     const m9 = change((file) => {
       commissionerate(file, '17').active = false;
