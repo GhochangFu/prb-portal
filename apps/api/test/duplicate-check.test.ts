@@ -22,11 +22,9 @@ const ALL_TRUE = { name: true, dateOfBirth: true, fatherName: true };
 
 async function setInsertRight(w: DuplicateWorld, grant: boolean): Promise<void> {
   await w.central((c) =>
-    c.query(
-      grant
-        ? 'grant insert on public.duplicate_entry to prb_app'
-        : 'revoke insert on public.duplicate_entry from prb_app',
-    ),
+    grant
+      ? c.query('grant insert on public.duplicate_entry to prb_app')
+      : c.query('revoke insert on public.duplicate_entry from prb_app'),
   );
 }
 

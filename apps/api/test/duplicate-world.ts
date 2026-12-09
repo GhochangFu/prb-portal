@@ -263,8 +263,6 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
       candidateApp ??= await base.c();
       return candidateApp;
     };
-    const sql = <R extends Row>(text: string, values: unknown[] = []): Promise<R[]> =>
-      base.central(async (c) => (await c.query<R>(text, values)).rows);
 
     const extensions: Omit<DuplicateWorld, keyof ProfileWorld> & Pick<ProfileWorld, 'at'> = {
       at(seconds) {
@@ -303,7 +301,7 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
           ...change,
         });
       },
-      runW8: () => runDuplicateCheck({ db: db(), logger: base.workerLog, now: base.now }),
+      runW8: () => runDuplicateCheck({ db: db(), logger: base.workerLog, now: () => base.now() }),
       async settle() {
         for (let run = 0; run < SETTLE_RUNS; run += 1) {
           if ((await pendingWork(db(), 1)).length === 0) return;
@@ -315,12 +313,22 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
       },
       w8Db: db,
       workRows: () =>
-        sql(
-          'select id::text as id, account_id::text as account_id, created_at, processed_at from public.duplicate_check_work order by id',
+        base.central(
+          async (c) =>
+            (
+              await c.query<Row>(
+                'select id::text as id, account_id::text as account_id, created_at, processed_at from public.duplicate_check_work order by id',
+              )
+            ).rows,
         ),
       entries: () =>
-        sql(
-          'select id::text as id, account_a::text as account_a, account_b::text as account_b, score, match_fields, status, detected_at, decided_at, decided_by::text as decided_by, decision_reason from public.duplicate_entry order by detected_at, id',
+        base.central(
+          async (c) =>
+            (
+              await c.query<Row>(
+                'select id::text as id, account_a::text as account_a, account_b::text as account_b, score, match_fields, status, detected_at, decided_at, decided_by::text as decided_by, decision_reason from public.duplicate_entry order by detected_at, id',
+              )
+            ).rows,
         ),
       async entryOf(x, y) {
         const { accountA, accountB } = pairOf(x.account.id, y.account.id);
@@ -329,8 +337,13 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
         );
       },
       links: () =>
-        sql(
-          'select id::text as id, account_a::text as account_a, account_b::text as account_b, entry_id::text as entry_id, linked_at, linked_by::text as linked_by from public.candidate_link order by linked_at, id',
+        base.central(
+          async (c) =>
+            (
+              await c.query<Row>(
+                'select id::text as id, account_a::text as account_a, account_b::text as account_b, entry_id::text as entry_id, linked_at, linked_by::text as linked_by from public.candidate_link order by linked_at, id',
+              )
+            ).rows,
         ),
       async seedEntry(x, y, entryOptions = {}) {
         const id = randomUUID();
@@ -408,7 +421,7 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
           ...staffEnv,
         });
         const logs = new LogCapture();
-        const made = await createApp(config, { logStream: logs, staff: { now: base.now } });
+        const made = await createApp(config, { logStream: logs, staff: { now: () => base.now() } });
         try {
           await made.init();
         } catch (error) {

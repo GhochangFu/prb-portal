@@ -2,6 +2,7 @@
 // batches of runDuplicateCheck and the job runDuplicateCheckJob, as prb_app.
 import { MIGRATOR, withAdmin, withLogin } from '@prb/test-world';
 import type { Kysely } from 'kysely';
+import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   checkWorkItem,
@@ -91,24 +92,22 @@ const pair = (x: string, y: string) =>
     : { account_a: y, account_b: x, status: 'open' };
 
 // As prb_migrator, in 1 transaction with the test actor.
-async function asMigrator(text: string, values: unknown[]): Promise<void> {
+async function asMigrator(fn: (client: pg.Client) => Promise<unknown>): Promise<void> {
   await withLogin(world.pg, MIGRATOR, CENTRAL, async (client) => {
     await client.query('begin');
     await client.query(
       "select set_config('prb.actor_id', 'dba-test', true), set_config('prb.reason', 'test', true)",
     );
-    await client.query(text, values);
+    await fn(client);
     await client.query('commit');
   });
 }
 
 async function setInsertRight(grant: boolean): Promise<void> {
   await withAdmin(world.pg, CENTRAL, (admin) =>
-    admin.query(
-      grant
-        ? 'grant insert on public.duplicate_entry to prb_app'
-        : 'revoke insert on public.duplicate_entry from prb_app',
-    ),
+    grant
+      ? admin.query('grant insert on public.duplicate_entry to prb_app')
+      : admin.query('revoke insert on public.duplicate_entry from prb_app'),
   );
 }
 
@@ -120,9 +119,11 @@ describe('the check step', () => {
     const work = await workOf(u2);
 
     expect(await checkWorkItem(deps(), work)).toStrictEqual({ result: 'processed', entries: 1 });
-    await asMigrator(
-      'update public.duplicate_check_work set processed_at = null where id = $1::bigint',
-      [work.id],
+    await asMigrator((client) =>
+      client.query(
+        'update public.duplicate_check_work set processed_at = null where id = $1::bigint',
+        [work.id],
+      ),
     );
     expect(await checkWorkItem(deps(), work)).toStrictEqual({ result: 'processed', entries: 0 });
 
@@ -184,9 +185,9 @@ describe('the check step', () => {
     };
     const x1 = await seedCandidate(world, 'C1', { values });
     const x2 = await seedCandidate(world, 'C2', { values });
-    await asMigrator('insert into public.duplicate_check_work (account_id) values ($1::uuid)', [
-      x2,
-    ]);
+    await asMigrator((client) =>
+      client.query('insert into public.duplicate_check_work (account_id) values ($1::uuid)', [x2]),
+    );
 
     let failed = 0;
     for (let run = 0; run < 20 && (await pendingWork(world.db, 1)).length > 0; run += 1) {
@@ -208,9 +209,11 @@ describe('the check step', () => {
     const u2 = await seedCandidate(world, 'C2');
     // Only the work items of u2 (a match) and of u6 (no match) are pending.
     const first = await workOf(u1);
-    await asMigrator(
-      'update public.duplicate_check_work set processed_at = now() where id = $1::bigint',
-      [first.id],
+    await asMigrator((client) =>
+      client.query(
+        'update public.duplicate_check_work set processed_at = now() where id = $1::bigint',
+        [first.id],
+      ),
     );
     const u6 = await seedCandidate(world, 'C6');
     const work2 = await workOf(u2);
