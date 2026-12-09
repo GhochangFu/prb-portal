@@ -76,11 +76,17 @@ describe('the staff source', () => {
     expect(findings(files, FIXED_SECRET)).toEqual([]);
     expect(findings(files, FIXED_RECOVERY_CODE)).toEqual([]);
     expect(findings(files, FIXED_PASSWORD)).toEqual([]);
-    // The RFC 6238 test secret: only in the TOTP unit test (and in the documents).
-    const withSecret = execFileSync('git', ['grep', '-l', '-F', '-e', RFC_SECRET], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    })
+    // The RFC 6238 test secret: only in the TOTP unit test (and in the documents) of the staff
+    // code. Other items can have the same 20 digits as a plain number (for example R1-10).
+    const staffPaths = ['apps/api/src', 'apps/api/test', 'packages/staff', 'packages/testing'];
+    const withSecret = execFileSync(
+      'git',
+      ['grep', '-l', '-F', '-e', RFC_SECRET, '--', ...staffPaths],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      },
+    )
       .split('\n')
       .filter((file) => file !== '' && !file.endsWith('.md'));
     expect(withSecret).toEqual([RFC_FILE]);

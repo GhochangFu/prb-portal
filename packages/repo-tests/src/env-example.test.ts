@@ -333,7 +333,9 @@ describe('.env.example', () => {
 
   it('TC-R1-07-05 (README) each staff setting has its range and default, and the command is there', () => {
     const text = readFileSync(`${repoRoot}README.md`, 'utf8');
-    const readme = text.split('\n');
+    // The rows of the section "Staff accounts" only: other sections can have the same code names.
+    const section = text.slice(text.indexOf('\n## Staff accounts'));
+    const readme = section.slice(0, section.indexOf('\n## ', 1)).split('\n');
     const rowOf = (name: string): string => {
       const row = readme.find((line) => line.startsWith(`| \`${name}\``));
       expect(row, name).toBeDefined();
