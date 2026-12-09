@@ -3,23 +3,39 @@
 import { describe, expect, it } from 'vitest';
 import { sectionDiff, type AddressValues, type ProfileRow } from '../src/index.js';
 
+// The addresses of the test-case notes (Part 2b): ADDR1 and ADDR2 in West Bengal, ADDR3 in Assam.
 const ADDR1: AddressValues = {
+  stateCode: 'IN-WB',
   line: '12/3 Station Road, Ushagram',
   districtCode: 'TD1',
-  subdivisionCode: 'TS11',
+  districtName: null,
   policeStationCode: 'TP111',
+  policeStationName: null,
   postOffice: 'Ushagram',
   pinCode: '713303',
   railwayStation: 'Asansol Junction',
 };
 const ADDR2: AddressValues = {
+  stateCode: 'IN-WB',
   line: '১২ স্টেশন রোড, কৃষ্ণনগর',
   districtCode: 'TD2',
-  subdivisionCode: 'TS21',
+  districtName: null,
   policeStationCode: 'TP211',
+  policeStationName: null,
   postOffice: 'Krishnanagar',
   pinCode: '741101',
   railwayStation: 'Krishnanagar City Junction',
+};
+const ADDR3: AddressValues = {
+  stateCode: 'IN-AS',
+  line: '45 Lake View Road',
+  districtCode: null,
+  districtName: 'Sample District',
+  policeStationCode: null,
+  policeStationName: 'Sample Town',
+  postOffice: 'Sample Town',
+  pinCode: '560001',
+  railwayStation: 'Sample Town Halt',
 };
 const PERS1 = {
   fatherName: 'SUBRATA MONDAL',
@@ -95,6 +111,11 @@ describe('sectionDiff', () => {
       oldValue: { permanent: ADDR1 },
       newValue: { permanent: { ...ADDR1, postOffice: 'Ushagram Bazar' } },
     });
+    // West Bengal to another state: the 9 keys of each address, no key subdivisionCode.
+    const diff = sectionDiff(stored, { section: 'address', values: { ...same, permanent: ADDR3 } });
+    expect(diff).toStrictEqual({ oldValue: { permanent: ADDR1 }, newValue: { permanent: ADDR3 } });
+    expect(JSON.stringify(diff)).not.toContain('subdivisionCode');
+    for (const value of [ADDR1, ADDR2, ADDR3]) expect(Object.keys(value)).toHaveLength(9);
   });
 
   it('TC-R1-12-50 the education list compares each item in the same order', () => {

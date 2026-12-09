@@ -1,10 +1,13 @@
 // The test world of the masters loader: 1 PostgreSQL server with all files (state A of
 // @prb/test-world), a pool for prb_migrator and a pool for prb_app on prb_central, and the helper
-// run(args), which calls the CLI function with a recorder for stdout and stderr.
+// run(args), which calls the CLI function with a recorder for stdout and stderr, and the helper
+// seedAccount(), which adds a candidate account for the tests of the profile row.
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDatabase, parseConnectionUrl } from '@prb/audit';
+import { hashPassword, insertAccount } from '@prb/accounts';
+import { openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
 import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
 import type { Kysely } from 'kysely';
 import { runProfileCli } from '../src/run-cli.js';
@@ -60,13 +63,17 @@ export interface MastersWorld {
   file(content: MasterFile | string): Promise<string>; // the path of a new file
   run(args: readonly string[], url?: string): Promise<RunResult>;
   load(content: MasterFile | string, reason?: string): Promise<RunResult>;
-  reset(): Promise<void>; // empty master tables
+  reset(): Promise<void>; // no profile row and empty master tables
+  seedAccount(): Promise<string>; // the ID of a new candidate account
   seed(): Promise<void>; // reset, then M0 with the loader (the state after TC-R1-12-13)
   rows(): Promise<MasterRow[]>;
   updatedAt(): Promise<Record<string, string>>;
   counts(): Promise<AuditCount>;
   stop(): Promise<void>;
 }
+
+// The Argon2id settings of design 16.1 (the defaults of the settings).
+const ARGON2 = { memoryKib: 19456, timeCost: 2, parallelism: 1 };
 
 const FIXTURE = new URL('./fixtures/masters-test.json', import.meta.url);
 
@@ -123,6 +130,7 @@ export async function startMastersWorld(): Promise<MastersWorld> {
   const dir = await mkdtemp(join(tmpdir(), 'prb-masters-'));
   const m0Text = await readFile(FIXTURE, 'utf8');
   let files = 0;
+  let accounts = 0;
 
   const self: MastersWorld = {
     world,
@@ -156,12 +164,33 @@ export async function startMastersWorld(): Promise<MastersWorld> {
       // No trigger runs (session_replication_role replica): the test removes the rows of an
       // earlier test. The audit tables are not changed.
       await world.guardOff(CENTRAL, async (admin) => {
+        await admin.query('delete from candidate_profile');
         await admin.query('delete from police_station');
         await admin.query('delete from subdivision');
         await admin.query('delete from district');
         await admin.query('delete from commissionerate');
         await admin.query('delete from state');
       });
+    },
+    async seedAccount() {
+      accounts += 1;
+      const n = String(accounts).padStart(4, '0');
+      // A new password for each account: no password text in the repository.
+      const passwordHash = await hashPassword(randomBytes(12).toString('base64url'), ARGON2);
+      const account = await withAudit(
+        appDb,
+        { actorId: null, actorRole: 'system', action: 'test.seed', ip: null },
+        (trx) =>
+          insertAccount(trx, {
+            name: 'ANANYA MONDAL',
+            dateOfBirth: '2003-08-14',
+            mobile: `987651${n}`,
+            email: `profile${n}@example.test`,
+            passwordHash,
+            now: new Date(),
+          }),
+      );
+      return account.id;
     },
     async seed() {
       await self.reset();
