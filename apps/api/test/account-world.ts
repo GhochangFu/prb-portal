@@ -33,6 +33,12 @@ import {
   type OtpService,
   type Purpose,
 } from '@prb/notify';
+import {
+  startTelemetry,
+  type StartTelemetryOptions,
+  type Telemetry,
+  type TelemetryMemory,
+} from '@prb/telemetry';
 import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
 import {
   accountTestEnv,
@@ -152,8 +158,25 @@ export interface LogRecorder extends NotifyLogger {
   text(): string;
 }
 
+// The service names of the memory handles of the world (R1-40).
+export type ServiceName = StartTelemetryOptions['serviceName'];
+
+// The settings of a handle with no exporter: the memory option of startTelemetry replaces it.
+export const TELEMETRY_OFF = {
+  exporter: 'none',
+  endpoint: null,
+  metricIntervalMs: 60000,
+  warnDisabled: false,
+} as const;
+
 export interface AccountWorld {
   env: Record<string, string>; // S1
+  // The memory of the option telemetry (R1-40), or null without it.
+  memory: TelemetryMemory | null;
+  // The memory handle of the service on the memory, made at the first call (each later call of
+  // the file gives the same handle). undefined without the option telemetry. The world clears the
+  // memory before each test and shuts the handles down after the last test of the file.
+  handle(service: ServiceName): Telemetry | undefined;
   pg: AuditWorld; // startAuditWorld() with stateA()
   redis: Redis; // a client of the Redis of REDIS_URL (ra)
   queueRedis: Redis; // a client of the Redis of the queues (rq); the same client as redis with 'same'
@@ -170,9 +193,14 @@ export interface AccountWorld {
     hasher?: AccountAppOptions['hasher'];
     modules?: Type[];
     nodeEnv?: 'development' | 'test';
+    // false: no telemetry handle, also with the option telemetry of the world. A handle: this
+    // handle in place of the memory handle (R1-40).
+    telemetry?: false | Telemetry;
   }): Promise<ApiApp>;
-  m(modules?: Type[]): Promise<ApiApp>; // the admin group
-  o(): Promise<OtpApp>; // createApp of 'otp/app' with the real directory (world.pg.otpDirUrl)
+  // The admin group. telemetry: this handle in place of the memory handle (R1-40).
+  m(modules?: Type[], options?: { telemetry?: Telemetry }): Promise<ApiApp>;
+  // createApp of 'otp/app' with the real directory (world.pg.otpDirUrl). telemetry: as in m.
+  o(options?: { telemetry?: Telemetry }): Promise<OtpApp>;
   startW(): Promise<void>;
   idle(): Promise<void>; // startNotificationWorker of @prb/notify
   jobPayloads(): Promise<JobPayload[]>; // the decrypted payloads of the jobs of this test
@@ -355,6 +383,9 @@ export function useAccountWorld(
     realClock?: boolean;
     beforeTest?: (pg: AuditWorld) => Promise<void>;
     queueRedis?: 'own' | 'same';
+    // R1-40: C, M and O each get a memory handle on this memory (prb-api-candidate,
+    // prb-api-admin, prb-otp).
+    telemetry?: { memory: TelemetryMemory };
   } = {},
 ): () => AccountWorld {
   let own: OwnRedis | undefined;
@@ -365,6 +396,19 @@ export function useAccountWorld(
   let db: Kysely<unknown> | undefined;
   let world: AccountWorld | undefined;
   const closers: (() => Promise<unknown>)[] = [];
+  // The memory handles of the option telemetry: made at the first call, shut down after the last
+  // test of the file (a reader of a shut handle can no longer give its points to the memory).
+  const handles = new Map<ServiceName, Telemetry>();
+  const memory = options.telemetry?.memory ?? null;
+  const handle = (name: ServiceName): Telemetry | undefined => {
+    if (memory === null) return undefined;
+    let made = handles.get(name);
+    if (made === undefined) {
+      made = startTelemetry(TELEMETRY_OFF, { serviceName: name, exporter: 'memory', memory });
+      handles.set(name, made);
+    }
+    return made;
+  };
 
   beforeAll(async () => {
     const [redis, audit, queueRedis] = await Promise.all([
@@ -386,6 +430,7 @@ export function useAccountWorld(
   });
 
   afterAll(async () => {
+    for (const made of handles.values()) await made.shutdown();
     admin?.disconnect();
     queueAdmin?.disconnect();
     await own?.stop();
@@ -405,6 +450,8 @@ export function useAccountWorld(
     const appDb = db;
     await client.flushall();
     if (queueClient !== client) await queueClient.flushall();
+    // Each test starts with no span and no point in the memory.
+    memory?.clear();
     // No account and a new registration sequence: the first account is WBPRB26R0000001. The rows
     // go without a trigger (a test reset, not a change of the portal).
     await audit.guardOff(CENTRAL, async (c) => {
@@ -440,6 +487,10 @@ export function useAccountWorld(
     let workerStarted = false;
     let otpApp: OtpApp | undefined;
     let service: OtpService | undefined;
+    const telemetryOf = (name: ServiceName): { telemetry?: Telemetry } => {
+      const made = handle(name);
+      return made === undefined ? {} : { telemetry: made };
+    };
 
     // Waits until the queue of the prefix has its meta hash: a Redis dump of a test is made after
     // it.
@@ -492,6 +543,8 @@ export function useAccountWorld(
         NODE_ENV: 'test',
         TRUST_PROXY_HOPS: '1',
       },
+      memory,
+      handle,
       pg: audit,
       redis: client,
       queueRedis: queueClient,
@@ -513,6 +566,11 @@ export function useAccountWorld(
         const logs = new LogCapture();
         const app = await createApp(config, {
           logStream: logs,
+          ...(appOptions.telemetry === false
+            ? {}
+            : appOptions.telemetry === undefined
+              ? telemetryOf('prb-api-candidate')
+              : { telemetry: appOptions.telemetry }),
           ...(appOptions.modules === undefined ? {} : { modules: appOptions.modules }),
           account: {
             now,
@@ -524,16 +582,19 @@ export function useAccountWorld(
         await runtimeIdle(app);
         return api;
       },
-      async m(modules) {
+      async m(modules, mOptions = {}) {
         const config = loadApiConfig(apiEnv('admin', 'test'));
         const logs = new LogCapture();
         const app = await createApp(config, {
           logStream: logs,
+          ...(mOptions.telemetry === undefined
+            ? telemetryOf('prb-api-admin')
+            : { telemetry: mOptions.telemetry }),
           ...(modules === undefined ? {} : { modules }),
         });
         return started(app, logs, false);
       },
-      async o() {
+      async o(oOptions = {}) {
         const env = { ...w.env, NODE_ENV: 'test' };
         const logs = new LogCapture();
         const app = await createOtpApp(
@@ -548,8 +609,15 @@ export function useAccountWorld(
             portalOrigin: ORIGIN,
             otp: loadOtpConfig(env),
             botCheck: loadBotCheckConfig(env),
+            telemetry: TELEMETRY_OFF,
           },
-          { logStream: logs, otp: { now, queuePrefix } },
+          {
+            logStream: logs,
+            ...(oOptions.telemetry === undefined
+              ? telemetryOf('prb-otp')
+              : { telemetry: oOptions.telemetry }),
+            otp: { now, queuePrefix },
+          },
         );
         return started(app, logs, true);
       },
