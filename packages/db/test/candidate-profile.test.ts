@@ -25,7 +25,14 @@ const CENTRAL = 'prb_central';
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const OTP_DIR = { user: 'prb_otp_dir', password: OTP_DIR_PASSWORD };
-const TABLES = ['state', 'district', 'subdivision', 'police_station', 'candidate_profile'];
+const TABLES = [
+  'state',
+  'commissionerate',
+  'district',
+  'subdivision',
+  'police_station',
+  'candidate_profile',
+];
 
 let world: World;
 
@@ -45,6 +52,13 @@ const STATES: MasterRow[] = [
   ['IN-DL', null, 'Delhi', 'দিল্লি', true],
   ['IN-LD', null, 'Lakshadweep', 'লাক্ষাদ্বীপ', false],
 ];
+// The commissionerates of M0 (made-up codes in the form of a numeric ID), and the commissionerate
+// of a police station (null for the other police stations).
+const COMMISSIONERATES: MasterRow[] = [
+  ['17', null, 'Test Commissionerate Seventeen', 'পরীক্ষা কমিশনারেট সতেরো', true],
+  ['19', null, 'Closed Commissionerate', 'বন্ধ কমিশনারেট', false],
+];
+const COMMISSIONERATE_OF: Record<string, string> = { TP111: '17', TP112: '17' };
 const DISTRICTS: MasterRow[] = [
   ['TD1', null, 'Paschim Bardhaman', 'পশ্চিম বর্ধমান', true],
   ['TD2', null, 'Nadia', 'নদিয়া', true],
@@ -93,6 +107,12 @@ async function seedMasters(client: pg.Client): Promise<void> {
       [code, nameEn, nameBn, active],
     );
   }
+  for (const [code, , nameEn, nameBn, active] of COMMISSIONERATES) {
+    await client.query(
+      'insert into commissionerate (code, name_en, name_bn, active) values ($1, $2, $3, $4)',
+      [code, nameEn, nameBn, active],
+    );
+  }
   for (const [code, , nameEn, nameBn, active] of DISTRICTS) {
     await client.query(
       'insert into district (code, name_en, name_bn, active) values ($1, $2, $3, $4)',
@@ -107,8 +127,8 @@ async function seedMasters(client: pg.Client): Promise<void> {
   }
   for (const [code, parent, nameEn, nameBn, active] of POLICE_STATIONS) {
     await client.query(
-      'insert into police_station (code, subdivision_code, name_en, name_bn, active) values ($1, $2, $3, $4, $5)',
-      [code, parent, nameEn, nameBn, active],
+      'insert into police_station (code, subdivision_code, commissionerate_code, name_en, name_bn, active) values ($1, $2, $3, $4, $5, $6)',
+      [code, parent, COMMISSIONERATE_OF[code] ?? null, nameEn, nameBn, active],
     );
   }
 }
@@ -257,7 +277,7 @@ async function lastProfileChange(): Promise<{
 async function mastersState(): Promise<unknown> {
   return withAdmin(world, CENTRAL, async (client) => {
     const rows = await client.query(
-      'select (select jsonb_agg(to_jsonb(t) order by t.code)::text from state t) as state, (select jsonb_agg(to_jsonb(t) order by t.code)::text from police_station t) as police_station',
+      'select (select jsonb_agg(to_jsonb(t) order by t.code)::text from state t) as state, (select jsonb_agg(to_jsonb(t) order by t.code)::text from commissionerate t) as commissionerate, (select jsonb_agg(to_jsonb(t) order by t.code)::text from police_station t) as police_station',
     );
     const counts = await client.query(
       'select (select count(*)::int from audit_event) as events, (select count(*)::int from audit_change) as changes',
@@ -312,6 +332,7 @@ const MASTER_NAMES: Column[] = [
 ];
 const COLUMNS: Record<string, Column[]> = {
   state: [['code', 'text', false], ...MASTER_NAMES, ...STAMPS],
+  commissionerate: [['code', 'text', false], ...MASTER_NAMES, ...STAMPS],
   district: [['code', 'text', false], ...MASTER_NAMES, ...STAMPS],
   subdivision: [
     ['code', 'text', false],
@@ -322,6 +343,7 @@ const COLUMNS: Record<string, Column[]> = {
   police_station: [
     ['code', 'text', false],
     ['subdivision_code', 'text', false],
+    ['commissionerate_code', 'text', true],
     ...MASTER_NAMES,
     ...STAMPS,
   ],
@@ -388,9 +410,25 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
     ],
     ['subdivision_pkey', 'PRIMARY KEY (code)'],
   ],
+  commissionerate: [
+    ['commissionerate_code_check', "CHECK ((code ~ '^[A-Z0-9]{1,16}$'::text))"],
+    [
+      'commissionerate_name_bn_check',
+      'CHECK (((char_length(name_bn) >= 1) AND (char_length(name_bn) <= 100)))',
+    ],
+    [
+      'commissionerate_name_en_check',
+      'CHECK (((char_length(name_en) >= 1) AND (char_length(name_en) <= 100)))',
+    ],
+    ['commissionerate_pkey', 'PRIMARY KEY (code)'],
+  ],
   police_station: [
     ['police_station_code_check', "CHECK ((code ~ '^[A-Z0-9]{1,16}$'::text))"],
     ['police_station_code_subdivision_code_key', 'UNIQUE (code, subdivision_code)'],
+    [
+      'police_station_commissionerate_code_fkey',
+      'FOREIGN KEY (commissionerate_code) REFERENCES commissionerate(code)',
+    ],
     [
       'police_station_name_bn_check',
       'CHECK (((char_length(name_bn) >= 1) AND (char_length(name_bn) <= 100)))',
@@ -577,6 +615,13 @@ describe('R1-12 the central tables of the candidate profile', () => {
             ),
         ],
         [
+          'insert commissionerate',
+          () =>
+            app.query(
+              "insert into commissionerate (code, name_en, name_bn, active) values ('20', 'X', 'X', true)",
+            ),
+        ],
+        [
           'insert district',
           () =>
             app.query(
@@ -598,15 +643,18 @@ describe('R1-12 the central tables of the candidate profile', () => {
             ),
         ],
         ['update state', () => app.query("update state set name_en = 'X'")],
+        ['update commissionerate', () => app.query("update commissionerate set name_en = 'X'")],
         ['update district', () => app.query("update district set name_en = 'X'")],
         ['update subdivision', () => app.query("update subdivision set name_en = 'X'")],
         ['update police_station', () => app.query("update police_station set name_en = 'X'")],
         ['delete state', () => app.query('delete from state')],
+        ['delete commissionerate', () => app.query('delete from commissionerate')],
         ['delete district', () => app.query('delete from district')],
         ['delete subdivision', () => app.query('delete from subdivision')],
         ['delete police_station', () => app.query('delete from police_station')],
         ['delete candidate_profile', () => app.query('delete from candidate_profile')],
         ['truncate candidate_profile', () => app.query('truncate candidate_profile')],
+        ['select commissionerate', () => app.query('select * from commissionerate')],
         [
           'update account_id',
           () => app.query('update candidate_profile set account_id = $1', [randomUUID()]),
@@ -637,6 +685,7 @@ describe('R1-12 the central tables of the candidate profile', () => {
       );
       expect(allowed.rows).toEqual([{ father_name: 'SUBRATA MONDAL', aadhaar_key_id: 'k2' }]);
       expect((await reader.query('select code from state')).rows).toHaveLength(4);
+      expect((await reader.query('select code from commissionerate')).rows).toHaveLength(2);
       expect((await reader.query('select * from district')).rows).toHaveLength(3);
       expect((await reader.query('select * from subdivision')).rows).toHaveLength(5);
       expect((await reader.query('select * from police_station')).rows).toHaveLength(7);
@@ -644,6 +693,7 @@ describe('R1-12 the central tables of the candidate profile', () => {
 
     await withLogin(world, OTP_DIR, CENTRAL, async (otp) => {
       expect(await sqlState(otp.query('select * from state'))).toBe('42501');
+      expect(await sqlState(otp.query('select * from commissionerate'))).toBe('42501');
       expect(await sqlState(otp.query('select * from district'))).toBe('42501');
       expect(await sqlState(otp.query('select * from subdivision'))).toBe('42501');
       expect(await sqlState(otp.query('select * from police_station'))).toBe('42501');
@@ -740,6 +790,91 @@ describe('R1-12 the central tables of the candidate profile', () => {
       operation: 'INSERT',
       db_user: 'prb_migrator',
     });
+  });
+
+  it('TC-R1-12-101 the commissionerate of a police station and the code checks', async () => {
+    await prepare();
+    const setCommissionerate = (code: string | null, station: string): Promise<pg.QueryResult> =>
+      asMigrator((client) =>
+        client.query('update police_station set commissionerate_code = $1 where code = $2', [
+          code,
+          station,
+        ]),
+      );
+    const insertCommissionerate = (
+      code: string,
+      nameEn: string,
+      nameBn: string,
+    ): Promise<pg.QueryResult> =>
+      asMigrator((client) =>
+        client.query(
+          'insert into commissionerate (code, name_en, name_bn, active) values ($1, $2, $3, true)',
+          [code, nameEn, nameBn],
+        ),
+      );
+    // A refused statement: the error, and no change of the masters and the audit counts.
+    const refused = async (
+      label: string,
+      statement: () => Promise<unknown>,
+      expected: { code: string; constraint: string },
+    ): Promise<void> => {
+      const before = await mastersState();
+      expect(await refusal(statement()), label).toEqual(expected);
+      expect(await mastersState(), label).toEqual(before);
+    };
+    // An accepted statement: 1 row and 1 new audit_change row of prb_migrator.
+    const accepted = async (
+      label: string,
+      statement: () => Promise<pg.QueryResult>,
+      change: Record<string, unknown>,
+    ): Promise<void> => {
+      const audit = await lastChange();
+      expect((await statement()).rowCount, label).toBe(1);
+      const after = await lastChange();
+      expect(after.count, label).toBe(audit.count + 1);
+      expect(after.last, label).toMatchObject({ db_user: 'prb_migrator', ...change });
+    };
+
+    // (a) a commissionerate that is not in the list.
+    await refused('(a)', () => setCommissionerate('18', 'TP121'), {
+      code: '23503',
+      constraint: 'police_station_commissionerate_code_fkey',
+    });
+    // (b) a commissionerate of the list.
+    await accepted('(b)', () => setCommissionerate('17', 'TP121'), {
+      table_name: 'police_station',
+      operation: 'UPDATE',
+      new_row: expect.objectContaining({ code: 'TP121', commissionerate_code: '17' }) as unknown,
+    });
+    await setCommissionerate(null, 'TP121');
+    // (c) no commissionerate.
+    await accepted('(c)', () => setCommissionerate(null, 'TP111'), {
+      table_name: 'police_station',
+      operation: 'UPDATE',
+    });
+    await setCommissionerate('17', 'TP111');
+    // (d), (e), (f) a code that is not 1 to 16 capital letters or digits.
+    for (const [label, code] of [
+      ['(d)', '1-7'],
+      ['(e)', ''],
+      ['(f)', '12345678901234567'],
+    ] as const) {
+      await refused(label, () => insertCommissionerate(code, 'Test Commissionerate', 'পরীক্ষা'), {
+        code: '23514',
+        constraint: 'commissionerate_code_check',
+      });
+    }
+    // (g) an empty Bengali name.
+    await refused('(g)', () => insertCommissionerate('20', 'Test Commissionerate Twenty', ''), {
+      code: '23514',
+      constraint: 'commissionerate_name_bn_check',
+    });
+    // (h) the row of (g) with a Bengali name.
+    await accepted(
+      '(h)',
+      () => insertCommissionerate('20', 'Test Commissionerate Twenty', 'পরীক্ষা কমিশনারেট কুড়ি'),
+      { table_name: 'commissionerate', operation: 'INSERT' },
+    );
   });
 
   it('TC-R1-12-09 the database refuses a wrong master pair and a half Aadhaar', async () => {

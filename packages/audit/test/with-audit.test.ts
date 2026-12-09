@@ -179,6 +179,8 @@ describe('withAudit', () => {
         // R1-12: the same for candidate_profile (TC-R1-12-08 in @prb/db checks the columns).
         candidate_profile: both,
         candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-12: no right on commissionerate (no code of the API reads it).
+        commissionerate: [],
         district: ['SELECT'],
         drive_database: ['SELECT'],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
@@ -198,9 +200,10 @@ describe('withAudit', () => {
         // (a column right, not a table right; TC-R1-06-06 in @prb/db).
         candidate_account: [],
         // R1-12: prb_read has SELECT on each column of candidate_profile except
-        // aadhaar_ciphertext (TC-R1-12-08 in @prb/db), and SELECT on the 4 master tables.
+        // aadhaar_ciphertext (TC-R1-12-08 in @prb/db), and SELECT on the 5 master tables.
         candidate_profile: [],
         candidate_summary: [],
+        commissionerate: ['SELECT'],
         district: ['SELECT'],
         drive_database: [],
         drive_statistic: [],
