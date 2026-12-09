@@ -89,6 +89,12 @@ test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an actio
     }),
   ).toBeVisible();
   await expect(bnRow).not.toContainText('XXXX XXXX');
+  const bnNotGiven = BN['profile.notGiven'] ?? '';
+  expect(bnNotGiven).not.toBe('');
+  await expect(bnRow).not.toContainText(bnNotGiven);
+  const bnChange = BN['review.change'] ?? '';
+  expect(bnChange).not.toBe('');
+  await expect(bnRow.getByRole('link', { name: bnChange })).toHaveCount(0);
   expect(await axeViolations(page)).toEqual([]);
   htmls.push(await page.content());
 

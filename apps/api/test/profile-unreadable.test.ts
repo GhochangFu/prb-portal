@@ -13,7 +13,9 @@ import {
   AA2,
   ADDR2,
   PERS1,
+  baseFieldNames,
   expectNoChange,
+  spaced,
   useProfileWorld,
   type ProfileSection,
   type ProfileWorld,
@@ -64,6 +66,22 @@ function aadhaarOf(res: request.Response): unknown {
 // The log lines of the event for the request.
 function linesOf(c: ApiApp, event: string, res: request.Response): Record<string, unknown>[] {
   return eventsOf(c, event).filter((line) => line.requestId === requestIdOf(res));
+}
+
+// The request wrote exactly 1 line aadhaar_decrypt_failed, with the keys of TC-R1-12-60 only:
+// the base fields of the logger, event, accountId, keyId and requestId.
+function expectDecryptLine(
+  c: ApiApp,
+  res: request.Response,
+  expected: { accountId: string; keyId: string },
+): void {
+  const lines = linesOf(c, DECRYPT_FAILED, res);
+  expect(lines).toHaveLength(1);
+  const line = lines[0] ?? {};
+  expect(Object.keys(line).sort()).toStrictEqual(
+    [...new Set([...baseFieldNames(c), 'event', 'accountId', 'keyId', 'requestId'])].sort(),
+  );
+  expect(line).toMatchObject({ event: DECRYPT_FAILED, ...expected, requestId: requestIdOf(res) });
 }
 
 // The request wrote no line profile_update_failed, and its answer is not 500.
@@ -205,17 +223,15 @@ describe('the saves with an unreadable Aadhaar number', () => {
       expect(events[0]).toMatchObject({ action: 'profile.aadhaar_set' });
       expect(events[0]?.old_value).toStrictEqual({ aadhaar: MARKER });
       expect(events[0]?.new_value).toStrictEqual({ aadhaar: MARKER });
-      expect(linesOf(r.c, DECRYPT_FAILED, a)).toHaveLength(1);
-      expect(linesOf(r.c, DECRYPT_FAILED, a)[0]).toMatchObject({
-        accountId: r.u1,
-        keyId: STORED_KEY[kind],
-      });
+      expectDecryptLine(r.c, a, { accountId: r.u1, keyId: STORED_KEY[kind] });
       expect(linesOf(r.c, 'profile_updated', a)).toMatchObject([{ result: 'changed' }]);
       expectNoFailure(r.c, a);
 
       // (b) The same request again with version 5: the stored number is the same.
+      const answers = [a];
       await expectNoChange(w, r.u1, async () => {
         const b = await replace(w, r, 5, '4567 8901 2341');
+        answers.push(b);
         expect(b.status).toBe(200);
         expect(versionOf(b)).toBe(6);
         expect(linesOf(r.c, DECRYPT_FAILED, b)).toEqual([]);
@@ -223,8 +239,13 @@ describe('the saves with an unreadable Aadhaar number', () => {
       });
 
       if (kind === 'copy') {
-        // No answer of A1 gives the digits of the copied number of u2.
-        expect(a.text).not.toContain('1012');
+        // No answer of A1 (the retry too) gives the digits of the copied number of u2.
+        expect(answers).toHaveLength(2);
+        for (const res of answers) {
+          for (const digits of [AA2, spaced(AA2), '1012']) {
+            expect(res.text).not.toContain(digits);
+          }
+        }
         const u2 = await storedOf(w, r.u2);
         if (u2.bytes === null || u2.keyId === null) throw new Error('no stored number of u2');
         expect(decryptAadhaar(w.ring(), r.u2, { keyId: u2.keyId, bytes: u2.bytes })).toBe(AA2);
@@ -258,13 +279,13 @@ describe('the saves with an unreadable Aadhaar number', () => {
   });
 
   describe('TC-R1-12-79 a save of another section does not touch the Aadhaar columns', () => {
-    // The checks of 1 request: 200, the version, the flag, exactly 1 line aadhaar_decrypt_failed,
-    // no failure.
-    function expectSaved(r: Round, res: request.Response, version: number): void {
+    // The checks of 1 request: 200, the version, the flag, exactly 1 line aadhaar_decrypt_failed
+    // with the exact keys, no failure.
+    function expectSaved(r: Round, res: request.Response, version: number, keyId: string): void {
       expect(res.status).toBe(200);
       expect(versionOf(res)).toBe(version);
       expect(aadhaarOf(res)).toStrictEqual({ unreadable: true });
-      expect(linesOf(r.c, DECRYPT_FAILED, res)).toHaveLength(1);
+      expectDecryptLine(r.c, res, { accountId: r.u1, keyId });
       expectNoFailure(r.c, res);
     }
 
@@ -311,8 +332,22 @@ describe('the saves with an unreadable Aadhaar number', () => {
           'address',
           { permanent: ADDR2, communicationSameAsPermanent: true, communication: null },
           (res) => {
-            const body = res.body as { address: { permanent: Row } };
-            expect(body.address.permanent.line).toBe(ADDR2.line);
+            // The codes and the texts of ADDR2; the master rows give the codes.
+            expect((res.body as { address: unknown }).address).toMatchObject({
+              permanent: {
+                state: { code: ADDR2.stateCode },
+                line: ADDR2.line,
+                district: { code: 'TD2' },
+                districtName: null,
+                policeStation: { code: 'TP211' },
+                policeStationName: null,
+                postOffice: ADDR2.postOffice,
+                pinCode: ADDR2.pinCode,
+                railwayStation: ADDR2.railwayStation,
+              },
+              communicationSameAsPermanent: true,
+              communication: null,
+            });
           },
         ],
         [
@@ -335,14 +370,14 @@ describe('the saves with an unreadable Aadhaar number', () => {
       // (a) to (d)
       for (const [index, [section, body, check]] of steps.entries()) {
         const res = await w.put(section, r.k1, { version: 5 + index, ...body });
-        expectSaved(r, res, 6 + index);
+        expectSaved(r, res, 6 + index, 'k2');
         check(res);
         await expectUntouched(w, r, res, x0);
       }
       // (e) The request of (a) again with version 5: the same values, no write.
       await expectNoChange(w, r.u1, async () => {
         const res = await w.put('personal', r.k1, { version: 5, ...PERSONAL });
-        expectSaved(r, res, 9);
+        expectSaved(r, res, 9, 'k2');
       });
       expect(await storedOf(w, r.u1)).toStrictEqual(x0);
     });
@@ -353,7 +388,7 @@ describe('the saves with an unreadable Aadhaar number', () => {
       const x0 = await storedOf(w, r.u1);
       expect(x0.keyId).toBe('k9');
       const res = await w.put('personal', r.k1, { version: 5, ...PERSONAL });
-      expectSaved(r, res, 6);
+      expectSaved(r, res, 6, 'k9');
       expect((res.body as { personal: Row }).personal).toMatchObject(PERSONAL);
       await expectUntouched(w, r, res, x0);
     });
