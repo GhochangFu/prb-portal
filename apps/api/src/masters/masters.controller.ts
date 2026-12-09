@@ -1,9 +1,9 @@
-// The masters read routes (R1-12, planner decisions P13 and P14; owner answer Q6 B: no subdivision
-// route, the police stations come by district). They need a session: LoginGuard checks the session
-// cookie (a GET does not need the Origin). Each list has only the active rows whose parents are
-// active, sorted by the English name. A code that does not have the form of a master code
-// (isMasterCode) gives 400. A district that is not there or is not active gives 404. There is no
-// cache: each request reads the database.
+// The masters read routes (R1-12, planner decisions P13 and P14; owner answer Q5: the states; owner
+// answer Q6 B: no subdivision route, the police stations come by district). They need a session:
+// LoginGuard checks the session cookie (a GET does not need the Origin). Each list has only the
+// active rows whose parents are active, sorted by the English name. A code that does not have the
+// form of a master code (isMasterCode) gives 400. A district that is not there or is not active
+// gives 404. There is no cache: each request reads the database.
 import {
   BadRequestException,
   Controller,
@@ -20,6 +20,7 @@ import {
   isMasterCode,
   listDistricts,
   listPoliceStationsOfDistrict,
+  listStates,
   type MasterItem,
 } from '@prb/profile';
 import type { Request } from 'express';
@@ -34,6 +35,11 @@ export class MastersController {
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
+
+  @Get('states')
+  states(@Req() req: Request): Promise<MasterItem[]> {
+    return this.read(req, listStates);
+  }
 
   @Get('districts')
   districts(@Req() req: Request): Promise<MasterItem[]> {
