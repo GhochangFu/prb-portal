@@ -61,11 +61,13 @@ function queueSpans(spans: ReadableSpan[], kind: SpanKind, traceId?: string): Re
 }
 
 // The IDs of the notification jobs of the world (the keys P:notification:<uuid>).
+// A job ID (UUID) after the prefix <P>:notification:.
+const JOB_ID = /^[0-9a-f-]{36}$/;
+
 async function jobIds(w: AccountWorld): Promise<string[]> {
   const prefix = `${w.queuePrefix}:notification:`;
-  const pattern = new RegExp(`^${w.queuePrefix}:notification:[0-9a-f-]{36}$`);
   return (await w.queueRedis.keys(`${prefix}*`))
-    .filter((key) => pattern.test(key))
+    .filter((key) => JOB_ID.test(key.slice(prefix.length)))
     .map((key) => key.slice(prefix.length));
 }
 

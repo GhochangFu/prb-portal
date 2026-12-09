@@ -85,9 +85,12 @@ async function scanAll(client: Redis): Promise<string[]> {
 }
 
 // The job hashes of the queue `notification` of the test: <P>:notification:<uuid>.
+// A job ID (UUID) after the prefix <P>:notification:.
+const JOB_ID = /^[0-9a-f-]{36}$/;
+
 async function jobKeys(w: AccountWorld, client: Redis): Promise<string[]> {
-  const pattern = new RegExp(`^${w.queuePrefix}:notification:[0-9a-f-]{36}$`);
-  return (await client.keys(`${w.queuePrefix}:notification:*`)).filter((key) => pattern.test(key));
+  const prefix = `${w.queuePrefix}:notification:`;
+  return (await client.keys(`${prefix}*`)).filter((key) => JOB_ID.test(key.slice(prefix.length)));
 }
 
 // The steps of TC-R1-39-19 on O, with W running: the request, the SMS, the verify. `jobs` is the

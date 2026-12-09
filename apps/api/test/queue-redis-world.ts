@@ -106,7 +106,9 @@ function tokenOf(res: request.Response, name: string): string | undefined {
   const list =
     typeof value === 'string' ? [value] : Array.isArray(value) ? (value as string[]) : [];
   for (const text of list) {
-    const match = new RegExp(`^${name}=([A-Za-z0-9_-]+);`).exec(text);
+    // A fixed pattern on the text after `<name>=` (no pattern made from a variable).
+    if (!text.startsWith(`${name}=`)) continue;
+    const match = /^([A-Za-z0-9_-]+);/.exec(text.slice(name.length + 1));
     if (match?.[1] !== undefined) return match[1];
   }
   return undefined;
