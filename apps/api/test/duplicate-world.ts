@@ -175,7 +175,11 @@ export interface DuplicateWorld extends ProfileWorld {
     y: Candidate,
     options?: { status?: DuplicateStatus; decidedBy?: Seeded; reason?: string },
   ): Promise<string>;
-  staff(name: StaffName): Promise<Seeded>;
+  // change: a disabled account, or an account that must change its password.
+  staff(
+    name: StaffName,
+    change?: { status?: 'active' | 'disabled'; mustChange?: boolean },
+  ): Promise<Seeded>;
   staffEnv: Record<string, string>; // 1 staffTestEnv() for each test
   admin(): Promise<StaffApiApp>; // M with the admin settings of this test and the clock
   staffLogin(app: StaffApiApp, seeded: Seeded): Promise<string>; // the Cookie header text
@@ -396,7 +400,7 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
         );
         return id;
       },
-      staff(name) {
+      staff(name, change = {}) {
         return seedStaffAccount(
           {
             db: db(),
@@ -404,7 +408,7 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
             totpKey: Buffer.from(staffEnv.STAFF_TOTP_KEY ?? '', 'base64'),
             now: base.now(),
           },
-          { ...STAFF_SEEDS[name], password: testPassword('staff') },
+          { ...STAFF_SEEDS[name], password: testPassword('staff'), ...change },
         );
       },
       staffEnv,
@@ -466,3 +470,65 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
 
 // The routes of the candidate group that the tests of R1-08 use.
 export { PROFILE, SESSION };
+
+// The routes of M of the test-case file: DL(q), DG(e) and DD(e, body).
+export function dl(
+  m: StaffApiApp,
+  options: SendOptions = {},
+  query = '',
+): Promise<request.Response> {
+  return m.send('get', `${DUPLICATES}${query}`, options);
+}
+
+export function dg(
+  m: StaffApiApp,
+  id: string,
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return m.send('get', `${DUPLICATES}/${id}`, options);
+}
+
+export function dd(
+  m: StaffApiApp,
+  id: string,
+  body: unknown,
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return m.send('post', `${DUPLICATES}/${id}/decision`, { ...options, body });
+}
+
+// ALL3: DL({}), DG(e12) and DD(e12, { decision: 'duplicate', reason: R1 }) with the options.
+export async function all3(
+  m: StaffApiApp,
+  e12: string,
+  options: SendOptions = {},
+): Promise<request.Response[]> {
+  return [
+    await dl(m, options),
+    await dg(m, e12, options),
+    await dd(m, e12, { decision: 'duplicate', reason: R1 }, options),
+  ];
+}
+
+// C1 and C2 with their fathers, and the open entry e12 of the check.
+export async function withE12(
+  w: DuplicateWorld,
+): Promise<{ c1: Candidate; c2: Candidate; e12: string }> {
+  const c1 = await w.candidate('C1');
+  const c2 = await w.candidate('C2');
+  await w.settle();
+  const row = await w.entryOf(c1, c2);
+  if (typeof row?.id !== 'string') throw new Error('no entry e12');
+  return { c1, c2, e12: row.id };
+}
+
+// M and the logged-in session of the staff account.
+export async function loggedIn(
+  w: DuplicateWorld,
+  name: StaffName,
+  app?: StaffApiApp,
+): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }> {
+  const seeded = await w.staff(name);
+  const m = app ?? (await w.admin());
+  return { m, seeded, cookie: await w.staffLogin(m, seeded) };
+}
