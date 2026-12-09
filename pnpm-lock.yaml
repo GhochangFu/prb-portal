@@ -850,6 +850,13 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../config
+    devDependencies:
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../testing
+      pino:
+        specifier: ^10.4.0
+        version: 10.4.0
 
   packages/test-world:
     dependencies:
