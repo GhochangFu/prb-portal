@@ -150,10 +150,12 @@ describe('createWorkerLogger', () => {
     createLogger({ logLevel: 'info', base: { group: 'candidate' } }, http).info(object);
     const worker = new LogCapture();
     createWorkerLogger(CONFIG, worker).info(object);
-    const strip = (line: LogLine): LogLine => {
-      const { time: _t, pid: _p, hostname: _h, service: _s, group: _g, ...rest } = line;
-      return rest;
-    };
+    const strip = (line: LogLine): LogLine =>
+      Object.fromEntries(
+        Object.entries(line).filter(
+          ([key]) => !['time', 'pid', 'hostname', 'service', 'group'].includes(key),
+        ),
+      );
     const [h] = http.parsed() as [LogLine];
     const [w] = worker.parsed() as [LogLine];
     expect(strip(w)).toEqual(strip(h));

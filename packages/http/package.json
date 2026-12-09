@@ -33,6 +33,11 @@
   "peerDependencies": {
     "@nestjs/common": "^12.6.3"
   },
+  "peerDependenciesMeta": {
+    "@nestjs/common": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@nestjs/common": "^12.6.3",
     "@swc/core": "^1.16.22",
