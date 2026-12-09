@@ -16,6 +16,7 @@
 //   and OTLPMetricExporter, options url and timeoutMillis; Content-Type application/json. They
 //   also read OTEL_EXPORTER_OTLP_HEADERS, _TIMEOUT, _COMPRESSION and the certificate variables
 //   themselves (open question 2); an explicit url replaces OTEL_EXPORTER_OTLP_ENDPOINT.
+export type { BullmqOptions, BullmqSpan, BullmqTelemetry } from './bullmq.js';
 export { loadTelemetryConfig } from './config.js';
 export type { TelemetryConfig, TelemetryExporter } from './config.js';
 export { activeTelemetry, traceLogFields, withTelemetry } from './context.js';

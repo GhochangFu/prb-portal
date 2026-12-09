@@ -1,12 +1,5 @@
 // The tests call the adapter as trace() of bullmq/dist/esm/utils/index.js does: no Redis.
-import {
-  context,
-  propagation,
-  ROOT_CONTEXT,
-  SpanKind,
-  trace,
-  type Context,
-} from '@opentelemetry/api';
+import { context, propagation, ROOT_CONTEXT, SpanKind, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { startTelemetry, type BullmqTelemetry, type TelemetryMemory } from './index.js';
@@ -109,19 +102,19 @@ describe('the BullMQ adapter', () => {
   it('TC-R1-40-91 (metadata) the context text is the traceparent, and a bad text gives a root context', () => {
     const cm = adapter.contextManager;
     const producer = adapter.tracer.startSpan('add q.x', { kind: 3 });
-    const ctx = producer.setSpanOnContext(cm.active()) as Context;
+    const ctx = producer.setSpanOnContext(cm.active());
     const q = trace.getSpan(ctx)?.spanContext();
     expect(cm.getMetadata(ctx)).toBe(`00-${q?.traceId}-${q?.spanId}-01`);
     producer.end();
     expect(cm.getMetadata(ROOT_CONTEXT)).toBe('');
     const internal = adapter.tracer.startSpan('getNextJob q', { kind: 0 });
-    const internalCtx = internal.setSpanOnContext(ctx) as Context;
+    const internalCtx = internal.setSpanOnContext(ctx);
     // The INTERNAL span keeps the active span (for the log lines) and gives no context text.
     expect(trace.getSpan(internalCtx)?.spanContext().spanId).toBe(q?.spanId);
     expect(cm.getMetadata(internalCtx)).toBe('');
     // A PRODUCER span inside the INTERNAL context gives a context text again.
     const inner = adapter.tracer.startSpan('add q.y', { kind: 3 }, internalCtx);
-    expect(cm.getMetadata(inner.setSpanOnContext(internalCtx) as Context)).not.toBe('');
+    expect(cm.getMetadata(inner.setSpanOnContext(internalCtx))).not.toBe('');
     inner.end();
 
     const baggage = propagation.setBaggage(
@@ -134,11 +127,11 @@ describe('the BullMQ adapter', () => {
       'a'.repeat(10000),
       `{"traceparent":"00-${q?.traceId}-${q?.spanId}-01"}`,
     ]) {
-      const parsed = cm.fromMetadata(baggage, m) as Context;
+      const parsed = cm.fromMetadata(baggage, m);
       expect(trace.getSpan(parsed)).toBeUndefined();
       expect(propagation.getBaggage(parsed)).toBeUndefined();
     }
-    const good = cm.fromMetadata(baggage, `00-${q?.traceId}-${q?.spanId}-01`) as Context;
+    const good = cm.fromMetadata(baggage, `00-${q?.traceId}-${q?.spanId}-01`);
     expect(trace.getSpan(good)?.spanContext()).toEqual({
       traceId: q?.traceId,
       spanId: q?.spanId,
@@ -146,7 +139,7 @@ describe('the BullMQ adapter', () => {
       isRemote: true,
     });
     expect(propagation.getBaggage(good)).toBeUndefined();
-    expect(cm.root?.()).toBe(ROOT_CONTEXT);
+    expect(cm.root()).toBe(ROOT_CONTEXT);
     expect(cm.with(good, () => trace.getActiveSpan()?.spanContext().spanId)).toBe(q?.spanId);
   });
 

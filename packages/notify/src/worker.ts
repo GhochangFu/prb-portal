@@ -2,6 +2,7 @@
 // message through the adapter of its channel and writes 1 row of notification_log in prb_central
 // with the login prb_app.
 import { errorFields, openDatabase, parseConnectionUrl } from '@prb/audit';
+import type { BullmqTelemetry } from '@prb/telemetry';
 import { Queue, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { EmailAdapter, SmsAdapter } from './adapters/types.js';
@@ -16,10 +17,16 @@ import type { TemplateRegistry } from './templates.js';
 // The pool of the log store: 10 connections.
 export const LOG_POOL_MAX = 10;
 
-export function openNotificationQueue(options: { connection: Redis; prefix?: string }): Queue {
+// telemetry: the BullMQ adapter of @prb/telemetry (R1-40), only when the telemetry is on.
+export function openNotificationQueue(options: {
+  connection: Redis;
+  prefix?: string;
+  telemetry?: BullmqTelemetry;
+}): Queue {
   return new Queue(NOTIFICATION_QUEUE, {
     connection: options.connection,
     ...(options.prefix === undefined ? {} : { prefix: options.prefix }),
+    ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
   });
 }
 
@@ -33,6 +40,7 @@ export interface NotificationWorkerDeps {
   email: EmailAdapter;
   templates?: TemplateRegistry; // default: templatesFor(config.otpTtlSeconds)
   now?: () => Date;
+  telemetry?: BullmqTelemetry; // the BullMQ adapter of @prb/telemetry (R1-40)
 }
 
 // Checks the templates, opens the pool, starts 1 BullMQ Worker on the queue `notification` with
@@ -57,6 +65,7 @@ export async function startNotificationWorker(
     connection: deps.connection,
     concurrency: deps.config.concurrency,
     ...(deps.prefix === undefined ? {} : { prefix: deps.prefix }),
+    ...(deps.telemetry === undefined ? {} : { telemetry: deps.telemetry }),
   });
   // An error of the worker itself (for example a lost Redis connection). Without a listener, the
   // event stops the process. Never the message: it can hold a URL.

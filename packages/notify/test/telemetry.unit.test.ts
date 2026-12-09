@@ -1,4 +1,5 @@
 // The BullMQ telemetry adapter of @prb/telemetry goes to the queue `notification` (R1-40 Task 3).
+import { startTelemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openNotificationQueue } from '../src/index.js';
@@ -13,8 +14,13 @@ afterEach(async () => {
 
 describe('openNotificationQueue', () => {
   it('TC-R1-40-91 (notify) the queue gets the telemetry option only when it is given', async () => {
-    const telemetry = { tracer: {}, contextManager: {} };
-    const traced = openNotificationQueue({ connection, telemetry: telemetry as never });
+    const handle = startTelemetry(
+      { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
+      { serviceName: 'prb-otp', exporter: 'memory' },
+    );
+    closers.push(() => handle.shutdown());
+    const telemetry = handle.bullmq();
+    const traced = openNotificationQueue({ connection, ...(telemetry ? { telemetry } : {}) });
     closers.push(() => traced.close());
     expect(traced.opts.telemetry).toBe(telemetry);
     const plain = openNotificationQueue({ connection });

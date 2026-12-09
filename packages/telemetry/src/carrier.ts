@@ -9,31 +9,10 @@ import {
   type Attributes,
   type Context,
   type Span,
-  type SpanContext,
 } from '@opentelemetry/api';
 import { activeTelemetry, withTelemetry } from './context.js';
 import { firstTelemetry, type Telemetry } from './telemetry.js';
-
-const TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
-const ZERO_TRACE = '0'.repeat(32);
-const ZERO_SPAN = '0'.repeat(16);
-
-// The remote span context of a traceparent text, or undefined.
-export function parseTraceparent(text: unknown): SpanContext | undefined {
-  if (typeof text !== 'string' || text.length !== 55) return undefined;
-  const match = TRACEPARENT.exec(text);
-  if (match === null) return undefined;
-  const [, traceId, spanId, flags] = match;
-  if (traceId === undefined || spanId === undefined || flags === undefined) return undefined;
-  if (traceId === ZERO_TRACE || spanId === ZERO_SPAN) return undefined;
-  return { traceId, spanId, traceFlags: parseInt(flags, 16) & 1, isRemote: true };
-}
-
-// The traceparent text of a valid span context.
-export function formatTraceparent(spanContext: SpanContext): string {
-  const flags = (spanContext.traceFlags & 0xff).toString(16).padStart(2, '0');
-  return `00-${spanContext.traceId}-${spanContext.spanId}-${flags}`;
-}
+import { formatTraceparent, parseTraceparent } from './traceparent.js';
 
 // { traceparent } of the active span, or {}. Never tracestate, never baggage.
 export function injectTraceCarrier(): { traceparent?: string } {

@@ -19,6 +19,7 @@ import {
   TracerProvider,
   type SpanProcessor,
 } from '@opentelemetry/sdk-trace';
+import { createBullmqTelemetry, type BullmqOptions, type BullmqTelemetry } from './bullmq.js';
 import type { TelemetryConfig } from './config.js';
 import { StderrSpanExporter } from './stderr-exporter.js';
 import { attachMemory, createTelemetryMemory, type TelemetryMemory } from './memory.js';
@@ -43,6 +44,8 @@ export interface Telemetry {
   readonly tracer: Tracer; // a no-op tracer when not enabled
   readonly meter: Meter; // a no-op meter when not enabled
   readonly memory: TelemetryMemory | null;
+  // The value for the option `telemetry` of a BullMQ Queue or Worker. undefined when not enabled.
+  bullmq(options?: BullmqOptions): BullmqTelemetry | undefined;
   forceFlush(): Promise<void>;
   shutdown(): Promise<void>; // 5 s at most; never rejects
 }
@@ -103,6 +106,7 @@ export function startTelemetry(config: TelemetryConfig, options: StartTelemetryO
       tracer: trace.getTracer('prb'),
       meter: metrics.getMeter('prb'),
       memory: null,
+      bullmq: () => undefined,
       forceFlush: () => Promise.resolve(),
       shutdown: () => Promise.resolve(),
     };
@@ -160,6 +164,7 @@ export function startTelemetry(config: TelemetryConfig, options: StartTelemetryO
     tracer: tracerProvider.getTracer('prb'),
     meter: meterProvider.getMeter('prb'),
     memory,
+    bullmq: (bullmqOptions) => createBullmqTelemetry(handle, bullmqOptions),
     async forceFlush() {
       await settle(
         Promise.all([tracerProvider.forceFlush(), meterProvider.forceFlush()]),
