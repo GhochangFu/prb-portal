@@ -1,6 +1,6 @@
 // R1-12 central migration 0008_candidate_profile: the master tables state, district, subdivision
 // and police_station, and the table candidate_profile with the encrypted Aadhaar columns
-// (TC-R1-12-07, TC-R1-12-08, TC-R1-12-09). packages/db has no API: the rows are made by SQL as
+// (TC-R1-12-07, TC-R1-12-08, TC-R1-12-09, TC-R1-12-80, TC-R1-12-85, TC-R1-12-101). packages/db has no API: the rows are made by SQL as
 // prb_migrator with prb.actor_id dba-test and prb.reason test. The masters are the rows of M0
 // (packages/profile/test/fixtures/masters-test.json), made by SQL.
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -144,12 +144,15 @@ async function prepare(...accounts: Account[]): Promise<void> {
 
 type ProfileRow = Record<string, unknown>;
 
-// The 7 columns of an address, after the prefix perm_ or comm_.
+// The 10 columns of an address, after the prefix perm_ or comm_.
 const ADDRESS = [
+  'state_code',
   'line',
   'district_code',
+  'district_name',
   'subdivision_code',
   'police_station_code',
+  'police_station_name',
   'post_office',
   'pin_code',
   'railway_station',
@@ -164,13 +167,16 @@ function validRow(accountId: string, change: ProfileRow = {}): ProfileRow {
     father_name: 'SUBRATA MONDAL',
     mother_name: 'MITA MONDAL',
     gender: 'female',
-    category: 'OBC-A',
+    category: 'OBC',
     aadhaar_ciphertext: null,
     aadhaar_key_id: null,
+    perm_state_code: 'IN-WB',
     perm_line: '12/3 Station Road, Ushagram',
     perm_district_code: 'TD1',
+    perm_district_name: null,
     perm_subdivision_code: 'TS11',
     perm_police_station_code: 'TP111',
+    perm_police_station_name: null,
     perm_post_office: 'Ushagram',
     perm_pin_code: '713303',
     perm_railway_station: 'Asansol Junction',
@@ -199,6 +205,7 @@ function validRow(accountId: string, change: ProfileRow = {}): ProfileRow {
 
 // ADDR2 as the address for communication.
 const COMM_ADDR2: ProfileRow = {
+  comm_state_code: 'IN-WB',
   comm_line: '১২ স্টেশন রোড, কৃষ্ণনগর',
   comm_district_code: 'TD2',
   comm_subdivision_code: 'TS21',
@@ -229,7 +236,7 @@ const INSERT_COLUMNS = [
 function insertProfile(client: pg.Client, row: ProfileRow): Promise<unknown> {
   for (const key of Object.keys(row)) expect(INSERT_COLUMNS).toContain(key);
   return client.query(
-    'insert into candidate_profile (account_id, version, father_name, mother_name, gender, category, aadhaar_ciphertext, aadhaar_key_id, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, comm_line, comm_district_code, comm_subdivision_code, comm_police_station_code, comm_post_office, comm_pin_code, comm_railway_station, education, languages) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)',
+    'insert into candidate_profile (account_id, version, father_name, mother_name, gender, category, aadhaar_ciphertext, aadhaar_key_id, perm_state_code, perm_line, perm_district_code, perm_district_name, perm_subdivision_code, perm_police_station_code, perm_police_station_name, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, comm_state_code, comm_line, comm_district_code, comm_district_name, comm_subdivision_code, comm_police_station_code, comm_police_station_name, comm_post_office, comm_pin_code, comm_railway_station, education, languages) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)',
     INSERT_COLUMNS.map((column) => row[column] ?? null),
   );
 }
@@ -365,11 +372,43 @@ const COLUMNS: Record<string, Column[]> = {
   ],
 };
 
-const PERM = (a: string): string =>
-  ['line', 'district_code', 'subdivision_code', 'police_station_code']
-    .concat(['post_office', 'pin_code', 'railway_station'])
-    .map((name) => `${a}_${name}`)
-    .join(', ');
+// The deparsed text of a list of columns of an address (pg_get_constraintdef).
+const list = (a: string, names: string[]): string => names.map((n) => `${a}_${n}`).join(', ');
+const ALL = (a: string): string => list(a, ADDRESS);
+const REQUIRED = (a: string): string =>
+  list(a, ['state_code', 'line', 'post_office', 'pin_code', 'railway_station']);
+const CODES = (a: string): string =>
+  list(a, ['district_code', 'subdivision_code', 'police_station_code']);
+const NAMES = (a: string): string => list(a, ['district_name', 'police_station_name']);
+const length = (column: string): string =>
+  `CHECK (((char_length(${column}) >= 1) AND (char_length(${column}) <= 100)))`;
+
+// The constraints of 1 address that have the same text for perm_ and comm_ (in name order of the
+// constraint after the prefix).
+function addressConstraints(a: string): [string, string][] {
+  return [
+    [`candidate_profile_${a}_district_name_check`, length(`${a}_district_name`)],
+    [
+      `candidate_profile_${a}_other_state_check`,
+      `CHECK (((${a}_state_code IS NULL) OR (${a}_state_code = 'IN-WB'::text) OR ((num_nonnulls(${CODES(a)}) = 0) AND (num_nonnulls(${NAMES(a)}) = 2))))`,
+    ],
+    [`candidate_profile_${a}_pin_code_check`, `CHECK ((${a}_pin_code ~ '^[1-9][0-9]{5}$'::text))`],
+    [
+      `candidate_profile_${a}_police_station_fkey`,
+      `FOREIGN KEY (${a}_police_station_code, ${a}_subdivision_code) REFERENCES police_station(code, subdivision_code)`,
+    ],
+    [`candidate_profile_${a}_police_station_name_check`, length(`${a}_police_station_name`)],
+    [`candidate_profile_${a}_state_fkey`, `FOREIGN KEY (${a}_state_code) REFERENCES state(code)`],
+    [
+      `candidate_profile_${a}_subdivision_fkey`,
+      `FOREIGN KEY (${a}_subdivision_code, ${a}_district_code) REFERENCES subdivision(code, district_code)`,
+    ],
+    [
+      `candidate_profile_${a}_wb_check`,
+      `CHECK (((${a}_state_code IS DISTINCT FROM 'IN-WB'::text) OR ((num_nonnulls(${CODES(a)}) = 3) AND (num_nonnulls(${NAMES(a)}) = 0))))`,
+    ],
+  ];
+}
 
 const CONSTRAINTS: Record<string, [string, string][]> = {
   state: [
@@ -443,57 +482,50 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
       'FOREIGN KEY (subdivision_code) REFERENCES subdivision(code)',
     ],
   ],
-  candidate_profile: [
+  candidate_profile: (
     [
-      'candidate_profile_aadhaar_check',
-      'CHECK (((aadhaar_ciphertext IS NULL) = (aadhaar_key_id IS NULL)))',
-    ],
-    [
-      'candidate_profile_aadhaar_key_id_check',
-      "CHECK (((aadhaar_key_id IS NULL) OR (aadhaar_key_id ~ '^[a-z0-9]{1,16}$'::text)))",
-    ],
-    [
-      'candidate_profile_aadhaar_length_check',
-      'CHECK (((aadhaar_ciphertext IS NULL) OR (octet_length(aadhaar_ciphertext) = 40)))',
-    ],
-    [
-      'candidate_profile_account_id_fkey',
-      'FOREIGN KEY (account_id) REFERENCES candidate_account(id)',
-    ],
-    [
-      'candidate_profile_comm_none_check',
-      `CHECK (((comm_same_as_perm IS NOT NULL) OR (num_nonnulls(${PERM('comm')}) = 0)))`,
-    ],
-    [
-      'candidate_profile_comm_other_check',
-      `CHECK (((comm_same_as_perm IS NOT FALSE) OR (num_nonnulls(${PERM('comm')}) = 7)))`,
-    ],
-    ['candidate_profile_comm_pin_code_check', "CHECK ((comm_pin_code ~ '^[1-9][0-9]{5}$'::text))"],
-    [
-      'candidate_profile_comm_police_station_fkey',
-      'FOREIGN KEY (comm_police_station_code, comm_subdivision_code) REFERENCES police_station(code, subdivision_code)',
-    ],
-    [
-      'candidate_profile_comm_same_check',
-      `CHECK (((comm_same_as_perm IS NOT TRUE) OR (num_nonnulls(${PERM('comm')}) = 0)))`,
-    ],
-    [
-      'candidate_profile_comm_subdivision_fkey',
-      'FOREIGN KEY (comm_subdivision_code, comm_district_code) REFERENCES subdivision(code, district_code)',
-    ],
-    ['candidate_profile_perm_check', `CHECK ((num_nonnulls(${PERM('perm')}) = ANY (ARRAY[0, 7])))`],
-    ['candidate_profile_perm_pin_code_check', "CHECK ((perm_pin_code ~ '^[1-9][0-9]{5}$'::text))"],
-    [
-      'candidate_profile_perm_police_station_fkey',
-      'FOREIGN KEY (perm_police_station_code, perm_subdivision_code) REFERENCES police_station(code, subdivision_code)',
-    ],
-    [
-      'candidate_profile_perm_subdivision_fkey',
-      'FOREIGN KEY (perm_subdivision_code, perm_district_code) REFERENCES subdivision(code, district_code)',
-    ],
-    ['candidate_profile_pkey', 'PRIMARY KEY (account_id)'],
-    ['candidate_profile_version_check', 'CHECK ((version >= 1))'],
-  ],
+      [
+        'candidate_profile_aadhaar_check',
+        'CHECK (((aadhaar_ciphertext IS NULL) = (aadhaar_key_id IS NULL)))',
+      ],
+      [
+        'candidate_profile_aadhaar_key_id_check',
+        "CHECK (((aadhaar_key_id IS NULL) OR (aadhaar_key_id ~ '^[a-z0-9]{1,16}$'::text)))",
+      ],
+      [
+        'candidate_profile_aadhaar_length_check',
+        'CHECK (((aadhaar_ciphertext IS NULL) OR (octet_length(aadhaar_ciphertext) = 40)))',
+      ],
+      [
+        'candidate_profile_account_id_fkey',
+        'FOREIGN KEY (account_id) REFERENCES candidate_account(id)',
+      ],
+      [
+        'candidate_profile_comm_none_check',
+        `CHECK (((comm_same_as_perm IS NOT NULL) OR (num_nonnulls(${ALL('comm')}) = 0)))`,
+      ],
+      [
+        'candidate_profile_comm_other_check',
+        `CHECK (((comm_same_as_perm IS NOT FALSE) OR (num_nonnulls(${REQUIRED('comm')}) = 5)))`,
+      ],
+      [
+        'candidate_profile_comm_same_check',
+        `CHECK (((comm_same_as_perm IS NOT TRUE) OR (num_nonnulls(${ALL('comm')}) = 0)))`,
+      ],
+      ...addressConstraints('comm'),
+      [
+        'candidate_profile_perm_check',
+        `CHECK ((num_nonnulls(${REQUIRED('perm')}) = ANY (ARRAY[0, 5])))`,
+      ],
+      [
+        'candidate_profile_perm_no_state_check',
+        `CHECK (((perm_state_code IS NOT NULL) OR (num_nonnulls(${list('perm', ['district_code', 'district_name', 'subdivision_code', 'police_station_code', 'police_station_name'])}) = 0)))`,
+      ],
+      ...addressConstraints('perm'),
+      ['candidate_profile_pkey', 'PRIMARY KEY (account_id)'],
+      ['candidate_profile_version_check', 'CHECK ((version >= 1))'],
+    ] satisfies [string, string][]
+  ).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
 };
 
 // The columns of the public schema whose name has "key": each is a name of a key, not a key.
@@ -506,7 +538,7 @@ const KEY_NAMED_COLUMNS = [
 ];
 
 describe('R1-12 the central tables of the candidate profile', () => {
-  it('TC-R1-12-07 the 4 tables have the columns, the keys, the checks and the audit triggers', async () => {
+  it('TC-R1-12-07 the 6 tables have the columns, the keys, the checks and the triggers', async () => {
     await world.stateC();
     await withAdmin(world, CENTRAL, async (client) => {
       for (const table of TABLES) {
@@ -551,22 +583,55 @@ describe('R1-12 the central tables of the candidate profile', () => {
         ]);
       }
 
-      // The profile has no column of the account (owner decision 1) and no column for a key.
+      expect(TABLES).toHaveLength(6);
+      // The code checks: the ISO form for a state, 1 to 16 capital letters or digits for the
+      // other masters.
+      const definitions = await client.query<{ name: string; definition: string }>(
+        "select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where conname in ('state_code_check', 'commissionerate_code_check', 'district_code_check', 'subdivision_code_check', 'police_station_code_check', 'police_station_commissionerate_code_fkey') order by conname collate \"C\"",
+      );
+      const definition = new Map(definitions.rows.map((r) => [r.name, r.definition]));
+      expect(definition.get('state_code_check')).toContain("'^IN-[A-Z0-9]{2}$'");
+      for (const name of [
+        'commissionerate_code_check',
+        'district_code_check',
+        'subdivision_code_check',
+        'police_station_code_check',
+      ]) {
+        expect(definition.get(name), name).toContain("'^[A-Z0-9]{1,16}$'");
+      }
+      // The commissionerate of a police station: text, null allowed, a key of commissionerate.
+      expect(COLUMNS.police_station).toContainEqual(['commissionerate_code', 'text', true]);
+      expect(definition.get('police_station_commissionerate_code_fkey')).toBe(
+        'FOREIGN KEY (commissionerate_code) REFERENCES commissionerate(code)',
+      );
+
+      // The profile has no column of the account (owner decision 1), no column for a key, no
+      // column for the last 4 digits of Aadhaar and no column of a commissionerate.
       const profile = (COLUMNS.candidate_profile ?? []).map(([name]) => name);
-      for (const name of ['name', 'date_of_birth', 'mobile', 'email']) {
+      for (const name of ['name', 'date_of_birth', 'mobile', 'email', 'aadhaar_last4']) {
         expect(profile).not.toContain(name);
       }
-      // The district, the subdivision and the police station of each address: 3 text columns.
+      expect(profile.filter((name) => name.includes('commissionerate'))).toEqual([]);
+      // The state, the district, the subdivision and the police station of each address: 4 text
+      // code columns; the district name and the police station name: 2 text columns.
       const codes = (COLUMNS.candidate_profile ?? []).filter(([name]) =>
-        /^(perm|comm)_(district|subdivision|police_station)_code$/.test(name),
+        /^(perm|comm)_((state|district|subdivision|police_station)_code|(district|police_station)_name)$/.test(
+          name,
+        ),
       );
       expect(codes.map(([name, type]) => [name, type])).toEqual([
+        ['perm_state_code', 'text'],
         ['perm_district_code', 'text'],
+        ['perm_district_name', 'text'],
         ['perm_subdivision_code', 'text'],
         ['perm_police_station_code', 'text'],
+        ['perm_police_station_name', 'text'],
+        ['comm_state_code', 'text'],
         ['comm_district_code', 'text'],
+        ['comm_district_name', 'text'],
         ['comm_subdivision_code', 'text'],
         ['comm_police_station_code', 'text'],
+        ['comm_police_station_name', 'text'],
       ]);
 
       // No table of the central database has a column that holds a key or a secret.
@@ -755,6 +820,110 @@ describe('R1-12 the central tables of the candidate profile', () => {
         expect(await rowState(u1), label).toEqual(before);
       }
     }
+  });
+
+  it('TC-R1-12-85 the database checks the state rules of an address', async () => {
+    // An address of another state (ADDR3 with IN-AS): the 3 codes null and the 2 names.
+    const assam = (a: string): ProfileRow => ({
+      [`${a}_state_code`]: 'IN-AS',
+      [`${a}_line`]: '45 Lake View Road',
+      [`${a}_district_code`]: null,
+      [`${a}_district_name`]: 'Sample District',
+      [`${a}_subdivision_code`]: null,
+      [`${a}_police_station_code`]: null,
+      [`${a}_police_station_name`]: 'Sample Town',
+      [`${a}_post_office`]: 'Sample Town',
+      [`${a}_pin_code`]: '560001',
+      [`${a}_railway_station`]: 'Sample Town Halt',
+    });
+    const NO_CODES = {
+      perm_district_code: null,
+      perm_subdivision_code: null,
+      perm_police_station_code: null,
+    };
+    const NAMES = {
+      perm_district_name: 'Sample District',
+      perm_police_station_name: 'Sample Town',
+    };
+
+    // Each case from no row: a new central database with M0 and the account u2.
+    const accepted = async (label: string, row: (u2: string) => ProfileRow): Promise<void> => {
+      const account = a2();
+      await prepare(account);
+      await asMigrator((client) => insertProfile(client, row(account.id)));
+      await withAdmin(world, CENTRAL, async (client) => {
+        const rows = await client.query<{ account_id: string }>(
+          'select account_id::text as account_id from candidate_profile',
+        );
+        expect(rows.rows, label).toEqual([{ account_id: account.id }]);
+        const changes = await client.query(
+          "select operation, db_user from audit_change where table_name = 'candidate_profile'",
+        );
+        expect(changes.rows, label).toEqual([{ operation: 'INSERT', db_user: 'prb_migrator' }]);
+      });
+    };
+
+    // (a) West Bengal with the 3 master codes and no name.
+    await accepted('(a)', (u2) => validRow(u2));
+    // (e) another state with the 2 names and no master code.
+    await accepted('(e)', (u2) => validRow(u2, assam('perm')));
+    // (l) the address of (a), and an address for communication in another state.
+    await accepted('(l)', (u2) => validRow(u2, { comm_same_as_perm: false, ...assam('comm') }));
+
+    const account = a2();
+    await prepare(account);
+    const u2 = account.id;
+    const refused: [string, ProfileRow, string][] = [
+      ['(b)', { ...NO_CODES, ...NAMES }, '23514'],
+      ['(c)', { perm_district_name: 'Sample District' }, '23514'],
+      ['(d)', { perm_police_station_name: 'Sample Town' }, '23514'],
+      [
+        '(f)',
+        {
+          ...assam('perm'),
+          ...NAMES,
+          perm_district_code: 'TD1',
+          perm_subdivision_code: 'TS11',
+          perm_police_station_code: 'TP111',
+        },
+        '23514',
+      ],
+      [
+        '(g)',
+        { ...assam('perm'), perm_district_name: null, perm_police_station_name: null },
+        '23514',
+      ],
+      ['(h)', { ...assam('perm'), perm_district_name: '' }, '23514'],
+      // (i) a state that is not in the list, with the 3 codes of (a): the check constraints run
+      // before the foreign key.
+      ['(i)', { perm_state_code: 'IN-ZZ' }, '23514'],
+      ['(j)', { perm_state_code: null }, '23514'],
+      ['(k)', { ...assam('perm'), perm_line: null }, '23514'],
+      ['(m)', { comm_same_as_perm: true, comm_state_code: 'IN-WB' }, '23514'],
+      // (n) the old form of the West Bengal code: (n1) with the 3 codes of (a); (n2) with the 3
+      // codes null and the 2 names of (b).
+      ['(n1)', { perm_state_code: 'WB' }, '23514'],
+      ['(n2)', { perm_state_code: 'WB', ...NO_CODES, ...NAMES }, '23503'],
+    ];
+    for (const [label, change, code] of refused) {
+      const before = await rowState(u2);
+      const error = await refusal(
+        asMigrator((client) => insertProfile(client, validRow(u2, change))),
+      );
+      expect(error.code, label).toBe(code);
+      expect(String(error.constraint), label).toMatch(/^candidate_profile_(perm|comm)_/);
+      expect(await rowState(u2), label).toEqual(before);
+    }
+    const constraintOf = async (change: ProfileRow): Promise<unknown> =>
+      (await refusal(asMigrator((client) => insertProfile(client, validRow(u2, change)))))
+        .constraint;
+    expect(await constraintOf({ perm_state_code: 'WB' }), '(n1)').toBe(
+      'candidate_profile_perm_other_state_check',
+    );
+    expect(await constraintOf({ perm_state_code: 'WB', ...NO_CODES, ...NAMES }), '(n2)').toBe(
+      'candidate_profile_perm_state_fkey',
+    );
+    expect(await rowState(u2)).toMatchObject({ rows: [] });
   });
 
   it('TC-R1-12-101 (state code) the database refuses a state code that is not an ISO code', async () => {
