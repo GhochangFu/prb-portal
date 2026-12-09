@@ -158,7 +158,7 @@ describe('the duplicate check job', () => {
     const s = await setup();
 
     const job = await s.queue.add(JOB, {});
-    const result = await job.waitUntilFinished(s.events, JOB_TIMEOUT);
+    const result: unknown = await job.waitUntilFinished(s.events, JOB_TIMEOUT);
 
     expect(result).toMatchObject({ processed: 2, entries: 1 });
     expect(await counts()).toStrictEqual({ entries: 1, pending: 0 });
@@ -191,7 +191,7 @@ describe('the duplicate check job', () => {
     );
     try {
       const job = await s.queue.add(JOB, {});
-      const result = await job.waitUntilFinished(s.events, JOB_TIMEOUT);
+      const result: unknown = await job.waitUntilFinished(s.events, JOB_TIMEOUT);
       expect(result).toMatchObject({ failed: 1 });
     } finally {
       await withAdmin(world, CENTRAL, (admin) =>
