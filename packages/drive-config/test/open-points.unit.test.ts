@@ -343,4 +343,23 @@ describe('drive-config open-points', () => {
     expect(unknown.code).toBe(2);
     expect(unknown.err).toEqual(['unknown option', usage]);
   });
+
+  it('TC-R1-10-57 (e) an option before the command: the usage text and exit code of that command', async () => {
+    // Item gate 2026-12-09: the value of `--root` is not the command.
+    const recordUsage =
+      'usage: drive-config record <file> --actor <staff id> --reason <text> [--root <dir>]';
+    const record = await cli(['--root', '/d', 'record', 'drives/a/v1.json', '--bogus']);
+    expect(record.code).toBe(1);
+    expect(record.out).toEqual([]);
+    expect(record.err).toEqual(['unknown option', recordUsage]);
+    const inline = await cli(['--root=/d', 'record', 'drives/a/v1.json', '--bogus']);
+    expect(inline.code).toBe(1);
+    expect(inline.err).toEqual(['unknown option', recordUsage]);
+    const points = await cli(['--root', '/d', 'open-points', '--all']);
+    expect(points.code).toBe(2);
+    expect(points.err).toEqual([
+      'unknown option',
+      'usage: drive-config open-points [--root <dir>]',
+    ]);
+  });
 });
