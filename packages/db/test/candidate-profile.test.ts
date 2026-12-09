@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditTriggerProblems } from '../src/audit-triggers.js';
 import { a1, a2, insertWith, type Account } from './support/accounts.js';
 import { withAdmin, withLogin } from './support/clients.js';
-import { sqlState } from './support/errors.js';
+import { rejection, sqlState } from './support/errors.js';
 import { createLogin } from './support/sql.js';
 import {
   APP_PASSWORD,
@@ -216,6 +216,30 @@ async function rowState(accountId: string): Promise<unknown> {
   });
 }
 
+// The SQLSTATE and the constraint name of a rejected query.
+async function refusal(promise: Promise<unknown>): Promise<{ code: unknown; constraint: unknown }> {
+  const error = await rejection(promise);
+  if (typeof error !== 'object' || error === null)
+    return { code: undefined, constraint: undefined };
+  return {
+    code: 'code' in error ? error.code : undefined,
+    constraint: 'constraint' in error ? error.constraint : undefined,
+  };
+}
+
+// The newest audit_change row of candidate_profile, and the count of these rows (as the superuser).
+async function lastProfileChange(): Promise<{
+  count: number;
+  last: { operation: string; db_user: string } | undefined;
+}> {
+  return withAdmin(world, CENTRAL, async (client) => {
+    const rows = await client.query<{ operation: string; db_user: string }>(
+      "select operation, db_user from audit_change where table_name = 'candidate_profile' order by id desc",
+    );
+    return { count: rows.rows.length, last: rows.rows[0] };
+  });
+}
+
 function open(database: string): Kysely<unknown> {
   const url = new URL(world.adminUrl);
   url.pathname = `/${database}`;
@@ -330,6 +354,14 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
     [
       'candidate_profile_aadhaar_check',
       'CHECK (((aadhaar_ciphertext IS NULL) = (aadhaar_key_id IS NULL)))',
+    ],
+    [
+      'candidate_profile_aadhaar_key_id_check',
+      "CHECK (((aadhaar_key_id IS NULL) OR (aadhaar_key_id ~ '^[a-z0-9]{1,16}$'::text)))",
+    ],
+    [
+      'candidate_profile_aadhaar_length_check',
+      'CHECK (((aadhaar_ciphertext IS NULL) OR (octet_length(aadhaar_ciphertext) = 40)))',
     ],
     [
       'candidate_profile_account_id_fkey',
@@ -552,6 +584,60 @@ describe('R1-12 the central tables of the candidate profile', () => {
     });
 
     expect(await rowState(account.id)).toEqual(before);
+  });
+
+  it('TC-R1-12-80 the database refuses a wrong length and a wrong key ID', async () => {
+    const account = a1();
+    await prepare(account);
+    const u1 = account.id;
+    const start = randomBytes(40);
+    await asMigrator((client) =>
+      insertProfile(client, validRow(u1, { aadhaar_ciphertext: start, aadhaar_key_id: 'k2' })),
+    );
+    // 1 fixed SQL text: the 2 Aadhaar columns of the row of u1.
+    const update = (bytes: Buffer | null, keyId: string | null): Promise<pg.QueryResult> =>
+      asMigrator((client) =>
+        client.query(
+          'update candidate_profile set aadhaar_ciphertext = $2, aadhaar_key_id = $3 where account_id = $1',
+          [u1, bytes, keyId],
+        ),
+      );
+
+    const LENGTH = 'candidate_profile_aadhaar_length_check';
+    const KEY_ID = 'candidate_profile_aadhaar_key_id_check';
+    const BOTH = 'candidate_profile_aadhaar_check';
+    const cases: [string, Buffer | null, string | null, string | null][] = [
+      ['(a)', randomBytes(39), 'k2', LENGTH],
+      ['(b)', randomBytes(41), 'k2', LENGTH],
+      ['(c)', Buffer.alloc(0), 'k2', LENGTH],
+      ['(d)', randomBytes(40), 'k2', null],
+      ['(e)', start, 'K2', KEY_ID],
+      ['(f)', start, 'k-2', KEY_ID],
+      ['(g)', start, 'k_2', KEY_ID],
+      ['(h)', start, 'abcdefghijklmnopq', KEY_ID],
+      ['(i)', start, 'abcdefghijklmnop', null],
+      ['(j)', start, '', KEY_ID],
+      ['(k)', start, 'k2 ', KEY_ID],
+      ['(l)', null, 'k2', BOTH],
+      ['(m)', null, null, null],
+      ['(n)', start, null, BOTH],
+    ];
+    for (const [label, bytes, keyId, constraint] of cases) {
+      const before = await rowState(u1);
+      const audit = await lastProfileChange();
+      if (constraint === null) {
+        const result = await update(bytes, keyId);
+        expect(result.rowCount, label).toBe(1);
+        const after = await lastProfileChange();
+        expect(after.count, label).toBe(audit.count + 1);
+        expect(after.last, label).toEqual({ operation: 'UPDATE', db_user: 'prb_migrator' });
+        // Back to the start state.
+        await update(start, 'k2');
+      } else {
+        expect(await refusal(update(bytes, keyId)), label).toEqual({ code: '23514', constraint });
+        expect(await rowState(u1), label).toEqual(before);
+      }
+    }
   });
 
   it('TC-R1-12-09 the database refuses a wrong master pair and a half Aadhaar', async () => {
