@@ -16,4 +16,5 @@
 //   and OTLPMetricExporter, options url and timeoutMillis; Content-Type application/json. They
 //   also read OTEL_EXPORTER_OTLP_HEADERS, _TIMEOUT, _COMPRESSION and the certificate variables
 //   themselves (open question 2); an explicit url replaces OTEL_EXPORTER_OTLP_ENDPOINT.
-export {};
+export { loadTelemetryConfig } from './config.js';
+export type { TelemetryConfig, TelemetryExporter } from './config.js';

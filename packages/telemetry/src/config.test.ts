@@ -106,9 +106,7 @@ describe('loadTelemetryConfig', () => {
   it('TC-R1-40-07 TELEMETRY_EXPORTER accepts otlp, console and none', () => {
     const env = { ...ENVT, OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT };
     expect(loadTelemetryConfig({ ...env, TELEMETRY_EXPORTER: 'otlp' }).exporter).toBe('otlp');
-    expect(loadTelemetryConfig({ ...env, TELEMETRY_EXPORTER: 'console' }).exporter).toBe(
-      'console',
-    );
+    expect(loadTelemetryConfig({ ...env, TELEMETRY_EXPORTER: 'console' }).exporter).toBe('console');
     expect(loadTelemetryConfig({ ...env, TELEMETRY_EXPORTER: 'none' }).exporter).toBe('none');
     expect(loadTelemetryConfig({ ...env, TELEMETRY_EXPORTER: '' }).exporter).toBe('otlp');
     for (const value of ['jaeger', 'OTLP', ' otlp']) {
