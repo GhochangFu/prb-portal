@@ -406,7 +406,7 @@ describe('the log rules and the secrets of the profile', () => {
     keys(`k2:${key2}`, 'k2');
     await newApp();
     await get(k1, 200);
-    await get(k2, 500);
+    await get(k2, 200);
 
     // TC-R1-12-60: copied bytes, a changed bit, an unknown key ID.
     keys(both, 'k2');
@@ -419,7 +419,7 @@ describe('the log rules and the secrets of the profile', () => {
         [source, a2.id],
       ),
     );
-    await get(k2, 500);
+    await get(k2, 200);
     const flipped = Buffer.from(source);
     flipped[flipped.length - 1] = (flipped.at(-1) ?? 0) ^ 1;
     seen.push(flipped);
@@ -429,14 +429,14 @@ describe('the log rules and the secrets of the profile', () => {
         [flipped, a1.id],
       ),
     );
-    await get(k1, 500);
+    await get(k1, 200);
     await asMigrator(w, (client) =>
       client.query(
         "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1::uuid",
         [a1.id],
       ),
     );
-    await get(k1, 500);
+    await get(k1, 200);
     await w.idle();
 
     // The secret texts: the 5 numbers and their spaced forms, KEY1 and KEY2, and the hex and
@@ -458,14 +458,17 @@ describe('the log rules and the secrets of the profile', () => {
       expectNoSecret(JSON.stringify([line.level, line.message, fields]), secrets);
     }
 
-    // Each answer body and header. A body with the key aadhaar has only { last4 } or null.
+    // Each answer body and header. A body with the key aadhaar has null, only { last4 } (4
+    // digits) or exactly { unreadable: true }.
     for (const res of answers) {
       expectNoSecret(res.text, secrets);
       expectNoSecret(JSON.stringify(res.headers), secrets);
       const body = res.body as Record<string, unknown> | null;
       if (body !== null && typeof body === 'object' && 'aadhaar' in body) {
         const value = body.aadhaar;
-        if (value !== null) {
+        if (value !== null && 'unreadable' in (value as object)) {
+          expect(value).toStrictEqual({ unreadable: true });
+        } else if (value !== null) {
           expect(Object.keys(value as object)).toStrictEqual(['last4']);
           expect((value as { last4: string }).last4).toMatch(/^[0-9]{4}$/);
         }
