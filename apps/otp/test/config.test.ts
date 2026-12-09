@@ -95,6 +95,7 @@ describe('loadOtpAppConfig', () => {
       nodeEnv: 'test',
       port: 3100,
       redisUrl: 'redis://localhost:6379',
+      redisQueueUrl: 'redis://localhost:6379',
       logLevel: 'info',
       trustProxyHops: 0,
       directoryDatabaseUrl: DIRECTORY_URL,
@@ -285,5 +286,26 @@ describe('loadOtpAppConfig', () => {
     for (const nodeEnv of ['development', 'test']) {
       expect(loadOtpAppConfig({ ...env, NODE_ENV: nodeEnv }).botCheck.adapter).toBe('fake');
     }
+  });
+
+  it('TC-R1-39-12 the OTP service reads REDIS_QUEUE_URL', () => {
+    // ENVO: the settings of R1-05 and R1-06 with REDIS_URL redis://127.0.0.1:6379.
+    const envo = { ...full(), REDIS_URL: 'redis://127.0.0.1:6379' };
+    // (a) No setting and (b) an empty setting: the value of REDIS_URL.
+    expect(loadOtpAppConfig(envo).redisQueueUrl).toBe('redis://127.0.0.1:6379');
+    expect(loadOtpAppConfig({ ...envo, REDIS_QUEUE_URL: '' }).redisQueueUrl).toBe(
+      'redis://127.0.0.1:6379',
+    );
+    // (c) A set value; REDIS_URL does not change.
+    const set = loadOtpAppConfig({ ...envo, REDIS_QUEUE_URL: 'redis://queue-redis:6380' });
+    expect(set.redisQueueUrl).toBe('redis://queue-redis:6380');
+    expect(set.redisUrl).toBe('redis://127.0.0.1:6379');
+    // (d) 1 error with the 2 names and no value.
+    const error = failure(() =>
+      loadOtpAppConfig({ ...envo, REDIS_QUEUE_URL: 'http://queue:6379', OTP_PORT: '0' }),
+    );
+    expect(error.variables).toEqual(['OTP_PORT', 'REDIS_QUEUE_URL']);
+    expect(error.message).toBe('Invalid or missing settings: OTP_PORT, REDIS_QUEUE_URL');
+    expectNoValue(error, ['queue:6379', 'http://queue']);
   });
 });
