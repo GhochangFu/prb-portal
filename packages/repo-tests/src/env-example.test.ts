@@ -394,6 +394,53 @@ describe('.env.example', () => {
   });
 });
 
+describe('the setting REDIS_QUEUE_URL (R1-39)', () => {
+  const sectionOf = (text: string, heading: string): string => {
+    const start = text.indexOf(`\n${heading}\n`);
+    expect(start, heading).toBeGreaterThanOrEqual(0);
+    const end = text.indexOf('\n## ', start + 1);
+    return text.slice(start, end === -1 ? text.length : end);
+  };
+
+  it('TC-R1-39-40 the README names REDIS_QUEUE_URL, the same value for the 3 services and the policy of the queue Redis', () => {
+    const text = readFileSync(`${repoRoot}README.md`, 'utf8');
+    // The settings table: a row with the 2 URL forms and the default.
+    const row = sectionOf(text, '## Settings')
+      .split('\n')
+      .find((line) => line.startsWith('| `REDIS_QUEUE_URL`'));
+    expect(row).toBeDefined();
+    for (const word of ['redis://', 'rediss://', 'REDIS_URL']) expect(row, word).toContain(word);
+    // The OTP section: 1 sentence names the 3 services and the setting.
+    const sentences = sectionOf(text, '## OTP and notifications')
+      .replace(/\s+/g, ' ')
+      .split(/(?<=\.) /);
+    const same = sentences.find((sentence) =>
+      ['REDIS_QUEUE_URL', 'OTP service', 'candidate group', 'worker'].every((word) =>
+        sentence.includes(word),
+      ),
+    );
+    expect(same).toBeDefined();
+    // The runbook point 16: the queue Redis and its policy.
+    const runbook = sectionOf(text, '## Database operations (runbook)');
+    const start = runbook.indexOf('\n16. ');
+    expect(start, 'runbook 16').toBeGreaterThan(0);
+    const end = runbook.indexOf('\n17. ', start);
+    const point = runbook.slice(start, end === -1 ? runbook.length : end);
+    expect(point).toContain('REDIS_QUEUE_URL');
+    expect(point.replace(/\s+/g, ' ')).toContain('maxmemory-policy noeviction');
+  });
+
+  it('TC-R1-39-41 .env.example has REDIS_QUEUE_URL as a comment line', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const lines = text.split('\n').filter((line) => line.startsWith('# REDIS_QUEUE_URL='));
+    expect(lines).toHaveLength(1);
+    // A comment line: the list of the settings of TC-R1-05-78 does not change.
+    const parsed = parseEnv(text);
+    expect(parsed.REDIS_QUEUE_URL).toBeUndefined();
+    expect(loadConfig(parsed).redisQueueUrl).toBe(parsed.REDIS_URL);
+  });
+});
+
 describe('the setting CANDIDATE_API_URL of the portal', () => {
   it('TC-R1-12-72 (setting) .env.example and the steps of "Run locally" name it', () => {
     const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
