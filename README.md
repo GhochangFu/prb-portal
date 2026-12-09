@@ -35,6 +35,7 @@ console.
 | `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`) and the read functions of the recorded versions. |
 | `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                         |
 | `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                |
+| `packages/duplicates`   | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).              |
 | `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                         |
 | `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                           |
 | `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                            |
@@ -1855,22 +1856,24 @@ session. The browser never names the role, the permission or the scope.
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
 The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/catalogue.ts`. A
-grant always names 1 drive of `drive_database`, and at most 1 board or 1 venue.
+grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a grant of
+`duplicate.check` has no drive.
 
-| Code                  | Scopes of a grant   | Roles                         |
-| --------------------- | ------------------- | ----------------------------- |
-| `staff.manage`        | all (no grant)      | `super_admin`                 |
-| `audit.read`          | all (no grant)      | `super_admin`, `prb_admin`    |
-| `dashboard.read`      | all (no grant)      | `super_admin`, `prb_admin`    |
-| `results.confirm`     | drive               | `super_admin`, `prb_admin`    |
-| `helpdesk.search`     | drive               | `super_admin`, `prb_user`     |
-| `verification.work`   | drive, board, venue | `super_admin`, `prb_user`     |
-| `document.check`      | drive, board, venue | `super_admin`, `prb_user`     |
-| `interview.marks`     | drive, venue        | `super_admin`, `prb_user`     |
-| `payment.reconcile`   | drive               | `super_admin`, `prb_user`     |
-| `caste_change.review` | drive               | `super_admin`, `prb_user`     |
-| `duplicate.review`    | drive               | `super_admin`, `prb_user`     |
-| `esahaj.kiosk`        | drive               | `super_admin`, `vle_operator` |
+| Code                  | Scopes of a grant           | Roles                         |
+| --------------------- | --------------------------- | ----------------------------- |
+| `staff.manage`        | all (no grant)              | `super_admin`                 |
+| `audit.read`          | all (no grant)              | `super_admin`, `prb_admin`    |
+| `dashboard.read`      | all (no grant)              | `super_admin`, `prb_admin`    |
+| `results.confirm`     | drive                       | `super_admin`, `prb_admin`    |
+| `helpdesk.search`     | drive                       | `super_admin`, `prb_user`     |
+| `verification.work`   | drive, board, venue         | `super_admin`, `prb_user`     |
+| `document.check`      | drive, board, venue         | `super_admin`, `prb_user`     |
+| `interview.marks`     | drive, venue                | `super_admin`, `prb_user`     |
+| `payment.reconcile`   | drive                       | `super_admin`, `prb_user`     |
+| `caste_change.review` | drive                       | `super_admin`, `prb_user`     |
+| `duplicate.review`    | drive                       | `super_admin`, `prb_user`     |
+| `duplicate.check`     | all (a grant with no drive) | `super_admin`, `prb_user`     |
+| `esahaj.kiosk`        | drive                       | `super_admin`, `vle_operator` |
 
 ### Routes of the staff management
 
@@ -1956,6 +1959,107 @@ are used again for the password change. The codes of R1-07:
 | `permission_not_allowed`   | 422    | The role of the account does not take this code                          |
 | `role_takes_no_grants`     | 422    | A grant to a `super_admin` or a `prb_admin`                              |
 | `unknown_drive`            | 422    | The drive is not in `drive_database`                                     |
+
+## Duplicate check
+
+The duplicate check (R1-08, design §7) finds pairs of candidate accounts that can be 1 person, and
+puts each pair in a central queue. A PRB user with the permission `duplicate.check` (or a super
+admin) decides each pair. A match never blocks the candidate: no candidate answer, route or session
+changes because of a pair, a decision or a link. The code is in `packages/duplicates`
+(`@prb/duplicates`), `apps/api/src/duplicate` and `apps/worker/src/processors/duplicate.processor.ts`.
+
+### The match rule
+
+2 accounts match when the date of birth is equal, and the name and the father's name each have a
+level of 80 or more. The score of a pair is the mean of the 2 levels. The steps (pure functions of
+`packages/duplicates/src/match`, no phonetic or transliteration library):
+
+1. The clean text: NFC; no zero width (non-)joiner and no apostrophe; Latin letters in upper case;
+   each other character that is not `A` to `Z` and not Bengali is a space; 1 space between words.
+2. The tokens: split at the space. A father's name loses the honorifics at its start (the list
+   `HONORIFICS`: `LATE`, `LT`, `SRI`, `SHRI`, `SREE`, `SHREE`, `MR`, `শ্রী`, `স্বর্গীয়`, `মৃত`).
+3. The key of a token: its consonant codes (Latin and Bengali letters write the same codes), with
+   the marker `A` when the token starts with a vowel. The short forms of Mohammad (the list
+   `SHORT_FORMS`) have the key `MHMD`. The list `SURNAME_KEYS` gives 1 key to the Sanskrit and the
+   Anglicised form of Chatterjee, Banerjee and Mukherjee.
+4. The level of 2 names: `100` equal text after step 2; `90` equal joined keys; `80` the tokens
+   match in another order, with an initial, or with 1 more token; else `0`.
+5. A side with no father's name is not compared.
+
+Known limits: `SINGH` and `সিংহ` do not match; a Latin name that starts with `Y` and its Bengali
+form with `ই` do not match; 2 persons with the same date of birth, the same father and names with
+the same consonants (for example `RINA` and `RUNA`) match and go to the queue. A date of birth is
+compared with no tolerance.
+
+### What starts a check
+
+1. The save of a new or different father's name (`PUT /candidate/v1/profile/personal`) writes 1
+   row in `duplicate_check_work` in the same transaction (the trigger `duplicate_check_enqueue` of
+   migration `0010_duplicate_check`). So the save has 1 more `audit_change` row.
+2. The worker job `duplicate-check` (queue `duplicate-check`) runs each 5 s (a job scheduler, 1
+   attempt: the next run is the retry). It runs `runDuplicateCheckJob` of `@prb/duplicates`: batches
+   of 100 work items, at most 50 batches in 1 run.
+3. The worker step for 1 work item is 1 transaction (`withAudit`, actor `duplicate-check`, action
+   `duplicate.check`, `new_value` `{ "entries": n }`): claim the item, find the accounts with the
+   same date of birth and a father's name, compare, write the new pairs as `open` entries (a pair
+   that is in the table already, decided or not, is not written again), mark the item processed. An
+   error rolls back the item: it stays pending for the next run.
+
+### The tables
+
+| Table                  | Rows                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duplicate_check_work` | 1 row for each save of a new father's name: the account, the time, `processed_at` (null while pending).                                                       |
+| `duplicate_entry`      | 1 row for each pair (`account_a` < `account_b`): score, the matched fields, status `open`, `duplicate` or `not_duplicate`, and the decision (by, at, reason). |
+| `candidate_link`       | 1 row for each confirmed pair: the 2 accounts, the entry, the staff member and the time. `prb_app` cannot change or remove a row.                             |
+
+`linkedAccountsOf(db, accountId)` of `@prb/duplicates` gives the linked accounts of 1 account, also
+through other links. R1-16 uses it for the rule "only the first complete application stays valid";
+that rule, the state "held" and the decision of the PRB admin are not built yet (R1-16).
+
+### Routes of the duplicate queue
+
+Each route is in the admin group and needs the permission `duplicate.check` (scope all). The entry
+ID comes only from the path: not a UUID gives `400`. The 2 accounts and the actor come from the
+server, never from the body.
+
+| Route                                    | Body or query                                                                                              | Answer                                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/duplicates`               | `status` (`open` by default, `duplicate`, `not_duplicate`), `limit` (1 to 100, default 50), `cursor`       | `{ items: [{ id, status, detectedAt, score, accounts: [{ registrationNo, name }] }], nextCursor }`             |
+| `GET /admin/v1/duplicates/:id`           | —                                                                                                          | The entry with `fields`, the 2 accounts (name, date of birth, father's name, registration time) and `decision` |
+| `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces) | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.     |
+
+A decided entry takes no second decision. A new check does not open a decided pair again.
+
+| Error code                  | Status | Cause                                                        |
+| --------------------------- | ------ | ------------------------------------------------------------ |
+| `duplicate_not_found`       | 404    | No entry with the ID of the path                             |
+| `duplicate_already_decided` | 409    | The entry is decided already (also the loser of 2 decisions) |
+| `reason_required`           | 422    | A decision with no reason or only white space                |
+| `reason_too_long`           | 422    | A reason with more than 1000 code points                     |
+
+### Audit actions and log events of the duplicate check
+
+| Action                | When                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| `duplicate.check`     | The worker step of 1 work item (actor `duplicate-check`), `new_value` `{ "entries": n }` |
+| `duplicate.decide`    | A decision, with the reason; `old_value` `{ "status": "open" }`                          |
+| `duplicate.list_read` | A read of the queue list (no data change)                                                |
+| `duplicate.read`      | A read of 1 entry (no data change)                                                       |
+
+| Event                    | Level | Where  | Meaning                                                                      |
+| ------------------------ | ----- | ------ | ---------------------------------------------------------------------------- |
+| `duplicate_check_run`    | info  | Worker | A run processed or failed items: `processed`, `skipped`, `failed`, `entries` |
+| `duplicate_check_failed` | error | Worker | 1 work item failed: `accountId`, `workId`, `errorCode`. It stays pending.    |
+| `duplicate_job_failed`   | error | Worker | The job failed (for example the database is not reachable)                   |
+| `duplicate_decided`      | info  | API    | A decision: `entryId`, `decision`, `actorId`, `requestId`                    |
+| `duplicate_admin_error`  | error | API    | A database error of a duplicate route; the answer is `500`                   |
+
+No log line has a name, a date of birth, a father's name, a mobile number, an e-mail address or a
+reason.
+
+Runbook: a line `duplicate_check_failed` that repeats each 5 s for the same `workId`: read the
+`errorCode`, repair the cause, the next run processes the item.
 
 ## Rule engine
 
