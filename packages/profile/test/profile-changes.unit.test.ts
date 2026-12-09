@@ -25,7 +25,7 @@ const PERS1 = {
   fatherName: 'SUBRATA MONDAL',
   motherName: 'MITA MONDAL',
   gender: 'female',
-  category: 'OBC-A',
+  category: 'OBC',
 } as const;
 
 function row(changes: Partial<ProfileRow> = {}): ProfileRow {
