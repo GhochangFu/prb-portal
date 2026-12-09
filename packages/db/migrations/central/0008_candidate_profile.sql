@@ -3,9 +3,11 @@
 -- candidate account. The name, the date of birth, the mobile number and the e-mail address stay
 -- in candidate_account (owner decision 1): no column of this file holds them. Aadhaar is optional.
 -- The server stores it only encrypted (AES-256-GCM, packages/profile): aadhaar_ciphertext holds the
--- IV, the ciphertext and the tag, and aadhaar_key_id holds the ID of the key. A key ID is not a
--- key: no key is in a table. The audit trigger writes a marker in place of the value of
--- aadhaar_ciphertext (the redaction list with 2 pairs, below). The runner adds the triggers
+-- IV, the ciphertext and the tag (40 bytes, AADHAAR_CIPHERTEXT_BYTES), and aadhaar_key_id holds
+-- the ID of the key (the text of AADHAAR_KEY_ID_PATTERN); the 2 columns are null together or not
+-- null together, and the database checks the 3 rules. A key ID is not a key: no key is in a
+-- table. The audit trigger writes a marker in place of the value of aadhaar_ciphertext (the
+-- redaction list with 2 pairs, below). The runner adds the triggers
 -- audit_row (argument the primary key), audit_truncate and audit_delete_guard to the 4 tables
 -- after this file. No row of the 4 tables is deleted: a master row is made inactive.
 -- The file name is a placeholder (item plan "Migration number"): the lead agent gives it the next
@@ -104,6 +106,10 @@ create table candidate_profile (
   constraint candidate_profile_version_check check (version >= 1),
   constraint candidate_profile_aadhaar_check
     check ((aadhaar_ciphertext is null) = (aadhaar_key_id is null)),
+  constraint candidate_profile_aadhaar_length_check
+    check (aadhaar_ciphertext is null or octet_length(aadhaar_ciphertext) = 40),
+  constraint candidate_profile_aadhaar_key_id_check
+    check (aadhaar_key_id is null or aadhaar_key_id ~ '^[a-z0-9]{1,16}$'),
   constraint candidate_profile_perm_check
     check (num_nonnulls(perm_line, perm_district_code, perm_subdivision_code,
       perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station) in (0, 7)),
