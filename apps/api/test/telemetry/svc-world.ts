@@ -25,9 +25,15 @@ export interface SvcWorld {
   clear(): void;
 }
 
-export function useSvcWorld(): () => SvcWorld {
+// realClock: default true. false: the fake clock of the account world (w.at), for the TOTP steps
+// and the resend cooldown of the flows of TC-R1-40-60.
+export function useSvcWorld(options: { realClock?: boolean } = {}): () => SvcWorld {
   const memory = createTelemetryMemory();
-  const account = useAccountWorld({ telemetry: { memory }, realClock: true, queueRedis: 'same' });
+  const account = useAccountWorld({
+    telemetry: { memory },
+    realClock: options.realClock ?? true,
+    queueRedis: 'same',
+  });
   const workers: RunningWorker[] = [];
 
   // Registered after the hooks of the account world: it runs before them (vitest runs the after
@@ -62,7 +68,9 @@ export function useSvcWorld(): () => SvcWorld {
         const source = 'logs' in log ? log.logs : log;
         return source.lines.map((line) => JSON.parse(line) as Record<string, unknown>);
       },
-      clear: () => { memory.clear(); },
+      clear: () => {
+        memory.clear();
+      },
     };
   };
 }

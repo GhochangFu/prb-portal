@@ -232,6 +232,11 @@ export interface AccountWorld {
 }
 
 const CENTRAL = 'prb_central';
+
+// The log level of O: the LOG_LEVEL of the world environment, default info.
+function otpLogLevel(level: string | undefined): 'debug' | 'info' {
+  return level === 'debug' ? 'debug' : 'info';
+}
 const WAIT_STEP_MS = 50;
 const WAIT_LIMIT_MS = 30_000;
 
@@ -505,7 +510,8 @@ export function useAccountWorld(
       CENTRAL_DATABASE_URL: audit.appUrl,
       REDIS_URL: ownRedis.url,
       ...(queueRedis === ownRedis ? {} : { REDIS_QUEUE_URL: queueRedis.url }),
-      LOG_LEVEL: 'info',
+      // configure({ LOG_LEVEL }) changes the level of C, M and O (R1-40).
+      LOG_LEVEL: w.env.LOG_LEVEL ?? 'info',
       TRUST_PROXY_HOPS: '1',
       ...(group === 'admin' ? staffTestEnv() : {}),
     });
@@ -604,7 +610,7 @@ export function useAccountWorld(
             redisUrl: ownRedis.url,
             redisQueueUrl: queueRedis.url,
             directoryDatabaseUrl: audit.otpDirUrl,
-            logLevel: 'info',
+            logLevel: otpLogLevel(w.env.LOG_LEVEL),
             trustProxyHops: 1,
             portalOrigin: ORIGIN,
             otp: loadOtpConfig(env),
