@@ -9,6 +9,7 @@ import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
 import { ConfigError, namesOf, portalOriginSchema } from '@prb/config';
 import type { LogLevel } from '@prb/http';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
+import { loadTelemetryConfig, type TelemetryConfig } from '@prb/telemetry';
 import { z } from 'zod';
 
 export interface OtpAppConfig {
@@ -25,6 +26,8 @@ export interface OtpAppConfig {
   portalOrigin: string;
   otp: OtpConfig;
   botCheck: BotCheckConfig;
+  // OTEL_EXPORTER_OTLP_ENDPOINT, TELEMETRY_EXPORTER, OTEL_METRIC_EXPORT_INTERVAL (R1-40).
+  telemetry: TelemetryConfig;
 }
 
 // The rule of REDIS_URL and REDIS_QUEUE_URL: a redis:// or rediss:// URL with a host.
@@ -77,6 +80,7 @@ export function loadOtpAppConfig(env: NodeJS.ProcessEnv): OtpAppConfig {
     : [...new Set(result.error.issues.map((issue) => String(issue.path[0])))];
   variables.push(...namesOf(() => loadOtpConfig(env)));
   variables.push(...namesOf(() => loadBotCheckConfig(env)));
+  variables.push(...namesOf(() => loadTelemetryConfig(env)));
   if (!result.success || variables.length > 0) throw new ConfigError(variables);
   const s = result.data;
   return {
@@ -90,5 +94,6 @@ export function loadOtpAppConfig(env: NodeJS.ProcessEnv): OtpAppConfig {
     portalOrigin: s.PORTAL_ORIGIN,
     otp: loadOtpConfig(env),
     botCheck: loadBotCheckConfig(env),
+    telemetry: loadTelemetryConfig(env),
   };
 }

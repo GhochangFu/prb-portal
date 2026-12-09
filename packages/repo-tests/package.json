@@ -23,6 +23,7 @@
     "@prb/profile": "workspace:*",
     "@prb/staff": "workspace:*",
     "@prb/summary": "workspace:*",
+    "@prb/telemetry": "workspace:*",
     "@prb/testing": "workspace:*",
     "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",

@@ -8,7 +8,15 @@ import {
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { createHttpLogger, createLogger, LOGGER, PinoNestLogger, SafeErrorFilter } from '@prb/http';
+import {
+  createHttpLogger,
+  createLogger,
+  httpTelemetry,
+  LOGGER,
+  PinoNestLogger,
+  SafeErrorFilter,
+} from '@prb/http';
+import type { Telemetry } from '@prb/telemetry';
 import helmet from 'helmet';
 import type { DestinationStream, Logger } from 'pino';
 import { AppModule } from './app.module.js';
@@ -22,6 +30,11 @@ export interface CreateAppOptions {
   logStream?: DestinationStream;
   // The clock, the directory, the templates and the queue prefix of the OTP routes (tests).
   otp?: OtpAppOptions;
+  // The telemetry handle of the service (R1-40). Default: no spans and no metrics.
+  telemetry?: Telemetry;
+  // true (default): NestJS handles SIGTERM and SIGINT. main.ts gives false: it closes the app and
+  // flushes the telemetry itself (planner decision P9).
+  signals?: boolean;
 }
 
 // The logger and the settings of the OTP module, for all modules of the app.
@@ -49,13 +62,17 @@ export async function createApp(
     { logLevel: config.logLevel, base: { service: 'otp' } },
     options.logStream,
   );
+  const telemetry = options.telemetry;
   const runtime: OtpRuntime = {
     config: config.otp,
     botCheck: config.botCheck,
     redisUrl: config.redisUrl,
     redisQueueUrl: config.redisQueueUrl,
     directoryDatabaseUrl: config.directoryDatabaseUrl,
-    options: options.otp ?? {},
+    options: {
+      ...(options.otp ?? {}),
+      ...(telemetry === undefined ? {} : { telemetry }),
+    },
   };
   const root = AppModule.forRedis(config.redisUrl, config.redisQueueUrl, [
     sharedModule(logger, runtime),
@@ -69,6 +86,8 @@ export async function createApp(
   // req.ip is the client address that the last trustProxyHops proxies give in X-Forwarded-For.
   // With 0, X-Forwarded-For is not used and req.ip is the address of the connection.
   app.set('trust proxy', config.trustProxyHops);
+  // The span of the request comes first, so that each log line of the request has its trace.
+  if (telemetry !== undefined) app.use(httpTelemetry(telemetry));
   app.use(createHttpLogger(logger));
   app.use(helmet());
   app.useGlobalGuards(new PortalRequestGuard(config.portalOrigin));
@@ -76,6 +95,6 @@ export async function createApp(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
   app.useGlobalFilters(new SafeErrorFilter(logger));
-  app.enableShutdownHooks();
+  if (options.signals ?? true) app.enableShutdownHooks();
   return app;
 }

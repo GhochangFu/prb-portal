@@ -769,6 +769,9 @@ importers:
       '@prb/summary':
         specifier: workspace:*
         version: link:../summary
+      '@prb/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       '@prb/testing':
         specifier: workspace:*
         version: link:../testing

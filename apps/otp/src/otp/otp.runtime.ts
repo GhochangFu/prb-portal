@@ -18,6 +18,7 @@ import {
   type RecipientDirectory,
   type TemplateRegistry,
 } from '@prb/notify';
+import { traceRedis, type Telemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import { OTP_RUNTIME } from '../tokens.js';
 
@@ -27,6 +28,7 @@ export interface OtpAppOptions {
   directory?: RecipientDirectory;
   templates?: TemplateRegistry; // default TEMPLATES
   queuePrefix?: string; // the BullMQ prefix; default: the BullMQ default
+  telemetry?: Telemetry; // the PRODUCER spans of the queue (R1-40)
 }
 
 export interface OtpRuntime {
@@ -73,10 +75,13 @@ export class OtpRuntimeService implements OnModuleDestroy {
     const templates = options.templates ?? TEMPLATES;
     validateTemplates(templates);
     // The start does not wait for Redis.
-    this.redis = new Redis(runtime.redisUrl, {
-      maxRetriesPerRequest: 1,
-      commandTimeout: COMMAND_TIMEOUT_MS,
-    });
+    // The client spans of the OTP state (R1-40): only the command name, never a key or a value.
+    this.redis = traceRedis(
+      new Redis(runtime.redisUrl, {
+        maxRetriesPerRequest: 1,
+        commandTimeout: COMMAND_TIMEOUT_MS,
+      }),
+    );
     this.redis.on('error', ignore);
     // The Redis of the queue (design §15). Its own client: a slow queue Redis does not stop the
     // commands of the OTP state. The same time limits as the other client.
@@ -85,9 +90,11 @@ export class OtpRuntimeService implements OnModuleDestroy {
       commandTimeout: COMMAND_TIMEOUT_MS,
     });
     this.queueRedis.on('error', ignore);
+    const bullmq = options.telemetry?.bullmq();
     this.queue = openNotificationQueue({
       connection: this.queueRedis,
       ...(options.queuePrefix === undefined ? {} : { prefix: options.queuePrefix }),
+      ...(bullmq === undefined ? {} : { telemetry: bullmq }),
     });
     this.queue.on('error', ignore);
     const now = options.now;
