@@ -6,6 +6,7 @@ import { withAudit } from '@prb/audit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   readAddressMasters,
+  readFatherNames,
   readProfileRow,
   writeSection,
   type AddressSection,
@@ -235,5 +236,46 @@ describe('the address of the profile row', () => {
         active: true,
       },
     });
+  });
+});
+
+describe('the fathers of the duplicate check', () => {
+  it('TC-R1-08-04 (profile) readFatherNames gives only the accounts with a father name', async () => {
+    const withFather = await w.seedAccount();
+    const nullFather = await w.seedAccount();
+    const noProfile = await w.seedAccount();
+    await withAudit(
+      w.appDb,
+      {
+        actorId: withFather,
+        actorRole: 'candidate',
+        action: 'profile.personal_update',
+        objectType: 'candidate_profile',
+        objectId: withFather,
+        ip: '203.0.113.7',
+      },
+      (trx) =>
+        writeSection(trx, withFather, 0, {
+          section: 'personal',
+          values: {
+            fatherName: 'SUBRATA MONDAL',
+            motherName: 'MITA MONDAL',
+            gender: 'female',
+            category: 'UR',
+          },
+        }),
+    );
+    expect(
+      await write(nullFather, 0, {
+        permanent: ADDR1,
+        communicationSameAsPermanent: true,
+        communication: null,
+      }),
+    ).toBe(1);
+    expect((await readProfileRow(w.appDb, nullFather))?.fatherName).toBeNull();
+
+    const fathers = await readFatherNames(w.appDb, [withFather, nullFather, noProfile]);
+    expect(fathers).toStrictEqual(new Map([[withFather, 'SUBRATA MONDAL']]));
+    expect(await readFatherNames(w.appDb, [])).toStrictEqual(new Map());
   });
 });
