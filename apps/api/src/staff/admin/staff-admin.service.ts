@@ -301,7 +301,8 @@ export class StaffAdminService {
   }
 
   // 404, 409 grant_exists, 422 (the refusal of the catalogue), 422 unknown_drive, 422
-  // reason_required. No driveCode is the drive '': the catalogue refuses it (scope_not_allowed).
+  // reason_required. No driveCode is a grant with no drive: the catalogue allows it only for a
+  // code whose only scope is `all` (duplicate.check), else scope_not_allowed.
   grant(
     call: AdminCall,
     id: string,
@@ -318,7 +319,7 @@ export class StaffAdminService {
       const { db, now } = this.runtime;
       const grantId = randomUUID();
       const scope = {
-        driveCode: input.driveCode ?? '',
+        driveCode: input.driveCode ?? null,
         boardCode: input.boardCode ?? null,
         venueCode: input.venueCode ?? null,
       };

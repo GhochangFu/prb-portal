@@ -36,7 +36,8 @@ export class StaffRoleDto extends ReasonDto {
   role!: string;
 }
 
-// No driveCode: the grant has no drive, and the catalogue refuses it (422 scope_not_allowed).
+// No driveCode: the grant has no drive. The catalogue allows it only for a code whose only scope
+// is `all` (duplicate.check); else 422 scope_not_allowed.
 export class GrantDto extends ReasonDto {
   @IsString()
   @Matches(/^[\s\S]{1,64}$/)
