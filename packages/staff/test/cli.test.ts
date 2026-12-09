@@ -1,11 +1,29 @@
 // The command create-super-admin (R1-07) on a real database: runStaffCli with the env of the
 // migrator login. The command makes the first super admin in 1 withAudit transaction.
 import { verifyPassword } from '@prb/accounts';
+import { withAudit } from '@prb/audit';
 import { withAdmin } from '@prb/test-world';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { runStaffCli } from '../src/index.js';
-import { CENTRAL, T0, seedStaff, startStaffWorld, type StaffWorld } from './support/world.js';
+import {
+  enableTotp,
+  insertRecoveryCodes,
+  runStaffCli,
+  setTotpSecret,
+  updateStaffStatus,
+  type StaffAccount,
+  type StaffRole,
+} from '../src/index.js';
+import {
+  CENTRAL,
+  SEED_CONTEXT,
+  T0,
+  fakeCodeHash,
+  fakeSecretEnc,
+  seedStaff,
+  startStaffWorld,
+  type StaffWorld,
+} from './support/world.js';
 
 const FIRST_PASSWORD_LINE = /^first password: ([A-HJ-NP-Za-km-z2-9]{20})$/;
 
@@ -304,5 +322,110 @@ describe('create-super-admin', () => {
       ),
     );
     expect(events).toHaveLength(1);
+  });
+});
+
+// The break-glass command reset-super-admin-2fa (R1-07, owner change 1): for an active super admin,
+// the TOTP secret and the recovery codes go, in 1 withAudit transaction with the actor system. The
+// sessions end at their next request: StaffGuard refuses a session of an account with no 2FA.
+describe('reset-super-admin-2fa', () => {
+  async function enrolled(role: StaffRole, email: string): Promise<StaffAccount> {
+    const account = await seedStaff(world, role, email);
+    await withAudit(world.db, { ...SEED_CONTEXT, objectId: account.id }, async (trx) => {
+      const totpSecretEnc = fakeSecretEnc();
+      await setTotpSecret(trx, { id: account.id, totpSecretEnc, now: T0 });
+      await enableTotp(trx, { id: account.id, expectedSecretEnc: totpSecretEnc, now: T0 });
+      await insertRecoveryCodes(trx, {
+        accountId: account.id,
+        hashes: [fakeCodeHash(), fakeCodeHash()],
+        now: T0,
+      });
+    });
+    return account;
+  }
+
+  async function totpOf(
+    id: string,
+  ): Promise<{ secret: boolean; enabled: boolean; unused: number }> {
+    const rows = await adminRows((admin) =>
+      admin.query<{ secret: boolean; enabled: boolean; unused: number }>(
+        `select totp_secret_enc is not null as secret, totp_enabled_at is not null as enabled,
+          (select count(*)::int from staff_recovery_code where account_id = $1 and used_at is null) as unused
+          from staff_account where id = $1`,
+        [id],
+      ),
+    );
+    const row = rows[0];
+    if (row === undefined) throw new Error('no row');
+    return row;
+  }
+
+  async function eventsAfter(id: number): Promise<Record<string, unknown>[]> {
+    return adminRows((admin) =>
+      admin.query<Record<string, unknown>>(
+        'select action, actor_id, actor_role, object_type, object_id::text as object_id from audit_event where id > $1 order by id',
+        [id],
+      ),
+    );
+  }
+
+  it('TC-R1-07-80 [break-glass CLI] the command removes the 2FA of an active super admin and writes 1 audit event', async () => {
+    const sa = await enrolled('super_admin', 'sa1@prb.example.test');
+    const before = await maxIds();
+    const rowsBefore = await accounts();
+    const result = await run(['reset-super-admin-2fa', '--email', 'SA1@prb.example.test'], T0);
+
+    expect(result.code).toBe(0);
+    expect(result.err).toEqual([]);
+    expect(result.out).toHaveLength(1);
+    expect(JSON.parse(result.out[0] ?? '')).toEqual({
+      event: 'staff_totp_reset_cli',
+      account: sa.id,
+      email: 'sa***@prb.example.test',
+    });
+    expect(result.out.join('\n')).not.toContain('sa1@');
+    expect(await totpOf(sa.id)).toEqual({ secret: false, enabled: false, unused: 0 });
+    // The password and the status do not change.
+    const after = (await accounts()).find((row) => row.id === sa.id);
+    const was = rowsBefore.find((row) => row.id === sa.id);
+    expect(after?.password_hash).toBe(was?.password_hash);
+    expect(after?.status).toBe('active');
+    expect(await eventsAfter(before.event)).toEqual([
+      {
+        action: 'staff.totp_reset_cli',
+        actor_id: null,
+        actor_role: 'system',
+        object_type: 'staff_account',
+        object_id: sa.id,
+      },
+    ]);
+  });
+
+  it('TC-R1-07-80 [break-glass CLI refused] an unknown e-mail, another role, a disabled account or no 2FA: exit 1 and no change', async () => {
+    const pa = await enrolled('prb_admin', 'pa1@prb.example.test');
+    const off = await enrolled('super_admin', 'sa2@prb.example.test');
+    await withAudit(world.db, { ...SEED_CONTEXT, objectId: off.id }, async (trx) => {
+      await updateStaffStatus(trx, { id: off.id, from: 'active', to: 'disabled', now: T0 });
+    });
+    await seedStaff(world, 'super_admin', 'sa3@prb.example.test');
+    const cases: [string, string][] = [
+      ['nobody@prb.example.test', 'staff_not_found'],
+      ['pa1@prb.example.test', 'not_super_admin'],
+      ['sa2@prb.example.test', 'staff_not_active'],
+      ['sa3@prb.example.test', 'no_change'],
+    ];
+    for (const [email, code] of cases) {
+      const before = await counts();
+      const rows = await accounts();
+      const result = await run(['reset-super-admin-2fa', '--email', email], T0);
+      expect(result.code).toBe(1);
+      expect(result.out).toEqual([]);
+      expect(result.err.map((line) => JSON.parse(line) as unknown)).toEqual([{ error: code }]);
+      expect(result.err.join('\n')).not.toContain(email);
+      expect(await counts()).toEqual(before);
+      expect(await accounts()).toEqual(rows);
+    }
+    expect(await totpOf(pa.id)).toEqual({ secret: true, enabled: true, unused: 2 });
+    expect(await totpOf(off.id)).toEqual({ secret: true, enabled: true, unused: 2 });
   });
 });

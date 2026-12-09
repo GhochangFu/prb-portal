@@ -854,6 +854,31 @@ describe('the 2FA reset', () => {
       'enrolment_required',
     );
   });
+  it('TC-R1-07-80 [break-glass session] a session of an account with no 2FA gives 401 and each session of the account ends', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const sa2 = await w.seed('SA2');
+    const m = await w.m();
+    // 2 sessions of SA1 (2 TOTP steps), and 1 of SA2.
+    const c1 = await w.login(m, sa1, { ip: IPA });
+    w.at(30);
+    const c2 = await w.login(m, sa1, { ip: IPB });
+    await w.login(m, sa2, { ip: IPA });
+    expect((await m.send('get', ME, { cookie: c1 })).status).toBe(200);
+    expect(await staffSessionKeys(w)).toHaveLength(3);
+    // The command reset-super-admin-2fa changes only the database: it has no Redis.
+    await w.pg.guardOff('prb_central', async (admin) => {
+      await admin.query(
+        'update public.staff_account set totp_secret_enc = null, totp_enabled_at = null where id = $1::uuid',
+        [sa1.account.id],
+      );
+    });
+    expectError(await m.send('get', ME, { cookie: c1 }), 401, 'unauthorized');
+    expectError(await m.send('get', ME, { cookie: c2, ip: IPB }), 401, 'unauthorized');
+    // Only the session of SA2 stays.
+    expect(await staffSessionKeys(w)).toHaveLength(1);
+  });
+
   it('TC-R1-07-80 [step after 2FA reset] after a 2FA reset, the first code of the new secret in the same step is accepted', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');

@@ -11,6 +11,10 @@ import {
 import type { StaffCliDeps } from '../src/index.js';
 
 const USAGE = 'usage: create-super-admin --email <email> --name <name>';
+const RESET_USAGE = 'usage: reset-super-admin-2fa --email <email>';
+// The usage line of no command or an unknown command: the 2 commands.
+const ALL_USAGE =
+  'usage: create-super-admin --email <email> --name <name> | reset-super-admin-2fa --email <email>';
 // A URL of a server that is never used: the fake bootstrap does not connect.
 const ENV = { MIGRATION_DATABASE_URL: 'postgres://prb_migrator:pw-unit@127.0.0.1:1/prb_central' };
 
@@ -25,6 +29,7 @@ interface Run {
   err: string[];
   calls: BootstrapInput[];
   ends: Date[]; // firstPasswordExpiresAt of each call
+  resets: string[]; // the e-mail of each call of the fake 2FA reset
 }
 
 type Bootstrap = NonNullable<StaffCliDeps['bootstrap']>;
@@ -54,6 +59,7 @@ async function run(
   const err: string[] = [];
   const calls: BootstrapInput[] = [];
   const ends: Date[] = [];
+  const resets: string[] = [];
   const code = await runStaffCli(
     args,
     env,
@@ -61,9 +67,16 @@ async function run(
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     },
-    { bootstrap: fakeBootstrap(calls, ends, result), now: () => NOW },
+    {
+      bootstrap: fakeBootstrap(calls, ends, result),
+      resetTotp: (_db, input) => {
+        resets.push(input.email);
+        return Promise.resolve({ id: '00000000-0000-4000-8000-000000000002' });
+      },
+      now: () => NOW,
+    },
   );
-  return { code, out, err, calls, ends };
+  return { code, out, err, calls, ends, resets };
 }
 
 function command(email: string | undefined, name: string | undefined): string[] {
@@ -74,11 +87,12 @@ function command(email: string | undefined, name: string | undefined): string[] 
   ];
 }
 
-function expectRefused(result: Run, line: string, value?: string): void {
+function expectRefused(result: Run, line: string, value?: string, usage = USAGE): void {
   expect(result.code).toBe(1);
   expect(result.out).toEqual([]);
-  expect(result.err).toEqual([`${line}. ${USAGE}`]);
+  expect(result.err).toEqual([`${line}. ${usage}`]);
   expect(result.calls).toEqual([]);
+  expect(result.resets).toEqual([]);
   if (value !== undefined && value !== '') expect(result.err.join('\n')).not.toContain(value);
 }
 
@@ -157,8 +171,13 @@ describe('runStaffCli', () => {
     );
 
     // No command, and another command.
-    expectRefused(await run([]), 'unknown command');
-    expectRefused(await run(['drop-all', '--email', 'sa1@prb.example.test']), 'unknown command');
+    expectRefused(await run([]), 'unknown command', undefined, ALL_USAGE);
+    expectRefused(
+      await run(['drop-all', '--email', 'sa1@prb.example.test']),
+      'unknown command',
+      undefined,
+      ALL_USAGE,
+    );
   });
 
   it('TC-R1-07-15 the settings and each line: names only, no URL password, a new first password each run', async () => {
@@ -242,5 +261,38 @@ describe('runStaffCli', () => {
     expect(bad.out).toEqual([]);
     expect(bad.err).toEqual(['Invalid or missing settings: STAFF_FIRST_PASSWORD_TTL_SECONDS']);
     expect(bad.calls).toEqual([]);
+  });
+
+  it('TC-R1-07-14 [reset-super-admin-2fa] bad arguments give exit code 1 and the usage line of the command', async () => {
+    const reset = (...args: string[]) => run(['reset-super-admin-2fa', ...args]);
+    expectRefused(await reset(), 'option --email is missing', undefined, RESET_USAGE);
+    expectRefused(
+      await reset('--email', 'not-an-email'),
+      'option --email is not valid',
+      'not-an-email',
+      RESET_USAGE,
+    );
+    // No other option: no --name, and no password from the command line.
+    expectRefused(
+      await reset('--email', 'sa1@prb.example.test', '--name', 'RINA DAS'),
+      'unknown option --name',
+      'RINA DAS',
+      RESET_USAGE,
+    );
+    expectRefused(
+      await reset('--email', 'sa1@prb.example.test', '--password=Secret123'),
+      'unknown option --password',
+      'Secret123',
+      RESET_USAGE,
+    );
+    // The e-mail is in the normal form, and the line has the masked e-mail only.
+    const ok = await reset('--email', 'SA1@prb.example.test');
+    expect(ok.code).toBe(0);
+    expect(ok.resets).toEqual(['sa1@prb.example.test']);
+    expect(ok.out).toEqual([
+      '{"event":"staff_totp_reset_cli","account":"00000000-0000-4000-8000-000000000002","email":"sa***@prb.example.test"}',
+    ]);
+    // A create-super-admin option is not an option of this command.
+    expect(ok.calls).toEqual([]);
   });
 });
