@@ -1,7 +1,12 @@
 // The server calls of the portal to the candidate group C (planner decision P16).
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadAccount, loadProfile } from '../lib/candidate-api.server.js';
+import {
+  CANDIDATE_API_TIMEOUT_MS,
+  SESSION_COOKIE,
+  loadAccount,
+  loadProfile,
+} from '../lib/candidate-api.server.js';
 import { candidateApiUrl } from '../lib/portal-env.js';
 import { proxy } from '../proxy.js';
 
@@ -40,6 +45,13 @@ describe('the setting CANDIDATE_API_URL', () => {
   });
 });
 
+describe('the session cookie and the timeout of the server calls', () => {
+  it('TC-R1-12-72 (server) 1 name for the session cookie, and a timeout of 10 s on each call to C', () => {
+    expect(SESSION_COOKIE).toBe('__Host-prb_session');
+    expect(CANDIDATE_API_TIMEOUT_MS).toBe(10_000);
+  });
+});
+
 describe('the server calls to C', () => {
   const fetchMock = vi.fn<typeof fetch>();
 
@@ -64,6 +76,7 @@ describe('the server calls to C', () => {
     expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:3104/candidate/v1/profile', {
       headers: { cookie: `__Host-prb_session=${TOKEN}` },
       cache: 'no-store',
+      signal: expect.any(AbortSignal) as AbortSignal,
     });
 
     fetchMock.mockResolvedValueOnce(
@@ -76,6 +89,7 @@ describe('the server calls to C', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('http://127.0.0.1:3104/candidate/v1/account', {
       headers: { cookie: `__Host-prb_session=${TOKEN}` },
       cache: 'no-store',
+      signal: expect.any(AbortSignal) as AbortSignal,
     });
     expect(await loadAccount(undefined)).toStrictEqual({ status: 'unauthorized' });
 
