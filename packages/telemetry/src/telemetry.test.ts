@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { trace } from '@opentelemetry/api';
 import { startOtlpReceiver } from '@prb/testing';
 import { pino } from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createTelemetryMemory,
   startTelemetry,
@@ -144,5 +144,45 @@ describe('startTelemetry', () => {
       span.end();
     });
     expect(traceLogFields()).toEqual({});
+  });
+});
+
+describe('the console exporter', () => {
+  it('TC-R1-40-17 (unit) the console exporter writes 1 JSON line for each span to the standard error', async () => {
+    const written: string[] = [];
+    const stdout: string[] = [];
+    const errSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+      written.push(String(chunk));
+      return true;
+    });
+    const outSpy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      stdout.push(String(chunk));
+      return true;
+    });
+    try {
+      const telemetry = startTelemetry(
+        { exporter: 'console', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
+        { serviceName: 'prb-otp' },
+      );
+      const span = telemetry.tracer.startSpan('GET /health', {
+        attributes: { 'http.route': '/health' },
+      });
+      span.end();
+      await telemetry.shutdown();
+      const lines = written.join('').split('\n').filter(Boolean);
+      expect(lines).toHaveLength(1);
+      const line = JSON.parse(lines[0] ?? '') as Record<string, unknown>;
+      expect(line).toMatchObject({
+        name: 'GET /health',
+        traceId: span.spanContext().traceId,
+        spanId: span.spanContext().spanId,
+        attributes: { 'http.route': '/health' },
+        resource: { 'service.name': 'prb-otp' },
+      });
+      expect(stdout).toEqual([]);
+    } finally {
+      errSpy.mockRestore();
+      outSpy.mockRestore();
+    }
   });
 });
