@@ -1,7 +1,7 @@
 // The masters read routes of the candidate group (R1-12): the active states, the active districts
-// and the active police stations of a district, sorted by the English name. They need a session, not an Origin. A
-// missing or an inactive district gives 404; an active district with no active police station gives
-// an empty list. There is no subdivision route (owner answer Q6 B).
+// and the active police stations of a district, sorted by the English name. They need a session,
+// not an Origin. A missing or an inactive district gives 404; an active district with no active
+// police station gives an empty list. There is no subdivision route (owner answer Q6 B).
 import { runProfileCli } from '@prb/profile';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

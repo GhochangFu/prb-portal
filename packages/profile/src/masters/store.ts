@@ -1,6 +1,6 @@
 // The read functions of the masters (state, district, subdivision, police station), the master
-// checks of an address and the shared lock of an address save. Each statement is a fixed text; each value is
-// a parameter.
+// checks of an address and the shared lock of an address save. Each statement is a fixed text;
+// each value is a parameter.
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { AddressValues } from '../rules/address.js';
 import { WEST_BENGAL_STATE_CODE, type FieldCode, type FieldError } from '../rules/codes.js';

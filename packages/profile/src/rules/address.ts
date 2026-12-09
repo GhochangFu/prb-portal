@@ -7,7 +7,7 @@ import type { FieldError, RuleResult } from './codes.js';
 import { LIMITS, PIN_CODE_PATTERN, WEST_BENGAL_STATE_CODE } from './codes.js';
 import { checkText } from './text.js';
 
-// The address of a body, after the body form. The 9 keys of ADDRESS, in this order.
+// The address of a body, after the body form. The 9 keys of an address, in this order.
 export interface AddressInput {
   stateCode: string | null;
   line: string;

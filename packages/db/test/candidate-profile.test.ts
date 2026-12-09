@@ -1,7 +1,8 @@
-// R1-12 central migration 0008_candidate_profile: the master tables state, district, subdivision
-// and police_station, and the table candidate_profile with the encrypted Aadhaar columns
-// (TC-R1-12-07, TC-R1-12-08, TC-R1-12-09, TC-R1-12-80, TC-R1-12-85, TC-R1-12-101). packages/db has no API: the rows are made by SQL as
-// prb_migrator with prb.actor_id dba-test and prb.reason test. The masters are the rows of M0
+// R1-12 central migration 0008_candidate_profile: the master tables state, commissionerate,
+// district, subdivision and police_station, and the table candidate_profile with the encrypted
+// Aadhaar columns (TC-R1-12-07, TC-R1-12-08, TC-R1-12-09, TC-R1-12-80, TC-R1-12-85,
+// TC-R1-12-101). packages/db has no API: the rows are made by SQL as prb_migrator with
+// prb.actor_id dba-test and prb.reason test. The masters are the rows of M0
 // (packages/profile/test/fixtures/masters-test.json), made by SQL.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect } from 'kysely';

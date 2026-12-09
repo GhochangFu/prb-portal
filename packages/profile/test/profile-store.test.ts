@@ -1,5 +1,5 @@
-// The profile row of the address section (R1-12, Part 2): the state column, the 2 name columns of an
-// address in another state, and the subdivision that the server takes from the police station
+// The profile row of the address section (R1-12, Part 2): the state column, the 2 name columns of
+// an address in another state, and the subdivision that the server takes from the police station
 // (planner decision P19). On a real PostgreSQL server with the masters of M0, as prb_app.
 import { withAdmin } from '@prb/test-world';
 import { withAudit } from '@prb/audit';
