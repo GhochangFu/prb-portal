@@ -53,10 +53,13 @@ export async function createApp(
     config: config.otp,
     botCheck: config.botCheck,
     redisUrl: config.redisUrl,
+    redisQueueUrl: config.redisQueueUrl,
     directoryDatabaseUrl: config.directoryDatabaseUrl,
     options: options.otp ?? {},
   };
-  const root = AppModule.forRedis(config.redisUrl, [sharedModule(logger, runtime)]);
+  const root = AppModule.forRedis(config.redisUrl, config.redisQueueUrl, [
+    sharedModule(logger, runtime),
+  ]);
   const nestOptions: NestApplicationOptions = {
     logger: new PinoNestLogger(logger),
     abortOnError: false,
