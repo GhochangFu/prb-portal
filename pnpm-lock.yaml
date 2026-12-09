@@ -855,6 +855,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../config
+      '@prb/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       kysely:
         specifier: ^0.29.9
         version: 0.29.9

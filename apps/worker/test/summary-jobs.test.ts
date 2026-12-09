@@ -48,6 +48,8 @@ const TEMPLATE_OPTIONS = {
   attempts: 1,
   removeOnComplete: { count: 1000 },
   removeOnFail: { count: 5000 },
+  // A scheduled job starts its own trace (R1-40, planner decision P10).
+  telemetry: { omitContext: true },
 };
 const SILENT = { info: () => undefined, error: () => undefined };
 
