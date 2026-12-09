@@ -1,21 +1,36 @@
 -- R1-12: the candidate profile (design §6.2, §9.5, §11.1, §16; owner decisions 1 and 2 of
--- R1-12). The 3 master tables (district, subdivision, police station) and 1 profile row for each
--- candidate account. The name, the date of birth, the mobile number and the e-mail address stay
--- in candidate_account (owner decision 1): no column of this file holds them. Aadhaar is optional.
+-- R1-12). The 4 master tables (state, district, subdivision, police station) and 1 profile row
+-- for each candidate account. The name, the date of birth, the mobile number and the e-mail
+-- address stay in candidate_account (owner decision 1): no column of this file holds them.
+-- Aadhaar is optional.
 -- The server stores it only encrypted (AES-256-GCM, packages/profile): aadhaar_ciphertext holds the
 -- IV, the ciphertext and the tag (40 bytes, AADHAAR_CIPHERTEXT_BYTES), and aadhaar_key_id holds
 -- the ID of the key (the text of AADHAAR_KEY_ID_PATTERN); the 2 columns are null together or not
 -- null together, and the database checks the 3 rules. A key ID is not a key: no key is in a
 -- table. The audit trigger writes a marker in place of the value of aadhaar_ciphertext (the
 -- redaction list with 2 pairs, below). The runner adds the triggers
--- audit_row (argument the primary key), audit_truncate and audit_delete_guard to the 4 tables
--- after this file. No row of the 4 tables is deleted: a master row is made inactive.
+-- audit_row (argument the primary key), audit_truncate and audit_delete_guard to the 5 tables
+-- after this file. No row of the 5 tables is deleted: a master row is made inactive.
 -- The file name is a placeholder (item plan "Migration number"): the lead agent gives it the next
 -- free central number at the merge. Only the central database gets this file. The drive databases
 -- keep the redaction list of 0006 (packages/db/src/audit-triggers.ts, REDACTION_LISTS).
 
 -- The masters. The code is the key that the profile and the loader use. The names are in English
--- and in Bengali, 1 to 100 code points each.
+-- and in Bengali, 1 to 100 code points each. The code of a state is its ISO 3166-2:IN code: the
+-- pattern is the text of STATE_CODE_PATTERN of packages/profile/src/rules/codes.ts.
+create table state (
+  code       text        not null,
+  name_en    text        not null,
+  name_bn    text        not null,
+  active     boolean     not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint state_pkey primary key (code),
+  constraint state_code_check check (code ~ '^IN-[A-Z0-9]{2}$'),
+  constraint state_name_en_check check (char_length(name_en) between 1 and 100),
+  constraint state_name_bn_check check (char_length(name_bn) between 1 and 100)
+);
+
 create table district (
   code       text        not null,
   name_en    text        not null,
@@ -145,9 +160,9 @@ create table candidate_profile (
 -- reads, adds and changes a profile; it cannot change the account ID or the time of the first
 -- write, and it cannot remove a row (no DELETE, no TRUNCATE). The loader of the masters uses the
 -- migration login. prb_read reads all, except the Aadhaar ciphertext. prb_otp_dir gets nothing.
-revoke all on district, subdivision, police_station, candidate_profile
+revoke all on state, district, subdivision, police_station, candidate_profile
   from public, prb_app, prb_read, prb_otp_dir;
-grant select on district, subdivision, police_station to prb_app, prb_read;
+grant select on state, district, subdivision, police_station to prb_app, prb_read;
 grant select, insert on candidate_profile to prb_app;
 grant update (version, father_name, mother_name, gender, category, aadhaar_ciphertext,
   aadhaar_key_id, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code,
