@@ -406,8 +406,10 @@ function checkServiceLength(band: SnapObject, path: string, errors: ErrorList): 
   }
   leaf.checkKeys(service, SERVICE_KEYS, at, errors);
   checkLeaf(service, 'years', leaf.serviceYears, at, errors);
-  checkLeaf(service, 'months', leaf.serviceMonths, at, errors);
-  checkLeaf(service, 'days', leaf.serviceDays, at, errors);
+  // Owner decision O4 (2026-12-08, R1-10 PR #36): the service limit is whole years. The engine does
+  // not read the months and the days of the service, so the limit has 0 months and 0 days.
+  checkLeaf(service, 'months', leaf.zero, at, errors);
+  checkLeaf(service, 'days', leaf.zero, at, errors);
 }
 
 function checkServiceFields(band: SnapObject, path: string, errors: ErrorList): void {

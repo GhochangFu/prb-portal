@@ -63,6 +63,44 @@ describe('main.js', () => {
     expect(stderr).toBe('Invalid or missing settings: SESSION_HMAC_KEY\n');
   });
 
+  it('TC-R1-12-02 (m) main.js of the candidate group does not start with no key in production', async () => {
+    const env: Record<string, string> = { ...accountTestEnv() };
+    const keys = env.AADHAAR_ENC_KEYS ?? '';
+    delete env.AADHAAR_ENC_KEYS;
+    const child = spawn(process.execPath, [mainJs], {
+      env: {
+        PATH: process.env.PATH,
+        NODE_ENV: 'production',
+        API_GROUP: 'candidate',
+        PORT: '39125',
+        CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
+        REDIS_URL: 'redis://localhost:6379',
+        LOG_LEVEL: 'info',
+        ...notifyTestEnv(),
+        ...env,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
+    child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+    // A process that starts is stopped after 10 s: the test then fails, and no process stays.
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
+    const code = await new Promise<number | null>((resolve) => child.on('exit', resolve));
+    clearTimeout(timer);
+    expect(code).toBe(1);
+    expect(stdout).toBe('');
+    expect(stderr).toBe('Invalid or missing settings: AADHAAR_ENC_KEYS\n');
+    expect(keys).not.toBe('');
+    for (const item of keys.split(',')) {
+      const key = item.slice(item.indexOf(':') + 1);
+      for (let at = 0; at + 8 <= key.length; at += 1) {
+        expect(stderr + stdout).not.toContain(key.slice(at, at + 8));
+      }
+    }
+  });
+
   it('TC-R1-07-02 (main) main.js stops with exit code 1 and writes only the name', async () => {
     const env = staffTestEnv();
     // 31 characters: 1 less than the lowest length.

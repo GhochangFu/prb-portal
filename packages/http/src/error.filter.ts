@@ -1,4 +1,5 @@
-// Each error response is { error, requestId } and shows no technical detail (design §16).
+// Each error response is { error, requestId } and shows no technical detail (design §16). Only
+// profile_invalid (R1-12) also has fields: the path and the code of each field that fails.
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
@@ -16,7 +17,7 @@ const CODES: Record<number, string> = {
 
 // The codes that are not 1 fixed code for each status. otp_invalid (422): the code of a verify is
 // wrong, used or expired, or no OTP exists. The code is the same for each cause. The codes of the
-// candidate accounts (R1-06) follow.
+// candidate accounts (R1-06) and of the candidate profile (R1-12) follow.
 export type HttpErrorCode =
   | 'too_many_requests'
   | 'otp_invalid'
@@ -51,24 +52,40 @@ export type HttpErrorCode =
   | 'role_takes_no_grants' // 422
   | 'unknown_drive' // 422
   | 'grant_not_found' // 404
-  | 'staff_not_found'; // 404
+  | 'staff_not_found' // 404
+  | 'profile_invalid' // 422: the body also has fields
+  | 'profile_changed' // 409
+  | 'aadhaar_invalid'; // 422
+
+// A field that fails: the path in the body and a fixed code. Never the value.
+export interface HttpFieldError {
+  path: string;
+  code: string;
+}
 
 // An HttpException with a fixed code. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
-// never a text of a caller.
+// never a text of a caller. The filter writes fields only for profile_invalid.
 export class CodedHttpException extends HttpException {
   readonly code: HttpErrorCode;
   readonly retryAfterSeconds: number | undefined;
+  readonly fields: readonly HttpFieldError[] | undefined;
 
-  constructor(status: number, code: HttpErrorCode, options: { retryAfterSeconds?: number } = {}) {
+  constructor(
+    status: number,
+    code: HttpErrorCode,
+    options: { retryAfterSeconds?: number; fields?: readonly HttpFieldError[] } = {},
+  ) {
     super(code, status);
     this.code = code;
     this.retryAfterSeconds = options.retryAfterSeconds;
+    this.fields = options.fields;
   }
 }
 
 interface ErrorBody {
   error: string;
+  fields?: HttpFieldError[];
   requestId: string;
 }
 
@@ -94,12 +111,18 @@ export class SafeErrorFilter implements ExceptionFilter {
       status = 500;
     }
     let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
+    let fields: HttpFieldError[] | undefined;
     if (status < 500 && exception instanceof CodedHttpException) {
       error = exception.code;
       const seconds = exception.retryAfterSeconds;
       if (seconds !== undefined) res.setHeader('Retry-After', String(Math.ceil(seconds)));
+      // Only the path and the code of each item: an item can have more keys (a value).
+      if (error === 'profile_invalid' && exception.fields !== undefined) {
+        fields = exception.fields.map(({ path, code }) => ({ path, code }));
+      }
     }
-    const body: ErrorBody = { error, requestId };
+    const body: ErrorBody =
+      fields === undefined ? { error, requestId } : { error, fields, requestId };
     res.status(status).json(body);
   }
 }

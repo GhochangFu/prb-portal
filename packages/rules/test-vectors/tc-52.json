@@ -991,9 +991,7 @@
               "ruleId": "min_service",
               "outcome": "meets",
               "value": {
-                "years": 10,
-                "months": 0,
-                "days": 0
+                "years": 10
               },
               "limits": {
                 "years": 3,
@@ -1006,7 +1004,7 @@
               "outcome": "meets",
               "value": {
                 "birthDate": "1985-03-10",
-                "serviceStart": "2014-01-01"
+                "serviceYears": 10
               },
               "limits": {
                 "minYears": 18,
@@ -2039,9 +2037,7 @@
               "ruleId": "min_service",
               "outcome": "does_not_meet",
               "value": {
-                "years": 0,
-                "months": 0,
-                "days": 0
+                "years": 0
               },
               "limits": {
                 "years": 3,
@@ -2054,7 +2050,7 @@
               "outcome": "meets",
               "value": {
                 "birthDate": "1985-03-10",
-                "serviceStart": "2024-01-01"
+                "serviceYears": 0
               },
               "limits": {
                 "minYears": 18,

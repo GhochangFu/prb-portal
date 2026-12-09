@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   auditRecordChangeSource,
   auditTriggerProblems,
-  REDACTION_STEPS,
+  REDACTION_LISTS,
   STAFF_ACCOUNT_MIGRATION,
 } from '../src/audit-triggers.js';
 import { MigrationError } from '../src/errors.js';
@@ -287,13 +287,16 @@ describe('R1-07 the central staff tables', () => {
     const drive = await functionSource(driveDb('drive_a'));
     expect(pairsOf(central)).toEqual([
       'candidate_account.password_hash',
+      'candidate_profile.aadhaar_ciphertext',
       'staff_account.password_hash',
       'staff_account.totp_secret_enc',
       'staff_recovery_code.code_hash',
     ]);
     expect(pairsOf(drive)).toEqual(['candidate_account.password_hash']);
-    expect(oneSpace(central)).toBe(oneSpace(auditRecordChangeSource(REDACTION_STEPS[1]?.columns)));
-    expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(REDACTION_STEPS[0]?.columns)));
+    expect(oneSpace(central)).toBe(
+      oneSpace(auditRecordChangeSource(REDACTION_LISTS.at(-1)?.columns)),
+    );
+    expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(REDACTION_LISTS[0]?.columns)));
   });
 
   it('TC-R1-07-06 (runner) a file that puts the 0006 function back in the central database fails', async () => {
@@ -301,7 +304,7 @@ describe('R1-07 the central staff tables', () => {
     const old = `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1
-as $$${auditRecordChangeSource(REDACTION_STEPS[0]?.columns)}$$;`;
+as $$${auditRecordChangeSource(REDACTION_LISTS[0]?.columns)}$$;`;
     const dir = await testFolder('central', { '9401_test_old_redaction': old });
     const error = await rejection(migrateCentral({ url: world.migratorUrl, migrationsDir: dir }));
     expect(error).toBeInstanceOf(MigrationError);

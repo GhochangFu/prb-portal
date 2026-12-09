@@ -25,4 +25,10 @@ export {
 export { refreshFlatViews } from './flat-views.js';
 export { addDriveColumn, type DriveColumnType } from './drive-column.js';
 export { runCli, type CliIo } from './run-cli.js';
-export { STAFF_ACCOUNT_MIGRATION } from './audit-triggers.js';
+export {
+  CANDIDATE_PROFILE_MIGRATION,
+  REDACTION_LISTS,
+  STAFF_ACCOUNT_MIGRATION,
+  redactionListFor,
+  type RedactionList,
+} from './audit-triggers.js';

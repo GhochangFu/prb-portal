@@ -113,6 +113,8 @@ describe('migration 0006_audit_anchor', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
+        '0008_candidate_profile',
+        '0008_drive_config_version',
         STAFF_ACCOUNT_MIGRATION,
       ],
     });
@@ -120,11 +122,14 @@ describe('migration 0006_audit_anchor', () => {
 
     const historyAfter = await history();
     // R1-06: the files 0006_audit_redaction and 0007_candidate_account sort after 0006_audit_anchor.
+    // R1-12: the file 0008_candidate_profile too.
     // R1-07: the staff file sorts after them.
     const newFiles = [
       '0006_audit_anchor',
       '0006_audit_redaction',
       '0007_candidate_account',
+      '0008_candidate_profile',
+      '0008_drive_config_version',
       STAFF_ACCOUNT_MIGRATION,
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(

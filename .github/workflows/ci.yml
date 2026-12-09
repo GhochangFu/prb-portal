@@ -136,6 +136,7 @@ jobs:
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
           pnpm --filter @prb/rules test:browser
+          pnpm --filter @prb/drives test:browser
           pnpm turbo run build --filter=portal --filter=console --filter=ui-gallery
           pnpm --filter portal --filter console --filter ui-gallery test:e2e
       - name: summary

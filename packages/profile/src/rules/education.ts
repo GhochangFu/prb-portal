@@ -1,0 +1,57 @@
+// The rules of the education list: 0 to 10 items, 1 item for each level except other.
+import type { EducationLevel, FieldError, RuleResult } from './codes.js';
+import { EDUCATION_LEVELS, LIMITS } from './codes.js';
+import { checkChoice, checkText } from './text.js';
+
+export interface EducationItem {
+  level: EducationLevel;
+  board: string;
+  year: number;
+  rollNumber: string | null;
+}
+
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
+// The year in India (IST, UTC + 5 h 30 min) at the time now.
+export function istYearOf(now: Date): number {
+  return new Date(now.getTime() + IST_OFFSET_MS).getUTCFullYear();
+}
+
+// istYear is the year of the service clock in IST (istYearOf): a year after it is refused.
+export function checkEducation(
+  items: readonly { level: string; board: string; year: number; rollNumber: string | null }[],
+  istYear: number,
+): RuleResult<EducationItem[]> {
+  if (items.length > LIMITS.items)
+    return { ok: false, fields: [{ path: 'items', code: 'too_many' }] };
+  const fields: FieldError[] = [];
+  const values: EducationItem[] = [];
+  const levels = new Set<EducationLevel>();
+  items.forEach((item, index) => {
+    const path = `items.${index}`;
+    const count = fields.length;
+    const level = checkChoice(item.level, EDUCATION_LEVELS);
+    if (!level.ok) {
+      fields.push({ path: `${path}.level`, code: level.code });
+    } else if (level.value !== 'other' && levels.has(level.value)) {
+      fields.push({ path: `${path}.level`, code: 'duplicate' });
+    } else {
+      levels.add(level.value);
+    }
+    const board = checkText(item.board, LIMITS.board);
+    if (!board.ok) fields.push({ path: `${path}.board`, code: board.code });
+    if (item.year < LIMITS.yearMin || item.year > istYear) {
+      fields.push({ path: `${path}.year`, code: 'year_out_of_range' });
+    }
+    let rollNumber: string | null = null;
+    if (item.rollNumber !== null) {
+      const roll = checkText(item.rollNumber, LIMITS.rollNumber);
+      if (roll.ok) rollNumber = roll.value;
+      else fields.push({ path: `${path}.rollNumber`, code: roll.code });
+    }
+    if (fields.length === count && level.ok && board.ok) {
+      values.push({ level: level.value, board: board.value, year: item.year, rollNumber });
+    }
+  });
+  return fields.length > 0 ? { ok: false, fields } : { ok: true, value: values };
+}

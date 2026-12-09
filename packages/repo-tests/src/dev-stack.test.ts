@@ -2,6 +2,7 @@
 // OTP service apps/otp also starts with it (lead change L8: the apps are not in the compose file).
 // Needs Docker with Compose. Run: pnpm --filter @prb/repo-tests test:dev-stack
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { Redis } from 'ioredis';
@@ -10,7 +11,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
 const composeFile = `${repoRoot}infra/dev/docker-compose.yml`;
-const env = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
+// R1-12: .env.example has the 2 Aadhaar key settings only in comment lines. The test adds them, with
+// a key made at run time (README "Getting started", step 2).
+const env: Record<string, string | undefined> = {
+  ...parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8')),
+  AADHAAR_ENC_KEYS: `k1:${randomBytes(32).toString('base64')}`,
+  AADHAAR_ENC_ACTIVE_KEY_ID: 'k1',
+};
 const apps: ChildProcess[] = [];
 
 // The dev stack publishes its ports on this address only (TC-R1-01-39).

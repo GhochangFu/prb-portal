@@ -51,7 +51,8 @@ const PUBLIC_ROUTES = [
 ].sort();
 
 // All routes of the candidate group: the public routes and the routes with a session. Pre-flight
-// ruling S5: the list has 18 routes (10 + 8); a new route makes the test fail on purpose.
+// ruling S5: the list has 18 routes (10 + 8); a new route makes the test fail on purpose. R1-12
+// adds the routes of the masters and of the profile.
 const ALL_ROUTES = [
   ...PUBLIC_ROUTES,
   'GET /candidate/v1/session',
@@ -62,6 +63,15 @@ const ALL_ROUTES = [
   'POST /candidate/v1/account/contact-change/otp',
   'POST /candidate/v1/account/contact-change/verify',
   'POST /candidate/v1/account/contact-change',
+  'GET /candidate/v1/masters/states',
+  'GET /candidate/v1/masters/districts',
+  'GET /candidate/v1/masters/districts/:code/police-stations',
+  'GET /candidate/v1/profile',
+  'PUT /candidate/v1/profile/personal',
+  'PUT /candidate/v1/profile/address',
+  'PUT /candidate/v1/profile/education',
+  'PUT /candidate/v1/profile/languages',
+  'PUT /candidate/v1/profile/aadhaar',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -151,8 +161,11 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(18);
-    expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([]);
+    expect(routes).toHaveLength(27);
+    // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
+    expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
+      'PUT /candidate/v1/profile/aadhaar',
+    ]);
     // The admin group has no route of the candidate group (its routes: TC-R1-07-56).
     expect(routesOf(m.app).filter((route) => route.includes('/candidate/'))).toEqual([]);
 

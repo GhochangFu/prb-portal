@@ -1,6 +1,7 @@
-// The settings of the candidate accounts (R1-06) for a test. The 2 keys are made at run time at each
-// call, so that no key text is in the repository. The bot check uses the adapter pow with 8 bits
-// (a solve takes a few ms) and limits that a test does not reach.
+// The settings of the candidate accounts (R1-06) and the Aadhaar key ring (R1-12) for a test. The
+// keys are made at run time at each call, so that no key text is in the repository. The bot check
+// uses the adapter pow with 8 bits (a solve takes a few ms) and limits that a test does not reach.
+import { randomBytes } from 'node:crypto';
 import { testPassword } from './secrets.js';
 
 export interface AccountTestEnv {
@@ -12,6 +13,13 @@ export interface AccountTestEnv {
   BOT_CHECK_DEVICE_FREE: '1000';
   PORTAL_ORIGIN: 'https://portal.prb.example.test';
   OTP_TTL_SECONDS: '600';
+  AADHAAR_ENC_KEYS: string; // k1:<KEY1>,k2:<KEY2>, each the base64 text of 32 new random bytes
+  AADHAAR_ENC_ACTIVE_KEY_ID: 'k2';
+}
+
+// The base64 text of 32 new random bytes: 1 test key.
+function newKey(): string {
+  return randomBytes(32).toString('base64');
 }
 
 export function accountTestEnv(): AccountTestEnv {
@@ -24,5 +32,7 @@ export function accountTestEnv(): AccountTestEnv {
     BOT_CHECK_DEVICE_FREE: '1000',
     PORTAL_ORIGIN: 'https://portal.prb.example.test',
     OTP_TTL_SECONDS: '600',
+    AADHAAR_ENC_KEYS: `k1:${newKey()},k2:${newKey()}`,
+    AADHAAR_ENC_ACTIVE_KEY_ID: 'k2',
   };
 }

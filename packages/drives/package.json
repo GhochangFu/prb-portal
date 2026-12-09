@@ -1,0 +1,33 @@
+{
+  "name": "@prb/drives",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm run build && vitest run --coverage",
+    "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
+    "test:browser": "pnpm run build && vitest run --config vitest.browser.config.ts --reporter=default --reporter=junit --outputFile.junit=reports/e2e-junit.xml",
+    "candidates:write": "vitest run --config vitest.candidates.config.ts"
+  },
+  "dependencies": {
+    "@prb/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.1"
+  }
+}

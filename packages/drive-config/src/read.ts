@@ -1,0 +1,116 @@
+// The read of a recorded configuration version for the prb_app login (design §8.3 "go back to an
+// earlier version", §8.4 point 4, §8.6). The stored content is checked against its hash and loaded
+// again: a changed or a wrong content gives no rules. Each query is a `sql` template with
+// parameters; a bad drive code or version makes no query.
+import { DRIVE_CODE_PATTERN, encodeUtf8, loadDriveConfigText, sha256Hex } from '@prb/drives';
+import type { DriveFacts } from '@prb/drives';
+import type { RuleConfig } from '@prb/rules';
+import { sql } from 'kysely';
+import type { QueryExecutorProvider } from 'kysely';
+
+export type ReadVersionResult =
+  | {
+      ok: true;
+      driveCode: string;
+      version: number;
+      facts: DriveFacts;
+      rules: RuleConfig;
+      contentHash: string;
+      rulesVersion: string;
+      recordedAt: Date;
+    }
+  | {
+      ok: false;
+      code: 'drive_not_found' | 'version_not_found' | 'content_hash_mismatch' | 'invalid_content';
+    };
+
+export type LatestVersionResult =
+  { ok: true; version: number | null } | { ok: false; code: 'drive_not_found' };
+
+/** The highest version of the table check `drive_config_version_version_check`. */
+const MAX_VERSION = 999_999;
+
+function isVersion(version: number): boolean {
+  return Number.isInteger(version) && version >= 1 && version <= MAX_VERSION;
+}
+
+/**
+ * Reads 1 recorded version of a drive. `db`: a Kysely or a transaction of the prb_app login on
+ * prb_central.
+ */
+export async function readConfigVersion(
+  db: QueryExecutorProvider,
+  driveCode: string,
+  version: number,
+): Promise<ReadVersionResult> {
+  if (!DRIVE_CODE_PATTERN.test(driveCode)) {
+    return { ok: false, code: 'drive_not_found' };
+  }
+  if (!isVersion(version)) {
+    return { ok: false, code: 'version_not_found' };
+  }
+  // 1 row for a known drive; the version columns are null when the version is not recorded.
+  const result = await sql<{
+    content_hash: string | null;
+    content: string | null;
+    rules_version: string | null;
+    recorded_at: Date | null;
+  }>`select v.content_hash, v.content, v.rules_version, v.recorded_at
+    from drive_database d
+    left join drive_config_version v on v.drive_code = d.drive_code and v.version = ${version}
+    where d.drive_code = ${driveCode}`.execute(db);
+  const row = result.rows[0];
+  if (row === undefined) {
+    return { ok: false, code: 'drive_not_found' };
+  }
+  const { content_hash: contentHash, content, rules_version: rulesVersion } = row;
+  if (
+    contentHash === null ||
+    content === null ||
+    rulesVersion === null ||
+    row.recorded_at === null
+  ) {
+    return { ok: false, code: 'version_not_found' };
+  }
+  if (sha256Hex(encodeUtf8(content)) !== contentHash) {
+    return { ok: false, code: 'content_hash_mismatch' };
+  }
+  const loaded = loadDriveConfigText(content);
+  if (
+    !loaded.ok ||
+    loaded.facts.driveCode !== driveCode ||
+    loaded.facts.version !== version ||
+    loaded.rules.version !== rulesVersion
+  ) {
+    return { ok: false, code: 'invalid_content' };
+  }
+  return {
+    ok: true,
+    driveCode,
+    version,
+    facts: loaded.facts,
+    rules: loaded.rules,
+    contentHash,
+    rulesVersion,
+    recordedAt: row.recorded_at,
+  };
+}
+
+/** The highest recorded version of a drive; `null` when the drive has no version. */
+export async function latestConfigVersion(
+  db: QueryExecutorProvider,
+  driveCode: string,
+): Promise<LatestVersionResult> {
+  if (!DRIVE_CODE_PATTERN.test(driveCode)) {
+    return { ok: false, code: 'drive_not_found' };
+  }
+  const result = await sql<{ version: number | null }>`select max(v.version) as version
+    from drive_database d
+    left join drive_config_version v on v.drive_code = d.drive_code
+    where d.drive_code = ${driveCode}
+    group by d.drive_code`.execute(db);
+  const row = result.rows[0];
+  return row === undefined
+    ? { ok: false, code: 'drive_not_found' }
+    : { ok: true, version: row.version };
+}

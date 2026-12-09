@@ -4,8 +4,7 @@ import {
   AUDIT_MIGRATION,
   DELETE_GUARD_MIGRATION,
   ensureAuditTriggers,
-  REDACTION_STEPS,
-  redactionDigestOf,
+  redactionListFor,
 } from './audit-triggers.js';
 import { MigrationError } from './errors.js';
 import type { MigrationFile } from './migration-files.js';
@@ -146,18 +145,15 @@ export async function runMigrations(
     if (pending.length === 0) return { applied: [] };
 
     await hooks?.before?.(trx);
-    // From the audit file on, each file is checked. The history read above decides, not a table
-    // that a file can change. `done`: the names of the applied files, with the file of the check.
-    // Before the first redaction step, the redaction is not checked; from it on, the expected
-    // digest is the digest of the newest step in `done`.
+    // From the audit file on, each file is checked. The history read above and the files of this
+    // run decide, not a table that a file can change. R1-12: the same set of names gives the
+    // redaction list (the newest applied file with a list) and so the digest of the check.
     const done = new Set(applied);
     for (const file of pending) {
       done.add(file.name);
       const auditRequired = done.has(AUDIT_MIGRATION);
       const guardRequired = done.has(DELETE_GUARD_MIGRATION);
-      const redactionDigest = REDACTION_STEPS.some((step) => done.has(step.migration))
-        ? redactionDigestOf(done)
-        : null;
+      const redactionMigration = redactionListFor(done)?.migration;
       try {
         // R1-42: the audit context of a file ends with the file. The run is 1 transaction, so a
         // set_config(..., true) of an earlier file would still be set; a later file that deletes
@@ -165,7 +161,7 @@ export async function runMigrations(
         await clearAuditContext(trx);
         await executeMigrationSql(trx, file);
         // Each new data table gets its audit triggers; a file that breaks one fails.
-        await ensureAuditTriggers(trx, file.name, auditRequired, guardRequired, redactionDigest);
+        await ensureAuditTriggers(trx, file.name, auditRequired, guardRequired, redactionMigration);
         await sql`insert into schema_migration (name, checksum) values (${file.name}, ${file.checksum})`.execute(
           trx,
         );

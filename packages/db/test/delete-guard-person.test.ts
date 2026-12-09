@@ -486,10 +486,14 @@ describe('R1-42 each audited table records the person', () => {
     for (const table of tables) {
       expect(await rowCount(CENTRAL, table)).toBe(0);
     }
+    // drive_config_version (R1-10) has no row here: its insert-only trigger lets the cascade
+    // truncate an empty table, and audit_truncate records it.
     const rows = await changesAfter(CENTRAL, before);
     // R1-07: the foreign key of staff_permission_grant to drive_database: the CASCADE also
     // truncates the grants (no row here), and the trigger records it.
-    expect(rows.map((r) => r.table_name).sort()).toEqual([...tables, 'staff_permission_grant']);
+    expect(rows.map((r) => r.table_name).sort()).toEqual(
+      [...tables, 'drive_config_version', 'staff_permission_grant'].sort(),
+    );
     for (const row of rows) {
       expect(row).toMatchObject({
         operation: 'TRUNCATE',

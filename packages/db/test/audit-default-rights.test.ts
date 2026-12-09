@@ -138,6 +138,8 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0006_audit_anchor',
         '0006_audit_redaction',
         '0007_candidate_account',
+        '0008_candidate_profile',
+        '0008_drive_config_version',
         STAFF_ACCOUNT_MIGRATION,
       ],
     });

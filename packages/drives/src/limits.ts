@@ -1,0 +1,24 @@
+/** Fixed limits of a drive configuration file and of a test candidate file. */
+export const DRIVE_LIMITS = {
+  configBytes: 1_048_576,
+  candidateBytes: 8_388_608,
+  jsonDepth: 64,
+  nameLength: 200,
+  advertisementNoLength: 64,
+  maxVersion: 999_999,
+  maxEdits: 10,
+  candidates: 5_000,
+  gapFields: 8,
+  gapCombinations: 10_000,
+  echoLength: 64,
+  notConfigured: 50,
+  openPointBytes: 1_048_576,
+  openPoints: 999,
+  openPointDrives: 20,
+  openPointOptions: { min: 2, max: 5 },
+  longText: 1_000,
+  sourceLength: 200,
+} as const;
+
+/** The pattern of a drive code: the pattern of `@prb/db` (R1-02), because it names a database. */
+export const DRIVE_CODE_PATTERN = /^[a-z][a-z0-9_]{0,52}$/;

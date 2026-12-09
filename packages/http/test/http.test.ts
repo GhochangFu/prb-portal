@@ -129,6 +129,44 @@ describe('@prb/http', () => {
     expect(logs.lines).toEqual([]);
   });
 
+  it('R1-12 base: profile_invalid has fields, each other error has only error and requestId', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    // An item can have more keys (for example the value): the filter copies only path and code.
+    const fields = [
+      { path: 'a.b', code: 'required', value: 'x' },
+      { path: 'c', code: 'too_long', value: 'y' },
+    ] as never;
+    const invalid = hostOf('req-1');
+    filter.catch(new CodedHttpException(422, 'profile_invalid', { fields }), invalid.host);
+    expect(invalid.sent.status).toBe(422);
+    expect(invalid.sent.body).toStrictEqual({
+      error: 'profile_invalid',
+      fields: [
+        { path: 'a.b', code: 'required' },
+        { path: 'c', code: 'too_long' },
+      ],
+      requestId: 'req-1',
+    });
+    // Each other code has no fields, also when the exception has fields.
+    const codes: [number, HttpErrorCode][] = [
+      [409, 'profile_changed'],
+      [422, 'aadhaar_invalid'],
+      [422, 'otp_invalid'],
+    ];
+    for (const [status, code] of codes) {
+      const { host, sent } = hostOf(`req-${code}`);
+      filter.catch(new CodedHttpException(status, code, { fields }), host);
+      expect(sent.status).toBe(status);
+      expect(sent.body).toStrictEqual({ error: code, requestId: `req-${code}` });
+    }
+    // profile_invalid with no fields has only error and requestId.
+    const bare = hostOf('req-2');
+    filter.catch(new CodedHttpException(422, 'profile_invalid'), bare.host);
+    expect(bare.sent.body).toStrictEqual({ error: 'profile_invalid', requestId: 'req-2' });
+    expect(logs.lines).toEqual([]);
+  });
+
   it('TC-R1-05-79 the filter gives an Error 500 with no message or stack', () => {
     const logs = new LogCapture();
     const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));

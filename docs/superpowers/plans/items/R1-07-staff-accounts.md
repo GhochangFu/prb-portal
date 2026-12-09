@@ -129,6 +129,9 @@ From the build plan and from the lead agent. Each task must obey them.
   `STAFF_ACCOUNT_MIGRATION` in `packages/db/src/audit-triggers.ts` (exported by `@prb/db`). Each
   test reads the name from this constant. No test, no source file and no document has the text
   `0008_staff_account`. The lead agent renames the file and the constant at the final merge.
+  Done at the final merge of `main` (after R1-12 and R1-10): the file is
+  `0009_staff_account.sql`, and its redaction list is the list of `0008_candidate_profile` (R1-12)
+  with the 3 staff columns (`REDACTION_LISTS` of R1-12).
 - **Lead 3: audit redaction.** The columns `staff_account.password_hash`,
   `staff_account.totp_secret_enc` and `staff_recovery_code.code_hash` are never a value in
   `audit_change`.

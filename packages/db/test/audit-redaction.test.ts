@@ -1,13 +1,16 @@
 // R1-06 migration 0006: the audit trigger writes a marker in place of the value of each column of
 // the redaction list (TC-R1-06-10). The trigger check reports a changed function body, and the
-// migration runner stops on it.
+// migration runner stops on it. R1-12 (TC-R1-12-11): the redaction lists with versions. The
+// central database gets the list with 2 pairs (0008_candidate_profile); a drive database keeps
+// the list of 0006.
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   auditRecordChangeSource,
   auditTriggerProblems,
-  REDACTION_STEPS,
+  CANDIDATE_PROFILE_MIGRATION,
+  REDACTION_LISTS,
 } from '../src/audit-triggers.js';
 import { MigrationError } from '../src/errors.js';
 import { migrateAllDrives, migrateCentral } from '../src/index.js';
@@ -24,11 +27,23 @@ const REDACTION_PROBLEM = [
   { table_name: 'audit_record_change', problem: 'redaction_list_changed' },
 ];
 
-// A test migration text: audit_record_change() with the same header as 0006 and no pair.
-const DROP_REDACTION = `create or replace function audit_record_change() returns trigger
+// A test migration text: audit_record_change() with the same header as 0006 and the pairs.
+function recordChange(columns: readonly (readonly [string, string])[]): string {
+  return `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1
-as $$${auditRecordChangeSource([])}$$;`;
+as $$${auditRecordChangeSource(columns)}$$;`;
+}
+const DROP_REDACTION = recordChange([]);
+const PASSWORD_PAIR = ['candidate_account', 'password_hash'] as const;
+const AADHAAR_PAIR = ['candidate_profile', 'aadhaar_ciphertext'] as const;
+// The columns of the list of 0006 (the drive databases keep it).
+const FIRST_COLUMNS = REDACTION_LISTS[0]?.columns ?? [];
+
+// Each run of white space is 1 space, no space at the ends.
+function oneSpace(text: string): string {
+  return text.replace(/[ \t\n\r\f\v]+/g, ' ').trim();
+}
 
 const TABLES = `create table candidate_account (id int primary key, password_hash text, note text);
 grant select, insert, update, delete on candidate_account to prb_app;
@@ -56,11 +71,6 @@ function adminUrl(database: string): string {
   const url = new URL(world.adminUrl);
   url.pathname = `/${database}`;
   return url.toString();
-}
-
-// Each run of ASCII white space made 1 space, no space at the ends (the rule of the check).
-function oneSpace(text: string): string {
-  return text.replace(/[ \t\n\r\f\v]+/g, ' ').trim();
 }
 
 interface Problem {
@@ -125,12 +135,16 @@ describe('R1-06 the redaction of the audit trigger', () => {
     for (const database of [CENTRAL, DRIVE_A]) {
       expect(await bothChecks(database, ''), database).toEqual({ runner: [], fn: [] });
     }
-    // R1-07: the central database has the longer list of the staff file; the drive keeps 0006.
+    // R1-12: the central body has the 2 pairs of the newest list; the drive body is the body of
+    // the list of 0006 (1 pair).
     const central = await functionSource(CENTRAL);
-    expect(central).toContain("(values ('candidate_account', 'password_hash'), ");
+    expect(oneSpace(central)).toBe(oneSpace(auditRecordChangeSource()));
+    expect(oneSpace(central)).toContain(
+      "(values ('candidate_account', 'password_hash'), ('candidate_profile', 'aadhaar_ciphertext'))",
+    );
     const drive = await functionSource(DRIVE_A);
+    expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(FIRST_COLUMNS)));
     expect(drive).toContain("(values ('candidate_account', 'password_hash'))");
-    expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(REDACTION_STEPS[0]?.columns)));
   });
 
   it('TC-R1-06-10 (b) a function without the pair gives the problem redaction_list_changed', async () => {
@@ -140,6 +154,18 @@ describe('R1-06 the redaction of the audit trigger', () => {
         fn: REDACTION_PROBLEM,
       });
     }
+    // R1-12: on the central database, a body without 1 of the 2 pairs is a problem too; on a
+    // drive database, the body with the 2 pairs is a problem (the drive keeps the list of 0006).
+    for (const columns of [[PASSWORD_PAIR], [AADHAAR_PAIR]]) {
+      expect(await bothChecks(CENTRAL, recordChange(columns)), columns[0]?.[1]).toEqual({
+        runner: REDACTION_PROBLEM,
+        fn: REDACTION_PROBLEM,
+      });
+    }
+    expect(await bothChecks(DRIVE_A, recordChange([PASSWORD_PAIR, AADHAAR_PAIR]))).toEqual({
+      runner: REDACTION_PROBLEM,
+      fn: REDACTION_PROBLEM,
+    });
   });
 
   it('TC-R1-06-10 (c) the runner stops with audit_trigger_disabled', async () => {
@@ -254,5 +280,88 @@ describe('R1-06 the redaction of the audit trigger', () => {
         new_row: { id: 1, password_hash: 'x', note: 'y' },
       },
     ]);
+  });
+});
+
+describe('R1-12 the redaction lists with versions', () => {
+  it('TC-R1-12-11 (a) the digest of 0006 is valid until the new file is applied', async () => {
+    await world.stateR();
+    const upTo0007 = await testFolder('central', {}, undefined, {
+      only: [
+        '0001_platform',
+        '0002_audit_log',
+        '0003_outbox_summary',
+        '0004_notification_log',
+        '0005_audit_delete_guard',
+        '0006_audit_anchor',
+        '0006_audit_redaction',
+        '0007_candidate_account',
+      ],
+    });
+    await migrateCentral({ url: world.migratorUrl, migrationsDir: upTo0007 });
+    const db = open(adminUrl(CENTRAL));
+    try {
+      expect(await auditTriggerProblems(db)).toEqual([]);
+    } finally {
+      await db.destroy();
+    }
+    expect(oneSpace(await functionSource(CENTRAL))).toBe(
+      oneSpace(auditRecordChangeSource(FIRST_COLUMNS)),
+    );
+    expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
+      applied: [CANDIDATE_PROFILE_MIGRATION, '0008_drive_config_version'],
+    });
+  });
+
+  it('TC-R1-12-11 (b) a new central database has the 2 pairs', async () => {
+    await world.drives('drive_a');
+    expect(await bothChecks(CENTRAL, '')).toEqual({ runner: [], fn: [] });
+    const definition = await withAdmin(world, CENTRAL, async (c) => {
+      const r = await c.query<{ def: string }>(
+        "select pg_get_functiondef('public.audit_record_change()'::regprocedure) as def",
+      );
+      return r.rows[0]?.def ?? '';
+    });
+    for (const name of [
+      "'candidate_account'",
+      "'password_hash'",
+      "'candidate_profile'",
+      "'aadhaar_ciphertext'",
+    ]) {
+      expect(definition).toContain(name);
+    }
+    expect(REDACTION_LISTS.at(-1)?.columns).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
+  });
+
+  it('TC-R1-12-11 (c) the body of 0006 on a migrated central database is a problem', async () => {
+    const db = open(adminUrl(CENTRAL));
+    try {
+      // As the owner role, in a transaction that commits.
+      await db.transaction().execute(async (trx) => {
+        await sql`set local role prb_owner`.execute(trx);
+        await executeMigrationSql(trx, {
+          name: '9300_test_body_0006',
+          checksum: '',
+          sql: recordChange(FIRST_COLUMNS),
+        });
+      });
+      expect(await auditTriggerProblems(db)).toEqual(REDACTION_PROBLEM);
+    } finally {
+      await db.destroy();
+    }
+    const dir = await testFolder('central', { '9001_r112_probe': 'select 1' });
+    const error = await rejection(migrateCentral({ url: world.migratorUrl, migrationsDir: dir }));
+    expect(error).toBeInstanceOf(MigrationError);
+    expect(error).toMatchObject({ code: 'audit_trigger_disabled', migration: '9001_r112_probe' });
+    expect((error as MigrationError).detail).toContain(
+      'audit_record_change: redaction_list_changed',
+    );
+  });
+
+  it('TC-R1-12-11 (d) a new drive database has no problem', async () => {
+    expect(await bothChecks(DRIVE_A, '')).toEqual({ runner: [], fn: [] });
+    expect(oneSpace(await functionSource(DRIVE_A))).toBe(
+      oneSpace(auditRecordChangeSource(FIRST_COLUMNS)),
+    );
   });
 });

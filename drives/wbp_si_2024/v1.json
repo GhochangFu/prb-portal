@@ -1,0 +1,693 @@
+{
+  "formatVersion": 1,
+  "driveCode": "wbp_si_2024",
+  "version": 1,
+  "names": {
+    "en": "WBP SI / LSI 2024",
+    "bn": "পশ্চিমবঙ্গ পুলিশ এসআই / এলএসআই ২০২৪"
+  },
+  "advertisementNo": "SUBINSP2024",
+  "opensAt": "2024-03-09T06:00:01+05:30",
+  "closesAt": "2024-04-07T23:59:59+05:30",
+  "editWindow": {
+    "opensAt": "2024-04-10T00:00:00+05:30",
+    "closesAt": "2024-04-16T23:59:59+05:30",
+    "maxEdits": 1
+  },
+  "ageReferenceDate": "2024-01-01",
+  "esahaj": {
+    "enabled": true,
+    "chargePaise": 2300
+  },
+  "rules": {
+    "schemaVersion": 1,
+    "version": "wbp_si_2024.v1",
+    "form": {
+      "sections": [
+        {
+          "id": "personal",
+          "title": {
+            "en": "Personal details",
+            "bn": "ব্যক্তিগত তথ্য"
+          }
+        },
+        {
+          "id": "department",
+          "title": {
+            "en": "Departmental candidate",
+            "bn": "বিভাগীয় প্রার্থী"
+          }
+        },
+        {
+          "id": "post",
+          "title": {
+            "en": "Post and paper",
+            "bn": "পদ ও পত্র"
+          }
+        },
+        {
+          "id": "education",
+          "title": {
+            "en": "Education",
+            "bn": "শিক্ষা"
+          }
+        }
+      ],
+      "fields": [
+        {
+          "id": "birth_date",
+          "section": "personal",
+          "type": "date",
+          "label": {
+            "en": "Date of birth",
+            "bn": "জন্ম তারিখ"
+          },
+          "required": true
+        },
+        {
+          "id": "gender",
+          "section": "personal",
+          "type": "pick_list",
+          "label": {
+            "en": "Gender",
+            "bn": "লিঙ্গ"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "M",
+              "label": {
+                "en": "Male",
+                "bn": "পুরুষ"
+              }
+            },
+            {
+              "code": "F",
+              "label": {
+                "en": "Female",
+                "bn": "মহিলা"
+              }
+            },
+            {
+              "code": "T",
+              "label": {
+                "en": "Transgender",
+                "bn": "রূপান্তরকামী"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tg_declaration",
+          "section": "personal",
+          "type": "yes_no",
+          "label": {
+            "en": "Transgender declaration",
+            "bn": "রূপান্তরকামী ঘোষণা"
+          },
+          "required": true,
+          "showIf": {
+            "op": "eq",
+            "field": "gender",
+            "value": "T"
+          }
+        },
+        {
+          "id": "category",
+          "section": "personal",
+          "type": "pick_list",
+          "label": {
+            "en": "Category",
+            "bn": "শ্রেণি"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "G",
+              "label": {
+                "en": "General",
+                "bn": "সাধারণ"
+              }
+            },
+            {
+              "code": "E",
+              "label": {
+                "en": "EWS",
+                "bn": "আর্থিকভাবে দুর্বল শ্রেণি (ইডব্লিউএস)"
+              }
+            },
+            {
+              "code": "A",
+              "label": {
+                "en": "OBC-A",
+                "bn": "ওবিসি-এ"
+              }
+            },
+            {
+              "code": "B",
+              "label": {
+                "en": "OBC-B",
+                "bn": "ওবিসি-বি"
+              }
+            },
+            {
+              "code": "O",
+              "label": {
+                "en": "OBC",
+                "bn": "ওবিসি"
+              }
+            },
+            {
+              "code": "C",
+              "label": {
+                "en": "SC",
+                "bn": "তফসিলি জাতি"
+              }
+            },
+            {
+              "code": "T",
+              "label": {
+                "en": "ST",
+                "bn": "তফসিলি উপজাতি"
+              }
+            }
+          ]
+        },
+        {
+          "id": "domicile_state",
+          "section": "personal",
+          "type": "pick_list",
+          "label": {
+            "en": "State of domicile",
+            "bn": "স্থায়ী বসবাসের রাজ্য"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "36",
+              "label": {
+                "en": "West Bengal",
+                "bn": "পশ্চিমবঙ্গ"
+              }
+            },
+            {
+              "code": "10",
+              "label": {
+                "en": "Another state",
+                "bn": "অন্য রাজ্য"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ews",
+          "section": "personal",
+          "type": "yes_no",
+          "label": {
+            "en": "Economically weaker section",
+            "bn": "আর্থিকভাবে দুর্বল শ্রেণি"
+          },
+          "required": true
+        },
+        {
+          "id": "departmental",
+          "section": "department",
+          "type": "yes_no",
+          "label": {
+            "en": "Departmental candidate",
+            "bn": "বিভাগীয় প্রার্থী"
+          },
+          "required": true
+        },
+        {
+          "id": "previous_attempts",
+          "section": "department",
+          "type": "number",
+          "label": {
+            "en": "Previous departmental attempts",
+            "bn": "পূর্ববর্তী বিভাগীয় প্রচেষ্টার সংখ্যা"
+          },
+          "required": true,
+          "showIf": {
+            "op": "is_true",
+            "field": "departmental"
+          },
+          "min": 0,
+          "max": 3,
+          "decimals": 0
+        },
+        {
+          "id": "post_option",
+          "section": "post",
+          "type": "pick_list",
+          "label": {
+            "en": "Post option",
+            "bn": "পদের বিকল্প"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "UB",
+              "label": {
+                "en": "SI (UB)",
+                "bn": "এসআই (ইউবি)"
+              }
+            },
+            {
+              "code": "AB",
+              "label": {
+                "en": "SI (AB)",
+                "bn": "এসআই (এবি)"
+              }
+            },
+            {
+              "code": "BOTH",
+              "label": {
+                "en": "Both posts",
+                "bn": "উভয় পদ"
+              }
+            }
+          ]
+        },
+        {
+          "id": "paper_language",
+          "section": "post",
+          "type": "pick_list",
+          "label": {
+            "en": "Paper-III language",
+            "bn": "তৃতীয় পত্রের ভাষা"
+          },
+          "required": true,
+          "options": [
+            {
+              "code": "BN",
+              "label": {
+                "en": "Bengali",
+                "bn": "বাংলা"
+              }
+            },
+            {
+              "code": "HI",
+              "label": {
+                "en": "Hindi",
+                "bn": "হিন্দি"
+              }
+            },
+            {
+              "code": "NE",
+              "label": {
+                "en": "Nepali",
+                "bn": "নেপালি"
+              }
+            },
+            {
+              "code": "UR",
+              "label": {
+                "en": "Urdu",
+                "bn": "উর্দু"
+              }
+            }
+          ]
+        },
+        {
+          "id": "class_x_year",
+          "section": "education",
+          "type": "number",
+          "label": {
+            "en": "Class X: year of pass",
+            "bn": "দশম শ্রেণি: পাসের বছর"
+          },
+          "required": true,
+          "min": 1970,
+          "max": 2023,
+          "decimals": 0
+        },
+        {
+          "id": "hs_year",
+          "section": "education",
+          "type": "number",
+          "label": {
+            "en": "Higher Secondary: year of pass",
+            "bn": "উচ্চ মাধ্যমিক: পাসের বছর"
+          },
+          "required": true,
+          "min": 1970,
+          "max": 2024,
+          "decimals": 0
+        },
+        {
+          "id": "graduation_year",
+          "section": "education",
+          "type": "number",
+          "label": {
+            "en": "Graduation: year of pass",
+            "bn": "স্নাতক: পাসের বছর"
+          },
+          "required": true,
+          "min": 1970,
+          "max": 2024,
+          "decimals": 0
+        }
+      ],
+      "crossFieldRules": [
+        {
+          "id": "hs_after_x",
+          "left": "hs_year",
+          "op": "gte",
+          "right": "class_x_year",
+          "offset": 2
+        },
+        {
+          "id": "grad_after_hs",
+          "left": "graduation_year",
+          "op": "gte",
+          "right": "hs_year",
+          "offset": 2
+        }
+      ]
+    },
+    "eligibility": {
+      "rules": [
+        {
+          "id": "domicile_ur",
+          "kind": "condition",
+          "when": {
+            "op": "ne",
+            "field": "domicile_state",
+            "value": "36"
+          },
+          "check": {
+            "op": "in",
+            "field": "category",
+            "values": ["G"]
+          }
+        },
+        {
+          "id": "ews_wb",
+          "kind": "condition",
+          "when": {
+            "op": "is_true",
+            "field": "ews"
+          },
+          "check": {
+            "op": "eq",
+            "field": "domicile_state",
+            "value": "36"
+          }
+        },
+        {
+          "id": "ews_ur",
+          "kind": "condition",
+          "when": {
+            "op": "is_true",
+            "field": "ews"
+          },
+          "check": {
+            "op": "in",
+            "field": "category",
+            "values": ["G", "E"]
+          }
+        },
+        {
+          "id": "post_gender",
+          "kind": "condition",
+          "when": {
+            "op": "in",
+            "field": "post_option",
+            "values": ["AB", "BOTH"]
+          },
+          "check": {
+            "op": "in",
+            "field": "gender",
+            "values": ["M", "T"]
+          }
+        }
+      ]
+    },
+    "age": {
+      "birthDateField": "birth_date",
+      "referenceDate": "2024-01-01",
+      "bands": [
+        {
+          "id": "dept_g_mf",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "is_true",
+                "field": "departmental"
+              },
+              {
+                "op": "eq",
+                "field": "domicile_state",
+                "value": "36"
+              },
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["G", "E"]
+              },
+              {
+                "op": "in",
+                "field": "gender",
+                "values": ["M", "F"]
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 35
+        },
+        {
+          "id": "dept_g_t",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "is_true",
+                "field": "departmental"
+              },
+              {
+                "op": "eq",
+                "field": "domicile_state",
+                "value": "36"
+              },
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["G", "E"]
+              },
+              {
+                "op": "eq",
+                "field": "gender",
+                "value": "T"
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 38
+        },
+        {
+          "id": "dept_abo",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "is_true",
+                "field": "departmental"
+              },
+              {
+                "op": "eq",
+                "field": "domicile_state",
+                "value": "36"
+              },
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["A", "B", "O"]
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 38
+        },
+        {
+          "id": "dept_ct",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "is_true",
+                "field": "departmental"
+              },
+              {
+                "op": "eq",
+                "field": "domicile_state",
+                "value": "36"
+              },
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["C", "T"]
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 40
+        },
+        {
+          "id": "g_mf",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["G", "E"]
+              },
+              {
+                "op": "in",
+                "field": "gender",
+                "values": ["M", "F"]
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 30
+        },
+        {
+          "id": "g_t",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["G", "E"]
+              },
+              {
+                "op": "eq",
+                "field": "gender",
+                "value": "T"
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 33
+        },
+        {
+          "id": "abo_mf",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["A", "B", "O"]
+              },
+              {
+                "op": "in",
+                "field": "gender",
+                "values": ["M", "F"]
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 33
+        },
+        {
+          "id": "abo_t",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["A", "B", "O"]
+              },
+              {
+                "op": "eq",
+                "field": "gender",
+                "value": "T"
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 36
+        },
+        {
+          "id": "ct_mf",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["C", "T"]
+              },
+              {
+                "op": "in",
+                "field": "gender",
+                "values": ["M", "F"]
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 35
+        },
+        {
+          "id": "ct_t",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "in",
+                "field": "category",
+                "values": ["C", "T"]
+              },
+              {
+                "op": "eq",
+                "field": "gender",
+                "value": "T"
+              }
+            ]
+          },
+          "minYears": 20,
+          "maxYears": 38
+        }
+      ]
+    },
+    "fee": {
+      "rows": [
+        {
+          "id": "fee_sc_st",
+          "when": {
+            "op": "in",
+            "field": "category",
+            "values": ["C", "T"]
+          },
+          "applicationFee": 0,
+          "processingCharge": 2000,
+          "channels": {
+            "online": 0,
+            "esahaj": 2300
+          }
+        },
+        {
+          "id": "fee_full",
+          "when": {
+            "op": "in",
+            "field": "category",
+            "values": ["G", "E", "A", "B", "O"]
+          },
+          "applicationFee": 25000,
+          "processingCharge": 2000,
+          "channels": {
+            "online": 0,
+            "esahaj": 2300
+          }
+        }
+      ]
+    },
+    "documents": []
+  }
+}

@@ -18,49 +18,57 @@ console.
 
 ## Layout
 
-| Path                  | Content                                                                                                   |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `apps/api`            | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                         |
-| `apps/otp`            | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory. |
-| `apps/worker`         | BullMQ worker for the queue jobs.                                                                         |
-| `apps/portal`         | Next.js candidate portal.                                                                                 |
-| `apps/console`        | Next.js admin console.                                                                                    |
-| `apps/ui-gallery`     | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                 |
-| `packages/config`     | `loadConfig()`: typed and validated settings.                                                             |
-| `packages/db`         | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.     |
-| `packages/summary`    | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                   |
-| `packages/notify`     | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).              |
-| `packages/rules`      | `@prb/rules`: the rule engine of a drive configuration (browser and server).                              |
-| `packages/http`       | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.               |
-| `packages/accounts`   | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                      |
-| `packages/bot-check`  | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                               |
-| `packages/ui`         | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`. |
-| `packages/testing`    | `startPostgres()`, `startRedis()` for integration tests.                                                  |
-| `packages/repo-tests` | Checks of the repository files, the images and the dev stack.                                             |
-| `infra/dev`           | Local development stack (Docker Compose).                                                                 |
+| Path                    | Content                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`              | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                   |
+| `apps/otp`              | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                           |
+| `apps/worker`           | BullMQ worker for the queue jobs.                                                                                                   |
+| `apps/portal`           | Next.js candidate portal.                                                                                                           |
+| `apps/console`          | Next.js admin console.                                                                                                              |
+| `apps/ui-gallery`       | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                           |
+| `packages/config`       | `loadConfig()`: typed and validated settings.                                                                                       |
+| `packages/db`           | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                               |
+| `packages/summary`      | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                             |
+| `packages/notify`       | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                        |
+| `packages/rules`        | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                        |
+| `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).            |
+| `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`) and the read functions of the recorded versions. |
+| `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                         |
+| `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                |
+| `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                         |
+| `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                           |
+| `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                            |
+| `packages/repo-tests`   | Checks of the repository files, the images and the dev stack.                                                                       |
+| `infra/dev`             | Local development stack (Docker Compose).                                                                                           |
+| `drives/`               | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").       |
 
 ## Commands
 
-| Command                                                                         | Use                                                                                                        |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                                                  | Install the dependencies.                                                                                  |
-| `pnpm build`                                                                    | Build all packages and apps.                                                                               |
-| `pnpm lint`                                                                     | ESLint.                                                                                                    |
-| `pnpm typecheck`                                                                | TypeScript checks.                                                                                         |
-| `pnpm test`                                                                     | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
-| `pnpm format:check`                                                             | Check the formatting.                                                                                      |
-| `pnpm --filter @prb/db cli bootstrap`                                           | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
-| `pnpm --filter @prb/db migrate`                                                 | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
-| `pnpm --filter @prb/db cli create-drive <code>`                                 | Make a drive database. `--host` and `--port` for another server.                                           |
-| `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>` | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 11).                |
-| `pnpm --filter portal test:e2e`                                                 | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
-| `pnpm --filter @prb/rules test:browser`                                         | The rule engine vectors in headless Chromium (2 time zones).                                               |
-| `pnpm --filter ui-gallery dev`                                                  | The component gallery on port 3103. One page for each fixture.                                             |
-| `node packages/ui/scripts/generate-tokens.mjs`                                  | Write `packages/ui/src/styles/tokens.css` again from `docs/design-system/tokens.json` (after the build).   |
-| `pnpm --filter @prb/repo-tests test:images`                                     | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
-| `pnpm --filter @prb/repo-tests test:dev-stack`                                  | Starts the dev stack and checks it, then stops it.                                                         |
+| Command                                                                          | Use                                                                                                        |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                                                                   | Install the dependencies.                                                                                  |
+| `pnpm build`                                                                     | Build all packages and apps.                                                                               |
+| `pnpm lint`                                                                      | ESLint.                                                                                                    |
+| `pnpm typecheck`                                                                 | TypeScript checks.                                                                                         |
+| `pnpm test`                                                                      | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
+| `pnpm format:check`                                                              | Check the formatting.                                                                                      |
+| `pnpm --filter @prb/db cli bootstrap`                                            | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
+| `pnpm --filter @prb/db migrate`                                                  | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
+| `pnpm --filter @prb/db cli create-drive <code>`                                  | Make a drive database. `--host` and `--port` for another server.                                           |
+| `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>`  | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 12).                |
+| `pnpm --filter portal test:e2e`                                                  | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
+| `pnpm --filter @prb/rules test:browser`                                          | The rule engine vectors in headless Chromium (2 time zones).                                               |
+| `pnpm --filter @prb/drive-config cli check <file>`                               | Run the test candidates of a configuration file. No database. Exit code 0, 1 or 2.                         |
+| `pnpm --filter @prb/drive-config cli record <file> --actor <id> --reason <text>` | Make the drive database if necessary and record the version (runbook 9).                                   |
+| `pnpm --filter @prb/drive-config cli open-points`                                | Print the open points for the owner, with the test candidates that differ from the legacy result.          |
+| `pnpm --filter @prb/drives test:browser`                                         | The runner on the 4 acceptance drives in headless Chromium; compares with the committed reports.           |
+| `pnpm --filter @prb/drives candidates:write`                                     | Write `drives/*/v1.candidates.json` and `drives/*/v1.report.json` again from the acceptance tables.        |
+| `pnpm --filter ui-gallery dev`                                                   | The component gallery on port 3103. One page for each fixture.                                             |
+| `node packages/ui/scripts/generate-tokens.mjs`                                   | Write `packages/ui/src/styles/tokens.css` again from `docs/design-system/tokens.json` (after the build).   |
+| `pnpm --filter @prb/repo-tests test:images`                                      | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
+| `pnpm --filter @prb/repo-tests test:dev-stack`                                   | Starts the dev stack and checks it, then stops it.                                                         |
 
-The 3 `@prb/db` commands need `pnpm build` first. When `migrate` fails on the central database,
+The 3 `@prb/db` commands and the 3 `@prb/drive-config cli` commands need `pnpm build` first. When `migrate` fails on the central database,
 the output names no drive. Run `cli bootstrap` on each server that holds a drive
 database, before `create-drive --host` on that server (runbook 4).
 
@@ -82,10 +90,13 @@ limit.
    docker compose -f infra/dev/docker-compose.yml up -d --wait
    ```
 
-2. Copy the settings. `.env.example` has fake values only. Git ignores `.env`.
+2. Copy the settings. `.env.example` has fake values only. Git ignores `.env`. The candidate group
+   needs an Aadhaar key (see [Aadhaar keys](#aadhaar-keys)): make a new key for your `.env` only.
 
    ```sh
    cp .env.example .env
+   echo "AADHAAR_ENC_KEYS=k1:$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))")" >> .env
+   echo "AADHAAR_ENC_ACTIVE_KEY_ID=k1" >> .env
    ```
 
 3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`,
@@ -100,7 +111,7 @@ limit.
    ```
 
    For the admin group, make the first super admin 1 time. The output shows the first password 1
-   time (runbook 11).
+   time (runbook 12).
 
    ```sh
    pnpm --filter @prb/staff cli create-super-admin --email sa1@prb.example.test --name "Dev Admin"
@@ -123,6 +134,14 @@ limit.
    ```
 
    Expected: `{"status":"ok","service":"otp","checks":{"redis":"up"}}`.
+
+   The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
+   pages need `CANDIDATE_API_URL`, the origin of the candidate group (see
+   [The profile screens of the portal](#the-profile-screens-of-the-portal)):
+
+   ```sh
+   echo "CANDIDATE_API_URL=http://localhost:3000" > apps/portal/.env.local
+   ```
 
 5. Stop the stack: `docker compose -f infra/dev/docker-compose.yml down`.
 
@@ -1014,21 +1033,50 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                             |
 | `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                         |
 | `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                    |
+| `AADHAAR_ENC_KEYS`                | Required (the candidate group only). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.   |
+| `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group only). The ID of the key that encrypts a new Aadhaar number. It must be an ID of `AADHAAR_ENC_KEYS`.                                  |
 
 `OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1). The OTP
 texts give its whole minutes (see [DLT values](#dlt-values)).
+
+#### Aadhaar keys
+
+`AADHAAR_ENC_KEYS` and `AADHAAR_ENC_ACTIVE_KEY_ID` are secrets of the candidate group only (R1-12).
+They come from the secret manager into the environment. The admin group does not read them.
+`.env.example` has them only in comment lines, with no key. A bad or missing setting stops the
+candidate group with exit code 1; the message names the setting and never shows a key. This
+command makes a new key:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+To change the key (rotation):
+
+1. Make a new key. Add it to `AADHAAR_ENC_KEYS` with a new ID, for example
+   `k1:<old key>,k2:<new key>`.
+2. Set `AADHAAR_ENC_ACTIVE_KEY_ID` to the new ID and restart the candidate group. A new Aadhaar
+   number is encrypted with the new key. A stored number keeps its key ID and decrypts with its
+   old key.
+3. Keep the old key in `AADHAAR_ENC_KEYS` while a row uses it (`aadhaar_key_id` of
+   `candidate_profile`). Remove it only when no row uses it. If you remove a key too soon, the
+   numbers of that key become unreadable: the profile shows `{ "unreadable": true }`, and the log
+   gets the event `aadhaar_decrypt_failed` with the key ID. Put the key back to repair it.
 
 ### Routes
 
 All routes are in the candidate group under `/candidate/v1`. The OTP service has the challenge
 route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health` and
 `GET /candidate/v1/meta` are public. Each other route needs a session (deny by default): with no
-valid session cookie it gives `401`. No route takes an account ID or a registration number of
-another account: the account is always the account of the session.
+valid session cookie it gives `401`. A request that changes data with a wrong `Origin` gets `403`
+before this check (see [Sessions](#sessions)). No route takes an account ID or a registration
+number of another account: the account is always the account of the session.
 
 Each body is strict: an unknown key, a missing key or a value of a wrong type gives `400`
 `bad_request`. A token field is a text of 1 to 100 characters; a token of a bad form gives the same
 `422` as a used token. `ACC` is `{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}`.
+A JSON body of the candidate group has at most 16384 bytes; a larger body gives `413`
+`payload_too_large`.
 
 | Route                                 | Session                          | Body                                                          | Answers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------- | -------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1062,6 +1110,10 @@ Each body is strict: an unknown key, a missing key or a value of a wrong type gi
 Each error body is exactly `{ "error": <code>, "requestId": <uuid> }`. No answer shows a technical
 detail, a value of a row or whether an account exists (only the person who can read the code
 of a number or an address learns that it has an account).
+Only `profile_invalid` also has `fields`:
+`{ "error": "profile_invalid", "fields": [{ "path", "code" }], "requestId" }`, with 1 item for each
+field that fails, in the order of the body (for example `{ "path": "permanent.pinCode", "code":
+"pin_invalid" }`). An item never holds the value.
 
 | Code                      | Status | When                                                                                                                              |
 | ------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -1082,6 +1134,9 @@ of a number or an address learns that it has an account).
 | `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                                                           |
 | `current_password_wrong`  | 422    | The current password of a password change is wrong.                                                                               |
 | `password_same`           | 422    | The new password of a password change is the current password (after NFC).                                                        |
+| `profile_invalid`         | 422    | A field of a profile change fails a rule (also a master code). The body also has `fields`.                                        |
+| `profile_changed`         | 409    | The `version` of a profile change is not the stored version, and the values are not the stored values.                            |
+| `aadhaar_invalid`         | 422    | The Aadhaar number is not 12 digits, starts with 0 or 1, or has a wrong check digit.                                              |
 | `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).                                               |
 | `too_many_requests`       | 429    | A limit, the login lock or the day limit of the password change. `Retry-After` gives the whole seconds to wait.                   |
 | `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message.                                           |
@@ -1108,8 +1163,9 @@ __Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite
   the header `Origin` equal to `PORTAL_ORIGIN`, else `403` (owner answer Q14). This holds also for
   the routes with no session (the login, the registration, the password reset, the challenge): a
   form of another site cannot log a browser in to another account (login CSRF). The check comes
-  before any work of the route: no bot-check count, no OTP, no draft, no cookie. A request with a
-  session and a wrong `Origin` does not move the idle end.
+  before any work of the route: no bot-check count, no OTP, no draft, no cookie. Since R1-12 it
+  also comes before the session check: a request with a wrong `Origin` gets `403`, not `401`, with
+  or without a session. A request with a session and a wrong `Origin` does not move the idle end.
 - A login never uses the cookie of the request as the new token. When the request has a session
   cookie, that session ends after the new session exists and before the log line
   `login_succeeded`; an error of that end gives `500` and no cookie. Registration step 3 does the
@@ -1262,6 +1318,306 @@ Q11); the worker sends them. An error of the queue does not fail the answer
 | `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                                                                         |
 | `account_security_notice_sms`   | sms     | `1007000000000000015` | After a password reset or a password change (to the mobile number); after a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number). |
 | `account_security_notice_email` | email   | —                     | After a change of the e-mail address, to the old address.                                                                                                                                             |
+
+## Candidate profile
+
+The profile of a candidate (R1-12): the personal details, the address with the state, district and
+police station, the education list, the language list and the optional Aadhaar number. The data is
+in `candidate_profile` of `prb_central`, 1 row for each account. The name, the date of birth, the
+mobile number and the e-mail address come from the account of R1-06: the profile shows them, and
+only the routes of R1-06 change them. The Aadhaar number is stored encrypted with a key of
+`AADHAAR_ENC_KEYS` (see [Aadhaar keys](#aadhaar-keys)); an answer shows only its last 4 digits.
+
+The masters are 5 tables: the states, the commissionerates, the districts, the subdivisions and the
+police stations. A police station can have a commissionerate. The commissionerate is a master of
+its own: no route shows it and no address holds it. The subdivision is only a link between the
+district and the police station: an address does not hold it.
+
+There is no real master data yet. The real masters come later in a different change, with the same
+loader and the same file format (see [The masters loader](#the-masters-loader)). No row comes from
+the legacy system. The test file `packages/profile/test/fixtures/masters-test.json` has made-up
+rows only.
+
+### Profile routes
+
+All routes are in the candidate group under `/candidate/v1` and need a session (`401` without a
+valid session cookie). A `PUT` also needs the `Origin` of the portal (`403`); this check comes
+before the session check. The account is always the account of the session. Each body is strict:
+an unknown key, a missing key or a value of a wrong type gives `400` `bad_request`. A district or
+police station code must match `^[A-Z0-9]{1,16}$` and a state code must match `^IN-[A-Z0-9]{2}$`
+(else `400`). The answer of a `GET` of the profile and of each successful `PUT` is the profile view
+`PV`: `{ version, personal, contact, aadhaar, address, education, languages, completeSections }`.
+`aadhaar` is `null`, `{ "last4" }` or `{ "unreadable": true }` (the stored number does not
+decrypt). `completeSections` lists, in this order, the sections that are complete: `personal`,
+`contact` (always), `address`, `education`, `languages`.
+
+An address is
+`{ stateCode, line, districtCode, districtName, policeStationCode, policeStationName, postOffice, pinCode, railwayStation }`.
+The rule depends on the state:
+
+- West Bengal (`stateCode` is `IN-WB`): `districtCode` and `policeStationCode` are required, and
+  the police station must be in the district. `districtName` and `policeStationName` must be
+  `null`.
+- Another state: `districtName` and `policeStationName` are required free text (at most 100 code
+  points each). `districtCode` and `policeStationCode` must be `null`.
+
+The state must be an active state of the masters. The address in an answer has `state`,
+`district`, `districtName`, `subdivision`, `policeStation` and `policeStationName`: a master row is
+`{ code, nameEn, nameBn, active }`. The subdivision is the subdivision of the police station and is
+`null` for another state. No answer has the commissionerate.
+
+| Route                                          | Body                                                                                            | Answers                                                                                                                                |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /profile`                                 | —                                                                                               | `200` `PV`. An account with no row gets version `0` and no write. `Cache-Control: no-store`.                                           |
+| `PUT /profile/personal`                        | `{ version, fatherName, motherName, gender, category }`                                         | `200` `PV`. `gender`: `male`, `female`, `transgender`. `category`: `UR`, `SC`, `ST`, `OBC`, `EWS`.                                     |
+| `PUT /profile/address`                         | `{ version, permanent, communicationSameAsPermanent, communication }`                           | `200` `PV`. The address form is above. `communication` is `null` when the 2 addresses are the same.                                    |
+| `PUT /profile/education`                       | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time, except `other` (it can repeat). `year` from 1950 to the year of today in IST.       |
+| `PUT /profile/languages`                       | `{ version, items: [{ language, ability }] }`                                                   | `200` `PV`. `language`: `bengali`, `nepali`; `ability`: `read_write_speak`, `none`.                                                    |
+| `PUT /profile/aadhaar`                         | `{ version, aadhaar }`: 12 digits, or 3 groups of 4 digits with 1 space between them, or `null` | `200` `PV`. `null` removes the number. A bad number gives `422` `aadhaar_invalid`. A JSON number gives `400`.                          |
+| `GET /masters/states`                          | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active states, sorted by `nameEn`, then `code`.                                                |
+| `GET /masters/districts`                       | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active districts, sorted by `nameEn`, then `code`.                                             |
+| `GET /masters/districts/:code/police-stations` | —                                                                                               | `200` the active police stations of the active subdivisions of an active district; `404` when the district is not there or not active. |
+
+The masters routes have no cache: each request reads the database, so a master load shows at once.
+The district list has no state: the districts are the districts of West Bengal.
+
+### The version rule
+
+Each row has a `version`. A new account has version `0`, and each write adds 1. A `PUT` sends the
+version that the browser read. The order of the checks of a `PUT` is: `413`; `Origin` (`403`);
+session (`401`); body form (`400`); field rules (`422`); the read of the row; the masters (`422`,
+address only); then:
+
+- the values are the stored values: `200` with the current view, no write and no audit row (a retry
+  after a lost answer, also with an old version);
+- else the version is not the stored version: `409` `profile_changed`;
+- else the write, in 1 transaction (read committed) with the audit rows. When 2 changes of the same
+  row run at the same time, 1 writes and the other gets `409` (or `200` when its values are now the
+  stored values). Never 2 writes with the same version, never a `500`.
+
+The decryption of the stored Aadhaar number is not a check. A stored number that does not decrypt
+(its key ID is not in the key ring, or its bytes are wrong) never stops a request and never gives
+`500`:
+
+- a read gives `"aadhaar": { "unreadable": true }`;
+- the removal (`"aadhaar": null`) does not decrypt the number: it clears the 2 Aadhaar columns;
+- a new number replaces the stored number; an unreadable number is never the same as it;
+- a save of another section does not touch the 2 Aadhaar columns.
+
+The Aadhaar number is compared with the decrypted stored number: the same number writes nothing and
+makes no new encryption. Only a change encrypts it again, with the active key.
+
+### Profile error codes
+
+| Code                | Status | When                                                                                                                  |
+| ------------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| `bad_request`       | 400    | The body form is wrong, or a master code in the path has a wrong form.                                                |
+| `unauthorized`      | 401    | No valid session.                                                                                                     |
+| `forbidden`         | 403    | A `PUT` without the `Origin` of the portal.                                                                           |
+| `not_found`         | 404    | A police station list of a district that is not there or not active.                                                  |
+| `profile_changed`   | 409    | The `version` is not the stored version, and the values are not the stored values.                                    |
+| `payload_too_large` | 413    | A JSON body of more than 16384 bytes.                                                                                 |
+| `profile_invalid`   | 422    | A field fails a rule (also a master code). The body also has `fields` (see the field codes).                          |
+| `aadhaar_invalid`   | 422    | The Aadhaar number does not have 12 digits, starts with 0 or 1, or has a wrong Verhoeff check digit. No other detail. |
+| `internal_error`    | 500    | An error of the database or of Redis. No detail. A stored Aadhaar number that does not decrypt is not a cause.        |
+
+### Field codes
+
+An item of `fields` is `{ path, code }`. The path is the key of the field in the body, for example
+`fatherName`, `permanent.pinCode` or `items.1.level`. An item never holds the value.
+
+| Code                | When                                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required`          | The value is empty after the spaces at the 2 ends are removed.                                                                                                                |
+| `too_long`          | The text has more code points than the limit (`line` 200, `districtName` 100, `policeStationName` 100, `postOffice` 100, `railwayStation` 100, `board` 200, `rollNumber` 30). |
+| `name_invalid`      | A name has a character that the name rule of R1-06 does not allow, or a lone surrogate.                                                                                       |
+| `name_mixed_script` | A name has Latin and Bengali letters.                                                                                                                                         |
+| `value_not_allowed` | The value is not in the list of the field (`gender`, `category`, `level`, `language`, `ability`).                                                                             |
+| `invalid_character` | A free text has a control character, a lone surrogate or another character that is not allowed.                                                                               |
+| `pin_invalid`       | The PIN code is not 6 digits that do not start with 0.                                                                                                                        |
+| `year_out_of_range` | The year is before 1950 or after the year of today in IST.                                                                                                                    |
+| `too_many`          | A list has more than 10 items.                                                                                                                                                |
+| `duplicate`         | A `level` (not `other`) or a `language` is 2 times in the list.                                                                                                               |
+| `not_allowed`       | `communication` is not `null` while `communicationSameAsPermanent` is `true`, or a field is set that the state does not use.                                                  |
+| `master_unknown`    | The master code is not in the table.                                                                                                                                          |
+| `master_inactive`   | The master row is not active.                                                                                                                                                 |
+| `master_mismatch`   | The police station is not in the district.                                                                                                                                    |
+
+### Profile audit actions
+
+Each write is in `withAudit`: 1 `audit_event` row and the `audit_change` rows of the trigger, in 1
+transaction. The trigger writes the marker `{"redacted":true,"changed":true}` (or `false`) for
+`aadhaar_ciphertext`, never the bytes. A change of a row by SQL is in `audit_change` too, with the
+database user.
+
+| Action                     | Actor                    | `old_value` and `new_value`                                                                  |
+| -------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `profile.personal_update`  | `candidate`, the account | The changed keys of `fatherName`, `motherName`, `gender`, `category`.                        |
+| `profile.address_update`   | `candidate`, the account | The changed keys of `permanent`, `communicationSameAsPermanent`, `communication`.            |
+| `profile.education_update` | `candidate`, the account | `{ "education": [...] }`.                                                                    |
+| `profile.languages_update` | `candidate`, the account | `{ "languages": [...] }`.                                                                    |
+| `profile.aadhaar_set`      | `candidate`, the account | `{ "aadhaar": null }` or the marker, then the marker. Never the number or its digits.        |
+| `profile.aadhaar_remove`   | `candidate`, the account | The marker, then `{ "aadhaar": null }`.                                                      |
+| `master.load`              | `system`, no actor ID    | `new_value`: `{ file (sha256 of the file), inserted, updated }`; `reason` is the `--reason`. |
+
+An address value has the 9 keys of the address form. The subdivision has no key in it: it is only
+in `audit_change`, as a column of the row. The object of a profile action is `candidate_profile`
+with the account ID; `ip`, `device` and `request_id` come from the request. The object of
+`master.load` is `master`.
+
+### Profile log events
+
+A line has the base fields of the logger and the fields below only. No line holds a value of the
+profile, a name, a mobile number, an e-mail address, the Aadhaar number or its digits, a
+ciphertext or a key.
+
+| Event                    | Level | Fields                                                                           | What it means                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------ | ----- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profile_updated`        | info  | `accountId`, `section`, `result` (`changed` or `unchanged`), `requestId`         | A `PUT` gave `200`.                                                                                                                                                                                                                                                                                                                                 |
+| `profile_conflict`       | info  | `accountId`, `section`, `requestId`                                              | A `PUT` gave `409` `profile_changed`.                                                                                                                                                                                                                                                                                                               |
+| `profile_update_failed`  | error | `accountId`, `section`, `changeCommitted`, `errorName`, `errorCode`, `requestId` | A `PUT` gave `500`.                                                                                                                                                                                                                                                                                                                                 |
+| `profile_read_failed`    | error | `errorName`, `errorCode`, `requestId`                                            | A `GET` of the profile or of a masters list gave `500` (database or Redis).                                                                                                                                                                                                                                                                         |
+| `aadhaar_decrypt_failed` | error | `accountId`, `keyId` (the stored key ID), `requestId`                            | The stored number does not decrypt: its key ID is not in `AADHAAR_ENC_KEYS`, or the bytes or the row are not the bytes of the encryption. The answer is not `500`: the view has `{ "unreadable": true }`. The line comes at most 1 time for each request. The operator puts the old key back in the ring, or the candidate enters the number again. |
+
+### The masters loader
+
+```sh
+pnpm --filter @prb/profile cli masters load --file <path> --reason <text>
+```
+
+The loader uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`, as `cli migrate` of `@prb/db`).
+The file is JSON with 5 lists: `states`, `commissionerates`, `districts`, `subdivisions` and
+`policeStations`. The format is in [The masters file](#the-masters-file). The loader checks the
+lists and writes them in this order: states, commissionerates, districts, subdivisions, police
+stations. A row comes after the rows it names. The file must have each row of the tables: the
+loader never deletes a row (a row is made inactive with `"active": false`), and it never moves a
+row to another parent. All changes are in 1 transaction with 1 `master.load` audit event; a file
+that changes nothing writes nothing. The load takes the lock of the masters, so a save of an
+address waits for it and then checks the new rows.
+
+The output is 1 JSON line. On success, exit code 0 and on stdout:
+`{"event":"masters_loaded","inserted":<n>,"updated":<n>,"unchanged":<n>}`. On failure, exit code
+1 and on stderr: `{"event":"masters_load_failed","error":<code>,"row":<code of the row or null>}`.
+The row is a code only when it has the form of a code; a code that is not safe to print is `null`.
+
+| Error                             | When                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `reason_required`                 | No `--reason`, or an empty reason or only white space.                                                                          |
+| `master_file_invalid`             | No `--file`, the file cannot be read, or it is not JSON of the form of the file (a missing list, an unknown key, a wrong type). |
+| `master_code_invalid`             | The code of a state does not match `^IN-[A-Z0-9]{2}$`, or the code of another row does not match `^[A-Z0-9]{1,16}$`.            |
+| `master_name_invalid`             | `nameEn` or `nameBn` is empty, has only white space, has a lone surrogate, or has more than 100 code points.                    |
+| `master_duplicate`                | A code is 2 times in the same list.                                                                                             |
+| `master_parent_unknown`           | The `districtCode` of a subdivision or the `subdivisionCode` of a police station is not in the file.                            |
+| `master_row_missing`              | A row of the tables is not in the file.                                                                                         |
+| `master_parent_changed`           | The file gives a row another parent.                                                                                            |
+| `master_wb_required`              | The state `IN-WB` is not in `states`, or it is not active.                                                                      |
+| `master_commissionerate_unknown`  | The `commissionerateCode` of a police station is not in `commissionerates`.                                                     |
+| `master_commissionerate_inactive` | The `commissionerateCode` of a police station is a commissionerate that is not active.                                          |
+| `master_load_failed`              | A wrong command, or another error (for example of the database). No detail.                                                     |
+
+#### The masters file
+
+The file is 1 JSON object with exactly these 5 keys, each a list: `states`, `commissionerates`,
+`districts`, `subdivisions` and `policeStations`. A missing key, an unknown key or a list that is
+not a list gives `master_file_invalid`. A list can be empty, except `states`, which must have the
+row `IN-WB`.
+
+Each row has `code`, `nameEn`, `nameBn` and `active`. A subdivision also has `districtCode`. A
+police station also has `subdivisionCode` and, if it has one, `commissionerateCode`.
+
+- **Codes.** Each code is a JSON string. A state code is the ISO 3166-2:IN code and must match
+  `^IN-[A-Z0-9]{2}$`, for example `IN-WB`. Each other code must match `^[A-Z0-9]{1,16}$`. A code
+  that is a number in the source data is written as text, for example `"17"`. The system compares
+  codes as text, so `"17"` and `"017"` are 2 codes.
+- **Names.** `nameEn` and `nameBn` are required and not empty. Each has 1 to 100 code points and
+  is stored in NFC. A missing or `null` `nameBn` gives `master_file_invalid`. `nameBn` can hold
+  the English name until the Board gives the Bengali name.
+- **Commissionerate.** `commissionerateCode` is optional: a string, or `null`. No key and `null`
+  mean "no commissionerate". A police station can name only an active commissionerate of the same
+  file. To close a commissionerate, 1 file makes it inactive and removes it from each police
+  station.
+- **West Bengal.** The row `IN-WB` must be in `states` and must be active
+  (`master_wb_required`).
+- **The tables are complete.** The file must hold each row of the tables (`master_row_missing`).
+  A row is closed with `"active": false`, never removed. A row never moves to another parent
+  (`master_parent_changed`).
+
+Example of a file, with made-up rows:
+
+```json
+{
+  "states": [
+    { "code": "IN-WB", "nameEn": "West Bengal", "nameBn": "পশ্চিমবঙ্গ", "active": true },
+    { "code": "IN-AS", "nameEn": "Assam", "nameBn": "আসাম", "active": true }
+  ],
+  "commissionerates": [
+    {
+      "code": "17",
+      "nameEn": "Test Commissionerate Seventeen",
+      "nameBn": "পরীক্ষা কমিশনারেট সতেরো",
+      "active": true
+    }
+  ],
+  "districts": [
+    { "code": "TD1", "nameEn": "Paschim Bardhaman", "nameBn": "পশ্চিম বর্ধমান", "active": true }
+  ],
+  "subdivisions": [
+    {
+      "code": "TS11",
+      "districtCode": "TD1",
+      "nameEn": "Asansol Sadar",
+      "nameBn": "আসানসোল সদর",
+      "active": true
+    }
+  ],
+  "policeStations": [
+    {
+      "code": "TP111",
+      "subdivisionCode": "TS11",
+      "commissionerateCode": "17",
+      "nameEn": "Asansol (North)",
+      "nameBn": "আসানসোল (উত্তর)",
+      "active": true
+    }
+  ]
+}
+```
+
+### The profile screens of the portal
+
+The portal shows the profile at `/profile` and `/bn/profile` (p08). `?edit=<form>` opens a form in
+place of the read view of its section: `personal`, `address`, `education`, `languages` or
+`aadhaar`. `?edit=aadhaar&remove=1` asks the candidate to confirm the removal of the Aadhaar
+number. The address form has a state select (the active states of `GET /masters/states`). For
+`IN-WB` the form shows a district select and a police station select (the stations of the chosen
+district). For another state it shows 2 text fields, the district name and the police station
+name. There is no subdivision select. The Aadhaar field is always empty: the page never gets the
+full number, and it shows only `XXXX XXXX` and the last 4 digits. When the stored number does not
+decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, and the candidate
+can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
+`sessionStorage`, no URL); the form clears the field after a save.
+
+| Variable            | Values                                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CANDIDATE_API_URL` | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it. |
+
+The browser calls the candidate group on the origin of the portal. The CDN or the ingress must send
+each request whose path starts with `/candidate/v1/` to the candidate group, and each other path
+to the portal. So the session cookie `__Host-prb_session` and the `Origin` rule work with 1 origin.
+
+#### The profile browser tests
+
+```sh
+pnpm build
+pnpm --filter portal exec playwright test --project=profile
+```
+
+The project `profile` needs Docker. Its setup project starts PostgreSQL (all central migrations),
+Redis, the candidate group, the OTP service, the notification worker with the fake adapters and a
+proxy of 1 origin on `http://localhost:3100`, which does the work of the CDN. New Aadhaar keys are
+made at each run. The tests run one at a time on 1 database; each test starts with no account and
+the test masters. To use a Chromium that is already installed, set `PLAYWRIGHT_CHROMIUM_PATH`.
+`pnpm --filter portal test:e2e` runs this project with the other browser tests of the portal.
 
 ## Staff accounts
 
@@ -1663,10 +2019,157 @@ The engine uses these proposals. They are not owner decisions yet.
   Board can confirm the rule of the advertisements.
 - **Q2. No age band.** When no band applies to the candidate, the age rule does not meet, with the
   reason `no_band`. The test candidates of R1-10 must show this configuration gap before publish.
-- **Q4. Service length.** Service start is the reference date minus the years, then the months,
-  then the days. R1-10 compares the 2024 drives with the legacy results.
+- **Q4. Service length.** Owner decision O4 (2026-12-08): whole years, as legacy. `min_service`
+  compares the service years with the limit (a limit has 0 months and 0 days).
+  `min_age_after_service` meets when the candidate is born on or before the reference date minus
+  (the minimum age + the service years). The months and days of the service are not used. The
+  exact-length mode is removed. Owner rule (2026-12-09), "normal band wins": when the band that
+  applies has a service rule and the birth date is inside the normal band (the first later band
+  without a service rule whose `when` is true), the normal band applies and no service rule is in
+  the result. A service band only extends the upper age limit.
 - **Q5. A rule that does not apply.** An eligibility rule whose `when` is false is not in the
   result list.
+
+## Drive configuration
+
+A drive configuration is a versioned file in git (design §8.3). The file holds the facts of the
+drive and the rules of `@prb/rules`. It holds no SQL text and no procedure name: a key that the
+format does not know is refused. Before a version goes live, its test candidates must give the
+expected results (design §8.4). Then the command `record` stores the version in the central
+database, with audit rows.
+
+### The files
+
+| Path                                            | Content                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `drives/<driveCode>/v<version>.json`            | The configuration. Written by hand; Prettier format.                                               |
+| `drives/<driveCode>/v<version>.candidates.json` | The made-up test candidates of the version, with the expected result of each. No real person data. |
+| `drives/<driveCode>/v<version>.report.json`     | The committed runner report of the version. The browser test compares with it.                     |
+| `drives/open-points.json`                       | The questions for the owner (O1 to O20) and the owner decisions.                                   |
+
+The 4 drives of design §11.4 are `kp_si_2023` (exam 31), `kp_cons_2024` (exam 32),
+`wbp_si_2024` (exam 33) and `wbp_cons_2024` (exam 34). Their test candidates are the acceptance
+tests of `@prb/drives`. The `*.candidates.json` and `*.report.json` files of these 4 drives are
+generated (`pnpm --filter @prb/drives candidates:write`) from the tables in
+`packages/drives/test/acceptance/tables/`. Do not change them by hand.
+
+### The configuration file
+
+Root keys: `formatVersion` (`1`), `driveCode`, `version`, `names` (`en`, `bn`), `advertisementNo`,
+`opensAt`, `closesAt`, `editWindow` (optional: `opensAt`, `closesAt`, `maxEdits`),
+`ageReferenceDate`, `esahaj` (`enabled`, `chargePaise`) and `rules` (a `@prb/rules` configuration;
+the error paths get the prefix `rules.`).
+
+- `driveCode`: `^[a-z][a-z0-9_]{0,52}$`, equal to the folder name. `version`: 1 to 999,999, equal
+  to `<n>` of the file name `v<n>.json`. `rules.version` is `<driveCode>.v<version>`.
+- A date-time is `YYYY-MM-DDTHH:mm:ss+05:30`. `closesAt` is after `opensAt`. The edit window
+  opens after `closesAt` of the drive. `maxEdits` is 1 to 10. `ageReferenceDate` is equal to
+  `rules.age.referenceDate`, and `rules.age` is required.
+- `names.en`, `names.bn`: 200 code points or less, no space at the start or the end. Each text is
+  Unicode NFC. `advertisementNo`: `^[A-Za-z0-9/._-]{1,64}$`.
+- Each fee row has the channel `online`. The channel `esahaj` is present when `esahaj.enabled` is
+  true, and is equal to `chargePaise`. No other channel. Amounts are in whole paise.
+- Limits: 1,048,576 bytes, UTF-8 without a byte order mark and without a byte `00`, strict JSON,
+  nesting 64 levels, no key 2 times in 1 object.
+
+An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
+by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,
+`invalid_file_name`, `invalid_json`, `too_deep`, `duplicate_key`, `unknown_key`, `missing`,
+`invalid_value`, `not_nfc`, `unsupported_format_version`, `file_name_mismatch`, `missing_label`,
+`too_long`, `invalid_timezone`, `invalid_datetime`, `invalid_date`, `closes_before_opens`,
+`edit_before_close`, `reference_date_mismatch`, `rules_version_mismatch`,
+`esahaj_channel_mismatch`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
+canonical text (RFC 8785) of the file.
+
+### The candidate file and the report
+
+The candidate file `v<n>.candidates.json` has `formatVersion`, `driveCode` and `version` (equal to
+the configuration), `gapFields` (0 to 8 `pick_list` or `yes_no` fields for the gap check), the
+optional `notConfigured` (legacy rules that the parts cannot express, each with an open point) and
+`candidates` (1 to 5,000; the file has 8,388,608 bytes or less). Each candidate has `id`, an
+optional `note`, `values` and `expected` (required: `overall`, `ageResult`, `bandId`, `fee`;
+optional: `limits`, `rules`, `failedRules`, `unknownRules`, `fieldErrors`, `visibleFields`,
+`requiredFields`, `requiredDocuments`). The runner compares only the keys that are present. A
+candidate whose engine result can differ from the legacy result has `openPoint` and `legacy` (the
+legacy result, or `null` when there is none). A value of a field with a person-data format
+(`name_en`, `name_bn`, `mobile_in`, `email`) and the key `aadhaar` give
+`personal_data_not_allowed`.
+
+`drive-config check <file>` prints the report (JSON) on stdout. The report has `status`, the
+counts, `results` (the result of each candidate), `mismatches`, `openPointResults` (the engine
+result, the legacy result and `differsFromLegacy`), `gaps` (a combination of the gap fields with
+no age band or no fee row), `notConfigured` and `errors`. A difference from the legacy result does
+not fail the check: it is in `openPointResults`, never hidden.
+
+| Exit code | `check`                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------- |
+| 0         | `passed`.                                                                                 |
+| 1         | `failed`: 1 or more mismatches or gaps.                                                   |
+| 2         | `invalid_file`, `invalid_config`, `file not found`, `invalid_file_name` or a usage error. |
+
+A path that is not absolute is resolved against the folder where you started `pnpm` (`INIT_CWD`).
+The file must be `<root>/<driveCode>/v<n>.json`. `--root <dir>` sets another drives root (the
+default is `drives/`).
+
+### Make a new version
+
+1. Copy `drives/<code>/v<n>.json` to `v<n+1>.json`. Change `version` and `rules.version`, then the
+   rules. Do not change the file of a recorded version.
+2. Write `v<n+1>.candidates.json`: the candidates of the change, with the expected result of each
+   from the advertisement (not from the engine).
+3. Run `pnpm --filter @prb/drive-config cli check drives/<code>/v<n+1>.json` until the exit code is 0. A gap is a combination with no age band or no fee row: change the configuration.
+4. Commit the files through a pull request.
+5. After the merge, run `record` (runbook 9).
+
+### The table `drive_config_version`
+
+The central table `drive_config_version` holds 1 row for each recorded version: `drive_code`,
+`version`, `content_hash`, `content` (the canonical text), `rules_version`, `recorded_at` and
+`recorded_by` (the database login). The primary key is (`drive_code`, `version`). The drive must
+have a `drive_database` row. Check constraints keep the hash equal to the SHA-256 of `content`.
+The table accepts `INSERT` only: a trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` for each
+login, also for the owner. `prb_app` can only read it. `prb_read` has no right. Only `record`
+with the migration login writes it.
+
+`@prb/drive-config/read` gives the read functions for the `prb_app` login:
+`readConfigVersion(db, driveCode, version)` (the configuration of a version, after a check of the
+hash and a new load; codes `drive_not_found`, `version_not_found`, `content_hash_mismatch`,
+`invalid_content`) and `latestConfigVersion(db, driveCode)` (the highest version, or `null`).
+
+### Audit rows
+
+Each recorded version writes 2 audit rows in the same transaction: the `audit_change` row of the
+trigger `audit_row` (the new row), and 1 `audit_event` row with `action` `drive_config.recorded`,
+`object_type` `drive_config`, `object_id` `<code>/<version>`, `new_value`
+`{ driveCode, version, contentHash }`, `actor_id` from `--actor`, `actor_role` `system` (a
+command-line run with the migration login) and `reason` from `--reason`. Nothing checks the
+`--actor` value until R1-29; the real login is in `db_user` (`prb_migrator`) of the 2 rows. A
+repeated run of the same version writes no row.
+
+### Limits
+
+- `--actor` is a temporary record of the staff member. The command does not check the person: the
+  real login is the database login (`prb_migrator`) in `db_user` of the 2 audit rows. R1-29
+  replaces it with the staff login and the 2-person approval. There is no 2-person approval yet.
+- The `audit_event` row has no IP address and no device (a command has no request).
+- The state list of the 4 drives has only 2 codes (`36` West Bengal, and `10` for another state)
+  until the masters of R1-12.
+- `names.bn` and the Bengali labels of the 4 drives are made up. A Bengali reader of the Board
+  checks them before go-live.
+- The fee is in paise. `formatMoney` of `@prb/ui` takes rupees.
+
+### Open points
+
+The open points for the owner are in [drives/open-points.json](drives/open-points.json) (O1 to
+O20). Each has the source, the drives, what the files do now, the options, a recommendation of the
+planner and, once the owner answers, a `decision` (`date` and `text`). The owner decided each point
+on 2026-12-08: O4 = B (whole years of service, see Q4), O12 follows O4, the others A. O20 (the
+eligibility for each vacancy type) is for R1-11 and R1-22.
+`pnpm --filter @prb/drive-config cli open-points` prints them as Markdown, with the line
+`Decision (<date>): <text>` (or `Decision: open`). Each point shows the
+test candidates whose engine result differs from the legacy result (at most 10 ids, then the
+number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
+of the root is not valid (1 line on stderr for each error).
 
 ## Database operations (runbook)
 
@@ -1716,12 +2219,41 @@ The engine uses these proposals. They are not owner decisions yet.
 8. `cli bootstrap` needs a superuser-like login (it makes roles and databases). A managed
    PostgreSQL service can restrict role attributes. This is an open point: check it before the
    first deployment.
+9. **Record a configuration version.** After the merge of a new version, run
+   `pnpm --filter @prb/drive-config cli record drives/<code>/v<n>.json --actor <staff id> --reason <text>`
+   (after `pnpm build`). Set `MIGRATION_DATABASE_URL` (the `postgres://` URL of `prb_migrator`).
+   The command checks the file and runs the test candidates before it connects. For version 1 of a
+   new drive it makes the drive database (`drive <code>: created (prb_drive_<code>)`). Then it
+   prints `drive <code> version <n>: recorded`, or `drive <code> version <n>: already recorded`
+   when the same version with the same content hash is there (no row is written). It locks the
+   drive for the whole run, so 2 runs at the same time give 1 row. Exit code 0, or 1 with these
+   lines on stderr:
+   - `<path>: <code>`: the configuration file has an error. `test_candidates_missing`, or
+     `test_candidates_failed (failed: <n>, gaps: <n>)` with 1 line for each mismatch and gap: run
+     `check` and repair the files. Nothing is written.
+   - `drive <code>: drive_not_found`: a version above 1 of a drive that has no database. Record
+     version 1 first.
+   - `drive <code>: drive_not_ready`: the `drive_database` row is in the state `creating` (see
+     entry 6), or in the state `failed` and the version is above 1. For a `failed` row, run
+     `record` for version 1 again: it makes the drive database again (the retry of
+     `create-drive`). Do not change the row by hand without the project owner.
+   - `drive <code> version <n>: version_conflict`: the version is recorded with another content
+     hash. A recorded version never changes: make a new version `v<n+1>.json` with the change.
+   - `drive <code> version <n>: version_gap (expected <m>)`: the versions are recorded in order.
+     Record version `<m>` first.
+   - `not_migration_login`: the URL is not a login of `prb_owner`. Use `prb_migrator`.
+   - `database_unavailable`, or `database_unavailable (<code>)` with a code such as
+     `ECONNREFUSED`: the server does not answer. Run it again later.
+   - `busy`: another `record` of the drive held the lock for 120 s. Run it again.
+   - `drive_exists: <code>` (a `create-drive` of the same drive ran at the same time),
+     `record_failed (SQLSTATE <state>)` or `unexpected error`: nothing is recorded. Find the cause
+     (the SQLSTATE), then run it again.
 
-9. This release (R1-06) adds the role `prb_otp_dir`. Run `cli bootstrap` with
-   `PRB_OTP_DIR_PASSWORD` **before** `cli migrate`: the migration `0007_candidate_account` grants
-   rights to that role, and `cli bootstrap` fails without the setting.
+10. This release (R1-06) adds the role `prb_otp_dir`. Run `cli bootstrap` with
+    `PRB_OTP_DIR_PASSWORD` **before** `cli migrate`: the migration `0007_candidate_account` grants
+    rights to that role, and `cli bootstrap` fails without the setting.
 
-10. The Redis of `REDIS_URL` that holds the sessions (R1-06) must run with
+11. The Redis of `REDIS_URL` that holds the sessions (R1-06) must run with
     `maxmemory-policy noeviction` (owner review 3 of R1-06). Check it before the first deployment
     of R1-06: `CONFIG GET maxmemory-policy` (or the setting of the managed service). The session
     generation keys `sess:gen:<h>` have no TTL. With an evicting policy (`allkeys-*`), Redis can
@@ -1732,7 +2264,7 @@ The engine uses these proposals. They are not owner decisions yet.
     before their end. When the memory is full, `noeviction` makes a write fail with an error and
     removes no key.
 
-11. **The first super admin** (R1-07). Run
+12. **The first super admin** (R1-07). Run
     `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>` 1 time, after
     `migrate`. It uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`) and the `ARGON2_*`
     settings, and writes 1 audit event `staff.bootstrap_super_admin`. When an active super admin
@@ -1744,13 +2276,13 @@ The engine uses these proposals. They are not owner decisions yet.
     stop the command. The command disables that account and makes the new one in the same
     transaction (the same e-mail is allowed). Do not keep the output in a ticket, a chat or a log.
 
-12. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
-    `maxmemory-policy noeviction`, as in point 10. The generation keys `staff:sess:gen:<h>` have
+13. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
+    `maxmemory-policy noeviction`, as in point 11. The generation keys `staff:sess:gen:<h>` have
     no TTL: when Redis removes one, a session that a disable, a 2FA reset or a password change
     ended can come back. The other staff keys (sessions, pending logins, tries, locks, the last
     TOTP step) also must not be removed before their end.
 
-13. **Do not change `STAFF_TOTP_KEY` after the first enrolment** (R1-07, open question Q7). The key
+14. **Do not change `STAFF_TOTP_KEY` after the first enrolment** (R1-07, open question Q7). The key
     encrypts each stored authenticator secret and makes the hashes of the recovery codes. With a
     new key, no stored secret can be read and no recovery code matches: each staff member must
     then get a 2FA reset (`POST /admin/v1/staff/:id/totp-reset`) and enrol again, and the super
@@ -1758,10 +2290,10 @@ The engine uses these proposals. They are not owner decisions yet.
     stored text has the version mark `v1.`, so a later item can add a key ID and a re-encrypt job.
     Keep the key in the secret manager with a backup.
 
-14. **The deployment order of R1-07.** (a) `pnpm --filter @prb/db migrate`: the migration of the
+15. **The deployment order of R1-07.** (a) `pnpm --filter @prb/db migrate`: the migration of the
     staff tables. (b) Start the admin group (`API_GROUP=admin`) with the 3 new settings
     `CONSOLE_ORIGIN`, `STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` from the secret manager. An
-    admin group without them does not start. (c) Run `create-super-admin` 1 time (point 11). The
+    admin group without them does not start. (c) Run `create-super-admin` 1 time (point 12). The
     candidate group needs none of the new settings.
 
 ## Source control

@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./app": {
+      "types": "./dist/app.factory.d.ts",
+      "default": "./dist/app.factory.js"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/main.js",
@@ -23,6 +29,7 @@
     "@prb/config": "workspace:*",
     "@prb/http": "workspace:*",
     "@prb/notify": "workspace:*",
+    "@prb/profile": "workspace:*",
     "@prb/staff": "workspace:*",
     "bullmq": "^6.7.10",
     "class-transformer": "^0.5.1",

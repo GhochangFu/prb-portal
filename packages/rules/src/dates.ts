@@ -62,32 +62,3 @@ export function minusYears(date: CivilDate, years: number, feb29: 'back' | 'forw
   }
   return { y, m: date.m, d: date.d };
 }
-
-/** Goes back whole months. A day that the month does not have moves to the last day. */
-export function minusMonths(date: CivilDate, months: number): CivilDate {
-  const index = date.y * 12 + (date.m - 1) - months;
-  const y = Math.floor(index / 12);
-  const m = index - y * 12 + 1;
-  return { y, m, d: Math.min(date.d, daysInMonth(y, m)) };
-}
-
-/** Goes back whole days. */
-export function minusDays(date: CivilDate, days: number): CivilDate {
-  let { y, m, d } = date;
-  let left = days;
-  while (left > 0) {
-    if (d > left) {
-      d -= left;
-      left = 0;
-    } else {
-      left -= d;
-      m -= 1;
-      if (m === 0) {
-        m = 12;
-        y -= 1;
-      }
-      d = daysInMonth(y, m);
-    }
-  }
-  return { y, m, d };
-}

@@ -22,6 +22,14 @@ import type { StaffAppOptions } from './staff/staff.runtime.js';
 
 export type { AccountAppOptions } from './account/account.runtime.js';
 export type { StaffAppOptions } from './staff/staff.runtime.js';
+// The entry api/app (in the form of otp/app): the portal e2e setup starts the candidate group in its
+// own process with these 2 functions.
+export { loadApiConfig } from './config.js';
+export type { ApiConfig } from './config.js';
+
+// The largest JSON body of the candidate group, in bytes (R1-12). A larger body gets 413
+// payload_too_large from SafeErrorFilter.
+export const CANDIDATE_BODY_LIMIT_BYTES = 16384;
 
 export interface CreateAppOptions {
   // Extra modules for this app only (tests).
@@ -84,6 +92,11 @@ export async function createApp(
   app.use(helmet());
   // No browser or CDN keeps an answer of the API (TC-R1-06-111, TC-R1-07-51).
   app.use(noStore);
+  if (config.apiGroup === 'candidate') {
+    // In place of the JSON parser of Nest (limit 100 KB): Nest does not add its own JSON parser
+    // when one is there.
+    app.useBodyParser('json', { limit: CANDIDATE_BODY_LIMIT_BYTES });
+  }
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

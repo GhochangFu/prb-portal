@@ -273,6 +273,19 @@ describe('TC-R1-09-13 checks the years of an age band', () => {
     expect(errorsOf(band)).toEqual([error('age.bands[5].minService.months', 'invalid_value')]);
   });
 
+  // Owner decision O4 (2026-12-08, PR #36): the service limit is whole years; the engine does not
+  // read the months and the days of the service, so a limit with months or days is refused.
+  it.each([
+    ['months', { years: 3, months: 6, days: 0 }],
+    ['days', { years: 3, months: 0, days: 1 }],
+  ])('refuses a service limit with %s (whole years only)', (key, minService) => {
+    const band = withBand({
+      minService,
+      serviceFields: { years: 'service_years', months: 'service_months', days: 'service_days' },
+    });
+    expect(errorsOf(band)).toEqual([error(`age.bands[5].minService.${key}`, 'invalid_value')]);
+  });
+
   it('needs serviceFields when the band has minService', () => {
     const band = withBand({ minService: { years: 3, months: 0, days: 0 } });
     expect(errorsOf(band)).toEqual([error('age.bands[5].serviceFields', 'invalid_value')]);

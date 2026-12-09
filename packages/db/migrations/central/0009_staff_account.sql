@@ -100,9 +100,10 @@ grant select (id, email, name, role, status, password_must_change, first_passwor
 grant select on staff_permission_grant to prb_read;
 grant select (id, account_id, created_at, used_at) on staff_recovery_code to prb_read;
 
--- The trigger function of each data table, as in 0006, with a longer redaction list: the 3 secret
--- columns of the staff tables (packages/db/src/audit-triggers.ts, REDACTION_STEPS, makes the same
--- text). Only the central database gets this list: a drive database keeps the list of 0006. No
+-- The trigger function of each data table, as in 0008_candidate_profile, with a longer redaction
+-- list: the list of 0008 and the 3 secret columns of the staff tables
+-- (packages/db/src/audit-triggers.ts, REDACTION_LISTS, makes the same text). Only the central
+-- database gets this list: a drive database keeps the list of 0006. No
 -- dynamic SQL, and no comment in the body (see 0006). The rights stay as 0002 set them.
 create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
@@ -142,8 +143,10 @@ begin
   end if;
   for v_column in
     select r.column_name
-      from (values ('candidate_account', 'password_hash'), ('staff_account', 'password_hash'),
-              ('staff_account', 'totp_secret_enc'), ('staff_recovery_code', 'code_hash')) as r(table_name, column_name)
+      from (values ('candidate_account', 'password_hash'),
+          ('candidate_profile', 'aadhaar_ciphertext'), ('staff_account', 'password_hash'),
+          ('staff_account', 'totp_secret_enc'), ('staff_recovery_code', 'code_hash'))
+          as r(table_name, column_name)
      where r.table_name = TG_TABLE_NAME::text
   loop
     v_changed := TG_OP <> 'UPDATE' or (v_old -> v_column) is distinct from (v_new -> v_column);
@@ -167,8 +170,8 @@ begin
 end $$;
 
 -- The check of 0006 with the digest of the body above. The migration runner runs the same check
--- as a fixed text (audit-triggers.ts) with the digest of the newest applied step of the
--- database. The rights stay as 0002 set them.
+-- as a fixed text (audit-triggers.ts) with the digest of the newest applied redaction list of
+-- the database. The rights stay as 0002 set them.
 create or replace function audit_trigger_problems() returns table (table_name text, problem text)
   language sql stable set search_path = pg_catalog, pg_temp
 as $$
@@ -242,7 +245,7 @@ as $$
             'extra_float_digits=1']::text[]
           and pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.btrim(
                 pg_catalog.regexp_replace(p.prosrc, '[[:space:]]+', ' ', 'g')), 'UTF8')), 'hex')
-              = '98546c7a86051339232434134acee3b0cfaff00c3390dba2352252a363453022')
+              = 'd30dd6acafe0a899f9fa7008d8daa10b333f3071c3766b06bc0d515ff2bcd6df')
   ) as r
   order by r.table_name collate "C", r.problem collate "C"
 $$;
