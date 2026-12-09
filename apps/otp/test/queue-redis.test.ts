@@ -4,6 +4,7 @@
 // Redis with a password. Each test has a new BullMQ prefix P and starts with FLUSHALL on RA and
 // RQ. The apps use the real clock.
 import { randomBytes } from 'node:crypto';
+import type { Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import {
@@ -281,7 +282,7 @@ describe('the OTP service and the queue Redis (R1-39)', () => {
     const o = await otpApp(rq.url, false);
     await o.app.listen(0, '127.0.0.1');
     expect(Date.now() - started).toBeLessThanOrEqual(5000);
-    const { port } = o.app.getHttpServer().address() as AddressInfo;
+    const { port } = (o.app.getHttpServer() as HttpServer).address() as AddressInfo;
     const base = `http://127.0.0.1:${String(port)}`;
 
     const down = await request(base).get('/health');
