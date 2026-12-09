@@ -100,6 +100,17 @@ function reasonOf(reason: string | undefined): string {
   return reason;
 }
 
+// The last_super_admin check protects only a super admin that can log in: active, and no first
+// password or a first password that has not ended (the rule of countUsableSuperAdmins). A super
+// admin whose first password ended can be disabled or changed.
+function isUsableSuperAdmin(account: StaffAccount, at: Date): boolean {
+  return (
+    account.role === 'super_admin' &&
+    account.status === 'active' &&
+    (account.firstPasswordExpiresAt === null || account.firstPasswordExpiresAt > at)
+  );
+}
+
 // A super admin never changes the own account.
 function notSelf(call: AdminCall, id: string): void {
   if (call.actor.id === id) throw refused(409, 'self_change_refused');
@@ -245,7 +256,7 @@ export class StaffAdminService {
           if (target.status === to) throw noChange();
           if (
             to === 'disabled' &&
-            target.role === 'super_admin' &&
+            isUsableSuperAdmin(target, now()) &&
             (await countUsableSuperAdmins(trx, now())) <= 1
           ) {
             throw refused(409, 'last_super_admin');
@@ -426,11 +437,7 @@ export class StaffAdminService {
       if (target.role !== first.role) throw new StaleTarget();
       if (target.role === role) throw noChange();
       if ((await activeGrantsOf(trx, id)).length > 0) throw refused(409, 'grants_exist');
-      if (
-        target.role === 'super_admin' &&
-        target.status === 'active' &&
-        (await countUsableSuperAdmins(trx, now())) <= 1
-      ) {
+      if (isUsableSuperAdmin(target, now()) && (await countUsableSuperAdmins(trx, now())) <= 1) {
         throw refused(409, 'last_super_admin');
       }
       if (!(await updateStaffRole(trx, { id, from: target.role, to: role, now: now() }))) {
