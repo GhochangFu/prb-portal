@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
 import { recordRequests } from './page-helpers';
-import { A1, A2, ADDR1, ADDR2, PERS1 } from './world';
+import { A1, A2, ADDR1, ADDR2, ADDR3, PERS1 } from './world';
 import { expect, test } from './fixtures';
 
 const EN = JSON.parse(
@@ -289,6 +289,46 @@ test.describe('the edit form of the address', () => {
       await expect(field).toHaveValue('');
     }
     await expect(group.locator('select')).toHaveCount(1);
+  });
+
+  test('TC-R1-12-69 (stored, another state) the form shows the stored names of the state', async ({
+    page,
+    world,
+  }) => {
+    await world.seedAccount(A2);
+    await world.logIn(page, A2);
+    const api = world.api(page);
+    expect((await api.put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
+    const address = {
+      version: 1,
+      permanent: ADDR3,
+      communicationSameAsPermanent: true,
+      communication: null,
+    };
+    expect((await api.put('address', address)).status()).toBe(200);
+
+    await page.goto('/profile?edit=address');
+    const group = page.getByRole('group', { name: 'Permanent address' });
+    const state = group.getByLabel('State');
+    const district = group.getByLabel('District');
+    const station = group.getByLabel('Police station');
+    await expect(state).toHaveValue(ADDR3.stateCode);
+    await expect(group.getByLabel(LINE)).toHaveValue(ADDR3.line);
+    for (const [field, name] of [
+      [district, ADDR3.districtName],
+      [station, ADDR3.policeStationName],
+    ] as const) {
+      await expect(field).toHaveJSProperty('tagName', 'INPUT');
+      await expect(field).toHaveValue(name);
+    }
+
+    // Another state: the 2 text fields are empty.
+    await state.selectOption({ label: 'Delhi' });
+    await expect(state).toHaveValue('IN-DL');
+    for (const field of [district, station]) {
+      await expect(field).toHaveJSProperty('tagName', 'INPUT');
+      await expect(field).toHaveValue('');
+    }
   });
 
   test('TC-R1-12-75 a stored HTML text shows as text', async ({ page, world }) => {
