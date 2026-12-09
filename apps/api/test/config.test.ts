@@ -253,6 +253,7 @@ describe('loadApiConfig, candidate accounts', () => {
     // group reads none: a bad value or no value is not seen.
     const admin = loadApiConfig({
       ...without(s1(), 'AADHAAR_ENC_ACTIVE_KEY_ID'),
+      ...staffTestEnv(),
       API_GROUP: 'admin',
       AADHAAR_ENC_KEYS: 'x',
     });

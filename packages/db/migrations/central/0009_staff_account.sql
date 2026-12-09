@@ -145,8 +145,8 @@ begin
     select r.column_name
       from (values ('candidate_account', 'password_hash'),
           ('candidate_profile', 'aadhaar_ciphertext'), ('staff_account', 'password_hash'),
-          ('staff_account', 'totp_secret_enc'), ('staff_recovery_code', 'code_hash'))
-          as r(table_name, column_name)
+          ('staff_account', 'totp_secret_enc'),
+          ('staff_recovery_code', 'code_hash')) as r(table_name, column_name)
      where r.table_name = TG_TABLE_NAME::text
   loop
     v_changed := TG_OP <> 'UPDATE' or (v_old -> v_column) is distinct from (v_new -> v_column);
