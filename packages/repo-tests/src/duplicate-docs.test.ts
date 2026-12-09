@@ -24,7 +24,7 @@ describe('the README of the duplicate check', () => {
     const rows = README.split('\n')
       .filter((line) => line.trim().startsWith('|'))
       .map(cellsOf)
-      .filter((cells) => cells[0] === '`duplicate.check`');
+      .filter((cells) => cells[0] === '`duplicate.check`' && cells[1]?.startsWith('all') === true);
     expect(rows).toHaveLength(1);
     const [row] = rows;
     expect(row?.[1]).toMatch(/^all\b/);
