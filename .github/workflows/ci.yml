@@ -88,12 +88,34 @@ jobs:
 
   # Unit and integration tests with real PostgreSQL 16 and Redis 7 (job services), then the
   # browser tests of the 2 web apps. Some integration tests start their own containers
-  # (Testcontainers) because they stop the service during the test. The job took 27 to 29 min
-  # after R1-12 and R1-10, and more than 30 min on main after both. The limit is 45 min until the
-  # job is split or made faster (see the CI note in ROADMAP.md).
+  # (Testcontainers) because they stop the service during the test. The tests run in 4 parallel
+  # jobs (matrix `group`), each on its own runner with its own PostgreSQL and Redis and the same
+  # environment. A group takes its packages by name (turbo --filter), not by a list of files:
+  # the group `apps` takes each package that no other group names, so a new package or a new test
+  # file runs without a change here. One job took more than 30 min on main before the split (see
+  # the CI note in ROADMAP.md).
+  #   audit: @prb/audit (444 tests, 13 min of the old job)
+  #   db:    @prb/db, @prb/summary, @prb/drive-config (the other long database packages)
+  #   apps:  all other packages, then the timing runs, alone after the parallel run of the group
+  #   e2e:   the browser tests (Playwright); no other test runs on that runner
   test:
+    name: test (${{ matrix.group }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: audit
+            filter: --filter=@prb/audit
+          - group: db
+            filter: --filter=@prb/db --filter=@prb/summary --filter=@prb/drive-config
+          - group: apps
+            filter: >-
+              --filter=!@prb/audit --filter=!@prb/db --filter=!@prb/summary
+              --filter=!@prb/drive-config
+          - group: e2e
+            filter: ''
     services:
       postgres:
         image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
@@ -124,17 +146,27 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:ci
+      # The parallel run of the packages of the group (the root script test:ci, at most 4 package
+      # tasks at the same time, TC-R1-06-126). FILTER is not quoted: it holds 1 or more words.
+      - if: matrix.group != 'e2e'
+        env:
+          FILTER: ${{ matrix.filter }}
+        run: pnpm test:ci $FILTER
       # The timing tests (TC-R1-05-55 peak, TC-R1-05-91 timing) measure answer times. The entry
       # file tests (TC-R1-01-29, TC-R1-01-48, TC-R1-05-73 (d)) measure that a process stops in less
-      # than 10 s. They run alone, after the parallel run of all packages, so that other tests do
-      # not load the runner (TC-R1-01-51).
-      - run: pnpm --filter otp test:timing:ci
-      - run: pnpm --filter api test:timing:ci
-      - run: pnpm --filter worker test:timing:ci
+      # than 10 s. They run alone, after the parallel run of the packages of the group, so that
+      # other tests do not load the runner (TC-R1-01-51).
+      - if: matrix.group == 'apps'
+        run: pnpm --filter otp test:timing:ci
+      - if: matrix.group == 'apps'
+        run: pnpm --filter api test:timing:ci
+      - if: matrix.group == 'apps'
+        run: pnpm --filter worker test:timing:ci
       # The time limits of the rule engine (TC-R1-09-16, -17, -36, -64, -65) run alone too.
-      - run: pnpm --filter @prb/rules test:timing:ci
+      - if: matrix.group == 'apps'
+        run: pnpm --filter @prb/rules test:timing:ci
       - name: e2e (Playwright)
+        if: matrix.group == 'e2e'
         run: |
           pnpm --filter portal exec playwright install --with-deps chromium
           pnpm --filter @prb/rules test:browser
@@ -147,7 +179,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: test-reports
+          name: test-reports-${{ matrix.group }}
           path: |
             apps/*/reports/
             apps/*/coverage/

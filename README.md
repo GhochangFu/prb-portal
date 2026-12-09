@@ -77,10 +77,12 @@ The integration tests use real PostgreSQL 16 and Redis 7. Without settings, they
 with Testcontainers (Docker must run). To use servers that already run, set `TEST_POSTGRES_URL`
 and `TEST_REDIS_URL` (the CI does this).
 
-`pnpm test:ci` (the CI test job) runs at most 4 package tasks at the same time
-(`turbo run test:ci --concurrency=4`, owner decision of 2026-12-08). In CI all packages share 1
-PostgreSQL and 1 Redis; with all packages in parallel, the database tests came near their 60 s
-limit.
+`pnpm test:ci` runs at most 4 package tasks at the same time (`turbo run test:ci --concurrency=4`,
+owner decision of 2026-12-08). In CI the `test` job runs in 4 parallel jobs (`test (audit)`,
+`test (db)`, `test (apps)`, `test (e2e)`), each with its own PostgreSQL and Redis. A job runs
+`pnpm test:ci` with a filter of package names (for example `pnpm test:ci --filter=@prb/audit`);
+`test (apps)` takes each package that the other jobs do not name. The packages of 1 job share its
+PostgreSQL and Redis; with all packages in parallel, the database tests came near their 60 s limit.
 
 ## Run locally
 
