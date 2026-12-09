@@ -84,18 +84,37 @@ test.describe('the Bengali profile', () => {
       codePoints(FATHER.normalize('NFC')),
     );
 
+    // The category: the Bengali text of OBC.
+    await expect(rowValue(page, 'personal', bn('frame.category'))).toHaveText(
+      bn('profile.category.OBC'),
+    );
+
     // The address form: the Bengali names of the masters.
     await page.getByRole('link', { name: bn('profile.edit.address'), exact: true }).click();
     await expect(page).toHaveURL(/\/bn\/profile\?edit=address$/);
+    const state = page.getByLabel(bn('profile.field.state'));
+    await expect
+      .poll(() => optionTexts(state))
+      .toEqual(expect.arrayContaining(['পশ্চিমবঙ্গ'.normalize('NFC')]));
     const district = page.getByLabel(bn('profile.field.district'));
     await expect
       .poll(() => optionTexts(district))
       .toEqual(expect.arrayContaining(['নদিয়া'.normalize('NFC'), 'পশ্চিম বর্ধমান'.normalize('NFC')]));
     const station = page.getByLabel(bn('profile.field.policeStation'));
     await expect
+      .poll(() => optionTexts(station))
+      .toEqual(expect.arrayContaining(['আসানসোল (উত্তর)'.normalize('NFC')]));
+    await expect
       .poll(async () =>
         ((await station.locator('option:checked').textContent()) ?? '').normalize('NFC'),
       )
       .toBe('আসানসোল (উত্তর)'.normalize('NFC'));
+    // No field of the subdivision (the texts that bn.json had for it).
+    for (const removed of ['মহকুমা', 'মহকুমা বেছে নিন']) {
+      await expect(page.getByLabel(removed, { exact: true })).toHaveCount(0);
+      await expect(page.locator('label', { hasText: removed })).toHaveCount(0);
+      await expect(page.locator('option', { hasText: removed })).toHaveCount(0);
+    }
+    await expect(page.locator('main select')).toHaveCount(3);
   });
 });

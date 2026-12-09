@@ -18,18 +18,30 @@ const PAGES = [
   '/profile?edit=aadhaar&remove=1',
 ];
 
-// The address form with the 2 errors of TC-R1-12-68 (a): no police station and a PIN code of 5
-// digits.
+// The address form with the 2 errors of TC-R1-12-68 (a): West Bengal, a district, no police
+// station and a PIN code of 5 digits.
 async function addressWithErrors(page: Page): Promise<void> {
   await page.goto('/profile?edit=address');
   const station = page.getByLabel('Police station');
   await expect(station).toHaveValue(ADDR1.policeStationCode);
+  await page.getByLabel('State').selectOption({ label: 'West Bengal' });
+  await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
   await station.selectOption('');
   await page.getByLabel('PIN code').fill('71330');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('main').getByRole('alert').getByRole('heading')).toHaveText(
     'There are 2 problems',
   );
+}
+
+// The address form with another state (Assam): the district and the police station are text
+// fields.
+async function addressInOtherState(page: Page): Promise<void> {
+  await page.goto('/profile?edit=address');
+  await expect(page.getByLabel('Police station')).toHaveValue(ADDR1.policeStationCode);
+  await page.getByLabel('State').selectOption({ label: 'Assam' });
+  await expect(page.getByLabel('District')).toHaveAttribute('type', 'text');
+  await expect(page.getByLabel('Police station')).toHaveAttribute('type', 'text');
 }
 
 test.describe('the accessibility of the profile', () => {
@@ -61,6 +73,8 @@ test.describe('the accessibility of the profile', () => {
       }
       await addressWithErrors(page);
       expect.soft(await axeViolations(page), `${theme} address with 2 errors`).toEqual([]);
+      await addressInOtherState(page);
+      expect.soft(await axeViolations(page), `${theme} address in Assam`).toEqual([]);
     }
 
     // 320 px with 120 % text.

@@ -369,12 +369,16 @@ export function createWorld(connections: Connections): World {
         await c.query(
           "select set_config('prb.actor_id', 'dba-test', true), set_config('prb.reason', 'test', true)",
         );
-        const result = await c.query(
+        const result =
           kind === 'k9'
-            ? "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1::uuid"
-            : 'update public.candidate_profile set aadhaar_ciphertext = set_byte(aadhaar_ciphertext, 20, get_byte(aadhaar_ciphertext, 20) # 1) where account_id = $1::uuid',
-          [accountId],
-        );
+            ? await c.query(
+                "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1::uuid",
+                [accountId],
+              )
+            : await c.query(
+                'update public.candidate_profile set aadhaar_ciphertext = set_byte(aadhaar_ciphertext, 20, get_byte(aadhaar_ciphertext, 20) # 1) where account_id = $1::uuid',
+                [accountId],
+              );
         if (result.rowCount !== 1) {
           await c.query('rollback');
           throw new Error(`BAD(${kind}) changed ${String(result.rowCount)} rows`);

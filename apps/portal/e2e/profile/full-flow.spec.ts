@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import { testPassword } from '@prb/testing';
 import { rowValue } from './page-helpers';
 import { registerAccount } from './registration';
-import { ADDR1, ADDR2, AA1, EDU1, PERS1, spaced, type AccountInput } from './world';
+import { ADDR1, ADDR3, AA1, EDU1, PERS1, spaced, type AccountInput } from './world';
 import { expect, test } from './fixtures';
 
 // The account A3 of TC-R1-12-76.
@@ -29,19 +29,29 @@ async function save(page: Page, status: string): Promise<void> {
   await expect(page.getByRole('status')).toHaveText(status);
 }
 
-// The fields of 1 address in the group (fieldset) of the legend.
-async function fillAddress(group: Locator, address: typeof ADDR1): Promise<void> {
+// The fields of 1 address in the group (fieldset) of the legend. West Bengal: the 2 selects.
+// Another state: the 2 text fields.
+async function fillAddress(
+  group: Locator,
+  address: typeof ADDR1 | typeof ADDR3,
+  stateName: string,
+): Promise<void> {
   await group.getByLabel('House, street and locality').fill(address.line);
+  await group.getByLabel('State').selectOption({ label: stateName });
+  await expect(group.getByLabel('State')).toHaveValue(address.stateCode);
   const district = group.getByLabel('District');
-  await district.selectOption(address.districtCode);
-  const subdivision = group.getByLabel('Subdivision');
-  await expect(subdivision).toBeEnabled();
-  await expect(subdivision.locator(`option[value="${address.subdivisionCode}"]`)).toHaveCount(1);
-  await subdivision.selectOption(address.subdivisionCode);
   const station = group.getByLabel('Police station');
-  await expect(station).toBeEnabled();
-  await expect(station.locator(`option[value="${address.policeStationCode}"]`)).toHaveCount(1);
-  await station.selectOption(address.policeStationCode);
+  if (address.districtCode === null) {
+    await district.fill(address.districtName);
+    await station.fill(address.policeStationName);
+  } else {
+    await expect(district).toBeEnabled();
+    await expect(district.locator(`option[value="${address.districtCode}"]`)).toHaveCount(1);
+    await district.selectOption(address.districtCode);
+    await expect(station).toBeEnabled();
+    await expect(station.locator(`option[value="${address.policeStationCode}"]`)).toHaveCount(1);
+    await station.selectOption(address.policeStationCode);
+  }
   await group.getByLabel('Post office').fill(address.postOffice);
   await group.getByLabel('PIN code').fill(address.pinCode);
   await group.getByLabel('Nearest railway station').fill(address.railwayStation);
@@ -75,14 +85,18 @@ test.describe('the full flow of the profile', () => {
 
     // The address: the permanent address, No, the address for communication.
     await page.getByRole('link', { name: 'Edit address', exact: true }).click();
-    await fillAddress(page.getByRole('group', { name: 'Permanent address' }), ADDR1);
+    await fillAddress(page.getByRole('group', { name: 'Permanent address' }), ADDR1, 'West Bengal');
     await page
       .getByRole('group', {
         name: 'Is your address for communication the same as your permanent address?',
       })
       .getByLabel('No', { exact: true })
       .check();
-    await fillAddress(page.getByRole('group', { name: 'Address for communication' }), ADDR2);
+    await fillAddress(
+      page.getByRole('group', { name: 'Address for communication' }),
+      ADDR3,
+      'Assam',
+    );
     await save(page, 'Address saved.');
 
     // The education.
@@ -120,18 +134,26 @@ test.describe('the full flow of the profile', () => {
       ['personal', "Father's name", PERS1.fatherName],
       ['personal', "Mother's name", PERS1.motherName],
       ['personal', 'Gender', 'Female'],
-      ['personal', 'Category', 'Other Backward Classes (OBC-A)'],
+      ['personal', 'Category', 'Other Backward Classes (OBC)'],
       [
         'address',
         'Permanent address',
-        '12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman 713303',
+        '12/3 Station Road, Ushagram, Asansol (North), Paschim Bardhaman, West Bengal 713303',
       ],
-      ['address', 'Address for communication', `${ADDR2.line}, Kotwali, Nadia ${ADDR2.pinCode}`],
+      [
+        'address',
+        'Address for communication',
+        '45 Lake View Road, Sample Town, Sample District, Assam 560001',
+      ],
       ['languages', 'Bengali', 'Read, write and speak'],
       ['languages', 'Nepali', 'No'],
     ];
     for (const [section, label, value] of rows) {
       await expect(rowValue(page, section, label), label).toHaveText(value);
+    }
+    const communication = rowValue(page, 'address', 'Address for communication');
+    for (const part of ['Sample District', 'Sample Town', 'Assam']) {
+      await expect(communication).toContainText(part);
     }
     await expect(rowValue(page, 'personal', 'Aadhaar number (optional)')).toContainText(
       'XXXX XXXX 2346',
