@@ -808,13 +808,13 @@ README.md                                                 edit (section "Audit l
     All counts and all audit rows are equal to the recorded values.
     `select to_regclass('public.audit_anchor')` is null in `prb_central`.
   - `it('TC-R1-41-20 the read of the last linked row uses the index of seq')`: `world.stateA()`.
-    1 `withAudit` on `drive_a` inserts 100 000 `application` rows with
-    `insert ... select ... from generate_series(1, 100000)`, then `world.link()`. The test has the
+    1 insert with the guard off (`world.guardOff`) writes 20 000 linked `audit_change` rows on
+    `drive_a` after the rows of state A (the hashes are not true hashes). The test has the
     2 statement texts of the job as constants. It asserts that `src/jobs/anchor.ts` contains each
     text (compare with all white space as 1 space). As `prb_app`, `explain` of the `audit_change`
     statement: the plan text matches `/Index (Only )?Scan( Backward)? using audit_change_seq_key/`
     and does not contain `Seq Scan`. `runAnchor` at `T10`: the anchor `seq` is equal to
-    `select max(seq) from audit_change`. Timeout 300 s.
+    `select max(seq) from audit_change`. Timeout 30 s.
   - `it('TC-R1-41-21 a second and a third run of the same hour put new keys, and no key gets a second version')`:
     the state of TC-R1-41-01; record the versions. `runAnchor` at `T10` again. Then `seq` 21 to 25
     in `audit_change` of `prb_drive_drive_a`, and `runAnchor` at `T10` again. Each run completes
