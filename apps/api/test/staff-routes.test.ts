@@ -37,6 +37,8 @@ const world = useStaffWorld();
 const ADMIN_ROUTES = [
   'DELETE /admin/v1/session',
   'DELETE /admin/v1/staff/:id/permissions/:grantId',
+  'GET /admin/v1/duplicates',
+  'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/me',
   'GET /admin/v1/meta',
   'GET /admin/v1/probe/drives/:d/boards/:b/verification',
@@ -81,6 +83,8 @@ function protectedCalls(): [string, Method, string, unknown][] {
       `${STAFF}/${id}/permissions/${randomUUID()}`,
       { reason },
     ],
+    ['GET /admin/v1/duplicates', 'get', '/admin/v1/duplicates', undefined],
+    ['GET /admin/v1/duplicates/:id', 'get', `/admin/v1/duplicates/${id}`, undefined],
     ['GET /admin/v1/me', 'get', ME, undefined],
     ['GET /admin/v1/probe/drives/:d/boards/:b/verification', 'get', PV(D1, 'B1'), undefined],
     ['GET /admin/v1/probe/drives/:d/dashboard', 'get', PD(D1), undefined],
