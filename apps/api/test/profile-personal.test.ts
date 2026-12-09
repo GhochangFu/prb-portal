@@ -124,7 +124,7 @@ describe('the personal details of the profile', () => {
       fatherName: ' Subrata  Mondal ',
       motherName: 'Mita Mondal',
       gender: 'female',
-      category: 'OBC-A',
+      category: 'OBC',
     });
     expect(res.status).toBe(200);
     expect(versionOf(res)).toBe(1);
@@ -134,7 +134,7 @@ describe('the personal details of the profile', () => {
       fatherName: 'SUBRATA MONDAL',
       motherName: 'MITA MONDAL',
       gender: 'female',
-      category: 'OBC-A',
+      category: 'OBC',
     });
     expect((res.body as { completeSections: string[] }).completeSections).toStrictEqual([
       'personal',
@@ -172,7 +172,7 @@ describe('the personal details of the profile', () => {
       fatherName: 'SUBRATA MONDAL',
       motherName: 'MITA MONDAL',
       gender: 'female',
-      category: 'OBC-A',
+      category: 'OBC',
     });
     const changes = await w.auditChanges('candidate_profile');
     expect(changes).toHaveLength(1);
@@ -309,7 +309,8 @@ describe('the personal details of the profile', () => {
       expectFieldErrors(await personal(w, cookie, 1, { gender: 'other' }), [
         { path: 'gender', code: 'value_not_allowed' },
       ]);
-      for (const category of ['OBC-C', 'obc-a']) {
+      // (b), (c), (f), (g): the old sub-categories and a code in small letters.
+      for (const category of ['OBC-C', 'obc', 'OBC-A', 'OBC-B']) {
         expectFieldErrors(await personal(w, cookie, 1, { category }), [
           { path: 'category', code: 'value_not_allowed' },
         ]);
@@ -323,6 +324,12 @@ describe('the personal details of the profile', () => {
     expect(e.status).toBe(200);
     expect(versionOf(e)).toBe(2);
     expect(personalOf(e)).toMatchObject({ gender: 'transgender', category: 'SC' });
+
+    // (h) EWS is in the list.
+    const h = await personal(w, cookie, 2, { gender: 'transgender', category: 'EWS' });
+    expect(h.status).toBe(200);
+    expect(versionOf(h)).toBe(3);
+    expect(personalOf(h)).toMatchObject({ category: 'EWS' });
   });
 
   it('TC-R1-12-35 refuses each unknown key, a bad version and a body that is too large', async () => {
