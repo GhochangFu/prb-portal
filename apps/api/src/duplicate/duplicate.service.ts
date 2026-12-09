@@ -119,6 +119,13 @@ const queueAccount = (identity: AccountIdentity): QueueAccount => ({
   name: identity.name,
 });
 
+// The entry ID as PostgreSQL stores it (lower case). ParseUUIDPipe of the controller also accepts
+// capital letters (planner decision P16); the audit event, the answer and the log line use the
+// stored form, so that a search of the audit log by the entry ID finds them.
+function storedIdOf(pathId: string): string {
+  return pathId.toLowerCase();
+}
+
 @Injectable()
 export class DuplicateService {
   constructor(
@@ -170,7 +177,8 @@ export class DuplicateService {
 
   // 404 duplicate_not_found (no audit row). 1 audit event duplicate.read. The accounts have their
   // current values.
-  get(call: DuplicateCall, id: string): Promise<EntryView> {
+  get(call: DuplicateCall, pathId: string): Promise<EntryView> {
+    const id = storedIdOf(pathId);
     return this.guarded(call, async () => {
       const context = call.auditOf({
         action: 'duplicate.read',
@@ -210,9 +218,10 @@ export class DuplicateService {
   // the candidate: no account, profile or session changes.
   decide(
     call: DuplicateCall,
-    id: string,
+    pathId: string,
     input: { decision: DuplicateDecision; reason?: string | null | undefined },
   ): Promise<DecisionResult> {
+    const id = storedIdOf(pathId);
     return this.guarded(call, async () => {
       const { decision, reason } = input;
       if (reason === undefined || reason === null || reason.trim() === '') {
