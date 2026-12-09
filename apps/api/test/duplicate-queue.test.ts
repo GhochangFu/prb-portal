@@ -254,6 +254,9 @@ describe('the queue of the duplicate check', () => {
     const upper = await dg(m, cookie, e12.toUpperCase());
     expect(upper.status).toBe(200);
     expect((upper.body as EntryBody).id).toBe(e12);
+    // The audit event has the stored (lower-case) ID, so a search by the entry ID finds it.
+    const reads = await w.auditEvents('duplicate.read');
+    expect(reads.map((row) => row.object_id)).toStrictEqual([e12]);
     const account = await dg(m, cookie, c1.account.id);
     expectError(account, 404, 'duplicate_not_found');
     noSqlText(account.text);

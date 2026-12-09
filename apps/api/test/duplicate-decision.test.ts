@@ -147,6 +147,19 @@ describe('the decision of an entry', () => {
     }
   });
 
+  it('TC-R1-08-58 (path in capital letters) the answer, the event and the log have the stored ID', async () => {
+    const w = world();
+    const { e12 } = await withE12(w);
+    const { m, cookie } = await loggedIn(w, 'PU4');
+    w.at(600);
+
+    const res = await accepted(m, cookie, e12.toUpperCase(), 'not_duplicate');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toStrictEqual({ id: e12, status: 'not_duplicate', decidedAt: iso(600) });
+    expect((await decideEvents(w)).map((row) => row.object_id)).toStrictEqual([e12]);
+  });
+
   it('TC-R1-08-59 a link merges nothing and blocks nothing', async () => {
     const w = world();
     const { c1, c2, e12 } = await withE12(w);
