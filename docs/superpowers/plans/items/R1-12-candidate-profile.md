@@ -4218,3 +4218,1044 @@ Not touched: `packages/drives`, `packages/drive-config`, `packages/rules`, the a
 
 None. No decision of the design changes. The owner answers of 2026-12-09 are in the test-case
 file. The points that the owner did not state are in "Planner decisions of Part 2".
+---
+
+# Part 2b: masters file format (owner answer 2026-12-09)
+
+The owner gave a second answer to Q7 on 2026-12-09. It changes the format of the masters file.
+The test designer changed the test-case file first (commit `9a4eb0c`). It has 95 cases now:
+TC-R1-12-01 to TC-R1-12-89 and TC-R1-12-100 to TC-R1-12-105. Section N (TC-R1-12-100 to
+TC-R1-12-105) is new. 19 earlier cases have the mark "Changed 2026-12-09 (master format)".
+
+Part 2b does not change the text of Part 2. Where Part 2 and Part 2b do not agree, Part 2b is
+correct. An implementer reads the Part 2 text of a task, and then the row and the section of that
+task in "Changes to Part 2 tasks". The row of a test case in the test-case file is the source of
+each test.
+
+Part 2b is written in ASD-STE100 Simplified Technical English. Code, commands and names stay as
+they are.
+
+## Owner answers of 2026-12-09, second answer (fixed)
+
+Do not take these back to the owner.
+
+| No. | Answer of the owner                                                                    |
+| --- | -------------------------------------------------------------------------------------- |
+| 1   | The state code is the ISO 3166-2:IN code. West Bengal is `IN-WB`, not `WB`.            |
+| 2   | A police station can name 1 commissionerate. The file gets the list `commissionerates` |
+|     | The loader refuses an unknown or inactive commissionerate code.                        |
+| 3   | Codes are strings. The real codes are numeric IDs as text. `"17"` must be accepted.    |
+| 4   | `nameBn` is required. A missing or empty `nameBn` is refused.                          |
+
+Decisions that the test-case file records (fixed for this plan):
+
+- `STATE_CODE_PATTERN` is `^IN-[A-Z0-9]{2}$`. `WEST_BENGAL_STATE_CODE` is `IN-WB`.
+- `MASTER_CODE_PATTERN` stays `^[A-Z0-9]{1,16}$`. It accepts `17`, `0` and `017`.
+- A new table `commissionerate`, and a nullable foreign key column
+  `police_station.commissionerate_code`. The commissionerate is not a parent of a police station.
+- The commissionerate is only in the masters. No column of `candidate_profile`, no key of a view,
+  no route and no audit value of a profile action has it. `prb_app` gets no right on the table.
+- The loader errors `master_commissionerate_unknown` and `master_commissionerate_inactive`.
+- `nameBn`: a missing key or `null` gives `master_file_invalid`. An empty text or a text with
+  only white space gives `master_name_invalid`. The loader does not check the script.
+- The `row` of a loader error is the code text when it matches `^[A-Za-z0-9-]{1,16}$`, else `null`
+  (`SAFE_CODE` accepts `-`).
+
+No legacy data. The real masters come later, in a different pull request of the lead session. No
+task of this plan adds a real master row, except the 4 state rows of the fixture, which have the
+real ISO codes and names (public data). The commissionerate codes `17` and `19` are made up. They
+only have the form of a numeric ID.
+
+## Planner decisions of Part 2b
+
+The owner and the test-case file did not state these points. The lead agent can change one. Then
+the lead agent tells the test designer.
+
+| No. | Decision                                                                                |
+| --- | --------------------------------------------------------------------------------------- |
+| P34 | 6 new tasks (43 to 48). Their place in the order is in "Task order (Part 2b)".          |
+| P35 | Task 20 stays a small task: the table `state` with the ISO check. The table             |
+|     | `commissionerate` is Task 43. The part of TC-R1-12-08 for `commissionerate` is in       |
+|     | Task 43.                                                                                |
+| P36 | `STATE_CODE_PATTERN`, `isStateCode` and `WEST_BENGAL_STATE_CODE` come in Task 44, not   |
+|     | in Task 25. The private constant `REQUIRED_STATE` of Task 24 is not made. The unit      |
+|     | part of TC-R1-12-85 moves from Task 25 to Task 44.                                      |
+| P37 | Task 23 loads all 5 lists and writes `commissionerate_code` at an insert. Task 45 adds  |
+|     | the 2 commissionerate errors, and the update when the code changes.                     |
+| P38 | The loader does not check the form of a reference code (`districtCode`,                 |
+|     | `subdivisionCode`, `commissionerateCode`). A reference that is not a code of its list   |
+|     | gives `master_parent_unknown` or `master_commissionerate_unknown`. This follows         |
+|     | TC-R1-12-100 (m) and TC-R1-12-16 (a). See "Points for the test designer", point 2.      |
+| P39 | `MasterFileRow` gets the key `commissionerate: string \| null` (null for each row that  |
+|     | is not a police station). `MasterLists` gets the list `commissionerate`.                |
+| P40 | The names of the new database objects: the constraints `commissionerate_pkey`,          |
+|     | `commissionerate_code_check`, `commissionerate_name_en_check`,                          |
+|     | `commissionerate_name_bn_check`, `police_station_commissionerate_code_fkey`. The column |
+|     | `commissionerate_code` is after `subdivision_code`.                                     |
+| P41 | The white space rule of a master name: the NFC text for which `trim()` gives `''` is    |
+|     | refused. The rule is for `nameEn` and `nameBn`. The database checks do not change.      |
+| P42 | TC-R1-12-103 and TC-R1-12-105 each have a loader part (`packages/profile/test`, with    |
+|     | the exit codes of the CLI) and an API part (`apps/api/test`). TC-R1-12-104 has its      |
+|     | parts (d) and (e) in Tasks 25 and 24, where the form and `parseMastersFile` are built.  |
+| P43 | TC-R1-12-85 (n) has 2 forms in Task 21. See "Points for the test designer", point 1.    |
+
+## Test case → task (Part 2b)
+
+| Test cases   | Task | Test files                                                           |
+| ------------ | ---- | -------------------------------------------------------------------- |
+| TC-R1-12-100 | 45   | `packages/profile/test/masters-loader.test.ts`                       |
+| TC-R1-12-101 | 43   | `packages/db/test/candidate-profile.test.ts` (state part: Task 20)   |
+| TC-R1-12-102 | 47   | `apps/api/test/profile-commissionerate.test.ts`,                     |
+|              |      | `packages/repo-tests/src/profile-boundaries.test.ts`                 |
+| TC-R1-12-103 | 48   | `apps/api/test/profile-numeric-codes.test.ts` (loader part: Task 46) |
+| TC-R1-12-104 | 44   | `packages/profile/test/rules.unit.test.ts`,                          |
+|              |      | `packages/repo-tests/src/profile-migration.test.ts`                  |
+|              |      | (part (e): Task 24; part (d): Task 25)                               |
+| TC-R1-12-105 | 46   | `packages/profile/test/masters-loader.test.ts` (API part: Task 48)   |
+
+The 19 changed cases stay with their Part 2 tasks: TC-R1-12-08 (Task 20; part in Task 43), -07,
+-09, -85 (Task 21; unit part of -85 in Task 44), -13, -14, -15 (Task 23), -86 (Task 24), -64
+(Tasks 25, 39, 44), -18, -21 (Task 28), -83 (Task 29), -25, -42, -43 (Task 31), -84 (Task 33),
+-69 (Task 39), -76 (Task 41), -88 (Task 42). No test case goes to "Design conflicts".
+
+## Task order (Part 2b)
+
+This replaces the order of Part 2. Each new task is 1 pair of commits, or 1 test commit for a
+guard task.
+
+```
+Database:   19 → 20 → 43 → 21
+Package:    22 → 44 → 23 → 24 → 45 → 46 → 25 → 26 → 27      (@prb/profile)
+API:        28 → 29 → 30 → 31 → 32 → 33 → 34 → 35 → 36 → 37 → 47 → 48
+Portal:     38 → 39 → 40 → 41
+Documents:  42 (and the full gate)
+```
+
+- Task 43 runs after Task 20 and before Task 21.
+- Task 44 runs after Tasks 21, 22 and 43 (it reads the migration file) and before Task 23.
+- Tasks 45 and 46 run after Task 24 and before Task 25. Task 25 breaks the build of the package
+  until Task 27, so the loader work must be complete before it.
+- Tasks 47 and 48 run after Task 37 and before Task 38. They are guard tasks (see "Guard tasks"
+  of Part 2).
+
+The table of the checks that fail between tasks (Part 2) does not change.
+
+## Global Constraints (Part 2b)
+
+The Global Constraints of Part 1 and Part 2 apply. These points are added or made more exact.
+
+- The migration file stays `packages/db/migrations/central/0008_candidate_profile.sql`. Change it
+  in place. Add no migration file.
+- Do not change a line of the 2 function bodies at the end of the migration file. The digest
+  `46b2d02674e98c5a52bc66d19b88dbad1356d8a3ce99115615a61e10133789ee` does not change. Tasks 20,
+  43 and 21 run the tests that pin the digest. If a task must change a function body, stop and
+  tell the lead agent.
+- Keep the advisory lock `(7266, 1)` (`MASTERS_LOCK`).
+- Only `packages/profile/src` has SQL for the 6 tables `candidate_profile`, `state`,
+  `commissionerate`, `district`, `subdivision` and `police_station`. Each statement is a fixed
+  `sql` template with parameters.
+- Only `packages/profile/src/masters/loader.ts` has the text `commissionerate` in a statement. No
+  file of `apps/api/src` has the text `commissionerate`.
+- Each write of the 6 tables is inside `withAudit`. No code deletes a row of the 6 tables.
+- Test data is made up, except the 4 ISO state rows. Nothing comes from the legacy system.
+- A code is text. No code changes a master code to a number, trims it or changes its case.
+- Each line of a changed document has 100 columns or less. Run `pnpm exec prettier --write` on
+  each changed file before the commit.
+
+## Review Focus (Part 2b)
+
+- **Line 3 (a change with direct SQL is in the audit log).** Test steps: Task 20 (TC-R1-12-101
+  (l)), Task 43 (TC-R1-12-101 (b), (c), (h)).
+- **Line 4 (Bengali text in forms).** Test steps: Task 45 (TC-R1-12-100 (c): a Bengali name of a
+  commissionerate), Task 46 (TC-R1-12-105 (h), (i), (j)), Task 48 (TC-R1-12-103 (b)).
+- **Audit of each data change (design §14).** Task 45: TC-R1-12-100 (a), (c), (n) show the
+  `audit_event` `master.load` and the `audit_change` rows. Task 43 shows the trigger rows.
+- **Login and permission on the server (design §16).** Part 2b adds no endpoint. TC-R1-12-22
+  (Task 29) is the test of a caller with no session for each masters route. TC-R1-12-102 (c),
+  (d) show that there is no commissionerate route. TC-R1-12-08 (Task 43) shows that `prb_app`
+  has no right on `commissionerate`.
+
+## Conventions of the tests (Part 2b)
+
+These values replace the values of "Conventions of the tests (Part 2)".
+
+- `M0`: `packages/profile/test/fixtures/masters-test.json` with 5 lists in this key order:
+  `states`, `commissionerates`, `districts`, `subdivisions`, `policeStations`. 4 + 2 + 3 + 5 + 7 =
+  21 rows.
+  - States: `IN-WB` "West Bengal" "পশ্চিমবঙ্গ" (active); `IN-AS` "Assam" "আসাম" (active);
+    `IN-DL` "Delhi" "দিল্লি" (active); `IN-LD` "Lakshadweep" "লাক্ষাদ্বীপ" (inactive).
+  - Commissionerates: `17` "Test Commissionerate Seventeen" "পরীক্ষা কমিশনারেট সতেরো"
+    (active); `19` "Closed Commissionerate" "বন্ধ কমিশনারেট" (inactive).
+  - Districts, subdivisions, police stations: the rows of Part 1. `TP111` and `TP112` have
+    `"commissionerateCode": "17"`. `TP121` has `"commissionerateCode": null`. `TP119`, `TP191`,
+    `TP211` and `TP911` have no key `commissionerateCode`.
+- `ADDR1` and `ADDR2`: `stateCode` is `'IN-WB'`. The other 8 keys do not change.
+- `ADDR3`: `stateCode` is `'IN-AS'`. The other 8 keys do not change.
+- The state object of a view, for `ADDR1` and `ADDR2`:
+  `{ code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true }`. For `ADDR3`:
+  `{ code: 'IN-AS', nameEn: 'Assam', nameBn: 'আসাম', active: true }`.
+- The old fixture values `WB`, `TST1`, `TUT1`, `TST9`, `Test State One`, `Test Union Territory`
+  and `Closed State` are in no test at the end. `WB` stays only as an input that is refused
+  (TC-R1-12-84 (q), TC-R1-12-85 (n), TC-R1-12-86 (e), TC-R1-12-101 (i), TC-R1-12-104).
+
+---
+
+## Changes to Part 2 tasks
+
+In each task from 20 to 42: where the Part 2 text has the state code `WB`, read `IN-WB`. Where it
+has `TST1`, read `IN-AS` ("Assam", "আসাম"). Where it has `TUT1`, read `IN-DL` ("Delhi",
+"দিল্লি"). Where it has `TST9`, read `IN-LD` ("Lakshadweep", "লাক্ষাদ্বীপ"). Where it has "5
+tables" or "the 4 master tables", read "6 tables" and "the 5 master tables". Where it has "19
+rows", read "21 rows".
+
+| Task | Change                                                                   | Detail below |
+| ---- | ------------------------------------------------------------------------ | ------------ |
+| 20   | Mid-build. `state_code_check` is the ISO pattern. A new test commit.     | Yes          |
+| 21   | `'IN-WB'` in the 4 state checks. TC-R1-12-07 reads 6 tables.             | Yes          |
+| 22   | No change.                                                               | No           |
+| 23   | 5 lists. `M0` has 21 rows. State codes use `STATE_CODE_PATTERN`.         | Yes          |
+| 24   | `master_wb_required` with `IN-WB`. `M5` is new. `SAFE_CODE` accepts `-`. | Yes          |
+| 25   | `stateCode` uses `STATE_CODE_PATTERN`. The constant is from Task 44.     | Yes          |
+| 26   | Test values only: `IN-LD`, `IN-ZZ`, the 3 active state codes.            | Yes          |
+| 27   | Test values. `PROFILE_TABLES` also has `commissionerate`.                | Yes          |
+| 28   | The API test world: 5 lists, the new addresses. TC-R1-12-18 count 20.    | Yes          |
+| 29   | TC-R1-12-83: the body with the 3 ISO rows; `M6`; the path of (d).        | Yes          |
+| 30   | No change.                                                               | No           |
+| 31   | The state object and the row values have `IN-WB`.                        | Yes          |
+| 32   | No change (the addresses come from the test world).                      | No           |
+| 33   | TC-R1-12-84: `IN-AS`, (n) `IN-LD`, (o) `IN-ZZ`, (q) 2 requests, new (u). | Yes          |
+| 34   | No change.                                                               | No           |
+| 35   | No change.                                                               | No           |
+| 36   | No change.                                                               | No           |
+| 37   | No change (`ADDR3` of (f) comes from the test world).                    | No           |
+| 38   | No change.                                                               | No           |
+| 39   | State options `Assam`, `Delhi`, `West Bengal`. No text `IN-WB`.          | Yes          |
+| 40   | The address text of `ADDR3` ends with `Assam 560001`.                    | Yes          |
+| 41   | `Assam` in place of `Test State One`.                                    | Yes          |
+| 42   | README: 5 lists, the 2 code rules, the 2 new errors, a new example.      | Yes          |
+
+### Task 20 (mid-build): exact state now
+
+The state of the branch: the red commit `a5643ee` (TC-R1-12-08) is there. The working tree has an
+uncommitted change of `packages/db/migrations/central/0008_candidate_profile.sql`: the table
+`state`, `state` in the `revoke all` list and in the `grant select` line, and the changed
+comments. That change has the old code check `'^[A-Z0-9]{1,16}$'` (Part 2 text). Do not commit it
+as it is. Do not amend `a5643ee`.
+
+The code of Task 20 must be this now (only the line of `state_code_check` is different from the
+working tree):
+
+```sql
+create table state (
+  code       text        not null,
+  name_en    text        not null,
+  name_bn    text        not null,
+  active     boolean     not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint state_pkey primary key (code),
+  constraint state_code_check check (code ~ '^IN-[A-Z0-9]{2}$'),
+  constraint state_name_en_check check (char_length(name_en) between 1 and 100),
+  constraint state_name_bn_check check (char_length(name_bn) between 1 and 100)
+);
+```
+
+The rights of Part 2 Task 20 do not change in this task (Task 43 changes the 2 lines again). The
+comment above the master tables gets 1 sentence: the code of a state is its ISO 3166-2:IN code,
+and the pattern is the text of `STATE_CODE_PATTERN` of `packages/profile/src/rules/codes.ts`.
+
+The steps that are left:
+
+- [ ] **Step 2b: Change the tests (a second red commit).**
+      `packages/db/test/candidate-profile.test.ts`:
+  - The list `STATES` has the 4 state rows of `M0` (Part 2b): `IN-WB`, `IN-AS`, `IN-DL`, `IN-LD`
+    (inactive).
+  - In TC-R1-12-08, the refused insert of `prb_app` into `state` uses the code `IN-TX`.
+  - A new test with the name
+    `TC-R1-12-101 (state code) the database refuses a state code that is not an ISO code`:
+    `prepare()`. As `prb_migrator` (`asMigrator`), each from the start state: (i)
+    `insert into state` with the code `'WB'`; (j) `'IN-wb'`; (k) `'IN-WBX'`: `refusal(...)` is
+    `{ code: '23514', constraint: 'state_code_check' }`; the count of `state` rows and the audit
+    counts are the same as before. (l) `'IN-TR'`, `Tripura`, `ত্রিপুরা`, `true`: `rowCount` 1,
+    and 1 new `audit_change` row with `table_name` `state`, `operation` `INSERT` and `db_user`
+    `prb_migrator`.
+- [ ] **Step 2c: Run.** `pnpm --filter @prb/db exec vitest run test/candidate-profile.test.ts`
+      Expected: FAIL. With the working tree as it is: the seed of `IN-WB` gives SQLSTATE `23514`
+      (`state_code_check` with the old pattern).
+- [ ] **Step 3b: Commit only the test file.**
+      `git add packages/db/test/candidate-profile.test.ts`
+      `git commit -m "test(red): TC-R1-12-08 (ISO state codes), TC-R1-12-101 (state code)"`
+- [ ] **Step 4: Write the code.** Change the 1 line of `state_code_check` in the working tree, and
+      the comment. Do not change the 2 function bodies.
+- [ ] **Step 5: Run.**
+      `pnpm --filter @prb/db test && pnpm --filter @prb/audit test`
+      Expected: PASS (also `test/audit-redaction.unit.test.ts` and `test/audit-redaction.test.ts`:
+      the digest is the same).
+- [ ] **Step 6: Commit.**
+      `git commit -am "feat(db): state master table with ISO 3166-2:IN codes"`
+
+### Task 21
+
+- The text `'WB'` of the 4 constraints `candidate_profile_perm_wb_check`,
+  `candidate_profile_perm_other_state_check`, `candidate_profile_comm_wb_check` and
+  `candidate_profile_comm_other_state_check` is `'IN-WB'`. The text `'IN-WB'` is in exactly 4
+  places of the file. The file has no text `'WB'`. Task 44 adds the unit test that compares it
+  with `WEST_BENGAL_STATE_CODE` (not Task 25).
+- TC-R1-12-07: the test name is
+  `TC-R1-12-07 the 6 tables have the columns, the keys, the checks and the triggers`. `TABLES`
+  has 6 names (Task 43 added `commissionerate`). New assertions: `pg_get_constraintdef` of
+  `state_code_check` contains `'^IN-[A-Z0-9]{2}$'`; of `commissionerate_code_check`,
+  `district_code_check`, `subdivision_code_check` and `police_station_code_check` contains
+  `'^[A-Z0-9]{1,16}$'`. `police_station.commissionerate_code` has the type `text` and
+  `is_nullable` `YES`, and `police_station_commissionerate_code_fkey` is a foreign key to
+  `commissionerate (code)`. No column of `candidate_profile` has the text `commissionerate` in
+  its name. Each of the 6 tables has the 3 triggers.
+- TC-R1-12-09: `validRow` and each insert have `perm_state_code` `'IN-WB'`.
+- TC-R1-12-85: the cases (a) to (m) of the test-case file with `IN-WB` and `IN-AS`. (i) is the
+  state `IN-ZZ` with the 3 codes null and the 2 names: `23503`. (n), the old form `WB`, has 2
+  forms (P43): (n1) `WB` with the 3 codes of (a) and the 2 names null: `23514`, and the
+  `constraint` field is `candidate_profile_perm_other_state_check`; (n2) `WB` with the 3 codes
+  null and the 2 names: `23503`, and the `constraint` field is
+  `candidate_profile_perm_state_fkey`.
+- The commit message of step 3 is the same. Step 5 also runs
+  `pnpm --filter @prb/repo-tests exec vitest run src/audit-files.test.ts`.
+
+### Task 23
+
+The task name is now "The loader loads the 5 lists; `M0` with 21 rows". **Depends on:** Tasks 20,
+22, 43, 44.
+
+- The file is
+  `{ "states", "commissionerates", "districts", "subdivisions", "policeStations" }`. Each of the
+  5 keys is required. A state row and a commissionerate row have exactly `code`, `nameEn`,
+  `nameBn`, `active`. A police station row also has the optional key `commissionerateCode`:
+
+  ```ts
+  policeStations: z.array(
+    z.strictObject({
+      ...base,
+      subdivisionCode: z.string(),
+      commissionerateCode: z.string().nullable().optional(),
+    }),
+  ),
+  ```
+
+- `type Table = 'state' | 'commissionerate' | 'district' | 'subdivision' | 'police_station'`.
+  `TABLES` has this order. The checks, the read of the tables, the `master_row_missing` check, the
+  inserts and the updates use this order. So a commissionerate is written before a police station.
+- The code check of a row: a state row uses `STATE_CODE_PATTERN`; each other row uses
+  `MASTER_CODE_PATTERN` (both from `../rules/codes.js`).
+- The private types `Row` and `DbRow` get `commissionerate: string | null`. For a police station
+  it is `commissionerateCode ?? null`. For each other row it is `null`.
+- `readTables` reads `state` and `commissionerate` (parent `null`) and, for `police_station`,
+  `commissionerate_code as commissionerate`. The insert of a police station writes
+  `commissionerate_code = ${row.commissionerate}`. The statements for `state` and
+  `commissionerate` are new fixed `sql` templates in the form of the `district` statements.
+- In this task the loader does not check the commissionerate code and does not see a change of
+  it. Task 45 adds that.
+- `loadMasters`: `total` is the sum of the 5 lists. The signature does not change.
+- The fixture: the content of `M0` in "Conventions of the tests (Part 2b)".
+- `masters-world.ts`: `MasterFile` gets `states` and `commissionerates`. `MasterFileRow` gets
+  `commissionerateCode?: string | null`. `MasterRow.table` gets `'state'` and
+  `'commissionerate'`, and `MasterRow` gets `commissionerate: string | null`. `fileRows` and
+  `sortRows` use the order of `TABLES`. `reset()` removes the rows of these tables, in this
+  order: `police_station`, `subdivision`, `district`, `commissionerate`, `state`. `rows()` and
+  `updatedAt()` read the 5 tables; `rows()` reads `commissionerate_code`.
+- The tests:
+  - `TC-R1-12-13 loads the 21 rows with 1 audit event`: stdout
+    `{"event":"masters_loaded","inserted":21,"updated":0,"unchanged":0}`. `state` has the codes
+    `IN-AS`, `IN-DL`, `IN-LD`, `IN-WB`. `commissionerate` has `17` and `19`.
+    `police_station.commissionerate_code` is `17` for `TP111` and `TP112`, and null for the other
+    5 rows. `new_value` is `{ file: sha256(M0), inserted: 21, updated: 0 }`. 21 `audit_change`
+    `INSERT` rows. The other assertions of Part 2 stay.
+  - `TC-R1-12-14`: `unchanged` 21.
+  - `TC-R1-12-15`: stdout `{"event":"masters_loaded","inserted":1,"updated":2,"unchanged":19}`.
+    The row counts are 4, 2, 3, 5, 8. The new row `TP113` has no key `commissionerateCode`, and
+    its `audit_change` `INSERT` row has `commissionerate_code` JSON null.
+  - TC-R1-12-16, -17, -19: change only the counts.
+- Step 2, expected: FAIL: the loader refuses the keys `states` and `commissionerates`
+  (`master_file_invalid`).
+- Step 6: `git commit -m "feat(profile): the masters loader loads states and commissionerates"`
+
+### Task 24
+
+- No private constant `REQUIRED_STATE`. The rule uses `WEST_BENGAL_STATE_CODE` of
+  `../rules/codes.js` (Task 44): no row `IN-WB` in `states`, or the row has `active` false:
+  `new MasterLoadError('master_wb_required', WEST_BENGAL_STATE_CODE)`.
+- `SAFE_CODE` is `/^[A-Za-z0-9-]{1,16}$/`. Change its comment.
+- `MasterFileRow` has also `commissionerate: string | null`. `MasterLists` has also
+  `commissionerate: MasterFileRow[]` (P39).
+- TC-R1-12-86: `M5` = `M0` with `IN-AS` `nameBn` `অসম`, `IN-DL` `active` false, and a new state
+  `IN-TR` "Tripura" "ত্রিপুরা" (active). (a) stdout
+  `{"event":"masters_loaded","inserted":1,"updated":2,"unchanged":19}`; the 2 `UPDATE` rows of
+  `state` are `IN-AS` (`name_bn` `আসাম` then `অসম`) and `IN-DL` (`active` true then false); the
+  `INSERT` row is `IN-TR`. (c), (d): `master_wb_required`, `row` `IN-WB`. (e) 1 run for each new
+  state code: `WB` (`row` `WB`), `in-wb` (`in-wb`), `IN-wb` (`IN-wb`), `IN_WB` (null), `IN-W`
+  (`IN-W`), `IN-WBX` (`IN-WBX`), `IN-` (`IN-`), `17` (`17`): each `master_code_invalid`. (f)
+  `master_duplicate`, `IN-TR`. (g) no row `IN-AS`: `master_row_missing`, `IN-AS`. (i), (j): the
+  row `IN-TR`: `master_name_invalid`, `IN-TR`. (k) `unchanged` 22.
+- `TC-R1-12-88 (file check)`: `parseMastersFile(m0Text)` gives lists of 4, 2, 3, 5 and 7 rows; the
+  row `TP111` has `commissionerate` `'17'` and the row `TP121` has `commissionerate` null; `M0`
+  with no row `IN-WB` throws `master_wb_required` with `row` `IN-WB`.
+- A new test in the same step:
+  `it('TC-R1-12-104 (file check) the 2 code rules of the file', ...)`: `parseMastersFile` of `M0`
+  does not throw; of `M0` with the state code `17` in place of `IN-AS` throws
+  `master_code_invalid`; of `M0` with a new district with the code `IN-WB` throws
+  `master_code_invalid`.
+- Step 3: `git commit -m "test(red): TC-R1-12-86, TC-R1-12-104 (file check)"`
+
+### Task 25
+
+- Do not add `WEST_BENGAL_STATE_CODE` (Task 44 made it, with the value `'IN-WB'`). Do not change
+  `packages/profile/src/masters/loader.ts` in this task.
+- Form: `stateCode` is a string that matches `STATE_CODE_PATTERN`, or `null`. `districtCode` and
+  `policeStationCode`: a string that matches `MASTER_CODE_PATTERN`, or `null`. A JSON number
+  gives `{ ok: false }`. A body with the key `commissionerateCode` gives `{ ok: false }` (the
+  object is strict).
+- The tests of `rules.unit.test.ts`: the rows use the new `ADDR1` and `ADDR3`. TC-R1-12-84 (q):
+  `stateCode` `in-as`, and `stateCode` `WB`: each form `{ ok: false }`. New row TC-R1-12-84 (u),
+  `ADDR1` with `stateCode` `IN-AS`: the 4 items, in this order: `permanent.districtCode`
+  `not_allowed`, `permanent.districtName` `required`, `permanent.policeStationCode`
+  `not_allowed`, `permanent.policeStationName` `required`.
+- A new test: `it('TC-R1-12-104 (body form) the code rules of the address form', ...)`:
+  `parseAddressForm` of a body with `ADDR1` gives `ok` true; with `stateCode` `WB` gives
+  `{ ok: false }`; with `districtCode` `IN-WB` gives `{ ok: false }`; with `districtCode` `17`
+  and `policeStationCode` `170101` gives `ok` true; with `districtCode` the number `17` gives
+  `{ ok: false }`.
+- The test `TC-R1-12-85 (unit)` is not in this task (Task 44). The step 2 and step 5 commands
+  run only `pnpm --filter @prb/profile exec vitest run test/rules.unit.test.ts`.
+- Step 3:
+  `git commit -m "test(red): TC-R1-12-64 (address), TC-R1-12-104 (body form)"`
+
+### Task 26
+
+- No change of a statement. No statement of `masters/store.ts` names `commissionerate`.
+- `TC-R1-12-84 (masters)`: `ADDR3` gives `[]`; with `IN-LD`: `master_inactive` on
+  `permanent.stateCode`; with `IN-ZZ`: `master_unknown`.
+- `TC-R1-12-83 (masters)`: `listStates` gives the codes `['IN-AS', 'IN-DL', 'IN-WB']`.
+
+### Task 27
+
+- The row values of the tests: `perm_state_code` `IN-WB` for `ADDR1`, `IN-AS` for `ADDR3`.
+  `readAddressMasters` of `ADDR3` gives the state `IN-AS`.
+- `readAddressMasters`, `readProfileRow`, `writeSection` and `buildProfileView` do not read
+  `commissionerate` or `commissionerate_code`. `MasterView` has no new key.
+- `masters-world.ts`: `reset()` removes the rows of `candidate_profile` first, then the 5 master
+  tables in the order of Task 23.
+- `profile-boundaries.test.ts`: `PROFILE_TABLES` is
+  `/candidate_profile|police_station|subdivision|district|commissionerate|\bstate\b/`.
+
+### Task 28
+
+- `profile-world.ts`: `ADDR1`, `ADDR2`, `ADDR3` have the values of Part 2b. `MastersFile` gets
+  `states` and `commissionerates`; `MastersFileRow` gets `commissionerateCode?: string | null`.
+  The reset runs `delete from public.commissionerate` after `public.district`, and then
+  `delete from public.state`.
+- TC-R1-12-18: stdout (or the result of `loadFile`) has `inserted` 0, `updated` 1, `unchanged` 20.
+- TC-R1-12-21 (a): the body is the same text. Add: each item has exactly the keys `code`,
+  `nameEn`, `nameBn`.
+
+### Task 29
+
+- TC-R1-12-83 (a): `res.text` is exactly this text, on 1 line with no space:
+
+  ```
+  [{"code":"IN-AS","nameEn":"Assam","nameBn":"আসাম"},
+  {"code":"IN-DL","nameEn":"Delhi","nameBn":"দিল্লি"},
+  {"code":"IN-WB","nameEn":"West Bengal","nameBn":"পশ্চিমবঙ্গ"}]
+  ```
+
+  (c) `M6` = `M0` with `IN-AS` `active` false: the codes `['IN-DL', 'IN-WB']`. (d)
+  `GET /masters/states/IN-WB/districts`: `404` `not_found`.
+
+### Task 31
+
+- TC-R1-12-42 and TC-R1-12-25: `state` is
+  `{ code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true }`. The row has
+  `perm_state_code` `IN-WB`. TC-R1-12-43 (a): `comm_state_code` `IN-WB`.
+- TC-R1-12-25, new assertion: `res.text` does not match `/commissionerate/i`.
+
+### Task 33
+
+- (a): `address.permanent.state` is
+  `{ code: 'IN-AS', nameEn: 'Assam', nameBn: 'আসাম', active: true }`; the row has
+  `perm_state_code` `IN-AS`.
+- (n) `stateCode` `IN-LD`: `permanent.stateCode` `master_inactive`. (o) `IN-ZZ`:
+  `permanent.stateCode` `master_unknown`. (q) 2 requests, `stateCode` `in-as` and `stateCode`
+  `WB`: each `400` `bad_request`. (t): the row has `IN-WB`.
+- New (u), `ADDR1` with `stateCode` `IN-AS`: `expectFieldErrors` with the 4 items of Task 25 (u),
+  in that order, in `expectNoChange`.
+
+### Task 39
+
+- The rule that the portal has no state code text: no source file of `apps/portal` (without
+  `e2e` and `test`) contains `'IN-WB'`, `"IN-WB"` or `` `IN-WB` ``, and none contains the text
+  `IN-[A-Z0-9]` or `[A-Z0-9]{1,16}` (no copy of a code pattern). Import `WEST_BENGAL_STATE_CODE`
+  from `@prb/profile/rules`.
+- `e2e/profile/world.ts`: the addresses of Part 2b. `reset()` runs
+  `delete from public.commissionerate` after `public.district`, and then
+  `delete from public.state`.
+- TC-R1-12-69: the options of `State` are `['Select state', 'Assam', 'Delhi', 'West Bengal']` (no
+  `Lakshadweep`). The last step selects `Assam`. New assertion: `getByLabel('Commissionerate')`
+  has the count 0.
+- No source file of `apps/portal` contains `commissionerate` (any letter case). Add this to
+  `TC-R1-12-64 (portal sources)`.
+
+### Task 40
+
+- `addressLine` of the view of `ADDR3` in `en` is
+  `45 Lake View Road, Sample Town, Sample District, Assam 560001`.
+
+### Task 41
+
+- TC-R1-12-76: the state of the address for communication is `Assam`. After the reload the
+  address for communication shows `Sample District`, `Sample Town` and `Assam`.
+- `a11y.spec.ts`: the address form with `Assam` selected.
+
+### Task 42
+
+- `readme-masters.test.ts`, TC-R1-12-88. The section `#### The masters file` contains each of:
+  `` `states` ``, `` `commissionerates` ``, `` `districts` ``, `` `subdivisions` ``,
+  `` `policeStations` ``, `` `code` ``, `` `nameEn` ``, `` `nameBn` ``, `` `active` ``,
+  `` `districtCode` ``, `` `subdivisionCode` ``, `` `commissionerateCode` ``,
+  `` `^IN-[A-Z0-9]{2}$` ``, `ISO 3166-2:IN`, `` `^[A-Z0-9]{1,16}$` ``, `` `"17"` ``,
+  `` `IN-WB` ``, `` `master_wb_required` ``, `` `master_row_missing` `` and
+  `` `"active": false` ``. It does not contain `` `WB` ``.
+- The error table of the loader (the table under `### The masters loader` that has
+  `master_file_invalid`): it has a row for `master_commissionerate_unknown` and a row for
+  `master_commissionerate_inactive`; the row of `master_code_invalid` contains both pattern
+  texts.
+- The `json` block: exactly 1. `parseMastersFile(block)` does not throw. Each of the 5 lists has
+  1 row or more. 1 police station row or more has `commissionerate` not null. Each row is
+  `toStrictEqual` a row of `parseMastersFile(<the text of M0>)` with the same code in the same
+  list.
+- The README text of step 4, in place of the Part 2 text of "The masters loader":
+  - the 5 keys, and the order in which the loader checks and writes them;
+  - the row keys; `commissionerateCode` is optional, a string or `null`; no key and `null` mean
+    "no commissionerate";
+  - the 2 code rules: `^IN-[A-Z0-9]{2}$` (the ISO 3166-2:IN code) for a state, and
+    `^[A-Z0-9]{1,16}$` for each other code; each code is a JSON string, for example `"17"`; the
+    system compares codes as text, so `"17"` and `"017"` are 2 codes;
+  - `nameEn` and `nameBn` are required and not empty, 1 to 100 code points, stored in NFC;
+    `nameBn` can hold the English name until the Board gives the Bengali name;
+  - a police station can name only an active commissionerate of the same file; to close a
+    commissionerate, 1 file makes it inactive and removes it from each police station;
+  - the row `IN-WB` must be in `states` and active;
+  - the file must hold each row of the tables (a row becomes inactive with `"active": false`); a
+    row never moves to another parent;
+  - the error table with the 12 codes of the test-case file;
+  - exactly 1 `json` block with these rows of `M0`: the states `IN-WB` and `IN-AS`, the
+    commissionerate `17`, the district `TD1`, the subdivision `TS11`, the police station `TP111`
+    (with `"commissionerateCode": "17"`).
+- Other README points: the first paragraphs name the state, commissionerate, district,
+  subdivision and police station masters; the address rule names `IN-WB`; "Profile routes" says
+  that no answer has the commissionerate; "Database operations (runbook)": 6 tables.
+- The search of step 5 also has `TST1`, `TUT1`, `TST9` and `REQUIRED_STATE`: no match is left in
+  the sources.
+
+---
+
+## Task 43: The table `commissionerate` and the column of a police station
+
+**Runs after:** Task 20. **Before:** Task 21. **Test cases:** TC-R1-12-101 (owner), part of
+TC-R1-12-08.
+
+**Files:**
+
+- Modify: `packages/db/migrations/central/0008_candidate_profile.sql`
+- Modify (tests): `packages/db/test/candidate-profile.test.ts`,
+  `packages/db/test/audit-triggers.test.ts`, `packages/db/test/delete-guard-refusal.test.ts`,
+  `packages/audit/test/with-audit.test.ts`
+
+**Interfaces (exact):** after `create table state` and before `create table district`:
+
+```sql
+create table commissionerate (
+  code       text        not null,
+  name_en    text        not null,
+  name_bn    text        not null,
+  active     boolean     not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint commissionerate_pkey primary key (code),
+  constraint commissionerate_code_check check (code ~ '^[A-Z0-9]{1,16}$'),
+  constraint commissionerate_name_en_check check (char_length(name_en) between 1 and 100),
+  constraint commissionerate_name_bn_check check (char_length(name_bn) between 1 and 100)
+);
+```
+
+In `create table police_station`: the column `commissionerate_code text` (null allowed) after
+`subdivision_code`, and after `police_station_subdivision_code_fkey`:
+
+```sql
+constraint police_station_commissionerate_code_fkey foreign key (commissionerate_code)
+  references commissionerate (code),
+```
+
+Rights (they replace the 2 lines of Task 20):
+
+```sql
+revoke all on state, commissionerate, district, subdivision, police_station, candidate_profile
+  from public, prb_app, prb_read, prb_otp_dir;
+grant select on state, district, subdivision, police_station to prb_app;
+grant select on state, commissionerate, district, subdivision, police_station to prb_read;
+```
+
+`prb_app` gets no right on `commissionerate`. `prb_otp_dir` gets nothing. The file adds no
+trigger: the runner adds `audit_row` (argument `code`), `audit_truncate` and `audit_delete_guard`.
+Do not change the 2 function bodies.
+
+- [ ] **Step 1: Write the failing tests.** `packages/db/test/candidate-profile.test.ts`:
+  - `TABLES` gets `'commissionerate'` after `'state'`. A new list `COMMISSIONERATES` with the 2
+    rows of `M0`. `seedMasters` inserts the commissionerates after the states, and it writes
+    `commissionerate_code` `'17'` for `TP111` and `TP112` (null for the other 5 rows).
+  - Change `TC-R1-12-08 the logins have only the rights they need`: as `prb_app`: `insert`,
+    `update` and `delete` on `commissionerate`, and `select * from commissionerate`: each `42501`.
+    As `prb_read`: `select code from commissionerate`: 2 rows. As `prb_otp_dir`:
+    `select * from commissionerate`: `42501`. The other assertions stay.
+  - `it('TC-R1-12-101 the commissionerate of a police station and the code checks', ...)`:
+    `prepare()`. As `prb_migrator` (`asMigrator`), each case from the start state:
+    - (a) `update police_station set commissionerate_code = '18' where code = 'TP121'`:
+      `{ code: '23503', constraint: 'police_station_commissionerate_code_fkey' }`.
+    - (b) the same with `'17'`: `rowCount` 1; 1 new `audit_change` row with `table_name`
+      `police_station`, `operation` `UPDATE`, `db_user` `prb_migrator`, and
+      `new_row.commissionerate_code` `'17'`.
+    - (c) `update police_station set commissionerate_code = null where code = 'TP111'`:
+      `rowCount` 1; 1 new `audit_change` `UPDATE` row with `db_user` `prb_migrator`.
+    - (d) `insert into commissionerate` with the code `'1-7'`; (e) `''`; (f)
+      `'12345678901234567'`: `{ code: '23514', constraint: 'commissionerate_code_check' }`.
+    - (g) the code `'20'`, `name_en` `Test Commissionerate Twenty`, `name_bn` `''`:
+      `{ code: '23514', constraint: 'commissionerate_name_bn_check' }`.
+    - (h) the row of (g) with `name_bn` `পরীক্ষা কমিশনারেট কুড়ি`: `rowCount` 1; 1 new
+      `audit_change` row with `table_name` `commissionerate`, `operation` `INSERT`, `db_user`
+      `prb_migrator`.
+    - After each refused case: the JSON of the rows of `commissionerate` and `police_station`,
+      and the counts of `audit_event` and `audit_change`, are the same as before.
+    - The cases (i) to (l) are in the test `TC-R1-12-101 (state code)` of Task 20. Keep it.
+  - The lists of the central tables in the tests of other items (find each with a search for
+    `police_station`): `audit-triggers.test.ts` (`KEYS` gets `commissionerate: ['code']`; the
+    list `data` gets `'commissionerate'` after `'state'`; the sorted list `all` gets
+    `'commissionerate'` at its place in the sort order); `delete-guard-refusal.test.ts` (the
+    sorted list gets `'commissionerate'`); `packages/audit/test/with-audit.test.ts`
+    (`commissionerate: ['SELECT']` for `prb_read`; for `prb_app` the form that the test uses for
+    a table with no right; the comment says "the 5 master tables").
+- [ ] **Step 2: Run.** `pnpm --filter @prb/db exec vitest run test/candidate-profile.test.ts`
+      Expected: FAIL, the relation `commissionerate` does not exist.
+- [ ] **Step 3: Commit.**
+      `git commit -m "test(red): TC-R1-12-101, TC-R1-12-08 (commissionerate)"`
+- [ ] **Step 4: Write the code.** The table, the column, the foreign key and the rights. Change
+      the comments of the file: 5 master tables, 6 tables; a commissionerate is not a parent; no
+      code of the API reads it.
+- [ ] **Step 5: Run.**
+      `pnpm --filter @prb/db test && pnpm --filter @prb/audit test`
+      `pnpm --filter @prb/repo-tests exec vitest run src/audit-files.test.ts`
+      Expected: PASS. The digest of the redaction list is the same.
+- [ ] **Step 6: Commit.**
+      `git commit -m "feat(db): commissionerate master table; commissionerate of a police station"`
+
+## Task 44: Rules: the state code pattern and the West Bengal code
+
+**Runs after:** Tasks 21, 22, 43. **Before:** Task 23. **Test cases:** TC-R1-12-104 (owner), the
+unit part of TC-R1-12-85, part of TC-R1-12-64.
+
+**Files:**
+
+- Modify: `packages/profile/src/rules/codes.ts`, `packages/profile/src/rules/index.ts` (and
+  `packages/profile/src/index.ts`, if it lists the rule exports by name)
+- Modify (tests): `packages/profile/test/rules.unit.test.ts`,
+  `packages/repo-tests/src/profile-migration.test.ts`
+
+**Interfaces (exact):**
+
+```ts
+// codes.ts
+// The code of a state: its ISO 3166-2:IN code, for example IN-WB.
+export const STATE_CODE_PATTERN = /^IN-[A-Z0-9]{2}$/;
+// True when the value has the form of a state code (STATE_CODE_PATTERN).
+export function isStateCode(value: string): boolean;
+// The state row of West Bengal. An address with this state uses the district and police station
+// masters.
+export const WEST_BENGAL_STATE_CODE = 'IN-WB';
+// MASTER_CODE_PATTERN and isMasterCode: no change (/^[A-Z0-9]{1,16}$/).
+```
+
+`rules/index.ts` exports the 3 new names. No other file changes: the form, the loader and the
+portal use them in Tasks 23, 24, 25 and 39.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `packages/profile/test/rules.unit.test.ts`:
+    `it('TC-R1-12-104 the state code rule and the master code rule', ...)`:
+    - (a) `isStateCode` is true for `IN-WB`, `IN-AS`, `IN-DL`, `IN-LD`, `IN-TR`. It is false for
+      `WB`, `in-wb`, `IN-wb`, `IN_WB`, `IN-W`, `IN-WBX`, `IN-`, `''`, `' IN-WB'`, `'IN-WB '`,
+      `US-CA`, `'IN-W\ud800'`.
+    - (b) `isMasterCode` is true for `17`, `0`, `017`, `TD1`, `1234567890123456`. It is false for
+      `''`, `12345678901234567`, `td1`, `1.7`, `-17`, `'17 '`, `১৭`, `IN-WB`.
+    - (c) `STATE_CODE_PATTERN.source` is `^IN-[A-Z0-9]{2}$`. `MASTER_CODE_PATTERN.source` is
+      `^[A-Z0-9]{1,16}$`. `WEST_BENGAL_STATE_CODE` is `IN-WB`.
+      `isStateCode(WEST_BENGAL_STATE_CODE)` is true. The 2 patterns have no flag (`flags` is
+      `''`).
+  - `packages/repo-tests/src/profile-migration.test.ts`:
+    - `it('TC-R1-12-104 (migration) the code checks of the file use the 2 patterns', ...)`: the
+      matches of `/constraint (\w+)_code_check check \(code ~ '([^']+)'\)/g` in the migration
+      file: exactly 5. The names are `state`, `commissionerate`, `district`, `subdivision`,
+      `police_station`. The pattern text of `state` is equal to `STATE_CODE_PATTERN.source`. The
+      pattern text of each of the 4 others is equal to `MASTER_CODE_PATTERN.source`.
+    - `it('TC-R1-12-85 (unit) the state checks of the file use WEST_BENGAL_STATE_CODE', ...)`:
+      the matches of `/(?:perm|comm)_state_code (?:is distinct from|=) '([^']+)'/g` in the
+      migration file: exactly 4, and each group is equal to `WEST_BENGAL_STATE_CODE` and to
+      `IN-WB`. The file does not contain the text `'WB'`.
+- [ ] **Step 2: Run.**
+      `pnpm --filter @prb/profile exec vitest run test/rules.unit.test.ts`
+      `pnpm --filter @prb/repo-tests exec vitest run src/profile-migration.test.ts`
+      Expected: FAIL: `isStateCode` is not a function; `STATE_CODE_PATTERN` and
+      `WEST_BENGAL_STATE_CODE` are `undefined`.
+- [ ] **Step 3: Commit.**
+      `git commit -m "test(red): TC-R1-12-104, TC-R1-12-85 (unit)"`
+- [ ] **Step 4: Write the code.** The 2 files.
+- [ ] **Step 5: Run.**
+      `pnpm --filter @prb/profile exec vitest run test/rules.unit.test.ts`
+      `pnpm --filter @prb/profile build`
+      `pnpm --filter @prb/repo-tests exec vitest run src/profile-migration.test.ts`
+      Expected: PASS.
+- [ ] **Step 6: Commit.**
+      `git commit -m "feat(profile): ISO state code pattern; West Bengal is IN-WB"`
+
+## Task 45: The loader rules of the commissionerate of a police station
+
+**Runs after:** Task 24. **Before:** Task 46. **Test case:** TC-R1-12-100.
+
+**Files:**
+
+- Modify: `packages/profile/src/masters/loader.ts`
+- Modify (tests): `packages/profile/test/masters-loader.test.ts`
+
+**Interfaces (exact):** `MasterLoadErrorCode` gets 2 codes after the 10 codes of Task 24:
+
+```ts
+  | 'master_commissionerate_unknown'
+  | 'master_commissionerate_inactive';
+```
+
+Rules (exact):
+
+- The check of a police station row, after the parent check (`master_parent_unknown`): when
+  `commissionerateCode` is a string, and it is not a code of the list `commissionerates` of the
+  same file: `master_commissionerate_unknown`, and the `row` is the code of the police station.
+  Else, when that commissionerate row has `active` false: `master_commissionerate_inactive`, and
+  the `row` is the code of the police station.
+- The check is for each police station row, active or inactive. No key and `null` are the same:
+  no check.
+- The loader does not check the form of `commissionerateCode` (P38): `""` gives
+  `master_commissionerate_unknown`.
+- The order of the errors does not change: the file form; the 5 lists in the order of `TABLES`,
+  row by row (the code, the names, a duplicate code, the parent, the commissionerate);
+  `master_wb_required` after the rows of `states`; then, in the transaction,
+  `master_row_missing` and `master_parent_changed`.
+- A row of `police_station` is "changed" also when `commissionerate_code` of the table is not the
+  value of the file. The update statement of `police_station` also sets
+  `commissionerate_code = ${row.commissionerate}`. A change of the commissionerate is never
+  `master_parent_changed`.
+- The file must hold each commissionerate row of the table (`master_row_missing`, the rule of
+  Task 23).
+- No statement deletes a row. The lock and `withAudit` do not change.
+
+- [ ] **Step 1: Write the failing tests.** `packages/profile/test/masters-loader.test.ts`, a new
+      test with the name
+      `TC-R1-12-100 loads the commissionerate of a police station and refuses a bad one`. Each
+      case starts with `seed()` (`M0` loaded, 21 rows). The file of each case is `M0` with the
+      change:
+  - (a) `M8`: `TP121` `"commissionerateCode": "17"` and `TP111` `"commissionerateCode": null`.
+    Exit code 0. stdout `{"event":"masters_loaded","inserted":0,"updated":2,"unchanged":19}`. 1
+    new `audit_event` `master.load`. Exactly 2 `audit_change` rows, both `UPDATE` of
+    `police_station`: `TP121` with `commissionerate_code` JSON null in `old_row` and `'17'` in
+    `new_row`; `TP111` with `'17'` then JSON null.
+  - (b) no key `commissionerateCode` in `TP121`: exit code 0, stdout
+    `{"event":"masters_loaded","inserted":0,"updated":0,"unchanged":21}`, the audit counts are
+    the same.
+  - (c) a new commissionerate `18` "Test Commissionerate Eighteen" "পরীক্ষা কমিশনারেট আঠারো"
+    (active) and `TP211` `"commissionerateCode": "18"`: exit code 0, stdout
+    `{"event":"masters_loaded","inserted":1,"updated":1,"unchanged":20}`; the `id` of the
+    `audit_change` `INSERT` row of `commissionerate` `18` is lower than the `id` of the `UPDATE`
+    row of `TP211`.
+  - (d) `TP111` `"commissionerateCode": "18"`:
+    `expectFailure(result, 'master_commissionerate_unknown', 'TP111')`.
+  - (e) `TP121` `"commissionerateCode": "19"`: `master_commissionerate_inactive`, `TP121`.
+  - (f) `TP119` `"commissionerateCode": "19"`: `master_commissionerate_inactive`, `TP119`.
+  - (g) `17` `"active": false` (the police stations do not change):
+    `master_commissionerate_inactive`, `TP111`.
+  - (h) no key `commissionerates`; (i) a commissionerate row with the extra key `districtCode`;
+    (l) `TP111` `"commissionerateCode": 17` (a JSON number): `master_file_invalid`, `row` null.
+  - (j) the row `17` 2 times: `master_duplicate`, `17`.
+  - (k) no row `19`: `master_row_missing`, `19`.
+  - (m) `TP111` `"commissionerateCode": ""`: `master_commissionerate_unknown`, `TP111`.
+  - Each of (d) to (m): exit code 1, exactly 1 stderr line, and the case is in `expectNoChange`
+    (the rows and the audit counts are the same).
+  - (n) `M9`: `17` `"active": false`, and `TP111` and `TP112` `"commissionerateCode": null`. Exit
+    code 0. stdout `{"event":"masters_loaded","inserted":0,"updated":3,"unchanged":18}`. The row
+    `17` of `commissionerate` has `active` false. No row of `police_station` has
+    `commissionerate_code` `17`.
+  - After all cases: the row counts of the 5 tables never went down (no run deletes a row).
+    `checkAuditChain` gives no break.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-loader.test.ts`
+      Expected: FAIL: (a) gives `unchanged` 21 and no update; (d) gives `master_load_failed` (the
+      foreign key of the table); (e), (f), (g) give exit code 0.
+- [ ] **Step 3: Commit.** `git commit -m "test(red): TC-R1-12-100"`
+- [ ] **Step 4: Write the code.** Change the comment at the top of `loader.ts`.
+- [ ] **Step 5: Run.**
+      `pnpm --filter @prb/profile exec vitest run test/masters-loader.test.ts`
+      `pnpm --filter @prb/profile build`
+      Expected: PASS.
+- [ ] **Step 6: Commit.**
+      `git commit -m "feat(profile): the loader checks the commissionerate of a police station"`
+
+## Task 46: The loader refuses a name with only white space; numeric text codes
+
+**Runs after:** Task 45. **Before:** Task 25. **Test cases:** TC-R1-12-105 (owner; its `GET` is in
+Task 48), the loader part of TC-R1-12-103.
+
+**Files:**
+
+- Modify: `packages/profile/src/masters/loader.ts`
+- Modify (tests): `packages/profile/test/masters-loader.test.ts`
+
+**Interfaces (exact):** the private function `name(value, code)` of `loader.ts`, in this order:
+
+1. `hasLoneSurrogate(value)`: `master_name_invalid` (Task 24).
+2. `nfc = value.normalize('NFC')`.
+3. `codePointCount(nfc)` is less than 1 or more than 100, or `nfc.trim() === ''`:
+   `new MasterLoadError('master_name_invalid', code)`.
+4. The result is `nfc` (not trimmed: a name is stored as given, in NFC).
+
+The rule is the same for `nameEn` and `nameBn`, in each of the 5 lists. The loader does not check
+the script of `nameBn`. A missing key `nameBn` or the value `null` already gives
+`master_file_invalid` (the file form of Task 23): this task adds the tests for it.
+
+- [ ] **Step 1: Write the failing tests.** `packages/profile/test/masters-loader.test.ts`:
+  - `it('TC-R1-12-105 nameBn is required and is not empty', ...)`. Each case starts with
+    `seed()`. The file of each case is `M0` with 1 change:
+    - (a) `TD2` with no key `nameBn`; (b) `TD2` `"nameBn": null`: `master_file_invalid`, `row`
+      null.
+    - (c) `TD2` `"nameBn": ""`; (d) `TD2` `"nameBn": "   "`: `master_name_invalid`, `TD2`.
+    - (e) the state `IN-AS` `"nameBn": ""`: `master_name_invalid`, `IN-AS`.
+    - (f) the commissionerate `17` `"nameBn": ""`: `master_name_invalid`, `17`.
+    - (g) `TP211` `"nameBn": "\t"`: `master_name_invalid`, `TP211`.
+    - Each of (a) to (g): exit code 1, exactly 1 stderr line, in `expectNoChange`.
+    - (h) `TD2` `"nameBn": "Nadia"`: exit code 0, stdout
+      `{"event":"masters_loaded","inserted":0,"updated":1,"unchanged":20}`; exactly 1
+      `audit_change` row, an `UPDATE` of `district` `TD2`, with `name_bn` `নদিয়া` in `old_row`
+      and `Nadia` in `new_row`.
+    - (j) after (h), load `M0` again: exit code 0, the same stdout as (h); `name_bn` of `TD2` is
+      equal to `'নদিয়া'.normalize('NFC')`, compared as `Buffer`.
+    - (i) from a new `seed()`: `TD2` `"nameBn": "ন"`: exit code 0, `updated` 1.
+    - Also `TD2` `"nameEn": "  "`: `master_name_invalid`, `TD2` (P41).
+  - `it('TC-R1-12-103 (loader) codes are text: numeric IDs load, other forms do not', ...)`.
+    `seed()`. `M10` = `M0` with: a district `17` "Test District Seventeen" "পরীক্ষা জেলা
+    সতেরো" (active); a district `017` "Test District Zero One Seven" "পরীক্ষা জেলা শূন্য এক
+    সাত" (active); a subdivision `1701` "Test Subdivision" "পরীক্ষা মহকুমা" (`17`, active); a
+    police station `170101` "Test PS" "পরীক্ষা থানা" (`1701`, `"commissionerateCode": "17"`,
+    active).
+    - (a) Load `M10`: exit code 0, stdout
+      `{"event":"masters_loaded","inserted":4,"updated":0,"unchanged":21}`; the table `district`
+      has the 2 rows `17` and `017`; `rows()` is equal to `fileRows(M10)`.
+    - Then, each from the database after (a), `M10` with 1 new district row: (k) the code is the
+      JSON number `18`: `master_file_invalid`, `row` null; (l) `"1.7"`: `master_code_invalid`,
+      `row` null; (m) `"-17"`: `master_code_invalid`, `row` `-17`; (n) `"১৭"`:
+      `master_code_invalid`, `row` null; (o) `"17 "`: `master_code_invalid`, `row` null. Each:
+      exit code 1, in `expectNoChange`.
+    - (p) a new district with the code `"1234567890123456"`: exit code 0, `inserted` 1.
+- [ ] **Step 2: Run.** `pnpm --filter @prb/profile exec vitest run test/masters-loader.test.ts`
+      Expected: FAIL: TC-R1-12-105 (d) and (g) give exit code 0. The test `TC-R1-12-103 (loader)`
+      can pass at once (the rules of Tasks 23 and 24): it is a guard test. Show 1 failure: change
+      `MASTER_CODE_PATTERN` to `/^[A-Z][A-Z0-9]{0,15}$/`, see (a) fail with
+      `master_code_invalid`, undo the change, and write the result in the pull request text.
+- [ ] **Step 3: Commit.**
+      `git commit -m "test(red): TC-R1-12-105, TC-R1-12-103 (loader, guard test)"`
+- [ ] **Step 4: Write the code.** Only the function `name`.
+- [ ] **Step 5: Run.**
+      `pnpm --filter @prb/profile test && pnpm --filter @prb/profile build`
+      Expected: PASS.
+- [ ] **Step 6: Commit.**
+      `git commit -m "feat(profile): the loader refuses a master name with only white space"`
+
+## Task 47: The commissionerate is not outside the masters (guard task)
+
+**Runs after:** Task 37. **Before:** Task 48. **Test case:** TC-R1-12-102.
+
+**Files:**
+
+- Create (tests): `apps/api/test/profile-commissionerate.test.ts`
+- Modify (tests): `packages/repo-tests/src/profile-boundaries.test.ts`
+
+No product code changes: the form of Task 25 is strict, the stores of Tasks 26 and 27 do not read
+the commissionerate, and no commissionerate route was made. A test that fails shows a fault: keep
+it, commit it as red, then repair the product code.
+
+- [ ] **Step 1: Write the tests.**
+  - `apps/api/test/profile-commissionerate.test.ts`:
+    `it('TC-R1-12-102 no answer, no route and no audit value has the commissionerate', ...)`:
+    the profile world (`TP111` names `17`), a log recorder on `C`, `FULL(A1)` (version 5). With
+    `K1`:
+    - (a) `GET /candidate/v1/masters/districts/TD1/police-stations`: `200`; for each item,
+      `Object.keys(item)` is `toEqual(['code', 'nameEn', 'nameBn'])`.
+    - (b) `GET /candidate/v1/profile`: `200`; `address.permanent.policeStation` is
+      `toStrictEqual`
+      `{ code: 'TP111', nameEn: 'Asansol (North)', nameBn: 'আসানসোল (উত্তর)', active: true }`;
+      `res.text` does not match `/commissionerate/i`.
+    - (c) `GET /candidate/v1/masters/commissionerates`; (d)
+      `GET /candidate/v1/masters/commissionerates/17/police-stations`:
+      `expectError(res, 404, 'not_found')`.
+    - (e) `PUT` address with version 5, same `true`, `communication` null, and `permanent`
+      `{ ...ADDR1, commissionerateCode: '17' }`: `expectError(res, 400, 'bad_request')`, in
+      `expectNoChange`.
+    - (f) `loadFile(M9)` (`M0` with `17` `active` false, and `TP111` and `TP112`
+      `commissionerateCode` null) gives `{ inserted: 0, updated: 3, unchanged: 18 }`. Then
+      `GET /candidate/v1/profile`: `200`; `completeSections` contains `'address'`;
+      `address.permanent.policeStation.active` is true.
+    - (g) `PUT` address, version 5, same `true`, `ADDR1` with `postOffice` `Ushagram Bazar`:
+      `200`, version 6. The new `audit_event` has `action` `profile.address_update`; the JSON
+      text of its `old_value` and of its `new_value` does not match `/commissionerate/i`.
+    - No answer of the test has the status `500`. No log line of `C` has a field name or a field
+      value (without `time`) that matches `/commissionerate/i`.
+  - `packages/repo-tests/src/profile-boundaries.test.ts`:
+    `it('TC-R1-12-102 (unit) only the loader reads the commissionerate', ...)`: no `.ts` file of
+    `apps/api/src` contains the text `commissionerate` (any letter case). The files
+    `packages/profile/src/profile/view.ts`, `packages/profile/src/profile/store.ts` and
+    `packages/profile/src/masters/store.ts` do not contain it. The file
+    `packages/profile/src/masters/loader.ts` contains it (so the test reads the right folder).
+- [ ] **Step 2: Run.**
+      `pnpm --filter api exec vitest run test/profile-commissionerate.test.ts`
+      `pnpm --filter @prb/repo-tests exec vitest run src/profile-boundaries.test.ts`
+      Expected: PASS (guard tests).
+- [ ] **Step 3: Show that the tests can fail.** (1) In `listPoliceStationsOfDistrict`, add
+      `p.commissionerate_code` to the select list and a key `commissionerateCode` to each item;
+      build `@prb/profile`: (a) fails, and the unit test fails. Undo. (2) In `forms.ts`, make the
+      address object not strict (`z.object`); build: (e) fails. Undo and build. Write the 2
+      results in the pull request text.
+- [ ] **Step 4: Commit.**
+      `git commit -m "test: TC-R1-12-102 (guard tests, the commissionerate stays in the masters)"`
+
+## Task 48: Numeric text codes at the API; an English name in `nameBn` (guard task)
+
+**Runs after:** Task 47. **Before:** Task 38. **Test cases:** TC-R1-12-103 (owner), the API part of
+TC-R1-12-105.
+
+**Files:**
+
+- Create (tests): `apps/api/test/profile-numeric-codes.test.ts`
+
+No product code changes: the rules are in Tasks 23 to 27 and 44.
+
+- [ ] **Step 1: Write the tests.** `apps/api/test/profile-numeric-codes.test.ts`:
+  - `it('TC-R1-12-103 a code is text: "17" works, and "017" is another code', ...)`: the profile
+    world; `A1` with `PERS1` (version 1). `M10` is the file of Task 46.
+    - (a) `loadFile(M10)` gives `{ inserted: 4, updated: 0, unchanged: 21 }`.
+    - (b) `GET /candidate/v1/masters/districts` with `K1`: `200`; `res.text` is exactly the JSON
+      text of this list (1 line, no space), and each `code` is a JSON string:
+
+      ```
+      [{"code":"TD2","nameEn":"Nadia","nameBn":"নদিয়া"},
+      {"code":"TD1","nameEn":"Paschim Bardhaman","nameBn":"পশ্চিম বর্ধমান"},
+      {"code":"17","nameEn":"Test District Seventeen","nameBn":"পরীক্ষা জেলা সতেরো"},
+      {"code":"017","nameEn":"Test District Zero One Seven",
+       "nameBn":"পরীক্ষা জেলা শূন্য এক সাত"}]
+      ```
+
+    - (c) `GET /candidate/v1/masters/districts/17/police-stations`: `200`; `res.text` is exactly
+      `[{"code":"170101","nameEn":"Test PS","nameBn":"পরীক্ষা থানা"}]`.
+    - (d) `GET /candidate/v1/masters/districts/017/police-stations`: `200`; `res.text` is `[]`.
+    - (e) `PUT` address, version 1, same `true`, `ADDR1` with `districtCode` `'17'` and
+      `policeStationCode` `'170101'`: `200`, version 2; `address.permanent.district.code` is the
+      string `'17'` (`typeof` is `string`); the row has `perm_district_code` `17`,
+      `perm_subdivision_code` `1701`, `perm_police_station_code` `170101`; 1 new `audit_event`
+      `profile.address_update` whose `new_value.permanent.districtCode` is the string `'17'`.
+    - (f) version 2, `ADDR1` with `districtCode` `'017'` and `policeStationCode` `'170101'`:
+      `422` `profile_invalid` with exactly 1 field: the path `permanent.policeStationCode` and
+      the code `master_mismatch` (`expectFieldErrors`).
+    - (g) version 2, `districtCode` the JSON number `17`; (h) `districtCode` `'১৭'`; (i)
+      `districtCode` `' 17'`: `expectError(res, 400, 'bad_request')`.
+    - (j) `GET /candidate/v1/masters/districts/%E0%A7%A7%E0%A7%AD/police-stations`:
+      `expectError(res, 400, 'bad_request')`.
+    - (f) to (j) are in `expectNoChange`. No answer has the status `500`.
+    - (k) to (p) are in `TC-R1-12-103 (loader)` of Task 46. In this test, 1 check with the test
+      world is sufficient: `loadFile` of `M10` with a new district with the code `'1.7'` rejects
+      with an error that has `code` `master_code_invalid` and `row` null.
+  - `it('TC-R1-12-105 (API) the English name in nameBn is given as it is', ...)`: `loadFile` of
+    `M0` with `TD2` `nameBn` `'Nadia'` gives `{ inserted: 0, updated: 1, unchanged: 20 }`.
+    `GET /candidate/v1/masters/districts` with `K1`: `200`; `res.text` contains
+    `{"code":"TD2","nameEn":"Nadia","nameBn":"Nadia"}`.
+- [ ] **Step 2: Run.** `pnpm --filter api exec vitest run test/profile-numeric-codes.test.ts`
+      Expected: PASS (guard tests).
+- [ ] **Step 3: Show that the tests can fail.** (1) Change `MASTER_CODE_PATTERN` to
+      `/^[A-Z][A-Z0-9]{0,15}$/`; build `@prb/profile`: TC-R1-12-103 (a) fails
+      (`master_code_invalid`). Undo. (2) In the function `name` of `loader.ts`, refuse a `nameBn`
+      with no Bengali letter; build: TC-R1-12-105 (API) fails. Undo and build. Write the 2
+      results in the pull request text.
+- [ ] **Step 4: Run all API tests.** `pnpm --filter api test` Expected: PASS.
+- [ ] **Step 5: Commit.**
+      `git commit -m "test: TC-R1-12-103, TC-R1-12-105 (guard tests, numeric text codes)"`
+
+---
+
+## Tests of other items that change (Part 2b)
+
+- **The lists of the central tables (R1-03, R1-42)**, Task 43:
+  `packages/db/test/audit-triggers.test.ts`, `packages/db/test/delete-guard-refusal.test.ts` and
+  `packages/audit/test/with-audit.test.ts` get the table `commissionerate` (key `code`; `SELECT`
+  only for `prb_read`).
+- **TC-R1-12-12**, Task 27: `PROFILE_TABLES` of
+  `packages/repo-tests/src/profile-boundaries.test.ts` also has `commissionerate`.
+- **TC-R1-06-10, TC-R1-42-68**: no change. The function bodies and the digest do not change.
+- **TC-R1-06-58**: no change by Part 2b. There is no new route.
+
+## Changes outside the item's own files (Part 2b)
+
+Part 2b adds only these to the list of Part 2: the 3 test files of the lists of the central
+tables (Task 43, the same files as Task 20). Not touched: the same list as in Part 2. No new
+migration file. No new dependency. No new route. No new i18n key.
+
+## Notes for the lead agent (Part 2b)
+
+1. **Task 20 is mid-build.** Its section in "Changes to Part 2 tasks" gives the exact steps. The
+   planner read the working tree file (there was no shell for `git diff`): it has the table
+   `state` with the old check `'^[A-Z0-9]{1,16}$'`. Only that line and 1 comment sentence change.
+   The red commit `a5643ee` stays; a second test commit comes before the code commit.
+2. **The real masters.** The pull request of the lead session with the real file needs: 36 state
+   rows with ISO codes (also `IN-WB`, active), the 20 commissionerates, and the legacy numeric IDs
+   as text codes of 1 to 16 characters. The English name can be in `nameBn`. This plan adds none
+   of these rows.
+3. **`prb_app` cannot read `commissionerate`.** A later item that shows the commissionerate adds
+   the grant in a new migration file, and changes the unit test of Task 47 for the file that
+   reads it.
+4. **`police_station.commissionerate_code` is in `audit_change`.** The trigger row of a police
+   station has the column. This is correct: it is a master value, not a profile value.
+5. **A local database with the old file.** As in Part 2, note 1: make the local databases again.
+6. **Guard tasks.** Tasks 47 and 48, and the test `TC-R1-12-103 (loader)` of Task 46, can pass
+   at once. Each names the change that must make it fail. The pull request text gets the results.
+7. **Library facts.** Part 2b uses no new library function. The planner did not check 1 point in
+   the documents: that `z.string().nullable().optional()` of the zod version of the repository
+   accepts a missing key, `null` and a string, and refuses a number (Task 23; TC-R1-12-100 (b),
+   (l) show it).
+
+## Points for the test designer
+
+The lead agent takes these 2 points to the test designer. They are not design conflicts.
+
+1. **TC-R1-12-85 (n).** The row says: the state `WB` with the 3 codes of (a) gives SQLSTATE
+   `23503`. PostgreSQL does the `CHECK` constraints of a row before the foreign key trigger. A
+   state that is not `IN-WB` with the 3 master codes fails
+   `candidate_profile_perm_other_state_check` first, so the result is `23514`. The test-case
+   notes ("Data") give this check. Proposal (P43, in Task 21): (n1) `WB` with the 3 codes:
+   `23514`; (n2) `WB` with the 3 codes null and the 2 names: `23503`. The 2 forms show that the
+   old code is refused. (i) (`IN-ZZ`) uses the form of (n2).
+2. **The form of a reference code in the masters file.** "Notes for the planner" say that
+   `districtCode`, `subdivisionCode` and `commissionerateCode` must match `MASTER_CODE_PATTERN`,
+   and that a string with the wrong form gives `master_code_invalid`. TC-R1-12-100 (m) says that
+   `"commissionerateCode": ""` gives `master_commissionerate_unknown`. The plan follows the row
+   of the test case (P38): the loader does not check the form of a reference code, because a
+   reference with a wrong form is never a code of its list. Proposal: change the sentence of the
+   notes.
+
+## Design conflicts (Part 2b)
+
+None. No decision of the design changes. The second owner answer of 2026-12-09 is in the
+test-case file. The points that the owner did not state are in "Planner decisions of Part 2b".
