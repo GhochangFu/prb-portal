@@ -216,6 +216,11 @@ describe('the duplicate check job', () => {
     const job = await s.queue.add('not-a-job', {});
     await expect(job.waitUntilFinished(s.events, JOB_TIMEOUT)).rejects.toThrow('unknown_job');
 
+    // The QueueEvents event can come before the failed event of the worker writes its line.
+    const deadline = Date.now() + 5000;
+    while (eventsOf(s.log, 'duplicate_job_failed').length === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
     const lines = eventsOf(s.log, 'duplicate_job_failed');
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ job: 'not-a-job' });
