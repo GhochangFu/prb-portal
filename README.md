@@ -1377,7 +1377,9 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   `__Host-prb_staff`. When the new session cannot be made, all sessions of the account end and the
   answer clears the cookie: log in again with the new password.
 - R1-07 has no staff password reset (design §16 asks for an OTP for a password reset). For a
-  person who forgot the password, a super admin disables the account and makes a new one.
+  person who forgot the password, a super admin disables the account and makes a new one. The new
+  account can have the same e-mail: only an active account holds its e-mail. An enable of the old
+  account then gives `409` `staff_email_taken`.
 
 ### Sessions
 
@@ -1738,8 +1740,9 @@ The engine uses these proposals. They are not owner decisions yet.
     password option: it makes a random first password and shows it 1 time in its output, with
     the time when it expires (`STAFF_FIRST_PASSWORD_TTL_SECONDS`, default 72 h). The person logs
     in with it before that time, enrols the authenticator and changes the password. After that
-    time, run the command again (no active super admin exists yet). Do not keep the
-    output in a ticket, a chat or a log.
+    time, run the command again: an active super admin whose first password has ended does not
+    stop the command. The command disables that account and makes the new one in the same
+    transaction (the same e-mail is allowed). Do not keep the output in a ticket, a chat or a log.
 
 12. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
     `maxmemory-policy noeviction`, as in point 10. The generation keys `staff:sess:gen:<h>` have
