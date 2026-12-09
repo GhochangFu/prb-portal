@@ -600,12 +600,7 @@ describe('TC-R1-10-96 (rules) the normal band wins over a service band', () => {
 
   it('(b) outside the normal band with 2 years of service: the service band, not eligible', () => {
     const result = civic('1990-06-01', 2);
-    expect(ruleIds(result)).toEqual([
-      'age',
-      'min_service',
-      'min_age_after_service',
-      'min_percent',
-    ]);
+    expect(ruleIds(result)).toEqual(['age', 'min_service', 'min_age_after_service', 'min_percent']);
     expect(rule(result, 'age')).toMatchObject({ bandId: 'cv', outcome: 'meets' });
     expect(rule(result, 'min_service')).toMatchObject({ outcome: 'does_not_meet' });
     expect(result.eligibility.overall).toBe('not_eligible');
