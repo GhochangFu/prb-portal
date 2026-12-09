@@ -40,10 +40,10 @@ afterAll(async () => {
 // The rows of M0: code, parent code, English name, Bengali name, active.
 type MasterRow = [string, string | null, string, string, boolean];
 const STATES: MasterRow[] = [
-  ['WB', null, 'West Bengal', 'পশ্চিমবঙ্গ', true],
-  ['TST1', null, 'Test State One', 'পরীক্ষা রাজ্য এক', true],
-  ['TUT1', null, 'Test Union Territory', 'পরীক্ষা কেন্দ্রশাসিত অঞ্চল', true],
-  ['TST9', null, 'Closed State', 'বন্ধ রাজ্য', false],
+  ['IN-WB', null, 'West Bengal', 'পশ্চিমবঙ্গ', true],
+  ['IN-AS', null, 'Assam', 'আসাম', true],
+  ['IN-DL', null, 'Delhi', 'দিল্লি', true],
+  ['IN-LD', null, 'Lakshadweep', 'লাক্ষাদ্বীপ', false],
 ];
 const DISTRICTS: MasterRow[] = [
   ['TD1', null, 'Paschim Bardhaman', 'পশ্চিম বর্ধমান', true],
@@ -252,6 +252,36 @@ async function lastProfileChange(): Promise<{
   });
 }
 
+// The rows of the master tables as JSON text, and the counts of audit_event and audit_change (as
+// the superuser). Each statement is a fixed text.
+async function mastersState(): Promise<unknown> {
+  return withAdmin(world, CENTRAL, async (client) => {
+    const rows = await client.query(
+      'select (select jsonb_agg(to_jsonb(t) order by t.code)::text from state t) as state, (select jsonb_agg(to_jsonb(t) order by t.code)::text from police_station t) as police_station',
+    );
+    const counts = await client.query(
+      'select (select count(*)::int from audit_event) as events, (select count(*)::int from audit_change) as changes',
+    );
+    return { rows: rows.rows, counts: counts.rows };
+  });
+}
+
+// The newest audit_change row (as the superuser).
+async function lastChange(): Promise<{
+  count: number;
+  last: { table_name: string; operation: string; db_user: string; new_row: unknown } | undefined;
+}> {
+  return withAdmin(world, CENTRAL, async (client) => {
+    const rows = await client.query<{
+      table_name: string;
+      operation: string;
+      db_user: string;
+      new_row: unknown;
+    }>('select table_name, operation, db_user, new_row from audit_change order by id desc');
+    return { count: rows.rows.length, last: rows.rows[0] };
+  });
+}
+
 function open(database: string): Kysely<unknown> {
   const url = new URL(world.adminUrl);
   url.pathname = `/${database}`;
@@ -321,7 +351,7 @@ const PERM = (a: string): string =>
 
 const CONSTRAINTS: Record<string, [string, string][]> = {
   state: [
-    ['state_code_check', "CHECK ((code ~ '^[A-Z0-9]{1,16}$'::text))"],
+    ['state_code_check', "CHECK ((code ~ '^IN-[A-Z0-9]{2}$'::text))"],
     [
       'state_name_bn_check',
       'CHECK (((char_length(name_bn) >= 1) AND (char_length(name_bn) <= 100)))',
@@ -543,7 +573,7 @@ describe('R1-12 the central tables of the candidate profile', () => {
           'insert state',
           () =>
             app.query(
-              "insert into state (code, name_en, name_bn, active) values ('TX1', 'X', 'X', true)",
+              "insert into state (code, name_en, name_bn, active) values ('IN-TX', 'X', 'X', true)",
             ),
         ],
         [
@@ -675,6 +705,41 @@ describe('R1-12 the central tables of the candidate profile', () => {
         expect(await rowState(u1), label).toEqual(before);
       }
     }
+  });
+
+  it('TC-R1-12-101 (state code) the database refuses a state code that is not an ISO code', async () => {
+    await prepare();
+    const insertState = (code: string, nameEn: string, nameBn: string): Promise<pg.QueryResult> =>
+      asMigrator((client) =>
+        client.query(
+          'insert into state (code, name_en, name_bn, active) values ($1, $2, $3, true)',
+          [code, nameEn, nameBn],
+        ),
+      );
+    // (i), (j), (k): not the form IN- and 2 capital letters or digits.
+    for (const [label, code] of [
+      ['(i)', 'WB'],
+      ['(j)', 'IN-wb'],
+      ['(k)', 'IN-WBX'],
+    ] as const) {
+      const before = await mastersState();
+      expect(await refusal(insertState(code, 'West Bengal', 'পশ্চিমবঙ্গ')), label).toEqual({
+        code: '23514',
+        constraint: 'state_code_check',
+      });
+      expect(await mastersState(), label).toEqual(before);
+    }
+    // (l) an ISO code: 1 row and 1 audit_change row of prb_migrator.
+    const audit = await lastChange();
+    const result = await insertState('IN-TR', 'Tripura', 'ত্রিপুরা');
+    expect(result.rowCount).toBe(1);
+    const after = await lastChange();
+    expect(after.count).toBe(audit.count + 1);
+    expect(after.last).toMatchObject({
+      table_name: 'state',
+      operation: 'INSERT',
+      db_user: 'prb_migrator',
+    });
   });
 
   it('TC-R1-12-09 the database refuses a wrong master pair and a half Aadhaar', async () => {
