@@ -1,5 +1,5 @@
-// R1-12 central migration 0008_candidate_profile: the master tables district, subdivision and
-// police_station, and the table candidate_profile with the encrypted Aadhaar columns
+// R1-12 central migration 0008_candidate_profile: the master tables state, district, subdivision
+// and police_station, and the table candidate_profile with the encrypted Aadhaar columns
 // (TC-R1-12-07, TC-R1-12-08, TC-R1-12-09). packages/db has no API: the rows are made by SQL as
 // prb_migrator with prb.actor_id dba-test and prb.reason test. The masters are the rows of M0
 // (packages/profile/test/fixtures/masters-test.json), made by SQL.
@@ -25,7 +25,7 @@ const CENTRAL = 'prb_central';
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const OTP_DIR = { user: 'prb_otp_dir', password: OTP_DIR_PASSWORD };
-const TABLES = ['district', 'subdivision', 'police_station', 'candidate_profile'];
+const TABLES = ['state', 'district', 'subdivision', 'police_station', 'candidate_profile'];
 
 let world: World;
 
@@ -39,6 +39,12 @@ afterAll(async () => {
 
 // The rows of M0: code, parent code, English name, Bengali name, active.
 type MasterRow = [string, string | null, string, string, boolean];
+const STATES: MasterRow[] = [
+  ['WB', null, 'West Bengal', 'পশ্চিমবঙ্গ', true],
+  ['TST1', null, 'Test State One', 'পরীক্ষা রাজ্য এক', true],
+  ['TUT1', null, 'Test Union Territory', 'পরীক্ষা কেন্দ্রশাসিত অঞ্চল', true],
+  ['TST9', null, 'Closed State', 'বন্ধ রাজ্য', false],
+];
 const DISTRICTS: MasterRow[] = [
   ['TD1', null, 'Paschim Bardhaman', 'পশ্চিম বর্ধমান', true],
   ['TD2', null, 'Nadia', 'নদিয়া', true],
@@ -81,6 +87,12 @@ async function asMigrator<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> 
 }
 
 async function seedMasters(client: pg.Client): Promise<void> {
+  for (const [code, , nameEn, nameBn, active] of STATES) {
+    await client.query(
+      'insert into state (code, name_en, name_bn, active) values ($1, $2, $3, $4)',
+      [code, nameEn, nameBn, active],
+    );
+  }
   for (const [code, , nameEn, nameBn, active] of DISTRICTS) {
     await client.query(
       'insert into district (code, name_en, name_bn, active) values ($1, $2, $3, $4)',
@@ -269,6 +281,7 @@ const MASTER_NAMES: Column[] = [
   ['active', 'boolean', false],
 ];
 const COLUMNS: Record<string, Column[]> = {
+  state: [['code', 'text', false], ...MASTER_NAMES, ...STAMPS],
   district: [['code', 'text', false], ...MASTER_NAMES, ...STAMPS],
   subdivision: [
     ['code', 'text', false],
@@ -307,6 +320,18 @@ const PERM = (a: string): string =>
     .join(', ');
 
 const CONSTRAINTS: Record<string, [string, string][]> = {
+  state: [
+    ['state_code_check', "CHECK ((code ~ '^[A-Z0-9]{1,16}$'::text))"],
+    [
+      'state_name_bn_check',
+      'CHECK (((char_length(name_bn) >= 1) AND (char_length(name_bn) <= 100)))',
+    ],
+    [
+      'state_name_en_check',
+      'CHECK (((char_length(name_en) >= 1) AND (char_length(name_en) <= 100)))',
+    ],
+    ['state_pkey', 'PRIMARY KEY (code)'],
+  ],
   district: [
     ['district_code_check', "CHECK ((code ~ '^[A-Z0-9]{1,16}$'::text))"],
     [
@@ -515,6 +540,13 @@ describe('R1-12 the central tables of the candidate profile', () => {
     await withLogin(world, APP, CENTRAL, async (app) => {
       const refused: [string, () => Promise<unknown>][] = [
         [
+          'insert state',
+          () =>
+            app.query(
+              "insert into state (code, name_en, name_bn, active) values ('TX1', 'X', 'X', true)",
+            ),
+        ],
+        [
           'insert district',
           () =>
             app.query(
@@ -535,9 +567,11 @@ describe('R1-12 the central tables of the candidate profile', () => {
               "insert into police_station (code, subdivision_code, name_en, name_bn, active) values ('TX1', 'TS11', 'X', 'X', true)",
             ),
         ],
+        ['update state', () => app.query("update state set name_en = 'X'")],
         ['update district', () => app.query("update district set name_en = 'X'")],
         ['update subdivision', () => app.query("update subdivision set name_en = 'X'")],
         ['update police_station', () => app.query("update police_station set name_en = 'X'")],
+        ['delete state', () => app.query('delete from state')],
         ['delete district', () => app.query('delete from district')],
         ['delete subdivision', () => app.query('delete from subdivision')],
         ['delete police_station', () => app.query('delete from police_station')],
@@ -552,6 +586,7 @@ describe('R1-12 the central tables of the candidate profile', () => {
         expect(await sqlState(statement()), label).toBe('42501');
       }
       const reads: [string, () => Promise<pg.QueryResult>][] = [
+        ['state', () => app.query('select * from state')],
         ['district', () => app.query('select * from district')],
         ['subdivision', () => app.query('select * from subdivision')],
         ['police_station', () => app.query('select * from police_station')],
@@ -571,12 +606,14 @@ describe('R1-12 the central tables of the candidate profile', () => {
         'select father_name, aadhaar_key_id from candidate_profile',
       );
       expect(allowed.rows).toEqual([{ father_name: 'SUBRATA MONDAL', aadhaar_key_id: 'k2' }]);
+      expect((await reader.query('select code from state')).rows).toHaveLength(4);
       expect((await reader.query('select * from district')).rows).toHaveLength(3);
       expect((await reader.query('select * from subdivision')).rows).toHaveLength(5);
       expect((await reader.query('select * from police_station')).rows).toHaveLength(7);
     });
 
     await withLogin(world, OTP_DIR, CENTRAL, async (otp) => {
+      expect(await sqlState(otp.query('select * from state'))).toBe('42501');
       expect(await sqlState(otp.query('select * from district'))).toBe('42501');
       expect(await sqlState(otp.query('select * from subdivision'))).toBe('42501');
       expect(await sqlState(otp.query('select * from police_station'))).toBe('42501');

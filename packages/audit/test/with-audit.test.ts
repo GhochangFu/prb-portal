@@ -186,6 +186,7 @@ describe('withAudit', () => {
         notification_log: both,
         police_station: ['SELECT'],
         schema_migration: [],
+        state: ['SELECT'],
         subdivision: ['SELECT'],
       },
       prb_read: {
@@ -197,7 +198,7 @@ describe('withAudit', () => {
         // (a column right, not a table right; TC-R1-06-06 in @prb/db).
         candidate_account: [],
         // R1-12: prb_read has SELECT on each column of candidate_profile except
-        // aadhaar_ciphertext (TC-R1-12-08 in @prb/db), and SELECT on the 3 master tables.
+        // aadhaar_ciphertext (TC-R1-12-08 in @prb/db), and SELECT on the 4 master tables.
         candidate_profile: [],
         candidate_summary: [],
         district: ['SELECT'],
@@ -207,6 +208,7 @@ describe('withAudit', () => {
         notification_log: [],
         police_station: ['SELECT'],
         schema_migration: [],
+        state: ['SELECT'],
         subdivision: ['SELECT'],
       },
     });

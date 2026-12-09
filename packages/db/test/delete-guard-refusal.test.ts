@@ -382,6 +382,7 @@ describe('R1-42 all audited tables (the guard)', () => {
         'notification_log',
         'police_station',
         'schema_migration',
+        'state',
         'subdivision',
       ],
       [DRIVE_A]: [
