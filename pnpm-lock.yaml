@@ -452,6 +452,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../config
+      '@prb/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
@@ -465,6 +468,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       '@prb/db':
         specifier: workspace:*
         version: link:../db
@@ -520,6 +526,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../config
+      '@prb/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
@@ -533,6 +542,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       '@prb/testing':
         specifier: workspace:*
         version: link:../testing

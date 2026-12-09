@@ -26,12 +26,14 @@
   },
   "dependencies": {
     "@prb/config": "workspace:*",
+    "@prb/telemetry": "workspace:*",
     "kysely": "^0.29.9",
     "pg": "^8.23.1",
     "pg-connection-string": "^2.14.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@opentelemetry/api": "1.10.0",
     "@prb/testing": "workspace:*",
     "@testcontainers/postgresql": "^12.2.2",
     "@types/pg": "^8.23.1"
