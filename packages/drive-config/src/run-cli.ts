@@ -13,9 +13,20 @@ export type { CliIo } from './check-command.js';
 
 const CHECK_USAGE = 'usage: drive-config check <file> [--root <dir>]';
 
-/** The command of the arguments: the first argument that is not an option. */
+/** The options that take a value in the next argument (when not written as `--option=value`). */
+const VALUE_OPTIONS = new Set(['--root', '--actor', '--reason']);
+
+/** The command of the arguments: the first argument that is not an option or an option value. */
 function commandOf(args: readonly string[]): string | undefined {
-  return args.find((arg) => !arg.startsWith('-'));
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? '';
+    if (VALUE_OPTIONS.has(arg)) {
+      index += 1;
+    } else if (!arg.startsWith('-')) {
+      return arg;
+    }
+  }
+  return undefined;
 }
 
 /** The usage line and the exit code of a usage error of the command. */
