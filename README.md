@@ -125,7 +125,9 @@ limit.
    curl -s localhost:3000/health
    ```
 
-   Expected: `{"status":"ok","group":"candidate","checks":{"postgres":"up","redis":"up"}}`.
+   Expected: `{"status":"ok","group":"candidate","checks":{"postgres":"up","redis":"up","queueRedis":"up"}}`.
+   `queueRedis` is the Redis of `REDIS_QUEUE_URL` (R1-39). The admin group adds no job, so its
+   body has no `queueRedis`. The worker has no health endpoint.
 
    Start the OTP service (port `OTP_PORT`) and check it:
 
@@ -134,7 +136,8 @@ limit.
    curl -s localhost:3100/health
    ```
 
-   Expected: `{"status":"ok","service":"otp","checks":{"redis":"up"}}`.
+   Expected: `{"status":"ok","service":"otp","checks":{"redis":"up","queueRedis":"up"}}`. The status
+   is `503` when one of the 2 checks is `down`.
 
    The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
    pages need `CANDIDATE_API_URL`, the origin of the candidate group (see
@@ -148,21 +151,22 @@ limit.
 
 ## Settings
 
-| Variable                                    | Values                                                                    |
-| ------------------------------------------- | ------------------------------------------------------------------------- |
-| `NODE_ENV`                                  | `development`, `test` or `production`                                     |
-| `API_GROUP`                                 | `candidate` or `admin`                                                    |
-| `PORT`                                      | 1 to 65535                                                                |
-| `CENTRAL_DATABASE_URL`                      | `postgres://` or `postgresql://` URL                                      |
-| `REDIS_URL`                                 | `redis://` or `rediss://` (TLS) URL                                       |
-| `LOG_LEVEL`                                 | `fatal`, `error`, `warn`, `info` or `debug`                               |
-| `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database. |
-| `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.            |
-| `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.            |
-| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.     |
-| `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                      |
-| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.         |
-| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).     |
+| Variable                                    | Values                                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                  | `development`, `test` or `production`                                                              |
+| `API_GROUP`                                 | `candidate` or `admin`                                                                             |
+| `PORT`                                      | 1 to 65535                                                                                         |
+| `CENTRAL_DATABASE_URL`                      | `postgres://` or `postgresql://` URL                                                               |
+| `REDIS_URL`                                 | `redis://` or `rediss://` (TLS) URL                                                                |
+| `REDIS_QUEUE_URL`                           | `redis://` or `rediss://` (TLS) URL of the Redis of the job queues. Not set or empty: `REDIS_URL`. |
+| `LOG_LEVEL`                                 | `fatal`, `error`, `warn`, `info` or `debug`                                                        |
+| `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database.                          |
+| `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.                                     |
+| `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.                                     |
+| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.                              |
+| `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                                               |
+| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.                                  |
+| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).                              |
 
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
 settings of the staff accounts are in [Staff accounts](#staff-accounts).
@@ -796,8 +800,10 @@ and no limit, and adds no job. `GET /health` needs no `Origin`.
 
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
 environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
-`NODE_ENV`, `REDIS_URL`, `LOG_LEVEL`, `TRUST_PROXY_HOPS` and `PORTAL_ORIGIN`; its only database setting is
-`OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The candidate group
+`NODE_ENV`, `REDIS_URL`, `REDIS_QUEUE_URL`, `LOG_LEVEL`, `TRUST_PROXY_HOPS` and `PORTAL_ORIGIN`; its only database setting is
+`OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The OTP service, the
+candidate group and the worker must have the same `REDIS_QUEUE_URL` (or all 3 have none). If not,
+a job waits on a Redis that no worker reads. The candidate group
 of the API reads the OTP settings too (owner answer Q1). It uses the 2 keys, the 10
 `OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
@@ -861,6 +867,8 @@ token: `<recipient hash>` and `<token hash>` are HMAC-SHA256 values with `OTP_HM
   a TTL.
 - Redis must run without cluster mode (or with 1 shard) and with the policy `noeviction`. A
   restart without persistence removes the limits and the open codes (R1-33).
+- The `otp:*` keys are on the Redis of `REDIS_URL`. The keys `<prefix>:notification:*` and all
+  other BullMQ keys are on the Redis of `REDIS_QUEUE_URL` (R1-39).
 
 ### The queue and the retry rule
 
@@ -1230,7 +1238,8 @@ each robot through and only runs with `NODE_ENV` `development` or `test`.
 ### Redis keys
 
 The account keys use the Redis of `REDIS_URL` (also the R1-05 `otp:*` keys, through the OTP code
-of the candidate group). A key never holds a mobile number, an e-mail address, an account ID, an
+of the candidate group). The keys `<prefix>:notification:*` and all other BullMQ keys are on the
+Redis of `REDIS_QUEUE_URL` (R1-39). A key never holds a mobile number, an e-mail address, an account ID, an
 IP address or a token in clear: `<h>` is the hex HMAC-SHA256 with `SESSION_HMAC_KEY` (the `sess`,
 `reg`, `login`, `contact` and `pwchange` keys) or with `BOT_CHECK_HMAC_KEY` (the `bot` keys). The
 clock of the service decides each end (a time in the value); the Redis TTL is for the clean-up only
@@ -2326,6 +2335,12 @@ of the root is not valid (1 line on stderr for each error).
     `CONSOLE_ORIGIN`, `STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` from the secret manager. An
     admin group without them does not start. (c) Run `create-super-admin` 1 time (point 12). The
     candidate group needs none of the new settings.
+
+16. **The Redis of the queues (R1-39).** `REDIS_QUEUE_URL` gives the Redis of the BullMQ queues.
+    It must run without cluster mode (or with 1 shard) and with `maxmemory-policy noeviction`: with
+    another policy Redis can remove a waiting job. Give the same value to the OTP service, the
+    candidate group and the worker. Change the value only when the queues are empty: a job on the
+    old Redis is not moved. The Redis of `REDIS_URL` keeps `noeviction` (points 11 and 13).
 
 ## Source control
 
