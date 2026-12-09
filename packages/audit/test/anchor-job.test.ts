@@ -1044,14 +1044,24 @@ describe('runAuditAnchor', () => {
     expect(regclass).toBeNull();
   });
 
+  // The size of the large table of TC-R1-41-20. The planner reads the index of seq from about 10
+  // rows; 20 000 rows are 2 MB or more. (100 000 rows from audited inserts and the link job took
+  // more than 300 s on the shared CI runner.)
+  const BIG_TABLE_ROWS = 20_000;
+
   it('TC-R1-41-20 the read of the last linked row uses the index of seq', async () => {
     const { bucket, store } = await fresh();
     await world.stateA();
-    await withAudit(world.appDb(DRIVE_A), CTX1, async (trx) => {
-      await sql`insert into application (application_no, name)
-        select 'B-' || g::text, 'Big' from pg_catalog.generate_series(1, 50000) g`.execute(trx);
-    });
-    await world.link();
+    // BIG_TABLE_ROWS linked rows in 1 statement, with the guard off (no trigger runs), after the
+    // last linked row of state A. The rows continue the chain by prev_hash, but their hashes are
+    // not the hashes of their lines (the seq in hexadecimal): this test reads only the plan and
+    // the last seq.
+    await world.guardOff(DRIVE_A, (admin) =>
+      admin.query(
+        "insert into public.audit_change (id, seq, prev_hash, hash, linked_at, recorded_at, db_user, txid, actor_role, reason, table_name, operation) select pg_catalog.nextval('public.audit_change_id_seq'), l.seq + g, case when g = 1 then l.hash else pg_catalog.lpad(pg_catalog.to_hex(l.seq + g - 1), 64, '0') end, pg_catalog.lpad(pg_catalog.to_hex(l.seq + g), 64, '0'), pg_catalog.now(), pg_catalog.now(), 'prb_app', 1000 + l.seq + g, 'system', 'seed', 'application', 'INSERT' from (select coalesce(max(t.seq), 0) as seq, coalesce((select u.hash from public.audit_change u where u.seq is not null order by u.seq desc limit 1), pg_catalog.repeat('0', 64)) as hash from public.audit_change t) l, pg_catalog.generate_series(1, $1::int) g",
+        [BIG_TABLE_ROWS],
+      ),
+    );
     // The planner uses the statistics of the table, as autovacuum makes them in production.
     await withAdmin(world, DRIVE_A, async (admin) => {
       await admin.query('analyze public.audit_change');
