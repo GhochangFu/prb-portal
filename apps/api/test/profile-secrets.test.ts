@@ -211,12 +211,12 @@ describe('the log rules and the secrets of the profile', () => {
       // TC-R1-12-31 (b) and (c).
       ['personal', { version: 5, ...PERS1, fatherName: 'SUBRATA মণ্ডল' }],
       ['personal', { version: 5, ...PERS1, fatherName: 'SUBRATA 2' }],
-      // TC-R1-12-44 (a) to (e).
+      // TC-R1-12-44 (a), (c), (d), (f), and then (e).
       ...[
-        { ...ADDR1, policeStationCode: 'TP121' },
-        { ...ADDR1, subdivisionCode: 'TS21', policeStationCode: 'TP211' },
+        { ...ADDR1, policeStationCode: 'TP211' },
         { ...ADDR1, policeStationCode: 'TP999' },
         { ...ADDR1, districtCode: 'TD2' },
+        { ...ADDR1, districtCode: 'TD8' },
       ].map((permanent): [ProfileSection, Record<string, unknown>] => [
         'address',
         { version: 5, permanent, communicationSameAsPermanent: true, communication: null },
