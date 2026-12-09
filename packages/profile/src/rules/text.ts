@@ -8,10 +8,24 @@ const FORMAT = /^\p{Cf}$/u;
 // The zero width non-joiner and joiner: a Bengali text needs them.
 const JOINERS = new Set([0x200c, 0x200d]);
 
-// A control character, a line or paragraph separator, a bidirectional control, or another
-// character of the category Cf (format) except the 2 joiners.
+// A lone UTF-16 surrogate: an item of the string iterator that is 1 surrogate, U+D800 to U+DFFF.
+function isSurrogate(codePoint: number): boolean {
+  return codePoint >= 0xd800 && codePoint <= 0xdfff;
+}
+
+// True when the text has a UTF-16 surrogate (U+D800 to U+DFFF) that is not part of a valid pair.
+export function hasLoneSurrogate(value: string): boolean {
+  for (const char of value) {
+    if (isSurrogate(char.codePointAt(0) ?? 0)) return true;
+  }
+  return false;
+}
+
+// A control character, a line or paragraph separator, a bidirectional control, a lone surrogate,
+// or another character of the category Cf (format) except the 2 joiners.
 function isForbidden(char: string): boolean {
   const codePoint = char.codePointAt(0) ?? 0;
+  if (isSurrogate(codePoint)) return true;
   if (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)) return true;
   if (codePoint === 0x2028 || codePoint === 0x2029) return true;
   if (codePoint >= 0x202a && codePoint <= 0x202e) return true;

@@ -27,7 +27,7 @@ export type RuleResult<T> = { ok: true; value: T } | { ok: false; fields: FieldE
 export type FormResult<T> = { ok: true; value: T } | { ok: false };
 
 export const GENDERS = ['male', 'female', 'transgender'] as const;
-export const CATEGORIES = ['UR', 'SC', 'ST', 'OBC-A', 'OBC-B'] as const;
+export const CATEGORIES = ['UR', 'SC', 'ST', 'OBC', 'EWS'] as const;
 export const EDUCATION_LEVELS = [
   'madhyamik',
   'higher_secondary',
