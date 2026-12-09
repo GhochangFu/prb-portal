@@ -139,6 +139,7 @@ async function start(
       nodeEnv: 'test',
       port: OTP_PORT,
       redisUrl: redis.url,
+      redisQueueUrl: redis.url,
       directoryDatabaseUrl: audit.otpDirUrl,
       logLevel: 'info',
       trustProxyHops: 1,

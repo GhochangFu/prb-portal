@@ -508,6 +508,7 @@ export function useAccountWorld(
             nodeEnv: 'test',
             port: 3001,
             redisUrl: ownRedis.url,
+            redisQueueUrl: ownRedis.url,
             directoryDatabaseUrl: audit.otpDirUrl,
             logLevel: 'info',
             trustProxyHops: 1,

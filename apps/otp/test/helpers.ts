@@ -18,6 +18,7 @@ export function testConfig(redisUrl: string, directoryDatabaseUrl = DIRECTORY_UR
     nodeEnv: 'test',
     port: 0,
     redisUrl,
+    redisQueueUrl: redisUrl,
     directoryDatabaseUrl,
     logLevel: 'info',
     trustProxyHops: 0,
