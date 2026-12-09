@@ -49,8 +49,9 @@ test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an actio
   await expect(page.getByRole('heading', { level: 1, name: 'Your profile' })).toBeVisible();
   const row = rowValue(page, 'personal', LABEL_EN);
   await expect(row).toContainText(unreadable);
-  const link = row.getByRole('link', { name: enterAgain, exact: true });
-  await expect(link).toHaveText(enterAgain);
+  // The link has the hidden field name, as the links Change and Remove.
+  const link = row.getByRole('link', { name: `${enterAgain} ${LABEL_EN}`, exact: true });
+  await expect(link).toHaveText(`${enterAgain} ${LABEL_EN}`);
   expect(await link.getAttribute('href')).toMatch(/\?edit=aadhaar$/);
   await expect(row).not.toContainText('XXXX XXXX');
   await expect(row).not.toContainText('Not given');
@@ -82,7 +83,10 @@ test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an actio
   const bnRow = rowValue(page, 'personal', LABEL_BN);
   await expect(bnRow).toContainText(BN['profile.aadhaar.unreadable'] ?? '');
   await expect(
-    bnRow.getByRole('link', { name: BN['profile.aadhaar.enterAgain'] ?? '', exact: true }),
+    bnRow.getByRole('link', {
+      name: `${BN['profile.aadhaar.enterAgain'] ?? ''} ${LABEL_BN}`,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(bnRow).not.toContainText('XXXX XXXX');
   expect(await axeViolations(page)).toEqual([]);
