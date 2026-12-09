@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { checkAuditChain } from '@prb/audit';
 import { MIGRATOR, withAdmin, withLogin } from '@prb/test-world';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MasterLoadError, loadMasters } from '../src/index.js';
+import { MasterLoadError, loadMasters, parseMastersFile } from '../src/index.js';
 import {
   CENTRAL,
   fileRows,
@@ -65,6 +65,27 @@ function m3(): MasterFile {
   if (td2 === undefined) throw new Error('M0 is not complete');
   td2.nameEn = 'Nadia District';
   return file;
+}
+
+// M5 of TC-R1-12-86: IN-AS with the nameBn অসম, IN-DL inactive, a new state IN-TR.
+function m5(): MasterFile {
+  const file = w.m0();
+  const as = file.states.find((row) => row.code === 'IN-AS');
+  const dl = file.states.find((row) => row.code === 'IN-DL');
+  if (as === undefined || dl === undefined) throw new Error('M0 is not complete');
+  as.nameBn = 'অসম';
+  dl.active = false;
+  file.states.push({ code: 'IN-TR', nameEn: 'Tripura', nameBn: 'ত্রিপুরা', active: true });
+  return file;
+}
+
+// The MasterLoadError of fn, or the value that it returns.
+function thrown(fn: () => unknown): unknown {
+  try {
+    return fn();
+  } catch (error) {
+    return error;
+  }
 }
 
 interface EventRow {
@@ -471,5 +492,181 @@ describe('masters loader', () => {
       expect([m1Rows, m3Rows]).toContainEqual(rows);
       expect(await newLoads(before)).toHaveLength(changed);
     }
+  });
+
+  it('TC-R1-12-86 loads a change of the states and refuses a bad state list', async () => {
+    await w.seed();
+    const before = await lastEventId();
+
+    // (a) M5.
+    expect(await w.load(m5(), 'R1-12 test change')).toEqual({
+      code: 0,
+      out: [loaded(1, 2, 19)],
+      err: [],
+    });
+    expect(await w.rows()).toEqual(fileRows(m5()));
+    const loads = await newLoads(before);
+    expect(loads).toHaveLength(1);
+    const changes = loads[0]?.changes ?? [];
+    expect(changes).toHaveLength(3);
+    const byCode = new Map(changes.map((change) => [change.row_key.code, change]));
+    expect(byCode.get('IN-AS')).toMatchObject({
+      table_name: 'state',
+      operation: 'UPDATE',
+      old_row: { name_bn: 'আসাম'.normalize('NFC') },
+      new_row: { name_bn: 'অসম'.normalize('NFC') },
+    });
+    expect(byCode.get('IN-DL')).toMatchObject({
+      table_name: 'state',
+      operation: 'UPDATE',
+      old_row: { active: true },
+      new_row: { active: false },
+    });
+    expect(byCode.get('IN-TR')).toMatchObject({
+      table_name: 'state',
+      operation: 'INSERT',
+      old_row: null,
+      new_row: { code: 'IN-TR', name_en: 'Tripura', active: true },
+    });
+
+    // (b) to (j): each from the state after (a), M5 with 1 change.
+    const change = (fn: (file: MasterFile) => void): MasterFile => {
+      const file = m5();
+      fn(file);
+      return file;
+    };
+    const tr = (file: MasterFile) => {
+      const row = file.states.find((item) => item.code === 'IN-TR');
+      if (row === undefined) throw new Error('M5 is not complete');
+      return row;
+    };
+    const noStates = m5() as unknown as Record<string, unknown>;
+    delete noStates.states;
+    const withKey = m5() as unknown as { states: Record<string, unknown>[] };
+    const firstState = withKey.states[0];
+    if (firstState !== undefined) firstState.districtCode = 'TD1';
+    // (j): the file text has the 6 characters \ud800 (a JSON escape of a lone surrogate).
+    const lone = JSON.stringify(
+      change((file) => {
+        tr(file).nameBn = 'ত্রিপুরা LONE';
+      }),
+    ).replace('LONE', '\\ud800');
+    expect(lone).toContain('\\ud800');
+    expect(lone).not.toContain('\ud800');
+
+    const refused: [MasterFile | string, string, string | null][] = [
+      [JSON.stringify(noStates), 'master_file_invalid', null],
+      [
+        change((file) => {
+          file.states = file.states.filter((row) => row.code !== 'IN-WB');
+        }),
+        'master_wb_required',
+        'IN-WB',
+      ],
+      [
+        change((file) => {
+          for (const row of file.states) if (row.code === 'IN-WB') row.active = false;
+        }),
+        'master_wb_required',
+        'IN-WB',
+      ],
+      ...(
+        [
+          ['WB', 'WB'],
+          ['in-wb', 'in-wb'],
+          ['IN-wb', 'IN-wb'],
+          ['IN_WB', null],
+          ['IN-W', 'IN-W'],
+          ['IN-WBX', 'IN-WBX'],
+          ['IN-', 'IN-'],
+          ['17', '17'],
+        ] as const
+      ).map(([code, row]): [MasterFile, string, string | null] => [
+        change((file) => {
+          file.states.push({ code, nameEn: 'Bad State', nameBn: 'ভুল রাজ্য', active: true });
+        }),
+        'master_code_invalid',
+        row,
+      ]),
+      [
+        change((file) => {
+          file.states.push({ ...tr(file) });
+        }),
+        'master_duplicate',
+        'IN-TR',
+      ],
+      [
+        change((file) => {
+          file.states = file.states.filter((row) => row.code !== 'IN-AS');
+        }),
+        'master_row_missing',
+        'IN-AS',
+      ],
+      [JSON.stringify(withKey), 'master_file_invalid', null],
+      [
+        change((file) => {
+          tr(file).nameEn = 'T'.repeat(101);
+        }),
+        'master_name_invalid',
+        'IN-TR',
+      ],
+      [lone, 'master_name_invalid', 'IN-TR'],
+    ];
+    for (const [file, error, row] of refused) {
+      await expectNoChange(async () => {
+        expectFailure(await w.load(file), error, row);
+      });
+    }
+
+    // (k) the file of (a) again.
+    await expectNoChange(async () => {
+      expect(await w.load(m5(), 'R1-12 test change')).toEqual({
+        code: 0,
+        out: [loaded(0, 0, 22)],
+        err: [],
+      });
+    });
+  });
+
+  it('TC-R1-12-88 (file check) parseMastersFile checks a file with no database', () => {
+    const lists = parseMastersFile(w.m0Text);
+    expect(lists.state).toHaveLength(4);
+    expect(lists.commissionerate).toHaveLength(2);
+    expect(lists.district).toHaveLength(3);
+    expect(lists.subdivision).toHaveLength(5);
+    expect(lists.police_station).toHaveLength(7);
+    expect(lists.police_station.find((row) => row.code === 'TP111')?.commissionerate).toBe('17');
+    expect(lists.police_station.find((row) => row.code === 'TP121')?.commissionerate).toBeNull();
+
+    const notJson = thrown(() => parseMastersFile('this is not JSON'));
+    expect(notJson).toBeInstanceOf(MasterLoadError);
+    expect(notJson).toMatchObject({ code: 'master_file_invalid', row: null });
+
+    const noWb = w.m0();
+    noWb.states = noWb.states.filter((row) => row.code !== 'IN-WB');
+    const wb = thrown(() => parseMastersFile(JSON.stringify(noWb)));
+    expect(wb).toBeInstanceOf(MasterLoadError);
+    expect(wb).toMatchObject({ code: 'master_wb_required', row: 'IN-WB' });
+  });
+
+  it('TC-R1-12-104 (file check) the 2 code rules of the file', () => {
+    expect(() => parseMastersFile(w.m0Text)).not.toThrow();
+
+    const stateCode = w.m0();
+    for (const row of stateCode.states) if (row.code === 'IN-AS') row.code = '17';
+    const state = thrown(() => parseMastersFile(JSON.stringify(stateCode)));
+    expect(state).toBeInstanceOf(MasterLoadError);
+    expect(state).toMatchObject({ code: 'master_code_invalid' });
+
+    const districtCode = w.m0();
+    districtCode.districts.push({
+      code: 'IN-WB',
+      nameEn: 'New District',
+      nameBn: 'নতুন জেলা',
+      active: true,
+    });
+    const district = thrown(() => parseMastersFile(JSON.stringify(districtCode)));
+    expect(district).toBeInstanceOf(MasterLoadError);
+    expect(district).toMatchObject({ code: 'master_code_invalid' });
   });
 });
