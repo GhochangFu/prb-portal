@@ -34,6 +34,7 @@ export function testConfig(
     port: 0,
     centralDatabaseUrl: urls.postgresUrl,
     redisUrl: urls.redisUrl,
+    redisQueueUrl: urls.redisUrl,
     logLevel: 'info',
     trustProxyHops: 0,
     candidate,

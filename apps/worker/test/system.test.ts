@@ -32,6 +32,7 @@ function config(): WorkerConfig {
     port: 0,
     centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
     redisUrl: redis.url,
+    redisQueueUrl: redis.url,
     logLevel: 'error',
     trustProxyHops: 0,
     audit: {

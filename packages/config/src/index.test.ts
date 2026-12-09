@@ -35,6 +35,7 @@ describe('loadConfig', () => {
         port: 3000,
         centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
         redisUrl: 'redis://localhost:6379',
+        redisQueueUrl: 'redis://localhost:6379',
         logLevel: 'info',
         trustProxyHops: 0,
       });
