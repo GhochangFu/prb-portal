@@ -1,5 +1,5 @@
-// The masters read routes of the candidate group (R1-12): the active districts and the active
-// police stations of a district, sorted by the English name. They need a session, not an Origin. A
+// The masters read routes of the candidate group (R1-12): the active states, the active districts
+// and the active police stations of a district, sorted by the English name. They need a session, not an Origin. A
 // missing or an inactive district gives 404; an active district with no active police station gives
 // an empty list. There is no subdivision route (owner answer Q6 B).
 import { runProfileCli } from '@prb/profile';
@@ -12,9 +12,10 @@ import { MASTERS, useProfileWorld, type MastersFile } from './profile-world.js';
 
 const world = useProfileWorld();
 
+const STATES = `${MASTERS}/states`;
 const DISTRICTS = `${MASTERS}/districts`;
 const policeStationsOf = (code: string) => `${MASTERS}/districts/${code}/police-stations`;
-const ROUTES = [DISTRICTS, policeStationsOf('TD1')];
+const ROUTES = [STATES, DISTRICTS, policeStationsOf('TD1')];
 
 // No answer has a stack, a SQL text or a table name.
 const TECHNICAL = /stack|select |SQLSTATE|police_station|subdivision_code|district_code/i;
@@ -60,6 +61,34 @@ describe('the masters read routes', () => {
     for (const item of res.body as { nameBn: string }[]) {
       expect(item.nameBn).toBe(item.nameBn.normalize('NFC'));
     }
+  });
+
+  it('TC-R1-12-83 gives the active states sorted by the English name', async () => {
+    const w = world();
+    const { c, k1 } = await loggedIn();
+    // (a) IN-LD is inactive.
+    const a = await c.send('get', STATES, { cookie: k1 });
+    expect(a.status).toBe(200);
+    expect(a.headers['content-type']).toBe('application/json; charset=utf-8');
+    expect(a.headers['cache-control']).toBe('no-store');
+    expect(a.text).toBe(
+      '[{"code":"IN-AS","nameEn":"Assam","nameBn":"আসাম"},{"code":"IN-DL","nameEn":"Delhi","nameBn":"দিল্লি"},{"code":"IN-WB","nameEn":"West Bengal","nameBn":"পশ্চিমবঙ্গ"}]',
+    );
+    for (const item of a.body as { nameBn: string }[]) {
+      expect(item.nameBn).toBe(item.nameBn.normalize('NFC'));
+    }
+    // (b) No cookie.
+    expectError(await c.send('get', STATES), 401, 'unauthorized');
+    // (c) M6: IN-AS inactive. The same GET at once has no old list.
+    const m6 = w.m0();
+    for (const row of m6.states) if (row.code === 'IN-AS') row.active = false;
+    await w.loadFile(m6, 'R1-12 test change');
+    const c2 = await c.send('get', STATES, { cookie: k1 });
+    expect(c2.status).toBe(200);
+    expect(codesOf(c2.body)).toEqual(['IN-DL', 'IN-WB']);
+    // (d) No route for the districts of a state.
+    const d = await c.send('get', `${STATES}/IN-WB/districts`, { cookie: k1 });
+    expectError(d, 404, 'not_found');
   });
 
   it('TC-R1-12-21 hides inactive rows and refuses a bad code', async () => {

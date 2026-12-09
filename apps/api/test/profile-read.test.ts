@@ -40,6 +40,7 @@ describe('the profile read route', () => {
     const answers = [
       await m.send('get', PROFILE, { cookie: k1 }),
       await m.send('put', `${PROFILE}/personal`, { cookie: k1, body: { version: 0, ...PERS1 } }),
+      await m.send('get', `${MASTERS}/states`, { cookie: k1 }),
       await m.send('get', `${MASTERS}/districts`, { cookie: k1 }),
     ];
     for (const res of answers) expectError(res, 404, 'not_found');
