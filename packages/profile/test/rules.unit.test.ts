@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { normalizeName } from '@prb/accounts';
 import { describe, expect, it } from 'vitest';
 import {
+  CATEGORIES,
+  GENDERS,
   checkAadhaar,
   checkAddress,
   checkEducation,
@@ -19,12 +21,13 @@ import {
   parsePersonalForm,
 } from '../src/rules/index.js';
 import type { FieldError } from '../src/rules/index.js';
+import { hasLoneSurrogate } from '../src/rules/text.js';
 
 const PERS1 = {
   fatherName: 'SUBRATA MONDAL',
   motherName: 'MITA MONDAL',
   gender: 'female',
-  category: 'OBC-A',
+  category: 'OBC',
 };
 const ADDR1 = {
   line: '12/3 Station Road, Ushagram',
@@ -178,7 +181,7 @@ describe('the shared field rules', () => {
       },
       {
         name: '34 (c)',
-        body: body({ category: 'obc-a' }),
+        body: body({ category: 'obc' }),
         fields: field('category', 'value_not_allowed'),
       },
       { name: '34 (d)', body: body({ category: '' }), fields: field('category', 'required') },
@@ -187,6 +190,22 @@ describe('the shared field rules', () => {
         body: body({ gender: 'transgender', category: 'SC' }),
         value: { ...PERS1, gender: 'transgender', category: 'SC' },
       },
+      {
+        name: '34 (f)',
+        body: body({ category: 'OBC-A' }),
+        fields: field('category', 'value_not_allowed'),
+      },
+      {
+        name: '34 (g)',
+        body: body({ category: 'OBC-B' }),
+        fields: field('category', 'value_not_allowed'),
+      },
+      {
+        name: '34 (h)',
+        body: body({ category: 'EWS' }),
+        value: { ...PERS1, category: 'EWS' },
+      },
+      { name: 'OBC', body: body({ category: 'OBC' }), value: { ...PERS1, category: 'OBC' } },
       {
         name: 'spaces',
         body: body({ fatherName: 'Subrata  Mondal' }),
@@ -213,6 +232,55 @@ describe('the shared field rules', () => {
     // The last code point of the NFC text is U+09CB.
     const result = checkPersonal({ ...PERS1, fatherName: SHOVAN_NFD });
     expect(result.ok && result.value.fatherName.includes('ো')).toBe(true);
+  });
+
+  it('TC-R1-12-64 lone surrogates: the inputs of TC-R1-12-89 give the codes', () => {
+    const results: unknown[] = [];
+    const personal = (change: Record<string, string>) => {
+      const result = checkPersonal({ ...PERS1, ...change });
+      results.push(result);
+      return result;
+    };
+    expect(personal({ fatherName: 'SUBRATA \ud800' })).toStrictEqual({
+      ok: false,
+      fields: field('fatherName', 'name_invalid'),
+    });
+    expect(personal({ motherName: '\udc00' })).toStrictEqual({
+      ok: false,
+      fields: field('motherName', 'name_invalid'),
+    });
+    const education = (change: Record<string, string>) => {
+      const result = checkEducation([{ ...MADHYAMIK, ...change }], 2026);
+      results.push(result);
+      return result;
+    };
+    expect(education({ board: 'WB \ud800 Board' })).toStrictEqual({
+      ok: false,
+      fields: field('items.0.board', 'invalid_character'),
+    });
+    expect(education({ rollNumber: '0412\udbff' })).toStrictEqual({
+      ok: false,
+      fields: field('items.0.rollNumber', 'invalid_character'),
+    });
+    expect(education({ board: 'WB 😀 Board' })).toStrictEqual({
+      ok: true,
+      value: [{ ...MADHYAMIK, board: 'WB 😀 Board' }],
+    });
+    const aadhaar = checkAadhaar('2341 2341 234\ud800');
+    results.push(aadhaar);
+    expect(aadhaar).toStrictEqual({ ok: false, error: 'aadhaar_invalid' });
+    for (const value of ['\ud800', '\ude00\ud83d', 'a\ud83d']) {
+      expect(hasLoneSurrogate(value), JSON.stringify(value)).toBe(true);
+    }
+    for (const value of ['', 'abc', '😀']) {
+      expect(hasLoneSurrogate(value), value).toBe(false);
+    }
+    for (const result of results) expect(JSON.stringify(result)).not.toContain('\ufffd');
+  });
+
+  it('TC-R1-12-82 (rules) the category list and the gender list', () => {
+    expect(CATEGORIES).toStrictEqual(['UR', 'SC', 'ST', 'OBC', 'EWS']);
+    expect(GENDERS).toStrictEqual(['male', 'female', 'transgender']);
   });
 
   it('TC-R1-12-64 address: the inputs of TC-R1-12-47 and TC-R1-12-43 give the codes ...', () => {
