@@ -20,3 +20,13 @@ export {
 export type { DuplicateDecision, DuplicateEntry, DuplicateStatus, WorkItem } from './store.js';
 export { findCandidates } from './search.js';
 export type { CandidateIdentity } from './search.js';
+export {
+  DUPLICATE_CHECK_ACTION,
+  DUPLICATE_CHECK_ACTOR,
+  DUPLICATE_CHECK_BATCH,
+  checkWorkItem,
+  runDuplicateCheck,
+} from './check.js';
+export type { DuplicateCheckDeps, DuplicateCheckRun, WorkResult } from './check.js';
+export { DUPLICATE_CHECK_MAX_BATCHES, runDuplicateCheckJob } from './job.js';
+export type { DuplicateJobDeps } from './job.js';

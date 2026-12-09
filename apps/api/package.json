@@ -27,6 +27,7 @@
     "@prb/audit": "workspace:*",
     "@prb/bot-check": "workspace:*",
     "@prb/config": "workspace:*",
+    "@prb/duplicates": "workspace:*",
     "@prb/http": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/profile": "workspace:*",

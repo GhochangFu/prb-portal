@@ -70,6 +70,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/duplicates':
+        specifier: workspace:*
+        version: link:../../packages/duplicates
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
