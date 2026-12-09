@@ -56,7 +56,8 @@ describe('the timing run of @prb/rules', () => {
   it('TC-R1-09-17 (CI) the wall-clock tests of the rule engine run alone, after all other tests', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
     const runs = (wf.jobs.test?.steps ?? []).map((step) => step.run?.trim() ?? '');
-    const all = runs.indexOf('pnpm test:ci');
+    // The parallel run of the packages of a group of the test job (ci-workflow.test.ts).
+    const all = runs.indexOf('pnpm test:ci $FILTER');
     expect(all).toBeGreaterThanOrEqual(0);
     // The parallel run of all packages loads the runner: a time limit can then fail.
     expect(runs.indexOf(TIMING_LINE)).toBeGreaterThan(all);
