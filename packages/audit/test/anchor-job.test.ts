@@ -1045,8 +1045,7 @@ describe('runAuditAnchor', () => {
   });
 
   // The size of the large table of TC-R1-41-20. The planner reads the index of seq from about 10
-  // rows; 20 000 rows are 2 MB or more. (100 000 rows from audited inserts and the link job took
-  // more than 300 s on the shared CI runner.)
+  // rows. The seed is 1 insert: audited inserts and the link job took more than 300 s on CI.
   const BIG_TABLE_ROWS = 20_000;
 
   it('TC-R1-41-20 the read of the last linked row uses the index of seq', async () => {
@@ -1094,8 +1093,6 @@ describe('runAuditAnchor', () => {
     expect(
       anchorOf(anchorsOf(await anchorObjects(root, bucket)), DRIVE_A, 'audit_change')?.seq,
     ).toBe(max);
-    // The seed of the large table must be cheap: on the shared CI runner the test took more than
-    // 300 s with 50 000 audited inserts and their link (main after #30).
   }, 30_000);
 
   it('TC-R1-41-21 a second and a third run of the same hour put new keys, and no key gets a second version', async () => {
