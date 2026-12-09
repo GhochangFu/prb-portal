@@ -215,8 +215,9 @@ export async function startWorker(
     (config.notify === null ? TEMPLATES : templatesFor(config.notify.otpTtlSeconds));
   validateTemplates(templates);
   const logger = createWorkerLogger(config, options.logStream);
-  // BullMQ needs maxRetriesPerRequest: null for its blocking commands.
-  const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+  // The Redis of the queues (design §15). BullMQ needs maxRetriesPerRequest: null for its
+  // blocking commands. The worker opens no client on REDIS_URL.
+  const connection = new Redis(config.redisQueueUrl, { maxRetriesPerRequest: null });
   const prefix = options.prefix === undefined ? {} : { prefix: options.prefix };
   const system = new Worker(QUEUES.system, processSystemJob, { connection, ...prefix });
   const deps = {
