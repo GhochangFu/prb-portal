@@ -198,4 +198,22 @@ describe('the boundaries of the profile code', () => {
     expect(withTables.length).toBeGreaterThan(0);
     expect(withTables.filter((file) => !file.startsWith(`${PROFILE_SOURCE}/`))).toEqual([]);
   });
+
+  it('TC-R1-12-102 (unit) only the loader reads the commissionerate', () => {
+    const word = /commissionerate/i;
+    // No source of apps/api/src has the text (any letter case).
+    const api = sourcesOf('apps/api/src').filter((file) => word.test(text(file)));
+    expect(sourcesOf('apps/api/src').length).toBeGreaterThan(0);
+    expect(api).toEqual([]);
+    // The profile view and store and the masters store do not read it.
+    for (const file of [
+      `${PROFILE_SOURCE}/profile/view.ts`,
+      `${PROFILE_SOURCE}/profile/store.ts`,
+      `${PROFILE_SOURCE}/masters/store.ts`,
+    ]) {
+      expect(word.test(text(file)), file).toBe(false);
+    }
+    // The loader has it: the test reads the right folder.
+    expect(word.test(text(`${PROFILE_SOURCE}/masters/loader.ts`))).toBe(true);
+  });
 });
