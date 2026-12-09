@@ -149,6 +149,7 @@ export function ProfileScreen({
         {t(lang, 'profile.aadhaar.unreadable')}{' '}
         <Button variant="tertiary" size="sm" href="?edit=aadhaar">
           {t(lang, 'profile.aadhaar.enterAgain')}
+          <span className="rb-sr"> {aadhaarLabel}</span>
         </Button>
         {removeAction}
       </>
