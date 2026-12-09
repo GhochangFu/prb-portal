@@ -2105,10 +2105,42 @@ test-case file). An answer B changes the named tasks.
 | Q10 | An IP allow list or a VPN for the console (design open item 15).                                               | **A:** not in this item.                                                                                                                                                                                                                                                                                                                                                              | A                                                        |
 | Q11 | The session values for staff.                                                                                  | **A:** idle `900` s, absolute `28800` s, pending `300` s; 5 tries, lock `900` s; 20 login requests for each IP address in `600` s. Each is a setting.                                                                                                                                                                                                                                 | A                                                        |
 | Q12 | A role change of an account with active grants.                                                                | **A:** refused (`grants_exist`); revoke the grants first. B: the change revokes the grants in the same transaction.                                                                                                                                                                                                                                                                   | A                                                        |
-| Q13 | Self-protection of a super admin.                                                                              | **A:** a super admin cannot disable, change the role of, or reset the 2FA of the own account, and the last active super admin cannot be disabled or changed.                                                                                                                                                                                                                          | A                                                        |
+| Q13 | Self-protection of a super admin.                                                                              | **A:** a super admin cannot disable, change the role of, or reset the 2FA of the own account, and the last usable super admin cannot be disabled or changed.                                                                                                                                                                                                                          | A                                                        |
 | Q14 | Does a system-made first password (the command, the create) expire (ASVS 2.3.1, design §16)?                   | **A:** each first password expires after `STAFF_FIRST_PASSWORD_TTL_SECONDS`, default 72 h (3600 to 604800 s; `staff_account.first_password_expires_at`; step 1 with an expired first password is refused as a wrong password, `staff.login_failed` with `reason` `first_password_expired`) (as built). B: no expiry.                                                                  | A                                                        |
 | Q15 | The login lock is per account, so a person who knows a staff e-mail can keep that account locked (ASVS 2.2.1). | **A:** a lock per account, as R1-06 (as built). B: a lock per account and IP address or device, or a growing delay.                                                                                                                                                                                                                                                                   | B, as a follow-up item                                   |
 | Q16 | A login whose new session is refused (the sessions of the account ended after step 1) writes only a log line.  | **A:** a log line only (as built). B: also an audit event.                                                                                                                                                                                                                                                                                                                            | B                                                        |
+
+### Owner answers (lead review of PR #38, 2026-12-09)
+
+The lead session gave these owner answers in the review of PR #38 (head `0706d3a`).
+
+- Q1, Q2, Q4 to Q14: A (as built).
+- Q3: A now (no staff password reset in R1-07). A follow-up item in M6 adds a staff password reset
+  with an OTP to the staff e-mail (design §16): ROADMAP R1-45.
+- Q15: A now (a lock per account). A follow-up item adds a login lock per account and IP address
+  or device, or a growing delay, for staff and candidates (ASVS 2.2.1): ROADMAP R1-46.
+- Q16: A (a log line only).
+- The 3 design conflicts are closed by Q9 A, Q3 A and Q5 A.
+
+2 changes of the same review (each with a `test(red)` commit first):
+
+1. **The break-glass command** `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>`
+   (owner decision). The same login as `create-super-admin` (`prb_migrator`) and no other option.
+   For an active super admin with that e-mail: the TOTP secret and the recovery codes go
+   (`clearTotp`), 1 `audit_event` `staff.totp_reset_cli` with the actor `system`, and 1 JSON line
+   with the masked e-mail. The command has no Redis: StaffGuard refuses a session of an account
+   with no 2FA and ends each session of the account at its next request. An unknown e-mail
+   (`staff_not_found`), another role (`not_super_admin`), a disabled account (`staff_not_active`)
+   or an account with no 2FA (`no_change`) gives exit code 1, 1 JSON line `{"error":"<code>"}` and
+   no change. Tests: TC-R1-07-80 [break-glass CLI], [break-glass CLI refused], [break-glass
+   session], TC-R1-07-14 [reset-super-admin-2fa].
+2. **The last usable super admin** (defect). The `last_super_admin` check of a disable and of a
+   role change counts the usable super admins (`countUsableSuperAdmins`: active, and no first
+   password or a first password that has not ended), not the active super admins. Tests:
+   TC-R1-07-73 [usable, disable] and [usable, demote].
+
+Accepted with no change: the command uses the migrator login; the full staff e-mail in `new_value`
+of the audit event; a TOTP step consumed before a failed session write.
 
 ## Notes for the lead agent
 
@@ -2141,7 +2173,8 @@ test-case file). An answer B changes the named tasks.
 ## Design conflicts
 
 The plan changes no decision of the design. 3 sentences of the design are not met in full by the
-scope of the lead agent. The plan does not decide them.
+scope of the lead agent. The owner answers of 2026-12-09 close them: conflict 1 by Q9 A, conflict
+2 by Q3 A (follow-up R1-45), conflict 3 by Q5 A.
 
 1. **§14 point 1, "The API logs each action of each user".** Decision: each action is in the
    application log. The build now meets §14 point 1 for these actions: `audit_event` rows for each
