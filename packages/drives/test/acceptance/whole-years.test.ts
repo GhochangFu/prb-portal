@@ -123,7 +123,9 @@ describe('TC-R1-10-94 inside the normal band the service claim does not change t
             const ruleIds = result.rules.map((rule) => rule.ruleId);
             expect(ruleIds, label).not.toContain('min_service');
             expect(ruleIds, label).not.toContain('min_age_after_service');
-            if (group !== 'E') {
+            if (group === 'E') {
+              expect(result.bandId, label).toBe('ex');
+            } else {
               // E (ex-servicemen) has its own band of 40 years without service rules.
               expect(result.bandId, label).toBe(normal.bandId);
               expect(result.limits, label).toStrictEqual(normal.limits);
@@ -133,7 +135,8 @@ describe('TC-R1-10-94 inside the normal band the service claim does not change t
         }
       }
     }
-    expect(checked).toBe(6 * 3 * 2 * serviceGroups.length);
+    // 6 categories x 3 genders x 2 birth dates x the service groups: 108 (exam 32), 144 (exam 34).
+    expect(checked).toBe(exam === 32 ? 108 : 144);
   });
 });
 

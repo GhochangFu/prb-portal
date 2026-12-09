@@ -303,7 +303,7 @@
       "id": "O20",
       "source": "owner decision O4 (2026-12-08), related rule; doc 07 §5",
       "drives": ["kp_si_2023", "kp_cons_2024", "wbp_si_2024", "wbp_cons_2024"],
-      "current": "R1-10 gives 1 result for each candidate and has no vacancy type. A candidate with a service claim is checked with the band of the service group, and the service rules (min_service, min_age_after_service) decide the result.",
+      "current": "R1-10 gives 1 result for each candidate and has no vacancy type. A candidate with a service claim and a birth date inside the normal band gets the normal band (owner rule O4, 2026-12-09); outside it, the band of the service group applies and the service rules (min_service, min_age_after_service) decide the result.",
       "question": "A candidate competes for several vacancy types together (for example the general vacancy and the vacancy of the service group). How does the portal give the eligibility for each vacancy type?",
       "options": [
         "A: R1-11 adds the vacancy types to the seat matrix, and R1-22 checks each candidate for each vacancy type together. Inside the normal band of the category and gender the service claim does not matter for the general vacancy.",
