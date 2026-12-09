@@ -3,3 +3,20 @@
 export { cleanText } from './match/clean.js';
 export { FIELD_THRESHOLD, MAX_SCORE, matchIdentity, nameLevel } from './match/match.js';
 export type { IdentityInput, MatchFields, MatchLevel, MatchResult } from './match/match.js';
+export {
+  DUPLICATE_ENTRY_OBJECT_TYPE,
+  DuplicateStoreError,
+  claimWork,
+  decideEntry,
+  findEntry,
+  insertEntries,
+  insertLink,
+  linkedAccountsOf,
+  listEntries,
+  markWorkProcessed,
+  pairOf,
+  pendingWork,
+} from './store.js';
+export type { DuplicateDecision, DuplicateEntry, DuplicateStatus, WorkItem } from './store.js';
+export { findCandidates } from './search.js';
+export type { CandidateIdentity } from './search.js';
