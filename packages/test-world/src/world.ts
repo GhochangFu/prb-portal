@@ -68,7 +68,8 @@ export interface AuditWorld {
   // `copy ... from stdin` of the script reads its lines from the script.
   psql(login: Login, database: string, script: string): Promise<PsqlResult>;
   // The server log (the standard error of PostgreSQL in the container) from the start of the
-  // container. It has each line that the server wrote before the call. Read only.
+  // container. It has each line that the server wrote before the call. Read only. Docker cuts a
+  // line of more than 16 KiB into parts; a multibyte character at a cut becomes U+FFFD.
   serverLog(): Promise<string>;
   stop(): Promise<void>;
 }
@@ -294,15 +295,20 @@ export async function startAuditWorld(): Promise<AuditWorld> {
         );
       });
       const stream = await container.logs();
+      // The stream decodes the bytes with 1 UTF-8 decoder (a character that 2 chunks split stays
+      // whole), so each chunk is text.
+      stream.setEncoding('utf8');
       return new Promise<string>((resolve, reject) => {
         let text = '';
         const timer = setTimeout(() => {
           stream.destroy();
           reject(new Error('server_log_mark_not_found'));
         }, SERVER_LOG_WAIT_MS);
-        stream.on('data', (chunk: unknown) => {
-          text += String(chunk);
-          if (text.includes(mark)) {
+        stream.on('data', (chunk: string) => {
+          // Only the new text, and the end of the old text that can hold the start of the mark.
+          const from = Math.max(0, text.length - mark.length + 1);
+          text += chunk;
+          if (text.includes(mark, from)) {
             clearTimeout(timer);
             stream.destroy();
             resolve(text);
