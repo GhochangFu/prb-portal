@@ -10,6 +10,7 @@ import {
   type AadhaarKeyRing,
   type MasterLoadResult,
 } from '@prb/profile';
+import type { TelemetryMemory } from '@prb/telemetry';
 import { sql, type Kysely } from 'kysely';
 import request from 'supertest';
 import { afterAll, expect } from 'vitest';
@@ -151,7 +152,9 @@ const CENTRAL = 'prb_central';
 // Registers the hooks of the test file (see useAccountWorld). Before each test: no profile row,
 // and the master tables have exactly the rows of M0. The rows of the seed are before the watermark
 // of the audit helpers.
-export function useProfileWorld(options: { realClock?: boolean } = {}): () => ProfileWorld {
+export function useProfileWorld(
+  options: { realClock?: boolean; telemetry?: { memory: TelemetryMemory } } = {},
+): () => ProfileWorld {
   // The pool of prb_migrator opens at the first test: the PostgreSQL of the account world starts
   // in its own beforeAll.
   let migratorDb: Kysely<unknown> | undefined;

@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./logger": {
+      "types": "./dist/logger.d.ts",
+      "default": "./dist/logger.js"
     }
   },
   "files": [
@@ -22,20 +26,32 @@
     "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@prb/telemetry": "workspace:*",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0"
   },
   "peerDependencies": {
     "@nestjs/common": "^12.6.3"
   },
+  "peerDependenciesMeta": {
+    "@nestjs/common": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "@opentelemetry/sdk-trace": "3.1.1",
     "@swc/core": "^1.16.22",
     "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0"
   }
 }

@@ -11,6 +11,7 @@ import {
   type StaffConfig,
   type StaffPasswordHasher,
 } from '@prb/staff';
+import { traceRedis, type Telemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import { createStaffAttempts, type StaffAttempts } from './session/attempts.store.js';
@@ -25,6 +26,9 @@ export interface StaffAppOptions {
   now?: () => Date; // the clock of the staff services
   // Wraps the hash functions (a test counts the calls).
   hasher?: (inner: StaffPasswordHasher) => StaffPasswordHasher;
+  // The telemetry handle of the group (R1-40). The runtime has no queue: the spans of Redis and
+  // PostgreSQL need only the context of the request.
+  telemetry?: Telemetry;
 }
 
 export interface StaffRuntime {
@@ -69,10 +73,13 @@ export async function openStaffRuntime(
     parseConnectionUrl(connections.centralDatabaseUrl),
     STAFF_POOL_MAX,
   );
-  const redis = new Redis(connections.redisUrl, {
-    maxRetriesPerRequest: 1,
-    commandTimeout: COMMAND_TIMEOUT_MS,
-  });
+  // The client spans of Redis (R1-40): the command name, never an argument.
+  const redis = traceRedis(
+    new Redis(connections.redisUrl, {
+      maxRetriesPerRequest: 1,
+      commandTimeout: COMMAND_TIMEOUT_MS,
+    }),
+  );
   redis.on('error', ignore);
   const hmacKey = config.sessionHmacKey;
   const tries = (prefix: 'staff:try:pw:' | 'staff:try:2f:'): StaffAttempts =>

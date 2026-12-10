@@ -35,7 +35,15 @@ describe.each(['candidate', 'admin'] as const)('group %s', (group) => {
     const { server } = await app(group);
     const res = await request(server).get('/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', group, checks: { postgres: 'up', redis: 'up' } });
+    // R1-39: the candidate group reports the Redis of the queues too. The admin group adds no job.
+    expect(res.body).toEqual({
+      status: 'ok',
+      group,
+      checks:
+        group === 'candidate'
+          ? { postgres: 'up', redis: 'up', queueRedis: 'up' }
+          : { postgres: 'up', redis: 'up' },
+    });
   });
 
   it('TC-R1-01-18 serves only the routes of its own group', async () => {

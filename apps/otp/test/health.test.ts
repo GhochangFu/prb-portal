@@ -30,14 +30,18 @@ describe('GET /health of the OTP service', () => {
 
     const up = await request(server).get('/health');
     expect(up.status).toBe(200);
-    expect(up.text).toBe('{"status":"ok","service":"otp","checks":{"redis":"up"}}');
+    expect(up.text).toBe(
+      '{"status":"ok","service":"otp","checks":{"redis":"up","queueRedis":"up"}}',
+    );
 
     await own.stopServer();
     const started = Date.now();
     const down = await request(server).get('/health');
     expect(Date.now() - started).toBeLessThan(3000);
     expect(down.status).toBe(503);
-    expect(down.text).toBe('{"status":"error","service":"otp","checks":{"redis":"down"}}');
+    expect(down.text).toBe(
+      '{"status":"error","service":"otp","checks":{"redis":"down","queueRedis":"down"}}',
+    );
     for (const res of [up, down]) {
       for (const detail of [hostname, port, 'ECONN', 'password', 'redis://']) {
         expect(res.text).not.toContain(detail);

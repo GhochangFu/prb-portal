@@ -18,12 +18,14 @@ export function testConfig(redisUrl: string, directoryDatabaseUrl = DIRECTORY_UR
     nodeEnv: 'test',
     port: 0,
     redisUrl,
+    redisQueueUrl: redisUrl,
     directoryDatabaseUrl,
     logLevel: 'info',
     trustProxyHops: 0,
     portalOrigin: ORIGIN,
     otp: loadOtpConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
     botCheck: loadBotCheckConfig({ NODE_ENV: 'test', ...accountTestEnv() }),
+    telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
   };
 }
 

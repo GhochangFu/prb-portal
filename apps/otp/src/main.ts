@@ -1,4 +1,6 @@
 import { ConfigError } from '@prb/config';
+import { createLogger } from '@prb/http';
+import { startTelemetry, stopOnSignals } from '@prb/telemetry';
 import { createApp } from './app.factory.js';
 import { loadOtpAppConfig } from './config.js';
 
@@ -14,7 +16,15 @@ async function main(): Promise<void> {
     }
     throw e;
   }
-  const app = await createApp(config);
+  const telemetry = startTelemetry(config.telemetry, {
+    serviceName: 'prb-otp',
+    logger: createLogger({ logLevel: config.logLevel, base: { service: 'otp' } }),
+  });
+  const created = createApp(config, { telemetry, signals: false });
+  // The stop (planner decision P9): the handlers come before the end of the start. Close the app,
+  // send the last spans (5 s at most), exit 0.
+  stopOnSignals(created, telemetry);
+  const app = await created;
   await app.listen(config.port);
 }
 

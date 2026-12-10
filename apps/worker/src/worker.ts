@@ -6,6 +6,7 @@ import {
   type AuditStore,
 } from '@prb/audit';
 import {
+  NOTIFICATION_JOB,
   TEMPLATES,
   createAdapters,
   startNotificationWorker,
@@ -16,6 +17,7 @@ import {
   type TemplateRegistry,
 } from '@prb/notify';
 import type { SummaryHooks } from '@prb/summary';
+import type { BullmqTelemetry, Telemetry } from '@prb/telemetry';
 import { Queue, Worker, type JobSchedulerTemplateOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { DestinationStream, Logger } from 'pino';
@@ -49,6 +51,8 @@ export interface WorkerOptions {
   // the OTP texts say the minutes of the setting (owner review 2 M6); TEMPLATES with no notify
   // settings.
   templates?: TemplateRegistry;
+  // The telemetry handle of the worker (R1-40): the job spans and the job metric. Default: none.
+  telemetry?: Telemetry;
 }
 
 export interface RunningWorker {
@@ -58,8 +62,11 @@ export interface RunningWorker {
 // The jobs of a scheduler: 5 attempts, the first retry after 1 minute, then 2, 4 and 8 minutes.
 // Redis keeps the last 1000 completed jobs and the last 5000 failed jobs (kept longer, for the
 // diagnosis), not each job for ever.
+// A scheduled job starts its own trace (omitContext, planner decision P10): the next job of a
+// scheduler is added in the span of the job before it.
 const TEMPLATE_OPTIONS: JobSchedulerTemplateOptions = {
   attempts: 5,
+  telemetry: { omitContext: true },
   backoff: { type: 'exponential', delay: 60_000 },
   removeOnComplete: { count: 1000 },
   removeOnFail: { count: 5000 },
@@ -101,6 +108,7 @@ async function schedule(
 // jobs as for the audit jobs.
 const SUMMARY_TEMPLATE_OPTIONS: JobSchedulerTemplateOptions = {
   attempts: 1,
+  telemetry: { omitContext: true },
   removeOnComplete: { count: 1000 },
   removeOnFail: { count: 5000 },
 };
@@ -155,6 +163,7 @@ async function startNotification(
     prefix: { prefix?: string };
     logger: Logger;
     templates: TemplateRegistry;
+    telemetry: { telemetry?: BullmqTelemetry };
   },
 ): Promise<{ close(): Promise<void> }> {
   if (config.notify === null) {
@@ -187,6 +196,7 @@ async function startNotification(
       sms: options.smsAdapter ?? adapters.sms,
       email: options.emailAdapter ?? adapters.email,
       templates: context.templates,
+      ...context.telemetry,
       ...(options.now === undefined ? {} : { now: options.now }),
     });
     return {
@@ -215,10 +225,24 @@ export async function startWorker(
     (config.notify === null ? TEMPLATES : templatesFor(config.notify.otpTtlSeconds));
   validateTemplates(templates);
   const logger = createWorkerLogger(config, options.logStream);
-  // BullMQ needs maxRetriesPerRequest: null for its blocking commands.
-  const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+  // The Redis of the queues (design §15). BullMQ needs maxRetriesPerRequest: null for its
+  // blocking commands. The worker opens no client on REDIS_URL.
+  const connection = new Redis(config.redisQueueUrl, { maxRetriesPerRequest: null });
+  // The job names of the worker: another job name is `other` in the spans and the metric.
+  const bullmq = options.telemetry?.bullmq({
+    jobNames: [
+      'system.ping',
+      ...Object.values(AUDIT_JOBS),
+      AUDIT_ANCHOR_JOB,
+      ...Object.values(SUMMARY_JOBS),
+      NOTIFICATION_JOB,
+    ],
+  });
+  const telemetry = bullmq === undefined ? {} : { telemetry: bullmq };
   const prefix = options.prefix === undefined ? {} : { prefix: options.prefix };
-  const system = new Worker(QUEUES.system, processSystemJob, { connection, ...prefix });
+  // The options of each Worker and Queue of this file: the prefix and the telemetry adapter.
+  const common = { ...prefix, ...telemetry };
+  const system = new Worker(QUEUES.system, processSystemJob, { connection, ...common });
   const deps = {
     config,
     logger,
@@ -230,19 +254,19 @@ export async function startWorker(
   const audit = new Worker(
     QUEUES.audit,
     createAuditProcessor(deps, [AUDIT_JOBS.dailyCopy, AUDIT_JOBS.chainCheck]),
-    { connection, concurrency: 1, ...prefix },
+    { connection, concurrency: 1, ...common },
   );
   const link = new Worker(QUEUES.auditLink, createAuditProcessor(deps, [AUDIT_JOBS.link]), {
     connection,
     concurrency: 1,
-    ...prefix,
+    ...common,
   });
   // The hourly anchor has its own queue too: a long chain check or daily copy must not stop the
   // anchor of an hour. The names are in @prb/audit until queues.ts can change (R1-41, D10).
   const anchor = new Worker(AUDIT_ANCHOR_QUEUE, createAuditProcessor(deps, [AUDIT_ANCHOR_JOB]), {
     connection,
     concurrency: 1,
-    ...prefix,
+    ...common,
   });
   logFailures(audit, logger, 'audit');
   logFailures(link, logger, 'audit');
@@ -254,7 +278,7 @@ export async function startWorker(
     const worker = new Worker(queue, createSummaryProcessor(summaryDeps, [job]), {
       connection,
       concurrency: 1,
-      ...prefix,
+      ...common,
     });
     logFailures(worker, logger, 'summary');
     return worker;
@@ -265,11 +289,11 @@ export async function startWorker(
     summaryWorker(QUEUES.summaryRebuild, SUMMARY_JOBS.rebuild),
   ];
   const workers = [system, audit, link, anchor, ...summary];
-  const queue = new Queue(QUEUES.audit, { connection, ...prefix });
-  const linkQueue = new Queue(QUEUES.auditLink, { connection, ...prefix });
-  const anchorQueue = new Queue(AUDIT_ANCHOR_QUEUE, { connection, ...prefix });
-  const copyQueue = new Queue(QUEUES.summaryCopy, { connection, ...prefix });
-  const statisticsQueue = new Queue(QUEUES.driveStatistics, { connection, ...prefix });
+  const queue = new Queue(QUEUES.audit, { connection, ...common });
+  const linkQueue = new Queue(QUEUES.auditLink, { connection, ...common });
+  const anchorQueue = new Queue(AUDIT_ANCHOR_QUEUE, { connection, ...common });
+  const copyQueue = new Queue(QUEUES.summaryCopy, { connection, ...common });
+  const statisticsQueue = new Queue(QUEUES.driveStatistics, { connection, ...common });
   // The queue summary-rebuild needs no Queue object here: it has no scheduler.
   const queues = [queue, linkQueue, anchorQueue, copyQueue, statisticsQueue];
   // An older worker version had the scheduler audit-link on the queue `audit`: remove it, so that
@@ -291,6 +315,7 @@ export async function startWorker(
       prefix,
       logger,
       templates,
+      telemetry,
     });
   } catch (error) {
     await close();

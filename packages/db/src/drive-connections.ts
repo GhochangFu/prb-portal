@@ -1,4 +1,5 @@
 // One Kysely instance (one pool) for each drive database, made when the drive is first used.
+import { kyselyTraceLog } from '@prb/telemetry';
 import {
   Kysely,
   PostgresDialect,
@@ -234,7 +235,8 @@ class GuardedDialect implements Dialect {
 
 function openDriveDatabase(target: ConnectionTarget, poolMax: number): Kysely<DriveDatabase> {
   const dialect = new PostgresDialect({ pool: createPool(target, poolMax) });
-  return new Kysely<DriveDatabase>({ dialect: new GuardedDialect(dialect) });
+  // log: a PostgreSQL client span for each query in a span of a telemetry handle (R1-40).
+  return new Kysely<DriveDatabase>({ dialect: new GuardedDialect(dialect), log: kyselyTraceLog() });
 }
 
 export function createDriveConnections(config: DriveConnectionsConfig): DriveConnections {

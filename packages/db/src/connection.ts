@@ -1,4 +1,5 @@
 // One Kysely instance on one PostgreSQL database. Only src code in this package uses it.
+import { kyselyTraceLog } from '@prb/telemetry';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { parse } from 'pg-connection-string';
@@ -60,7 +61,11 @@ export function createPool(target: ConnectionTarget, poolMax: number): pg.Pool {
 }
 
 export function openDatabase<T>(target: ConnectionTarget, poolMax: number): Kysely<T> {
-  return new Kysely<T>({ dialect: new PostgresDialect({ pool: createPool(target, poolMax) }) });
+  // log: a PostgreSQL client span for each query in a span of a telemetry handle (R1-40).
+  return new Kysely<T>({
+    dialect: new PostgresDialect({ pool: createPool(target, poolMax) }),
+    log: kyselyTraceLog(),
+  });
 }
 
 const NODE_CODES = new Set([

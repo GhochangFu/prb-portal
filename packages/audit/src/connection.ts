@@ -1,5 +1,6 @@
 // The connection of this package to one PostgreSQL database. The same rules as the connection
 // code of the database package (plan change P4): this package does not import it.
+import { kyselyTraceLog } from '@prb/telemetry';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { parse } from 'pg-connection-string';
@@ -66,7 +67,11 @@ function createPool(target: ConnectionTarget, poolMax: number): pg.Pool {
 }
 
 export function openDatabase<T>(target: ConnectionTarget, poolMax: number): Kysely<T> {
-  return new Kysely<T>({ dialect: new PostgresDialect({ pool: createPool(target, poolMax) }) });
+  // log: a PostgreSQL client span for each query in a span of a telemetry handle (R1-40).
+  return new Kysely<T>({
+    dialect: new PostgresDialect({ pool: createPool(target, poolMax) }),
+    log: kyselyTraceLog(),
+  });
 }
 
 const NODE_CODES = new Set([

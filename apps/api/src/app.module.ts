@@ -22,7 +22,13 @@ export class AppModule {
         { provide: API_GROUP, useValue: config.apiGroup },
         {
           provide: HealthService,
-          useFactory: () => new HealthService(config.centralDatabaseUrl, config.redisUrl),
+          // R1-39: the candidate group adds jobs, so it checks the Redis of the queue too.
+          useFactory: () =>
+            new HealthService(
+              config.centralDatabaseUrl,
+              config.redisUrl,
+              config.apiGroup === 'candidate' ? config.redisQueueUrl : null,
+            ),
         },
         {
           provide: APP_GUARD,

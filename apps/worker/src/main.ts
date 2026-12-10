@@ -1,6 +1,8 @@
 import { pathToFileURL } from 'node:url';
 import { ConfigError } from '@prb/config';
+import { startTelemetry, stopOnSignals } from '@prb/telemetry';
 import { loadWorkerConfig } from './config.js';
+import { createWorkerLogger } from './logger.js';
 import { startWorker } from './worker.js';
 
 async function main(): Promise<void> {
@@ -17,12 +19,14 @@ async function main(): Promise<void> {
   }
   // The signal handlers come first: the worker can take a job before the start ends (for example
   // while it registers the audit schedulers).
-  const started = startWorker(config);
-  const stop = () => {
-    void started.then((worker) => worker.close()).then(() => process.exit(0));
-  };
-  process.once('SIGTERM', stop);
-  process.once('SIGINT', stop);
+  const telemetry = startTelemetry(config.telemetry, {
+    serviceName: 'prb-worker',
+    logger: createWorkerLogger(config),
+  });
+  const started = startWorker(config, { telemetry });
+  // The stop: close the workers (a failed close does not stop the flush), send the last spans (5 s
+  // at most), exit 0.
+  stopOnSignals(started, telemetry);
   await started;
 }
 

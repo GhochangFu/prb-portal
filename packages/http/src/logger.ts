@@ -1,17 +1,21 @@
-// The pino logger of the API and of the OTP service. No secret goes to the log (design §16): the
-// sensitive fields are replaced at each level of the logged object, and the request log has no
-// headers and no query.
+// The pino logger of the API, of the OTP service and of the worker (1 redaction rule for all
+// loggers, R1-40). No secret goes to the log (design §16): the sensitive fields are replaced at
+// each level of the logged object, and the request log has no headers and no query. A line in an
+// active span has the trace fields trace_id, span_id and trace_flags (design §17.1).
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { type DestinationStream, type Logger, pino } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { traceLogFields } from '@prb/telemetry';
 
 export const LOGGER = Symbol('LOGGER');
 const REDACTED = '[Redacted]';
 
 const SENSITIVE_KEYS = new Set(['authorization', 'cookie', 'set-cookie']);
 // A key that contains one of these parts (any case, without `-` and `_`) is hidden, for example
-// aadhaarNumber, apiKey, x-api-key, private_key, centralDatabaseUrl or connectionString.
+// aadhaarNumber, apiKey, x-api-key, private_key, centralDatabaseUrl, connectionString,
+// recoveryCodes or totpCode. Not 'totp': the key totpEnabled is not a secret (the key totp is
+// hidden by hasOtpWord).
 const SENSITIVE_PARTS = [
   'password',
   'passphrase',
@@ -23,6 +27,8 @@ const SENSITIVE_PARTS = [
   'credential',
   'databaseurl',
   'connectionstring',
+  'recoverycode',
+  'totpcode',
 ];
 const MAX_DEPTH = 8;
 
@@ -99,6 +105,8 @@ export function createLogger(settings: LoggerSettings, stream?: DestinationStrea
     base: settings.base,
     formatters: { log: redactLogObject },
     serializers: SAFE_SERIALIZERS,
+    // The trace fields of the active span; none outside a span.
+    mixin: () => traceLogFields(),
   };
   return stream ? pino(options, stream) : pino(options);
 }

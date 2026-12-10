@@ -68,7 +68,7 @@ describe('otp image', () => {
       expect(await health.json()).toEqual({
         status: 'ok',
         service: 'otp',
-        checks: { redis: 'up' },
+        checks: { redis: 'up', queueRedis: 'up' },
       });
       const res = await call('/candidate/v1/otp/request', {
         method: 'POST',

@@ -8,7 +8,8 @@ import { type CheckState, HealthService } from './health.service.js';
 export interface HealthBody {
   status: 'ok' | 'error';
   group: ApiGroup;
-  checks: { postgres: CheckState; redis: CheckState };
+  // queueRedis: only the candidate group (R1-39).
+  checks: { postgres: CheckState; redis: CheckState; queueRedis?: CheckState };
 }
 
 @Controller('health')
@@ -21,9 +22,17 @@ export class HealthController {
   @Public()
   @Get()
   async check(@Res({ passthrough: true }) res: Response): Promise<HealthBody> {
-    const [postgres, redis] = await Promise.all([this.health.postgres(), this.health.redisState()]);
-    const ok = postgres === 'up' && redis === 'up';
+    const [postgres, redis, queueRedis] = await Promise.all([
+      this.health.postgres(),
+      this.health.redisState(),
+      this.health.queueRedisState(),
+    ]);
+    const ok = postgres === 'up' && redis === 'up' && (queueRedis === null || queueRedis === 'up');
     res.status(ok ? 200 : 503);
-    return { status: ok ? 'ok' : 'error', group: this.group, checks: { postgres, redis } };
+    return {
+      status: ok ? 'ok' : 'error',
+      group: this.group,
+      checks: { postgres, redis, ...(queueRedis === null ? {} : { queueRedis }) },
+    };
   }
 }

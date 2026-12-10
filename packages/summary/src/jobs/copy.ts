@@ -11,6 +11,7 @@ import {
   type AuditDatabaseRef,
   type AuditDatabases,
 } from '@prb/audit';
+import { withSpan } from '@prb/telemetry';
 import type { Transaction } from 'kysely';
 import { batchSizeOf, forEachDrive, onCentral, type SummaryJobDeps } from '../drives.js';
 import { parseSummaryPayload, type SummaryPayload } from '../payload.js';
@@ -157,7 +158,18 @@ export async function runSummaryCopy(
     deps,
     skipped: (drive) => entry(drive, 'skipped'),
     start: (drive) => entry(drive, 'copied'),
-    run: (databases, ref, counts) => copyDrive(deps, databases, ref, counts),
+    // 1 span for each drive (R1-40): the drive code and the counts, no value of a row.
+    run: (databases, ref, counts) =>
+      withSpan('summary.copy.drive', { 'prb.drive': counts.drive }, async (span) => {
+        try {
+          await copyDrive(deps, databases, ref, counts);
+        } finally {
+          span?.setAttributes({
+            'prb.summary.processed': counts.processed,
+            'prb.summary.written': counts.written,
+          });
+        }
+      }),
   });
   return { entries };
 }

@@ -339,4 +339,30 @@ describe('loadApiConfig, Aadhaar key ring', () => {
       .flatMap((item) => partsOf(item.slice(item.indexOf(':') + 1)));
     expectNoValue(error, [...secretsOf(full), ...keyParts]);
   });
+
+  it('TC-R1-39-14 the 2 groups read REDIS_QUEUE_URL', () => {
+    const candidate = s1();
+    const admin = { ...s1(), ...staffTestEnv(), API_GROUP: 'admin' };
+    for (const environment of [candidate, admin]) {
+      const set = loadApiConfig({ ...environment, REDIS_QUEUE_URL: 'redis://queue-redis:6380' });
+      expect(set.redisQueueUrl, environment.API_GROUP).toBe('redis://queue-redis:6380');
+      const unset = loadApiConfig(environment);
+      expect(unset.redisQueueUrl, environment.API_GROUP).toBe(unset.redisUrl);
+    }
+  });
+
+  it('TC-R1-40-10 (api) a bad endpoint is named with the other bad settings', () => {
+    const bad = { OTEL_EXPORTER_OTLP_ENDPOINT: 'otel-collector:4318', PORT: '0' };
+    const candidate = failure(() => loadApiConfig({ ...s1(), ...bad }));
+    expect(candidate.variables).toEqual(['PORT', 'OTEL_EXPORTER_OTLP_ENDPOINT']);
+    expect(candidate.message).toBe(
+      'Invalid or missing settings: PORT, OTEL_EXPORTER_OTLP_ENDPOINT',
+    );
+    expectNoValue(candidate, ['otel-collector', '4318']);
+    // The admin group names the same 2 settings.
+    const admin = failure(() =>
+      loadApiConfig({ ...s1(), ...staffTestEnv(), API_GROUP: 'admin', ...bad }),
+    );
+    expect(admin.variables).toEqual(['PORT', 'OTEL_EXPORTER_OTLP_ENDPOINT']);
+  });
 });

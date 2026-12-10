@@ -29,6 +29,7 @@ import type {
   RecipientDirectory,
   TemplateRegistry,
 } from '@prb/notify';
+import type { Telemetry } from '@prb/telemetry';
 import { seedCandidateAccount, startAuditWorld, withAdmin } from '@prb/test-world';
 import type { AuditWorld } from '@prb/test-world';
 import { accountTestEnv, dumpRedis, notifyTestEnv, startOwnRedis } from '@prb/testing';
@@ -147,6 +148,8 @@ export interface AppChanges {
   // the real directory of R1-06 with the URL of the settings, or with the login prb_otp_dir of the
   // PostgreSQL of the test file.
   directory?: 'real' | 'D';
+  // The telemetry handle of the app (R1-40). Default: no handle.
+  telemetry?: Telemetry;
 }
 
 export interface CandidateApp {
@@ -337,6 +340,7 @@ export function useOtpApiWorld(
           },
           {
             logStream: logs,
+            ...(changes.telemetry === undefined ? {} : { telemetry: changes.telemetry }),
             otp: {
               now,
               ...(real ? {} : { directory }),

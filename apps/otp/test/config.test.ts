@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import { ConfigError } from '@prb/config';
 import { loadOtpConfig } from '@prb/notify';
+import { loadTelemetryConfig } from '@prb/telemetry';
 import { accountTestEnv, notifyTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadOtpAppConfig } from '../src/config.js';
@@ -95,12 +96,14 @@ describe('loadOtpAppConfig', () => {
       nodeEnv: 'test',
       port: 3100,
       redisUrl: 'redis://localhost:6379',
+      redisQueueUrl: 'redis://localhost:6379',
       logLevel: 'info',
       trustProxyHops: 0,
       directoryDatabaseUrl: DIRECTORY_URL,
       portalOrigin: 'https://portal.prb.example.test',
       otp: loadOtpConfig(env),
       botCheck: loadBotCheckConfig(env),
+      telemetry: loadTelemetryConfig(env),
     });
     expect(loadOtpAppConfig({ ...env, TRUST_PROXY_HOPS: '2' }).trustProxyHops).toBe(2);
     // PORT is the port of the API. It does not replace OTP_PORT.
@@ -285,5 +288,41 @@ describe('loadOtpAppConfig', () => {
     for (const nodeEnv of ['development', 'test']) {
       expect(loadOtpAppConfig({ ...env, NODE_ENV: nodeEnv }).botCheck.adapter).toBe('fake');
     }
+  });
+
+  it('TC-R1-39-12 the OTP service reads REDIS_QUEUE_URL', () => {
+    // ENVO: the settings of R1-05 and R1-06 with REDIS_URL redis://127.0.0.1:6379.
+    const envo = { ...full(), REDIS_URL: 'redis://127.0.0.1:6379' };
+    // (a) No setting and (b) an empty setting: the value of REDIS_URL.
+    expect(loadOtpAppConfig(envo).redisQueueUrl).toBe('redis://127.0.0.1:6379');
+    expect(loadOtpAppConfig({ ...envo, REDIS_QUEUE_URL: '' }).redisQueueUrl).toBe(
+      'redis://127.0.0.1:6379',
+    );
+    // (c) A set value; REDIS_URL does not change.
+    const set = loadOtpAppConfig({ ...envo, REDIS_QUEUE_URL: 'redis://queue-redis:6380' });
+    expect(set.redisQueueUrl).toBe('redis://queue-redis:6380');
+    expect(set.redisUrl).toBe('redis://127.0.0.1:6379');
+    // (d) 1 error with the 2 names and no value.
+    const error = failure(() =>
+      loadOtpAppConfig({ ...envo, REDIS_QUEUE_URL: 'http://queue:6379', OTP_PORT: '0' }),
+    );
+    expect(error.variables).toEqual(['OTP_PORT', 'REDIS_QUEUE_URL']);
+    expect(error.message).toBe('Invalid or missing settings: OTP_PORT, REDIS_QUEUE_URL');
+    expectNoValue(error, ['queue:6379', 'http://queue']);
+  });
+
+  it('TC-R1-40-10 (otp) a bad endpoint is named with the other bad settings', () => {
+    const error = failure(() =>
+      loadOtpAppConfig({
+        ...full(),
+        OTEL_EXPORTER_OTLP_ENDPOINT: 'otel-collector:4318',
+        OTP_PORT: '0',
+      }),
+    );
+    expect(error.variables).toEqual(['OTP_PORT', 'OTEL_EXPORTER_OTLP_ENDPOINT']);
+    expect(error.message).toBe(
+      'Invalid or missing settings: OTP_PORT, OTEL_EXPORTER_OTLP_ENDPOINT',
+    );
+    expectNoValue(error, ['otel-collector', '4318']);
   });
 });

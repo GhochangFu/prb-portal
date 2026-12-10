@@ -650,6 +650,8 @@ describe('the audit queues of the worker', () => {
         backoff: { type: 'exponential', delay: 60_000 },
         removeOnComplete: { count: 1000 },
         removeOnFail: { count: 5000 },
+        // A scheduled job starts its own trace (R1-40, planner decision P10).
+        telemetry: { omitContext: true },
       });
     }
   });
