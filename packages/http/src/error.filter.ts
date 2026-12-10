@@ -1,5 +1,7 @@
-// Each error response is { error, requestId } and shows no technical detail (design §16). Only
+// Each error response is { error, requestId } and shows no technical detail (design §16).
 // profile_invalid (R1-12) also has fields: the path and the code of each field that fails.
+// draft_invalid (R1-14) also has fields: the path, the field ID, the code and the params of each
+// field that fails. profile_incomplete (R1-14) also has missingSections.
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
@@ -61,38 +63,71 @@ export type HttpErrorCode =
   | 'duplicate_already_decided' // 409
   | 'reason_too_long' // 422: a reason of more than 1000 code points
   // The code of the dashboard (R1-24).
-  | 'drive_not_found'; // 404: not a ready drive, or not the form of a drive code
+  | 'drive_not_found' // 404: not a ready drive, or not the form of a drive code
+  // The codes of the application draft (R1-14).
+  | 'section_not_found' // 404
+  | 'draft_not_found' // 404
+  | 'drive_not_open' // 409
+  | 'profile_incomplete' // 409: the body also has missingSections
+  | 'not_eligible' // 409
+  | 'draft_changed' // 409
+  | 'draft_invalid'; // 422: the body also has fields with fieldId and params
 
-// A field that fails: the path in the body and a fixed code. Never the value.
+// A field that fails: the path in the body and a fixed code. Never the value. draft_invalid
+// (R1-14) also gives the field ID and the params of the code (for example the limit).
 export interface HttpFieldError {
   path: string;
   code: string;
+  fieldId?: string;
+  params?: Readonly<Record<string, string | number>>;
 }
 
 // An HttpException with a fixed code. The filter writes this code for a status below
 // 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
-// never a text of a caller. The filter writes fields only for profile_invalid.
+// never a text of a caller. The filter writes fields only for profile_invalid and draft_invalid,
+// and missingSections only for profile_incomplete.
 export class CodedHttpException extends HttpException {
   readonly code: HttpErrorCode;
   readonly retryAfterSeconds: number | undefined;
   readonly fields: readonly HttpFieldError[] | undefined;
+  readonly missingSections: readonly string[] | undefined;
 
   constructor(
     status: number,
     code: HttpErrorCode,
-    options: { retryAfterSeconds?: number; fields?: readonly HttpFieldError[] } = {},
+    options: {
+      retryAfterSeconds?: number;
+      fields?: readonly HttpFieldError[];
+      missingSections?: readonly string[];
+    } = {},
   ) {
     super(code, status);
     this.code = code;
     this.retryAfterSeconds = options.retryAfterSeconds;
     this.fields = options.fields;
+    this.missingSections = options.missingSections;
   }
 }
 
 interface ErrorBody {
   error: string;
   fields?: HttpFieldError[];
+  missingSections?: string[];
   requestId: string;
+}
+
+// Only the keys of the code: an item can have more keys (a value).
+function fieldsOf(code: string, fields: readonly HttpFieldError[]): HttpFieldError[] | undefined {
+  if (code === 'profile_invalid') return fields.map(({ path, code: c }) => ({ path, code: c }));
+  if (code === 'draft_invalid') {
+    return fields.map(({ path, fieldId, code: c, params }) => ({
+      path,
+      fieldId: fieldId ?? '',
+      code: c,
+      params: params ?? {},
+    }));
+  }
+  return undefined;
 }
 
 // Only an HttpException sets the status. Nest already turns the errors of the body parser into
@@ -118,17 +153,19 @@ export class SafeErrorFilter implements ExceptionFilter {
     }
     let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
     let fields: HttpFieldError[] | undefined;
+    let missingSections: string[] | undefined;
     if (status < 500 && exception instanceof CodedHttpException) {
       error = exception.code;
       const seconds = exception.retryAfterSeconds;
       if (seconds !== undefined) res.setHeader('Retry-After', String(Math.ceil(seconds)));
-      // Only the path and the code of each item: an item can have more keys (a value).
-      if (error === 'profile_invalid' && exception.fields !== undefined) {
-        fields = exception.fields.map(({ path, code }) => ({ path, code }));
+      if (exception.fields !== undefined) fields = fieldsOf(error, exception.fields);
+      if (error === 'profile_incomplete' && exception.missingSections !== undefined) {
+        missingSections = [...exception.missingSections];
       }
     }
-    const body: ErrorBody =
-      fields === undefined ? { error, requestId } : { error, fields, requestId };
+    let body: ErrorBody = { error, requestId };
+    if (fields !== undefined) body = { error, fields, requestId };
+    else if (missingSections !== undefined) body = { error, missingSections, requestId };
     res.status(status).json(body);
   }
 }
