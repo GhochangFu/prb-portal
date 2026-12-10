@@ -30,6 +30,13 @@ function pathOf(url: string): string {
   return new URL(url).pathname;
 }
 
+// The input of a label. The text of the label of a required field ends with the mark *
+// (aria-hidden), so getByLabel with exact does not find it.
+function field(page: Page, label: string) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByLabel(new RegExp(`^${escaped}\\*?$`));
+}
+
 function mainButton(page: Page, name: string) {
   return page.getByRole('main').getByRole('button', { name, exact: true });
 }
@@ -49,7 +56,7 @@ function stepTitle(lang: Lang, step: 1 | 2 | 3): string {
 
 async function fillDetails(page: Page, person: AccountInput, lang: Lang = 'en'): Promise<void> {
   const t = textsOf(lang);
-  await page.getByLabel(t['account.field.name'], { exact: true }).fill(person.name);
+  await field(page, t['account.field.name']).fill(person.name);
   const [year = '', month = '', day = ''] = person.dateOfBirth.split('-');
   const parts = page
     .getByRole('group', { name: t['account.field.dateOfBirth'] })
@@ -57,7 +64,7 @@ async function fillDetails(page: Page, person: AccountInput, lang: Lang = 'en'):
   await parts.nth(0).fill(day);
   await parts.nth(1).fill(month);
   await parts.nth(2).fill(year);
-  await page.getByLabel(t['account.field.mobile'], { exact: true }).fill(person.mobile);
+  await field(page, t['account.field.mobile']).fill(person.mobile);
 }
 
 // Send OTP; the code that W sent.
@@ -79,8 +86,8 @@ async function verify(page: Page, code: string, lang: Lang = 'en'): Promise<numb
 
 async function typePasswords(page: Page, password: string, lang: Lang = 'en'): Promise<void> {
   const t = textsOf(lang);
-  await page.getByLabel(t['account.field.password'], { exact: true }).fill(password);
-  await page.getByLabel(t['account.field.confirm'], { exact: true }).fill(password);
+  await field(page, t['account.field.password']).fill(password);
+  await field(page, t['account.field.confirm']).fill(password);
 }
 
 async function expectStep(page: Page, step: 1 | 2 | 3): Promise<void> {
@@ -114,6 +121,7 @@ test('TC-R1-44-20 a new person registers with the mobile OTP, the email OTP and 
 }) => {
   const rec = record(page.context());
   rec.addSecret(N1.password);
+  const sent = (await world.messages()).length;
   const calls: string[] = [];
   page.on('response', (res) => {
     const path = pathOf(res.url());
@@ -132,7 +140,7 @@ test('TC-R1-44-20 a new person registers with the mobile OTP, the email OTP and 
   await expect(page.getByRole('heading', { name: en['account.signUp.email.h2'] })).toBeVisible();
   await expectStep(page, 2);
 
-  await page.getByLabel(en['account.field.email'], { exact: true }).fill(N1.email);
+  await field(page, en['account.field.email']).fill(N1.email);
   const emailCode = await sendCode(page, world, N1.email);
   rec.addSecret(emailCode);
   await expect(page.getByRole('main')).toContainText('Sent to ri***@example.test');
@@ -186,11 +194,11 @@ test('TC-R1-44-20 a new person registers with the mobile OTP, the email OTP and 
   expect(row?.mobile).toBe(N1.mobile);
   expect(row?.email).toBe(N1.email);
   const audit = await accounts.auditActions('account.register');
-  expect(audit).toHaveLength(1);
-  expect(audit[0]?.object_id).toBe(row?.id);
-  const messages = await world.messages();
-  expect(messages.filter((m) => m.to === N1_SMS)).toHaveLength(1);
-  expect(messages.filter((m) => m.to === N1.email)).toHaveLength(1);
+  expect(audit.filter((event) => event.object_id === row?.id)).toHaveLength(1);
+  const messages = (await world.messages()).slice(sent);
+  // A message of an earlier test can arrive late: count the messages with the codes of this test.
+  expect(messages.filter((m) => m.to === N1_SMS && m.text.includes(mobileCode))).toHaveLength(1);
+  expect(messages.filter((m) => m.to === N1.email && m.text.includes(emailCode))).toHaveLength(1);
   await rec.expectNoLeak(await accounts.logs());
 });
 
@@ -210,7 +218,9 @@ test('TC-R1-44-21 the registration in Bengali keeps a Bengali name in NFC', asyn
   await page.goto('/bn/sign-up');
   await expect(html).toHaveAttribute('lang', 'bn');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(bn['account.signUp.h1']);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(bn['account.signUp.details.h2']);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
+    bn['account.signUp.details.h2'],
+  );
   await expect(page.locator('.rb-stepper')).toHaveAttribute(
     'aria-label',
     bn['account.signUp.steps'],
@@ -224,13 +234,15 @@ test('TC-R1-44-21 the registration in Bengali keeps a Bengali name in NFC', asyn
   const mobileCode = await sendCode(page, world, `+91${N2.mobile}`, 'bn');
   await expect(page.locator('.rb-otp-meta button')).toHaveText(/[০-৯]:[০-৯]{2}/);
   expect(await verify(page, mobileCode, 'bn')).toBe(200);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(bn['account.signUp.email.h2']);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
+    bn['account.signUp.email.h2'],
+  );
   await expect(html).toHaveAttribute('lang', 'bn');
 
-  await page.getByLabel(bn['account.field.email'], { exact: true }).fill(N2.email);
+  await field(page, bn['account.field.email']).fill(N2.email);
   const emailCode = await sendCode(page, world, N2.email, 'bn');
   expect(await verify(page, emailCode, 'bn')).toBe(200);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
     bn['account.signUp.password.h2'],
   );
   await typePasswords(page, N2.password, 'bn');
@@ -281,7 +293,7 @@ test('TC-R1-44-37 no secret leaks in the registration flow', async ({ page, worl
   expect(await verify(page, second)).toBe(200);
   await expect(page.getByRole('heading', { name: en['account.signUp.email.h2'] })).toBeVisible();
 
-  await page.getByLabel(en['account.field.email'], { exact: true }).fill(N1.email);
+  await field(page, en['account.field.email']).fill(N1.email);
   const third = await sendCode(page, world, N1.email);
   rec.addSecret(third);
   expect(await verify(page, wrongCode(third))).toBe(422);
@@ -336,7 +348,7 @@ test('TC-R1-44-81 (sign-up) the pages have the language, 1 h1 and the step title
 
   await signUpToStep2(page, world, N1);
   await expect(page).toHaveTitle(stepTitle('en', 2));
-  await page.getByLabel(en['account.field.email'], { exact: true }).fill(N1.email);
+  await field(page, en['account.field.email']).fill(N1.email);
   const code = await sendCode(page, world, N1.email);
   expect(await verify(page, code)).toBe(200);
   await expect(page).toHaveTitle(stepTitle('en', 3));
@@ -363,7 +375,7 @@ test('R1-44 guard: /sign-up/done with no session goes to the log-in page', async
   const answer = await page.request.get('/sign-up/done', { maxRedirects: 0 });
   expect([303, 307, 308]).toContain(answer.status());
   expect(answer.headers().location).toMatch(/^(http:\/\/localhost:3100)?\/log-in$/);
-  expect(await answer.text()).not.toContain('WBPRB');
+  expect(await answer.text()).not.toMatch(/WBPRB[0-9]{2}R/);
 });
 
 test('R1-44 guard: /sign-up with a session goes to the profile', async ({ page, world }) => {

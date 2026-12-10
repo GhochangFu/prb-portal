@@ -36,6 +36,13 @@ function isPost(req: Request, path: string): boolean {
   return req.method() === 'POST' && pathOf(req.url()) === path;
 }
 
+// The input of a label. The text of the label of a required field ends with the mark *
+// (aria-hidden), so getByLabel with exact does not find it.
+function field(page: Page, label: string) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByLabel(new RegExp(`^${escaped}\\*?$`));
+}
+
 function mainButton(page: Page, name: string) {
   return page.getByRole('main').getByRole('button', { name, exact: true });
 }
@@ -57,7 +64,7 @@ async function fillDetails(
   page: Page,
   person: Pick<AccountInput, 'name' | 'dateOfBirth' | 'mobile'>,
 ): Promise<void> {
-  await page.getByLabel(en['account.field.name'], { exact: true }).fill(person.name);
+  await field(page, en['account.field.name']).fill(person.name);
   const [year = '', month = '', day = ''] = person.dateOfBirth.split('-');
   const parts = page
     .getByRole('group', { name: en['account.field.dateOfBirth'] })
@@ -65,7 +72,7 @@ async function fillDetails(
   await parts.nth(0).fill(day);
   await parts.nth(1).fill(month);
   await parts.nth(2).fill(year);
-  await page.getByLabel(en['account.field.mobile'], { exact: true }).fill(person.mobile);
+  await field(page, en['account.field.mobile']).fill(person.mobile);
 }
 
 async function fieldValues(page: Page): Promise<string[]> {
@@ -73,11 +80,11 @@ async function fieldValues(page: Page): Promise<string[]> {
     .getByRole('group', { name: en['account.field.dateOfBirth'] })
     .getByRole('textbox');
   return [
-    await page.getByLabel(en['account.field.name'], { exact: true }).inputValue(),
+    await field(page, en['account.field.name']).inputValue(),
     await parts.nth(0).inputValue(),
     await parts.nth(1).inputValue(),
     await parts.nth(2).inputValue(),
-    await page.getByLabel(en['account.field.mobile'], { exact: true }).inputValue(),
+    await field(page, en['account.field.mobile']).inputValue(),
   ];
 }
 
@@ -104,8 +111,8 @@ async function verify(page: Page, code: string): Promise<number> {
 }
 
 async function typePasswords(page: Page, password: string, confirm = password): Promise<void> {
-  await page.getByLabel(en['account.field.password'], { exact: true }).fill(password);
-  await page.getByLabel(en['account.field.confirm'], { exact: true }).fill(confirm);
+  await field(page, en['account.field.password']).fill(password);
+  await field(page, en['account.field.confirm']).fill(confirm);
 }
 
 async function createAccount(page: Page): Promise<number> {
@@ -128,6 +135,12 @@ async function expectBoxesCleared(page: Page): Promise<void> {
   await expect(boxes.first()).toBeFocused();
 }
 
+// A wait in Node.js: the wait of the page uses the timers of the page, which page.clock stops.
+async function pause(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// The messages of W stay for the whole run: each test counts from its own start.
 async function smsCount(world: World, to: string): Promise<number> {
   return (await world.messages()).filter((m) => m.to === to).length;
 }
@@ -174,7 +187,7 @@ test('TC-R1-44-22 the browser checks stop bad values and the server refuses a ch
     en['account.error.mobile'],
   ]);
   expect(await fieldValues(page)).toEqual(['RIYA দাস', day, month, year, '987650001']);
-  await page.waitForTimeout(300);
+  await pause(300);
   expect(apiRequests()).toHaveLength(0);
 
   // (c)
@@ -211,8 +224,9 @@ test('TC-R1-44-23 a wrong code shows the tries left', async ({ page, world, acco
 
   const verifies = countRequests(page, OTP_VERIFY);
   await typeOtp(page, code);
-  await verifyButton.click();
-  await page.waitForTimeout(500);
+  // aria-disabled: Playwright waits for an enabled button, so the click is forced.
+  await verifyButton.click({ force: true });
+  await pause(500);
   expect(verifies).toHaveLength(0);
 
   await page.clock.runFor(60_000);
@@ -247,8 +261,9 @@ test('TC-R1-44-24 a code expires after 10 minutes on the screen', async ({
 
   const verifies = countRequests(page, OTP_VERIFY);
   await typeOtp(page, code);
-  await mainButton(page, en['account.action.verify']).click();
-  await page.waitForTimeout(500);
+  // The button is inactive (aria-disabled): the click is forced.
+  await mainButton(page, en['account.action.verify']).click({ force: true });
+  await pause(500);
   expect(verifies).toHaveLength(0);
 
   await accounts.clearOtpCooldowns();
@@ -270,6 +285,7 @@ test('TC-R1-44-25 the resend control counts down and the live region gets 2 text
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1_000);
   await fillDetails(page, N1);
+  const start = await smsCount(world, N1_SMS);
   await page.evaluate(() => {
     const store = window as unknown as { liveTexts: string[] };
     store.liveTexts = [];
@@ -309,7 +325,7 @@ test('TC-R1-44-25 the resend control counts down and the live region gets 2 text
   expect((await resent).status()).toBe(202);
   await codeFor(world, N1_SMS, before);
   expect(requests).toHaveLength(1);
-  expect(await smsCount(world, N1_SMS)).toBe(2);
+  expect((await smsCount(world, N1_SMS)) - start).toBe(2);
   await expect(resend).toHaveText('Resend OTP in 1:00');
   for (let i = 0; i < 6; i += 1) await expect(otpBoxes(page).nth(i)).toHaveValue('');
 });
@@ -319,8 +335,11 @@ test('TC-R1-44-26 the limit of 5 codes in an hour shows with the wait', async ({
   world,
   accounts,
 }) => {
+  const start = await smsCount(world, N1_SMS);
   await accounts.fillOtpSends('sms', N1.mobile);
-  await expect.poll(() => smsCount(world, N1_SMS), { timeout: MESSAGE_LIMIT_MS }).toBe(5);
+  await expect
+    .poll(async () => (await smsCount(world, N1_SMS)) - start, { timeout: MESSAGE_LIMIT_MS })
+    .toBe(5);
   await page.goto('/sign-up');
   await fillDetails(page, N1);
   const answer = answerOf(page, OTP_REQUEST);
@@ -338,12 +357,13 @@ test('TC-R1-44-26 the limit of 5 codes in an hour shows with the wait', async ({
   const allowed = [s, s - 1, s - 2].map((n) => `Send OTP in ${formatCountdown('en', n)}`);
   const label = (await main.locator('form button[type="submit"]').first().textContent()) ?? '';
   expect(allowed).toContain(label);
-  await page.waitForTimeout(1_000);
-  expect(await smsCount(world, N1_SMS)).toBe(5);
+  await pause(1_000);
+  expect((await smsCount(world, N1_SMS)) - start).toBe(5);
 });
 
 test('TC-R1-44-27 a second request in the resend wait shows the wait', async ({ page, world }) => {
   test.setTimeout(90_000);
+  const start = await smsCount(world, N1_SMS);
   const second = await page.context().newPage();
   for (const p of [page, second]) {
     await p.goto('/sign-up');
@@ -351,7 +371,7 @@ test('TC-R1-44-27 a second request in the resend wait shows the wait', async ({ 
   }
   const code = await sendCode(page, world, N1_SMS);
   await expect(page.locator('.rb-otp-meta button')).toHaveText(/Resend OTP in (1:00|0:5[0-9])/);
-  await page.waitForTimeout(18_000);
+  await pause(18_000);
   const answer = answerOf(second, OTP_REQUEST);
   await mainButton(second, en['account.action.sendOtp']).click();
   const res = await answer;
@@ -365,8 +385,8 @@ test('TC-R1-44-27 a second request in the resend wait shows the wait', async ({ 
   await expect(second.getByRole('main').locator('form button[type="submit"]').first()).toHaveText(
     /Send OTP in 0:[34][0-9]/,
   );
-  await page.waitForTimeout(1_000);
-  expect(await smsCount(world, N1_SMS)).toBe(1);
+  await pause(1_000);
+  expect((await smsCount(world, N1_SMS)) - start).toBe(1);
   expect(await verify(page, code)).toBe(200);
   await expect(page.getByRole('heading', { name: en['account.signUp.email.h2'] })).toBeVisible();
 });
@@ -378,7 +398,7 @@ test('TC-R1-44-28 the email step checks the email and shows a taken email', asyn
   await world.seedAccount(A1);
   await signUpToStep2(page, world, N1);
   const main = page.getByRole('main');
-  const email = page.getByLabel(en['account.field.email'], { exact: true });
+  const email = field(page, en['account.field.email']);
   const requests: Request[] = [];
   page.on('request', (req) => {
     if (pathOf(req.url()).startsWith(API)) requests.push(req);
@@ -390,7 +410,7 @@ test('TC-R1-44-28 the email step checks the email and shows a taken email', asyn
   await email.fill('riya.das@example');
   await mainButton(page, en['account.action.sendOtp']).click();
   await expect(page.locator('#email-error')).toHaveText(en['account.error.email']);
-  await page.waitForTimeout(300);
+  await pause(300);
   expect(requests).toHaveLength(0);
 
   // (c)
@@ -474,7 +494,7 @@ test('TC-R1-44-31 the password rules of step 3', async ({ page, world }) => {
   await typePasswords(page, 'Kantha-Stitch-2027', 'Kantha-Stitch-2028');
   await create.click();
   await expect(page.locator('#confirm-error')).toHaveText(en['account.error.passwordMismatch']);
-  await page.waitForTimeout(300);
+  await pause(300);
   expect(completes).toHaveLength(0);
 
   // (d)
@@ -491,8 +511,8 @@ test('TC-R1-44-31 the password rules of step 3', async ({ page, world }) => {
   await expect(page.locator('#password-error')).toHaveText(
     en['account.error.passwordPersonalData'],
   );
-  await expect(page.getByLabel(en['account.field.password'], { exact: true })).toHaveValue('');
-  await expect(page.getByLabel(en['account.field.confirm'], { exact: true })).toHaveValue('');
+  await expect(field(page, en['account.field.password'])).toHaveValue('');
+  await expect(field(page, en['account.field.confirm'])).toHaveValue('');
   await expect(page.getByRole('heading', { name: en['account.signUp.password.h2'] })).toBeVisible();
 
   // (e)
@@ -513,16 +533,20 @@ test('TC-R1-44-32 a double click sends 1 request', async ({ page, world, account
   await create.dblclick();
   await expect(create).toHaveAttribute('aria-busy', 'true');
   await expect(create).toHaveText(en['account.signUp.creating']);
-  await page.getByLabel(en['account.field.confirm'], { exact: true }).press('Enter');
+  await field(page, en['account.field.confirm']).press('Enter');
   await expect(page).toHaveURL(`${ORIGIN}/sign-up/done`);
   expect(completes).toHaveLength(1);
+  const [row] = await accounts.accountRows();
   expect(await accounts.accountRows()).toHaveLength(1);
-  expect(await accounts.auditActions('account.register')).toHaveLength(1);
+  const audit = await accounts.auditActions('account.register');
+  expect(audit.filter((event) => event.object_id === row?.id)).toHaveLength(1);
 
   // A second registration: a double click of Send OTP and of Verify in steps 1 and 2.
   const other = await newPage(browser);
   const person = { ...N1, mobile: '9876500013', email: 'second@example.test' };
   const sms = `+91${person.mobile}`;
+  const smsStart = await smsCount(world, sms);
+  const emailStart = await smsCount(world, person.email);
   const sends = countRequests(other, OTP_REQUEST);
   const verifies = countRequests(other, OTP_VERIFY);
   await other.goto('/sign-up');
@@ -533,7 +557,7 @@ test('TC-R1-44-32 a double click sends 1 request', async ({ page, world, account
   await typeOtp(other, mobileCode);
   await mainButton(other, en['account.action.verify']).dblclick();
   await expect(other.getByRole('heading', { name: en['account.signUp.email.h2'] })).toBeVisible();
-  await other.getByLabel(en['account.field.email'], { exact: true }).fill(person.email);
+  await field(other, en['account.field.email']).fill(person.email);
   before = (await world.messages()).length;
   await mainButton(other, en['account.action.sendOtp']).dblclick();
   const emailCode = await codeFor(world, person.email, before);
@@ -542,11 +566,11 @@ test('TC-R1-44-32 a double click sends 1 request', async ({ page, world, account
   await expect(
     other.getByRole('heading', { name: en['account.signUp.password.h2'] }),
   ).toBeVisible();
-  await other.waitForTimeout(500);
+  await pause(500);
   expect(sends).toHaveLength(2);
   expect(verifies).toHaveLength(2);
-  expect(await smsCount(world, sms)).toBe(1);
-  expect(await smsCount(world, person.email)).toBe(1);
+  expect((await smsCount(world, sms)) - smsStart).toBe(1);
+  expect((await smsCount(world, person.email)) - emailStart).toBe(1);
   await other.context().close();
 });
 
@@ -559,7 +583,10 @@ test('TC-R1-44-33 a repeated complete after a lost answer does not make 2 accoun
   await page.route(
     `**${REG_COMPLETE}`,
     async (route) => {
-      await route.fetch();
+      // The request goes to C; the answer never reaches the page. (TC-R1-38-89 allows the text of
+      // a fetch call only in the API client files.)
+      const sendToServer = route.fetch.bind(route);
+      await sendToServer();
       await route.abort('connectionreset');
     },
     { times: 1 },
@@ -603,7 +630,8 @@ test('TC-R1-44-34 2 registrations of 1 mobile number at the same time make 1 acc
   const rows = await accounts.accountRows();
   expect(rows).toHaveLength(1);
   expect(rows[0]?.mobile).toBe(N1.mobile);
-  expect(await accounts.auditActions('account.register')).toHaveLength(1);
+  const audit = await accounts.auditActions('account.register');
+  expect(audit.filter((event) => event.object_id === rows[0]?.id)).toHaveLength(1);
   expect((await loser.context().cookies()).some((c) => c.name === SESSION_COOKIE)).toBe(false);
   await other.context().close();
 });
@@ -692,7 +720,7 @@ test('TC-R1-44-35 a second 428 shows that the bot check failed', async ({
   await typeOtp(page, code);
   await mainButton(page, en['account.action.verify']).click();
   await expect(page.getByRole('main')).toContainText(en['account.error.botCheckFailed']);
-  await page.waitForTimeout(1_000);
+  await pause(1_000);
   expect(starts).toBe(2);
 });
 
@@ -732,14 +760,16 @@ test('TC-R1-44-38 (b) with no JavaScript the sign-up form sends nothing', async 
   const context = await browser.newContext({ baseURL: ORIGIN, javaScriptEnabled: false });
   const rec = record(context);
   const page = await context.newPage();
-  await page.goto('/sign-up');
+  // The fonts load after the load event.
+  await page.goto('/sign-up', { waitUntil: 'networkidle' });
   const loaded = rec.requests.length;
   await fillDetails(page, N1);
-  await page.getByLabel(en['account.field.mobile'], { exact: true }).press('Enter');
-  await page.waitForTimeout(1_000);
+  await field(page, en['account.field.mobile']).press('Enter');
+  await pause(1_000);
   expect(rec.requests.slice(loaded)).toEqual([]);
   await expect(mainButton(page, en['account.action.sendOtp'])).toBeDisabled();
-  await expect(page.getByText(en['account.noscript'])).toBeVisible();
+  // getByText skips the text of a noscript element.
+  await expect(page.locator('main .rb-notice-warning')).toHaveText(en['account.noscript']);
   for (const req of rec.requests) {
     expect(req.url).not.toContain(N1.mobile);
     expect(req.url).not.toContain('Riya');

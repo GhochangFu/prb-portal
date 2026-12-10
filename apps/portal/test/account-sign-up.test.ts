@@ -66,10 +66,10 @@ async function settle(): Promise<void> {
   });
 }
 
-function byId<T extends HTMLElement = HTMLInputElement>(id: string): T {
+function byId(id: string): HTMLInputElement {
   const element = document.getElementById(id);
   if (element === null) throw new Error(`no element #${id}`);
-  return element as T;
+  return element as HTMLInputElement;
 }
 
 function buttonNamed(name: string): HTMLButtonElement {
@@ -271,7 +271,7 @@ describe('the registration flow', () => {
       'Confirm password',
     );
     const password = byId('password');
-    const hint = byId<HTMLElement>('password-hint');
+    const hint = byId('password-hint');
     expect(hint.textContent).toBe(
       'At least 10 characters. Do not use your name, mobile number or date of birth. Do not use a password from another website.',
     );
@@ -284,7 +284,7 @@ describe('the registration flow', () => {
     await toStep3();
     api.completeRegistration.mockImplementation(() => new Promise(() => undefined));
     fillPasswords();
-    const form = byId<HTMLFormElement>('password').closest('form') as HTMLFormElement;
+    const form = byId('password').closest('form') as HTMLFormElement;
     await act(async () => {
       fireEvent.submit(form);
       fireEvent.submit(form);
