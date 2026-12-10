@@ -37,18 +37,15 @@ export function decodeStaff(value: string | null): MeView | undefined {
 
 type HeaderOf = (name: string) => string | null;
 
-// The matcher of proxy.ts skips a prefetch request (the header next-router-prefetch, or purpose:
-// prefetch). The proxy then removed no x-prb-* header, so its values come from the browser.
-function seenByProxy(get: HeaderOf): boolean {
-  return get('next-router-prefetch') === null && get('purpose')?.toLowerCase() !== 'prefetch';
-}
+// proxy.ts runs for each page request (a prefetch request too) and removes the x-prb-* headers of
+// the browser, so these values come from the proxy.
 
 /** The staff member that proxy.ts gave to this request, or undefined. */
 export function staffOfRequest(get: HeaderOf): MeView | undefined {
-  return seenByProxy(get) ? decodeStaff(get(STAFF_HEADER)) : undefined;
+  return decodeStaff(get(STAFF_HEADER));
 }
 
 /** The request ID that proxy.ts gave to this request, or undefined. */
 export function requestIdOfRequest(get: HeaderOf): string | undefined {
-  return seenByProxy(get) ? (get(REQUEST_ID_HEADER) ?? undefined) : undefined;
+  return get(REQUEST_ID_HEADER) ?? undefined;
 }

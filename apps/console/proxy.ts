@@ -206,14 +206,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   });
 }
 
+// Each page request, a prefetch request too: any client can send the headers
+// Next-Router-Prefetch and Purpose: prefetch, so a matcher that skips them would skip the session
+// check, the CSP and no-store. Only the static files of Next.js need no proxy.
 export const config = {
-  matcher: [
-    {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  matcher: [{ source: '/((?!_next/static|_next/image|favicon.ico).*)' }],
 };
