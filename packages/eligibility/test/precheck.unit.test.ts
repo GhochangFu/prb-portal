@@ -189,6 +189,26 @@ describe('the pre-check (support tests)', () => {
     expect(male.rules.map((rule) => rule.ruleId)).toStrictEqual(['age', 'post_gender']);
   });
 
+  it('TC-R1-13-33 (gate) every value set fails: not_eligible, though no merged rule fails', () => {
+    // A band for the post UB only (20 to 27), before the other bands. A woman of 29: with UB the
+    // age fails; with AB or BOTH the rule post_gender fails. No choice of the form makes her eligible.
+    const drive = editedDrive('wbp_si_2024', (config) => {
+      renamed(config, 't_post_band');
+      const age = rulesOf(config).age as { bands: BandJson[] };
+      age.bands.unshift({
+        id: 'ub_young',
+        when: { op: 'eq', field: 'post_option', value: 'UB' },
+        minYears: 20,
+        maxYears: 27,
+      });
+    });
+    const older = precheckDrive(drive.rules, person('1994-06-15', 'female'));
+    expect(older.rules.map((rule) => rule.outcome)).not.toContain('does_not_meet');
+    expect(older.overall).toBe('not_eligible');
+    const younger = precheckDrive(drive.rules, person('1999-06-15', 'female'));
+    expect(younger.overall).toBe('unknown');
+  });
+
   it('the rule order: the age rules first, then the eligibility rules in their order', () => {
     const { rules } = repoDrive('kp_cons_2024');
     const result = precheckDrive(rules, { ...person('1994-01-01'), category: 'EWS' });

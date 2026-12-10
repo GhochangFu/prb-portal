@@ -48,4 +48,11 @@ describe('the server call of the drive list', () => {
     fetchMock.mockResolvedValueOnce(answer(500, { error: 'internal_error' }));
     await expect(loadDrives(TOKEN)).rejects.toThrow('candidate_api_500');
   });
+
+  it('R1-13 (gate) an answer with another shape throws; it is not cast', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { drives: [{ driveCode: 'x' }] }));
+    await expect(loadDrives(TOKEN)).rejects.toThrow('candidate_api_bad_answer');
+    fetchMock.mockResolvedValueOnce(answer(200, { items: [] }));
+    await expect(loadDrives(TOKEN)).rejects.toThrow('candidate_api_bad_answer');
+  });
 });
