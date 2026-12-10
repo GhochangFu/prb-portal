@@ -207,6 +207,19 @@ describe('the log-in form', () => {
     expect(document.activeElement).toBe(alertBox(container));
   });
 
+  it('TC-R1-44-78 (form) an error of the service keeps the log-in text and empties the password', async () => {
+    api.logIn.mockResolvedValue({ ok: false, kind: 'unavailable' });
+    const container = logInForm();
+    fill(container, '9876500001', 'Kantha-Stitch-2027');
+    await submit(container);
+    await settle();
+    expect(alertBox(container)?.textContent).toContain(
+      'We could not complete this now. Try again in a few minutes.',
+    );
+    expect(input(container, 'login').value).toBe('9876500001');
+    expect(input(container, 'password').value).toBe('');
+  });
+
   it('TC-R1-44-51 (form) a double submit sends 1 log-in', async () => {
     let finish: (value: LogInResult) => void = () => undefined;
     api.logIn.mockImplementation(
