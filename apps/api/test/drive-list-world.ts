@@ -1,17 +1,23 @@
 // The world of the drive list tests of the candidate group (R1-13): the profile world of R1-12
 // (D4 = E with the 4 drives of drives/). The 4 drives are recorded 1 time for each test file with
 // recordDriveConfig of @prb/drive-config, as `drive-config record` does (planner decision P14).
-// Before each test: no version above 1 and no test drive (t_*). A test drive and a version 2 are
-// rows that the test puts in as the superuser (a seed), with the content and the hash of
-// loadDriveConfigText. It also has the values of the conventions of the test-case file.
+// Before each test: no version above 1 and no test drive (t_*), and version 1 of each of the 4
+// drives is the published version (R1-29: the list shows the published version only). A test drive
+// and a version 2 are rows that the test puts in as the superuser (a seed), with the content and
+// the hash of loadDriveConfigText; seedVersion also publishes the version, unless the test says
+// not. It also has the values of the conventions of the test-case file.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { DEFAULT_DRIVES_ROOT, readDriveFiles, recordDriveConfig } from '@prb/drive-config';
+import type { CentralTables } from '@prb/drive-config/publish';
+import { publishForTest } from '@prb/drive-config/test-support';
 import { loadDriveConfigText } from '@prb/drives';
 import type { DriveListItem, DriveListResponse, DriveRuleItem } from '@prb/eligibility';
+import type { Kysely } from 'kysely';
 import type pg from 'pg';
 import type request from 'supertest';
-import { expect } from 'vitest';
+import { afterAll, expect } from 'vitest';
 import { P1 as PASSWORD, T0, type ApiApp } from './account-world.js';
 import { ADDR1, ADDR3, EDU1, LANG1, useProfileWorld, type ProfileWorld } from './profile-world.js';
 
@@ -37,17 +43,59 @@ export async function driveJson(code: string): Promise<Record<string, unknown>> 
   return JSON.parse(await readFile(driveFile(code), 'utf8')) as Record<string, unknown>;
 }
 
+// The connection of prb_app on prb_central for the publish steps of a test (R1-29). It opens in
+// the first test of the file and closes after the last one.
+let publishConnection: Kysely<unknown> | undefined;
+let storeConnection: Kysely<CentralTables> | undefined;
+
+// For the seeds of publishForTest.
+export function publishDb(): Kysely<unknown> {
+  if (publishConnection === undefined) throw new Error('the drive list world did not start');
+  return publishConnection;
+}
+
+// The same login with the table types of the publish store.
+export function storeDb(): Kysely<CentralTables> {
+  if (storeConnection === undefined) throw new Error('the drive list world did not start');
+  return storeConnection;
+}
+
 // Registers the hooks of the test file (see useProfileWorld).
 export function useDriveListWorld(): () => ProfileWorld {
   let recorded = false;
+  afterAll(async () => {
+    await publishConnection?.destroy();
+    await storeConnection?.destroy();
+    publishConnection = undefined;
+    storeConnection = undefined;
+  });
   return useProfileWorld({
     async beforeTest(pg) {
-      // No trigger runs: a test reset, not a change of the portal.
+      publishConnection ??= openDatabase<unknown>(parseConnectionUrl(pg.appUrl), 2);
+      storeConnection ??= openDatabase<CentralTables>(parseConnectionUrl(pg.appUrl), 2);
+      // No trigger runs: a test reset, not a change of the portal. The dependent rows of a version
+      // (re-check, publish, test set) go before the version.
       await pg.guardOff(CENTRAL, async (c) => {
+        await c.query(
+          "delete from public.drive_config_recheck_item where recheck_id in (select id from public.drive_config_recheck where to_version > 1 or drive_code like 't\\_%')",
+        );
+        await c.query(
+          "delete from public.drive_config_recheck where to_version > 1 or drive_code like 't\\_%'",
+        );
+        await c.query(
+          "delete from public.drive_config_publish where version > 1 or drive_code like 't\\_%'",
+        );
+        await c.query(
+          "delete from public.drive_config_test_set where version > 1 or drive_code like 't\\_%'",
+        );
         await c.query(
           "delete from public.drive_config_version where version > 1 or drive_code like 't\\_%'",
         );
         await c.query("delete from public.drive_database where drive_code like 't\\_%'");
+        // Version 1 of each drive is the published version again.
+        await c.query(
+          "update public.drive_config_publish set state = 'published', superseded_at = null where version = 1",
+        );
       });
       if (recorded) return;
       for (const code of DRIVE_CODES) {
@@ -60,6 +108,7 @@ export function useDriveListWorld(): () => ProfileWorld {
           url: pg.migratorUrl,
         });
         if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
+        await publishForTest(publishDb(), { driveCode: code, version: 1 });
       }
       recorded = true;
     },
@@ -202,6 +251,8 @@ export async function seedVersion(
     code: string;
     version: number;
     state?: 'creating' | 'ready' | 'failed';
+    /** `false`: the version is only recorded, not published. Default: it is published. */
+    publish?: boolean;
     edit?: (config: Record<string, unknown>) => void;
   },
 ): Promise<void> {
@@ -224,4 +275,5 @@ export async function seedVersion(
       [code, version, loaded.contentHash, loaded.canonicalText, `${code}.v${String(version)}`],
     );
   });
+  if (options.publish !== false) await publishForTest(publishDb(), { driveCode: code, version });
 }

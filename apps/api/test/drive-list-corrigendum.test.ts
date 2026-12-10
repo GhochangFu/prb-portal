@@ -1,6 +1,7 @@
 // The drive list with a corrigendum (R1-29, TC-R1-29-52): the closing date of version 2 counts only
 // after the approval of the re-check by the PRB admin. Before that, the list has version 1.
-import { recordDriveConfig } from '@prb/drive-config';
+import { withAudit } from '@prb/audit';
+import { DEFAULT_DRIVES_ROOT, recordDriveConfig } from '@prb/drive-config';
 import {
   approveRecheck,
   approveVersion,
@@ -17,14 +18,20 @@ import {
   fakeApplicationSource,
   seedPublishStaff,
 } from '@prb/drive-config/test-support';
-import { withAudit } from '@prb/audit';
 import type { Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
-import type { Cand } from './drive-list-world.js';
-import { cand, itemOf, list, publishDb, setClock, useDriveListWorld } from './drive-list-world.js';
-import type { ProfileWorld } from './profile-world.js';
-import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
 import type { ApiApp } from './account-world.js';
+import type { Cand } from './drive-list-world.js';
+import {
+  cand,
+  itemOf,
+  list,
+  publishDb,
+  setClock,
+  storeDb,
+  useDriveListWorld,
+} from './drive-list-world.js';
+import type { ProfileWorld } from './profile-world.js';
 
 const world = useDriveListWorld();
 
@@ -67,8 +74,8 @@ async function listAt(w: ProfileWorld, c: ApiApp, p1: Cand, iso: string) {
 describe('the drive list with a corrigendum', () => {
   it('TC-R1-29-52 the closing date of a corrigendum counts only after the PRB admin approval', async () => {
     const w = world();
-    const db = publishDb();
-    const staff = await seedPublishStaff(db, new Date());
+    const db = storeDb();
+    const staff = await seedPublishStaff(publishDb(), new Date());
     const driveCode = CODE;
     const version = 2;
     const second = corrigendum();
