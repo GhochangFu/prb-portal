@@ -326,8 +326,9 @@ export async function listVersions(
     refusal_reason: string | null;
     published_by: string | null;
     published_at: Date | null;
+    live_at: Date | null;
   }>`select v.version, p.state, v.content_hash, v.recorded_at, p.prepared_by, p.prepared_at,
-      p.decided_by, p.decided_at, p.refusal_reason, p.published_by, p.published_at
+      p.decided_by, p.decided_at, p.refusal_reason, p.published_by, p.published_at, p.live_at
     from drive_config_version v
     left join drive_config_publish p on p.drive_code = v.drive_code and p.version = v.version
     where v.drive_code = ${driveCode}
@@ -344,6 +345,7 @@ export async function listVersions(
     refusalReason: row.refusal_reason,
     publishedBy: row.published_by,
     publishedAt: row.published_at,
+    liveAt: row.live_at,
   }));
   const publishedVersion = versions.find((entry) => entry.state === 'published')?.version ?? null;
   return { ok: true, publishedVersion, versions };
@@ -495,7 +497,7 @@ export async function prepareVersion(
     // From `refused` or `recheck_refused`: a new 2-person approval.
     await sql`update drive_config_publish set state = 'prepared', content_hash = ${row.content_hash},
         prepared_by = ${actorId}, prepared_at = ${now}, decided_by = null, decided_at = null,
-        refusal_reason = null, published_by = null, published_at = null
+        refusal_reason = null, published_by = null, published_at = null, live_at = null
       where drive_code = ${driveCode} and version = ${version}`.execute(trx);
   }
   return { ok: true, state: 'prepared', contentHash: row.content_hash, from: state };

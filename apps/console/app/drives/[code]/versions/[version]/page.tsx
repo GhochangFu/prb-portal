@@ -13,7 +13,7 @@ import { ReasonForm } from '../../../../../components/drives/ReasonForm';
 import { recheckStateWord } from '../../../../../components/drives/RecheckTables';
 import { StatusMessage } from '../../../../../components/drives/StatusMessage';
 import { TestCandidateTable } from '../../../../../components/drives/TestCandidateTable';
-import { LangText, PersonName } from '../../../../../components/drives/VersionTable';
+import { LangText, PersonName, timeOrNone } from '../../../../../components/drives/VersionTable';
 import {
   DRIVE_CODE,
   VERSION_NUMBER,
@@ -77,7 +77,11 @@ function detailRows(view: VersionView): { label: string; value: ReactNode }[] {
     ...(view.refusalReason === null
       ? []
       : [{ label: TEXT.refusalReason, value: <LangText text={view.refusalReason} /> }]),
-    { label: DRIVE_TEXT.publishedByLabel, value: step(view.publishedBy, view.publishedAt) },
+    {
+      label: DRIVE_TEXT.publishRequestedByLabel,
+      value: step(view.publishedBy, view.publishedAt),
+    },
+    { label: DRIVE_TEXT.liveSinceLabel, value: timeOrNone(view.liveAt) },
     { label: DRIVE_TEXT.contentHashLabel, value: <code>{view.contentHash}</code> },
   ];
 }

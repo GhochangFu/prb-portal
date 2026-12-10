@@ -32,7 +32,11 @@ export type PublishState =
   | 'published'
   | 'superseded';
 
-/** 1 version of a drive with its publish state. A person is a staff account ID. */
+/**
+ * 1 version of a drive with its publish state. A person is a staff account ID. `publishedBy` and
+ * `publishedAt`: who asked to publish the version, and when. `liveAt`: the time the version became
+ * live (the first publish, or the approval of its re-check), else `null`.
+ */
 export interface VersionEntry {
   version: number;
   state: PublishState;
@@ -45,6 +49,7 @@ export interface VersionEntry {
   refusalReason: string | null;
   publishedBy: string | null;
   publishedAt: Date | null;
+  liveAt: Date | null;
 }
 
 /** 1 drive of the drive list of the console (route 1). */

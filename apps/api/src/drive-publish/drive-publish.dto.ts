@@ -41,7 +41,9 @@ export interface DrivesBody {
   drives: DriveItem[];
 }
 
-// 1 version of a drive with its publish state (route 2). The times are ISO 8601.
+// 1 version of a drive with its publish state (route 2). The times are ISO 8601. publishedBy and
+// publishedAt: who asked to publish the version, and when. liveAt: the time the version became live
+// (the first publish, or the approval of its re-check by a PRB admin), else null.
 export interface VersionItem {
   version: number;
   state: PublishState;
@@ -54,6 +56,7 @@ export interface VersionItem {
   refusalReason: string | null;
   publishedBy: Person | null;
   publishedAt: string | null;
+  liveAt: string | null;
 }
 
 export interface VersionListBody {

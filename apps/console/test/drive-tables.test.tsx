@@ -393,7 +393,10 @@ describe('the version table of a drive', () => {
         ]}
       />,
     );
-    const heads = Array.from(html.matchAll(/<th[^>]*>(.*?)<\/th>/g), (match) => match[1]);
+    const heads = Array.from(
+      html.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g),
+      (match) => match[1],
+    );
     expect(heads).toEqual([
       'Version',
       'State',

@@ -1,5 +1,7 @@
 // The versions of 1 drive, highest version first (R1-29, the version list of the drive page). A
-// state is a word. A Bengali text (a name of a staff member) is in an element with lang="bn".
+// state is a word. A Bengali text (a name of a staff member) is in an element with lang="bn". The
+// time of the publish request and the live time are 2 columns: a version that waits for the
+// re-check approval has a publish request, but it is not live.
 import { DataTable } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { PersonView, VersionEntry } from '../../lib/admin-api.server';
@@ -17,6 +19,11 @@ export function PersonName({ person }: { person: PersonView | null }): ReactNode
   return person === null ? DRIVE_TEXT.none : <LangText text={person.name} />;
 }
 
+/** A time in IST, or "None" (the step is not done). */
+export function timeOrNone(at: string | null): string {
+  return at === null ? DRIVE_TEXT.none : formatIstDateTime(at);
+}
+
 export function VersionTable({
   code,
   versions,
@@ -32,7 +39,8 @@ export function VersionTable({
         { key: 'state', label: DRIVE_TEXT.stateColumn },
         { key: 'prepared', label: DRIVE_TEXT.preparedByColumn },
         { key: 'decided', label: DRIVE_TEXT.decidedByColumn },
-        { key: 'published', label: DRIVE_TEXT.publishedColumn },
+        { key: 'requested', label: DRIVE_TEXT.publishRequestedColumn },
+        { key: 'live', label: DRIVE_TEXT.liveSinceColumn },
       ]}
       rows={versions.map((entry) => ({
         version: (
@@ -43,10 +51,8 @@ export function VersionTable({
         state: stateWord(entry.state),
         prepared: <PersonName person={entry.preparedBy} />,
         decided: <PersonName person={entry.decidedBy} />,
-        published:
-          entry.publishedAt === null
-            ? DRIVE_TEXT.notPublished
-            : formatIstDateTime(entry.publishedAt),
+        requested: timeOrNone(entry.publishedAt),
+        live: timeOrNone(entry.liveAt),
       }))}
     />
   );

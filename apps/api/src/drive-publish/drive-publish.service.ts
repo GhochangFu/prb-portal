@@ -725,6 +725,7 @@ export class DrivePublishService {
       refusalReason: entry.refusalReason,
       publishedBy: person(entry.publishedBy),
       publishedAt: iso(entry.publishedAt),
+      liveAt: iso(entry.liveAt),
     });
     return {
       driveCode,

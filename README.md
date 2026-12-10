@@ -2632,6 +2632,9 @@ in the path, the guard checks the permission for that drive before the route run
 | `POST /admin/v1/drives/:driveCode/versions/:version/recheck/approve` | `corrigendum.approve` | `{ "reason"? }`                                                                                      |
 | `POST /admin/v1/drives/:driveCode/versions/:version/recheck/refuse`  | `corrigendum.approve` | `{ "reason" }`                                                                                       |
 
+- A version of the 2 version routes has `publishedBy` and `publishedAt` (who asked to publish
+  the version, and when) and `liveAt` (when the version became live: the first publish, or the
+  approval of its re-check list; `null` while it is not live).
 - A state change answers `200` `{ "driveCode", "version", "state" }`. A refused request writes no
   row and no audit event.
 - A body key or a query key that the route does not know, a repeated query key, a missing

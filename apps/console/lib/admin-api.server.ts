@@ -138,6 +138,7 @@ export interface DriveList {
   }[];
 }
 
+/** publishedBy and publishedAt: the publish request. liveAt: the time the version became live. */
 export interface VersionEntry {
   version: number;
   state: string;
@@ -150,6 +151,7 @@ export interface VersionEntry {
   refusalReason: string | null;
   publishedBy: PersonView | null;
   publishedAt: string | null;
+  liveAt: string | null;
 }
 
 /** The answer of GET /admin/v1/drives/:driveCode/versions. */
