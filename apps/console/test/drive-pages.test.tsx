@@ -151,10 +151,32 @@ function titleOf(module: { metadata?: { title?: unknown } }): unknown {
 
 describe('the title of the not-found pages', () => {
   it('TC-R1-29-80 (title) each not-found page of a drive has its own title', () => {
-    // Next.js uses only the metadata of the layouts and of the not-found module for a 404 page.
+    // Without its own metadata, a 404 page has the title of the page module or of the layout.
     expect(titleOf(driveNotFound)).toBe('Drive not found – WBPRB Admin Console');
     expect(titleOf(versionNotFound)).toBe('Version not found – WBPRB Admin Console');
     expect(titleOf(recheckNotFound)).toBe('Re-check not found – WBPRB Admin Console');
+  });
+
+  it('TC-R1-29-80 (title) the metadata of a page that is not found calls notFound()', async () => {
+    // Next.js uses the metadata of not-found.tsx only when the metadata of the page calls
+    // notFound(). A version or a re-check that the admin group does not know:
+    signedIn(SA1);
+    vi.mocked(getVersion).mockResolvedValue({ status: 'not_found' });
+    await expect(versionTitle()).rejects.toThrow('notFound');
+    vi.mocked(getRecheck).mockResolvedValue({ status: 'not_found' });
+    await expect(recheckTitle()).rejects.toThrow('notFound');
+    // A version that is not a version number: no call to the admin group.
+    vi.mocked(getVersion).mockClear();
+    vi.mocked(getRecheck).mockClear();
+    const text = Promise.resolve({ code: CODE, version: 'abc' });
+    await expect(
+      versionPage.generateMetadata({ params: text, searchParams: searchOf() }),
+    ).rejects.toThrow('notFound');
+    await expect(
+      recheckPage.generateMetadata({ params: text, searchParams: searchOf() }),
+    ).rejects.toThrow('notFound');
+    expect(getVersion).not.toHaveBeenCalled();
+    expect(getRecheck).not.toHaveBeenCalled();
   });
 });
 
