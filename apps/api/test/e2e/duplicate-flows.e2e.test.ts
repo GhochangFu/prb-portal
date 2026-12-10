@@ -234,16 +234,17 @@ const ANANYA = [
   },
 ] as const;
 
-// The audit log has the actions in this order (other events can be between them).
+// The audit log has the actions in this order (other events can be between them). The 3rd value,
+// when it is given, is the actor_id of the event.
 async function expectSubsequence(
   w: DuplicateWorld,
-  wanted: [string, ((value: unknown) => boolean) | null][],
+  wanted: [string, ((value: unknown) => boolean) | null, string?][],
 ): Promise<void> {
   const events = await w.central(
     async (c) =>
       (
-        await c.query<{ action: string; new_value: unknown }>(
-          'select action, new_value from public.audit_event order by id',
+        await c.query<{ action: string; new_value: unknown; actor_id: string | null }>(
+          'select action, new_value, actor_id::text as actor_id from public.audit_event order by id',
         )
       ).rows,
   );
@@ -251,7 +252,13 @@ async function expectSubsequence(
   for (const event of events) {
     const want = wanted[next];
     if (want === undefined) break;
-    if (event.action === want[0] && (want[1] === null || want[1](event.new_value))) next += 1;
+    if (
+      event.action === want[0] &&
+      (want[1] === null || want[1](event.new_value)) &&
+      (want[2] === undefined || event.actor_id === want[2])
+    ) {
+      next += 1;
+    }
   }
   expect(next, 'the sub-sequence of the audit actions').toBe(wanted.length);
 }
@@ -429,6 +436,8 @@ describe('the full API flows of the duplicate check', () => {
         },
       };
       const job = startJob(w);
+      // The account IDs of PU4 and PA1, for the actors of the audit events.
+      const actors = { pu4: '', pa1: '' };
       try {
         const numbers: string[] = [];
         const cookies: string[] = [];
@@ -445,6 +454,8 @@ describe('the full API flows of the duplicate check', () => {
 
         const pu4 = await w.staff('PU4');
         const pa1 = await w.staff('PA1');
+        actors.pu4 = pu4.account.id;
+        actors.pa1 = pa1.account.id;
         clock += 30;
         at50(w, clock);
         const admin = await w.admin();
@@ -512,9 +523,9 @@ describe('the full API flows of the duplicate check', () => {
 
       await expectChainOk(w);
       await expectSubsequence(w, [
-        ['duplicate.decide', null],
-        ['staff.login', null],
-        ['duplicate.unlink', null],
+        ['duplicate.decide', null, actors.pu4],
+        ['staff.login', null, actors.pa1],
+        ['duplicate.unlink', null, actors.pa1],
         ['duplicate.check', (value) => (value as { entries?: unknown } | null)?.entries === 0],
       ]);
     },

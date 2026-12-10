@@ -183,7 +183,11 @@ describe('the unlink of a confirmed duplicate', () => {
       unlink_reason_code: 'different_person',
       unlink_reason: U1,
     });
-    expect((changes[0]?.new_row as Row).unlinked_at).not.toBeNull();
+    // The audit row holds the JSON text of the time: the unlinkedAt of the answer.
+    const unlinkedAt = (changes[0]?.new_row as Row).unlinked_at;
+    expect(new Date(String(unlinkedAt)).toISOString()).toBe(
+      (res.body as { unlinkedAt: string }).unlinkedAt,
+    );
     expect(changes[1]?.old_row).toMatchObject({
       status: 'duplicate',
       decided_by: pu4.seeded.account.id,
