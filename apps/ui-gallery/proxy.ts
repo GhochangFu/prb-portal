@@ -17,9 +17,21 @@ function buildCsp(nonce: string): string {
   ].join('; ');
 }
 
-// The pages with the data of the candidate (R1-12). No browser and no CDN keeps their answers
-// (design §7: shared computers; TC-R1-12-72).
-const NO_STORE_PATHS = new Set(['/profile', '/bn/profile']);
+// The pages with the data of the candidate (R1-12) and the account pages (R1-44). No browser and
+// no CDN keeps their answers (design §7: shared computers; TC-R1-12-72, TC-R1-44-77).
+// apps/ui-gallery keeps a byte copy of this file (TC-R1-38-83), so this file loads nothing from
+// lib/. The test proxy-no-store.test.ts keeps the account pages equal to ACCOUNT_ROUTES.
+const NO_STORE_PAGES = [
+  '/profile',
+  '/sign-up',
+  '/sign-up/done',
+  '/log-in',
+  '/log-out',
+  '/reset-password',
+  '/account/change-mobile',
+  '/account/change-email',
+];
+const NO_STORE_PATHS = new Set(NO_STORE_PAGES.flatMap((page) => [page, `/bn${page}`]));
 
 export function proxy(request: NextRequest): NextResponse {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
@@ -32,8 +44,10 @@ export function proxy(request: NextRequest): NextResponse {
   requestHeaders.set('x-prb-path', request.nextUrl.pathname + request.nextUrl.search);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
-  if (NO_STORE_PATHS.has(request.nextUrl.pathname))
+  const { pathname } = request.nextUrl;
+  if (NO_STORE_PATHS.has(pathname)) {
     response.headers.set('Cache-Control', 'no-store');
+  }
   return response;
 }
 

@@ -1,6 +1,6 @@
 // The paths of the account screens (R1-44) and the log-in URL with its return path and notice.
-// The 1 list of the account pages: proxy.ts (no-store), the layout (brand-only header) and the
-// return path of the log-in use it. Only a type import: proxy.ts must not load @prb/ui.
+// The 1 list of the account pages: the layout (brand-only header) and the return path of the
+// log-in use it. proxy.ts keeps its own copy of the paths (a test keeps the 2 lists equal).
 import type { Lang } from '@prb/ui';
 
 export const ACCOUNT_ROUTES = {
