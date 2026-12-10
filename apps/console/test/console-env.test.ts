@@ -21,7 +21,8 @@ describe('console settings', () => {
     ['(d) a path', 'http://api:3101/admin'],
     ['(e) a user', 'http://user:pw@api:3101'],
   ])('TC-R1-24-01 %s: ADMIN_API_URL gives a ConfigError with only its name', (_, value) => {
-    const env: NodeJS.ProcessEnv = value === undefined ? {} : { ADMIN_API_URL: value };
+    const env: NodeJS.ProcessEnv =
+      value === undefined ? { NODE_ENV: 'test' } : { NODE_ENV: 'test', ADMIN_API_URL: value };
     const error = errorOf(env);
     expect(error).toBeInstanceOf(ConfigError);
     expect((error as ConfigError).variables).toEqual(['ADMIN_API_URL']);
@@ -32,7 +33,9 @@ describe('console settings', () => {
     ['(f)', 'http://api:3101'],
     ['(g)', 'https://api.prb.example.test'],
   ])('TC-R1-24-01 %s: an http or https origin loads', (_, value) => {
-    expect(loadConsoleEnv({ ADMIN_API_URL: value })).toEqual({ adminApiUrl: value });
+    expect(loadConsoleEnv({ NODE_ENV: 'test', ADMIN_API_URL: value })).toEqual({
+      adminApiUrl: value,
+    });
   });
 
   it('TC-R1-24-01 .env.example has ADMIN_API_URL with a local fake value', () => {

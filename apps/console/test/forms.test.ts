@@ -28,7 +28,7 @@ describe('form checks of the console', () => {
 
   it('TC-R1-24-06 (d) a password of 256 code points is sent unchanged', () => {
     const password = 'অ'.repeat(128) + 'a'.repeat(128);
-    expect([...password]).toHaveLength(256);
+    expect(Array.from(password)).toHaveLength(256);
     expect(validateSignIn({ email: 'pa1@prb.example.test', password })).toEqual({
       ok: true,
       body: { email: 'pa1@prb.example.test', password },
