@@ -92,17 +92,30 @@ const NOTICE_OF_CODE: Readonly<Record<string, DriveNotice>> = {
   version_unreadable: 'unreadable',
 };
 
+/** The error code of an error body of the admin group, and its version (only for 2 codes). */
+export interface ErrorBody {
+  error: string;
+  version?: unknown;
+}
+
+/** The error code of the body of an answer, or undefined when the body has no code text. */
+export function errorOf(body: unknown): ErrorBody | undefined {
+  if (typeof body !== 'object' || body === null) return undefined;
+  const { error, version } = body as { error?: unknown; version?: unknown };
+  return typeof error === 'string' ? { error, version } : undefined;
+}
+
 /**
- * The notice of a page for the answer of the admin group, or null when the answer needs a plain
- * page (status 500 or 503, a 401, each other 403, an answer that is not known).
+ * The notice of a page for the answer of the admin group (its status and the error of its body),
+ * or null when the answer needs a plain page (status 500 or 503, a 401, each other 403, an answer
+ * that is not known).
  */
 export function noticeOf(
   status: number,
-  body: unknown,
+  failure: ErrorBody | undefined,
 ): { notice: DriveNotice; version?: number } | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const { error, version } = body as { error?: unknown; version?: unknown };
-  if (typeof error !== 'string') return null;
+  if (failure === undefined) return null;
+  const { error, version } = failure;
   if (status === 409 && error === 'version_in_progress') {
     return isVersionNumber(version) ? { notice: 'in_progress', version } : null;
   }

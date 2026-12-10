@@ -14,6 +14,7 @@ import {
 } from '../../../../../../lib/admin-api.server';
 import {
   doneNotice,
+  errorOf,
   isReasonNotice,
   noticeOf,
   reasonError,
@@ -136,7 +137,9 @@ export async function POST(
   const { status } = answer;
   if (status === 200) return withNotice(doneNotice(action, answer.body));
   if (status === 401) return seeOther(endedPath(page));
-  const known = noticeOf(status, answer.body);
+  // The body is read 1 time: the notice and the plain page of a 503 use the same error code.
+  const failure = errorOf(answer.body);
+  const known = noticeOf(status, failure);
   if (known !== null) {
     if (known.version !== undefined) {
       return seeOther(`${page}?notice=${known.notice}&v=${String(known.version)}`);
@@ -145,11 +148,7 @@ export async function POST(
   }
   if (status === 403) return noAccess();
   if (status === 404) return notFound();
-  const error =
-    typeof answer.body === 'object' && answer.body !== null
-      ? (answer.body as { error?: unknown }).error
-      : undefined;
-  if (status === 503 && error === 'recheck_unavailable') {
+  if (status === 503 && failure?.error === 'recheck_unavailable') {
     return plain(503, TEXT.recheckUnavailableTitle, TEXT.recheckUnavailable, requestId);
   }
   return plain(500, TEXT.actionFailedTitle, TEXT.actionFailed, requestId);

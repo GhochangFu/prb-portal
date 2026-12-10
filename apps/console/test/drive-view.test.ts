@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   actionMessage,
+  errorOf,
   formatChangeValue,
   formatFee,
   formatFeeDifference,
@@ -76,34 +77,49 @@ describe('drive configuration texts and formats', () => {
   });
 
   it('TC-R1-29-70 (notice) an answer of the admin group maps to a notice of a page', () => {
-    expect(noticeOf(409, { error: 'invalid_state', state: 'refused' })).toEqual({
+    expect(noticeOf(409, errorOf({ error: 'invalid_state', state: 'refused' }))).toEqual({
       notice: 'changed',
     });
-    expect(noticeOf(409, { error: 'content_changed' })).toEqual({ notice: 'changed' });
-    expect(noticeOf(409, { error: 'version_in_progress', version: 2 })).toEqual({
+    expect(noticeOf(409, errorOf({ error: 'content_changed' }))).toEqual({ notice: 'changed' });
+    expect(noticeOf(409, errorOf({ error: 'version_in_progress', version: 2 }))).toEqual({
       notice: 'in_progress',
       version: 2,
     });
-    expect(noticeOf(409, { error: 'version_in_progress', version: '2' })).toBeNull();
-    expect(noticeOf(409, { error: 'version_not_newer' })).toEqual({ notice: 'not_newer' });
-    expect(noticeOf(403, { error: 'approver_is_preparer' })).toEqual({ notice: 'own_version' });
-    expect(noticeOf(422, { error: 'reason_required' })).toEqual({ notice: 'reason_required' });
-    expect(noticeOf(422, { error: 'reason_too_long' })).toEqual({ notice: 'reason_too_long' });
-    expect(noticeOf(409, { error: 'recheck_stale' })).toEqual({ notice: 'recheck_stale' });
-    expect(noticeOf(422, { error: 'test_candidates_missing' })).toEqual({
+    expect(noticeOf(409, errorOf({ error: 'version_in_progress', version: '2' }))).toBeNull();
+    expect(noticeOf(409, errorOf({ error: 'version_not_newer' }))).toEqual({ notice: 'not_newer' });
+    expect(noticeOf(403, errorOf({ error: 'approver_is_preparer' }))).toEqual({
+      notice: 'own_version',
+    });
+    expect(noticeOf(422, errorOf({ error: 'reason_required' }))).toEqual({
+      notice: 'reason_required',
+    });
+    expect(noticeOf(422, errorOf({ error: 'reason_too_long' }))).toEqual({
+      notice: 'reason_too_long',
+    });
+    expect(noticeOf(409, errorOf({ error: 'recheck_stale' }))).toEqual({ notice: 'recheck_stale' });
+    expect(noticeOf(422, errorOf({ error: 'test_candidates_missing' }))).toEqual({
       notice: 'candidates_missing',
     });
-    expect(noticeOf(422, { error: 'test_candidates_failed' })).toEqual({
+    expect(noticeOf(422, errorOf({ error: 'test_candidates_failed' }))).toEqual({
       notice: 'candidates_failed',
     });
-    expect(noticeOf(409, { error: 'drive_not_ready' })).toEqual({ notice: 'not_ready' });
-    expect(noticeOf(409, { error: 'version_unreadable' })).toEqual({ notice: 'unreadable' });
+    expect(noticeOf(409, errorOf({ error: 'drive_not_ready' }))).toEqual({ notice: 'not_ready' });
+    expect(noticeOf(409, errorOf({ error: 'version_unreadable' }))).toEqual({
+      notice: 'unreadable',
+    });
     // Not a notice: the route shows a plain page.
-    expect(noticeOf(500, { error: 'internal_error' })).toBeNull();
-    expect(noticeOf(503, { error: 'recheck_unavailable' })).toBeNull();
-    expect(noticeOf(403, { error: 'forbidden' })).toBeNull();
-    expect(noticeOf(409, null)).toBeNull();
-    expect(noticeOf(409, 'invalid_state')).toBeNull();
+    expect(noticeOf(500, errorOf({ error: 'internal_error' }))).toBeNull();
+    expect(noticeOf(503, errorOf({ error: 'recheck_unavailable' }))).toBeNull();
+    expect(noticeOf(403, errorOf({ error: 'forbidden' }))).toBeNull();
+    expect(noticeOf(409, errorOf(null))).toBeNull();
+    expect(noticeOf(409, errorOf('invalid_state'))).toBeNull();
+    // The body is read 1 time: a code that is not a text is no code.
+    expect(errorOf({ error: 7, version: 2 })).toBeUndefined();
+    expect(errorOf({ error: 'version_in_progress', version: 2, state: 'x' })).toEqual({
+      error: 'version_in_progress',
+      version: 2,
+    });
+    expect(noticeOf(409, undefined)).toBeNull();
   });
 
   it('TC-R1-29-71 fees and dates are readable', () => {
