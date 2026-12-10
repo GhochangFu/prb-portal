@@ -254,6 +254,68 @@ describe('the save of a section of an application draft', () => {
     expect(await draftRow(w, DBW, p4.id)).toMatchObject({ config_version: 2 });
   });
 
+  it('TC-R1-14-15 (d) a later closing date of a new version applies to all 3 routes', async () => {
+    // The window is the window of the drive (the current version); the rules stay those of the
+    // version of the draft.
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    const p1 = await withDraft(w, c, P1);
+    await seedVersion(w, {
+      code: DBW,
+      version: 2,
+      edit: (config) => {
+        config.closesAt = '2024-04-20T23:59:59+05:30';
+        config.editWindow = {
+          opensAt: '2024-04-22T00:00:00+05:30',
+          closesAt: '2024-04-28T23:59:59+05:30',
+          maxEdits: 1,
+        };
+      },
+    });
+    setClock(w, '2024-04-10T12:00:00+05:30');
+    // A new login: the session of the start ended with the time.
+    p1.cookie = await w.login(c, p1.mobile, p1.password);
+
+    const read = await readDraft(c, p1.cookie, DBW);
+    expect(read.status, read.text).toBe(200);
+    expect(bodyOf(read)).toMatchObject({
+      window: 'open',
+      closesAt: '2024-04-20T23:59:59+05:30',
+      configVersion: 1,
+    });
+    const saved = await saveSection(c, p1.cookie, DBW, 'service', 1, SVC_N);
+    expect(saved.status, saved.text).toBe(200);
+    expect(bodyOf(saved)).toMatchObject({ window: 'open', configVersion: 1 });
+    const again = await start(c, p1.cookie, DBW);
+    expect(again.status, again.text).toBe(200);
+    expect(bodyOf(again)).toMatchObject({ window: 'open', configVersion: 1 });
+  });
+
+  it('TC-R1-14-15 (e) an earlier closing date of a new version closes all 3 routes', async () => {
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    const p1 = await withDraft(w, c, P1);
+    await seedVersion(w, {
+      code: DBW,
+      version: 2,
+      edit: (config) => {
+        config.closesAt = '2024-03-20T23:59:59+05:30';
+      },
+    });
+    setClock(w, '2024-03-25T12:00:00+05:30');
+    p1.cookie = await w.login(c, p1.mobile, p1.password);
+
+    await expectNothingWritten(w, async () => {
+      const read = await readDraft(c, p1.cookie, DBW);
+      expect(read.status, read.text).toBe(200);
+      expect(bodyOf(read)).toMatchObject({ window: 'closed', configVersion: 1 });
+      expectError(await saveSection(c, p1.cookie, DBW, 'service', 1, SVC_N), 409, 'drive_not_open');
+      expectError(await start(c, p1.cookie, DBW), 409, 'drive_not_open');
+    });
+  });
+
   it('TC-R1-14-16 a drive with a 4th section from the configuration works with no code change', async () => {
     const w = world();
     setClock(w, T1);
