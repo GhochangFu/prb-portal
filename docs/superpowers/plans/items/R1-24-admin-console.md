@@ -61,22 +61,22 @@ The reviewers must look at these points of this item:
 
 ## Planner decisions
 
-| ID  | Decision |
-| --- | -------- |
-| D1  | Q7 is resolved as the lead said: the portal pattern. The browser forms call `/admin/v1/*` on the same origin. `proxy.ts` and the server pages call `ADMIN_API_URL`. I found no reason that this fails. It has 1 effect: some test cases name a status of a console page for a form. That status is now the status of the call to the admin group. See "Changes to the test cases". |
-| D2  | The sign-in, enrolment, password change and sign-out need JavaScript, as the profile forms of the portal. The dashboard read works with no JavaScript (TC-R1-24-63). See owner question Q8. |
-| D3  | A notice on `/sign-in` comes from the query `notice`. The closed list: `session-ended`, `signed-out`, `pending-ended`. Each other value shows no notice. No flash cookie: TC-R1-24-68 allows no new cookie. |
+| ID  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Q7 is resolved as the lead said: the portal pattern. The browser forms call `/admin/v1/*` on the same origin. `proxy.ts` and the server pages call `ADMIN_API_URL`. I found no reason that this fails. It has 1 effect: some test cases name a status of a console page for a form. That status is now the status of the call to the admin group. See "Changes to the test cases".                                                                                                                                                                                                                                                    |
+| D2  | The sign-in, enrolment, password change and sign-out need JavaScript, as the profile forms of the portal. The dashboard read works with no JavaScript (TC-R1-24-63). See owner question Q8.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| D3  | A notice on `/sign-in` comes from the query `notice`. The closed list: `session-ended`, `signed-out`, `pending-ended`. Each other value shows no notice. No flash cookie: TC-R1-24-68 allows no new cookie.                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | D4  | `proxy.ts` gives each status that a page cannot give: `303` with `NextResponse.redirect(url, 303)`, and `403` and `503` with `NextResponse.rewrite(url, { status })` to the pages `/view/no-access` and `/view/unavailable`. `404` comes from `notFound()` and `app/dashboard/not-found.tsx`. `500` comes from `app/error.tsx` (as `apps/portal/app/error.tsx`). Task 7 step 1 is a probe of the rewrite status. I read `resolve-routes.js` of Next.js 16.4.6: it sets `res.statusCode` from the proxy answer before the render, and it gives the status of a redirect. I did not run it. If the probe fails, stop and tell the lead. |
-| D5  | The console keeps no state of a user. The recovery codes are in React state only. A reload of `/sign-in/recovery-codes` shows "The recovery codes are shown only 1 time" and no codes (lead decision for TC-R1-24-20 (a)). |
-| D6  | `GET /admin/v1/dashboard/drives` gives `403` when no drive is visible **and** `allows(role, grants, 'dashboard.read', { kind: 'all' })` is false. A `super_admin` or a `prb_admin` with no ready drive gets `200 { "drives": [] }` (the state of TC-R1-24-57). |
-| D7  | The statistics come from 1 SQL statement (1 snapshot in `read committed`). So no answer mixes old and new rows (TC-R1-24-47), and no transaction option is necessary. |
-| D8  | The console server sends the client address to the admin group: the last entry of `X-Forwarded-For` of the page request (1 trusted hop, the load balancer of design §16.1). A last entry that is not an IP address gives `400`. No header: the console sends no `X-Forwarded-For`. It also sends the `User-Agent` of the browser. See owner question Q9. |
-| D9  | `ADMIN_API_URL` is checked at its first use, not at the start. The health route and the image test of R1-01 need no setting. A bad value gives the `503` page and 1 log line. |
-| D10 | The select "Drive" is a `GET` form on the dashboard page (`SelectField` and the button "Show"). The console does not give `drives` to `ConsoleShell`, so the page has 1 select "Drive". The header `DriveSwitch` of R1-38 has no form and cannot work with no JavaScript. |
-| D11 | 2 small additions to `packages/ui` are necessary: `Figure.today` becomes optional (TC-R1-24-67 allows no "+… today"), and `ConsoleStaff` gets `nameLang` (TC-R1-24-80 needs `lang="bn"` on a Bengali name). |
-| D12 | `packages/staff/package.json` gets the export `./catalogue`. The console imports `allows` from `@prb/staff/catalogue` only. The root entry of `@prb/staff` imports the store and the password hasher: these must not go into the console bundle. The rules do not change. |
-| D13 | The integration test cases that use the console run in Playwright with no browser (the fixture `request`), in `pnpm --filter console test:e2e`. They need the built console, which the CI builds only in the group `e2e`. The integration test cases of the 2 new routes run in `pnpm --filter api test` with supertest. |
-| D14 | In the e2e run, the browser origin is `http://127.0.0.1:3102` (the value of the test-case file). A launcher starts the one-origin proxy on 3102 and `next start` on 3106. The admin group `M` has 3107. `ADMIN_API_URL` is `http://127.0.0.1:3108`, a forwarder to `M` that can give a fault (TC-R1-24-71). A control server has 3109. The ports 3100, 3101, 3103, 3104 and 3105 are in use. |
+| D5  | The console keeps no state of a user. The recovery codes are in React state only. A reload of `/sign-in/recovery-codes` shows "The recovery codes are shown only 1 time" and no codes (lead decision for TC-R1-24-20 (a)).                                                                                                                                                                                                                                                                                                                                                                                                            |
+| D6  | `GET /admin/v1/dashboard/drives` gives `403` when no drive is visible **and** `allows(role, grants, 'dashboard.read', { kind: 'all' })` is false. A `super_admin` or a `prb_admin` with no ready drive gets `200 { "drives": [] }` (the state of TC-R1-24-57).                                                                                                                                                                                                                                                                                                                                                                        |
+| D7  | The statistics come from 1 SQL statement (1 snapshot in `read committed`). So no answer mixes old and new rows (TC-R1-24-47), and no transaction option is necessary.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| D8  | The console server sends the client address to the admin group: the last entry of `X-Forwarded-For` of the page request (1 trusted hop, the load balancer of design §16.1). A last entry that is not an IP address gives `400`. No header: the console sends no `X-Forwarded-For`. It also sends the `User-Agent` of the browser. See owner question Q9.                                                                                                                                                                                                                                                                              |
+| D9  | `ADMIN_API_URL` is checked at its first use, not at the start. The health route and the image test of R1-01 need no setting. A bad value gives the `503` page and 1 log line.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| D10 | The select "Drive" is a `GET` form on the dashboard page (`SelectField` and the button "Show"). The console does not give `drives` to `ConsoleShell`, so the page has 1 select "Drive". The header `DriveSwitch` of R1-38 has no form and cannot work with no JavaScript.                                                                                                                                                                                                                                                                                                                                                             |
+| D11 | 2 small additions to `packages/ui` are necessary: `Figure.today` becomes optional (TC-R1-24-67 allows no "+… today"), and `ConsoleStaff` gets `nameLang` (TC-R1-24-80 needs `lang="bn"` on a Bengali name).                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| D12 | `packages/staff/package.json` gets the export `./catalogue`. The console imports `allows` from `@prb/staff/catalogue` only. The root entry of `@prb/staff` imports the store and the password hasher: these must not go into the console bundle. The rules do not change.                                                                                                                                                                                                                                                                                                                                                             |
+| D13 | The integration test cases that use the console run in Playwright with no browser (the fixture `request`), in `pnpm --filter console test:e2e`. They need the built console, which the CI builds only in the group `e2e`. The integration test cases of the 2 new routes run in `pnpm --filter api test` with supertest.                                                                                                                                                                                                                                                                                                              |
+| D14 | In the e2e run, the browser origin is `http://127.0.0.1:3102` (the value of the test-case file). A launcher starts the one-origin proxy on 3102 and `next start` on 3106. The admin group `M` has 3107. `ADMIN_API_URL` is `http://127.0.0.1:3108`, a forwarder to `M` that can give a fault (TC-R1-24-71). A control server has 3109. The ports 3100, 3101, 3103, 3104 and 3105 are in use.                                                                                                                                                                                                                                          |
 
 **Chromium and the `Secure` `__Host-` cookie.** The portal e2e uses the origin `http://localhost:3100` (`apps/portal/e2e/profile/proxy.ts`, `E2E_ORIGIN`), not `127.0.0.1`. `.env.example` has `CONSOLE_ORIGIN=http://localhost:3102`. So the repository shows that `localhost` works. It does not show `127.0.0.1`. I had no shell and no browser in this session, so I did not run the check. Task 6 has the check as a test. If Chromium or `page.request` does not keep the cookie on `http://127.0.0.1:3102`, change the constant `E2E_ORIGIN` to `http://localhost:3102` (1 line) and tell the lead: the value `CONSOLE_ORIGIN` of `W` then changes.
 
@@ -84,27 +84,27 @@ The reviewers must look at these points of this item:
 
 The planner writes only this file. The lead must change these lines in the test-case file, or accept them here. Each test of the plan uses the value of this table.
 
-| Test case | Change | Cause |
-| --------- | ------ | ----- |
-| Notes, drive list route | `403` only when no drive is visible and the caller has no `dashboard.read` for `all`. | D6 |
-| TC-R1-24-02 | The scan of `.next/static` uses the build of the e2e run. It looks for `ADMIN_API_URL`, `document.cookie`, `api-internal.test` and `127.0.0.1:3108`. "No dependency" means the list `dependencies`; the test tools are in `devDependencies`. | D13, CI not changed |
-| TC-R1-24-03 | The header control "Sign out" is a link with the look of a button (`ConsoleShell` of R1-38). | R1-38 |
-| TC-R1-24-08 | Level `e2e`. With `M` stopped, `POST /admin/v1/session` gives `502` from the proxy (the load balancer in production). The page shows the text. No console log line: the console server is not in this call. TC-R1-24-31 has the log line. | D1 |
-| TC-R1-24-13 | `POST /admin/v1/session/second-factor` gives `401`. The page goes to `/sign-in?notice=pending-ended`. The pending cookie ends by its `Max-Age`; no answer clears it. | D1, D3 |
-| TC-R1-24-14 | `/sign-in/recovery-codes` with a session cookie and no pending cookie gives `200` with the text of D5. | D5 |
-| TC-R1-24-18, -19, -22 | Level `e2e`. The status (`409`, `401`, `422`) is the status of the call to the admin group. TC-R1-24-22 (b): the page goes to `/dashboard`. | D1 |
-| TC-R1-24-20 (a) | The reload shows "The recovery codes are shown only 1 time" and no codes. | Lead |
-| TC-R1-24-25, -26, -27 | The `Location` ends with `&notice=session-ended`. | D3 |
-| TC-R1-24-26 (c) | `200` up to `T0+28799`; the `303` at `T0+28800`. R1-07 ends a session at 28800 s (TC-R1-07-48). | R1-07 |
-| TC-R1-24-28 | The button of the page `/sign-out` sends 1 `DELETE /admin/v1/session`. The URL is `/sign-in?notice=signed-out`. | D1, D3 |
-| TC-R1-24-29 | (a) the button is not in a `POST` form. (b), (c), (d) are `DELETE /admin/v1/session`: `403`, `403`, `204`. "M gets no `DELETE`" becomes "the session stays". | D1 |
-| TC-R1-24-30 | Both answers are `204`. | D1 |
-| TC-R1-24-54 | The select "Drive" is on the dashboard page. | D10 |
-| TC-R1-24-59 | The text for `T0-301` has `15:24` (the minute of the time, not rounded). See Q10. | Task 8 |
-| TC-R1-24-65 | The automatic refresh at `T0+900` gives `401`. | R1-07 |
-| TC-R1-24-69 | The calls go to the admin group. Each gives `403` from the R1-07 guard. "M gets no request" becomes "the audit counts and the Redis keys do not change". | D1 |
-| TC-R1-24-70 | The test is the trusted hop: it sends the request with `X-Forwarded-For` directly to `next start` and to `M`. (c) gives `400`. | D8 |
-| TC-R1-24-71 | No test hook in the product code. The forwarder answers `GET /admin/v1/dashboard/drives` with `200` and the text `db password=x`; the page throws. | D14 |
+| Test case               | Change                                                                                                                                                                                                                                       | Cause               |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Notes, drive list route | `403` only when no drive is visible and the caller has no `dashboard.read` for `all`.                                                                                                                                                        | D6                  |
+| TC-R1-24-02             | The scan of `.next/static` uses the build of the e2e run. It looks for `ADMIN_API_URL`, `document.cookie`, `api-internal.test` and `127.0.0.1:3108`. "No dependency" means the list `dependencies`; the test tools are in `devDependencies`. | D13, CI not changed |
+| TC-R1-24-03             | The header control "Sign out" is a link with the look of a button (`ConsoleShell` of R1-38).                                                                                                                                                 | R1-38               |
+| TC-R1-24-08             | Level `e2e`. With `M` stopped, `POST /admin/v1/session` gives `502` from the proxy (the load balancer in production). The page shows the text. No console log line: the console server is not in this call. TC-R1-24-31 has the log line.    | D1                  |
+| TC-R1-24-13             | `POST /admin/v1/session/second-factor` gives `401`. The page goes to `/sign-in?notice=pending-ended`. The pending cookie ends by its `Max-Age`; no answer clears it.                                                                         | D1, D3              |
+| TC-R1-24-14             | `/sign-in/recovery-codes` with a session cookie and no pending cookie gives `200` with the text of D5.                                                                                                                                       | D5                  |
+| TC-R1-24-18, -19, -22   | Level `e2e`. The status (`409`, `401`, `422`) is the status of the call to the admin group. TC-R1-24-22 (b): the page goes to `/dashboard`.                                                                                                  | D1                  |
+| TC-R1-24-20 (a)         | The reload shows "The recovery codes are shown only 1 time" and no codes.                                                                                                                                                                    | Lead                |
+| TC-R1-24-25, -26, -27   | The `Location` ends with `&notice=session-ended`.                                                                                                                                                                                            | D3                  |
+| TC-R1-24-26 (c)         | `200` up to `T0+28799`; the `303` at `T0+28800`. R1-07 ends a session at 28800 s (TC-R1-07-48).                                                                                                                                              | R1-07               |
+| TC-R1-24-28             | The button of the page `/sign-out` sends 1 `DELETE /admin/v1/session`. The URL is `/sign-in?notice=signed-out`.                                                                                                                              | D1, D3              |
+| TC-R1-24-29             | (a) the button is not in a `POST` form. (b), (c), (d) are `DELETE /admin/v1/session`: `403`, `403`, `204`. "M gets no `DELETE`" becomes "the session stays".                                                                                 | D1                  |
+| TC-R1-24-30             | Both answers are `204`.                                                                                                                                                                                                                      | D1                  |
+| TC-R1-24-54             | The select "Drive" is on the dashboard page.                                                                                                                                                                                                 | D10                 |
+| TC-R1-24-59             | The text for `T0-301` has `15:24` (the minute of the time, not rounded). See Q10.                                                                                                                                                            | Task 8              |
+| TC-R1-24-65             | The automatic refresh at `T0+900` gives `401`.                                                                                                                                                                                               | R1-07               |
+| TC-R1-24-69             | The calls go to the admin group. Each gives `403` from the R1-07 guard. "M gets no request" becomes "the audit counts and the Redis keys do not change".                                                                                     | D1                  |
+| TC-R1-24-70             | The test is the trusted hop: it sends the request with `X-Forwarded-For` directly to `next start` and to `M`. (c) gives `400`.                                                                                                               | D8                  |
+| TC-R1-24-71             | No test hook in the product code. The forwarder answers `GET /admin/v1/dashboard/drives` with `200` and the text `db password=x`; the page throws.                                                                                           | D14                 |
 
 ---
 
@@ -152,20 +152,20 @@ README.md, .env.example, ROADMAP.md          Task 12
 
 ## Task order
 
-| Task | Name | Needs | Can run at the same time as |
-| ---- | ---- | ----- | --------------------------- |
-| 1 | Read functions of `@prb/summary` | — | 3, 4, 5 |
-| 2 | Dashboard routes of the admin group | 1 | 8 |
-| 3 | Guard: background request | — | 1, 4, 5 |
-| 4 | Small additions to `@prb/ui` and `@prb/staff` | — | 1, 3, 5 |
-| 5 | Console: settings, messages, form checks, `returnTo` | — | 1, 3, 4 |
-| 6 | Console e2e harness | 2, 3, 5 | — |
-| 7 | Console server: `proxy.ts`, shell, status pages | 6, 8 | — |
-| 8 | Console: navigation and dashboard functions | 4, 5 | 2 |
-| 9 | Sign-in screens | 7 | 10 |
-| 10 | Dashboard screen | 7 | 9 |
-| 11 | Accessibility, headers and language | 9, 10 | — |
-| 12 | Docs and roadmap | 11 | — |
+| Task | Name                                                 | Needs   | Can run at the same time as |
+| ---- | ---------------------------------------------------- | ------- | --------------------------- |
+| 1    | Read functions of `@prb/summary`                     | —       | 3, 4, 5                     |
+| 2    | Dashboard routes of the admin group                  | 1       | 8                           |
+| 3    | Guard: background request                            | —       | 1, 4, 5                     |
+| 4    | Small additions to `@prb/ui` and `@prb/staff`        | —       | 1, 3, 5                     |
+| 5    | Console: settings, messages, form checks, `returnTo` | —       | 1, 3, 4                     |
+| 6    | Console e2e harness                                  | 2, 3, 5 | —                           |
+| 7    | Console server: `proxy.ts`, shell, status pages      | 6, 8    | —                           |
+| 8    | Console: navigation and dashboard functions          | 4, 5    | 2                           |
+| 9    | Sign-in screens                                      | 7       | 10                          |
+| 10   | Dashboard screen                                     | 7       | 9                           |
+| 11   | Accessibility, headers and language                  | 9, 10   | —                           |
+| 12   | Docs and roadmap                                     | 11      | —                           |
 
 Batch 1: tasks 1, 3, 4, 5 at the same time (4 different packages or file sets; task 3 and task 1 touch no shared file). Batch 2: tasks 2 and 8 at the same time. Then task 6. Then task 7. Batch 3: tasks 9 and 10 at the same time. Then 11, then 12. Tasks 9 and 10 add spec files and components in different folders. Both change `lib/admin-api.client.ts`, `test/admin-api-client.test.ts` and can change `e2e/admin/pages.ts`: the second one to merge must rebase. Only tasks 5 and 6 change `apps/console/package.json`, and task 9 adds `qrcode`.
 
@@ -185,14 +185,24 @@ Before the first task:
 ```ts
 import type { Kysely, Transaction } from 'kysely';
 
-export interface DashboardDrive { driveCode: string; calculatedAt: Date | null }
-export interface StatisticCount { value: string | null; count: number }
+export interface DashboardDrive {
+  driveCode: string;
+  calculatedAt: Date | null;
+}
+export interface StatisticCount {
+  value: string | null;
+  count: number;
+}
 export interface DriveStatisticsView {
   driveCode: string;
   calculatedAt: Date | null;
   applications: number;
-  byStage: StatisticCount[]; byState: StatisticCount[]; byCategory: StatisticCount[];
-  byGender: StatisticCount[]; byDistrict: StatisticCount[]; byPost: StatisticCount[];
+  byStage: StatisticCount[];
+  byState: StatisticCount[];
+  byCategory: StatisticCount[];
+  byGender: StatisticCount[];
+  byDistrict: StatisticCount[];
+  byPost: StatisticCount[];
 }
 type Reader = Kysely<unknown> | Transaction<unknown>;
 
@@ -200,7 +210,10 @@ type Reader = Kysely<unknown> | Transaction<unknown>;
 export function readDashboardDrives(db: Reader): Promise<DashboardDrive[]>;
 // undefined: the code does not match DRIVE_CODE_PATTERN (no SQL), the drive is not in
 // drive_database, or its state is not 'ready'.
-export function readDriveStatistics(db: Reader, driveCode: string): Promise<DriveStatisticsView | undefined>;
+export function readDriveStatistics(
+  db: Reader,
+  driveCode: string,
+): Promise<DriveStatisticsView | undefined>;
 ```
 
 - [ ] **Step 1: Write the failing tests** in `packages/summary/test/read.test.ts`. Use `startSummaryWorld()` of `test/support/world.ts`, `world.stateA('kpc26', 'kpsi26', 'wbpc26')`, and inserts as `prb_migrator` for the registry rows `wbps26` (`creating`) and `wbx26` (`failed`) (as `addUnreadyDrives` of `@prb/test-world`). Write the seed `ST` of the test-case file with `insertStatisticRows` and an insert of the run row with the given `calculated_at`, in `withAudit` as `prb_app`.
@@ -235,6 +248,7 @@ export function readDriveStatistics(db: Reader, driveCode: string): Promise<Driv
     ```
 
     The values of `dims`: 31 stage, 47 state, 55 category, 59 gender, 61 district, 62 post, 63 total. No row or `state <> 'ready'`: `undefined`. `count` is `Number(total)`; a null total is 0. The order of each list: `count` from high to low, then `value` in code point order (`a < b`), `null` last. Do not use `localeCompare`.
+
   - Export the 2 functions and the 3 types from `src/index.ts`.
 - [ ] **Step 5: Run** `pnpm --filter @prb/summary test` and `pnpm --filter @prb/repo-tests exec vitest run src/summary-boundaries.test.ts`. Expected: PASS. `READ_ONLY_FILES` stays empty.
 - [ ] **Step 6: Commit** `feat: read functions of the drive statistics for the dashboard`.
@@ -331,10 +345,13 @@ export interface StatisticsBody { driveCode: string; calculatedAt: string | null
   export const BACKGROUND_HEADER = 'x-prb-background';
   // in session():
   const background = req.headers[BACKGROUND_HEADER] === '1';
-  const record = await this.redisStep(req, () => sessions.use(token, { touch: sameSite && !background }));
+  const record = await this.redisStep(req, () =>
+    sessions.use(token, { touch: sameSite && !background }),
+  );
   ```
 
   Add 1 sentence to step 6 of the comment at the top of the file. Change nothing else.
+
 - [ ] **Step 5: Run** `pnpm --filter api exec vitest run test/staff-guard.test.ts test/staff-guard-background.test.ts test/staff-session.test.ts`. Expected: PASS.
 - [ ] **Step 6: Commit** `feat: a background request does not move the idle end of a staff session`.
 
@@ -367,28 +384,54 @@ export interface StatisticsBody { driveCode: string; calculatedAt: string | null
 
 ```ts
 // console-env.ts (import 'server-only'; the only file of app, components and lib that reads process.env)
-export interface ConsoleEnv { adminApiUrl: string }
+export interface ConsoleEnv {
+  adminApiUrl: string;
+}
 export function loadConsoleEnv(env: NodeJS.ProcessEnv): ConsoleEnv; // throws ConfigError(['ADMIN_API_URL'])
-export function consoleEnv(): ConsoleEnv;                           // loadConsoleEnv(process.env), kept after the first success
+export function consoleEnv(): ConsoleEnv; // loadConsoleEnv(process.env), kept after the first success
 
 // messages.ts
-export const TEXT: { readonly credentials: string; readonly code: string; readonly unavailableSignIn: string;
-  readonly pendingEnded: string; readonly enrolmentStarted: string; readonly sessionEnded: string;
-  readonly signedOut: string; readonly unavailable: string; readonly tooManyLater: string;
-  readonly codesOnce: string; /* and each other text of the notes table of the test-case file */ };
+export const TEXT: {
+  readonly credentials: string;
+  readonly code: string;
+  readonly unavailableSignIn: string;
+  readonly pendingEnded: string;
+  readonly enrolmentStarted: string;
+  readonly sessionEnded: string;
+  readonly signedOut: string;
+  readonly unavailable: string;
+  readonly tooManyLater: string;
+  readonly codesOnce: string; /* and each other text of the notes table of the test-case file */
+};
 export function tooManyTriesMessage(retryAfterSeconds: number | undefined): string;
-export function signInMessage(status: number, code: string | undefined, retryAfterSeconds?: number): string;
+export function signInMessage(
+  status: number,
+  code: string | undefined,
+  retryAfterSeconds?: number,
+): string;
 export function passwordMessage(code: string): string;
 export type NoticeKey = 'session-ended' | 'signed-out' | 'pending-ended';
 export function noticeText(value: string | undefined): string | undefined;
 
 // forms.ts
-export interface FieldError { field: string; message: string }
-export function validateSignIn(input: { email: string; password: string }):
-  { ok: true; body: { email: string; password: string } } | { ok: false; errors: FieldError[] };
-export function normalizeCode(text: string): { ok: true; code: string } | { ok: false; message: string };
-export function validatePasswordChange(input: { current: string; next: string; repeat: string }):
-  { ok: true; body: { currentPassword: string; newPassword: string } } | { ok: false; errors: FieldError[] };
+export interface FieldError {
+  field: string;
+  message: string;
+}
+export function validateSignIn(input: {
+  email: string;
+  password: string;
+}): { ok: true; body: { email: string; password: string } } | { ok: false; errors: FieldError[] };
+export function normalizeCode(
+  text: string,
+): { ok: true; code: string } | { ok: false; message: string };
+export function validatePasswordChange(input: {
+  current: string;
+  next: string;
+  repeat: string;
+}):
+  | { ok: true; body: { currentPassword: string; newPassword: string } }
+  | { ok: false; errors: FieldError[] };
 
 // return-to.ts
 export const RETURN_TO_MAX = 2048;
@@ -397,7 +440,7 @@ export function readReturnTo(value: string | null | undefined): string;
 
 - [ ] **Step 1: Write the failing tests.**
   - `TC-R1-24-01`: `loadConsoleEnv` with `ADMIN_API_URL` (a) not set, (b) `''`, (c) `ftp://api.prb.example.test`, (d) `http://api:3101/admin`, (e) `http://user:pw@api:3101` each throw a `ConfigError` with `variables` `['ADMIN_API_URL']`, and the message does not contain the value. (f) `http://api:3101` and (g) `https://api.prb.example.test` give `adminApiUrl` equal to the value. `.env.example` has a line that matches `/^#? ?ADMIN_API_URL=http:\/\/localhost:\d+$/m`. (Task 12 adds the README check with the same ID.)
-  - `TC-R1-24-06`: (a) `''`, `''`: 2 errors in this order: "Enter your e-mail address" (field `email`), "Enter your password" (field `password`). (b) `'   '`, `'x'`: 1 error "Enter your e-mail address". (c) ` pa1@prb.example.test ` and `' Q3 '`: ok; `body.email` has no outer spaces; `body.password` is `' Q3 '`. (d) a password of 256 code points: ok and unchanged.
+  - `TC-R1-24-06`: (a) `''`, `''`: 2 errors in this order: "Enter your e-mail address" (field `email`), "Enter your password" (field `password`). (b) `'   '`, `'x'`: 1 error "Enter your e-mail address". (c) `pa1@prb.example.test` and `' Q3 '`: ok; `body.email` has no outer spaces; `body.password` is `' Q3 '`. (d) a password of 256 code points: ok and unchanged.
   - `TC-R1-24-07`: 1 and 60 give "Too many tries. Try again after 1 minute."; 61 gives "Too many tries. Try again after 2 minutes."; 900 gives "… after 15 minutes."; `undefined` gives "Too many tries. Try again later."; no message contains `account` or `IP`.
   - `TC-R1-24-11`: `''` gives "Enter the 6-digit code". `'12345'`, `'1234567'`, `'12a456'`, `'١٢٣٤٥٦'`, `'১২৩৪৫৬'` give "Enter the 6-digit code from your authenticator app". `' 123 456 '` gives `{ ok: true, code: '123456' }`.
   - `TC-R1-24-21`: `passwordMessage` for `password_too_short`, `password_too_long`, `password_same`, `password_personal_data`, `current_password_wrong`, `x_y` gives the 6 texts of the test case. `validatePasswordChange` with `next !== repeat` gives 1 error "The 2 new passwords are not the same." (field `repeat`).
@@ -459,18 +502,43 @@ Copy the idea of `apps/portal/e2e/profile/` (`proxy.ts`, `services.ts`, `service
 export const STAFF_COOKIE = '__Host-prb_staff';
 export const PENDING_COOKIE = '__Host-prb_staff_pending';
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-export function clientIpOf(forwardedFor: string | null): { ok: true; ip: string | undefined } | { ok: false };
-export interface Forward { ip: string | undefined; userAgent: string | undefined; requestId: string }
+export function clientIpOf(
+  forwardedFor: string | null,
+): { ok: true; ip: string | undefined } | { ok: false };
+export interface Forward {
+  ip: string | undefined;
+  userAgent: string | undefined;
+  requestId: string;
+}
 
 // admin-api.server.ts (import 'server-only'; the only server file that calls the admin group)
 export const ADMIN_API_TIMEOUT_MS = 10_000;
-export interface MeView { id: string; email: string; name: string; role: string; passwordMustChange: boolean;
-  permissions: { code: string; driveCode: string | null; boardCode: string | null; venueCode: string | null }[] }
-export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' } | { status: 'forbidden' }
-  | { status: 'not_found' } | { status: 'unavailable' };
+export interface MeView {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  passwordMustChange: boolean;
+  permissions: {
+    code: string;
+    driveCode: string | null;
+    boardCode: string | null;
+    venueCode: string | null;
+  }[];
+}
+export type Loaded<T> =
+  | { status: 'ok'; value: T }
+  | { status: 'unauthorized' }
+  | { status: 'forbidden' }
+  | { status: 'not_found' }
+  | { status: 'unavailable' };
 export function getMe(token: string, forward: Forward): Promise<Loaded<MeView>>;
 export function getDashboardDrives(token: string, forward: Forward): Promise<Loaded<DrivesBody>>;
-export function getDriveStatistics(token: string, driveCode: string, forward: Forward): Promise<Loaded<StatisticsBody>>;
+export function getDriveStatistics(
+  token: string,
+  driveCode: string,
+  forward: Forward,
+): Promise<Loaded<StatisticsBody>>;
 
 // staff-context.ts: the header x-prb-staff (base64url of the JSON of MeView), set only by proxy.ts
 export const STAFF_HEADER = 'x-prb-staff';
@@ -522,7 +590,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse>;
   - `e2e/admin/session-pages.spec.ts` (fixture `request`, no browser, `maxRedirects: 0`):
     - `TC-R1-24-24`: no cookie: the 3 `GET` give `303` with the `Location` values above; no body contains `165`; `world.auditCounts()` does not change.
     - `TC-R1-24-25`: (a) and (b): the `303` and the cleared cookie. (Task 9 adds the check of the notice text with the same ID.)
-    - `TC-R1-24-31`: `PA1` signed in; `control({ op: 'redis-stop' })`; `GET /dashboard?drive=kpsi26` gives `503`; the body contains "The console is not available now. Try again later." and a UUID after "Request ID"; it has no `ECONNREFUSED`, no `127.0.0.1:3108`, no `   at `; no `Set-Cookie` with `__Host-prb_staff`; `world.consoleLog()` has 1 line `admin_api_unavailable` with the same request ID.
+    - `TC-R1-24-31`: `PA1` signed in; `control({ op: 'redis-stop' })`; `GET /dashboard?drive=kpsi26` gives `503`; the body contains "The console is not available now. Try again later." and a UUID after "Request ID"; it has no `ECONNREFUSED`, no `127.0.0.1:3108`, no `  at`; no `Set-Cookie` with `__Host-prb_staff`; `world.consoleLog()` has 1 line `admin_api_unavailable` with the same request ID.
     - `TC-R1-24-36`: `PA1` signed in; `SA1` sends `PUT /admin/v1/staff/:id/role` (`prb_user`, a reason); then `GET /dashboard?drive=kpsi26` as `PA1` gives `403` with no count, and `GET /` has no link "Dashboard" in the `nav`.
 - [ ] **Step 3: Run** `pnpm --filter console exec vitest run test/request-info.test.ts test/admin-api-server.test.ts test/proxy.test.ts`. Expected: FAIL: the modules do not exist, and `proxy` gives no `303`.
 - [ ] **Step 4: Commit** `test(red): TC-R1-24-03, -04, -14, -23, -24, -25, -31, -34, -36, -68, -70, -71 (console server)`.
@@ -548,21 +616,35 @@ export async function proxy(request: NextRequest): Promise<NextResponse>;
 // navigation.ts (no 'server-only': the sign-in forms use it in the browser)
 import { allows } from '@prb/staff/catalogue';
 export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard'];
-export interface MeLike { role: string; permissions: readonly { code: string; driveCode: string | null;
-  boardCode: string | null; venueCode: string | null; revokedAt?: string | null }[] }
-export function consoleNavigation(me: MeLike, built: readonly ConsoleFunctionKey[]): ConsoleFunctionKey[];
-export function roleLabel(role: string): string;        // throws for a role that is not in the list
+export interface MeLike {
+  role: string;
+  permissions: readonly {
+    code: string;
+    driveCode: string | null;
+    boardCode: string | null;
+    venueCode: string | null;
+    revokedAt?: string | null;
+  }[];
+}
+export function consoleNavigation(
+  me: MeLike,
+  built: readonly ConsoleFunctionKey[],
+): ConsoleFunctionKey[];
+export function roleLabel(role: string): string; // throws for a role that is not in the list
 export function langOf(text: string): 'bn' | undefined; // 'bn' when the text has a character U+0980 to U+09FF
 export function firstPath(me: MeLike & { passwordMustChange: boolean }, returnTo: string): string;
 
 // dashboard-view.ts
 export const STALE_SECONDS = 300;
-export function formatIstTime(iso: string): string;             // 'HH:MM'
-export function calculatedText(iso: string): string;            // 'Calculated at 15:29 IST on 8 December 2026'
-export function updatedText(iso: string): string;               // 'Figures updated at 15:29 IST.'
+export function formatIstTime(iso: string): string; // 'HH:MM'
+export function calculatedText(iso: string): string; // 'Calculated at 15:29 IST on 8 December 2026'
+export function updatedText(iso: string): string; // 'Figures updated at 15:29 IST.'
 export function staleText(calculatedAt: string, now: Date): string | undefined;
 export function valueLabel(dimension: 'state' | 'other', value: string | null): string;
-export interface StatsLike { applications: number; byState: readonly { value: string | null; count: number }[] }
+export interface StatsLike {
+  applications: number;
+  byState: readonly { value: string | null; count: number }[];
+}
 export function figuresOf(stats: StatsLike): { label: string; count: number }[];
 ```
 
@@ -591,16 +673,28 @@ The map of `consoleNavigation` is the table "Navigation" of the test-case file. 
 **Interfaces** (`admin-api.client.ts`, `'use client'`; the only browser file that calls the admin group; each call has `credentials: 'same-origin'`, `cache: 'no-store'` and, with a body, `content-type: application/json`):
 
 ```ts
-export type Call<T = undefined> = { status: 'ok'; value: T }
-  | { status: 'error'; http: number; code: string | undefined; retryAfterSeconds: number | undefined }
-  | { status: 'failed' };                       // a network error
-export function signIn(body: { email: string; password: string }): Promise<Call<{ next: 'totp' | 'enrol' }>>; // POST /admin/v1/session
-export function secondFactor(body: { code: string } | { recoveryCode: string }): Promise<Call>;   // POST /admin/v1/session/second-factor
-export function startEnrolment(): Promise<Call<{ secret: string; otpauthUri: string }>>;          // POST /admin/v1/session/enrol
-export function verifyEnrolment(code: string): Promise<Call<{ recoveryCodes: string[] }>>;        // POST /admin/v1/session/enrol/verify
-export function changePassword(body: { currentPassword: string; newPassword: string }): Promise<Call>; // PUT /admin/v1/me/password
-export function signOut(): Promise<Call>;                                                         // DELETE /admin/v1/session
-export function loadMe(): Promise<Call<MeView>>;                                                  // GET /admin/v1/me
+export type Call<T = undefined> =
+  | { status: 'ok'; value: T }
+  | {
+      status: 'error';
+      http: number;
+      code: string | undefined;
+      retryAfterSeconds: number | undefined;
+    }
+  | { status: 'failed' }; // a network error
+export function signIn(body: {
+  email: string;
+  password: string;
+}): Promise<Call<{ next: 'totp' | 'enrol' }>>; // POST /admin/v1/session
+export function secondFactor(body: { code: string } | { recoveryCode: string }): Promise<Call>; // POST /admin/v1/session/second-factor
+export function startEnrolment(): Promise<Call<{ secret: string; otpauthUri: string }>>; // POST /admin/v1/session/enrol
+export function verifyEnrolment(code: string): Promise<Call<{ recoveryCodes: string[] }>>; // POST /admin/v1/session/enrol/verify
+export function changePassword(body: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<Call>; // PUT /admin/v1/me/password
+export function signOut(): Promise<Call>; // DELETE /admin/v1/session
+export function loadMe(): Promise<Call<MeView>>; // GET /admin/v1/me
 ```
 
 **Screen rules:**
@@ -640,17 +734,22 @@ export function loadMe(): Promise<Call<MeView>>;                                
 
 ```tsx
 // admin-api.client.ts
-export function loadStatistics(driveCode: string, options: { background: boolean }): Promise<Call<StatisticsBody>>;
+export function loadStatistics(
+  driveCode: string,
+  options: { background: boolean },
+): Promise<Call<StatisticsBody>>;
 // GET /admin/v1/dashboard/drives/<encodeURIComponent(driveCode)>/statistics
 
 // DashboardFigures.tsx (no client directive; the server page and DashboardLive render it)
 export type DashboardState =
-  | { kind: 'no-drives' }
-  | { kind: 'error' }
-  | { kind: 'figures'; stats: StatisticsBody };
+  { kind: 'no-drives' } | { kind: 'error' } | { kind: 'figures'; stats: StatisticsBody };
 export function DashboardFigures(props: { state: DashboardState; now: string }): ReactElement;
 // DashboardLive.tsx ('use client')
-export function DashboardLive(props: { driveCode: string; initial: DashboardState; now: string }): ReactElement;
+export function DashboardLive(props: {
+  driveCode: string;
+  initial: DashboardState;
+  now: string;
+}): ReactElement;
 // DriveForm.tsx ('use client')
 export function DriveForm(props: { drives: readonly string[]; current: string }): ReactElement;
 ```
@@ -679,9 +778,9 @@ export function DriveForm(props: { drives: readonly string[]; current: string })
   - `test/navigation.test.ts`: `TC-R1-24-33 (page) each built function has a page`: for each key of `BUILT_FUNCTIONS`, the file `app<href>/page.tsx` exists.
   - `test/admin-api-client.test.ts`: `TC-R1-24-64 (client)`: `loadStatistics('kpsi26', { background: true })` sends `X-Prb-Background: 1` to `/admin/v1/dashboard/drives/kpsi26/statistics`; with `false` the header is not there. `TC-R1-24-51 (client)`: the URL has no query; a code `a/b` is sent as `a%2Fb`.
   - `e2e/admin/dashboard.spec.ts`: `TC-R1-24-53`, `TC-R1-24-54` (the options are exactly `kpc26`, `kpsi26`, `wbpc26`; after the choice the URL is `/dashboard?drive=wbpc26`, "Applications" shows `12,34,567`, and the select has the focus), `TC-R1-24-55` (with `expectNoAxeViolations`; the `main` has no text `0`), `TC-R1-24-61` (the 3 URLs give `404` with the heading "Drive not found"; the body has no `<script>alert(1)</script>`; no `500`), `TC-R1-24-63` (JavaScript off, the session cookie added to the context; "Refresh" is a link to `/dashboard?drive=kpsi26`; after it the page shows 170; the button "Show" submits a `GET` form).
-  - `e2e/admin/dashboard-refresh.spec.ts`: `TC-R1-24-62` (a double click: exactly 1 statistics request; `aria-disabled="true"` while it runs; then 170, the new time text, the live region text "Figures updated at HH:MM IST."; the focus is on "Refresh"; no navigation request), `TC-R1-24-64` (`page.clock.install()`; (a) 0 requests after 59 s, exactly 1 after 60 s, with `x-prb-background: 1`; (b) hidden for 120 s: 0 requests; (c) visible: 1 request at once), `TC-R1-24-58` (the error `Notice` and "Refresh"; the `nav` link and the select work; the body has no `select `, `   at `, `internal_error`; after the grant and "Refresh": the figures and no error notice).
+  - `e2e/admin/dashboard-refresh.spec.ts`: `TC-R1-24-62` (a double click: exactly 1 statistics request; `aria-disabled="true"` while it runs; then 170, the new time text, the live region text "Figures updated at HH:MM IST."; the focus is on "Refresh"; no navigation request), `TC-R1-24-64` (`page.clock.install()`; (a) 0 requests after 59 s, exactly 1 after 60 s, with `x-prb-background: 1`; (b) hidden for 120 s: 0 requests; (c) visible: 1 request at once), `TC-R1-24-58` (the error `Notice` and "Refresh"; the `nav` link and the select work; the body has no `select `, `  at`, `internal_error`; after the grant and "Refresh": the figures and no error notice).
   - `e2e/admin/dashboard-session.spec.ts` (fixture `request` unless a browser is named): `TC-R1-24-26` (the clock of `M` through the control server; (a) `T0+899`: `200` with `165`; (b) `T0+899+901`: `303` to `/sign-in?returnTo=%2Fdashboard%3Fdrive%3Dwbpc26&notice=session-ended`, the cookie cleared; (c) a new sign-in at `T0`; a `GET` each 600 s up to `T0+28200`, then at `T0+28799`: each `200`; at `T0+28800`: the `303`), `TC-R1-24-27` (browser; `SA1` disables `PA1`; "Refresh" gives the URL `/sign-in?returnTo=%2Fdashboard%3Fdrive%3Dkpsi26&notice=session-ended`, the text, no `165`, no `pageerror`), `TC-R1-24-65` (a `GET` of the statistics route with `X-Prb-Background: 1` each 60 s from `T0+60` to `T0+840`, and at `T0+899`: each `200`; at `T0+901` `GET /dashboard` gives the `303`. A second run: a `GET` of the statistics route with no header at `T0+600`; at `T0+1499` `GET /dashboard` gives `200`), `TC-R1-24-70` (requests directly to `http://127.0.0.1:3106` with the session cookie of `PA1` and `User-Agent: prb-test/1.0`: (a) `X-Forwarded-For: 203.0.113.7` and (b) `198.51.100.9, 203.0.113.7`: `GET /dashboard?drive=kpsi26` gives `200`; the new events `dashboard.drive_list_read` and `dashboard.statistics_read` have `ip` `203.0.113.7` and `device` `prb-test/1.0`; a sign-in directly on `M` (port 3107) with the same header gives a `staff.login` event with the same `ip`. (c) gives `400`; the table `audit_event` still exists; `world.mLog()` has no `syntax error`).
-  - `e2e/admin/dashboard-errors.spec.ts`: `TC-R1-24-71` (`control({ op: 'fault', method: 'GET', path: '/admin/v1/dashboard/drives', status: 200, body: 'db password=x' })`; `request.get('/dashboard?drive=kpsi26')` gives `500`; the raw body has no `db password=x`, `node_modules`, `   at `, `.tsx`, `127.0.0.1:3108`; in a browser the page shows the shell (`header`, `footer`), "The console is not available now. Try again later." and a request ID).
+  - `e2e/admin/dashboard-errors.spec.ts`: `TC-R1-24-71` (`control({ op: 'fault', method: 'GET', path: '/admin/v1/dashboard/drives', status: 200, body: 'db password=x' })`; `request.get('/dashboard?drive=kpsi26')` gives `500`; the raw body has no `db password=x`, `node_modules`, `  at`, `.tsx`, `127.0.0.1:3108`; in a browser the page shows the shell (`header`, `footer`), "The console is not available now. Try again later." and a request ID).
 - [ ] **Step 2: Run** `pnpm --filter console exec vitest run test/dashboard-figures.test.tsx test/admin-api-client.test.ts test/navigation.test.ts` and `pnpm turbo run build --filter=console && pnpm --filter console exec playwright test --project=admin e2e/admin/dashboard.spec.ts e2e/admin/dashboard-refresh.spec.ts e2e/admin/dashboard-session.spec.ts e2e/admin/dashboard-errors.spec.ts`. Expected: FAIL: the components do not exist, and `/dashboard` gives `404`.
 - [ ] **Step 3: Commit** `test(red): TC-R1-24-26, -27, -33, -53 to -59, -61 to -65, -67, -70, -71, -80 (dashboard)`.
 - [ ] **Step 4: Write the code** with the rules above.
@@ -729,44 +828,44 @@ export function DriveForm(props: { drives: readonly string[]; current: string })
 
 ## Where each test case is
 
-| Test cases | Task |
-| ---------- | ---- |
-| 01 | 5 (and 12 for the README) |
-| 02 | 6 |
-| 03, 05, 08, 09, 10, 12, 13, 15, 16, 17, 18, 19, 20, 22, 28, 29, 30, 69, 74, 77 | 9 (03 also in 7) |
-| 04 | 9 (and 7 for the server call) |
-| 06, 07, 11, 21, 72, 73 | 5 |
-| 14, 24, 31, 36 | 7 |
-| 23 | 2 (b), 7 and 9 (a) |
-| 25 | 7 (and 9 for the text) |
-| 26, 27, 53, 54, 55, 56, 57, 58, 61, 62, 63, 64, 71 | 10 |
-| 32, 33, 37, 60, 66 | 8 (33 also in 10) |
-| 34 | 9 (and 7 for the proxy rule) |
-| 35, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52 | 2 (38 to 42, 47, 49, 50 also in 1) |
-| 59, 67 | 8 (function) and 10 (view) |
-| 65 | 3 (guard) and 10 (console) |
-| 68 | 11 (and 7 for the proxy) |
-| 70 | 7 (unit) and 10 (audit rows) |
-| 75, 76, 78, 79 | 11 |
-| 80 | 11 (and 4, 10) |
+| Test cases                                                                     | Task                               |
+| ------------------------------------------------------------------------------ | ---------------------------------- |
+| 01                                                                             | 5 (and 12 for the README)          |
+| 02                                                                             | 6                                  |
+| 03, 05, 08, 09, 10, 12, 13, 15, 16, 17, 18, 19, 20, 22, 28, 29, 30, 69, 74, 77 | 9 (03 also in 7)                   |
+| 04                                                                             | 9 (and 7 for the server call)      |
+| 06, 07, 11, 21, 72, 73                                                         | 5                                  |
+| 14, 24, 31, 36                                                                 | 7                                  |
+| 23                                                                             | 2 (b), 7 and 9 (a)                 |
+| 25                                                                             | 7 (and 9 for the text)             |
+| 26, 27, 53, 54, 55, 56, 57, 58, 61, 62, 63, 64, 71                             | 10                                 |
+| 32, 33, 37, 60, 66                                                             | 8 (33 also in 10)                  |
+| 34                                                                             | 9 (and 7 for the proxy rule)       |
+| 35, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52                 | 2 (38 to 42, 47, 49, 50 also in 1) |
+| 59, 67                                                                         | 8 (function) and 10 (view)         |
+| 65                                                                             | 3 (guard) and 10 (console)         |
+| 68                                                                             | 11 (and 7 for the proxy)           |
+| 70                                                                             | 7 (unit) and 10 (audit rows)       |
+| 75, 76, 78, 79                                                                 | 11                                 |
+| 80                                                                             | 11 (and 4, 10)                     |
 
 All 80 test cases have a task. No test case is in "Design conflicts".
 
 ## Open owner questions (for the pull request body)
 
-| ID | Question | Options | Recommendation and what the plan builds |
-| -- | -------- | ------- | --------------------------------------- |
-| Q1 | Design §11.2 item 3 asks for registrations, applications by step, payments. `drive_statistic` has only applications by stage, state, category, gender, district and post. Which item adds the registration count and the payment counts? Is "Submitted" the right word for a step? | A: R1-24 shows only the applications; a new item adds the registration count (central accounts); R1-18 or R1-20 adds the payment counts. B: R1-24 waits. | A. The plan builds A and shows no invented number (TC-R1-24-67). |
-| Q2 | Each read writes 1 `audit_event`. The automatic refresh writes about 480 events in an 8-hour day for each open console. | A: audit each read. B: no audit for a read with `X-Prb-Background`. | A (design §14 point 1 has no exception). The plan builds A. |
-| Q3 | Must a `prb_user` get `dashboard.read` for 1 drive? The catalogue allows the scope `drive`, but only for `super_admin` and `prb_admin`. | A: no; keep the catalogue. B: yes; a later item changes the catalogue, and TC-R1-24-45 uses a real grant. | A for R1-24 (design §10: the PRB admin sees the dashboards). The route already checks the drive scope. |
-| Q4 | An open dashboard must not keep a session alive. | A: a request with `X-Prb-Background: 1` does not move the idle end (a small change in the R1-07 guard). B: no automatic refresh. C: no rule; the session lives to the absolute end. | A. The plan builds A (Task 3). The header gives no right and can only make the own session shorter. |
-| Q5 | Must the console warn before the session ends ("Stay signed in")? The idle end is 900 s; `Accessibility.md` names 20 minutes for the candidate portal. | A: no warning in R1-24; a later item. B: a warning now. | A. The plan has no warning and no test for it. |
-| Q6 | The select "Drive" shows the drive code. No table has a drive name. | A: the code now; the name later from the drive configuration. B: a name table now (a migration). | A. |
-| Q7 | The way to the admin group. | A: the portal pattern (the load balancer serves `/admin/v1/*` on the console origin). B: a forward in the console server. | A (lead decision). The plan builds A. |
-| Q8 | With A of Q7, the sign-in, the enrolment, the password change and the sign-out need JavaScript. The dashboard read works with no JavaScript. | A: accept (as the profile forms of the portal). B: a later item adds server forms. | A. |
-| Q9 | The console sends the last `X-Forwarded-For` entry to the admin group as the client address. This is correct with exactly 1 trusted proxy in front of the console. | A: the fixed rule of 1 hop. B: a setting as `TRUST_PROXY_HOPS`. | A now; B when the hosting has more hops (open item 15). |
-| Q10 | The old-figures text shows the minute of the time (`15:24` for `T0-301`). TC-R1-24-59 says `15:25`. | A: the minute of the time. B: round up. | A. The lead changes the test case, or the owner selects B. |
-| Q11 | The notice on `/sign-in` comes from the query `notice`. A link from another site can show "Your session has ended" on the sign-in page. The text is from a closed list. | A: accept. B: a short-lived cookie (1 more cookie; TC-R1-24-68 changes). | A. |
+| ID  | Question                                                                                                                                                                                                                                                                           | Options                                                                                                                                                                             | Recommendation and what the plan builds                                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Q1  | Design §11.2 item 3 asks for registrations, applications by step, payments. `drive_statistic` has only applications by stage, state, category, gender, district and post. Which item adds the registration count and the payment counts? Is "Submitted" the right word for a step? | A: R1-24 shows only the applications; a new item adds the registration count (central accounts); R1-18 or R1-20 adds the payment counts. B: R1-24 waits.                            | A. The plan builds A and shows no invented number (TC-R1-24-67).                                       |
+| Q2  | Each read writes 1 `audit_event`. The automatic refresh writes about 480 events in an 8-hour day for each open console.                                                                                                                                                            | A: audit each read. B: no audit for a read with `X-Prb-Background`.                                                                                                                 | A (design §14 point 1 has no exception). The plan builds A.                                            |
+| Q3  | Must a `prb_user` get `dashboard.read` for 1 drive? The catalogue allows the scope `drive`, but only for `super_admin` and `prb_admin`.                                                                                                                                            | A: no; keep the catalogue. B: yes; a later item changes the catalogue, and TC-R1-24-45 uses a real grant.                                                                           | A for R1-24 (design §10: the PRB admin sees the dashboards). The route already checks the drive scope. |
+| Q4  | An open dashboard must not keep a session alive.                                                                                                                                                                                                                                   | A: a request with `X-Prb-Background: 1` does not move the idle end (a small change in the R1-07 guard). B: no automatic refresh. C: no rule; the session lives to the absolute end. | A. The plan builds A (Task 3). The header gives no right and can only make the own session shorter.    |
+| Q5  | Must the console warn before the session ends ("Stay signed in")? The idle end is 900 s; `Accessibility.md` names 20 minutes for the candidate portal.                                                                                                                             | A: no warning in R1-24; a later item. B: a warning now.                                                                                                                             | A. The plan has no warning and no test for it.                                                         |
+| Q6  | The select "Drive" shows the drive code. No table has a drive name.                                                                                                                                                                                                                | A: the code now; the name later from the drive configuration. B: a name table now (a migration).                                                                                    | A.                                                                                                     |
+| Q7  | The way to the admin group.                                                                                                                                                                                                                                                        | A: the portal pattern (the load balancer serves `/admin/v1/*` on the console origin). B: a forward in the console server.                                                           | A (lead decision). The plan builds A.                                                                  |
+| Q8  | With A of Q7, the sign-in, the enrolment, the password change and the sign-out need JavaScript. The dashboard read works with no JavaScript.                                                                                                                                       | A: accept (as the profile forms of the portal). B: a later item adds server forms.                                                                                                  | A.                                                                                                     |
+| Q9  | The console sends the last `X-Forwarded-For` entry to the admin group as the client address. This is correct with exactly 1 trusted proxy in front of the console.                                                                                                                 | A: the fixed rule of 1 hop. B: a setting as `TRUST_PROXY_HOPS`.                                                                                                                     | A now; B when the hosting has more hops (open item 15).                                                |
+| Q10 | The old-figures text shows the minute of the time (`15:24` for `T0-301`). TC-R1-24-59 says `15:25`.                                                                                                                                                                                | A: the minute of the time. B: round up.                                                                                                                                             | A. The lead changes the test case, or the owner selects B.                                             |
+| Q11 | The notice on `/sign-in` comes from the query `notice`. A link from another site can show "Your session has ended" on the sign-in page. The text is from a closed list.                                                                                                            | A: accept. B: a short-lived cookie (1 more cookie; TC-R1-24-68 changes).                                                                                                            | A.                                                                                                     |
 
 ## Design conflicts
 
