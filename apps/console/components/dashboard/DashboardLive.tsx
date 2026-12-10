@@ -1,8 +1,9 @@
 'use client';
 // The figures of 1 drive with the control "Refresh" and the automatic refresh (the notes of the
 // R1-24 test cases). Before the hydration "Refresh" is a link that loads the page again, so it
-// works with no JavaScript. The automatic refresh runs each 60 s while the page is visible and
-// sends the header X-Prb-Background: 1: it does not keep the session alive (owner question Q4).
+// works with no JavaScript. The automatic refresh runs 60 s after the last call (the load, a click
+// on "Refresh" or the last automatic refresh) while the page is visible and sends the header
+// X-Prb-Background: 1: it does not keep the session alive (owner question Q4).
 // The time of the last refresh is a visible text outside the live region. The live region (only for
 // a screen reader) says the time only after a refresh that the user started: the automatic refresh
 // is not announced each minute.
@@ -54,12 +55,22 @@ export function DashboardLive({
   const running = useRef(false);
   // The time of the last call (the page load is the first).
   const lastCall = useRef<number | undefined>(undefined);
+  // The automatic refresh: 60 s after the last call, so a click on "Refresh" starts the 60 s again.
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const tick = useRef<() => void>(() => undefined);
+  const schedule = useCallback((): void => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      tick.current();
+    }, REFRESH_MS);
+  }, []);
 
   const refresh = useCallback(
     async (background: boolean): Promise<void> => {
       if (running.current) return;
       running.current = true;
       lastCall.current = Date.now();
+      schedule();
       if (!background) setLoading(true);
       try {
         const result = await loadStatistics(driveCode, { background });
@@ -85,24 +96,27 @@ export function DashboardLive({
         setLoading(false);
       }
     },
-    [driveCode],
+    [driveCode, schedule],
   );
 
   useEffect(() => {
-    lastCall.current = Date.now();
-    const tick = setInterval(() => {
+    tick.current = () => {
+      // The next tick also when this one sends nothing (a hidden page, a call that still runs).
+      schedule();
       if (document.visibilityState === 'visible') void refresh(true);
-    }, REFRESH_MS);
+    };
+    lastCall.current = Date.now();
+    schedule();
     const onVisibility = (): void => {
       if (document.visibilityState !== 'visible') return;
       if (Date.now() - (lastCall.current ?? 0) >= REFRESH_MS) void refresh(true);
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      clearInterval(tick);
+      clearTimeout(timer.current);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [refresh]);
+  }, [refresh, schedule]);
 
   return (
     <>
