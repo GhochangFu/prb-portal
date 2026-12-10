@@ -214,10 +214,26 @@ test('TC-R1-24-20 (b) the back button after "I have saved the codes" shows no co
   const { codes } = await enrol(page, world);
   await page.getByRole('button', { name: 'I have saved the codes' }).click();
   await expect(page).toHaveURL(/\/account\/password$/);
+  // The back button loads /sign-in/recovery-codes from the server (no-store). Next.js changes
+  // the history entry after the hydration of each page, so the test waits for the document of the
+  // server and its content, not for the end of goBack().
+  const answer = page.waitForResponse(
+    (res) =>
+      res.request().isNavigationRequest() &&
+      new URL(res.url()).pathname === '/sign-in/recovery-codes',
+  );
   await page.goBack();
-  await page.waitForLoadState('load');
-  const body = await page.content();
-  for (const code of codes) expect(body.includes(code), code).toBe(false);
+  const body = await (await answer).text();
+  await expect(page).toHaveURL(/\/sign-in\/recovery-codes$/);
+  await expect(page.getByRole('main').getByRole('link', { name: 'Continue' })).toHaveAttribute(
+    'href',
+    '/',
+  );
+  await expect(page.locator('#recovery-codes')).toHaveCount(0);
+  for (const code of codes) {
+    expect(body.includes(code), code).toBe(false);
+    await expect(page.locator('html'), code).not.toContainText(code);
+  }
 });
 
 test('TC-R1-24-22 the password change: too short, not the same, then a good password', async ({
