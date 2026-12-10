@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { extendSession, logOut, readSessionTimes } from '../../lib/account-api.client';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
+import type { ApiResult } from '../../lib/account-api.types';
 import { at } from './messages';
 
 /** The warning comes this time before the idle end. */
@@ -21,6 +22,11 @@ const WARNING_SECONDS = 120;
 /** The idle time of a new or extended session (R1-06 default). The page uses it when the first
  *  read of the session times fails; the reads before the warning and the end correct it. */
 const DEFAULT_IDLE_SECONDS = 1800;
+
+/** True when C says that the session has ended (401). */
+function isUnauthorized(result: ApiResult<unknown>): boolean {
+  return !result.ok && result.kind === 'code' && result.code === 'unauthorized';
+}
 
 // Tab on the last control of the open dialog goes to the first one, and Shift+Tab on the first one
 // goes to the last one: the focus stays in the dialog (Chromium moves it out of a modal dialog to
@@ -47,6 +53,9 @@ export function SessionWarning(props: { lang: Lang; returnTo: string }): ReactEl
   const { lang, returnTo } = props;
   const [open, setOpen] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // False after the unmount: a read that ends later sets no timer and ends no session.
+  const mounted = useRef(false);
+  const gone = useCallback((): boolean => !mounted.current, []);
 
   const clearTimers = useCallback((): void => {
     for (const timer of timers.current) clearTimeout(timer);
@@ -69,13 +78,20 @@ export function SessionWarning(props: { lang: Lang; returnTo: string }): ReactEl
   // at the idle end ('end'), and sets new timers when the server has more time left.
   const check = useCallback(
     async (step: 'start' | 'warn' | 'end'): Promise<void> => {
-      const result = await readSessionTimes();
+      let result = await readSessionTimes();
+      if (gone()) return;
+      // At the idle end a failed read (timeout, 5xx, network) must not end a live session: the
+      // page reads once more, and ends the session only when that read fails too.
+      if (step === 'end' && !result.ok && !isUnauthorized(result)) {
+        result = await readSessionTimes();
+        if (gone()) return;
+      }
       let idleSeconds: number;
       if (result.ok) idleSeconds = result.value.idleExpiresInSeconds;
       else if (step === 'end') {
         end();
         return;
-      } else if (result.kind === 'code' && result.code === 'unauthorized') {
+      } else if (isUnauthorized(result)) {
         clearTimers();
         setOpen(false);
         toLogIn();
@@ -111,12 +127,16 @@ export function SessionWarning(props: { lang: Lang; returnTo: string }): ReactEl
         }, idleMs),
       );
     },
-    [clearTimers, end, toLogIn],
+    [clearTimers, end, gone, toLogIn],
   );
 
   useEffect(() => {
+    mounted.current = true;
     void check('start');
-    return clearTimers;
+    return () => {
+      mounted.current = false;
+      clearTimers();
+    };
   }, [check, clearTimers]);
 
   async function stay(): Promise<void> {
