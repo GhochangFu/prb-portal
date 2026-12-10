@@ -9,7 +9,8 @@
 // 4. A public route: !sameSite gives 403.
 // 5. A pending route: the pending cookie and its pending state, else 401; !sameSite gives 403.
 // 6. A session or permission route: only the cookie __Host-prb_staff (never the header
-//    Authorization), else 401. A request from another site does not move the idle end.
+//    Authorization), else 401. A request from another site does not move the idle end. A request
+//    with the header X-Prb-Background: 1 (the automatic refresh of the console) does not move it.
 // 7. The account and its active grants. No account, not active, or the role vle_operator (design
 //    §5.1: the VLE requests are in the candidate group): all its sessions end, then 401. !sameSite
 //    gives 403.
@@ -60,6 +61,10 @@ import type { StaffRuntime } from './staff.runtime.js';
 import { STAFF_RUNTIME } from './tokens.js';
 
 const JSON_TYPE = 'application/json';
+
+// A background request (the automatic refresh of the console, R1-24 Q4) does not move the idle
+// end: an open dashboard must not keep a session alive. The header gives no right.
+export const BACKGROUND_HEADER = 'x-prb-background';
 
 // The media type of a Content-Type header in lower case, without its parameters.
 function mediaTypeOf(header: string): string | undefined {
@@ -145,7 +150,10 @@ export class StaffGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     const { sessions, db } = this.runtime;
-    const record = await this.redisStep(req, () => sessions.use(token, { touch: sameSite }));
+    const background = req.headers[BACKGROUND_HEADER] === '1';
+    const record = await this.redisStep(req, () =>
+      sessions.use(token, { touch: sameSite && !background }),
+    );
     if (record === undefined) throw new UnauthorizedException();
 
     let account: StaffAccount | undefined;
