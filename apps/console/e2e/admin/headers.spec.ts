@@ -12,6 +12,7 @@ function expectPageHeaders(res: APIResponse, path: string): void {
   const headers = res.headers();
   expect(headers['cache-control'], path).toContain('no-store');
   expect(headers['x-frame-options'], path).toBe('DENY');
+  expect(headers['permissions-policy'], path).toBe('camera=(), microphone=(), geolocation=()');
   const csp = headers['content-security-policy'] ?? '';
   expect(csp, path).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
   const directives = csp.split(';').map((part) => part.trim());

@@ -37,3 +37,12 @@ describe('security headers', () => {
     expect(nonces[0]).not.toBe(nonces[1]);
   });
 });
+
+describe('the Permissions-Policy header', () => {
+  it('TC-R1-24-68 (headers) each path turns off the camera, the microphone and the location', async () => {
+    const entries = (await nextConfig.headers?.()) ?? [];
+    const all = entries.find((e) => e.source === '/:path*');
+    const policy = all?.headers.find((h) => h.key === 'Permissions-Policy')?.value;
+    expect(policy).toBe('camera=(), microphone=(), geolocation=()');
+  });
+});
