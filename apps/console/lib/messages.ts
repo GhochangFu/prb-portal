@@ -151,6 +151,10 @@ export const DRIVE_TEXT = {
   versionTitle: 'Configuration version – WBPRB Admin Console',
   publishTitle: 'Publish a configuration version – WBPRB Admin Console',
   recheckTitle: 'Re-check of the applications – WBPRB Admin Console',
+  // The titles of the not-found pages: the heading of the page with the console title.
+  driveNotFoundTitle: 'Drive not found – WBPRB Admin Console',
+  versionNotFoundTitle: 'Version not found – WBPRB Admin Console',
+  recheckNotFoundTitle: 'Re-check not found – WBPRB Admin Console',
   errorPrefix: 'Error: ',
   // The drive list.
   listHeading: 'Drive configuration',

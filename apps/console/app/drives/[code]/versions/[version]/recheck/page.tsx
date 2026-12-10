@@ -12,7 +12,11 @@ import { ReasonForm } from '../../../../../../components/drives/ReasonForm';
 import { RecheckTables, recheckStateWord } from '../../../../../../components/drives/RecheckTables';
 import { StatusMessage } from '../../../../../../components/drives/StatusMessage';
 import { DRIVE_CODE, VERSION_NUMBER } from '../../../../../../lib/admin-api.server';
-import { loadedValue, readRecheck } from '../../../../../../lib/drive-page.server';
+import {
+  loadedValue,
+  metadataNotFound,
+  readRecheck,
+} from '../../../../../../lib/drive-page.server';
 import {
   canDecideRecheck,
   formErrorOf,
@@ -28,8 +32,8 @@ const TITLE = DRIVE_TEXT.recheckTitle;
 type Params = Promise<{ code: string; version: string }>;
 
 // The title starts with "Error: " only when the page shows the decision forms with the error of a
-// reason (no JavaScript). The page reads the re-check only for a notice of a form error, with the
-// same answer as the page (readRecheck).
+// reason (no JavaScript). A re-check that is not found has the title of not-found.tsx: the
+// metadata calls notFound(). The metadata and the page use the same answer (readRecheck).
 export async function generateMetadata({
   params,
   searchParams,
@@ -38,12 +42,12 @@ export async function generateMetadata({
   searchParams: SearchParams;
 }): Promise<Metadata> {
   const { code, version } = await params;
-  const formError = formErrorOf(readNotice(await searchParams)?.notice);
-  if (formError === undefined || !DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) {
-    return { title: TITLE };
-  }
+  if (!DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) notFound();
   const path = `/drives/${code}/versions/${version}/recheck`;
   const { call, loaded } = await readRecheck(path, code, version);
+  metadataNotFound(loaded);
+  const formError = formErrorOf(readNotice(await searchParams)?.notice);
+  if (formError === undefined) return { title: TITLE };
   const shown = loaded.status === 'ok' && canDecideRecheck(loaded.value.state, code, call.me);
   return { title: shown ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
 }

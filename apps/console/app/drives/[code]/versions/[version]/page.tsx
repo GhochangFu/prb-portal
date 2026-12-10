@@ -20,7 +20,7 @@ import {
   type PersonView,
   type VersionView,
 } from '../../../../../lib/admin-api.server';
-import { loadedValue, readVersion } from '../../../../../lib/drive-page.server';
+import { loadedValue, metadataNotFound, readVersion } from '../../../../../lib/drive-page.server';
 import {
   formErrorOf,
   formatIstDateTime,
@@ -38,8 +38,8 @@ const TITLE = DRIVE_TEXT.versionTitle;
 type Params = Promise<{ code: string; version: string }>;
 
 // The title starts with "Error: " only when the page shows the refusal form with the error of its
-// reason (no JavaScript). The page reads the version only for a notice of a form error, with the
-// same answer as the page (readVersion).
+// reason (no JavaScript). A version that is not found has the title of not-found.tsx: the metadata
+// calls notFound(). The metadata and the page use the same answer (readVersion).
 export async function generateMetadata({
   params,
   searchParams,
@@ -48,11 +48,11 @@ export async function generateMetadata({
   searchParams: SearchParams;
 }): Promise<Metadata> {
   const { code, version } = await params;
-  const formError = formErrorOf(readNotice(await searchParams)?.notice);
-  if (formError?.form !== 'refuse' || !DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) {
-    return { title: TITLE };
-  }
+  if (!DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) notFound();
   const { call, loaded } = await readVersion(`/drives/${code}/versions/${version}`, code, version);
+  metadataNotFound(loaded);
+  const formError = formErrorOf(readNotice(await searchParams)?.notice);
+  if (formError?.form !== 'refuse') return { title: TITLE };
   const shown = loaded.status === 'ok' && versionControls(loaded.value, call.me) === 'decide';
   return { title: shown ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
 }

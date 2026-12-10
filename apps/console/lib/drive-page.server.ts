@@ -10,9 +10,11 @@ import { cache } from 'react';
 import {
   getRecheck,
   getVersion,
+  getVersions,
   type Loaded,
   type MeView,
   type RecheckView,
+  type VersionList,
   type VersionView,
 } from './admin-api.server';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from './request-info';
@@ -85,6 +87,23 @@ export const readVersion = cache(
     return { call, loaded: await getVersion(call.token, call.forward, code, version) };
   },
 );
+
+/** The versions of 1 drive for the page `path`, 1 time for each request (as readVersion). */
+export const readVersions = cache(
+  async (path: string, code: string): Promise<PageRead<VersionList>> => {
+    const call = await pageCall(path);
+    return { call, loaded: await getVersions(call.token, call.forward, code) };
+  },
+);
+
+/**
+ * For generateMetadata: a 404 answer calls notFound(). Next.js uses the metadata of the
+ * not-found.tsx of the segment (its title) only when the metadata of the page calls notFound();
+ * else the 404 page has the title of the page.
+ */
+export function metadataNotFound(loaded: Loaded<unknown>): void {
+  if (loaded.status === 'not_found') notFound();
+}
 
 /** The re-check of 1 version for the page `path`, 1 time for each request (as readVersion). */
 export const readRecheck = cache(

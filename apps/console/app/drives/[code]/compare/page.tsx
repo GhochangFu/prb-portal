@@ -12,10 +12,9 @@ import {
   DRIVE_CODE,
   VERSION_NUMBER,
   getCompare,
-  getVersions,
   type CompareView,
 } from '../../../../lib/admin-api.server';
-import { loadedValue, pageCall } from '../../../../lib/drive-page.server';
+import { loadedValue, metadataNotFound, readVersions } from '../../../../lib/drive-page.server';
 import { DRIVE_TEXT, DRIVE_WORDS, TEXT } from '../../../../lib/messages';
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -27,14 +26,28 @@ function versionOf(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' && VERSION_NUMBER.test(value) ? value : undefined;
 }
 
+// The path of the page for the sign-in after an ended session (the versions of the query only when
+// both have the form of a version number).
+function pathOf(code: string, from: string | undefined, to: string | undefined): string {
+  return `/drives/${code}/compare${from !== undefined && to !== undefined ? `?from=${from}&to=${to}` : ''}`;
+}
+
+// A drive that is not found has the title of not-found.tsx: the metadata calls notFound(). The
+// metadata and the page use the same answer (readVersions).
 export async function generateMetadata({
+  params,
   searchParams,
 }: {
+  params: Promise<{ code: string }>;
   searchParams: Promise<SearchParams>;
 }): Promise<Metadata> {
+  const { code } = await params;
+  if (!DRIVE_CODE.test(code)) notFound();
   const query = await searchParams;
   const from = versionOf(query.from);
-  const same = from !== undefined && from === versionOf(query.to);
+  const to = versionOf(query.to);
+  metadataNotFound((await readVersions(pathOf(code, from, to), code)).loaded);
+  const same = from !== undefined && from === to;
   return { title: `${same ? DRIVE_TEXT.errorPrefix : ''}${DRIVE_TEXT.compareTitle}` };
 }
 
@@ -71,9 +84,9 @@ export default async function ComparePage({
   const query = await searchParams;
   const from = versionOf(query.from);
   const to = versionOf(query.to);
-  const path = `/drives/${code}/compare${from !== undefined && to !== undefined ? `?from=${from}&to=${to}` : ''}`;
-  const call = await pageCall(path);
-  const list = loadedValue(await getVersions(call.token, call.forward, code), path);
+  const path = pathOf(code, from, to);
+  const { call, loaded } = await readVersions(path, code);
+  const list = loadedValue(loaded, path);
   const numbers = list.versions.map((entry) => entry.version);
   const known = (value: string | undefined): value is string =>
     value !== undefined && numbers.includes(Number(value));

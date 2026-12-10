@@ -7,24 +7,26 @@ import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { CompareForm } from '../../../components/drives/CompareForm';
 import { LangText, VersionTable } from '../../../components/drives/VersionTable';
-import { DRIVE_CODE, getVersions } from '../../../lib/admin-api.server';
-import { loadedValue, pageCall } from '../../../lib/drive-page.server';
+import { DRIVE_CODE } from '../../../lib/admin-api.server';
+import { loadedValue, metadataNotFound, readVersions } from '../../../lib/drive-page.server';
 import { DRIVE_TEXT } from '../../../lib/messages';
 
-export const metadata: Metadata = {
-  title: DRIVE_TEXT.versionsTitle,
-};
+type Params = Promise<{ code: string }>;
 
-export default async function DrivePage({
-  params,
-}: {
-  params: Promise<{ code: string }>;
-}): Promise<ReactElement> {
+// A drive that is not found has the title of not-found.tsx: the metadata calls notFound(). The
+// metadata and the page use the same answer (readVersions).
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { code } = await params;
+  if (!DRIVE_CODE.test(code)) notFound();
+  metadataNotFound((await readVersions(`/drives/${code}`, code)).loaded);
+  return { title: DRIVE_TEXT.versionsTitle };
+}
+
+export default async function DrivePage({ params }: { params: Params }): Promise<ReactElement> {
   const { code } = await params;
   if (!DRIVE_CODE.test(code)) notFound();
   const path = `/drives/${code}`;
-  const call = await pageCall(path);
-  const list = loadedValue(await getVersions(call.token, call.forward, code), path);
+  const list = loadedValue((await readVersions(path, code)).loaded, path);
   const numbers = list.versions.map((entry) => entry.version);
   const highest = numbers[0];
   const from =
