@@ -65,8 +65,8 @@ describe('the sources of the drive list', () => {
       expect(importsOf(text(file)), file).not.toContain('kysely');
       expect(text(file), file).not.toContain('sql`');
     }
-    // @prb/eligibility depends only on @prb/drives, @prb/profile (its rules entry) and
-    // @prb/rules, and imports no Node module.
+    // @prb/eligibility depends only on @prb/drives, @prb/profile (its rules entry), @prb/rules and
+    // zod (the check of the answer at the portal, item gate), and imports no Node module.
     const manifest = JSON.parse(text('packages/eligibility/package.json')) as {
       dependencies?: Record<string, string>;
     };
@@ -74,6 +74,7 @@ describe('the sources of the drive list', () => {
       '@prb/drives',
       '@prb/profile',
       '@prb/rules',
+      'zod',
     ]);
     for (const file of eligibility) {
       const imports = importsOf(text(file));
