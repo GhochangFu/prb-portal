@@ -199,13 +199,18 @@ number | null, inProgress: { version, state } | null, latestVersion: number | nu
 'drive', driveCode })` is true.
 - Route 2: `{ driveCode, names: { en, bn } | null, publishedVersion, versions: [{ version, state,
 contentHash, recordedAt, preparedBy, preparedAt, decidedBy, decidedAt, refusalReason,
-publishedBy, publishedAt }] }`, highest version first. A person is `{ id, name }` or `null`.
+publishedBy, publishedAt, liveAt }] }`, highest version first. A person is `{ id, name }` or
+  `null`. `publishedBy` and `publishedAt`: who asked to publish the version, and when. `liveAt`:
+  when the version went live (the first publish, or the approval of its re-check list), else
+  `null` (lead review nit a); it stays set when the version is superseded.
   `names` come from the published version, else from the highest readable version, else `null`.
 - Route 3: the entry of route 2 for the version, and `driveCode`, `names`, `publishedVersion`,
   `testCandidates: { status: 'passed' | 'failed' | 'missing', total, passed, failed, results }`
   (`results` = the key `results` of the `RunnerReport` of `runDrive`; `[]` when `missing`) and
   `recheck: { state, madeAt, checked, notEligible, feeChanged, otherVersion } | null` (the newest
-  re-check row of the version).
+  re-check row of the version), and `labels: { fields: { <id>: { en, bn } }, documents: { <id>:
+{ en, bn } } }` (the labels of each field and each document of the configuration of the
+  version, owner answer Q8; empty maps when the stored content cannot be loaded).
 - Route 4: `{ driveCode, from, to, identical, sections: { dates, eligibility, form, fees, other } }`.
 - Routes 5 to 8, 10, 11: `{ driveCode, version, state }`. Route 8 for a corrigendum also has
   `recheck: { checked, notEligible, feeChanged }`.
@@ -591,6 +596,7 @@ export interface VersionEntry {
   refusalReason: string | null;
   publishedBy: string | null;
   publishedAt: Date | null;
+  liveAt: Date | null;
 }
 export type Refusal =
   | {
