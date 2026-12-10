@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
   poweredByHeader: false,
   reactStrictMode: true,
+  // forbidden() of app/view/no-access (R1-24): Next.js 16.4 does not keep the status of a rewrite
+  // of proxy.ts, so the 403 page comes from forbidden() and app/forbidden.tsx.
+  experimental: { authInterrupts: true },
   headers() {
     return Promise.resolve([
       {
@@ -17,6 +20,7 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'same-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         ],
       },

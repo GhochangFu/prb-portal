@@ -10,10 +10,11 @@ test('TC-R1-01-35 the home page loads with the security headers and no CSP error
   });
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
-  const res = await page.goto('/');
+  const res = await page.goto('/sign-in');
   expect(res?.status()).toBe(200);
   await page.waitForLoadState('networkidle');
-  await expect(page).toHaveTitle('WBPRB Admin Console');
+  // The sign-in page has its own title (R1-24 Task 9).
+  await expect(page).toHaveTitle('Sign in – WBPRB Admin Console');
 
   const headers = res?.headers() ?? {};
   expect(headers['content-security-policy']).toBeTruthy();

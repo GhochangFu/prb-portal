@@ -12,11 +12,12 @@ function context(path: string | undefined, cookies: Record<string, string> = {})
 }
 
 describe('shell context of the console', () => {
-  it('TC-R1-38-29 (console proxy) puts the path and query of the request on x-prb-path', () => {
-    const res = proxy(
-      new NextRequest('http://localhost/drives?tab=2', { headers: { 'x-prb-path': '/evil' } }),
+  it('TC-R1-38-29 (console proxy) puts the path and query of the request on x-prb-path', async () => {
+    // A page with no session (R1-24): a session page with no cookie gives 303.
+    const res = await proxy(
+      new NextRequest('http://localhost/sign-in?tab=2', { headers: { 'x-prb-path': '/evil' } }),
     );
-    expect(res.headers.get('x-middleware-request-x-prb-path')).toBe('/drives?tab=2');
+    expect(res.headers.get('x-middleware-request-x-prb-path')).toBe('/sign-in?tab=2');
   });
 
   it('TC-R1-38-29 (console context) reads the path and the display settings', () => {

@@ -59,7 +59,9 @@ export type HttpErrorCode =
   // The codes of the duplicate check (R1-08).
   | 'duplicate_not_found' // 404
   | 'duplicate_already_decided' // 409
-  | 'reason_too_long'; // 422: a reason of more than 1000 code points
+  | 'reason_too_long' // 422: a reason of more than 1000 code points
+  // The code of the dashboard (R1-24).
+  | 'drive_not_found'; // 404: not a ready drive, or not the form of a drive code
 
 // A field that fails: the path in the body and a fixed code. Never the value.
 export interface HttpFieldError {

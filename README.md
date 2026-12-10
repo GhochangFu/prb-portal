@@ -151,6 +151,21 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    echo "CANDIDATE_API_URL=http://localhost:3000" > apps/portal/.env.local
    ```
 
+   The admin console needs the admin group of the API and `ADMIN_API_URL`, the origin of the
+   admin group (see [The admin console](#the-admin-console)). Start the admin group on a second
+   port. The values of the environment have priority over the values of `.env`:
+
+   ```sh
+   API_GROUP=admin PORT=3001 pnpm --filter api dev
+   ADMIN_API_URL=http://localhost:3001 pnpm --filter console dev:origin
+   ```
+
+   Then open `http://localhost:3102`. `dev:origin` starts a proxy of 1 origin on port 3102 and
+   `next dev` on port 3106: the proxy sends each path that starts with `/admin/v1/` to
+   `ADMIN_API_URL`, and each other path to `next dev`. It reads `ADMIN_API_URL` only from the
+   environment, not from a file. `CONSOLE_ORIGIN` of the admin group must be
+   `http://localhost:3102` (the value of `.env.example`).
+
 5. Stop the stack: `docker compose -f infra/dev/docker-compose.yml down`.
 
 ## Settings
@@ -173,8 +188,9 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
 | `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).                              |
 
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
-settings of the staff accounts are in [Staff accounts](#staff-accounts). The telemetry settings are
-in [Telemetry](#telemetry).
+settings of the staff accounts are in [Staff accounts](#staff-accounts). The setting of the console
+is in [The admin console](#the-admin-console). The telemetry settings are in
+[Telemetry](#telemetry).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
@@ -1972,6 +1988,103 @@ are used again for the password change. The codes of R1-07:
 | `permission_not_allowed`   | 422    | The role of the account does not take this code                          |
 | `role_takes_no_grants`     | 422    | A grant to a `super_admin` or a `prb_admin`                              |
 | `unknown_drive`            | 422    | The drive is not in `drive_database`                                     |
+
+## The admin console
+
+The admin console (`apps/console`, R1-24, design §11.2) is the web app of the staff. It has no
+database and no Redis: each page and each form gets its data from the admin group of the API. The
+admin group checks the session and the permission of each call. The console only shows the
+functions of the role.
+
+### Settings of the console
+
+The console server reads its settings from `apps/console` or from the environment, not from the
+root `.env`.
+
+| Variable        | Values                                                                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_API_URL` | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it. |
+
+The console checks `ADMIN_API_URL` at its first use, not at the start: the health route
+`/api/health` needs no setting. A bad value gives the `503` page and 1 log line
+`admin_api_unavailable`. The log line never shows the value.
+
+### The way to the admin group
+
+- The browser calls the admin group on the origin of the console. The load balancer must send each
+  request whose path starts with `/admin/v1/` to the admin group, and each other path to the
+  console (design §16.1). So the session cookie `__Host-prb_staff` and the `Origin` rule work with
+  1 origin. `CONSOLE_ORIGIN` of the admin group is this origin.
+- The console must run behind exactly 1 proxy (the load balancer) that adds the address of the
+  client at the end of `X-Forwarded-For`. The console server sends the last entry of this header
+  to the admin group as the client address. A last entry that is not an IP address gives `400`.
+- The sign-in, the set-up of the authenticator, the password change and the sign-out need
+  JavaScript: the forms call `/admin/v1/*` from the browser. The dashboard works with no
+  JavaScript.
+
+### The pages of the console
+
+| Page                      | Content                                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sign-in`                | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice. |
+| `/sign-in/code`           | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                        |
+| `/sign-in/set-up`         | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                             |
+| `/sign-in/recovery-codes` | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                           |
+| `/account/password`       | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                  |
+| `/dashboard`              | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                       |
+| `/sign-out`               | A button that ends the session (`DELETE /admin/v1/session`).                                                                                        |
+| `/`                       | The home page with the navigation of the role.                                                                                                      |
+
+- `proxy.ts` checks each page request. A page with no session cookie gives `303` to
+  `/sign-in?returnTo=<path>`. A session that ended adds `&notice=session-ended` and clears the
+  cookie. `returnTo` is only a path of the console.
+- A page of a function that the role does not have gives `403`: the page `/view/no-access` calls
+  `forbidden()` of Next.js (`app/forbidden.tsx`). The dashboard also gives `403` when the admin
+  group refuses the drive list.
+- When the admin group does not answer (no connection, a time-out of 10 s, a bad `ADMIN_API_URL` or
+  an unknown status), `proxy.ts` itself answers `503` with the page "The console is not available
+  now" and the request ID. No page renders.
+- A prefetch request of Next.js (the header `next-router-prefetch`, or `purpose: prefetch`) skips
+  `proxy.ts`. The pages ignore the `x-prb-*` headers of such a request: only `proxy.ts` sets them.
+  The admin group checks each call of the page again.
+- The dashboard shows the time of the last run of the statistics job and a notice when the
+  figures are more than 300 s old. The control "Refresh" loads the figures again: with no
+  JavaScript it is a link that loads the page again. With JavaScript, the page also loads the
+  figures each 60 s while the page is visible. This automatic refresh sends the header
+  `X-Prb-Background: 1` (see [Routes of the dashboard](#routes-of-the-dashboard)). Only a refresh that the user starts is
+  announced in the live region; the automatic refresh is not announced.
+
+### Routes of the dashboard
+
+The 2 routes are in the admin group. Each read is 1 audit event with no data change (design §14
+point 1). A refused read writes no audit event. The drive comes only from the path: a query gives
+`400` `bad_request`. An error of PostgreSQL gives 1 log line `dashboard_read_error` and `500`.
+
+- `GET /admin/v1/dashboard/drives` (access marker: a staff session): `200`
+  `{ "drives": [{ "driveCode", "calculatedAt" }] }`. The list has the drives with the state
+  `ready`, in the order of the drive code, that `dashboard.read` allows for the caller.
+  `calculatedAt` is the time of the last run of the statistics job (ISO 8601), or null when the
+  job did not run. No drive in the list and no `dashboard.read` for all drives gives `403`
+  `forbidden`. A `super_admin` or a `prb_admin` with no ready drive gets `{ "drives": [] }`.
+- `GET /admin/v1/dashboard/drives/:driveCode/statistics` (access marker: the permission
+  `dashboard.read` for the drive of the path): `200` `{ "driveCode", "calculatedAt",
+"applications", "byStage", "byState", "byCategory", "byGender", "byDistrict", "byPost" }`. Each
+  list has `{ "value", "count" }`. The guard checks the permission first: a caller with no
+  permission gets `403` for each code, also for a code that is not a drive. A code that is not a
+  ready drive gives `404` `drive_not_found` and writes no audit event.
+- The header `X-Prb-Background: 1` marks a background request (the automatic refresh of the
+  console). The guard of the admin group does not move the idle end of the session for such a
+  request: an open dashboard does not keep a session alive. The header gives no right, and it can
+  only make the own session shorter. Each other value is a normal request.
+
+| Action                      | When                                                                       |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `dashboard.drive_list_read` | A read of the drive list (no data change)                                  |
+| `dashboard.statistics_read` | A read of the figures of 1 drive (no data change); the object is the drive |
+
+| Error code        | Status | Cause                                                      |
+| ----------------- | ------ | ---------------------------------------------------------- |
+| `drive_not_found` | 404    | The code of the path is not a drive with the state `ready` |
 
 ## Duplicate check
 

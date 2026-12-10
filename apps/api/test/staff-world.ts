@@ -511,7 +511,8 @@ export async function loginStaff(
 
 // Registers the hooks of the test file. Before each test there is no staff row and Redis is
 // empty, so each test can run alone. The returned function gives the world of the running test.
-export function useStaffWorld(): () => StaffWorld {
+// drives: the drive databases of state A (default D1 and D2).
+export function useStaffWorld(options: { drives?: string[] } = {}): () => StaffWorld {
   let own: OwnRedis | undefined;
   let admin: Redis | undefined;
   let pgWorld: AuditWorld | undefined;
@@ -532,7 +533,7 @@ export function useStaffWorld(): () => StaffWorld {
     admin.on('error', ignore);
     pgWorld = audit;
     hasher = made;
-    await audit.stateA(D1, D2);
+    await audit.stateA(...(options.drives ?? [D1, D2]));
     db = audit.appDb(CENTRAL);
   });
 

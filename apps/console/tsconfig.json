@@ -7,6 +7,9 @@
     "jsx": "react-jsx",
     "noEmit": true,
     "allowJs": false,
+    // e2e/admin/console-server.ts and services.ts run in Node.js itself (type stripping): their
+    // imports name .ts files.
+    "allowImportingTsExtensions": true,
     "incremental": true,
     "declaration": false,
     "types": ["node"],

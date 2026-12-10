@@ -1,0 +1,53 @@
+import { readFileSync } from 'node:fs';
+import { ConfigError } from '@prb/config';
+import { describe, expect, it } from 'vitest';
+import { loadConsoleEnv } from '../lib/console-env.js';
+
+/** The error of loadConsoleEnv for an environment, or undefined. */
+function errorOf(env: NodeJS.ProcessEnv): unknown {
+  try {
+    loadConsoleEnv(env);
+    return undefined;
+  } catch (error) {
+    return error;
+  }
+}
+
+describe('console settings', () => {
+  it.each([
+    ['(a) not set', undefined],
+    ['(b) empty', ''],
+    ['(c) ftp', 'ftp://api.prb.example.test'],
+    ['(d) a path', 'http://api:3101/admin'],
+    ['(e) a user', 'http://user:pw@api:3101'],
+  ])('TC-R1-24-01 %s: ADMIN_API_URL gives a ConfigError with only its name', (_, value) => {
+    const env: NodeJS.ProcessEnv =
+      value === undefined ? { NODE_ENV: 'test' } : { NODE_ENV: 'test', ADMIN_API_URL: value };
+    const error = errorOf(env);
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).variables).toEqual(['ADMIN_API_URL']);
+    if (value) expect((error as ConfigError).message).not.toContain(value);
+  });
+
+  it.each([
+    ['(f)', 'http://api:3101'],
+    ['(g)', 'https://api.prb.example.test'],
+  ])('TC-R1-24-01 %s: an http or https origin loads', (_, value) => {
+    expect(loadConsoleEnv({ NODE_ENV: 'test', ADMIN_API_URL: value })).toEqual({
+      adminApiUrl: value,
+    });
+  });
+
+  it('TC-R1-24-01 .env.example has ADMIN_API_URL with a local fake value', () => {
+    const text = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+    expect(text).toMatch(/^#? ?ADMIN_API_URL=http:\/\/localhost:\d+$/m);
+  });
+
+  it('TC-R1-24-01 (docs) the README names ADMIN_API_URL, the dashboard routes and the dev set-up', () => {
+    const text = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+    expect(text).toContain('ADMIN_API_URL');
+    expect(text).toContain('/admin/v1/dashboard/drives');
+    expect(text).toContain('X-Prb-Background');
+    expect(text).toContain('pnpm --filter console dev:origin');
+  });
+});
