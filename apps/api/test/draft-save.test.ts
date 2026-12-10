@@ -206,7 +206,9 @@ describe('the save of a section of an application draft', () => {
     expect(event?.new_value).toStrictEqual({ section: 'personal', values: { category: 'C' } });
   });
 
-  it('TC-R1-14-15 a new configuration version applies to the read and to the next save', async () => {
+  it('TC-R1-14-15 a new configuration version does not change a draft before the corrigendum', async () => {
+    // Design §8.4: the system changes nothing before the PRB admin approves the re-check. A draft
+    // keeps the version it started with; a new draft starts with the new version.
     const w = world();
     setClock(w, T1);
     const c = await w.c();
@@ -223,29 +225,33 @@ describe('the save of a section of an application draft', () => {
       },
     });
 
-    // (a) The read uses version 2 and writes nothing.
+    // (a) The read uses version 1 of the draft and writes nothing.
     await expectNothingWritten(w, async () => {
       const res = await readDraft(c, p1.cookie, DBW);
       expect(res.status, res.text).toBe(200);
       const body = bodyOf(res);
-      expect(body.configVersion).toBe(2);
-      expect(ruleOf(body, 'age')).toMatchObject({
-        outcome: 'does_not_meet',
-        reason: 'over_age',
-        text: { en: 'Age on 1 January 2024: 18 to 27 years' },
-      });
-      expect(eligibilityOf(body).overall).toBe('not_eligible');
+      expect(body.configVersion).toBe(1);
+      expect(ruleOf(body, 'age')?.outcome).toBe('meets');
+      expect(ruleOf(body, 'age')?.text.en).not.toContain('27');
+      expect(eligibilityOf(body).overall).not.toBe('not_eligible');
     });
-    expect(await draftRow(w, DBW, p1.id)).toMatchObject({ config_version: 1 });
 
-    // (b) The save records version 2.
+    // (b) The save checks with version 1 and the row keeps version 1.
     const res = await saveSection(c, p1.cookie, DBW, 'service', 4, { ...SVC_N, nco: true });
     expect(res.status, res.text).toBe(200);
     expect(bodyOf(res).version).toBe(5);
+    expect(bodyOf(res).configVersion).toBe(1);
     expect(await draftRow(w, DBW, p1.id)).toMatchObject({
-      config_version: 2,
-      rules_version: 'wbp_cons_2024.v2',
+      config_version: 1,
+      rules_version: 'wbp_cons_2024.v1',
     });
+
+    // (c) A new draft starts with version 2.
+    const p4 = await cand(w, c, P4);
+    const started = await start(c, p4.cookie, DBW);
+    expect(started.status, started.text).toBe(201);
+    expect(bodyOf(started).configVersion).toBe(2);
+    expect(await draftRow(w, DBW, p4.id)).toMatchObject({ config_version: 2 });
   });
 
   it('TC-R1-14-16 a drive with a 4th section from the configuration works with no code change', async () => {
@@ -395,6 +401,8 @@ describe('the save of a section of an application draft', () => {
     const c = await w.c();
     const p1 = await withDraft(w, c, P1);
     const path = SECTION(DBW, 'service');
+    // (i) points the save at the draft of another candidate.
+    const p4 = await cand(w, c, P4);
 
     await expectNothingWritten(w, async () => {
       // (a) A field that no section has.
@@ -424,7 +432,7 @@ describe('the save of a section of an application draft', () => {
         { version: '1', values: SVC_N },
         { version: 0, values: SVC_N },
         { version: 1, values: [] },
-        { version: 1, values: SVC_N, candidateId: p1.id },
+        { version: 1, values: SVC_N, candidateId: p4.id },
       ];
       for (const body of bad) {
         const res = await call(c, 'put', path, { cookie: p1.cookie, body });

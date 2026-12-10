@@ -220,6 +220,17 @@ describe('the states of the application page with no form', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('TC-R1-14-62 (page) (b) a drive that is not open yet: the not-open notice, no closing date', async () => {
+    loadDraft.mockResolvedValue({
+      status: 'ok',
+      value: draftView(CODE, { window: 'upcoming', version: 2 }),
+    });
+    const view = show(await applyPage('en', CODE, undefined));
+    expect(view.getByText('This drive is not open for applications.')).toBeTruthy();
+    expect(view.container.textContent).not.toContain('closed on');
+    expect(view.container.querySelector('form')).toBeNull();
+  });
+
   it('TC-R1-14-62 (page) (b) a closed drive: the notice and the saved values as text, no save', async () => {
     loadDraft.mockResolvedValue({
       status: 'ok',
