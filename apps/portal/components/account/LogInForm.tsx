@@ -66,7 +66,7 @@ export function LogInForm(props: {
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
   // +1 for each result: the alert mounts again and takes the focus also for the same text.
   const [attempt, setAttempt] = useState(0);
-  // +1 after a refused log-in: the password field mounts again and is empty.
+  // +1 after each refused log-in: the password field mounts again and is empty.
   const [passwordKey, setPasswordKey] = useState(0);
   const title = at(lang, 'account.logIn.title');
   useDocumentTitle([title], errors.items.length > 0);
@@ -101,8 +101,9 @@ export function LogInForm(props: {
       }
       const { key, params } = accountErrorKey(lang, 'login', result);
       const message = at(lang, key, params);
+      // Each refused log-in empties the password field (TC-R1-44-42, TC-R1-44-78).
+      setPasswordKey((value) => value + 1);
       if (key === 'account.error.loginFailed') {
-        setPasswordKey((value) => value + 1);
         show({ fields: {}, items: [{ field: 'login', message }] });
       } else {
         show({ fields: {}, items: [{ message }] });
