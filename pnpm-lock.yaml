@@ -176,6 +176,12 @@ importers:
 
   apps/console:
     dependencies:
+      '@prb/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@prb/staff':
+        specifier: workspace:*
+        version: link:../../packages/staff
       '@prb/ui':
         specifier: workspace:*
         version: link:../../packages/ui
