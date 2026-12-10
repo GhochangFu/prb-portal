@@ -11,7 +11,7 @@ function textOf(data: FormData, name: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** 1 or 2 digits get a 0 in front; each other text stays as it is. */
+/** 1 digit gets a 0 in front; each other text (2 digits too) stays as it is. */
 function twoDigits(text: string): string {
   return /^[0-9]$/.test(text) ? `0${text}` : text;
 }

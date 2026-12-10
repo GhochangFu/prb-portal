@@ -66,7 +66,9 @@ export function ApplyScreen({
       <ApplyFrame lang={lang} view={view} current={current}>
         <DocumentTitle parts={[title, view.names[lang]]} />
         <Notice tone="info">
-          {t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) })}
+          {view.window === 'upcoming'
+            ? t(lang, 'apply.notOpen')
+            : t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) })}
         </Notice>
         <ReadOnlyAnswers
           lang={lang}

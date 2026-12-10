@@ -66,13 +66,14 @@ import {
   DriveNotReadyError,
   type DriveDb,
 } from './drive-connections.provider.js';
-import { readCurrentDrive } from './drive-reader.js';
+import { readCurrentDrive, readDriveVersion, type CurrentDrive } from './drive-reader.js';
 import { insertDraft, readDraft, updateDraft, type DraftRow } from './draft.store.js';
 import { DRIVE_CONNECTIONS } from './tokens.js';
 
 const OBJECT_TYPE = 'application_draft';
 
-// The drive of a request: its facts and rules of the current version.
+// The drive of a request: its facts and rules of 1 version (the current version for a new draft,
+// the version of the draft for the read and the save).
 interface Drive {
   code: string;
   facts: DriveFacts;
@@ -184,7 +185,9 @@ export class ApplicationDraftService {
       const existing = await readDraft(db, account.id);
       if (existing !== undefined) {
         const known = profileFactsOf(input);
-        return { created: false, view: this.viewOf(req, drive, 'open', existing, known) };
+        const own = await this.draftDrive(req, drive, existing.configVersion);
+        const window = windowOf(own.facts, now);
+        return { created: false, view: this.viewOf(req, own, window, existing, known) };
       }
       const facts = newDraftFactsOf(input);
       if (!canStartOf('open', precheckDrive(drive.rules, facts).overall)) {
@@ -239,8 +242,9 @@ export class ApplicationDraftService {
       const { account } = await sessionAccountOf(this.runtime, req);
       const row = await readDraft(db, account.id);
       if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
+      const own = await this.draftDrive(req, drive, row.configVersion);
       const facts = profileFactsOf(await profileInputOf(this.runtime.db, account));
-      return this.viewOf(req, drive, windowOf(drive.facts, this.runtime.now()), row, facts);
+      return this.viewOf(req, own, windowOf(own.facts, this.runtime.now()), row, facts);
     });
   }
 
@@ -255,11 +259,14 @@ export class ApplicationDraftService {
     if (parsed === null) throw new BadRequestException();
     return this.guarded(req, driveCode, async () => {
       const requestId = requestIdOf(req);
-      const drive = await this.currentDrive(req, driveCode);
+      const current = await this.currentDrive(req, driveCode);
       const db = await this.driveDb(driveCode);
       const { account } = await sessionAccountOf(this.runtime, req);
       const row = await readDraft(db, account.id);
       if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
+      // The save checks with the version of the draft (design §8.4): a new version changes the
+      // draft only through the corrigendum re-check, after the approval of a PRB admin.
+      const drive = await this.draftDrive(req, current, row.configVersion);
       if (!drive.rules.form.sections.some((section) => section.id === sectionId)) {
         throw new CodedHttpException(404, 'section_not_found');
       }
@@ -357,12 +364,27 @@ export class ApplicationDraftService {
   ): Promise<DraftView> {
     const row = await readDraft(db, account.id);
     if (row === undefined) throw new Error('the draft is not stored');
-    return this.viewOf(req, drive, 'open', row, facts);
+    const own = await this.draftDrive(req, drive, row.configVersion);
+    return this.viewOf(req, own, windowOf(own.facts, this.runtime.now()), row, facts);
+  }
+
+  // The drive at the version of a draft. The current drive when the versions are equal; else the
+  // recorded version (404 drive_not_found when it cannot be read, as for the current version).
+  private async draftDrive(req: Request, current: Drive, version: number): Promise<Drive> {
+    if (version === current.version) return current;
+    return this.driveOf(
+      req,
+      current.code,
+      await readDriveVersion(this.runtime.db, current.code, version),
+    );
   }
 
   // The current drive: 404 drive_not_found when it is not known, not ready or not readable.
   private async currentDrive(req: Request, driveCode: string): Promise<Drive> {
-    const current = await readCurrentDrive(this.runtime.db, driveCode);
+    return this.driveOf(req, driveCode, await readCurrentDrive(this.runtime.db, driveCode));
+  }
+
+  private driveOf(req: Request, driveCode: string, current: CurrentDrive): Drive {
     if (current.ok) return { code: driveCode, ...current };
     if (current.unreadable !== undefined) {
       this.logger.warn(
