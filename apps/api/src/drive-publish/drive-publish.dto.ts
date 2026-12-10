@@ -3,7 +3,7 @@
 // check. A query key that the route does not know, or a repeated key, gives 400. The global
 // ValidationPipe refuses a body key that the route does not know, or a value of a wrong type (400).
 import { BadRequestException } from '@nestjs/common';
-import { IsOptional, IsString, Matches } from 'class-validator';
+import { IsString, Matches, ValidateIf } from 'class-validator';
 import type {
   CompareSections,
   PublishState,
@@ -125,54 +125,24 @@ export interface RecheckBody {
   feeChanges: RecheckView['feeChanges'];
 }
 
-// The body of a prepare and of a publish. The reason is optional; the service refuses more than
-// 1000 code points (422 reason_too_long). The audit event has the reason.
-export class PrepareBody {
-  @IsOptional()
+// The body of the routes 5, 7, 8, 10 and 11: an optional reason. A reason that is not a string,
+// also null, gives 400 (API contract, input rule 4). The service checks the text: more than 1000
+// code points gives 422 reason_too_long; on the routes that need a reason (7 and 11), no reason, an
+// empty reason or only white space gives 422 reason_required. The audit event has the reason. 1
+// class for the 5 routes: their bodies have the same rules.
+export class ReasonBody {
+  // IsOptional would also skip null; only a missing key skips the check.
+  @ValidateIf((_body: object, value: unknown) => value !== undefined)
   @IsString()
-  reason?: string | null;
+  reason?: string;
 }
 
-export class PublishBody {
-  @IsOptional()
-  @IsString()
-  reason?: string | null;
-}
-
-// The body of an approval: the hash of the content that the approver saw (64 lower-case hex
-// characters, else 400) and an optional reason.
-export class ApproveBody {
+// The body of an approval (route 6): the hash of the content that the approver saw (64 lower-case
+// hex characters, else 400) and the optional reason of ReasonBody.
+export class ApproveBody extends ReasonBody {
   @IsString()
   @Matches(/^[0-9a-f]{64}$/)
   contentHash!: string;
-
-  @IsOptional()
-  @IsString()
-  reason?: string | null;
-}
-
-// The body of a refusal. A reason that is not a string gives 400. The service checks the text: no
-// reason, an empty reason or only white space gives 422 reason_required, more than 1000 code points
-// 422 reason_too_long.
-export class RefuseBody {
-  @IsOptional()
-  @IsString()
-  reason?: string | null;
-}
-
-// The body of the approval of a re-check list by a PRB admin: an optional reason.
-export class RecheckApproveBody {
-  @IsOptional()
-  @IsString()
-  reason?: string | null;
-}
-
-// The body of the refusal of a re-check list by a PRB admin. A reason that is not a string gives
-// 400. The service checks the text as for RefuseBody (422 reason_required, reason_too_long).
-export class RecheckRefuseBody {
-  @IsOptional()
-  @IsString()
-  reason?: string | null;
 }
 
 // The query of a route that has no query: each key gives 400.

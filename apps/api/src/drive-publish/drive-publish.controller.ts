@@ -16,11 +16,7 @@ import { RequirePermission, StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
 import {
   ApproveBody,
-  PrepareBody,
-  PublishBody,
-  RecheckApproveBody,
-  RecheckRefuseBody,
-  RefuseBody,
+  ReasonBody,
   noQuery,
   queryOf,
   type CompareBody,
@@ -85,7 +81,7 @@ export class DrivePublishController {
   prepare(
     @Param('driveCode') driveCode: string,
     @Param('version') version: string,
-    @Body() body: PrepareBody,
+    @Body() body: ReasonBody,
     @Req() req: Request,
   ): Promise<StateBody> {
     noQuery(req);
@@ -111,7 +107,7 @@ export class DrivePublishController {
   refuse(
     @Param('driveCode') driveCode: string,
     @Param('version') version: string,
-    @Body() body: RefuseBody,
+    @Body() body: ReasonBody,
     @Req() req: Request,
   ): Promise<StateBody> {
     noQuery(req);
@@ -124,7 +120,7 @@ export class DrivePublishController {
   publishVersion(
     @Param('driveCode') driveCode: string,
     @Param('version') version: string,
-    @Body() body: PublishBody,
+    @Body() body: ReasonBody,
     @Req() req: Request,
   ): Promise<PublishStateBody> {
     noQuery(req);
@@ -148,7 +144,7 @@ export class DrivePublishController {
   recheckApprove(
     @Param('driveCode') driveCode: string,
     @Param('version') version: string,
-    @Body() body: RecheckApproveBody,
+    @Body() body: ReasonBody,
     @Req() req: Request,
   ): Promise<StateBody> {
     noQuery(req);
@@ -161,7 +157,7 @@ export class DrivePublishController {
   recheckRefuse(
     @Param('driveCode') driveCode: string,
     @Param('version') version: string,
-    @Body() body: RecheckRefuseBody,
+    @Body() body: ReasonBody,
     @Req() req: Request,
   ): Promise<StateBody> {
     noQuery(req);

@@ -132,8 +132,8 @@ function checkDriveCode(driveCode: string): void {
 
 // An optional reason: null when there is none; 422 reason_too_long above 1000 code points. The text
 // is kept with no trim and no normalization.
-function optionalReason(reason: string | null | undefined): string | null {
-  if (reason === undefined || reason === null) return null;
+function optionalReason(reason: string | undefined): string | null {
+  if (reason === undefined) return null;
   if (Array.from(reason).length > MAX_REASON) {
     throw new CodedHttpException(422, 'reason_too_long');
   }
@@ -142,7 +142,7 @@ function optionalReason(reason: string | null | undefined): string | null {
 
 // The reason of a route that needs one: no reason, an empty reason or only white space gives 422
 // reason_required.
-function requiredReason(reason: string | null | undefined): string {
+function requiredReason(reason: string | undefined): string {
   const text = optionalReason(reason);
   if (text === null || text.trim() === '') throw new CodedHttpException(422, 'reason_required');
   return text;
@@ -304,7 +304,7 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { reason?: string | null | undefined },
+    body: { reason?: string | undefined },
   ): Promise<StateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -341,7 +341,7 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { contentHash: string; reason?: string | null | undefined },
+    body: { contentHash: string; reason?: string | undefined },
   ): Promise<StateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -376,7 +376,7 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { reason?: string | null | undefined },
+    body: { reason?: string | undefined },
   ): Promise<StateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -417,7 +417,7 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { reason?: string | null | undefined },
+    body: { reason?: string | undefined },
   ): Promise<PublishStateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -489,7 +489,7 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { reason?: string | null | undefined },
+    body: { reason?: string | undefined },
   ): Promise<StateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -537,7 +537,7 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { reason?: string | null | undefined },
+    body: { reason?: string | undefined },
   ): Promise<StateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
