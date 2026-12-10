@@ -21,7 +21,12 @@ interface QueueBody {
     status: string;
     detectedAt: string;
     score: number;
-    accounts: { registrationNo: string; name: string }[];
+    accounts: {
+      registrationNo: string;
+      name: string;
+      fatherName: string | null;
+      motherName: string | null;
+    }[];
   }[];
   nextCursor: string | null;
 }
@@ -78,7 +83,7 @@ describe('the queue of the duplicate check', () => {
     const w = world();
     const c: Record<string, Candidate> = {};
     for (const name of ['C1', 'C2', 'C3', 'C4', 'C8', 'C9'] as const) {
-      c[name.toLowerCase()] = await w.candidate(name, { saved: false });
+      c[name.toLowerCase()] = await w.candidate(name);
     }
     const pick = (key: string): Candidate => {
       const one = c[key];
@@ -107,15 +112,23 @@ describe('the queue of the duplicate check', () => {
       expect(item.status).toBe('open');
       expect(item.accounts).toHaveLength(2);
       for (const account of item.accounts) {
-        expect(Object.keys(account).sort()).toStrictEqual(['name', 'registrationNo']);
+        expect(Object.keys(account).sort()).toStrictEqual(
+          ['fatherName', 'motherName', 'name', 'registrationNo'].sort(),
+        );
       }
       const numbers = item.accounts.map((account) => account.registrationNo);
       expect(numbers).toStrictEqual([...numbers].sort());
     }
     expect(body.items[0]?.detectedAt).toBe(iso(0));
-    expect(body.items[0]?.accounts.map((account) => account.name)).toStrictEqual([
-      'ANANYA MONDAL',
-      'ANANYA MANDAL',
+    expect(
+      body.items[0]?.accounts.map((account) => [
+        account.name,
+        account.fatherName,
+        account.motherName,
+      ]),
+    ).toStrictEqual([
+      ['ANANYA MONDAL', 'SUBRATA MONDAL', 'MITA MONDAL'],
+      ['ANANYA MANDAL', 'SUBRATA MANDAL', 'MITA MONDAL'],
     ]);
     for (const one of Object.values(c)) {
       expect(res.text).not.toContain(one.account.id);
@@ -209,19 +222,31 @@ describe('the queue of the duplicate check', () => {
     expect(body).toMatchObject({
       id: e12,
       status: 'open',
-      fields: { name: true, dateOfBirth: true, fatherName: true },
+      fields: { name: true, dateOfBirth: true, fatherName: true, motherName: true },
       decision: null,
     });
     for (const account of body.accounts) {
       expect(Object.keys(account).sort()).toStrictEqual(
-        ['dateOfBirth', 'fatherName', 'name', 'registeredAt', 'registrationNo'].sort(),
+        [
+          'dateOfBirth',
+          'fatherName',
+          'motherName',
+          'name',
+          'registeredAt',
+          'registrationNo',
+        ].sort(),
       );
     }
     expect(
-      body.accounts.map((account) => [account.name, account.dateOfBirth, account.fatherName]),
+      body.accounts.map((account) => [
+        account.name,
+        account.dateOfBirth,
+        account.fatherName,
+        account.motherName,
+      ]),
     ).toStrictEqual([
-      ['ANANYA MONDAL', '2003-08-14', 'SUBRATA MONDAL'],
-      ['ANANYA MANDAL', '2003-08-14', 'SUBRATA MANDAL'],
+      ['ANANYA MONDAL', '2003-08-14', 'SUBRATA MONDAL', 'MITA MONDAL'],
+      ['ANANYA MANDAL', '2003-08-14', 'SUBRATA MANDAL', 'MITA MONDAL'],
     ]);
     expect(second.status).toBe(200);
     expect((second.body as EntryBody).decision).toStrictEqual({
