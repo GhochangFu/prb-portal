@@ -40,12 +40,12 @@ describe('the browser checks of the account screens', () => {
       'Riya-Das',
       'a'.repeat(100),
       'ক'.repeat(100),
-      'রিয়া‌দাস',
+      'রিয়া\u200Cদাস',
     ];
     for (const value of accepted) {
       expect(checkName(value), value).toEqual({ ok: true, value: normalizeName(value) });
     }
-    const refused = ['RIYA দাস', 'Riya2', '.', 'a'.repeat(101), 'Riya‌Das', '<b>Riya</b>'];
+    const refused = ['RIYA দাস', 'Riya2', '.', 'a'.repeat(101), 'Riya\u200CDas', '<b>Riya</b>'];
     for (const value of refused) {
       expect(checkName(value), value).toEqual({ ok: false, key: 'account.error.name' });
       expect(server(() => normalizeName(value)).ok, value).toBe(false);
@@ -197,8 +197,8 @@ describe('the browser checks of the account screens', () => {
       ['a'.repeat(128), null],
       ['a'.repeat(129), 'password_too_long'],
       ['নীল-আকাশ-২০২৭-ঘর', null],
-      ['Abcdefghয়', null],
-      ['Abcdefghé', null],
+      ['Abcdefgh\u09DF', null], // 9 code points as typed, 10 in NFC
+      ['Abcdefghie\u0301', null], // 11 code points as typed, 10 in NFC
       ['riya-das-pass', 'password_personal_data'],
       ['pw9876500011x', 'password_personal_data'],
       ['x20040520y', 'password_personal_data'],
@@ -254,6 +254,6 @@ describe('the browser checks of the account screens', () => {
     expect(loginPasswordTooLong('a'.repeat(129))).toBe(true);
     expect(loginPasswordTooLong('a'.repeat(128))).toBe(false);
     // The count is in NFC: 129 units that are 128 code points in NFC.
-    expect(loginPasswordTooLong(`${'a'.repeat(127)}é`)).toBe(false);
+    expect(loginPasswordTooLong(`${'a'.repeat(127)}e\u0301`)).toBe(false);
   });
 });
