@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { EligibilityList } from '../../src/content/index.js';
 import { contentFixtures } from '../../src/fixtures/content.js';
 import { fixtureQuery, markup, textOf } from '../support/content-dom.js';
@@ -78,6 +79,30 @@ describe('EligibilityList', () => {
 
     const bn = markup(<EligibilityList rows={[unknownRow]} lang="bn" />);
     expect(textOf(bn.querySelector('.rb-rule-unknown'))).toBe('আবেদনপত্রে যাচাই করা হবে');
+  });
+
+  it('TC-R1-38-73 (e) 2 rules with the same text: no duplicate key (the id, else the index)', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const same = [
+        { id: 'ews_wb', rule: 'A rule of this advertisement', result: 'meets', value: '' },
+        { id: 'ews_ur', rule: 'A rule of this advertisement', result: 'unknown', value: '' },
+      ] as const;
+      // A browser render: React reports a duplicate key only there, not in renderToStaticMarkup.
+      const withId = render(<EligibilityList rows={same} />);
+      expect(withId.container.querySelectorAll('dl > div')).toHaveLength(2);
+      cleanup();
+      const noId = same.map(({ rule, result, value }) => ({ rule, result, value }));
+      const plain = render(<EligibilityList rows={noId} />);
+      expect(plain.container.querySelectorAll('dl > div')).toHaveLength(2);
+      cleanup();
+      const keyWarnings = spy.mock.calls.filter((call) =>
+        call.some((part) => typeof part === 'string' && part.includes('same key')),
+      );
+      expect(keyWarnings).toStrictEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('TC-R1-38-73 (fixture) the eligibility-list fixture', () => {

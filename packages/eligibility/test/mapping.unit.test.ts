@@ -4,7 +4,14 @@ import type { RuleConfig } from '@prb/rules';
 import { describe, expect, it } from 'vitest';
 import { CATEGORY_CODES, GENDER_CODES, driveValuesOf } from '../src/mapping.js';
 import type { ProfileFacts } from '../src/mapping.js';
-import { DRIVE_CODES, editedDrive, fieldOf, renamed, repoDrive } from './support/drives.js';
+import {
+  DRIVE_CODES,
+  editedDrive,
+  fieldOf,
+  renamed,
+  repoDrive,
+  withoutOption,
+} from './support/drives.js';
 
 function wb(category: string): ProfileFacts {
   return { dateOfBirth: '1995-06-15', gender: 'male', category, permanentStateCode: 'IN-WB' };
@@ -43,18 +50,23 @@ describe('TC-R1-13-08 the category of the profile', () => {
       expect(categorySets(rules, 'UR'), code).toStrictEqual([{ category: 'G', ews: false }]);
       expect(categorySets(rules, 'SC'), code).toStrictEqual([{ category: 'C', ews: false }]);
       expect(categorySets(rules, 'ST'), code).toStrictEqual([{ category: 'T', ews: false }]);
-      const obc = categorySets(rules, 'OBC');
-      expect(obc, code).toStrictEqual([
-        { category: 'A', ews: false },
-        { category: 'B', ews: false },
-      ]);
-      expect(
-        obc.some((set) => set.category === 'O'),
-        code,
-      ).toBe(false);
+      // Owner decision Q3 (2026-12-10): the drive has the single OBC option O, so OBC is O only.
+      expect(categorySets(rules, 'OBC'), code).toStrictEqual([{ category: 'O', ews: false }]);
       const ews = code === 'wbp_si_2024' ? 'E' : 'G';
       expect(categorySets(rules, 'EWS'), code).toStrictEqual([{ category: ews, ews: true }]);
     }
+  });
+
+  it('TC-R1-13-08 a past drive with only A and B (no O): OBC is checked as A and as B', () => {
+    const past = editedDrive('kp_si_2023', (config) => {
+      renamed(config, 't_past_obc');
+      withoutOption(config, 'category', 'O');
+    });
+    expect(categorySets(past.rules, 'OBC')).toStrictEqual([
+      { category: 'A', ews: false },
+      { category: 'B', ews: false },
+    ]);
+    expect(CATEGORY_CODES.OBC).toStrictEqual([['O'], ['A', 'B']]);
   });
 
   it('TC-R1-13-08 the result comes from the option codes, not from the drive code', () => {

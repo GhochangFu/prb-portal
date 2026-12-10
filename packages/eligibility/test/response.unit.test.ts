@@ -53,4 +53,31 @@ describe('parseDriveListResponse', () => {
     expect(parseDriveListResponse({ drives: [{ ...ITEM, names: { en: 'x' } }] })).toBeNull();
     expect(parseDriveListResponse({ drives: [{ ...ITEM, fee: { onlinePaise: -1 } }] })).toBeNull();
   });
+
+  it('R1-13 (review) a key that a newer API adds is dropped, not refused', () => {
+    const newer = {
+      drives: [
+        {
+          ...ITEM,
+          posts: 1200,
+          eligibility: {
+            ...ITEM.eligibility,
+            note: 'x',
+            rules: ITEM.eligibility.rules.map((rule) => ({ ...rule, extra: true })),
+          },
+        },
+      ],
+      generatedAt: '2024-03-10T12:00:00+05:30',
+    };
+    expect(parseDriveListResponse(newer)).toStrictEqual({ drives: [ITEM] });
+  });
+
+  it('R1-13 (review) opensAt and closesAt must be date-times with an offset', () => {
+    for (const bad of ['', 'soon', '2024-03-09', '2024-03-09T06:00:01']) {
+      expect(parseDriveListResponse({ drives: [{ ...ITEM, opensAt: bad }] }), bad).toBeNull();
+      expect(parseDriveListResponse({ drives: [{ ...ITEM, closesAt: bad }] }), bad).toBeNull();
+    }
+    const utc = { ...ITEM, opensAt: '2024-03-09T00:30:01Z' };
+    expect(parseDriveListResponse({ drives: [utc] })).toStrictEqual({ drives: [utc] });
+  });
 });

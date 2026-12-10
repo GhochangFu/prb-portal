@@ -4,7 +4,14 @@ import { driveValuesOf } from '../src/mapping.js';
 import type { ProfileFacts } from '../src/mapping.js';
 import { MAX_RUNS, precheckDrive } from '../src/precheck.js';
 import type { PrecheckRule } from '../src/precheck.js';
-import { editedDrive, fieldOf, renamed, repoDrive, rulesOf } from './support/drives.js';
+import {
+  editedDrive,
+  fieldOf,
+  renamed,
+  repoDrive,
+  rulesOf,
+  withoutOption,
+} from './support/drives.js';
 import type { JsonObject } from './support/drives.js';
 
 const OBC_M: ProfileFacts = {
@@ -25,8 +32,10 @@ function bandsOf(config: JsonObject): BandJson[] {
   return (rulesOf(config).age as { bands: BandJson[] }).bands;
 }
 
+// A past drive (only A and B, no single OBC option O) with a different band for A and for B.
 const T_OBC_SPLIT = editedDrive('kp_si_2023', (config) => {
   renamed(config, 't_obc_split');
+  withoutOption(config, 'category', 'O');
   const bands = bandsOf(config);
   const index = bands.findIndex((band) => band.id === 'abo');
   bands[index] = {
@@ -85,7 +94,7 @@ function ageOf(rules: RuleConfig, profile: ProfileFacts): PrecheckRule {
   return ruleOf(precheckDrive(rules, profile).rules, 'age');
 }
 
-describe('TC-R1-13-10 OBC is checked as A and as B', () => {
+describe('TC-R1-13-10 OBC is checked as O; on a past drive with only A and B, as A and as B', () => {
   it('TC-R1-13-10 OBC with the same band for A and B meets', () => {
     const result = precheckDrive(repoDrive('kp_si_2023').rules, OBC_M);
     expect(ruleOf(result.rules, 'age')).toStrictEqual({
@@ -97,7 +106,30 @@ describe('TC-R1-13-10 OBC is checked as A and as B', () => {
     expect(result.overall).toBe('eligible');
   });
 
-  it('TC-R1-13-10 OBC with different bands for A and B is unknown', () => {
+  it('TC-R1-13-10 a drive with O: OBC is O only, even when A and B have different bands', () => {
+    const drive = editedDrive('kp_si_2023', (config) => {
+      renamed(config, 't_obc_o');
+      const bands = bandsOf(config);
+      const index = bands.findIndex((band) => band.id === 'abo');
+      bands.splice(index, 0, {
+        id: 'b_only',
+        when: { op: 'eq', field: 'category', value: 'B' },
+        minYears: 20,
+        maxYears: 22,
+      });
+    });
+    expect(driveValuesOf(OBC_M, drive.rules).map((set) => set.category)).toStrictEqual(['O']);
+    const result = precheckDrive(drive.rules, OBC_M);
+    expect(ruleOf(result.rules, 'age')).toStrictEqual({
+      ruleId: 'age',
+      outcome: 'meets',
+      reason: null,
+      bandId: 'abo',
+    });
+    expect(result.overall).toBe('eligible');
+  });
+
+  it('TC-R1-13-10 a past drive: OBC with different bands for A and B is unknown', () => {
     const result = precheckDrive(T_OBC_SPLIT.rules, OBC_M);
     expect(ruleOf(result.rules, 'age')).toMatchObject({
       outcome: 'unknown',

@@ -64,3 +64,29 @@ export function renamed(config: JsonObject, code: string): void {
   config.driveCode = code;
   rulesOf(config).version = `${code}.v1`;
 }
+
+/** Takes the code out of the values of each condition on the field (a leaf `in` or `not_in`). */
+function dropValue(node: unknown, field: string, code: string): void {
+  if (Array.isArray(node)) {
+    node.forEach((part) => {
+      dropValue(part, field, code);
+    });
+    return;
+  }
+  if (typeof node !== 'object' || node === null) return;
+  const entry = node as { field?: unknown; values?: unknown };
+  if (entry.field === field && Array.isArray(entry.values)) {
+    entry.values = (entry.values as unknown[]).filter((value) => value !== code);
+  }
+  Object.values(node).forEach((value) => {
+    dropValue(value, field, code);
+  });
+}
+
+/** A past drive shape: the option code leaves the pick-list and each condition on the field. */
+export function withoutOption(config: JsonObject, field: string, code: string): void {
+  const pickList = fieldOf(config, field) as { options: { code: string }[] };
+  pickList.options = pickList.options.filter((option) => option.code !== code);
+  const rules = rulesOf(config);
+  dropValue([rules.eligibility, rules.age, rules.fee, rules.documents], field, code);
+}
