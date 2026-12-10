@@ -42,4 +42,12 @@ describe('console settings', () => {
     const text = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
     expect(text).toMatch(/^#? ?ADMIN_API_URL=http:\/\/localhost:\d+$/m);
   });
+
+  it('TC-R1-24-01 (docs) the README names ADMIN_API_URL, the dashboard routes and the dev set-up', () => {
+    const text = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+    expect(text).toContain('ADMIN_API_URL');
+    expect(text).toContain('/admin/v1/dashboard/drives');
+    expect(text).toContain('X-Prb-Background');
+    expect(text).toContain('pnpm --filter console dev:origin');
+  });
 });
