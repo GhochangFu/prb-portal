@@ -489,7 +489,8 @@ export class DrivePublishService {
   // is superseded. The service reads the marker of the port again (outside the transaction); a
   // different marker changes nothing (409 recheck_stale, planner decision P1). The published version
   // goes into the audit event: the service reads it before the transaction, and the store gives the
-  // version of the list again under the lock; a difference gives 409 invalid_state.
+  // version of the list again under the lock; a difference gives 409 invalid_state. A drive that is
+  // not ready gives 409 drive_not_ready before the port is read.
   recheckApprove(
     call: PublishCall,
     driveCode: string,
@@ -505,6 +506,10 @@ export class DrivePublishService {
       const entry = list.versions.find((item) => item.version === version);
       if (entry === undefined) throw coded('version_not_found');
       if (entry.state !== 'awaiting_recheck') throw invalidState(entry.state);
+      // A drive that is not ready: 409 before the port, so no page of the applications is read.
+      // Only this refusal of the plan counts here; the store checks the drive again under the lock.
+      const plan = await planPublish(this.central, { driveCode, version });
+      if (!plan.ok && plan.code === 'drive_not_ready') throw coded('drive_not_ready');
       const from = list.publishedVersion;
       const marker = await this.fromPort(call, driveCode, version, () =>
         readRecheckMarker(this.source, driveCode),
