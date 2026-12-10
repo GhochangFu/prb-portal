@@ -4,7 +4,7 @@ import { formatNumber, type Lang } from '@prb/ui';
 import bn from '../../i18n/account.bn.json' with { type: 'json' };
 import en from '../../i18n/account.en.json' with { type: 'json' };
 import type { ApiFailure, ErrorContext } from '../../lib/account-api.types.js';
-import { formatWait } from '../../lib/account-format.js';
+import { formatWait } from '../../lib/account-format';
 
 export type AccountMessageKey = keyof typeof en;
 
