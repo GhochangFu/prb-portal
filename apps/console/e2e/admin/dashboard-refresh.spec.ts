@@ -156,3 +156,36 @@ test('TC-R1-24-58 an error of the statistics shows the error notice, and "Refres
   await expect.poll(() => figureOf(page, 'Applications')).toBe('165');
   await expect(danger).toHaveCount(0);
 });
+
+test('TC-R1-24-59 (refresh) the old-figures notice shows when the automatic refresh keeps failing', async ({
+  page,
+  world,
+}) => {
+  await world.seedST();
+  const start = Date.now();
+  // The figures of kpsi26 are new at the load: no old-figures notice.
+  await world.setStatistics('kpsi26', [], {
+    calculatedAt: new Date(start).toISOString(),
+    applications: 165,
+    groups: 4,
+  });
+  await world.seed('PA1');
+  await world.logIn(page, 'PA1');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1_000);
+  await page.goto('/dashboard?drive=kpsi26');
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+  const old = page.getByText(/The calculation has not run since then\./);
+  await expect(old).toHaveCount(0);
+
+  // Each automatic refresh now fails (500). After 6 minutes the figures are older than 300 s.
+  await world.revokeStatisticsRead();
+  for (let minute = 0; minute < 6; minute += 1) {
+    const answer = page.waitForResponse((res) => isStatisticsRequest(res.request()));
+    await page.clock.runFor(60_000);
+    expect((await answer).status()).toBe(500);
+  }
+  await expect(old).toBeVisible();
+  await expect.poll(() => figureOf(page, 'Applications')).toBe('165');
+  await world.grantStatisticsRead();
+});
