@@ -2,10 +2,11 @@
 // apps/ui-gallery keeps a byte copy of proxy.ts (TC-R1-38-83), so proxy.ts loads no file of lib/:
 // it has its own list, and this test keeps that list equal to ACCOUNT_ROUTES.
 import { readFileSync } from 'node:fs';
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { ACCOUNT_ROUTES } from '../lib/account-paths.js';
-import { proxy } from '../proxy.js';
+import { config, proxy } from '../proxy.js';
 
 function cacheOf(path: string): string | null {
   return proxy(new NextRequest(`http://localhost${path}`)).headers.get('Cache-Control');
@@ -24,5 +25,29 @@ describe('the proxy and the account pages', () => {
     }
     expect(cacheOf('/drives')).toBeNull();
     expect(cacheOf('/account')).toBeNull();
+  });
+
+  // A client sets these headers as it likes: they must not skip the proxy (the CSP and no-store).
+  it('TC-R1-44-77 (prefetch) a prefetch request of an account page runs the proxy', () => {
+    const prefetch: Record<string, string>[] = [
+      { 'next-router-prefetch': '1' },
+      { purpose: 'prefetch' },
+      { purpose: 'Prefetch' },
+    ];
+    const pages = ['/profile', ...Object.values(ACCOUNT_ROUTES)];
+    for (const headers of prefetch) {
+      for (const path of [...pages, ...pages.map((page) => `/bn${page}`)]) {
+        const url = `http://localhost${path}`;
+        expect(unstable_doesMiddlewareMatch({ config, url, headers }), `${path}`).toBe(true);
+        const res = proxy(new NextRequest(url, { headers }));
+        expect(res.headers.get('Cache-Control'), path).toBe('no-store');
+        expect(res.headers.get('Content-Security-Policy'), path).toMatch(/'nonce-[^']+'/);
+      }
+    }
+    for (const matcher of config.matcher) expect(matcher).not.toHaveProperty('missing');
+    for (const path of ['/_next/static/chunks/a.js', '/_next/image', '/favicon.ico']) {
+      const url = `http://localhost${path}`;
+      expect(unstable_doesMiddlewareMatch({ config, url }), path).toBe(false);
+    }
   });
 });
