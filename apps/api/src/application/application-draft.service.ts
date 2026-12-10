@@ -115,14 +115,10 @@ function sameValues(
   return [...keys].every((key) => ownOf(a, key) === ownOf(b, key));
 }
 
-// Equal values (planner decision P7): the section is saved, no stored value changes and the row
-// has the current configuration version. Such a save writes nothing.
-function isUnchanged(row: DraftRow, check: SectionCheck, sectionId: string, drive: Drive): boolean {
-  return (
-    row.savedSections.includes(sectionId) &&
-    row.configVersion === drive.version &&
-    sameValues(row.fieldValues, check.stored)
-  );
+// Equal values (planner decision P7): the section is saved and no stored value changes. Such a
+// save writes nothing. (The save uses the version of the draft, so the version never changes.)
+function isUnchanged(row: DraftRow, check: SectionCheck, sectionId: string): boolean {
+  return row.savedSections.includes(sectionId) && sameValues(row.fieldValues, check.stored);
 }
 
 function driveNotFound(): CodedHttpException {
@@ -286,7 +282,7 @@ export class ApplicationDraftService {
           event.replaceAll('_', ' '),
         );
       };
-      if (isUnchanged(row, check, sectionId, drive)) {
+      if (isUnchanged(row, check, sectionId)) {
         log('application_draft_saved', { result: 'unchanged' });
         return this.viewOf(req, drive, 'open', row, facts);
       }
@@ -336,7 +332,7 @@ export class ApplicationDraftService {
           moved.fieldValues,
           profile,
         );
-        if (again.issues.length === 0 && isUnchanged(moved, again, sectionId, drive)) {
+        if (again.issues.length === 0 && isUnchanged(moved, again, sectionId)) {
           log('application_draft_saved', { result: 'unchanged' });
           return this.viewOf(req, drive, 'open', moved, facts);
         }
@@ -368,15 +364,19 @@ export class ApplicationDraftService {
     return this.viewOf(req, own, windowOf(own.facts, this.runtime.now()), row, facts);
   }
 
-  // The drive at the version of a draft. The current drive when the versions are equal; else the
-  // recorded version (404 drive_not_found when it cannot be read, as for the current version).
+  // The drive at the version of a draft: its form and rules. The current drive when the versions
+  // are equal; else the recorded version (404 drive_not_found when it cannot be read, as for the
+  // current version). The dates of the window are those of the current version: the window is
+  // the window of the drive, so the start, the read and the save use 1 window.
   private async draftDrive(req: Request, current: Drive, version: number): Promise<Drive> {
     if (version === current.version) return current;
-    return this.driveOf(
+    const own = this.driveOf(
       req,
       current.code,
       await readDriveVersion(this.runtime.db, current.code, version),
     );
+    const { opensAt, closesAt, opensAtInstant, closesAtInstant } = current.facts;
+    return { ...own, facts: { ...own.facts, opensAt, closesAt, opensAtInstant, closesAtInstant } };
   }
 
   // The current drive: 404 drive_not_found when it is not known, not ready or not readable.
