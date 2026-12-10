@@ -7,7 +7,7 @@ import en from '../../i18n/account.en.json' with { type: 'json' };
 import { A1, ORIGIN, type World } from '../profile/world';
 import { logInOnPage, otpBoxes, typeOtp } from './flows';
 import { record } from './recorder';
-import { codeFor, expect, NEWPW, test, wrongCode } from './support';
+import { type AccountWorld, codeFor, expect, NEWPW, test, wrongCode } from './support';
 
 type Texts = typeof en;
 type Key = keyof Texts;
@@ -46,7 +46,7 @@ function answerOf(page: Page, path: string) {
 
 async function sendOtp(page: Page, login: string, lang: 'en' | 'bn' = 'en'): Promise<number> {
   const t = textsOf(lang);
-  await page.getByLabel(t['account.field.login'], { exact: true }).fill(login);
+  await page.locator('#login').fill(login);
   const answer = answerOf(page, RESET_OTP);
   await mainButton(page, t['account.action.sendOtp']).click();
   const status = (await answer).status();
@@ -61,14 +61,13 @@ async function verify(page: Page, code: string, lang: 'en' | 'bn' = 'en'): Promi
   return (await answer).status();
 }
 
-async function typeNewPassword(page: Page, password: string, lang: 'en' | 'bn' = 'en') {
-  const t = textsOf(lang);
-  await page.getByLabel(t['account.field.newPassword'], { exact: true }).fill(password);
-  await page.getByLabel(t['account.field.confirmNew'], { exact: true }).fill(password);
+async function typeNewPassword(page: Page, password: string) {
+  await page.locator('#password').fill(password);
+  await page.locator('#confirm').fill(password);
 }
 
 async function resetPassword(page: Page, password: string, lang: 'en' | 'bn' = 'en') {
-  await typeNewPassword(page, password, lang);
+  await typeNewPassword(page, password);
   const answer = answerOf(page, RESET_COMPLETE);
   await mainButton(page, textsOf(lang)['account.reset.submit']).click();
   return (await answer).status();
@@ -97,6 +96,12 @@ function isPostRecorded(req: { method: string; url: string }, path: string): boo
 async function mainHtml(page: Page, typed: string): Promise<string> {
   const html = await page.getByRole('main').innerHTML();
   return html.replaceAll(typed, '').replace(/[0-9]:[0-9]{2}/g, 'm:ss');
+}
+
+// The events account.password_reset of the account (the audit table keeps the earlier tests).
+async function resetEvents(accounts: AccountWorld, accountId: string) {
+  const rows = await accounts.auditActions('account.password_reset');
+  return rows.filter((row) => row.object_id === accountId);
 }
 
 async function sessionCookie(page: Page) {
@@ -156,9 +161,7 @@ test('TC-R1-44-55 a candidate resets the password with an OTP', async ({
   await expect(xPage).toHaveURL(/\/log-in/);
   await x.close();
 
-  const audit = await accounts.auditActions('account.password_reset');
-  expect(audit).toHaveLength(1);
-  expect(audit[0]?.object_id).toBe(account.id);
+  expect(await resetEvents(accounts, account.id)).toHaveLength(1);
   await expect
     .poll(
       async () => {
@@ -194,9 +197,7 @@ test('TC-R1-44-56 the reset works with the registration number', async ({
 
   const otpBody = rec.requests.find((req) => isPostRecorded(req, RESET_OTP))?.body ?? '';
   expect(JSON.parse(otpBody)).toEqual({ login: A1_NUMBER });
-  const audit = await accounts.auditActions('account.password_reset');
-  expect(audit).toHaveLength(1);
-  expect(audit[0]?.object_id).toBe(account.id);
+  expect(await resetEvents(accounts, account.id)).toHaveLength(1);
   const fresh = await page.request.post(SESSION, {
     headers: { origin: ORIGIN },
     data: { login: A1.mobile, password: NEWPW },
@@ -211,6 +212,8 @@ test('TC-R1-44-57 the reset screen is the same with and without an account', asy
   world,
 }) => {
   await world.seedAccount(A1);
+  // The message file of W keeps the messages of the earlier tests.
+  const start = (await world.messages()).length;
   const pages: Page[] = [page];
   for (let index = 0; index < 2; index += 1) {
     const context = await browser.newContext({ baseURL: ORIGIN });
@@ -224,8 +227,9 @@ test('TC-R1-44-57 the reset screen is the same with and without an account', asy
   ];
   const htmls: string[] = [];
   for (const [p, login] of cases) {
-    await p.goto('/reset-password');
+    // The countdown stays at 1:00 while the test reads the page.
     await p.clock.install();
+    await p.goto('/reset-password');
     await p.clock.pauseAt(Date.now() + 1_000);
     expect(await sendOtp(p, login)).toBe(202);
     const main = p.getByRole('main');
@@ -250,18 +254,19 @@ test('TC-R1-44-57 the reset screen is the same with and without an account', asy
     }
   }
   await expect
-    .poll(async () => (await world.messages()).filter((m) => m.to === A1_SMS).length, {
+    .poll(async () => (await world.messages()).slice(start).filter((m) => m.to === A1_SMS).length, {
       timeout: MESSAGE_LIMIT_MS,
     })
     .toBe(1);
-  expect((await world.messages()).filter((m) => m.channel === 'sms')).toHaveLength(1);
+  const sms = (await world.messages()).slice(start).filter((m) => m.channel === 'sms');
+  expect(sms).toHaveLength(1);
   for (const p of pages.slice(1)) await p.context().close();
 });
 
 test('TC-R1-44-58 5 wrong codes use up the code', async ({ page, world, accounts }) => {
   await world.seedAccount(A1);
-  await page.goto('/reset-password');
   await page.clock.install();
+  await page.goto('/reset-password');
   const before = (await world.messages()).length;
   expect(await sendOtp(page, A1.mobile)).toBe(202);
   const code = await codeFor(world, A1_SMS, before);
@@ -299,8 +304,8 @@ test('TC-R1-44-59 the server refuses personal data in the new password', async (
     if (isPost(req, RESET_COMPLETE)) completes.push(req);
   });
   const main = page.getByRole('main');
-  const password = page.getByLabel(en['account.field.newPassword'], { exact: true });
-  const confirm = page.getByLabel(en['account.field.confirmNew'], { exact: true });
+  const password = page.locator('#password');
+  const confirm = page.locator('#confirm');
 
   // (a) a password of 9 characters: no request.
   await typeNewPassword(page, 'Abcdefgh1');
@@ -344,9 +349,9 @@ test('TC-R1-44-60 a token that is not valid goes back to the code step', async (
   expect(await resetPassword(page, NEWPW)).toBe(422);
   const main = page.getByRole('main');
   await expect(main).toContainText(en['account.error.verificationInvalid']);
-  await expect(page.getByLabel(en['account.field.login'], { exact: true })).toHaveValue(A1.mobile);
+  await expect(page.locator('#login')).toHaveValue(A1.mobile);
   await expect(mainButton(page, en['account.action.sendOtp'])).toBeVisible();
-  await expect(page.getByLabel(en['account.field.newPassword'], { exact: true })).toHaveCount(0);
+  await expect(page.locator('#password')).toHaveCount(0);
 
   const old = await page.request.post(SESSION, {
     headers: { origin: ORIGIN },
@@ -356,16 +361,16 @@ test('TC-R1-44-60 a token that is not valid goes back to the code step', async (
 });
 
 test('TC-R1-44-61 a double click resets 1 time', async ({ page, world, accounts }) => {
-  await world.seedAccount(A1);
+  const account = await world.seedAccount(A1);
   await toPasswordStep(page, world);
   const completes: Request[] = [];
   page.on('request', (req) => {
     if (isPost(req, RESET_COMPLETE)) completes.push(req);
   });
+  // The request waits 1 s before it goes to C: the page waits for its answer for that time.
   await page.route(`**${RESET_COMPLETE}`, async (route) => {
-    const answer = await route.fetch();
     await new Promise((resolve) => setTimeout(resolve, 1_000));
-    await route.fulfill({ response: answer });
+    await route.continue();
   });
   await typeNewPassword(page, NEWPW);
   const button = mainButton(page, en['account.reset.submit']);
@@ -375,7 +380,7 @@ test('TC-R1-44-61 a double click resets 1 time', async ({ page, world, accounts 
     main.getByRole('status').filter({ hasText: en['account.reset.done'] }),
   ).toBeVisible();
   expect(completes).toHaveLength(1);
-  expect(await accounts.auditActions('account.password_reset')).toHaveLength(1);
+  expect(await resetEvents(accounts, account.id)).toHaveLength(1);
   await expect(main.getByRole('alert')).toHaveCount(0);
 });
 
@@ -388,6 +393,7 @@ test('TC-R1-44-62 the reset in Bengali', async ({ page, world }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(bn['account.reset.title']);
   await expect(page.getByRole('heading', { name: bn['account.reset.verify.h2'] })).toBeVisible();
 
+  await expect(page.locator('label[for="login"]')).toContainText(bn['account.field.login']);
   const before = (await world.messages()).length;
   expect(await sendOtp(page, A1.mobile, 'bn')).toBe(202);
   await expect(page.getByRole('main')).toContainText(bn['account.reset.sent']);
@@ -398,6 +404,10 @@ test('TC-R1-44-62 the reset in Bengali', async ({ page, world }) => {
   );
   expect(await verify(page, code, 'bn')).toBe(200);
   await expect(page.getByRole('heading', { name: bn['account.reset.password.h2'] })).toBeVisible();
+  await expect(page.locator('label[for="password"]')).toContainText(
+    bn['account.field.newPassword'],
+  );
+  await expect(page.locator('label[for="confirm"]')).toContainText(bn['account.field.confirmNew']);
   expect(await resetPassword(page, NEWPW, 'bn')).toBe(204);
   await expect(page.getByRole('main')).toContainText(bn['account.reset.done']);
   await expect(
