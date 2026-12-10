@@ -245,6 +245,8 @@ export function ContactChangeFlow(props: {
       if (result.ok) {
         tokens.current = { old: null, new: null };
         setStep('done');
+        // The header and the profile of the server read the account again.
+        router.refresh();
         return;
       }
       if (result.kind === 'code' && result.code === 'unauthorized') {
@@ -266,7 +268,9 @@ export function ContactChangeFlow(props: {
     });
   }
 
-  const currentText = channel === 'sms' ? formatMobile(current) : current;
+  // After the change the new value is the current value (the server data can come later).
+  const shown = step === 'done' ? newValue : current;
+  const currentText = channel === 'sms' ? formatMobile(shown) : shown;
   const formAlert = (
     <FormAlert
       lang={lang}
