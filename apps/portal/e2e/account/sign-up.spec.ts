@@ -113,6 +113,20 @@ async function secretFieldValues(page: Page): Promise<string[]> {
     .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
 }
 
+// After Back: the page is /sign-up again, it starts at step 1 (no step comes back from the
+// browser history), and no input of the page holds the typed secret.
+async function expectNoSecretAfterBack(page: Page, secret: string): Promise<void> {
+  await expect(page).toHaveURL(`${ORIGIN}/sign-up`);
+  await expect(page.getByRole('heading', { name: en['account.signUp.details.h2'] })).toBeVisible();
+  const values = await page
+    .locator('main input')
+    .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+  expect(values.length).toBeGreaterThan(0);
+  for (const value of values) expect(value).not.toContain(secret);
+  expect(await secretFieldValues(page)).toEqual([]);
+  expect(await page.getByRole('main').textContent()).not.toContain(secret);
+}
+
 test('TC-R1-44-20 a new person registers with the mobile OTP, the email OTP and a password', async ({
   page,
   world,
@@ -267,6 +281,38 @@ test('TC-R1-44-21 the registration in Bengali keeps a Bengali name in NFC', asyn
   }
 });
 
+// A sign-up page that the browser brings back (Back) shows no OTP code and no password: the
+// browser keeps no typed secret in the history (form restore, back-forward cache).
+test('TC-R1-44-37 (back) a sign-up page that comes back has no typed secret', async ({
+  page,
+  world,
+}) => {
+  await signUpToStep2(page, world, N1);
+  await field(page, en['account.field.email']).fill(N1.email);
+  const code = await sendCode(page, world, N1.email);
+  await typeOtp(page, code);
+  const typed = await secretFieldValues(page);
+  expect(typed).toHaveLength(6);
+  expect(typed.join('')).toBe(code);
+
+  await page.goto('/log-in');
+  await page.goBack();
+  await expectNoSecretAfterBack(page, code);
+});
+
+test('TC-R1-44-37 (back) the password page that comes back has no typed password', async ({
+  page,
+  world,
+}) => {
+  await signUpToStep3(page, world, N1);
+  await typePasswords(page, N1.password);
+  expect(await secretFieldValues(page)).toEqual([N1.password, N1.password]);
+
+  await page.goto('/log-in');
+  await page.goBack();
+  await expectNoSecretAfterBack(page, N1.password);
+});
+
 test('TC-R1-44-37 no secret leaks in the registration flow', async ({ page, world, accounts }) => {
   const rec = record(page.context());
   rec.addSecret(N1.password);
@@ -311,13 +357,10 @@ test('TC-R1-44-37 no secret leaks in the registration flow', async ({ page, worl
   await page.reload();
   await expect(page.getByRole('main').locator('.rb-id')).toHaveText(NUMBER);
 
+  // The first back navigation goes to /profile (a logged-in candidate on /sign-up goes to
+  // /profile, TC-R1-44-46 (d)). The fields that come back are checked in TC-R1-44-37 (back).
   await page.goBack();
   await expect(page).toHaveURL(`${ORIGIN}/profile`);
-  for (const value of await secretFieldValues(page)) expect(value).toBe('');
-  for (let i = 0; i < 2; i += 1) {
-    await page.goBack().catch(() => null);
-    for (const value of await secretFieldValues(page)) expect(value).toBe('');
-  }
 
   for (const url of urls) {
     if (!url.startsWith('http')) continue;
