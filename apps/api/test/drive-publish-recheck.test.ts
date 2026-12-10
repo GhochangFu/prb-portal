@@ -580,8 +580,17 @@ describe('the PRB admin decides the re-check list', () => {
     await setState('failed');
     try {
       const before = await w.snapshot();
+      const calls = w.fake.calls.length;
       const res = await post(w, 'PA1', CODE, 2, 'recheck/approve', { reason: APPROVE_REASON });
       expectCoded(res, 409, 'drive_not_ready', {});
+      // The drive check comes before the port: no page of the applications is read.
+      expect(w.fake.calls).toHaveLength(calls);
+      // A port that fails does not hide the refusal (409, not 503 recheck_unavailable).
+      w.fake.failNext(1);
+      const again = await post(w, 'PA1', CODE, 2, 'recheck/approve', { reason: APPROVE_REASON });
+      expectCoded(again, 409, 'drive_not_ready', {});
+      expect(w.fake.calls).toHaveLength(calls);
+      w.fake.failNext(0);
       await w.nothingChanged(before);
       expect(await rowOf(w, CODE, 2)).toMatchObject({ state: 'awaiting_recheck' });
       expect(await rowOf(w, CODE, 1)).toMatchObject({ state: 'published' });
