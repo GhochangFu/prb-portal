@@ -355,11 +355,16 @@ describe('the log-out form', () => {
     await settle();
     expect(assign).toHaveBeenCalledWith('/bn/log-in?notice=logged-out');
 
+    cleanup();
     assign.mockClear();
     api.logOut.mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
-    await submit(container);
+    const other = render(createElement(LogOutForm, { lang: 'en' })).container;
+    await submit(other);
     await settle();
     expect(assign).not.toHaveBeenCalled();
-    expect(alertBox(container)).not.toBeNull();
+    expect(alertBox(other)?.textContent).toContain(
+      'We could not complete this now. Try again in a few minutes.',
+    );
+    expect(document.title).toBe('Error: Log out – WBPRB');
   });
 });

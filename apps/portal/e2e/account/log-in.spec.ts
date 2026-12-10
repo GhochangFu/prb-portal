@@ -75,8 +75,10 @@ test.describe('the log-in page', () => {
 
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Log in');
-    await expect(page.getByLabel('Mobile number or registration number')).toBeVisible();
-    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: 'Mobile number or registration number' }),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Password', exact: true })).toBeVisible();
     await expect(main.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute(
       'href',
       '/reset-password',
@@ -90,7 +92,8 @@ test.describe('the log-in page', () => {
 
     await logInOnPage(page, '98765 00001', A1.password);
     await expect(page).toHaveURL(`${ORIGIN}/profile`);
-    await expect(page.getByText('ANANYA MONDAL').first()).toBeVisible();
+    // At V390 the name of the header is hidden; the page shows it in main.
+    await expect(page.getByRole('main').getByText('ANANYA MONDAL').first()).toBeVisible();
 
     const posts = rec.requests.filter((req) => isSessionPost(req.method, req.url));
     expect(posts).toHaveLength(1);
@@ -126,8 +129,10 @@ test.describe('the log-in page', () => {
       const box = summary(page);
       await expect(box).toContainText(LOGIN_FAILED);
       await expect(box).toBeFocused();
-      await expect(page.getByLabel('Mobile number or registration number')).toHaveValue(login);
-      await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+      await expect(
+        page.getByRole('textbox', { name: 'Mobile number or registration number' }),
+      ).toHaveValue(login);
+      await expect(page.getByRole('textbox', { name: 'Password', exact: true })).toHaveValue('');
       mains.push((await page.locator('main').innerHTML()).split(login).join(''));
       await page.context().close();
     }
@@ -285,17 +290,19 @@ test.describe('the log-in page', () => {
         return;
       }
       held = true;
-      const answer = await route.fetch();
+      // The first log-in waits 1 s before it goes to C.
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      await route.fulfill({ response: answer });
+      await route.continue();
     });
     const posts: string[] = [];
     page.on('request', (req) => {
       if (isSessionPost(req.method(), req.url())) posts.push(req.url());
     });
     await page.goto('/log-in');
-    await page.getByLabel('Mobile number or registration number').fill('9876500001');
-    await page.getByLabel('Password', { exact: true }).fill(WRONG);
+    await page
+      .getByRole('textbox', { name: 'Mobile number or registration number' })
+      .fill('9876500001');
+    await page.getByRole('textbox', { name: 'Password', exact: true }).fill(WRONG);
     const button = page.getByRole('main').getByRole('button', { name: 'Log in' });
     const first = nextLogIn(page);
     await button.dblclick();
@@ -358,9 +365,10 @@ test.describe('the log-in page', () => {
     });
     await page.goto('/log-in');
     await expect(page.locator('main button[type="submit"]')).toBeDisabled();
-    await expect(
-      page.getByText('Turn on JavaScript in your browser to use this page.'),
-    ).toBeVisible();
+    // The text engine of Playwright skips a noscript element, so the test reads the notice.
+    await expect(page.locator('main .rb-notice-warning')).toHaveText(
+      'Turn on JavaScript in your browser to use this page.',
+    );
     const count = methods.length;
     await page.locator('#login').fill('9876500001');
     await page.locator('#password').fill(A1.password);
