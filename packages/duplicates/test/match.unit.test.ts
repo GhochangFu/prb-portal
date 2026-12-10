@@ -2,10 +2,10 @@
 // name and the father's name are compared with tolerance for spelling in English and in Bengali.
 // The source of each test is its row in the test-case file of R1-08.
 import { describe, expect, it } from 'vitest';
-import { MAX_SCORE, matchIdentity, type IdentityInput } from '../src/index.js';
+import { cleanText, MAX_SCORE, matchIdentity, type IdentityInput } from '../src/index.js';
 import { pair, person, variant, VARIANTS } from './support/variants.js';
 
-const ALL_TRUE = { name: true, dateOfBirth: true, fatherName: true };
+const ALL_TRUE = { name: true, dateOfBirth: true, fatherName: true, motherName: true };
 
 function matchOf(id: string): ReturnType<typeof matchIdentity> {
   const [a, b] = pair(variant(id));
@@ -44,14 +44,14 @@ describe('matchIdentity', () => {
   it('TC-R1-08-08 matches common spelling variants', () => {
     expect(
       matchIdentity(
-        { name: 'Sk. Rahaman', dateOfBirth: '1999-01-31', fatherName: 'ABDUL KARIM' },
-        { name: 'Shaikh Rahman', dateOfBirth: '1999-01-31', fatherName: 'ABDUL KARIM' },
+        person('Sk. Rahaman', '1999-01-31', 'ABDUL KARIM'),
+        person('Shaikh Rahman', '1999-01-31', 'ABDUL KARIM'),
       ),
     ).toMatchObject({ match: true, fields: ALL_TRUE });
     expect(
       matchIdentity(
-        { name: 'SK. RAHAMAN', dateOfBirth: '1999-01-31', fatherName: 'ABDUL KARIM' },
-        { name: 'SHAIKH RAHMAN', dateOfBirth: '1999-01-31', fatherName: 'ABDUL KARIM' },
+        person('SK. RAHAMAN', '1999-01-31', 'ABDUL KARIM'),
+        person('SHAIKH RAHMAN', '1999-01-31', 'ABDUL KARIM'),
       ),
     ).toMatchObject({ match: true, fields: ALL_TRUE });
   });
@@ -214,5 +214,121 @@ describe('matchIdentity', () => {
       expect(result.match, label).toBe(true);
       expect(took, label).toBeLessThan(50);
     }
+  });
+});
+
+// The owner answers of 2026-12-10 (the mother's name, the 4th surname pair) and the review fixes.
+describe('matchIdentity with the mother name', () => {
+  // The name ANANYA MONDAL, the date 2003-08-14 and the father SUBRATA MONDAL on both sides.
+  const mothers = (x: string | null, y: string | null): ReturnType<typeof matchIdentity> =>
+    matchIdentity(
+      person('ANANYA MONDAL', '2003-08-14', 'SUBRATA MONDAL', x),
+      person('ANANYA MONDAL', '2003-08-14', 'SUBRATA MONDAL', y),
+    );
+
+  it('TC-R1-08-76 (rule) a different mother name gives no match', () => {
+    expect(mothers('MITA MONDAL', 'RINA GHOSH')).toStrictEqual({
+      match: false,
+      score: 67,
+      fields: { name: true, dateOfBirth: true, fatherName: true, motherName: false },
+    });
+    expect(mothers('MITA MONDAL', 'MITA MONDAL')).toStrictEqual({
+      match: true,
+      score: MAX_SCORE,
+      fields: ALL_TRUE,
+    });
+  });
+
+  it('TC-R1-08-77 (rule) a side with no mother name is not compared', () => {
+    const notCompared = { match: false, notCompared: true };
+    expect(mothers('MITA MONDAL', null), 'null').toStrictEqual(notCompared);
+    expect(mothers(null, 'MITA MONDAL'), 'null, other side').toStrictEqual(notCompared);
+    expect(mothers(null, null), 'null, null').toStrictEqual(notCompared);
+    expect(mothers('MITA MONDAL', ''), 'empty').toStrictEqual(notCompared);
+    expect(mothers('MITA MONDAL', '   '), 'spaces').toStrictEqual(notCompared);
+    expect(mothers('MITA MONDAL', '...'), 'no token').toStrictEqual(notCompared);
+  });
+
+  it('TC-R1-08-79 the mother name is compared across scripts', () => {
+    expect(mothers('মিতা মণ্ডল', 'MITA MONDAL')).toMatchObject({
+      match: true,
+      fields: { motherName: true },
+    });
+    expect(mothers('মিতা মণ্ডল', 'RINA GHOSH')).toMatchObject({
+      match: false,
+      fields: { motherName: false },
+    });
+  });
+
+  it('TC-R1-08-80 Ganguly and Gangopadhyay are 1 surname', () => {
+    const forms = [
+      'ANANYA GANGULY',
+      'ANANYA GANGULI',
+      'ANANYA GANGOPADHYAY',
+      'অনন্যা গঙ্গোপাধ্যায়',
+      'অনন্যা গাঙ্গুলী',
+    ];
+    const pairs = pairsOf(forms);
+    expect(pairs).toHaveLength(10);
+    for (const [x, y] of pairs) {
+      const result = matchIdentity(
+        person(x, '2000-01-01', 'ABDUL KARIM'),
+        person(y, '2000-01-01', 'ABDUL KARIM'),
+      );
+      expect(result.match, `${x} / ${y}`).toBe(true);
+    }
+    for (const other of ['ANANYA BANERJEE', 'ANANYA CHATTERJEE']) {
+      const result = matchIdentity(
+        person('ANANYA GANGULY', '2000-01-01', 'ABDUL KARIM'),
+        person(other, '2000-01-01', 'ABDUL KARIM'),
+      );
+      expect(result.match, other).toBe(false);
+    }
+  });
+
+  it('TC-R1-08-81 a mother name loses the honorifics at its start', () => {
+    const cases: [string, string, string][] = [
+      ['(a)', 'SMT MITA', 'MITA'],
+      ['(b)', 'SRIMATI MITA', 'MITA'],
+      ['(c)', 'MRS MITA', 'MITA'],
+      ['(d)', 'LATE MITA', 'MITA'],
+      ['(e)', 'শ্রীমতী মিতা', 'মিতা'],
+      ['(f)', 'স্বর্গীয়া মিতা', 'মিতা'],
+      ['(g)', 'মৃত মিতা', 'মিতা'],
+    ];
+    for (const [label, x, y] of cases) {
+      expect(mothers(x, y), label).toMatchObject({ match: true, fields: { motherName: true } });
+    }
+    const names = matchIdentity(
+      person('SMT MITA', '2003-08-14', 'SUBRATA MONDAL'),
+      person('MITA', '2003-08-14', 'SUBRATA MONDAL'),
+    );
+    expect(names).toMatchObject({ match: false, fields: { name: false } });
+  });
+
+  it('TC-R1-08-82 a side of only initials does not match a full name', () => {
+    const names = (x: string, y: string): ReturnType<typeof matchIdentity> =>
+      matchIdentity(person(x, '2000-01-01', 'ABDUL KARIM'), person(y, '2000-01-01', 'ABDUL KARIM'));
+    expect(names('A', 'ARUN'), '(a)').toMatchObject({ match: false, fields: { name: false } });
+    expect(names('A K', 'ARUN KUMAR'), '(b)').toMatchObject({
+      match: false,
+      fields: { name: false },
+    });
+    expect(names('A B', 'AB'), '(c)').toMatchObject({ match: false, fields: { name: false } });
+    expect(names('A. K. MONDAL', 'ARUN KUMAR MONDAL').match, '(d)').toBe(true);
+    expect(names('A', 'A').match, '(e)').toBe(true);
+  });
+
+  it('TC-R1-08-83 Bengali digits and dandas are separators, not letters', () => {
+    expect(cleanText('অনন্যা১২৩মণ্ডল'), '(a)').toBe('অনন্যা মণ্ডল');
+    expect(cleanText('অনন্যা।মণ্ডল'), '(b)').toBe('অনন্যা মণ্ডল');
+    expect(cleanText('অনন্যা॥মণ্ডল'), '(c)').toBe('অনন্যা মণ্ডল');
+    expect(cleanText('অনন্যা মণ্ডল ৳'), '(d)').toBe('অনন্যা মণ্ডল');
+    expect(
+      matchIdentity(
+        person('অনন্যা মণ্ডল ১', '2000-01-01', 'ABDUL KARIM'),
+        person('অনন্যা মণ্ডল', '2000-01-01', 'ABDUL KARIM'),
+      ),
+    ).toStrictEqual({ match: true, score: MAX_SCORE, fields: ALL_TRUE });
   });
 });

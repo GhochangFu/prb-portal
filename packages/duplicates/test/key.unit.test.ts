@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { joinedKey, nameTokens, tokenKey } from '../src/match/key.js';
 
-const keys = (text: string, kind: 'name' | 'father' = 'name'): string[] =>
+const keys = (text: string, kind: 'name' | 'father' | 'mother' = 'name'): string[] =>
   nameTokens(text, kind).map((t) => t.key);
 
 describe('the keys of the name tokens', () => {
@@ -39,5 +39,16 @@ describe('the keys of the name tokens', () => {
     expect(keys('LATE SUBRATA MONDAL', 'father')).toEqual(['SBRT', 'MNDL']);
     expect(keys('LATE SUBRATA MONDAL', 'name')).toEqual(['LT', 'SBRT', 'MNDL']);
     expect(keys('SRI', 'father')).toEqual(['SR']);
+  });
+
+  it('TC-R1-08-80 (keys) the forms of Ganguly have 1 key, and a mother name loses its honorifics', () => {
+    for (const form of ['GANGULY', 'GANGULI', 'GANGOPADHYAY', 'গঙ্গোপাধ্যায়', 'গাঙ্গুলী']) {
+      expect(tokenKey(form.normalize('NFC')), form).toBe('GNGL');
+    }
+    expect(keys('মিতা মণ্ডল')).toEqual(['MT', 'MNDL']);
+    expect(keys('MITA MONDAL')).toEqual(['MT', 'MNDL']);
+    expect(keys('SMT MITA MONDAL', 'mother')).toEqual(['MT', 'MNDL']);
+    expect(keys('শ্রীমতী মিতা', 'mother')).toEqual(['MT']);
+    expect(keys('SMT', 'mother')).toEqual(['SMT']);
   });
 });

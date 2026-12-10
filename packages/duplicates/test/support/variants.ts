@@ -73,26 +73,32 @@ export function variant(id: string): Variant {
   return found;
 }
 
-// The 2 inputs of a row: the date 2000-01-01 and the father ABDUL KARIM on both sides; a row of
-// kind 'father' has the name SUBRATA MONDAL on both sides and the fathers of the row.
+// The mother of each side, except where a test gives another mother (owner answer Q1 of
+// 2026-12-10: the mother's name is a required field).
+export const MOTHER = 'MITA MONDAL';
+
+// The 2 inputs of a row: the date 2000-01-01, the father ABDUL KARIM and the mother MITA MONDAL on
+// both sides; a row of kind 'father' has the name SUBRATA MONDAL on both sides and the fathers of
+// the row.
 export function pair(v: Variant): [IdentityInput, IdentityInput] {
   if (v.kind === 'father') {
     return [
-      { name: 'SUBRATA MONDAL', dateOfBirth: '2000-01-01', fatherName: v.a },
-      { name: 'SUBRATA MONDAL', dateOfBirth: '2000-01-01', fatherName: v.b },
+      { name: 'SUBRATA MONDAL', dateOfBirth: '2000-01-01', fatherName: v.a, motherName: MOTHER },
+      { name: 'SUBRATA MONDAL', dateOfBirth: '2000-01-01', fatherName: v.b, motherName: MOTHER },
     ];
   }
   return [
-    { name: v.a, dateOfBirth: '2000-01-01', fatherName: 'ABDUL KARIM' },
-    { name: v.b, dateOfBirth: '2000-01-01', fatherName: 'ABDUL KARIM' },
+    { name: v.a, dateOfBirth: '2000-01-01', fatherName: 'ABDUL KARIM', motherName: MOTHER },
+    { name: v.b, dateOfBirth: '2000-01-01', fatherName: 'ABDUL KARIM', motherName: MOTHER },
   ];
 }
 
-// An input with a name, a date and a father.
+// An input with a name, a date, a father and a mother (default MITA MONDAL).
 export function person(
   name: string,
   dateOfBirth: string,
   fatherName: string | null,
+  motherName: string | null = MOTHER,
 ): IdentityInput {
-  return { name, dateOfBirth, fatherName };
+  return { name, dateOfBirth, fatherName, motherName };
 }
