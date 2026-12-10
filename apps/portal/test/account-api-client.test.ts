@@ -229,6 +229,13 @@ function answer(status: number, body: unknown): Response {
 
 const fetchMock = vi.fn<typeof fetch>();
 
+// The JSON body of a request of the mock (the last one without an index).
+function sentBody(index?: number): Record<string, unknown> {
+  const call = index === undefined ? fetchMock.mock.lastCall : fetchMock.mock.calls[index];
+  const body = call?.[1]?.body;
+  return JSON.parse(typeof body === 'string' ? body : 'null') as Record<string, unknown>;
+}
+
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -248,7 +255,7 @@ describe('the client helpers of the account screens', () => {
       expect(result.ok, helper.name).toBe(true);
       const [url, init] = fetchMock.mock.calls.at(-1) ?? [];
       expect(url, helper.name).toBe(helper.path);
-      expect(String(url), helper.name).not.toContain('?');
+      expect(typeof url === 'string' && !url.includes('?'), helper.name).toBe(true);
       expect(init?.method, helper.name).toBe(helper.method);
       expect((init?.headers as Record<string, string>)['content-type'], helper.name).toBe(
         'application/json',
@@ -259,15 +266,13 @@ describe('the client helpers of the account screens', () => {
       if (helper.keys === null) {
         expect(init?.body, helper.name).toBeUndefined();
       } else {
-        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-        expect(Object.keys(body).sort(), helper.name).toStrictEqual(helper.keys);
+        expect(Object.keys(sentBody()).sort(), helper.name).toStrictEqual(helper.keys);
       }
     }
     expect(fetchMock).toHaveBeenCalledTimes(HELPERS.length);
 
     // The fixed values of the bodies.
-    const bodyOf = (index: number) =>
-      JSON.parse(String(fetchMock.mock.calls[index]?.[1]?.body)) as Record<string, unknown>;
+    const bodyOf = (index: number) => sentBody(index);
     expect(bodyOf(0)).toStrictEqual({
       purpose: 'registration',
       channel: 'sms',
@@ -277,31 +282,28 @@ describe('the client helpers of the account screens', () => {
     expect(bodyOf(1).purpose).toBe('registration');
 
     // Without botCheck there is no key botCheck; with target new there is the key oldToken.
-    fetchMock.mockImplementation(async () => answer(202, OTP_SENT));
+    fetchMock.mockImplementation(() => Promise.resolve(answer(202, OTP_SENT)));
     await requestRegistrationOtp({ channel: 'sms', recipient: '9876500001' });
-    expect(Object.keys(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body)))).not.toContain(
-      'botCheck',
-    );
+    expect(Object.keys(sentBody())).not.toContain('botCheck');
     await requestResetOtp({ login: '9876500001', botCheck: BOT });
-    expect(
-      Object.keys(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).sort(),
-    ).toStrictEqual(['botCheck', 'login']);
+    expect(Object.keys(sentBody()).sort()).toStrictEqual(['botCheck', 'login']);
     await requestContactOtp({
       channel: 'sms',
       target: 'new',
       newValue: '9876500002',
       oldToken: 'o',
     });
-    expect(
-      Object.keys(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).sort(),
-    ).toStrictEqual(['channel', 'newValue', 'oldToken', 'target']);
-    fetchMock.mockImplementation(async () => answer(200, { registrationNumber: 'R' }));
+    expect(Object.keys(sentBody()).sort()).toStrictEqual([
+      'channel',
+      'newValue',
+      'oldToken',
+      'target',
+    ]);
+    fetchMock.mockImplementation(() => Promise.resolve(answer(200, { registrationNumber: 'R' })));
     await logIn({ login: '9876500001', password: 'p', botCheck: BOT });
-    expect(
-      Object.keys(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).sort(),
-    ).toStrictEqual(['botCheck', 'login', 'password']);
-    fetchMock.mockImplementation(async () =>
-      answer(201, { registrationId: 'r', expiresInSeconds: 1 }),
+    expect(Object.keys(sentBody()).sort()).toStrictEqual(['botCheck', 'login', 'password']);
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(answer(201, { registrationId: 'r', expiresInSeconds: 1 })),
     );
     await startRegistration({
       name: 'A',
@@ -310,9 +312,13 @@ describe('the client helpers of the account screens', () => {
       verificationToken: TOKEN,
       botCheck: BOT,
     });
-    expect(
-      Object.keys(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).sort(),
-    ).toStrictEqual(['botCheck', 'dateOfBirth', 'mobile', 'name', 'verificationToken']);
+    expect(Object.keys(sentBody()).sort()).toStrictEqual([
+      'botCheck',
+      'dateOfBirth',
+      'mobile',
+      'name',
+      'verificationToken',
+    ]);
   });
 
   it('TC-R1-44-14 a 202 gives the 2 times and a 429 gives the header Retry-After', async () => {
@@ -372,17 +378,12 @@ describe('the client helpers of the account screens', () => {
 
   it('TC-R1-44-02 each unknown answer gives the text of account.error.server', async () => {
     const answers: [string, () => Promise<Response>][] = [
-      ['a', async () => answer(500, { error: 'internal_error', requestId: 'r1' })],
-      ['b', async () => answer(422, { error: 'new_unknown_code', requestId: 'r2' })],
-      ['c', async () => answer(200, '<html>')],
-      ['d', async () => new Response('', { status: 502 })],
-      [
-        'e',
-        async () => {
-          throw new TypeError('Failed to fetch');
-        },
-      ],
-      ['415', async () => answer(415, { error: 'unsupported_media_type' })],
+      ['a', () => Promise.resolve(answer(500, { error: 'internal_error', requestId: 'r1' }))],
+      ['b', () => Promise.resolve(answer(422, { error: 'new_unknown_code', requestId: 'r2' }))],
+      ['c', () => Promise.resolve(answer(200, '<html>'))],
+      ['d', () => Promise.resolve(new Response('', { status: 502 }))],
+      ['e', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['415', () => Promise.resolve(answer(415, { error: 'unsupported_media_type' }))],
     ];
     for (const helper of HELPERS) {
       for (const [label, make] of answers) {
@@ -423,7 +424,7 @@ describe('the client helpers of the account screens', () => {
 
 describe('the bot check of the client', () => {
   const adapter = createPowAdapter({
-    redis: { set: async () => 'OK' } as unknown as Redis,
+    redis: { set: () => Promise.resolve('OK') } as unknown as Redis,
     hmacKey: 'k'.repeat(32),
     difficultyBits: 8,
     challengeTtlSeconds: 300,
@@ -438,7 +439,7 @@ describe('the bot check of the client', () => {
 
   it('TC-R1-44-35 (client) withBotCheck solves 1 challenge and sends the request again', async () => {
     const issued = adapter.issue('registration');
-    fetchMock.mockResolvedValue(answer(200, issued));
+    fetchMock.mockImplementation(() => Promise.resolve(answer(200, issued)));
     const call = vi
       .fn<(botCheck?: { challenge: string; nonce: string }) => Promise<ApiResult<string>>>()
       .mockResolvedValueOnce(required)
@@ -456,9 +457,8 @@ describe('the bot check of the client', () => {
     expect(await adapter.verify('registration', solution)).toBe(true);
     expect(onSolving.mock.calls).toStrictEqual([[true], [false]]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('/candidate/v1/bot-check/challenge');
-    expect(JSON.parse(String(init?.body))).toStrictEqual({ action: 'registration' });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/candidate/v1/bot-check/challenge');
+    expect(sentBody(0)).toStrictEqual({ action: 'registration' });
 
     // A second 428: bot_check_failed, and no third call.
     const again = vi

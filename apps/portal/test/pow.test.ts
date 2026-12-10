@@ -18,7 +18,7 @@ function hasZeroBits(hash: Buffer, bits: number): boolean {
 
 function adapterOf(difficultyBits: number) {
   return createPowAdapter({
-    redis: { set: async () => 'OK' } as unknown as Redis,
+    redis: { set: () => Promise.resolve('OK') } as unknown as Redis,
     hmacKey: 'k'.repeat(32),
     difficultyBits,
     challengeTtlSeconds: 300,
@@ -85,8 +85,9 @@ describe('the solver of the bot check', () => {
       sliceMs: 1,
       limitMs: Number.MAX_SAFE_INTEGER,
       now: () => (clock += 1),
-      pause: async () => {
+      pause: () => {
         pauses += 1;
+        return Promise.resolve();
       },
     });
     expect(nonce).toBe(solveChallenge(challenge));
