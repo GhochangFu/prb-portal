@@ -124,6 +124,10 @@ describe('dev stack', () => {
     startApp('otp');
     const otp = await waitForHealth(local(Number(env.OTP_PORT), '/health'), 60_000);
     expect(otp.status).toBe(200);
-    expect(await otp.json()).toEqual({ status: 'ok', service: 'otp', checks: { redis: 'up' } });
+    expect(await otp.json()).toEqual({
+      status: 'ok',
+      service: 'otp',
+      checks: { redis: 'up', queueRedis: 'up' },
+    });
   }, 300_000);
 });

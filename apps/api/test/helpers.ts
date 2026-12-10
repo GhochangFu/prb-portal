@@ -34,8 +34,10 @@ export function testConfig(
     port: 0,
     centralDatabaseUrl: urls.postgresUrl,
     redisUrl: urls.redisUrl,
+    redisQueueUrl: urls.redisUrl,
     logLevel: 'info',
     trustProxyHops: 0,
+    telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
     candidate,
     ...(group === 'admin'
       ? { staff: loadStaffConfig({ NODE_ENV: 'test', ...staffTestEnv() }) }

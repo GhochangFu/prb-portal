@@ -22,6 +22,7 @@ import {
   type StaffRole,
   type StaffStatus,
 } from '@prb/staff';
+import type { Telemetry } from '@prb/telemetry';
 import { MIGRATOR, startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
 import { dumpRedis, staffTestEnv, startOwnRedis, testPassword, type OwnRedis } from '@prb/testing';
 import { Redis } from 'ioredis';
@@ -198,7 +199,12 @@ export interface StaffWorld {
   step(): number; // the TOTP step of the clock
   configure(changes: Record<string, string>): void; // for the next apps
   // An app of the admin group M with StaffProbeModule.
-  m(options?: { modules?: Type[]; hasher?: StaffAppOptions['hasher'] }): Promise<ApiApp>;
+  // telemetry: the handle of the app (R1-40).
+  m(options?: {
+    modules?: Type[];
+    hasher?: StaffAppOptions['hasher'];
+    telemetry?: Telemetry;
+  }): Promise<ApiApp>;
   // The accounts of the test-case file, with insertStaffAccount, updateStaffPassword (mustChange
   // false, or the change), setTotpSecret, enableTotp and insertGrant in withAudit (a system context
   // 'test.seed').
@@ -614,6 +620,7 @@ export function useStaffWorld(): () => StaffWorld {
         const logs = new LogCapture();
         const app = await createApp(config, {
           logStream: logs,
+          ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
           modules: [StaffProbeModule, ...(options.modules ?? [])],
           staff: {
             now,

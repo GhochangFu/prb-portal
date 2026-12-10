@@ -6,6 +6,7 @@ import { loadAuditJobsConfig } from '@prb/audit';
 import { loadConfig } from '@prb/config';
 import { loadNotifyConfig } from '@prb/notify';
 import { loadSummaryJobsConfig } from '@prb/summary';
+import { loadTelemetryConfig } from '@prb/telemetry';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -394,6 +395,53 @@ describe('.env.example', () => {
   });
 });
 
+describe('the setting REDIS_QUEUE_URL (R1-39)', () => {
+  const sectionOf = (text: string, heading: string): string => {
+    const start = text.indexOf(`\n${heading}\n`);
+    expect(start, heading).toBeGreaterThanOrEqual(0);
+    const end = text.indexOf('\n## ', start + 1);
+    return text.slice(start, end === -1 ? text.length : end);
+  };
+
+  it('TC-R1-39-40 the README names REDIS_QUEUE_URL, the same value for the 3 services and the policy of the queue Redis', () => {
+    const text = readFileSync(`${repoRoot}README.md`, 'utf8');
+    // The settings table: a row with the 2 URL forms and the default.
+    const row = sectionOf(text, '## Settings')
+      .split('\n')
+      .find((line) => line.startsWith('| `REDIS_QUEUE_URL`'));
+    expect(row).toBeDefined();
+    for (const word of ['redis://', 'rediss://', 'REDIS_URL']) expect(row, word).toContain(word);
+    // The OTP section: 1 sentence names the 3 services and the setting.
+    const sentences = sectionOf(text, '## OTP and notifications')
+      .replace(/\s+/g, ' ')
+      .split(/(?<=\.) /);
+    const same = sentences.find((sentence) =>
+      ['REDIS_QUEUE_URL', 'OTP service', 'candidate group', 'worker'].every((word) =>
+        sentence.includes(word),
+      ),
+    );
+    expect(same).toBeDefined();
+    // The runbook point 16: the queue Redis and its policy.
+    const runbook = sectionOf(text, '## Database operations (runbook)');
+    const start = runbook.indexOf('\n16. ');
+    expect(start, 'runbook 16').toBeGreaterThan(0);
+    const end = runbook.indexOf('\n17. ', start);
+    const point = runbook.slice(start, end === -1 ? runbook.length : end);
+    expect(point).toContain('REDIS_QUEUE_URL');
+    expect(point.replace(/\s+/g, ' ')).toContain('maxmemory-policy noeviction');
+  });
+
+  it('TC-R1-39-41 .env.example has REDIS_QUEUE_URL as a comment line', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const lines = text.split('\n').filter((line) => line.startsWith('# REDIS_QUEUE_URL='));
+    expect(lines).toHaveLength(1);
+    // A comment line: the list of the settings of TC-R1-05-78 does not change.
+    const parsed = parseEnv(text);
+    expect(parsed.REDIS_QUEUE_URL).toBeUndefined();
+    expect(loadConfig(parsed).redisQueueUrl).toBe(parsed.REDIS_URL);
+  });
+});
+
 describe('the setting CANDIDATE_API_URL of the portal', () => {
   it('TC-R1-12-72 (setting) .env.example and the steps of "Run locally" name it', () => {
     const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
@@ -410,5 +458,62 @@ describe('the setting CANDIDATE_API_URL of the portal', () => {
     const steps = readme.slice(start, readme.indexOf('\n## ', start + 1));
     expect(steps).toContain('CANDIDATE_API_URL');
     expect(steps).toContain('apps/portal/.env.local');
+  });
+});
+
+describe('the telemetry settings (R1-40)', () => {
+  it('TC-R1-40-90 the README and .env.example name the telemetry settings', () => {
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
+    const start = readme.indexOf('\n## Telemetry\n');
+    expect(start).toBeGreaterThan(-1);
+    const section = readme.slice(start + 1, readme.indexOf('\n## ', start + 1));
+    const lines = section.split('\n');
+    const rowOf = (name: string): string => {
+      const rows = lines.filter((line) => line.startsWith(`| \`${name}\``));
+      expect(rows, name).toHaveLength(1);
+      return rows[0] ?? '';
+    };
+    const endpoint = rowOf('OTEL_EXPORTER_OTLP_ENDPOINT');
+    for (const text of ['http://', 'https://', '/v1/traces', '/v1/metrics']) {
+      expect(endpoint).toContain(text);
+    }
+    const exporter = rowOf('TELEMETRY_EXPORTER');
+    for (const text of ['otlp', 'console', 'none']) expect(exporter).toContain(text);
+    const interval = rowOf('OTEL_METRIC_EXPORT_INTERVAL');
+    expect(interval).toContain('1000 to 300000');
+    expect(interval).toContain('Default 60000');
+    for (const text of [
+      'prb-api-candidate',
+      'prb-api-admin',
+      'prb-otp',
+      'prb-worker',
+      'trace_id',
+      'span_id',
+      'http.server.request.duration',
+      'prb.worker.job.duration',
+    ]) {
+      expect(section).toContain(text);
+    }
+
+    const env = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    for (const prefix of [
+      '# OTEL_EXPORTER_OTLP_ENDPOINT=',
+      '# TELEMETRY_EXPORTER=',
+      '# OTEL_METRIC_EXPORT_INTERVAL=60000',
+    ]) {
+      expect(
+        env.split('\n').filter((line) => line.startsWith(prefix)),
+        prefix,
+      ).toHaveLength(1);
+    }
+    const parsed = parseEnv(env);
+    for (const key of [
+      'OTEL_EXPORTER_OTLP_ENDPOINT',
+      'TELEMETRY_EXPORTER',
+      'OTEL_METRIC_EXPORT_INTERVAL',
+    ]) {
+      expect(parsed[key], key).toBeUndefined();
+    }
+    expect(loadTelemetryConfig(parsed).exporter).toBe('none');
   });
 });

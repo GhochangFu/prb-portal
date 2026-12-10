@@ -10,6 +10,7 @@ export interface AppConfig {
   port: number;
   centralDatabaseUrl: string;
   redisUrl: string;
+  redisQueueUrl: string; // REDIS_QUEUE_URL; not set or empty: the value of REDIS_URL (design §15)
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug';
   // The number of reverse proxies in front of the API whose X-Forwarded-For is trusted (0 to 10).
   trustProxyHops: number;
@@ -57,6 +58,11 @@ function urlWithScheme(schemes: readonly string[]) {
   });
 }
 
+// The rule of REDIS_URL and REDIS_QUEUE_URL: a redis:// or rediss:// (TLS) URL with a host.
+export function redisUrlSchema() {
+  return urlWithScheme(['redis:', 'rediss:']);
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   API_GROUP: z.enum(['candidate', 'admin']),
@@ -66,7 +72,12 @@ const schema = z.object({
     .transform(Number)
     .refine((port) => port <= 65535),
   CENTRAL_DATABASE_URL: urlWithScheme(['postgres:', 'postgresql:']),
-  REDIS_URL: urlWithScheme(['redis:', 'rediss:']),
+  REDIS_URL: redisUrlSchema(),
+  // Not set or empty: the queues use REDIS_URL. A value of only spaces is not empty.
+  REDIS_QUEUE_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    redisUrlSchema().optional(),
+  ),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug']),
   // A whole number from 0 to 10. The default is 0 (no proxy: X-Forwarded-For is not used).
   TRUST_PROXY_HOPS: z
@@ -90,6 +101,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     port: s.PORT,
     centralDatabaseUrl: s.CENTRAL_DATABASE_URL,
     redisUrl: s.REDIS_URL,
+    redisQueueUrl: s.REDIS_QUEUE_URL ?? s.REDIS_URL,
     logLevel: s.LOG_LEVEL,
     trustProxyHops: s.TRUST_PROXY_HOPS === undefined ? 0 : Number(s.TRUST_PROXY_HOPS),
   };

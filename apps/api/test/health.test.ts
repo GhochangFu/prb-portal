@@ -42,7 +42,7 @@ describe('health when a dependency is down', () => {
     expect(res.body).toEqual({
       status: 'error',
       group: 'candidate',
-      checks: { postgres: 'up', redis: 'down' },
+      checks: { postgres: 'up', redis: 'down', queueRedis: 'down' },
     });
     expectNoDetail(res.text);
     expect(res.text).not.toContain(String(redis.getPort()));
@@ -60,7 +60,7 @@ describe('health when a dependency is down', () => {
     expect(res.body).toEqual({
       status: 'error',
       group: 'candidate',
-      checks: { postgres: 'down', redis: 'up' },
+      checks: { postgres: 'down', redis: 'up', queueRedis: 'up' },
     });
     expect(res.text).not.toContain(DB_PASSWORD);
     expectNoDetail(res.text);

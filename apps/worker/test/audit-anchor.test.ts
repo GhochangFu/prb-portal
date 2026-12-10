@@ -385,6 +385,8 @@ describe('the queue audit-anchor of the worker', () => {
       backoff: { type: 'exponential', delay: 60_000 },
       removeOnComplete: { count: 1000 },
       removeOnFail: { count: 5000 },
+      // A scheduled job starts its own trace (R1-40, planner decision P10).
+      telemetry: { omitContext: true },
     });
     // The next run: in less than 1 hour, at minute 5 of an IST hour (UTC minute 35).
     const next = schedulers[0]?.next ?? Number.NaN;

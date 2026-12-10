@@ -24,6 +24,7 @@
   "dependencies": {
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
+    "@prb/telemetry": "workspace:*",
     "kysely": "^0.29.9",
     "zod": "^4.6.7"
   },

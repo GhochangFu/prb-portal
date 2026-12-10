@@ -8,12 +8,15 @@ import { ConfigError, loadConfig, type AppConfig } from '@prb/config';
 import { loadAuditJobsConfig, type AuditJobsConfig } from '@prb/audit';
 import { loadNotifyConfig, type NotifyConfig } from '@prb/notify';
 import { loadSummaryJobsConfig, type SummaryJobsConfig } from '@prb/summary';
+import { loadTelemetryConfig, type TelemetryConfig } from '@prb/telemetry';
 
 export type WorkerConfig = AppConfig & {
   audit: AuditJobsConfig;
   summary: SummaryJobsConfig;
   // Null: the notification worker is off (no adapter setting).
   notify: NotifyConfig | null;
+  // OTEL_EXPORTER_OTLP_ENDPOINT, TELEMETRY_EXPORTER, OTEL_METRIC_EXPORT_INTERVAL (R1-40).
+  telemetry: TelemetryConfig;
 };
 
 function variablesOf(load: () => unknown): string[] {
@@ -44,6 +47,7 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     ...variablesOf(() => loadAuditJobsConfig(env)),
     ...variablesOf(() => loadSummaryJobsConfig(env)),
     ...variablesOf(() => loadNotify(env)),
+    ...variablesOf(() => loadTelemetryConfig(env)),
   ];
   if (variables.length > 0) throw new ConfigError(variables);
   return {
@@ -51,5 +55,6 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     audit: loadAuditJobsConfig(env),
     summary: loadSummaryJobsConfig(env),
     notify: loadNotify(env),
+    telemetry: loadTelemetryConfig(env),
   };
 }

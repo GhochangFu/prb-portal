@@ -34,6 +34,7 @@ console.
 | `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).            |
 | `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`) and the read functions of the recorded versions. |
 | `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                         |
+| `packages/telemetry`    | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").               |
 | `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                |
 | `packages/duplicates`   | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).              |
 | `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                         |
@@ -128,7 +129,9 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    curl -s localhost:3000/health
    ```
 
-   Expected: `{"status":"ok","group":"candidate","checks":{"postgres":"up","redis":"up"}}`.
+   Expected: `{"status":"ok","group":"candidate","checks":{"postgres":"up","redis":"up","queueRedis":"up"}}`.
+   `queueRedis` is the Redis of `REDIS_QUEUE_URL` (R1-39). The admin group adds no job, so its
+   body has no `queueRedis`. The worker has no health endpoint.
 
    Start the OTP service (port `OTP_PORT`) and check it:
 
@@ -137,7 +140,8 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    curl -s localhost:3100/health
    ```
 
-   Expected: `{"status":"ok","service":"otp","checks":{"redis":"up"}}`.
+   Expected: `{"status":"ok","service":"otp","checks":{"redis":"up","queueRedis":"up"}}`. The status
+   is `503` when one of the 2 checks is `down`.
 
    The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
    pages need `CANDIDATE_API_URL`, the origin of the candidate group (see
@@ -151,24 +155,26 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
 
 ## Settings
 
-| Variable                                    | Values                                                                    |
-| ------------------------------------------- | ------------------------------------------------------------------------- |
-| `NODE_ENV`                                  | `development`, `test` or `production`                                     |
-| `API_GROUP`                                 | `candidate` or `admin`                                                    |
-| `PORT`                                      | 1 to 65535                                                                |
-| `CENTRAL_DATABASE_URL`                      | `postgres://` or `postgresql://` URL                                      |
-| `REDIS_URL`                                 | `redis://` or `rediss://` (TLS) URL                                       |
-| `LOG_LEVEL`                                 | `fatal`, `error`, `warn`, `info` or `debug`                               |
-| `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database. |
-| `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.            |
-| `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.            |
-| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.     |
-| `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                      |
-| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.         |
-| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).     |
+| Variable                                    | Values                                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                  | `development`, `test` or `production`                                                              |
+| `API_GROUP`                                 | `candidate` or `admin`                                                                             |
+| `PORT`                                      | 1 to 65535                                                                                         |
+| `CENTRAL_DATABASE_URL`                      | `postgres://` or `postgresql://` URL                                                               |
+| `REDIS_URL`                                 | `redis://` or `rediss://` (TLS) URL                                                                |
+| `REDIS_QUEUE_URL`                           | `redis://` or `rediss://` (TLS) URL of the Redis of the job queues. Not set or empty: `REDIS_URL`. |
+| `LOG_LEVEL`                                 | `fatal`, `error`, `warn`, `info` or `debug`                                                        |
+| `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database.                          |
+| `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.                                     |
+| `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.                                     |
+| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.                              |
+| `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                                               |
+| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.                                  |
+| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).                              |
 
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
-settings of the staff accounts are in [Staff accounts](#staff-accounts).
+settings of the staff accounts are in [Staff accounts](#staff-accounts). The telemetry settings are
+in [Telemetry](#telemetry).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
@@ -799,8 +805,10 @@ and no limit, and adds no job. `GET /health` needs no `Origin`.
 
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
 environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
-`NODE_ENV`, `REDIS_URL`, `LOG_LEVEL`, `TRUST_PROXY_HOPS` and `PORTAL_ORIGIN`; its only database setting is
-`OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The candidate group
+`NODE_ENV`, `REDIS_URL`, `REDIS_QUEUE_URL`, `LOG_LEVEL`, `TRUST_PROXY_HOPS` and `PORTAL_ORIGIN`; its only database setting is
+`OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The OTP service, the
+candidate group and the worker must have the same `REDIS_QUEUE_URL` (or all 3 have none). If not,
+a job waits on a Redis that no worker reads. The candidate group
 of the API reads the OTP settings too (owner answer Q1). It uses the 2 keys, the 10
 `OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
@@ -864,6 +872,8 @@ token: `<recipient hash>` and `<token hash>` are HMAC-SHA256 values with `OTP_HM
   a TTL.
 - Redis must run without cluster mode (or with 1 shard) and with the policy `noeviction`. A
   restart without persistence removes the limits and the open codes (R1-33).
+- The `otp:*` keys are on the Redis of `REDIS_URL`. The keys `<prefix>:notification:*` and all
+  other BullMQ keys are on the Redis of `REDIS_QUEUE_URL` (R1-39).
 
 ### The queue and the retry rule
 
@@ -1233,7 +1243,8 @@ each robot through and only runs with `NODE_ENV` `development` or `test`.
 ### Redis keys
 
 The account keys use the Redis of `REDIS_URL` (also the R1-05 `otp:*` keys, through the OTP code
-of the candidate group). A key never holds a mobile number, an e-mail address, an account ID, an
+of the candidate group). The keys `<prefix>:notification:*` and all other BullMQ keys are on the
+Redis of `REDIS_QUEUE_URL` (R1-39). A key never holds a mobile number, an e-mail address, an account ID, an
 IP address or a token in clear: `<h>` is the hex HMAC-SHA256 with `SESSION_HMAC_KEY` (the `sess`,
 `reg`, `login`, `contact` and `pwchange` keys) or with `BOT_CHECK_HMAC_KEY` (the `bot` keys). The
 clock of the service decides each end (a time in the value); the Redis TTL is for the clean-up only
@@ -2306,6 +2317,75 @@ test candidates whose engine result differs from the legacy result (at most 10 i
 number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
 of the root is not valid (1 line on stderr for each error).
 
+## Telemetry
+
+The API groups, the OTP service and the worker send traces and metrics with OpenTelemetry
+(`@prb/telemetry`, R1-40) over OTLP HTTP to a collector. The 2 web apps send no telemetry yet.
+
+| Variable                      | Values                                                                                                                                                                                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | The base URL of the collector: `http://` or `https://`, a host, an optional port and path, no user name and no password. The service sends to `<endpoint>/v1/traces` and `<endpoint>/v1/metrics`. Not set or empty: no telemetry.              |
+| `TELEMETRY_EXPORTER`          | `otlp`, `console` or `none`. Not set or empty: `otlp` with an endpoint, else `none`. `console` writes the spans to the standard error and is for development only (`NODE_ENV` `development` or `test`). `otlp` with no endpoint: no telemetry. |
+| `OTEL_METRIC_EXPORT_INTERVAL` | Milliseconds between 2 metric exports, 1000 to 300000. Default 60000.                                                                                                                                                                          |
+
+A bad setting stops the service with exit code 1. The message names the variable and never shows
+a value. With no endpoint the service runs and sends nothing. In production it writes 1 warn line
+`telemetry_disabled`. The other `OTEL_EXPORTER_OTLP_*` variables are not supported.
+
+A collector that is down does not stop a service. Spans are lost after the buffer is full. At a
+stop (`SIGTERM` or `SIGINT`) a service sends its last spans (5 s at most), then exits with code 0.
+
+### Service names
+
+The resource attribute `service.name` is `prb-api-candidate` (the candidate group),
+`prb-api-admin` (the admin group), `prb-otp` (the OTP service) or `prb-worker` (the worker).
+
+### Traces
+
+- A request starts a new trace. The headers `traceparent`, `tracestate` and `baggage` of a caller
+  are not used. An answer has no trace header.
+- Each request has 1 `SERVER` span, also `GET /health`. A query of PostgreSQL and a command of
+  Redis in the request have a `CLIENT` span.
+- A job carries the trace context in its options, not in its data. The worker continues the trace
+  of the request that added the job: the `PRODUCER` span of the add is the parent of the `CONSUMER`
+  span of each try. A scheduled job starts its own trace. Baggage does not go to a job.
+- The span attributes come from fixed lists:
+  - `SERVER` span: `http.request.method`, `http.route` (only when a route matched),
+    `http.response.status_code`, `url.path` (only for a route with no parameter), `error.type`
+    (only for a `5xx` status).
+  - PostgreSQL span: `db.system.name` `postgresql`, `db.query.text` (the SQL text with `$1`
+    parameters, never a value).
+  - Redis span: `db.system.name` `redis`, `db.operation.name` (the command name, never a key or an
+    argument).
+  - Job span: `messaging.system` `bullmq`, `messaging.destination.name`,
+    `messaging.operation.name`, `prb.job.name`, `bullmq.job.id`, `bullmq.job.attempts.made`. A
+    failed try has the status `ERROR` and 1 event `exception` with the error name, never the
+    message.
+  - Summary copy span `summary.copy.drive`: `prb.drive`, `prb.summary.processed`,
+    `prb.summary.written`.
+
+### Log fields
+
+A log line written in a span has `trace_id`, `span_id` and `trace_flags`. With no telemetry a line
+has none of them.
+
+### Metrics
+
+| Metric                         | Type and unit  | Attributes                                                                                                                                                               |
+| ------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `http.server.request.duration` | histogram, `s` | `http.request.method`, `http.route` (the route template, for example `/candidate/v1/masters/districts/:code/police-stations`), `http.response.status_code`, `error.type` |
+| `prb.worker.job.duration`      | histogram, `s` | `prb.queue`, `prb.job.name` (`other` for a name the worker does not know), `prb.job.result` (`completed` or `failed`)                                                    |
+
+A path with no route has no `http.route`. No metric attribute holds a mobile number, an e-mail
+address, an IP address, a name or an ID.
+
+### The rule for developers
+
+An attribute key is a fixed text. An attribute value is never a value of a request body, a row or
+a job. No span and no log line holds an OTP, a password, a TOTP secret or code, a recovery code, an
+Aadhaar number, a cookie or a token; the tests of `apps/api/test/telemetry` run the real flows and
+search all outputs for these values, and `packages/repo-tests` checks the source.
+
 ## Database operations (runbook)
 
 1. **No schema migration on a drive during its application window** (owner decision
@@ -2444,6 +2524,16 @@ of the root is not valid (1 line on stderr for each error).
     `CONSOLE_ORIGIN`, `STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` from the secret manager. An
     admin group without them does not start. (c) Run `create-super-admin` 1 time (point 12). The
     candidate group needs none of the new settings.
+
+16. **The Redis of the queues (R1-39).** `REDIS_QUEUE_URL` gives the Redis of the BullMQ queues.
+    It must run without cluster mode (or with 1 shard) and with `maxmemory-policy noeviction`: with
+    another policy Redis can remove a waiting job. Give the same value to the OTP service, the
+    candidate group and the worker. Change the value only when the queues are empty: a job on the
+    old Redis is not moved. The Redis of `REDIS_URL` keeps `noeviction` (points 11 and 13).
+17. **Telemetry (R1-40).** Give `OTEL_EXPORTER_OTLP_ENDPOINT` to the API groups, the OTP service
+    and the worker. The endpoint is a collector in the private network. Do not put a user name or
+    a password in the URL. Check after a deployment that each of the 4 service names
+    (`prb-api-candidate`, `prb-api-admin`, `prb-otp`, `prb-worker`) sends spans.
 
 ## Source control
 

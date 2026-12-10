@@ -32,6 +32,7 @@ function config(): WorkerConfig {
     port: 0,
     centralDatabaseUrl: 'postgres://u:p@localhost:5432/prb_central',
     redisUrl: redis.url,
+    redisQueueUrl: redis.url,
     logLevel: 'error',
     trustProxyHops: 0,
     audit: {
@@ -48,6 +49,7 @@ function config(): WorkerConfig {
     },
     summary: { copyIntervalSeconds: 5, batchSize: 1000 },
     notify: loadNotifyConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
+    telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
   };
 }
 

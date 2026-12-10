@@ -3,7 +3,8 @@
 // registration sequence before each test), the settings S1 with new keys for each test, a fake
 // clock at T0, apps of the candidate group C and of the admin group M (apps/api), apps of the OTP
 // service O (otp/app of apps/otp, planner decision P4) on the same Redis and BullMQ prefix, and
-// the notification worker W of @prb/notify with the fake adapters FS and FE.
+// the notification worker W of @prb/notify with the fake adapters FS and FE. With the option
+// queueRedis 'own' (R1-39), the queues of C, O and W are on a second own Redis (REDIS_QUEUE_URL).
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication, Type } from '@nestjs/common';
 import {
@@ -32,6 +33,12 @@ import {
   type OtpService,
   type Purpose,
 } from '@prb/notify';
+import {
+  startTelemetry,
+  type StartTelemetryOptions,
+  type Telemetry,
+  type TelemetryMemory,
+} from '@prb/telemetry';
 import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
 import {
   accountTestEnv,
@@ -151,11 +158,31 @@ export interface LogRecorder extends NotifyLogger {
   text(): string;
 }
 
+// The service names of the memory handles of the world (R1-40).
+export type ServiceName = StartTelemetryOptions['serviceName'];
+
+// The settings of a handle with no exporter: the memory option of startTelemetry replaces it.
+export const TELEMETRY_OFF = {
+  exporter: 'none',
+  endpoint: null,
+  metricIntervalMs: 60000,
+  warnDisabled: false,
+} as const;
+
 export interface AccountWorld {
   env: Record<string, string>; // S1
+  // The memory of the option telemetry (R1-40), or null without it.
+  memory: TelemetryMemory | null;
+  // The memory handle of the service on the memory, made at the first call (each later call of
+  // the file gives the same handle). undefined without the option telemetry. The world clears the
+  // memory before each test and shuts the handles down after the last test of the file.
+  handle(service: ServiceName): Telemetry | undefined;
   pg: AuditWorld; // startAuditWorld() with stateA()
-  redis: Redis;
-  redisUrl: string; // the URL of the own Redis of the test file
+  redis: Redis; // a client of the Redis of REDIS_URL (ra)
+  queueRedis: Redis; // a client of the Redis of the queues (rq); the same client as redis with 'same'
+  ra: OwnRedis; // the Redis of REDIS_URL
+  rq: OwnRedis; // the Redis of the queues: a second own Redis with 'own', else ra
+  redisUrl: string; // the URL of the own Redis of REDIS_URL (ra) of the test file
   fs: FakeSms;
   fe: MemoryEmail;
   queuePrefix: string; // the BullMQ prefix of C, O and W in this test
@@ -167,9 +194,14 @@ export interface AccountWorld {
     hasher?: AccountAppOptions['hasher'];
     modules?: Type[];
     nodeEnv?: 'development' | 'test';
+    // false: no telemetry handle, also with the option telemetry of the world. A handle: this
+    // handle in place of the memory handle (R1-40).
+    telemetry?: false | Telemetry;
   }): Promise<ApiApp>;
-  m(modules?: Type[]): Promise<ApiApp>; // the admin group
-  o(): Promise<OtpApp>; // createApp of 'otp/app' with the real directory (world.pg.otpDirUrl)
+  // The admin group. telemetry: this handle in place of the memory handle (R1-40).
+  m(modules?: Type[], options?: { telemetry?: Telemetry }): Promise<ApiApp>;
+  // createApp of 'otp/app' with the real directory (world.pg.otpDirUrl). telemetry: as in m.
+  o(options?: { telemetry?: Telemetry }): Promise<OtpApp>;
   startW(): Promise<void>;
   idle(): Promise<void>; // startNotificationWorker of @prb/notify
   jobPayloads(): Promise<JobPayload[]>; // the decrypted payloads of the jobs of this test
@@ -201,6 +233,11 @@ export interface AccountWorld {
 }
 
 const CENTRAL = 'prb_central';
+
+// The log level of O: the LOG_LEVEL of the world environment, default info.
+function otpLogLevel(level: string | undefined): 'debug' | 'info' {
+  return level === 'debug' ? 'debug' : 'info';
+}
 const WAIT_STEP_MS = 50;
 const WAIT_LIMIT_MS = 30_000;
 
@@ -237,10 +274,13 @@ function logRecorder(): LogRecorder {
 // (2 s) while that INFO is in flight makes the start of the queue fail, and each later enqueue of
 // C fails too. The meta hash of the queue is no proof: another app with the same prefix (O) can
 // make it.
+// R1-39: the queue has its own client (queueRedis), so the wait is for that client too.
 async function runtimeIdle(app: INestApplication): Promise<void> {
-  const { redis } = app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
-  await until(() => Promise.resolve(redis.status === 'ready'));
-  await redis.ping();
+  const runtime = app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
+  for (const client of [runtime.redis, runtime.queueRedis]) {
+    await until(() => Promise.resolve(client.status === 'ready'));
+    await client.ping();
+  }
 }
 
 // The send function of an app (see ApiApp.send).
@@ -341,34 +381,67 @@ export function randomToken(): string {
 // has no effect. Before each test there is no account and Redis is empty, so each test can run
 // alone. The returned function gives the world of the running test. beforeTest runs before each
 // test after the reset of the accounts and before the watermark of the audit helpers (a world that
-// wraps this world puts its seed rows there).
+// wraps this world puts its seed rows there). queueRedis (R1-39): 'same' (default) puts the queues
+// on the 1 own Redis, as before; 'own' starts a second own Redis for the queues (FLUSHALL before
+// each test too) and gives its URL as REDIS_QUEUE_URL to C, O and W.
 export function useAccountWorld(
   options: {
     realClock?: boolean;
     beforeTest?: (pg: AuditWorld) => Promise<void>;
     drives?: string[]; // more drives of state A (in drive_database, state ready)
+    queueRedis?: 'own' | 'same';
+    // R1-40: C, M and O each get a memory handle on this memory (prb-api-candidate,
+    // prb-api-admin, prb-otp).
+    telemetry?: { memory: TelemetryMemory };
   } = {},
 ): () => AccountWorld {
   let own: OwnRedis | undefined;
   let admin: Redis | undefined;
+  let ownQueue: OwnRedis | undefined;
+  let queueAdmin: Redis | undefined;
   let pgWorld: AuditWorld | undefined;
   let db: Kysely<unknown> | undefined;
   let world: AccountWorld | undefined;
   const closers: (() => Promise<unknown>)[] = [];
+  // The memory handles of the option telemetry: made at the first call, shut down after the last
+  // test of the file (a reader of a shut handle can no longer give its points to the memory).
+  const handles = new Map<ServiceName, Telemetry>();
+  const memory = options.telemetry?.memory ?? null;
+  const handle = (name: ServiceName): Telemetry | undefined => {
+    if (memory === null) return undefined;
+    let made = handles.get(name);
+    if (made === undefined) {
+      made = startTelemetry(TELEMETRY_OFF, { serviceName: name, exporter: 'memory', memory });
+      handles.set(name, made);
+    }
+    return made;
+  };
 
   beforeAll(async () => {
-    const [redis, audit] = await Promise.all([startOwnRedis(), startAuditWorld()]);
+    const [redis, audit, queueRedis] = await Promise.all([
+      startOwnRedis(),
+      startAuditWorld(),
+      options.queueRedis === 'own' ? startOwnRedis() : Promise.resolve(undefined),
+    ]);
     own = redis;
     admin = new Redis(own.url);
     admin.on('error', ignore);
+    if (queueRedis !== undefined) {
+      ownQueue = queueRedis;
+      queueAdmin = new Redis(queueRedis.url);
+      queueAdmin.on('error', ignore);
+    }
     pgWorld = audit;
     await audit.stateA(...(options.drives ?? []));
     db = audit.appDb(CENTRAL);
   });
 
   afterAll(async () => {
+    for (const made of handles.values()) await made.shutdown();
     admin?.disconnect();
+    queueAdmin?.disconnect();
     await own?.stop();
+    await ownQueue?.stop();
     await pgWorld?.stop();
   });
 
@@ -378,9 +451,14 @@ export function useAccountWorld(
     }
     const ownRedis = own;
     const client = admin;
+    const queueRedis = ownQueue ?? ownRedis;
+    const queueClient = queueAdmin ?? client;
     const audit = pgWorld;
     const appDb = db;
     await client.flushall();
+    if (queueClient !== client) await queueClient.flushall();
+    // Each test starts with no span and no point in the memory.
+    memory?.clear();
     // No account and a new registration sequence: the first account is WBPRB26R0000001. The rows
     // go without a trigger (a test reset, not a change of the portal).
     await audit.guardOff(CENTRAL, async (c) => {
@@ -401,7 +479,7 @@ export function useAccountWorld(
     });
 
     const queuePrefix = `test-${randomUUID()}`;
-    const queueConnection = new Redis(ownRedis.url, { maxRetriesPerRequest: null });
+    const queueConnection = new Redis(queueRedis.url, { maxRetriesPerRequest: null });
     queueConnection.on('error', ignore);
     const queue = openNotificationQueue({ connection: queueConnection, prefix: queuePrefix });
     closers.push(
@@ -416,11 +494,15 @@ export function useAccountWorld(
     let workerStarted = false;
     let otpApp: OtpApp | undefined;
     let service: OtpService | undefined;
+    const telemetryOf = (name: ServiceName): { telemetry?: Telemetry } => {
+      const made = handle(name);
+      return made === undefined ? {} : { telemetry: made };
+    };
 
     // Waits until the queue of the prefix has its meta hash: a Redis dump of a test is made after
     // it.
     const queueReady = () =>
-      until(async () => (await client.exists(`${queuePrefix}:notification:meta`)) === 1);
+      until(async () => (await queueClient.exists(`${queuePrefix}:notification:meta`)) === 1);
 
     const apiEnv = (group: 'candidate' | 'admin', nodeEnv: string): Record<string, string> => ({
       ...w.env,
@@ -429,7 +511,9 @@ export function useAccountWorld(
       PORT: '3000',
       CENTRAL_DATABASE_URL: audit.appUrl,
       REDIS_URL: ownRedis.url,
-      LOG_LEVEL: 'info',
+      ...(queueRedis === ownRedis ? {} : { REDIS_QUEUE_URL: queueRedis.url }),
+      // configure({ LOG_LEVEL }) changes the level of C, M and O (R1-40).
+      LOG_LEVEL: w.env.LOG_LEVEL ?? 'info',
       TRUST_PROXY_HOPS: '1',
       ...(group === 'admin' ? staffTestEnv() : {}),
     });
@@ -467,9 +551,14 @@ export function useAccountWorld(
         NODE_ENV: 'test',
         TRUST_PROXY_HOPS: '1',
       },
+      memory,
+      handle,
       pg: audit,
       redis: client,
       redisUrl: ownRedis.url,
+      queueRedis: queueClient,
+      ra: ownRedis,
+      rq: queueRedis,
       fs,
       fe,
       queuePrefix,
@@ -486,6 +575,11 @@ export function useAccountWorld(
         const logs = new LogCapture();
         const app = await createApp(config, {
           logStream: logs,
+          ...(appOptions.telemetry === false
+            ? {}
+            : appOptions.telemetry === undefined
+              ? telemetryOf('prb-api-candidate')
+              : { telemetry: appOptions.telemetry }),
           ...(appOptions.modules === undefined ? {} : { modules: appOptions.modules }),
           account: {
             now,
@@ -497,16 +591,19 @@ export function useAccountWorld(
         await runtimeIdle(app);
         return api;
       },
-      async m(modules) {
+      async m(modules, mOptions = {}) {
         const config = loadApiConfig(apiEnv('admin', 'test'));
         const logs = new LogCapture();
         const app = await createApp(config, {
           logStream: logs,
+          ...(mOptions.telemetry === undefined
+            ? telemetryOf('prb-api-admin')
+            : { telemetry: mOptions.telemetry }),
           ...(modules === undefined ? {} : { modules }),
         });
         return started(app, logs, false);
       },
-      async o() {
+      async o(oOptions = {}) {
         const env = { ...w.env, NODE_ENV: 'test' };
         const logs = new LogCapture();
         const app = await createOtpApp(
@@ -514,21 +611,29 @@ export function useAccountWorld(
             nodeEnv: 'test',
             port: 3001,
             redisUrl: ownRedis.url,
+            redisQueueUrl: queueRedis.url,
             directoryDatabaseUrl: audit.otpDirUrl,
-            logLevel: 'info',
+            logLevel: otpLogLevel(w.env.LOG_LEVEL),
             trustProxyHops: 1,
             portalOrigin: ORIGIN,
             otp: loadOtpConfig(env),
             botCheck: loadBotCheckConfig(env),
+            telemetry: TELEMETRY_OFF,
           },
-          { logStream: logs, otp: { now, queuePrefix } },
+          {
+            logStream: logs,
+            ...(oOptions.telemetry === undefined
+              ? telemetryOf('prb-otp')
+              : { telemetry: oOptions.telemetry }),
+            otp: { now, queuePrefix },
+          },
         );
         return started(app, logs, true);
       },
       async startW() {
         if (workerStarted) return;
         workerStarted = true;
-        const workerConnection = new Redis(ownRedis.url, { maxRetriesPerRequest: null });
+        const workerConnection = new Redis(queueRedis.url, { maxRetriesPerRequest: null });
         workerConnection.on('error', ignore);
         const worker = await startNotificationWorker({
           connection: workerConnection,

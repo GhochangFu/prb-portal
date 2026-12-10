@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startOwnRedis, type OwnRedis } from './own-redis.js';
 import { dumpRedis } from './redis-dump.js';
+import { testPassword } from './secrets.js';
 
 const savedRedisUrl = process.env.TEST_REDIS_URL;
 const started: OwnRedis[] = [];
@@ -50,6 +51,45 @@ describe('startOwnRedis', () => {
     expect(await withClient(url, (r) => r.ping())).toBe('PONG');
     // No persistence: the data of the stopped server is lost.
     expect(await withClient(url, (r) => r.get('kept'))).toBeNull();
+  });
+});
+
+describe('startOwnRedis with a password', () => {
+  it('TC-R1-39-90 a server with a password refuses a client without it', async () => {
+    // Made at run time (no password text in the repository).
+    const password = testPassword('queue-pw');
+    const own = await startOwnRedis({ password });
+    started.push(own);
+    expect(own.url).not.toContain(password);
+    const withPassword = new Redis(own.url, {
+      lazyConnect: true,
+      connectTimeout: 1000,
+      maxRetriesPerRequest: 0,
+      retryStrategy: () => null,
+      password,
+    });
+    try {
+      await withPassword.connect();
+      expect(await withPassword.ping()).toBe('PONG');
+    } finally {
+      withPassword.disconnect();
+    }
+    // ioredis 6 sends HELLO at the connect: the server answers NOAUTH (an 'error' event), and the
+    // PING rejects.
+    const errors: string[] = [];
+    const withoutPassword = new Redis(own.url, {
+      lazyConnect: true,
+      connectTimeout: 1000,
+      maxRetriesPerRequest: 0,
+      retryStrategy: () => null,
+    });
+    withoutPassword.on('error', (error: Error) => errors.push(error.message));
+    try {
+      await expect(withoutPassword.connect().then(() => withoutPassword.ping())).rejects.toThrow();
+    } finally {
+      withoutPassword.disconnect();
+    }
+    expect(errors.some((message) => message.includes('NOAUTH'))).toBe(true);
   });
 });
 

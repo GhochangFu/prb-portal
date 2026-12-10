@@ -1,6 +1,7 @@
 // The runtime of the candidate accounts (R1-06): 1 pool to prb_central with the login prb_app, 1
-// Redis client, the queue `notification`, the notifier and the OTP services of @prb/notify on the
-// same Redis and keys as apps/otp (owner answer Q1), the gate of the bot check, the password hasher,
+// Redis client for the state (REDIS_URL), 1 Redis client for the queue `notification` (the Redis of
+// REDIS_QUEUE_URL, R1-39), the notifier and the OTP services of @prb/notify on the same Redis and
+// keys as apps/otp (owner answer Q1), the gate of the bot check, the password hasher,
 // the session store, the login lock, the registration drafts, the limit of new contact values and
 // the day limit of the password change.
 // The group never sends a message: the worker sends (owner decision O2).
@@ -23,6 +24,7 @@ import {
   type Notifier,
   type OtpService,
 } from '@prb/notify';
+import { traceRedis, type Telemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import type { CandidateConfig } from '../config.js';
@@ -45,6 +47,8 @@ export interface AccountAppOptions {
   queuePrefix?: string; // the BullMQ prefix
   // Wraps the hash functions (a test counts the calls).
   hasher?: (inner: PasswordHasher) => PasswordHasher;
+  // The telemetry handle of the group (R1-40): the spans of the queue `notification`.
+  telemetry?: Telemetry;
 }
 
 export interface PasswordHasher {
@@ -58,7 +62,8 @@ export interface AccountRuntime {
   config: CandidateConfig;
   now: () => Date;
   db: Kysely<unknown>; // prb_central as prb_app
-  redis: Redis;
+  redis: Redis; // the Redis of REDIS_URL
+  queueRedis: Redis; // the Redis of the queue (REDIS_QUEUE_URL)
   otp: OtpService; // directory: the accounts of the store
   otpDecoy: OtpService; // directory: the empty directory (planner decision P8)
   notifier: Notifier;
@@ -75,11 +80,26 @@ export interface AccountRuntime {
 export interface AccountConnections {
   centralDatabaseUrl: string;
   redisUrl: string;
+  redisQueueUrl: string;
 }
 
 // A Redis command that does not get an answer fails after 2 seconds (as in apps/otp).
 const COMMAND_TIMEOUT_MS = 2000;
 const DUMMY_PASSWORD_BYTES = 32;
+
+// BullMQ waits without a time limit for a client that is not ready (for example with a wrong
+// password of the queue Redis). The add fails after the command time limit (as in apps/otp).
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('the queue Redis does not answer'));
+    }, ms);
+  });
+  return Promise.race([work, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
+}
 
 function ignore(): void {
   // The health check reports a lost Redis. A command that fails gives its error to the route.
@@ -114,18 +134,33 @@ export async function openAccountRuntime(
     parseConnectionUrl(connections.centralDatabaseUrl),
     ACCOUNT_POOL_MAX,
   );
-  const redis = new Redis(connections.redisUrl, {
+  // The client spans of Redis (R1-40): the command name, never an argument.
+  const redis = traceRedis(
+    new Redis(connections.redisUrl, {
+      maxRetriesPerRequest: 1,
+      commandTimeout: COMMAND_TIMEOUT_MS,
+    }),
+  );
+  redis.on('error', ignore);
+  // The Redis of the queue (design §15): its own client with the same time limits.
+  const queueRedis = new Redis(connections.redisQueueUrl, {
     maxRetriesPerRequest: 1,
     commandTimeout: COMMAND_TIMEOUT_MS,
   });
-  redis.on('error', ignore);
+  queueRedis.on('error', ignore);
+  // The PRODUCER spans of the queue (R1-40); undefined with telemetry off.
+  const bullmq = options.telemetry?.bullmq();
   const queue = openNotificationQueue({
-    connection: redis,
+    connection: queueRedis,
     ...(options.queuePrefix === undefined ? {} : { prefix: options.queuePrefix }),
+    ...(bullmq === undefined ? {} : { telemetry: bullmq }),
   });
   queue.on('error', ignore);
   const notifier = createNotifier({
-    queue,
+    queue: {
+      add: (name, data, jobOptions) =>
+        withTimeout(queue.add(name, data, jobOptions), COMMAND_TIMEOUT_MS),
+    },
     jobKey: config.otp.notifyJobKey,
     attempts: config.otp.attempts,
     backoffMs: config.otp.backoffMs,
@@ -137,6 +172,7 @@ export async function openAccountRuntime(
     now,
     db,
     redis,
+    queueRedis,
     otp: createOtpService({ ...otpDeps, directory: createStoreRecipientDirectory(db) }),
     otpDecoy: createOtpService({ ...otpDeps, directory: createEmptyRecipientDirectory() }),
     notifier,
@@ -169,6 +205,7 @@ export async function openAccountRuntime(
       try {
         await queue.close();
       } finally {
+        queueRedis.disconnect();
         redis.disconnect();
         await db.destroy();
       }
