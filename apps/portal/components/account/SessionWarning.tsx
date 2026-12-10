@@ -18,6 +18,9 @@ import { at } from './messages';
 
 /** The warning comes this time before the idle end. */
 const WARNING_SECONDS = 120;
+/** The idle time of a new or extended session (R1-06 default). The page uses it when the first
+ *  read of the session times fails; the reads before the warning and the end correct it. */
+const DEFAULT_IDLE_SECONDS = 1800;
 
 // Tab on the last control of the open dialog goes to the first one, and Shift+Tab on the first one
 // goes to the last one: the focus stays in the dialog (Chromium moves it out of a modal dialog to
@@ -67,16 +70,24 @@ export function SessionWarning(props: { lang: Lang; returnTo: string }): ReactEl
   const check = useCallback(
     async (step: 'start' | 'warn' | 'end'): Promise<void> => {
       const result = await readSessionTimes();
-      if (!result.ok) {
-        if (step === 'end') end();
-        else if (result.kind === 'code' && result.code === 'unauthorized') {
-          clearTimers();
-          setOpen(false);
-          toLogIn();
-        } else if (step === 'warn') setOpen(true); // the timer of the idle end stays
+      let idleSeconds: number;
+      if (result.ok) idleSeconds = result.value.idleExpiresInSeconds;
+      else if (step === 'end') {
+        end();
         return;
+      } else if (result.kind === 'code' && result.code === 'unauthorized') {
+        clearTimers();
+        setOpen(false);
+        toLogIn();
+        return;
+      } else if (step === 'warn') {
+        setOpen(true); // the timer of the idle end stays
+        return;
+      } else {
+        // The first read failed (timeout, 5xx, network): with no timer the page would never warn
+        // nor end, so it sets the timers from the default idle time.
+        idleSeconds = DEFAULT_IDLE_SECONDS;
       }
-      const idleSeconds = result.value.idleExpiresInSeconds;
       if (idleSeconds <= 0) {
         end();
         return;
