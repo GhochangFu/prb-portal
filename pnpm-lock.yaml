@@ -666,6 +666,18 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/eligibility:
+    dependencies:
+      '@prb/drives':
+        specifier: workspace:*
+        version: link:../drives
+      '@prb/profile':
+        specifier: workspace:*
+        version: link:../profile
+      '@prb/rules':
+        specifier: workspace:*
+        version: link:../rules
+
   packages/http:
     dependencies:
       '@opentelemetry/api':
