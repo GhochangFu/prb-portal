@@ -12,7 +12,7 @@ import {
   type ReactElement,
   type SyntheticEvent,
 } from 'react';
-import { formatNumber, toBengaliDigits } from '../text/format.js';
+import { formatNumber, toAsciiDigits, toBengaliDigits } from '../text/format.js';
 import { t, type Lang } from '../text/i18n.js';
 import { describedBy, ErrorMessage } from './parts.js';
 
@@ -22,6 +22,8 @@ const BOXES = [0, 1, 2, 3, 4, 5] as const;
 export interface OtpInputProps {
   /** The masked number or address that the code went to: "+91 98XXXXX210". */
   sentTo: string;
+  /** Replaces the line "Sent to {number}". For a flow that must not show a recipient. */
+  hint?: string | undefined;
   lang?: Lang | undefined;
   /** The id of box 1: the error summary links to it (ux §10 3.3.1). Default: a generated id. */
   id?: string | undefined;
@@ -103,13 +105,15 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   // digit typed into a filled box 1 gives 2 to 5 digits: only the typed digit stays in box 1.
   function handleInput(index: number, event: SyntheticEvent<HTMLInputElement>): void {
     const input = event.currentTarget;
-    let digits = input.value.replace(/[^0-9]/g, '').slice(0, LENGTH - index);
+    let digits = toAsciiDigits(input.value)
+      .replace(/[^0-9]/g, '')
+      .slice(0, LENGTH - index);
     if (digits.length === LENGTH - index && digits.length > 1) {
       fill(digits, index);
       return;
     }
     if (digits.length > 1) {
-      const typed = (event.nativeEvent as InputEvent).data ?? '';
+      const typed = toAsciiDigits((event.nativeEvent as InputEvent).data ?? '');
       digits = /^[0-9]$/.test(typed) ? typed : digits.slice(-1);
     }
     input.value = digits;
@@ -125,11 +129,11 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   }
 
   // A paste fills the boxes from box 1 with its digits; each other character is dropped, as when
-  // typing ("123456" + a line end, " 123 456 ", "123-456"). A paste with no digit changes nothing.
+  // typing ("123456" + a line end, " 123 456 ", "123-456"). A Bengali digit becomes the ASCII digit
+  // first, in a paste and when typing. A paste with no digit changes nothing.
   function handlePaste(event: ClipboardEvent<HTMLInputElement>): void {
     event.preventDefault();
-    const digits = event.clipboardData
-      .getData('text')
+    const digits = toAsciiDigits(event.clipboardData.getData('text'))
       .replace(/[^0-9]/g, '')
       .slice(0, LENGTH);
     if (digits !== '') fill(digits, 0);
@@ -159,7 +163,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
     <fieldset className="rb-fieldset">
       <legend className="rb-legend">{t(lang, 'otp.legend')}</legend>
       <p className="rb-hint" id={hintId}>
-        {t(lang, 'otp.sentTo', { number: sentTo })}
+        {props.hint ?? t(lang, 'otp.sentTo', { number: sentTo })}
       </p>
       <div className="rb-otp">
         {BOXES.map((index) => (

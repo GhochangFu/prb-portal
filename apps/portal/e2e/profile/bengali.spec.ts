@@ -67,7 +67,7 @@ test.describe('the Bengali profile', () => {
     await expect(rowValue(page, 'personal', bn('profile.field.dateOfBirth'))).toHaveText(
       dateOfBirth,
     );
-    await expect(page.getByText('WBPRB26R0000001', { exact: true })).toBeVisible();
+    await expect(page.locator('main').getByText('WBPRB26R0000001', { exact: true })).toBeVisible();
     await expect(rowValue(page, 'personal', bn('profile.field.aadhaar'))).toContainText(
       'XXXX XXXX 2346',
     );

@@ -113,7 +113,9 @@ async function start(
     ...accountTestEnv(),
     NODE_ENV: 'test',
     TRUST_PROXY_HOPS: '1',
-    BOT_CHECK_ADAPTER: 'fake',
+    // The adapter pow with 8 bits of accountTestEnv(); 5 requests of a device need no challenge
+    // (the default of the bot check, R1-44 planner decision P12).
+    BOT_CHECK_DEVICE_FREE: '5',
     PORTAL_ORIGIN: E2E_ORIGIN,
   };
 
@@ -175,6 +177,7 @@ async function start(
 
   const proxy = await startProxy(PROXY_PORT, {
     api: `http://127.0.0.1:${String(API_PORT)}`,
+    otp: `http://127.0.0.1:${String(OTP_PORT)}`,
     portal: `http://127.0.0.1:${String(PORTAL_PORT)}`,
   });
   stops.unshift(() => proxy.close());

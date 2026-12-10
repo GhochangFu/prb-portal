@@ -13,6 +13,10 @@
     "./name": {
       "types": "./dist/rules/name.d.ts",
       "default": "./dist/rules/name.js"
+    },
+    "./password": {
+      "types": "./dist/rules/password.d.ts",
+      "default": "./dist/rules/password.js"
     }
   },
   "files": [

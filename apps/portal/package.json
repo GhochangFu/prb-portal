@@ -14,6 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@prb/accounts": "workspace:*",
     "@prb/eligibility": "workspace:*",
     "@prb/profile": "workspace:*",
     "@prb/ui": "workspace:*",
@@ -24,7 +25,6 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "^1.65.1",
-    "@prb/accounts": "workspace:*",
     "@prb/audit": "workspace:*",
     "@prb/bot-check": "workspace:*",
     "@prb/db": "workspace:*",

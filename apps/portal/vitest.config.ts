@@ -10,7 +10,13 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['app/**/*.ts', 'components/**/*.ts', 'lib/**/*.ts', 'proxy.ts', 'next.config.ts'],
+      include: [
+        'app/**/*.{ts,tsx}',
+        'components/**/*.{ts,tsx}',
+        'lib/**/*.{ts,tsx}',
+        'proxy.ts',
+        'next.config.ts',
+      ],
       reporter: ['text', 'json-summary', 'lcov'],
       thresholds: { lines: 80 },
     },

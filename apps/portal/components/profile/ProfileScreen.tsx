@@ -8,6 +8,7 @@ import {
   Notice,
   PageHeader,
   formatDate,
+  languageHref,
   t,
   toBengaliDigits,
   type Lang,
@@ -16,8 +17,10 @@ import {
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
+import { ACCOUNT_ROUTES } from '../../lib/account-paths';
 import { SESSION_COOKIE, loadAccount, loadProfile } from '../../lib/candidate-api.server';
 import { logInHref } from '../../lib/profile-paths';
+import { at } from '../account/messages';
 import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
 import { EducationForm } from './EducationForm';
@@ -281,6 +284,14 @@ export function ProfileScreen({
               { label: t(lang, 'profile.field.email'), value: contact.email },
             ]}
           />
+          <p>
+            <Button variant="secondary" href={languageHref(ACCOUNT_ROUTES.changeMobile, lang)}>
+              {at(lang, 'account.contact.changeMobile')}
+            </Button>{' '}
+            <Button variant="secondary" href={languageHref(ACCOUNT_ROUTES.changeEmail, lang)}>
+              {at(lang, 'account.contact.changeEmail')}
+            </Button>
+          </p>
           {edit === 'address' ? (
             <div id="address">
               <AddressForm lang={lang} version={profile.version} address={profile.address} />

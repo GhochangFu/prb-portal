@@ -22,3 +22,20 @@ export function candidateApiUrl(): string {
   }
   return url.origin;
 }
+
+const WHOLE_NUMBER = /^[0-9]+$/;
+
+/**
+ * OTP_MAX_TRIES: the tries of 1 code, the same value as the setting of the OTP service (planner
+ * decision P10). Default 5. Another form than a whole number from 1 to 10 (the range of
+ * loadOtpConfig of @prb/notify) throws.
+ */
+export function otpMaxTries(): number {
+  const value = process.env.OTP_MAX_TRIES;
+  if (value === undefined) return 5;
+  const n = WHOLE_NUMBER.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isSafeInteger(n) || n < 1 || n > 10) {
+    throw new Error('OTP_MAX_TRIES must be a whole number from 1 to 10');
+  }
+  return n;
+}

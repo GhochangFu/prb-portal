@@ -1,8 +1,9 @@
 // The reverse proxy of the portal e2e tests (planner decision P16): 1 origin for the browser. In
 // production the CDN or the ingress does this (design §16.1). A path that starts with
-// /candidate/v1/ goes to the candidate group C, each other path to `next start`. The proxy adds
-// the remote address at the end of X-Forwarded-For and copies each other header, the method, the
-// body and the answer as they are. It has no other logic.
+// /candidate/v1/otp/ goes to the OTP service O, each other path that starts with /candidate/v1/
+// (also /candidate/v1/bot-check/challenge) to the candidate group C, and each other path to
+// `next start`. The proxy adds the remote address at the end of X-Forwarded-For and copies each
+// other header, the method, the body and the answer as they are. It has no other logic.
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
 
 // The ports of the profile tests. The portal (next start) has 3101 (playwright.config.ts), the
@@ -16,6 +17,7 @@ export const E2E_ORIGIN = `http://localhost:${String(PROXY_PORT)}`;
 
 export interface Upstreams {
   api: string; // the origin of C, for example http://127.0.0.1:3104
+  otp: string; // the origin of O, for example http://127.0.0.1:3105
   portal: string; // the origin of next start, for example http://127.0.0.1:3101
 }
 
@@ -24,6 +26,7 @@ export interface StartedProxy {
 }
 
 const API_PREFIX = '/candidate/v1/';
+const OTP_PREFIX = '/candidate/v1/otp/';
 
 function forwardedFor(req: IncomingMessage): string {
   const remote = req.socket.remoteAddress ?? '';
@@ -32,9 +35,15 @@ function forwardedFor(req: IncomingMessage): string {
   return text === undefined || text === '' ? remote : `${text}, ${remote}`;
 }
 
+// The origin of the service of the path.
+function upstreamOf(upstreams: Upstreams, path: string): string {
+  if (path.startsWith(OTP_PREFIX)) return upstreams.otp;
+  return path.startsWith(API_PREFIX) ? upstreams.api : upstreams.portal;
+}
+
 function forward(upstreams: Upstreams, req: IncomingMessage, res: ServerResponse): void {
   const path = req.url ?? '/';
-  const target = new URL(path.startsWith(API_PREFIX) ? upstreams.api : upstreams.portal);
+  const target = new URL(upstreamOf(upstreams, path));
   const headers = { ...req.headers, 'x-forwarded-for': forwardedFor(req) };
   const upstream = request(
     {

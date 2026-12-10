@@ -7,6 +7,7 @@ export {
   formatFileSize,
   formatMoney,
   formatNumber,
+  toAsciiDigits,
   formatPaise,
   toBengaliDigits,
 } from './format.js';
