@@ -72,7 +72,7 @@ describe('tokens.css', () => {
     }
 
     expect(valueOf(block('light'), '--primary')).toBe('#3f6c8c');
-    expect(valueOf(block('dark'), '--primary')).toBe('#9db7c4');
+    expect(valueOf(block('dark'), '--primary')).toBe('#8fbcd8');
     expect(valueOf(block('contrast'), '--primary')).toBe('#ffd23f');
     expect(valueOf(block('light'), '--stitch')).toBe('var(--primary)');
     expect(valueOf(block('light'), '--required-mark')).toBe('var(--danger-text)');

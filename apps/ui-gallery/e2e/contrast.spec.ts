@@ -7,7 +7,7 @@ import { bgOf, open, THEMES, V1280 } from './helpers.js';
 /** The primary link on hover: on-primary on primary-hover (tokens.json). */
 const PRIMARY_HOVER = {
   light: { color: 'rgb(255, 255, 255)', bg: 'rgb(47, 85, 112)' },
-  dark: { color: 'rgb(20, 33, 44)', bg: 'rgb(185, 205, 215)' },
+  dark: { color: 'rgb(20, 33, 44)', bg: 'rgb(169, 204, 226)' },
   contrast: { color: 'rgb(0, 0, 0)', bg: 'rgb(255, 226, 122)' },
 } as const;
 
