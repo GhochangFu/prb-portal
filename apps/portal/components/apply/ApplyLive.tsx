@@ -26,25 +26,21 @@ export const LIVE_ID = 'rb-apply-live';
 /** The id of the heading of the section (FormSection with the id rb-apply-section). */
 export const SECTION_HEADING_ID = 'rb-apply-section-title';
 
-// A request older than this is not used (the page that it was for did not come).
-const REQUEST_MS = 15_000;
-
 interface Settle {
   message: string | undefined;
-  at: number;
 }
 
+// The request of the part that is gone; the next form of a section takes it (1 time).
 let pending: Settle | undefined;
 
 /** Asks the form of the next section to take the focus and to announce the message. */
 export function requestSettle(message?: string): void {
-  pending = { message, at: Date.now() };
+  pending = { message };
 }
 
 function takeSettle(): Settle | undefined {
   const request = pending;
   pending = undefined;
-  if (request === undefined || Date.now() - request.at > REQUEST_MS) return undefined;
   return request;
 }
 
