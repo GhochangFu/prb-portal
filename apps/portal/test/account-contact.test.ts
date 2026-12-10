@@ -330,6 +330,27 @@ describe('the contact change flow', () => {
     expect(headings(f)).not.toContain('Step 2 of 2: verify your new email ID');
   });
 
+  it('TC-R1-44-78 (flow) a server error at the change drops the tokens, goes back to the first step and reads the value again', async () => {
+    // The server may have saved the change before the error (or the time-out): a retry with the
+    // used tokens would get a wrong error, so the page starts again and shows the current value.
+    api.changeContact.mockResolvedValue({ ok: false, kind: 'unavailable' });
+    const f = flow('sms', '9876500001');
+    await toConfirm(f, '9876500021');
+    await click(f, 'Change mobile number');
+    expect(f.container.textContent).toContain(
+      'We do not know if the change is saved. Check the current value above before you try again.',
+    );
+    expect(f.container.textContent).not.toContain('Try again in a few minutes.');
+    expect(field(f).value).toBe('');
+    expect(headings(f)).not.toContain('Confirm the change');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    // The used tokens are not sent again: a new change needs 2 new codes.
+    api.changeContact.mockResolvedValue(CHANGED);
+    await toConfirm(f, '9876500022');
+    expect(api.requestContactOtp).toHaveBeenCalledTimes(4);
+  });
+
   it('TC-R1-44-70 (flow) the send limit shows with the wait', async () => {
     const f = flow('sms', '9876500001');
     await continueWith(f, '9876500024');
