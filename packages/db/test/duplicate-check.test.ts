@@ -1,7 +1,8 @@
 // R1-08 central migration 0010_duplicate_check: the tables duplicate_entry, candidate_link and
 // duplicate_check_work, their rights, the index on the date of birth, the trigger
 // duplicate_check_enqueue on candidate_profile, and the grant with no drive in
-// staff_permission_grant. @prb/db cannot use withAudit (plan change P2 of R1-06), and it cannot
+// staff_permission_grant. R1-50 central migration 0011_candidate_unlink: the 4 unlink columns of
+// candidate_link, their checks and the right of prb_app to set only these columns. @prb/db cannot use withAudit (plan change P2 of R1-06), and it cannot
 // import @prb/audit (that package has @prb/db as a dependency): the chain check of R1-03 is the
 // same SQL compare here (seq, prev_hash and hash of each linked row).
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -22,6 +23,8 @@ import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './suppo
 
 const CENTRAL = 'prb_central';
 const MIGRATION = '0010_duplicate_check';
+const UNLINK_MIGRATION = '0011_candidate_unlink';
+const UNLINK_COLUMNS = ['unlinked_at', 'unlinked_by', 'unlink_reason_code', 'unlink_reason'];
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const TABLES = ['duplicate_entry', 'candidate_link', 'duplicate_check_work'];
@@ -58,6 +61,10 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['entry_id', 'uuid', false],
     ['linked_at', 'timestamp with time zone', false],
     ['linked_by', 'uuid', false],
+    ['unlinked_at', 'timestamp with time zone', true],
+    ['unlinked_by', 'uuid', true],
+    ['unlink_reason_code', 'text', true],
+    ['unlink_reason', 'text', true],
   ],
   duplicate_check_work: [
     ['id', 'bigint', false],
@@ -91,12 +98,13 @@ async function refusal(promise: Promise<unknown>): Promise<{ code: unknown; cons
   };
 }
 
-// The real central files before the duplicate file (names without .sql).
-async function filesBefore(): Promise<string[]> {
+// The real central files before the given file (names without .sql). The default is the duplicate
+// file.
+async function filesBefore(migration: string = MIGRATION): Promise<string[]> {
   return (await readdir(CENTRAL_DIR))
     .filter((file) => file.endsWith('.sql'))
     .map((file) => file.slice(0, -'.sql'.length))
-    .filter((name) => name < MIGRATION)
+    .filter((name) => name < migration)
     .sort();
 }
 
@@ -206,6 +214,54 @@ function insertEntry(
   );
 }
 
+// 1 link row, inserted as prb_migrator with the test actor.
+function insertLink(
+  ua: string,
+  ub: string,
+  entryId: string,
+  staffId: string,
+  id: string = randomUUID(),
+): Promise<unknown> {
+  return asMigrator((client) =>
+    client.query(
+      'insert into candidate_link (id, account_a, account_b, entry_id, linked_at, linked_by) values ($1, $2, $3, $4, now(), $5)',
+      [id, ua, ub, entryId, staffId],
+    ),
+  );
+}
+
+// A confirmed pair: the entry with the status duplicate (decided by staffId) and its link. The 2
+// accounts go in the canonical order. Gives the ID of the entry and the ID of the link.
+async function linkPair(
+  x: string,
+  y: string,
+  staffId: string,
+): Promise<{ entry: string; link: string }> {
+  const [ua, ub] = [x, y].sort();
+  const entry = randomUUID();
+  const link = randomUUID();
+  await insertEntry(
+    ua ?? '',
+    ub ?? '',
+    'duplicate',
+    { at: new Date().toISOString(), by: staffId, reason: 'sql' },
+    entry,
+  );
+  await insertLink(ua ?? '', ub ?? '', entry, staffId, link);
+  return { entry, link };
+}
+
+// All columns of 1 link row (read as the admin).
+async function linkRow(id: string): Promise<Record<string, unknown> | undefined> {
+  return withAdmin(world, CENTRAL, async (client) => {
+    const result = await client.query<Record<string, unknown>>(
+      'select * from candidate_link where id = $1',
+      [id],
+    );
+    return result.rows[0];
+  });
+}
+
 describe('R1-08 the central duplicate check tables', () => {
   it('TC-R1-08-01 the migration makes the 3 tables with their audit triggers, and a second run applies nothing', async () => {
     await world.stateR();
@@ -215,8 +271,10 @@ describe('R1-08 the central duplicate check tables', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    expect(first.lines).toContain('central: applied 1');
+    // R1-50: the unlink file sorts after the duplicate file.
+    expect(first.lines).toContain('central: applied 2');
     expect(first.lines).toContain(`  ${MIGRATION}`);
+    expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
       expect((await historyOf(client)).map((r) => r.name)).toContain(MIGRATION);
@@ -283,7 +341,16 @@ describe('R1-08 the central duplicate check tables', () => {
         expect(await table(name, 'DELETE'), `${name} DELETE`).toBe(false);
         expect(await table(name, 'TRUNCATE'), `${name} TRUNCATE`).toBe(false);
       }
-      expect(await table('candidate_link', 'UPDATE'), 'candidate_link UPDATE').toBe(false);
+      // R1-50: prb_app can update only the 4 unlink columns of candidate_link.
+      const linkUpdatable: string[] = [];
+      for (const [column] of COLUMNS.candidate_link ?? []) {
+        const r = await client.query<{ ok: boolean }>(
+          "select has_column_privilege('public.candidate_link', $1, 'UPDATE') as ok",
+          [column],
+        );
+        if (r.rows[0]?.ok === true) linkUpdatable.push(column);
+      }
+      expect(linkUpdatable).toEqual(UNLINK_COLUMNS);
 
       const updatable: string[] = [];
       for (const [column] of COLUMNS.duplicate_entry ?? []) {
@@ -539,5 +606,198 @@ describe('R1-08 the central duplicate check tables', () => {
       return r.rows.map((row) => row.drive_code);
     });
     expect(rows).toEqual([null, 'drive_a']);
+  });
+});
+
+describe('R1-50 the unlink columns of candidate_link', () => {
+  it('TC-R1-50-01 the migration adds 4 nullable columns, keeps a link of before active, and a second run applies nothing', async () => {
+    await world.stateR();
+    const before = await testFolder('central', {}, undefined, {
+      only: await filesBefore(UNLINK_MIGRATION),
+    });
+    await migrateCentral({ url: world.migratorUrl, migrationsDir: before });
+    const { ua, ub } = await seedPair();
+    const sa1 = await seedStaff();
+    const e12 = await linkPair(ua, ub, sa1);
+
+    const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
+    const first = recordIo();
+    expect(await runCli(['migrate'], env, first)).toBe(0);
+    expect(first.lines).toContain('central: applied 1');
+    expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
+
+    await withAdmin(world, CENTRAL, async (client) => {
+      expect((await historyOf(client)).map((r) => r.name)).toContain(UNLINK_MIGRATION);
+      const columns = await client.query<{ column_name: string; type: string; nullable: boolean }>(
+        "select column_name, data_type as type, is_nullable = 'YES' as nullable from information_schema.columns where table_schema = 'public' and table_name = 'candidate_link' order by ordinal_position",
+      );
+      expect(columns.rows.map((r) => [r.column_name, r.type, r.nullable])).toEqual(
+        COLUMNS.candidate_link,
+      );
+      const problems = await client.query(
+        'select table_name, problem from audit_trigger_problems()',
+      );
+      expect(problems.rows).toEqual([]);
+    });
+    const row = await linkRow(e12.link);
+    expect(row).toMatchObject({
+      account_a: ua,
+      account_b: ub,
+      entry_id: e12.entry,
+      linked_by: sa1,
+      unlinked_at: null,
+      unlinked_by: null,
+      unlink_reason_code: null,
+      unlink_reason: null,
+    });
+
+    const second = recordIo();
+    expect(await runCli(['migrate'], env, second)).toBe(0);
+    expect(second.lines).toContain('central: applied 0');
+  });
+
+  it('TC-R1-50-02 prb_app can update only the 4 unlink columns of a link', async () => {
+    await world.stateC();
+    const { ua, ub } = await seedPair();
+    const sa1 = await seedStaff();
+    const e12 = await linkPair(ua, ub, sa1);
+    const rowBefore = await linkRow(e12.link);
+    expect(Object.keys(rowBefore ?? {})).toHaveLength(10);
+
+    await withLogin(world, APP, CENTRAL, async (client) => {
+      const updatable = async (table: string): Promise<string[]> => {
+        const columns: string[] = [];
+        for (const [column] of COLUMNS[table] ?? []) {
+          const r = await client.query<{ ok: boolean }>(
+            "select has_column_privilege($1, $2, 'UPDATE') as ok",
+            [`public.${table}`, column],
+          );
+          if (r.rows[0]?.ok === true) columns.push(column);
+        }
+        return columns;
+      };
+      expect(await updatable('candidate_link')).toEqual(UNLINK_COLUMNS);
+      expect(await updatable('duplicate_entry')).toEqual([
+        'status',
+        'decided_at',
+        'decided_by',
+        'decision_reason',
+      ]);
+      for (const right of ['DELETE', 'TRUNCATE']) {
+        const r = await client.query<{ ok: boolean }>(
+          "select has_table_privilege('public.candidate_link', $1) as ok",
+          [right],
+        );
+        expect(r.rows[0]?.ok, right).toBe(false);
+      }
+    });
+
+    const app = open(world.appUrl);
+    try {
+      const statements: [string, ReturnType<typeof sql>][] = [
+        ['(a) delete', sql`delete from candidate_link`],
+        ['(b) truncate', sql`truncate candidate_link`],
+        ['(c) update pair', sql`update candidate_link set account_a = account_b`],
+        ['(d) update entry', sql`update candidate_link set entry_id = ${randomUUID()}::uuid`],
+        ['(e) update linked_by', sql`update candidate_link set linked_by = null`],
+        ['(f) update linked_at', sql`update candidate_link set linked_at = now()`],
+      ];
+      for (const [label, statement] of statements) {
+        const result = await refusal(inTestActor(app, (trx) => statement.execute(trx)));
+        expect(result.code, label).toBe('42501');
+      }
+    } finally {
+      await app.destroy();
+    }
+
+    await withAdmin(world, CENTRAL, async (client) => {
+      const read = async (right: string): Promise<boolean | undefined> => {
+        const r = await client.query<{ ok: boolean }>(
+          "select has_table_privilege('prb_read', 'public.candidate_link', $1) as ok",
+          [right],
+        );
+        return r.rows[0]?.ok;
+      };
+      expect(await read('SELECT'), 'prb_read SELECT').toBe(true);
+      for (const right of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) {
+        expect(await read(right), `prb_read ${right}`).toBe(false);
+      }
+      const anyColumn = await client.query<{ ok: boolean }>(
+        "select has_any_column_privilege('prb_read', 'public.candidate_link', 'UPDATE') as ok",
+      );
+      expect(anyColumn.rows[0]?.ok).toBe(false);
+      const owner = await client.query<{ tableowner: string }>(
+        "select tableowner from pg_tables where schemaname = 'public' and tablename = 'candidate_link'",
+      );
+      expect(owner.rows).toHaveLength(1);
+      expect(owner.rows[0]?.tableowner).not.toBe('prb_app');
+    });
+    expect(await linkRow(e12.link)).toEqual(rowBefore);
+  });
+
+  it('TC-R1-50-03 the database refuses a part of an unlink, a bad code and a bad reason, and a change with SQL is in the audit log', async () => {
+    await world.stateC();
+    const c1 = a1();
+    const c2 = a1({
+      registration_no: 'WBPRB26R0000011',
+      name: 'ANANYA MANDAL',
+      mobile: '9876500011',
+      email: 'ananya.mandal@example.test',
+    });
+    const c10 = a1({
+      registration_no: 'WBPRB26R0000010',
+      name: 'TAPAS GHOSH',
+      date_of_birth: '2001-02-03',
+      mobile: '9876500010',
+      email: 'tapas.ghosh@example.test',
+    });
+    await seedAccounts([c1, c2, c10]);
+    const sa1 = await seedStaff();
+    const lid = (await linkPair(c1.id, c2.id, sa1)).link;
+    await linkPair(c2.id, c10.id, sa1);
+    // All 4 columns: $2 unlinked_by, $3 unlink_reason_code, $4 unlink_reason.
+    const all = (by: string, code: string, reason: string): Promise<unknown> =>
+      asMigrator((client) =>
+        client.query(
+          'update candidate_link set unlinked_at = now(), unlinked_by = $2, unlink_reason_code = $3, unlink_reason = $4 where id = $1',
+          [lid, by, code, reason],
+        ),
+      );
+
+    const a = asMigrator((client) =>
+      client.query('update candidate_link set unlinked_at = now() where id = $1', [lid]),
+    );
+    expect((await refusal(a)).code, '(a)').toBe('23514');
+    const b = asMigrator((client) =>
+      client.query(
+        'update candidate_link set unlinked_at = now(), unlinked_by = $2, unlink_reason_code = $3 where id = $1',
+        [lid, sa1, 'other'],
+      ),
+    );
+    expect((await refusal(b)).code, '(b)').toBe('23514');
+    expect((await refusal(all(sa1, 'merge', 'sql'))).code, '(c)').toBe('23514');
+    expect((await refusal(all(sa1, 'other', ''))).code, '(d)').toBe('23514');
+    expect((await refusal(all(sa1, 'other', 'a'.repeat(1001)))).code, '(e)').toBe('23514');
+    expect((await refusal(all(randomUUID(), 'other', 'sql'))).code, '(f)').toBe('23503');
+    await all(sa1, 'other', 'sql');
+
+    const updates = (await changesOf('candidate_link')).filter((c) => c.operation === 'UPDATE');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.db_user).toBe('prb_migrator');
+    expect(updates[0]?.old_row).toMatchObject({
+      id: lid,
+      unlinked_at: null,
+      unlinked_by: null,
+      unlink_reason_code: null,
+      unlink_reason: null,
+    });
+    expect(updates[0]?.new_row).toMatchObject({
+      id: lid,
+      unlinked_by: sa1,
+      unlink_reason_code: 'other',
+      unlink_reason: 'sql',
+    });
+    expect(updates[0]?.new_row?.unlinked_at).not.toBeNull();
+    expect(await chainProblems()).toEqual({ audit_event: 0, audit_change: 0 });
   });
 });
