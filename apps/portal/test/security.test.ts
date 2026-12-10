@@ -34,4 +34,29 @@ describe('security headers', () => {
     expect(nonces[0]).toBeTruthy();
     expect(nonces[0]).not.toBe(nonces[1]);
   });
+
+  it('TC-R1-44-77 (proxy) the account pages are never kept', () => {
+    const pages = [
+      '/sign-up',
+      '/sign-up/done',
+      '/log-in',
+      '/log-out',
+      '/reset-password',
+      '/account/change-mobile',
+      '/account/change-email',
+    ];
+    for (const path of [...pages, ...pages.map((p) => `/bn${p}`)]) {
+      const res = proxy(new NextRequest(`http://localhost${path}`));
+      expect(res.headers.get('Cache-Control'), path).toBe('no-store');
+      expect(scriptSrc(res.headers.get('Content-Security-Policy') ?? ''), path).toMatch(
+        /'nonce-[^']+'/,
+      );
+    }
+    const home = proxy(new NextRequest('http://localhost/'));
+    expect(home.headers.get('Cache-Control')).toBeNull();
+    // The solver of the bot check runs on the main thread: the policy needs no change for it.
+    const csp = home.headers.get('Content-Security-Policy') ?? '';
+    expect(csp).not.toContain('worker-src');
+    expect(csp).toContain("connect-src 'self'");
+  });
 });
