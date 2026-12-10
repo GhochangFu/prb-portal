@@ -63,15 +63,25 @@ const PREPARE_FROM = ['recorded', 'refused', 'recheck_refused'];
 /**
  * The controls of a version page for the staff member: `prepare`, `decide` (approve and refuse),
  * `own_version` (the text for the preparer), `publish` (the link to the confirm page),
- * `recheck_link`, or undefined (no control). The console decides only which controls it shows
- * (allows() of @prb/staff); the admin group decides what is allowed.
+ * `recheck_link`, `recheck_and_publish` (the re-check link and the link to publish again, which
+ * makes a new list after recheck_stale, planner decision P1), or undefined (no control). The
+ * console decides only which controls it shows (allows() of @prb/staff); the admin group decides
+ * what is allowed.
  */
 export function versionControls(
   view: Pick<VersionView, 'state' | 'driveCode' | 'preparedBy'>,
   me: MeView | undefined,
-): 'prepare' | 'decide' | 'own_version' | 'publish' | 'recheck_link' | undefined {
-  if (view.state === 'awaiting_recheck') return 'recheck_link';
-  if (me === undefined || !allowsInDrive(me, 'config.publish', view.driveCode)) return undefined;
+):
+  | 'prepare'
+  | 'decide'
+  | 'own_version'
+  | 'publish'
+  | 'recheck_link'
+  | 'recheck_and_publish'
+  | undefined {
+  const canPublish = me !== undefined && allowsInDrive(me, 'config.publish', view.driveCode);
+  if (view.state === 'awaiting_recheck') return canPublish ? 'recheck_and_publish' : 'recheck_link';
+  if (me === undefined || !canPublish) return undefined;
   if (PREPARE_FROM.includes(view.state)) return 'prepare';
   if (view.state === 'prepared') return view.preparedBy?.id === me.id ? 'own_version' : 'decide';
   return view.state === 'approved' ? 'publish' : undefined;

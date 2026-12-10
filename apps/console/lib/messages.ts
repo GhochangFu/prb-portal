@@ -67,6 +67,8 @@ export const TEXT = {
   approve: 'Approve',
   refuse: 'Refuse',
   publish: 'Publish',
+  // A version that waits for the re-check approval: publish again to make a new list.
+  publishAgain: 'Publish again',
   recheckLink: 'Re-check of the applications',
   decisionHeading: 'Decision of the PRB admin',
   approveRecheck: 'Approve the re-check',
@@ -76,7 +78,10 @@ export const TEXT = {
   contentHashOfVersion: 'Content hash of this version:',
   publishExplain:
     'If the drive has a published version, the applications are checked again. The new version is published when a PRB admin approves the list.',
-  publishNotNow: 'This version cannot be published now. Only an approved version can be published.',
+  publishAgainExplain:
+    'The applications are checked again and a new list replaces the list that waits. The new version is published when a PRB admin approves the new list.',
+  publishNotNow:
+    'This version cannot be published now. Only an approved version, or a version that waits for the re-check approval, can be published.',
 } as const;
 
 // A version that waits for the re-check approval, and its re-check: the 2 pages show 1 text.

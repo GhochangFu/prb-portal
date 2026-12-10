@@ -138,11 +138,20 @@ function Controls({
         </Button>
       </div>
     );
-  } else if (kind === 'recheck_link') {
+  } else if (kind === 'recheck_link' || kind === 'recheck_and_publish') {
     controls = (
-      <p>
-        <a href={`${path}/recheck`}>{TEXT.recheckLink}</a>
-      </p>
+      <>
+        <p>
+          <a href={`${path}/recheck`}>{TEXT.recheckLink}</a>
+        </p>
+        {kind === 'recheck_link' ? null : (
+          <div className="rb-actions">
+            <Button variant="secondary" href={`${path}/publish`}>
+              {TEXT.publishAgain}
+            </Button>
+          </div>
+        )}
+      </>
     );
   }
   if (controls === null) return null;
