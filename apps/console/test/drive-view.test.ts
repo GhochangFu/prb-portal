@@ -8,6 +8,7 @@ import {
   formatFeeDifference,
   formatIstDateTime,
   noticeOf,
+  readNotice,
   reasonError,
   REASON_MAX,
   stateWord,
@@ -174,5 +175,25 @@ describe('drive configuration texts and formats', () => {
     expect(reasonError('ক'.repeat(1000))).toBeNull();
     expect(reasonError('ক'.repeat(1001))).toBe('reason_too_long');
     expect(reasonError('😀'.repeat(1000))).toBeNull();
+  });
+
+  it('TC-R1-29-79 (page) the notice and the version of a page come from a closed list and a pattern', () => {
+    expect(readNotice({ notice: 'changed' })).toEqual({ notice: 'changed' });
+    expect(readNotice({ notice: 'published' })).toEqual({ notice: 'published' });
+    expect(readNotice({ notice: ['approved', 'refused'] })).toEqual({ notice: 'approved' });
+    expect(readNotice({ notice: 'in_progress', v: '2' })).toEqual({
+      notice: 'in_progress',
+      version: 2,
+    });
+    // A version that does not have the form of a version: the notice has no version.
+    for (const v of ['0', '02', '1234567', '2x', '<b>', undefined]) {
+      expect(readNotice({ notice: 'in_progress', v }), String(v)).toEqual({
+        notice: 'in_progress',
+      });
+    }
+    for (const notice of ['', 'Changed', 'toString', '__proto__', '<script>', 'internal_error']) {
+      expect(readNotice({ notice, v: '2' }), notice).toBeUndefined();
+    }
+    expect(readNotice({})).toBeUndefined();
   });
 });
