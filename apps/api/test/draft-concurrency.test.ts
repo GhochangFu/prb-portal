@@ -132,6 +132,8 @@ describe('requests at the same time on 1 draft', () => {
       expect(row?.saved_sections).toEqual(
         ['personal', 'service', 'education'].filter((id) => id === 'service' || id === won[0]),
       );
+      // The values of the refused section are not stored either.
+      expect(row?.field_values).toStrictEqual({ ...P1_FORM, ...SVC_N, ...won[1] });
       expect((await auditOf(w, made.id)).events).toHaveLength(3);
 
       // The refused section with the new version.

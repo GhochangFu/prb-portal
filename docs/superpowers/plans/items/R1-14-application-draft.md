@@ -126,7 +126,7 @@ that only `@prb/ui` can fix, so `@prb/ui` gets small backward-compatible changes
 gets optional `hint` and `autoComplete` props (a service date is not a birth date, WCAG 1.3.5);
 `pageTitle` gets an optional `lang` (the Bengali error prefix); `.rb-choice` gets the 48 px
 minimum of the design system (this also applies to the radios of the profile forms);
-`.rb-declare-check` keeps its box at the top of a long label. `FormStepFrame` is not changed.
+`.rb-declare-check` keeps its box at the top of a long label; `TextField` accepts `inputMode` `decimal` (a number field with decimals gets the decimal keypad, the other number fields keep `numeric`). The key `title.error` (outside `apply.*`) is the error prefix of the page title that `pageTitle` needs. `FormStepFrame` is not changed.
 
 ## Test case → task
 
