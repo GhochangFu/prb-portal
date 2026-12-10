@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { loadConfig } from '@prb/config';
 import { testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
@@ -87,12 +87,7 @@ describe('database boundaries', () => {
     // Only the provider of the drive connections imports the entry.
     const importers = [...files, ...auditFiles, ...summaryFiles, ...notifyFiles]
       .filter((file) => readFileSync(file, 'utf8').includes(CONNECTIONS_ENTRY))
-      .map((file) =>
-        file
-          .slice(repoRoot.length + 1)
-          .split('\\')
-          .join('/'),
-      );
+      .map((file) => relative(repoRoot, file).split('\\').join('/'));
     expect(importers).toEqual([CONNECTIONS_FILE]);
   });
 });

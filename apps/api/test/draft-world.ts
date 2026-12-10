@@ -185,15 +185,21 @@ export async function draftRow(
   });
 }
 
-// The rows of a table of a drive database, as the superuser.
-export async function driveRows(w: ProfileWorld, code: string, table: string): Promise<Row[]> {
-  // Only the fixed table names of the tests.
-  if (!['application_draft', 'application', 'summary_outbox'].includes(table)) {
-    throw new Error(`no table ${table}`);
-  }
+// The rows of a table of a drive database, as the superuser (only the fixed tables of the tests).
+export async function driveRows(
+  w: ProfileWorld,
+  code: string,
+  table: 'application_draft' | 'application' | 'summary_outbox',
+): Promise<Row[]> {
   return withAdmin(w.pg, driveDb(code), async (c) => {
-    const result = await c.query<Row>(`select * from public.${table} order by id`);
-    return result.rows;
+    switch (table) {
+      case 'application_draft':
+        return (await c.query<Row>('select * from public.application_draft order by id')).rows;
+      case 'application':
+        return (await c.query<Row>('select * from public.application order by id')).rows;
+      case 'summary_outbox':
+        return (await c.query<Row>('select * from public.summary_outbox order by id')).rows;
+    }
   });
 }
 
@@ -402,9 +408,10 @@ export function useDraftWorld(): () => ProfileWorld {
   const saved = process.env.CENTRAL_DATABASE_URL;
   let pgWorld: ProfileWorld['pg'] | undefined;
   const world = useDriveListWorld({
-    async beforeTest(pg) {
+    beforeTest(pg) {
       pgWorld = pg;
       process.env.CENTRAL_DATABASE_URL = pg.appUrl;
+      return Promise.resolve();
     },
   });
 

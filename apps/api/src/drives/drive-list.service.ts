@@ -14,7 +14,6 @@
 // (an error of the database or of Redis, then 500). No line has a profile value or a part of a
 // configuration.
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
-import type { CandidateAccount } from '@prb/accounts';
 import { errorFields } from '@prb/audit';
 import { listReadyDrives, readConfigVersion } from '@prb/drive-config/read';
 import {
@@ -23,15 +22,14 @@ import {
   windowOf,
   type DriveListItem,
   type DriveListResponse,
-  type ProfileInput,
 } from '@prb/eligibility';
 import { LOGGER, requestIdOf } from '@prb/http';
-import { buildProfileView, readAddressMasters, readProfileRow } from '@prb/profile';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
+import { profileInputOf } from './profile-input.js';
 
 @Injectable()
 export class DriveListService {
@@ -48,7 +46,7 @@ export class DriveListService {
     try {
       const { account } = await sessionAccountOf(this.runtime, req);
       const now = this.runtime.now();
-      const profile = await this.profileOf(account);
+      const profile = await profileInputOf(this.runtime.db, account);
       const items: DriveListItem[] = [];
       for (const ready of await listReadyDrives(this.runtime.db)) {
         const read = await readConfigVersion(this.runtime.db, ready.driveCode, ready.version);
@@ -99,33 +97,5 @@ export class DriveListService {
       );
       throw new InternalServerErrorException();
     }
-  }
-
-  // The 4 values and the complete sections of the profile view. No other value goes on.
-  private async profileOf(account: CandidateAccount): Promise<ProfileInput> {
-    const { db } = this.runtime;
-    const row = await readProfileRow(db, account.id);
-    const permanent = row?.permanent ?? null;
-    const communication = row?.communication ?? null;
-    const view = buildProfileView({
-      account: {
-        name: account.name,
-        dateOfBirth: account.dateOfBirth,
-        mobile: account.mobile,
-        email: account.email,
-      },
-      row,
-      permanentMasters: permanent === null ? null : await readAddressMasters(db, permanent),
-      communicationMasters:
-        communication === null ? null : await readAddressMasters(db, communication),
-      aadhaar: null,
-    });
-    return {
-      dateOfBirth: view.personal.dateOfBirth,
-      gender: view.personal.gender,
-      category: view.personal.category,
-      permanentStateCode: view.address?.permanent.state.code ?? null,
-      completeSections: view.completeSections,
-    };
   }
 }

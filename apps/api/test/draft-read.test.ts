@@ -8,6 +8,7 @@ import { driveFile } from './drive-list-world.js';
 import {
   P1,
   P3,
+  P4,
   P6,
   P7,
   P8,
@@ -84,9 +85,12 @@ describe('the read of an application draft', () => {
       expect(res.status).toBe(200);
       views.push([code, bodyOf(res)]);
     }
+    // P1 is over the age limit of kp_si_2023 (27 on 1 January 2023): the start refuses an
+    // advisory not_eligible (lead decision L6), so the test uses P4 (born 1998) for this drive.
+    const p4 = await cand(w, c, P4);
     setClock(w, T2);
     c = await w.c();
-    const cookie = await w.login(c, p1.mobile, p1.password);
+    const cookie = await w.login(c, p4.mobile, p4.password);
     expect((await start(c, cookie, 'kp_si_2023')).status).toBe(201);
     const old = await readDraft(c, cookie, 'kp_si_2023');
     expect(old.status).toBe(200);
@@ -104,7 +108,7 @@ describe('the read of an application draft', () => {
         expect(raw.includes(Buffer.from(field.label.bn))).toBe(true);
       }
       // No part of the configuration other than the form.
-      const { form: _form, ...rest } = view;
+      const rest = Object.fromEntries(Object.entries(view).filter(([key]) => key !== 'form'));
       for (const key of keysOf(rest)) expect(FORBIDDEN_KEYS, `${code} ${key}`).not.toContain(key);
       const fee = view.fee as Record<string, unknown> | null;
       if (fee !== null) expect(Object.keys(fee)).toEqual(['onlinePaise']);
