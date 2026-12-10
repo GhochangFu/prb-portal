@@ -24,7 +24,7 @@ import {
   type MatchFields,
 } from '@prb/duplicates';
 import { CodedHttpException, LOGGER } from '@prb/http';
-import { readParentNames } from '@prb/profile';
+import { readParentNames, type ParentNames } from '@prb/profile';
 import { findStaffById, type StaffAccount } from '@prb/staff';
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
@@ -45,6 +45,8 @@ export interface DuplicateCall {
 export interface QueueAccount {
   registrationNo: string;
   name: string;
+  fatherName: string | null;
+  motherName: string | null;
 }
 
 export interface QueueItem {
@@ -62,7 +64,6 @@ export interface QueuePage {
 
 export interface EntryAccount extends QueueAccount {
   dateOfBirth: string;
-  fatherName: string | null;
   registeredAt: string;
 }
 
@@ -105,18 +106,33 @@ function accountsOf(
   return a.registrationNo <= b.registrationNo ? [a, b] : [b, a];
 }
 
-async function identitiesOf(
-  trx: Transaction<unknown>,
-  entries: readonly DuplicateEntry[],
-): Promise<Map<string, AccountIdentity>> {
-  const ids = [...new Set(entries.flatMap((entry) => [entry.accountA, entry.accountB]))];
-  const found = await findAccountIdentities(trx, ids);
-  return new Map(found.map((identity) => [identity.id, identity]));
+interface AccountsOf {
+  identities: Map<string, AccountIdentity>;
+  parents: Map<string, ParentNames>;
 }
 
-const queueAccount = (identity: AccountIdentity): QueueAccount => ({
+// The accounts of the entries and the names of their parents (the read functions of
+// @prb/accounts and @prb/profile: no SQL on their tables here).
+async function accountsOfEntries(
+  trx: Transaction<unknown>,
+  entries: readonly DuplicateEntry[],
+): Promise<AccountsOf> {
+  const ids = [...new Set(entries.flatMap((entry) => [entry.accountA, entry.accountB]))];
+  const found = await findAccountIdentities(trx, ids);
+  return {
+    identities: new Map(found.map((identity) => [identity.id, identity])),
+    parents: await readParentNames(trx, ids),
+  };
+}
+
+const queueAccount = (
+  identity: AccountIdentity,
+  parents: ReadonlyMap<string, ParentNames>,
+): QueueAccount => ({
   registrationNo: identity.registrationNo,
   name: identity.name,
+  fatherName: parents.get(identity.id)?.fatherName ?? null,
+  motherName: parents.get(identity.id)?.motherName ?? null,
 });
 
 // The entry ID as PostgreSQL stores it (lower case). ParseUUIDPipe of the controller also accepts
@@ -154,7 +170,7 @@ export class DuplicateService {
             : { after: { detectedAtText: position.detectedAtText, id: position.id } }),
         });
         const page = rows.slice(0, limit);
-        const identities = await identitiesOf(trx, page);
+        const { identities, parents } = await accountsOfEntries(trx, page);
         const items = page.map((entry): QueueItem => {
           const [a, b] = accountsOf(entry, identities);
           return {
@@ -162,7 +178,7 @@ export class DuplicateService {
             status: entry.status,
             detectedAt: entry.detectedAt.toISOString(),
             score: entry.score,
-            accounts: [queueAccount(a), queueAccount(b)],
+            accounts: [queueAccount(a, parents), queueAccount(b, parents)],
           };
         });
         const last = page.at(-1);
@@ -188,15 +204,11 @@ export class DuplicateService {
       return withAudit(this.runtime.db, context, async (trx) => {
         const entry = await findEntry(trx, id);
         if (entry === undefined) throw duplicateNotFound();
-        const pair = accountsOf(entry, await identitiesOf(trx, [entry]));
-        const parents = await readParentNames(
-          trx,
-          pair.map((identity) => identity.id),
-        );
+        const { identities, parents } = await accountsOfEntries(trx, [entry]);
+        const pair = accountsOf(entry, identities);
         const [a, b] = pair.map((identity): EntryAccount => ({
-          ...queueAccount(identity),
+          ...queueAccount(identity, parents),
           dateOfBirth: identity.dateOfBirth,
-          fatherName: parents.get(identity.id)?.fatherName ?? null,
           registeredAt: identity.registeredAt.toISOString(),
         })) as [EntryAccount, EntryAccount];
         return {
