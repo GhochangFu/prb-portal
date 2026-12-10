@@ -141,6 +141,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'approveVersion',
       'collectRecheck',
       'compareVersions',
+      'labelsOf',
       'listDriveStates',
       'listVersions',
       'planPublish',
