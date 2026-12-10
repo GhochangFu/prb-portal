@@ -2091,22 +2091,22 @@ The console checks `ADMIN_API_URL` at its first use, not at the start: the healt
 
 ### The pages of the console
 
-| Page                                  | Content                                                                                                                                             |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`                            | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice. |
-| `/sign-in/code`                       | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                        |
-| `/sign-in/set-up`                     | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                             |
-| `/sign-in/recovery-codes`             | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                           |
-| `/account/password`                   | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                  |
-| `/dashboard`                          | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                       |
-| `/drives`                             | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                               |
-| `/drives/<code>`                      | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                  |
-| `/drives/<code>/compare`              | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                |
-| `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of the stored test candidates and the action controls.      |
-| `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version.                                                                                             |
-| `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                 |
-| `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                        |
-| `/`                                   | The home page with the navigation of the role.                                                                                                      |
+| Page                                  | Content                                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sign-in`                            | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                               |
+| `/sign-in/code`                       | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                      |
+| `/sign-in/set-up`                     | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                           |
+| `/sign-in/recovery-codes`             | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                         |
+| `/account/password`                   | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                |
+| `/dashboard`                          | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                     |
+| `/drives`                             | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                             |
+| `/drives/<code>`                      | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                |
+| `/drives/<code>/compare`              | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                              |
+| `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls. |
+| `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                      |
+| `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                               |
+| `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                      |
+| `/`                                   | The home page with the navigation of the role.                                                                                                                                                    |
 
 - `proxy.ts` checks each page request. A page with no session cookie gives `303` to
   `/sign-in?returnTo=<path>`. A session that ended adds `&notice=session-ended` and clears the
