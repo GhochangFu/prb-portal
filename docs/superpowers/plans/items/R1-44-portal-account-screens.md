@@ -52,62 +52,62 @@ The Review Focus of the build plan has no line that names R1-44. Two lines name 
 
 ## Decisions of the planner
 
-| No. | Decision | Reason |
-| --- | -------- | ------ |
-| P1 | The texts of the account screens are in `apps/portal/i18n/account.en.json` and `apps/portal/i18n/account.bn.json`, not in `packages/ui/i18n/*.json`. | The sessions of R1-13 and R1-24 add keys to the shared files at the same time. See owner question Q6. |
-| P2 | The header of the shell gets `user` from the root layout when the request has a session cookie. | Without it, a logged-in candidate has no `Log out` control (design §7: shared computers), and TC-R1-44-40 fails. The call is `GET /candidate/v1/account`, 1 time for each request (`cache` of React). An error gives no `user` and never an error page. |
-| P3 | `/sign-up`, `/log-in` and `/reset-password` (and `/bn/...`) use `flow` of `PortalShell`: the header has only the brand, and there is no navigation (ux §7, mockups p02 to p06, p22). `/sign-up/done`, `/log-out` and `/account/*` have the full header. | ux §7. On `/sign-up/done` the candidate is logged in and must see `Log out`. |
-| P4 | Log-out has 2 steps: the header link `Log out` opens `/log-out`; the button `Log out` on that page sends `DELETE /candidate/v1/session`. A `GET /log-out` never ends a session. | Lead brief; TC-R1-44-50. See owner question Q7. |
-| P5 | The bot check solver runs on the main thread in time slices of 12 ms, with a small synchronous SHA-256. No Web Worker. | The CSP of `proxy.ts` has `script-src ... 'strict-dynamic'` and no `worker-src`; a worker needs a CSP change. The solver hashes the prefix `<challenge>:` 1 time and each nonce costs 1 or 2 block steps, so 18 bits (about 262 000 hashes) takes a few seconds on a slow phone and the page stays usable. |
-| P6 | The browser checks of the name and the password import `normalizeName` from `@prb/accounts/name` and `normalizePassword`, `checkPasswordRules` from the new sub-path `@prb/accounts/password`. The checks of the date of birth, the mobile number, the email ID and the log-in text are portal code with parity tests against `@prb/accounts` and `@prb/notify`. | `@prb/accounts/name` exists (R1-12 uses it). `rules/password.ts` imports only `errors.ts`, so it is safe for a browser. `rules/date-of-birth.ts`, `rules/login.ts` and `recipient.ts` of `@prb/notify` import Node.js code. TC-R1-12-64 forbids a copy of the NFC step in the portal. The new sub-path changes only `packages/accounts/package.json`. |
-| P7 | The log-in page gets its notice from the query: `notice=logged-out` or `notice=session-ended` (a closed list). | No storage is used. The value is not a secret. |
-| P8 | A button that cannot act (no tries left) has `aria-disabled="true"`, not `disabled`. A click sends nothing. | Design system: "Never disable a submit button" (`Button.tsx`); the button keeps the focus. |
-| P9 | Each submit button is `disabled` until the page is hydrated, and a `noscript` text tells the candidate to turn on JavaScript. | With no JavaScript, a native submit can put a field in a URL or send a password to the portal server (TC-R1-44-38). |
-| P10 | The portal counts the tries left from the `422 otp_invalid` answers and the portal setting `OTP_MAX_TRIES` (default 5). | The R1-06 API does not give the tries left. See owner question Q8. |
-| P11 | The session warning (p21) is in this item, for `/account/change-mobile` and `/account/change-email` only. At the end of the idle time the page sends `DELETE /candidate/v1/session` and goes to the log-in page. | TC-R1-44-48; owner question Q2. |
-| P12 | The e2e services use the bot check adapter `pow` with 8 bits, `BOT_CHECK_DEVICE_FREE` 5 and `BOT_CHECK_IP_FREE` 1000. | The browser solver does the real proof of work; the fake adapter accepts only the nonce `pass`. `world.reset()` empties Redis before each test, so the R1-12 tests stay below the limit. |
+| No. | Decision                                                                                                                                                                                                                                                                                                                                                         | Reason                                                                                                                                                                                                                                                                                                                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | The texts of the account screens are in `apps/portal/i18n/account.en.json` and `apps/portal/i18n/account.bn.json`, not in `packages/ui/i18n/*.json`.                                                                                                                                                                                                             | The sessions of R1-13 and R1-24 add keys to the shared files at the same time. See owner question Q6.                                                                                                                                                                                                                                                 |
+| P2  | The header of the shell gets `user` from the root layout when the request has a session cookie.                                                                                                                                                                                                                                                                  | Without it, a logged-in candidate has no `Log out` control (design §7: shared computers), and TC-R1-44-40 fails. The call is `GET /candidate/v1/account`, 1 time for each request (`cache` of React). An error gives no `user` and never an error page.                                                                                               |
+| P3  | `/sign-up`, `/log-in` and `/reset-password` (and `/bn/...`) use `flow` of `PortalShell`: the header has only the brand, and there is no navigation (ux §7, mockups p02 to p06, p22). `/sign-up/done`, `/log-out` and `/account/*` have the full header.                                                                                                          | ux §7. On `/sign-up/done` the candidate is logged in and must see `Log out`.                                                                                                                                                                                                                                                                          |
+| P4  | Log-out has 2 steps: the header link `Log out` opens `/log-out`; the button `Log out` on that page sends `DELETE /candidate/v1/session`. A `GET /log-out` never ends a session.                                                                                                                                                                                  | Lead brief; TC-R1-44-50. See owner question Q7.                                                                                                                                                                                                                                                                                                       |
+| P5  | The bot check solver runs on the main thread in time slices of 12 ms, with a small synchronous SHA-256. No Web Worker.                                                                                                                                                                                                                                           | The CSP of `proxy.ts` has `script-src ... 'strict-dynamic'` and no `worker-src`; a worker needs a CSP change. The solver hashes the prefix `<challenge>:` 1 time and each nonce costs 1 or 2 block steps, so 18 bits (about 262 000 hashes) takes a few seconds on a slow phone and the page stays usable.                                            |
+| P6  | The browser checks of the name and the password import `normalizeName` from `@prb/accounts/name` and `normalizePassword`, `checkPasswordRules` from the new sub-path `@prb/accounts/password`. The checks of the date of birth, the mobile number, the email ID and the log-in text are portal code with parity tests against `@prb/accounts` and `@prb/notify`. | `@prb/accounts/name` exists (R1-12 uses it). `rules/password.ts` imports only `errors.ts`, so it is safe for a browser. `rules/date-of-birth.ts`, `rules/login.ts` and `recipient.ts` of `@prb/notify` import Node.js code. TC-R1-12-64 forbids a copy of the NFC step in the portal. The new sub-path changes only `packages/accounts/package.json`. |
+| P7  | The log-in page gets its notice from the query: `notice=logged-out` or `notice=session-ended` (a closed list).                                                                                                                                                                                                                                                   | No storage is used. The value is not a secret.                                                                                                                                                                                                                                                                                                        |
+| P8  | A button that cannot act (no tries left) has `aria-disabled="true"`, not `disabled`. A click sends nothing.                                                                                                                                                                                                                                                      | Design system: "Never disable a submit button" (`Button.tsx`); the button keeps the focus.                                                                                                                                                                                                                                                            |
+| P9  | Each submit button is `disabled` until the page is hydrated, and a `noscript` text tells the candidate to turn on JavaScript.                                                                                                                                                                                                                                    | With no JavaScript, a native submit can put a field in a URL or send a password to the portal server (TC-R1-44-38).                                                                                                                                                                                                                                   |
+| P10 | The portal counts the tries left from the `422 otp_invalid` answers and the portal setting `OTP_MAX_TRIES` (default 5).                                                                                                                                                                                                                                          | The R1-06 API does not give the tries left. See owner question Q8.                                                                                                                                                                                                                                                                                    |
+| P11 | The session warning (p21) is in this item, for `/account/change-mobile` and `/account/change-email` only. At the end of the idle time the page sends `DELETE /candidate/v1/session` and goes to the log-in page.                                                                                                                                                 | TC-R1-44-48; owner question Q2.                                                                                                                                                                                                                                                                                                                       |
+| P12 | The e2e services use the bot check adapter `pow` with 8 bits, `BOT_CHECK_DEVICE_FREE` 5 and `BOT_CHECK_IP_FREE` 1000.                                                                                                                                                                                                                                            | The browser solver does the real proof of work; the fake adapter accepts only the nonce `pass`. `world.reset()` empties Redis before each test, so the R1-12 tests stay below the limit.                                                                                                                                                              |
 
 ## Changes to the test-case file (the lead agent makes them before the build)
 
 The planner can write only this file. Each row changes a **proposal** of the test designer, or repairs a case that conflicts with an earlier owner decision.
 
-| No. | Test case | Change | Reason |
-| --- | --------- | ------ | ------ |
-| A1 | TC-R1-44-01, table `MSG` | The keys are in `apps/portal/i18n/account.en.json` and `account.bn.json`. 3 more keys: `account.error.loginLockedLater`, `account.error.otpSendLimitLater`, `account.error.otpVerifyLimitLater` (the texts with `Try again later.`). | P1; TC-R1-44-03. |
-| A2 | TC-R1-44-06 | An empty name and a name of spaces show `Enter your name` (`account.error.nameRequired`), as in TC-R1-44-18. | TC-R1-44-06 and TC-R1-44-18 give 2 texts for the same value. |
-| A3 | TC-R1-44-12 (e) | A paste of `12a456` puts `1`, `2`, `4`, `5`, `6` in boxes 1 to 5. No request (the code is not complete). | Owner repair 2 of R1-38 (TC-R1-38-50 (7)): "Remove each non-digit character. Then fill the boxes." |
-| A4 | TC-R1-44-13 (b), TC-R1-44-23 (b), (c) | "`Verify` is disabled" means `aria-disabled="true"` with `aria-describedby` to the reason. | P8. |
-| A5 | TC-R1-44-20 | At `V1280` the test reads `aria-current="step"` of the stepper and the text of `.rb-stepper-compact` (`Step 1 of 3`); the compact line is visible only below 560 px. | `ApplicationStepper` of R1-38. |
-| A6 | TC-R1-44-23, -24, -25 (d), -34, -58 | Before a resend (or a second OTP request to the same recipient) the test removes the Redis keys `otp:cooldown:*` (helper `clearOtpCooldowns()`). | The browser clock is the Playwright clock, and the server clock is real: the server wait of 60 s did not end. |
-| A7 | TC-R1-44-35 | "a Web Worker" changes to "a loop in time slices on the main thread". | P5. |
-| A8 | TC-R1-44-37 | After the first back navigation the browser is on `/profile` (TC-R1-44-46 (d): a logged-in candidate on `/sign-up` goes to `/profile`). After each back navigation, no OTP box and no password field of the page has a value. | TC-R1-44-37 and TC-R1-44-46 (d) conflict. |
-| A9 | TC-R1-44-38 | With no JavaScript, each submit button is disabled, `Enter` sends no request, and the page shows `Turn on JavaScript in your browser to use this page.` | P9. |
-| A10 | TC-R1-44-44 | Try 6 gets `428` first (the device made 5 `login` requests), then the screen solves the challenge, and the solved request gets `429`. | P12; the real default `BOT_CHECK_DEVICE_FREE` is 5 also. |
-| A11 | TC-R1-44-47, -48 (d), -49 | The URLs are `/log-in?returnTo=%2Faccount%2Fchange-mobile&notice=session-ended` and `/log-in?notice=logged-out`. A page with no cookie goes to `/log-in?returnTo=...` with no `notice`. | P7. |
-| A12 | TC-R1-44-49, -50 | "Select `Log out` in the header" is followed by "select the button `Log out` on `/log-out`". | P4. |
-| A13 | TC-R1-44-65, -73 | The links `Change mobile number` and `Change email ID` are directly below the section `Contact details`, outside the element `#contact`. | TC-R1-12-65 expects no link in `#contact`. |
-| A14 | TC-R1-44-71 | The second page gets `422 verification_invalid` or `401` (the change of the mobile number rotates the session, and the 2 requests race). With `401` the page goes through the log-in page back to `/account/change-mobile` and shows the current number. In both cases: 1 of the 2 numbers, 1 audit event. | The order of the session check and the rotation is not fixed (R1-06). |
-| A15 | TC-R1-44-81 | `/sign-up`, `/log-in`, `/reset-password` have the landmarks `header`, `main`, `footer` and no `nav`. | P3; ux §7. |
+| No. | Test case                             | Change                                                                                                                                                                                                                                                                                                     | Reason                                                                                                        |
+| --- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| A1  | TC-R1-44-01, table `MSG`              | The keys are in `apps/portal/i18n/account.en.json` and `account.bn.json`. 3 more keys: `account.error.loginLockedLater`, `account.error.otpSendLimitLater`, `account.error.otpVerifyLimitLater` (the texts with `Try again later.`).                                                                       | P1; TC-R1-44-03.                                                                                              |
+| A2  | TC-R1-44-06                           | An empty name and a name of spaces show `Enter your name` (`account.error.nameRequired`), as in TC-R1-44-18.                                                                                                                                                                                               | TC-R1-44-06 and TC-R1-44-18 give 2 texts for the same value.                                                  |
+| A3  | TC-R1-44-12 (e)                       | A paste of `12a456` puts `1`, `2`, `4`, `5`, `6` in boxes 1 to 5. No request (the code is not complete).                                                                                                                                                                                                   | Owner repair 2 of R1-38 (TC-R1-38-50 (7)): "Remove each non-digit character. Then fill the boxes."            |
+| A4  | TC-R1-44-13 (b), TC-R1-44-23 (b), (c) | "`Verify` is disabled" means `aria-disabled="true"` with `aria-describedby` to the reason.                                                                                                                                                                                                                 | P8.                                                                                                           |
+| A5  | TC-R1-44-20                           | At `V1280` the test reads `aria-current="step"` of the stepper and the text of `.rb-stepper-compact` (`Step 1 of 3`); the compact line is visible only below 560 px.                                                                                                                                       | `ApplicationStepper` of R1-38.                                                                                |
+| A6  | TC-R1-44-23, -24, -25 (d), -34, -58   | Before a resend (or a second OTP request to the same recipient) the test removes the Redis keys `otp:cooldown:*` (helper `clearOtpCooldowns()`).                                                                                                                                                           | The browser clock is the Playwright clock, and the server clock is real: the server wait of 60 s did not end. |
+| A7  | TC-R1-44-35                           | "a Web Worker" changes to "a loop in time slices on the main thread".                                                                                                                                                                                                                                      | P5.                                                                                                           |
+| A8  | TC-R1-44-37                           | After the first back navigation the browser is on `/profile` (TC-R1-44-46 (d): a logged-in candidate on `/sign-up` goes to `/profile`). After each back navigation, no OTP box and no password field of the page has a value.                                                                              | TC-R1-44-37 and TC-R1-44-46 (d) conflict.                                                                     |
+| A9  | TC-R1-44-38                           | With no JavaScript, each submit button is disabled, `Enter` sends no request, and the page shows `Turn on JavaScript in your browser to use this page.`                                                                                                                                                    | P9.                                                                                                           |
+| A10 | TC-R1-44-44                           | Try 6 gets `428` first (the device made 5 `login` requests), then the screen solves the challenge, and the solved request gets `429`.                                                                                                                                                                      | P12; the real default `BOT_CHECK_DEVICE_FREE` is 5 also.                                                      |
+| A11 | TC-R1-44-47, -48 (d), -49             | The URLs are `/log-in?returnTo=%2Faccount%2Fchange-mobile&notice=session-ended` and `/log-in?notice=logged-out`. A page with no cookie goes to `/log-in?returnTo=...` with no `notice`.                                                                                                                    | P7.                                                                                                           |
+| A12 | TC-R1-44-49, -50                      | "Select `Log out` in the header" is followed by "select the button `Log out` on `/log-out`".                                                                                                                                                                                                               | P4.                                                                                                           |
+| A13 | TC-R1-44-65, -73                      | The links `Change mobile number` and `Change email ID` are directly below the section `Contact details`, outside the element `#contact`.                                                                                                                                                                   | TC-R1-12-65 expects no link in `#contact`.                                                                    |
+| A14 | TC-R1-44-71                           | The second page gets `422 verification_invalid` or `401` (the change of the mobile number rotates the session, and the 2 requests race). With `401` the page goes through the log-in page back to `/account/change-mobile` and shows the current number. In both cases: 1 of the 2 numbers, 1 audit event. | The order of the session check and the rotation is not fixed (R1-06).                                         |
+| A15 | TC-R1-44-81                           | `/sign-up`, `/log-in`, `/reset-password` have the landmarks `header`, `main`, `footer` and no `nav`.                                                                                                                                                                                                       | P3; ux §7.                                                                                                    |
 
 ## Shared file changes (list them in the PR body)
 
-| File | Change | Task |
-| ---- | ------ | ---- |
-| `packages/ui/src/text/format.ts`, `packages/ui/src/text/index.ts` | New function `toAsciiDigits`. | 2 |
-| `packages/ui/src/form/OtpInput.tsx` | New optional prop `hint`; Bengali digits change to ASCII digits in the input and the paste. | 2 |
-| `packages/ui/src/form/TextField.tsx` | New optional prop `spellCheck`. | 2 |
-| `packages/ui/src/primitives/Button.tsx` | New optional props `disabled`, `inactive`, `describedBy`. | 2 |
-| `packages/accounts/package.json` | New entry `./password` in `exports`. No code change. | 4 |
-| `apps/portal/package.json` | `@prb/accounts` moves from `devDependencies` to `dependencies`. | 4 |
-| `apps/portal/test/ui-boundary.test.ts` | 2 more names in `API_CLIENTS`. | 5 |
-| `apps/portal/lib/portal-env.ts` | New function `otpMaxTries()`. | 6 |
-| `apps/portal/proxy.ts` | `Cache-Control: no-store` for the account paths. | 6 |
-| `apps/portal/app/layout.tsx` | `user` and `flow` of `PortalShell`. | 6 |
-| `apps/portal/components/profile/ProfileScreen.tsx` | 2 links below the section `Contact details`. | 10 |
-| `apps/portal/playwright.config.ts` | New project `account`; the web server starts through `e2e/portal-server.ts`. | 1 |
-| `apps/portal/e2e/profile/proxy.ts` | `/candidate/v1/otp/` goes to `O`. | 1 |
-| `apps/portal/e2e/profile/services.ts` | Adapter `pow`, device limit 5, the upstream `otp`, the opt-in mode for servers that run. | 1 |
-| `.env.example`, `README.md` | The setting `OTP_MAX_TRIES` of the portal, the routing rule, the screens, the e2e project. | 11 |
+| File                                                              | Change                                                                                      | Task |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---- |
+| `packages/ui/src/text/format.ts`, `packages/ui/src/text/index.ts` | New function `toAsciiDigits`.                                                               | 2    |
+| `packages/ui/src/form/OtpInput.tsx`                               | New optional prop `hint`; Bengali digits change to ASCII digits in the input and the paste. | 2    |
+| `packages/ui/src/form/TextField.tsx`                              | New optional prop `spellCheck`.                                                             | 2    |
+| `packages/ui/src/primitives/Button.tsx`                           | New optional props `disabled`, `inactive`, `describedBy`.                                   | 2    |
+| `packages/accounts/package.json`                                  | New entry `./password` in `exports`. No code change.                                        | 4    |
+| `apps/portal/package.json`                                        | `@prb/accounts` moves from `devDependencies` to `dependencies`.                             | 4    |
+| `apps/portal/test/ui-boundary.test.ts`                            | 2 more names in `API_CLIENTS`.                                                              | 5    |
+| `apps/portal/lib/portal-env.ts`                                   | New function `otpMaxTries()`.                                                               | 6    |
+| `apps/portal/proxy.ts`                                            | `Cache-Control: no-store` for the account paths.                                            | 6    |
+| `apps/portal/app/layout.tsx`                                      | `user` and `flow` of `PortalShell`.                                                         | 6    |
+| `apps/portal/components/profile/ProfileScreen.tsx`                | 2 links below the section `Contact details`.                                                | 10   |
+| `apps/portal/playwright.config.ts`                                | New project `account`; the web server starts through `e2e/portal-server.ts`.                | 1    |
+| `apps/portal/e2e/profile/proxy.ts`                                | `/candidate/v1/otp/` goes to `O`.                                                           | 1    |
+| `apps/portal/e2e/profile/services.ts`                             | Adapter `pow`, device limit 5, the upstream `otp`, the opt-in mode for servers that run.    | 1    |
+| `.env.example`, `README.md`                                       | The setting `OTP_MAX_TRIES` of the portal, the routing rule, the screens, the e2e project.  | 11   |
 
 Not changed: `packages/ui/i18n/en.json`, `packages/ui/i18n/bn.json`, `apps/portal/vitest.config.ts`, `apps/portal/lib/candidate-api.client.ts`, `apps/portal/lib/candidate-api.server.ts`, `apps/portal/e2e/profile/world.ts`.
 
@@ -201,14 +201,22 @@ export PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium
 
 ```ts
 // e2e/profile/proxy.ts
-export interface Upstreams { api: string; otp: string; portal: string }
+export interface Upstreams {
+  api: string;
+  otp: string;
+  portal: string;
+}
 // A path that starts with /candidate/v1/otp/ goes to otp. Each other path that starts with
 // /candidate/v1/ goes to api (also /candidate/v1/bot-check/challenge). Each other path: portal.
 
 // e2e/profile/external-servers.ts
 export interface E2eDatabase {
-  adminUrl: string; appUrl: string; migratorUrl: string; otpDirUrl: string;
-  stateA(): Promise<void>; stop(): Promise<void>;
+  adminUrl: string;
+  appUrl: string;
+  migratorUrl: string;
+  otpDirUrl: string;
+  stateA(): Promise<void>;
+  stop(): Promise<void>;
 }
 /** The roles and the databases of state A on a server that runs. It drops each database prb_*. */
 export function startExternalDatabase(adminUrl: string): Promise<E2eDatabase>;
@@ -217,44 +225,54 @@ export function startExternalDatabase(adminUrl: string): Promise<E2eDatabase>;
 export const PORTAL_LOG: string; // join(tmpdir(), 'prb-e2e-portal-<16 hex of the folder hash>.log')
 
 // e2e/account/support.ts
-export const N1: { name: string; dateOfBirth: string; mobile: string; email: string; password: string };
-export const N2: typeof N1;         // the Bengali person of the test-case file
-export const NEWPW: string;         // 'Monsoon-Window-88'
-export function wrongCode(code: string): string;                     // WRONG(c)
+export const N1: {
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  email: string;
+  password: string;
+};
+export const N2: typeof N1; // the Bengali person of the test-case file
+export const NEWPW: string; // 'Monsoon-Window-88'
+export function wrongCode(code: string): string; // WRONG(c)
 export function codeFor(world: World, to: string, after?: number): Promise<string>; // CODE(to), waits 15 s at most
 export interface AccountWorld {
-  clearOtpCooldowns(): Promise<void>;           // del otp:cooldown:*
-  expireRegistrationDrafts(): Promise<void>;    // del reg:draft:*
-  expireVerificationTokens(): Promise<void>;    // del otp:token:*
-  endSessions(): Promise<void>;                 // del sess:*
+  clearOtpCooldowns(): Promise<void>; // del otp:cooldown:*
+  expireRegistrationDrafts(): Promise<void>; // del reg:draft:*
+  expireVerificationTokens(): Promise<void>; // del otp:token:*
+  endSessions(): Promise<void>; // del sess:*
   // 5 accepted OTP requests of the purpose registration for the recipient, from a request context
   // of its own (another device); the cooldown key is removed after each request.
   fillOtpSends(channel: 'sms' | 'email', recipient: string): Promise<void>;
   // 5 requests of the action with the cookies of the page (its device cookie): login = 5 log-ins
   // with 5 mobile numbers that have no account; registration = 5 starts with a token that is not
   // valid; otp_request = 5 OTP requests to 5 new mobile numbers.
-  useUpBotCheck(page: Pick<Page, 'request'>, action: 'login' | 'registration' | 'otp_request'): Promise<void>;
-  logs(): Promise<string>;                      // api.log + otp.log + worker.log of the state directory + PORTAL_LOG
+  useUpBotCheck(
+    page: Pick<Page, 'request'>,
+    action: 'login' | 'registration' | 'otp_request',
+  ): Promise<void>;
+  logs(): Promise<string>; // api.log + otp.log + worker.log of the state directory + PORTAL_LOG
   auditActions(action: string): Promise<Record<string, unknown>[]>; // the audit_event rows of the action
-  accountRows(): Promise<Record<string, unknown>[]>;                // the rows of candidate_account
+  accountRows(): Promise<Record<string, unknown>[]>; // the rows of candidate_account
 }
 export function accountWorld(connections: Connections): AccountWorld;
-export const test: typeof base;     // the fixtures of e2e/profile/fixtures.ts + `accounts: AccountWorld`
+export const test: typeof base; // the fixtures of e2e/profile/fixtures.ts + `accounts: AccountWorld`
 
 // e2e/account/recorder.ts
 export interface Recorder {
   requests: { method: string; url: string; headers: Record<string, string>; body: string | null }[];
   answers: { url: string; status: number; headers: Record<string, string>; body: string }[];
-  consoleTexts: string[]; pageErrors: string[];
-  addSecret(text: string): void;    // a text that must not leak
+  consoleTexts: string[];
+  pageErrors: string[];
+  addSecret(text: string): void; // a text that must not leak
   /** Reads the storage and the cookies of each page, then checks the rule "No secret leaks". */
   expectNoLeak(logs: string): Promise<void>;
 }
 export function record(context: BrowserContext): Recorder;
 
 // e2e/account/flows.ts
-export function typeOtp(page: Page, code: string): Promise<void>;   // types the 6 digits in box 1
-export function otpBoxes(page: Page): Locator;                      // the 6 inputs
+export function typeOtp(page: Page, code: string): Promise<void>; // types the 6 digits in box 1
+export function otpBoxes(page: Page): Locator; // the 6 inputs
 export function signUpToStep2(page: Page, world: World, person: typeof N1): Promise<void>;
 export function signUpToStep3(page: Page, world: World, person: typeof N1): Promise<void>;
 export function logInOnPage(page: Page, login: string, password: string): Promise<void>;
@@ -291,6 +309,7 @@ export function logInOnPage(page: Page, login: string, password: string): Promis
     ```
 
     and add `'account/**'` to `testIgnore` of the project `chromium`.
+
   - `support.ts`, `recorder.ts`, `flows.ts`: the interfaces above. `N1` and `N2` are the values of the test-case file. `flows.ts` uses the labels and the button names of Appendix A; Tasks 7 to 10 make the pages that these helpers drive.
 - [ ] **Step 5: Run.** The base spec passes: `pnpm --filter portal exec playwright test --project=account e2e/account/base.spec.ts`. The R1-12 tests pass: `pnpm --filter portal exec playwright test --project=profile` (all green, none skipped). The R1-38 tests pass: `pnpm --filter portal exec playwright test --project=chromium`.
 - [ ] **Step 6: Commit.** `feat: e2e base of the account screens (proxy to the OTP service, pow bot check, helpers)`.
@@ -361,10 +380,21 @@ describedBy?: string;
 ```ts
 // lib/account-api.types.ts (types only)
 export type AccountErrorCode =
-  | 'otp_invalid' | 'bot_check_required' | 'verification_invalid' | 'registration_expired'
-  | 'registration_incomplete' | 'account_exists' | 'password_too_short' | 'password_too_long'
-  | 'password_personal_data' | 'current_password_wrong' | 'password_same' | 'too_many_requests'
-  | 'bad_request' | 'unauthorized' | 'forbidden';
+  | 'otp_invalid'
+  | 'bot_check_required'
+  | 'verification_invalid'
+  | 'registration_expired'
+  | 'registration_incomplete'
+  | 'account_exists'
+  | 'password_too_short'
+  | 'password_too_long'
+  | 'password_personal_data'
+  | 'current_password_wrong'
+  | 'password_same'
+  | 'too_many_requests'
+  | 'bad_request'
+  | 'unauthorized'
+  | 'forbidden';
 export type ApiFailure =
   | { ok: false; kind: 'code'; status: number; code: AccountErrorCode; retryAfter: string | null }
   // 500, 415, an unknown code, a body that is not JSON, a status that the helper does not expect,
@@ -374,29 +404,54 @@ export type ApiFailure =
   | { ok: false; kind: 'bot_check_failed' };
 export type ApiResult<T> = { ok: true; value: T } | ApiFailure;
 export type ErrorContext =
-  | 'login' | 'session'
-  | 'otpRequest' | 'otpVerifySms' | 'otpVerifyEmail'
-  | 'registrationStart' | 'registrationEmail' | 'registrationComplete' | 'registrationCompleteRetry'
-  | 'resetOtp' | 'resetVerify' | 'resetComplete'
-  | 'contactOtp' | 'contactVerifySms' | 'contactVerifyEmail' | 'contactChangeSms' | 'contactChangeEmail'
+  | 'login'
+  | 'session'
+  | 'otpRequest'
+  | 'otpVerifySms'
+  | 'otpVerifyEmail'
+  | 'registrationStart'
+  | 'registrationEmail'
+  | 'registrationComplete'
+  | 'registrationCompleteRetry'
+  | 'resetOtp'
+  | 'resetVerify'
+  | 'resetComplete'
+  | 'contactOtp'
+  | 'contactVerifySms'
+  | 'contactVerifyEmail'
+  | 'contactChangeSms'
+  | 'contactChangeEmail'
   | 'passwordChange';
 
 // components/account/messages.ts
 export type AccountMessageKey = keyof typeof en;
 /** The text of a key. Each {name} gets params.name. */
-export function at(lang: Lang, key: AccountMessageKey, params?: Readonly<Record<string, string>>): string;
+export function at(
+  lang: Lang,
+  key: AccountMessageKey,
+  params?: Readonly<Record<string, string>>,
+): string;
 /** The key and the parameters of the message of a failed call. */
 export function accountErrorKey(
-  lang: Lang, context: ErrorContext, failure: ApiFailure, options?: { triesLeft?: number },
+  lang: Lang,
+  context: ErrorContext,
+  failure: ApiFailure,
+  options?: { triesLeft?: number },
 ): { key: AccountMessageKey; params?: Record<string, string> };
 /** at(lang, ...accountErrorKey(...)). */
 export function accountErrorMessage(
-  lang: Lang, context: ErrorContext, failure: ApiFailure, options?: { triesLeft?: number },
+  lang: Lang,
+  context: ErrorContext,
+  failure: ApiFailure,
+  options?: { triesLeft?: number },
 ): string;
 
 // lib/account-format.ts
 /** '15 minutes', '1 hour 1 minute'; Bengali digits and unit words for bn. null: no time. */
-export function formatWait(lang: Lang, retryAfter: string | number | null | undefined): string | null;
+export function formatWait(
+  lang: Lang,
+  retryAfter: string | number | null | undefined,
+): string | null;
 /** 'm:ss'; Bengali digits for bn. */
 export function formatCountdown(lang: Lang, seconds: number): string;
 /** '9876500011' gives '+91 98XXXXX011' (Latin digits in each language). */
@@ -409,32 +464,32 @@ export function maskEmail(email: string): string;
 
 The message of each failure (`accountErrorKey`):
 
-| Failure | Context | Key |
-| ------- | ------- | --- |
-| `kind: 'unavailable'` | each | `account.error.server` |
-| `kind: 'bot_check_failed'`, or code `bot_check_required` | each | `account.error.botCheckFailed` |
-| `unauthorized` | `login` | `account.error.loginFailed` |
-| `unauthorized` | each other | `account.error.sessionEnded` |
-| `bad_request` | `login` | `account.error.loginFailed` |
-| `bad_request` | each other | `account.error.badRequest` |
-| `forbidden` | each | `account.error.forbidden` |
-| `too_many_requests` | `login` | `account.error.loginLocked` with `{time}`, or `account.error.loginLockedLater` |
-| `too_many_requests` | `otpRequest`, `resetOtp`, `contactOtp` | `account.error.otpSendLimit` with `{time}`, or `account.error.otpSendLimitLater` |
-| `too_many_requests` | each other | `account.error.otpVerifyLimit` with `{time}`, or `account.error.otpVerifyLimitLater` |
-| `otp_invalid` | `otpVerifySms`, `resetVerify`, `contactVerifySms`, `triesLeft` 1 or more | `account.error.otpWrongSms` with `{n}` |
-| `otp_invalid` | `otpVerifyEmail`, `contactVerifyEmail`, `triesLeft` 1 or more | `account.error.otpWrongEmail` with `{n}` |
-| `otp_invalid` | each, `triesLeft` 0 or not given | `account.error.otpNoTries` |
-| `verification_invalid` | each | `account.error.verificationInvalid` |
-| `registration_expired` | `registrationCompleteRetry` | `account.error.registrationMaybeDone` |
-| `registration_expired` | each other | `account.error.registrationExpired` |
-| `registration_incomplete` | each | `account.error.registrationIncomplete` |
-| `account_exists` | `registrationStart` | `account.error.mobileTaken` |
-| `account_exists` | `registrationEmail` | `account.error.emailTaken` |
-| `account_exists` | `registrationComplete`, `registrationCompleteRetry` | `account.error.accountTakenNow` |
-| `account_exists` | `contactChangeSms` | `account.error.contactMobileTaken` |
-| `account_exists` | `contactChangeEmail` | `account.error.contactEmailTaken` |
-| `account_exists` | each other | `account.error.server` |
-| `password_too_short`, `password_too_long`, `password_personal_data`, `current_password_wrong`, `password_same` | each | `account.error.passwordTooShort`, `...passwordTooLong`, `...passwordPersonalData`, `...currentPasswordWrong`, `...passwordSame` |
+| Failure                                                                                                        | Context                                                                  | Key                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `kind: 'unavailable'`                                                                                          | each                                                                     | `account.error.server`                                                                                                          |
+| `kind: 'bot_check_failed'`, or code `bot_check_required`                                                       | each                                                                     | `account.error.botCheckFailed`                                                                                                  |
+| `unauthorized`                                                                                                 | `login`                                                                  | `account.error.loginFailed`                                                                                                     |
+| `unauthorized`                                                                                                 | each other                                                               | `account.error.sessionEnded`                                                                                                    |
+| `bad_request`                                                                                                  | `login`                                                                  | `account.error.loginFailed`                                                                                                     |
+| `bad_request`                                                                                                  | each other                                                               | `account.error.badRequest`                                                                                                      |
+| `forbidden`                                                                                                    | each                                                                     | `account.error.forbidden`                                                                                                       |
+| `too_many_requests`                                                                                            | `login`                                                                  | `account.error.loginLocked` with `{time}`, or `account.error.loginLockedLater`                                                  |
+| `too_many_requests`                                                                                            | `otpRequest`, `resetOtp`, `contactOtp`                                   | `account.error.otpSendLimit` with `{time}`, or `account.error.otpSendLimitLater`                                                |
+| `too_many_requests`                                                                                            | each other                                                               | `account.error.otpVerifyLimit` with `{time}`, or `account.error.otpVerifyLimitLater`                                            |
+| `otp_invalid`                                                                                                  | `otpVerifySms`, `resetVerify`, `contactVerifySms`, `triesLeft` 1 or more | `account.error.otpWrongSms` with `{n}`                                                                                          |
+| `otp_invalid`                                                                                                  | `otpVerifyEmail`, `contactVerifyEmail`, `triesLeft` 1 or more            | `account.error.otpWrongEmail` with `{n}`                                                                                        |
+| `otp_invalid`                                                                                                  | each, `triesLeft` 0 or not given                                         | `account.error.otpNoTries`                                                                                                      |
+| `verification_invalid`                                                                                         | each                                                                     | `account.error.verificationInvalid`                                                                                             |
+| `registration_expired`                                                                                         | `registrationCompleteRetry`                                              | `account.error.registrationMaybeDone`                                                                                           |
+| `registration_expired`                                                                                         | each other                                                               | `account.error.registrationExpired`                                                                                             |
+| `registration_incomplete`                                                                                      | each                                                                     | `account.error.registrationIncomplete`                                                                                          |
+| `account_exists`                                                                                               | `registrationStart`                                                      | `account.error.mobileTaken`                                                                                                     |
+| `account_exists`                                                                                               | `registrationEmail`                                                      | `account.error.emailTaken`                                                                                                      |
+| `account_exists`                                                                                               | `registrationComplete`, `registrationCompleteRetry`                      | `account.error.accountTakenNow`                                                                                                 |
+| `account_exists`                                                                                               | `contactChangeSms`                                                       | `account.error.contactMobileTaken`                                                                                              |
+| `account_exists`                                                                                               | `contactChangeEmail`                                                     | `account.error.contactEmailTaken`                                                                                               |
+| `account_exists`                                                                                               | each other                                                               | `account.error.server`                                                                                                          |
+| `password_too_short`, `password_too_long`, `password_personal_data`, `current_password_wrong`, `password_same` | each                                                                     | `account.error.passwordTooShort`, `...passwordTooLong`, `...passwordPersonalData`, `...currentPasswordWrong`, `...passwordSame` |
 
 `{time}` is `formatWait(lang, failure.retryAfter)`. When it is `null`, use the `...Later` key. `{n}` is `formatNumber(triesLeft, lang)` of `@prb/ui`.
 
@@ -484,7 +539,8 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; key: AccountMessa
 export function checkName(value: string): Checked<string>;
 /** YYYY-MM-DD. All 3 parts empty: account.error.dateOfBirthRequired. Bengali digits are accepted. */
 export function checkDateOfBirth(
-  parts: { day: string; month: string; year: string }, now: Date,
+  parts: { day: string; month: string; year: string },
+  now: Date,
 ): Checked<string>;
 /** The 10 digits. Bengali digits are accepted. */
 export function checkMobile(value: string): Checked<string>;
@@ -497,7 +553,8 @@ export type PasswordChecked =
   | { ok: false; field: 'password' | 'confirm'; key: AccountMessageKey };
 /** With person: also the personal data rule (registration). Without: only the length (reset). */
 export function checkNewPassword(
-  password: string, confirm: string,
+  password: string,
+  confirm: string,
   person?: { name: string; mobile: string; dateOfBirth: string },
 ): PasswordChecked;
 /** True when the password has more than 128 code points in NFC (the log-in sends no request). */
@@ -559,56 +616,118 @@ Rules:
 
 - Uses: the routes and the bodies of R1-06 (exact):
 
-| Helper | Method and path | Body keys | Success |
-| ------ | --------------- | --------- | ------- |
-| `requestRegistrationOtp` | `POST /candidate/v1/otp/request` | `purpose` (`registration`), `channel`, `recipient`, `botCheck?` | `202` `{ status, expiresInSeconds, resendAfterSeconds }` |
-| `verifyRegistrationOtp` | `POST /candidate/v1/otp/verify` | `purpose` (`registration`), `channel`, `recipient`, `code` | `200` `{ verified, verificationToken }` |
-| `startRegistration` | `POST /candidate/v1/registration/start` | `name`, `dateOfBirth`, `mobile`, `verificationToken`, `botCheck?` | `201` `{ registrationId, expiresInSeconds }` |
-| `setRegistrationEmail` | `POST /candidate/v1/registration/email` | `registrationId`, `email`, `verificationToken` | `204` |
-| `completeRegistration` | `POST /candidate/v1/registration/complete` | `registrationId`, `password` | `201` `{ registrationNumber }` |
-| `logIn` | `POST /candidate/v1/session` | `login`, `password`, `botCheck?` | `200` `{ registrationNumber }` |
-| `logOut` | `DELETE /candidate/v1/session` | no body | `204` |
-| `readSessionTimes` | `GET /candidate/v1/session` | no body | `200` `{ idleExpiresInSeconds, absoluteExpiresInSeconds }` |
-| `extendSession` | `POST /candidate/v1/session/extend` | `{}` | `204` |
-| `requestResetOtp` | `POST /candidate/v1/password-reset/otp` | `login`, `botCheck?` | `202` as the OTP request |
-| `verifyResetOtp` | `POST /candidate/v1/password-reset/verify` | `login`, `code` | `200` `{ verified, verificationToken }` |
-| `completeReset` | `POST /candidate/v1/password-reset/complete` | `login`, `verificationToken`, `newPassword` | `204` |
-| `requestContactOtp` | `POST /candidate/v1/account/contact-change/otp` | `channel`, `target`, `newValue`, `oldToken` (only for `target` `new`) | `202` as the OTP request |
-| `verifyContactOtp` | `POST /candidate/v1/account/contact-change/verify` | `channel`, `target`, `newValue`, `code` | `200` `{ verified, verificationToken }` |
-| `changeContact` | `POST /candidate/v1/account/contact-change` | `channel`, `newValue`, `oldToken`, `newToken` | `204` |
-| `requestChallenge` | `POST /candidate/v1/bot-check/challenge` | `action` | `200` `{ challenge, difficultyBits, expiresInSeconds }` |
+| Helper                   | Method and path                                    | Body keys                                                             | Success                                                    |
+| ------------------------ | -------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `requestRegistrationOtp` | `POST /candidate/v1/otp/request`                   | `purpose` (`registration`), `channel`, `recipient`, `botCheck?`       | `202` `{ status, expiresInSeconds, resendAfterSeconds }`   |
+| `verifyRegistrationOtp`  | `POST /candidate/v1/otp/verify`                    | `purpose` (`registration`), `channel`, `recipient`, `code`            | `200` `{ verified, verificationToken }`                    |
+| `startRegistration`      | `POST /candidate/v1/registration/start`            | `name`, `dateOfBirth`, `mobile`, `verificationToken`, `botCheck?`     | `201` `{ registrationId, expiresInSeconds }`               |
+| `setRegistrationEmail`   | `POST /candidate/v1/registration/email`            | `registrationId`, `email`, `verificationToken`                        | `204`                                                      |
+| `completeRegistration`   | `POST /candidate/v1/registration/complete`         | `registrationId`, `password`                                          | `201` `{ registrationNumber }`                             |
+| `logIn`                  | `POST /candidate/v1/session`                       | `login`, `password`, `botCheck?`                                      | `200` `{ registrationNumber }`                             |
+| `logOut`                 | `DELETE /candidate/v1/session`                     | no body                                                               | `204`                                                      |
+| `readSessionTimes`       | `GET /candidate/v1/session`                        | no body                                                               | `200` `{ idleExpiresInSeconds, absoluteExpiresInSeconds }` |
+| `extendSession`          | `POST /candidate/v1/session/extend`                | `{}`                                                                  | `204`                                                      |
+| `requestResetOtp`        | `POST /candidate/v1/password-reset/otp`            | `login`, `botCheck?`                                                  | `202` as the OTP request                                   |
+| `verifyResetOtp`         | `POST /candidate/v1/password-reset/verify`         | `login`, `code`                                                       | `200` `{ verified, verificationToken }`                    |
+| `completeReset`          | `POST /candidate/v1/password-reset/complete`       | `login`, `verificationToken`, `newPassword`                           | `204`                                                      |
+| `requestContactOtp`      | `POST /candidate/v1/account/contact-change/otp`    | `channel`, `target`, `newValue`, `oldToken` (only for `target` `new`) | `202` as the OTP request                                   |
+| `verifyContactOtp`       | `POST /candidate/v1/account/contact-change/verify` | `channel`, `target`, `newValue`, `code`                               | `200` `{ verified, verificationToken }`                    |
+| `changeContact`          | `POST /candidate/v1/account/contact-change`        | `channel`, `newValue`, `oldToken`, `newToken`                         | `204`                                                      |
+| `requestChallenge`       | `POST /candidate/v1/bot-check/challenge`           | `action`                                                              | `200` `{ challenge, difficultyBits, expiresInSeconds }`    |
 
-  The ValidationPipe of `C` and `O` refuses a body with another key (400), so a helper never sends a key with the value `undefined` and never sends `botCheck` or `oldToken` when it has none.
+The ValidationPipe of `C` and `O` refuses a body with another key (400), so a helper never sends a key with the value `undefined` and never sends `botCheck` or `oldToken` when it has none.
 
 - Produces:
 
 ```ts
 // lib/account-api.client.ts ('use client')
 export const ACCOUNT_API_TIMEOUT_MS = 10_000;
-export interface BotCheckSolution { challenge: string; nonce: string }
-export interface OtpSent { expiresInSeconds: number; resendAfterSeconds: number }
-export interface Verified { verificationToken: string }
+export interface BotCheckSolution {
+  challenge: string;
+  nonce: string;
+}
+export interface OtpSent {
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+}
+export interface Verified {
+  verificationToken: string;
+}
 export type Channel = 'sms' | 'email';
 export type BotAction = 'otp_request' | 'registration' | 'login';
-export function requestRegistrationOtp(input: { channel: Channel; recipient: string; botCheck?: BotCheckSolution }): Promise<ApiResult<OtpSent>>;
-export function verifyRegistrationOtp(input: { channel: Channel; recipient: string; code: string }): Promise<ApiResult<Verified>>;
-export function startRegistration(input: { name: string; dateOfBirth: string; mobile: string; verificationToken: string; botCheck?: BotCheckSolution }): Promise<ApiResult<{ registrationId: string; expiresInSeconds: number }>>;
-export function setRegistrationEmail(input: { registrationId: string; email: string; verificationToken: string }): Promise<ApiResult<null>>;
-export function completeRegistration(input: { registrationId: string; password: string }): Promise<ApiResult<{ registrationNumber: string }>>;
-export function logIn(input: { login: string; password: string; botCheck?: BotCheckSolution }): Promise<ApiResult<{ registrationNumber: string }>>;
+export function requestRegistrationOtp(input: {
+  channel: Channel;
+  recipient: string;
+  botCheck?: BotCheckSolution;
+}): Promise<ApiResult<OtpSent>>;
+export function verifyRegistrationOtp(input: {
+  channel: Channel;
+  recipient: string;
+  code: string;
+}): Promise<ApiResult<Verified>>;
+export function startRegistration(input: {
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  verificationToken: string;
+  botCheck?: BotCheckSolution;
+}): Promise<ApiResult<{ registrationId: string; expiresInSeconds: number }>>;
+export function setRegistrationEmail(input: {
+  registrationId: string;
+  email: string;
+  verificationToken: string;
+}): Promise<ApiResult<null>>;
+export function completeRegistration(input: {
+  registrationId: string;
+  password: string;
+}): Promise<ApiResult<{ registrationNumber: string }>>;
+export function logIn(input: {
+  login: string;
+  password: string;
+  botCheck?: BotCheckSolution;
+}): Promise<ApiResult<{ registrationNumber: string }>>;
 export function logOut(): Promise<ApiResult<null>>;
-export function readSessionTimes(): Promise<ApiResult<{ idleExpiresInSeconds: number; absoluteExpiresInSeconds: number }>>;
+export function readSessionTimes(): Promise<
+  ApiResult<{ idleExpiresInSeconds: number; absoluteExpiresInSeconds: number }>
+>;
 export function extendSession(): Promise<ApiResult<null>>;
-export function requestResetOtp(input: { login: string; botCheck?: BotCheckSolution }): Promise<ApiResult<OtpSent>>;
-export function verifyResetOtp(input: { login: string; code: string }): Promise<ApiResult<Verified>>;
-export function completeReset(input: { login: string; verificationToken: string; newPassword: string }): Promise<ApiResult<null>>;
-export function requestContactOtp(input: { channel: Channel; target: 'old' | 'new'; newValue: string; oldToken?: string }): Promise<ApiResult<OtpSent>>;
-export function verifyContactOtp(input: { channel: Channel; target: 'old' | 'new'; newValue: string; code: string }): Promise<ApiResult<Verified>>;
-export function changeContact(input: { channel: Channel; newValue: string; oldToken: string; newToken: string }): Promise<ApiResult<null>>;
-export function requestChallenge(action: BotAction): Promise<ApiResult<{ challenge: string; difficultyBits: number; expiresInSeconds: number }>>;
+export function requestResetOtp(input: {
+  login: string;
+  botCheck?: BotCheckSolution;
+}): Promise<ApiResult<OtpSent>>;
+export function verifyResetOtp(input: {
+  login: string;
+  code: string;
+}): Promise<ApiResult<Verified>>;
+export function completeReset(input: {
+  login: string;
+  verificationToken: string;
+  newPassword: string;
+}): Promise<ApiResult<null>>;
+export function requestContactOtp(input: {
+  channel: Channel;
+  target: 'old' | 'new';
+  newValue: string;
+  oldToken?: string;
+}): Promise<ApiResult<OtpSent>>;
+export function verifyContactOtp(input: {
+  channel: Channel;
+  target: 'old' | 'new';
+  newValue: string;
+  code: string;
+}): Promise<ApiResult<Verified>>;
+export function changeContact(input: {
+  channel: Channel;
+  newValue: string;
+  oldToken: string;
+  newToken: string;
+}): Promise<ApiResult<null>>;
+export function requestChallenge(
+  action: BotAction,
+): Promise<ApiResult<{ challenge: string; difficultyBits: number; expiresInSeconds: number }>>;
 
 // lib/pow.ts (no import)
-export function sha256(bytes: Uint8Array): Uint8Array;                 // 32 bytes
+export function sha256(bytes: Uint8Array): Uint8Array; // 32 bytes
 export function hasLeadingZeroBits(hash: Uint8Array, bits: number): boolean;
 /** The bits of the payload of `<payload>.<signature>`, 1 to 32; null for a bad form. */
 export function challengeBits(challenge: string): number | null;
@@ -618,10 +737,16 @@ export function challengeBits(challenge: string): number | null;
  * slices of sliceMs (default 12) and then calls pause (default: a setTimeout of 0). null: a bad
  * challenge, the signal aborted, or limitMs (default 60 000) ended.
  */
-export function solvePow(challenge: string, options?: {
-  sliceMs?: number; limitMs?: number; signal?: AbortSignal;
-  now?: () => number; pause?: () => Promise<void>;
-}): Promise<string | null>;
+export function solvePow(
+  challenge: string,
+  options?: {
+    sliceMs?: number;
+    limitMs?: number;
+    signal?: AbortSignal;
+    now?: () => number;
+    pause?: () => Promise<void>;
+  },
+): Promise<string | null>;
 
 // lib/bot-check.client.ts ('use client')
 /**
@@ -636,7 +761,13 @@ export function withBotCheck<T>(
 ): Promise<ApiResult<T>>;
 
 // lib/account-api.server.ts ('server-only')
-export interface AccountView { registrationNumber: string; name: string; dateOfBirth: string; mobile: string; email: string }
+export interface AccountView {
+  registrationNumber: string;
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  email: string;
+}
 /** GET /candidate/v1/account with the session cookie. 1 call for each request (cache of React). */
 export const loadAccountView: (sessionToken: string | undefined) => Promise<Loaded<AccountView>>;
 /** The user of the shell header, or undefined (no cookie, 401, an error or a time-out). Never throws. */
@@ -696,15 +827,23 @@ export function isAccountPath(pathname: string): boolean;
 
 // lib/account-paths.ts
 export const ACCOUNT_ROUTES = {
-  signUp: '/sign-up', signUpDone: '/sign-up/done', logIn: '/log-in', logOut: '/log-out',
-  resetPassword: '/reset-password', changeMobile: '/account/change-mobile', changeEmail: '/account/change-email',
+  signUp: '/sign-up',
+  signUpDone: '/sign-up/done',
+  logIn: '/log-in',
+  logOut: '/log-out',
+  resetPassword: '/reset-password',
+  changeMobile: '/account/change-mobile',
+  changeEmail: '/account/change-email',
 } as const;
 /** True for /sign-up, /log-in, /reset-password and the same under /bn (with or without a query). */
 export function isFlowPath(path: string): boolean;
 export type LogInNotice = 'logged-out' | 'session-ended';
 export function parseNotice(value: string | string[] | undefined): LogInNotice | undefined;
 /** /log-in or /bn/log-in, with returnTo (encoded) and notice when given. */
-export function logInHrefFor(lang: Lang, options?: { returnTo?: string; notice?: LogInNotice }): string;
+export function logInHrefFor(
+  lang: Lang,
+  options?: { returnTo?: string; notice?: LogInNotice },
+): string;
 
 // lib/portal-env.ts
 /** OTP_MAX_TRIES: the tries of 1 code, the same value as the setting of the OTP service.
@@ -714,10 +853,10 @@ export function otpMaxTries(): number;
 // lib/otp-state.ts (no React)
 export interface OtpState {
   phase: 'idle' | 'sent';
-  sendId: number;                 // +1 for each accepted send: the key of OtpInput
+  sendId: number; // +1 for each accepted send: the key of OtpInput
   triesLeft: number;
-  expiresAt: number | null;       // epoch ms of the browser clock
-  resendAt: number | null;        // epoch ms
+  expiresAt: number | null; // epoch ms of the browser clock
+  resendAt: number | null; // epoch ms
   expired: boolean;
   error: { key: AccountMessageKey; params?: Record<string, string> } | null;
 }
@@ -730,13 +869,18 @@ export type OtpEvent =
   | { type: 'failed'; key: AccountMessageKey }
   | { type: 'reset' };
 export function initialOtpState(maxTries: number): OtpState;
-export function otpReducer(maxTries: number, lang: Lang, channel: 'sms' | 'email'):
-  (state: OtpState, event: OtpEvent) => OtpState;
+export function otpReducer(
+  maxTries: number,
+  lang: Lang,
+  channel: 'sms' | 'email',
+): (state: OtpState, event: OtpEvent) => OtpState;
 
 // components/account/useOtp.ts ('use client')
 export interface OtpControl {
   state: OtpState;
-  sending: boolean; verifying: boolean; solving: boolean;
+  sending: boolean;
+  verifying: boolean;
+  solving: boolean;
   /** The seconds to the next send (from resendAt), 0 when a send is possible. */
   waitSeconds: number;
   /** Sends a code (first send and resend). No request while a request runs. */
@@ -746,40 +890,47 @@ export interface OtpControl {
   reset(): void;
 }
 export function useOtp(options: {
-  lang: Lang; channel: 'sms' | 'email'; maxTries: number;
-  send: () => Promise<ApiResult<OtpSent>>;                 // the host wraps it in withBotCheck if needed
+  lang: Lang;
+  channel: 'sms' | 'email';
+  maxTries: number;
+  send: () => Promise<ApiResult<OtpSent>>; // the host wraps it in withBotCheck if needed
   verify: (code: string) => Promise<ApiResult<Verified>>;
-  sendContext: ErrorContext; verifyContext: ErrorContext;
+  sendContext: ErrorContext;
+  verifyContext: ErrorContext;
   onVerified: (verificationToken: string) => void | Promise<void>;
-  onUnauthorized?: () => void;                             // a 401 of a route with a session
+  onUnauthorized?: () => void; // a 401 of a route with a session
 }): OtpControl;
 
 // components/account/OtpPanel.tsx ('use client')
 /** The code form: OtpInput, the validity text, the 2 live regions and the button Verify. */
 export function OtpPanel(props: {
-  lang: Lang; control: OtpControl; idPrefix: string; action: string; // action: the path of the page
-  sentTo?: string;        // the masked recipient; undefined: `hint` shows and no "Sent to"
+  lang: Lang;
+  control: OtpControl;
+  idPrefix: string;
+  action: string; // action: the path of the page
+  sentTo?: string; // the masked recipient; undefined: `hint` shows and no "Sent to"
   hint?: string;
-}): ReactElement | null;  // null while state.phase is 'idle'
+}): ReactElement | null; // null while state.phase is 'idle'
 
 // components/account/FormParts.tsx
-export function NoScriptNotice(props: { lang: Lang }): ReactElement;              // <noscript> + Notice warning
+export function NoScriptNotice(props: { lang: Lang }): ReactElement; // <noscript> + Notice warning
 /** An error of a call. With `field`: an ErrorSummary. Without: a Notice danger (role="alert") that
  *  takes the focus, with the links under the text. */
 export function FormAlert(props: {
-  lang: Lang; errors: readonly { field?: string; message: string }[];
+  lang: Lang;
+  errors: readonly { field?: string; message: string }[];
   links?: readonly { label: string; href: string }[];
 }): ReactElement | null;
-export function StatusLine(props: { id?: string; children: ReactNode }): ReactElement;  // role="status"
+export function StatusLine(props: { id?: string; children: ReactNode }): ReactElement; // role="status"
 export function HelpLine(props: { lang: Lang; text: string; helpline: string }): ReactElement;
-export function StepHeading(props: { id: string; children: ReactNode }): ReactElement;  // h2 tabindex -1
+export function StepHeading(props: { id: string; children: ReactNode }): ReactElement; // h2 tabindex -1
 
 // components/account/useDocumentTitle.ts ('use client')
 /** document.title = pageTitle(parts, { error }) of @prb/ui after each change. */
 export function useDocumentTitle(parts: readonly string[], error: boolean): void;
 
 // lib/use-hydrated.ts, lib/use-busy.ts ('use client')
-export function useHydrated(): boolean;   // useSyncExternalStore: false on the server, true in the browser
+export function useHydrated(): boolean; // useSyncExternalStore: false on the server, true in the browser
 /** run(task) starts the task only when no task runs (a ref, not only state). */
 export function useBusy(): { busy: boolean; run(task: () => Promise<void>): void };
 ```
@@ -950,7 +1101,7 @@ export function logOutPage(lang: Lang): Promise<ReactElement>;
 // components/account/LogInForm.tsx ('use client')
 export function LogInForm(props: {
   lang: Lang;
-  target: string;                       // safeReturnTo(...) from the server; the browser never reads returnTo
+  target: string; // safeReturnTo(...) from the server; the browser never reads returnTo
   notice?: 'logged-out' | 'session-ended';
   helpline: string;
 }): ReactElement;
@@ -1070,8 +1221,9 @@ export function contactPage(lang: Lang, channel: 'sms' | 'email'): Promise<React
 
 // components/account/ContactChangeFlow.tsx ('use client')
 export function ContactChangeFlow(props: {
-  lang: Lang; channel: 'sms' | 'email';
-  current: string;                 // the mobile number (10 digits) or the email ID of the account
+  lang: Lang;
+  channel: 'sms' | 'email';
+  current: string; // the mobile number (10 digits) or the email ID of the account
   maxTries: number;
 }): ReactElement;
 
@@ -1157,7 +1309,7 @@ These tests check the work of Tasks 6 to 10 on all pages. Write them and run the
   - `security.spec.ts`:
     - `TC-R1-44-76 no secret leaks in the log-in, change and reset flows`: 1 context with the recorder: log in (1 wrong password first), the email change of TC-R1-44-66 with 1 wrong code, log out, the reset of TC-R1-44-55 with 1 wrong code, log in with `NEWPW`. `rec.expectNoLeak(logs)`. The cookies of the context are only `__Host-prb_session` (`httpOnly`), `__Host-prb_device`, `prb_theme` and `prb_text_size`. The log of the portal (`PORTAL_LOG`) contains no password, no code, and no text `"password"`.
     - `TC-R1-44-77 the account pages are never kept`: (a) `/sign-up`, `/log-in`, `/reset-password`, `/bn/sign-up`; (b) with `A1` logged in: `/sign-up/done`, `/account/change-mobile`, `/account/change-email`, `/bn/account/change-mobile`. Each answer has `cache-control` with `no-store` and a `content-security-policy` with `'nonce-`. Each page of (b) has `meta[name="robots"][content="noindex"]`. With no session, the first answer of each page of (b) has none of `ANANYA`, `9876500001`, `WBPRB26R0000001`.
-    - `TC-R1-44-78 an error of the service shows no technical detail`: (a) `page.route` answers `POST /candidate/v1/session` with `500` `{"error":"internal_error","requestId":"req-123"}` → `We could not complete this now. Try again in a few minutes.`; the page has none of `req-123`, `500`, `internal_error`, ` at `; the log-in text stays, the password field is empty. (b) `route.abort('failed')` for `Send OTP` on `/sign-up` → the same text; the 3 values stay. (c) `403` `{"error":"forbidden","requestId":"r"}` for `/candidate/v1/otp/verify` → `We could not accept this request. Reload the page and try again.`
+    - `TC-R1-44-78 an error of the service shows no technical detail`: (a) `page.route` answers `POST /candidate/v1/session` with `500` `{"error":"internal_error","requestId":"req-123"}` → `We could not complete this now. Try again in a few minutes.`; the page has none of `req-123`, `500`, `internal_error`, `at`; the log-in text stays, the password field is empty. (b) `route.abort('failed')` for `Send OTP` on `/sign-up` → the same text; the 3 values stay. (c) `403` `{"error":"forbidden","requestId":"r"}` for `/candidate/v1/otp/verify` → `We could not accept this request. Reload the page and try again.`
     - `TC-R1-44-83 a value of the candidate shows as text`: `o'brien+<b>x</b>@example.test` → refused with the email text; `page.locator('main b')` has 0 elements; no `dialog` event; `collectCspMessages(page)` is empty. With `o'brien@example.test`: `Sent to o'***@example.test`.
   - `a11y.spec.ts`:
     - `TC-R1-44-79 no axe violation on each page and state`: for each page of the routes table in `en` and `bn`, in the themes `light`, `dark`, `contrast` (`setDisplayCookies(context, { theme }, ORIGIN)`): the states empty, with the error summary, with the OTP boxes and the countdown, with an OTP error, with the bot check status (hold the challenge answer with `page.route`), with the done text; and the session dialog. `axeViolations(page)` is `[]` for each (use `expect.soft` with the page and the state in the message).
@@ -1178,17 +1330,17 @@ These tests check the work of Tasks 6 to 10 on all pages. Write them and run the
 
 ## Owner questions (open; the owner did not decide them)
 
-| No. | Question | Options | Recommendation |
-| --- | -------- | ------- | -------------- |
-| Q1 | Which page comes after a log-in with no `returnTo`, and for a logged-in candidate on `/log-in`, `/sign-up` or `/reset-password`? | (a) `/profile`. (b) `/` until the dashboard (p07) is built. | (a). The dashboard item changes 1 constant in `lib/return-to.ts` later. The plan uses (a). |
-| Q2 | Is the session warning (p21) in R1-44? | (a) Yes, for `/account/*` only. (b) Yes, for each page with a session (also `/profile`). (c) In another item. | (a). The component is ready for other pages; `/profile` is a file of R1-12 and the form pages do not exist. With (c), remove TC-R1-44-48 and `SessionWarning`. Known limit of (a): 2 tabs do not share the timer; a tab that is idle ends the session at its own idle end. |
-| Q3 | Does the screen change Bengali digits to ASCII digits in the mobile number, the date of birth and the OTP? | (a) Yes. (b) No: the browser check refuses them. | (a). Bengali keyboards on phones give these digits. The log-in field and the passwords go as typed. With (b), remove the `toAsciiDigits` steps of Tasks 2 and 4 and the Bengali rows of TC-R1-44-08 and TC-R1-44-12. |
-| Q4 | Are the routes `/reset-password`, `/account/change-mobile`, `/account/change-email` and the 2 links below `Contact details` of `/profile` correct? | (a) Yes. (b) Other names. | (a). |
-| Q5 | How does the browser reach the OTP service in production? `README.md` says that each path under `/candidate/v1/` goes to the candidate group, but `POST /candidate/v1/otp/request` and `/verify` are routes of the OTP service. | (a) A path rule of the CDN or the ingress: `/candidate/v1/otp/` to `O`. (b) The candidate group forwards the 2 routes to `O` (an API change; not in this plan). (c) An origin of its own for `O` (needs CORS, a CSP change, and breaks the `Origin` rule). | (a): no code change; the e2e proxy does the same. The runbook for the deployment (R1-32 or R1-33) must have this rule. Note for the lead: `C` and `O` both verify challenges of the action `otp_request`; if they do not use the same Redis, 1 solved challenge can be used 1 time at each service. |
-| Q6 | The texts of the account screens are in 2 files of `apps/portal/i18n/`. Owner answer 3 of the UX document says "one translation file per language". | (a) Keep the 2 portal files; the Board reviewer gets 2 file pairs. (b) Move the keys to `packages/ui/i18n/*.json` after R1-13 and R1-24 merge (a move with no text change). (c) Move them now (merge conflicts with the 2 other sessions). | (b). |
-| Q7 | Is the log-out in 2 steps (header link, then a button on `/log-out`) acceptable? | (a) Yes. (b) 1 click: the header control becomes a button that sends the `DELETE` (a change of `PortalHeader` in `packages/ui`, and a way to give it the call). | (a) for this item; (b) as a follow-up if the owner wants it. A `GET` must never end a session in both options. |
-| Q8 | The portal counts the tries left from its own setting `OTP_MAX_TRIES`. A different value in the portal and in `O`, or tries in another window, gives a wrong number. | (a) Accept; the deployment sets both from 1 value. (b) The API gives the tries left in the `422` body (an API change of R1-05 and R1-06). (c) Do not show the number. | (a) now. (b) is better later, but it changes the rule "a limited verify gives the same 422" (owner answer Q17 of R1-06), so it needs an owner decision. |
-| Q9 | The registration flow has no `Back` button on steps 2 and 3 (mockup p04 has one). | (a) No `Back`; `Start again` after an expiry. (b) `Back` from step 3 to step 2. | (a). The draft of R1-06 has 1 direction; a `Back` needs a check of what the API accepts for a second email. |
+| No. | Question                                                                                                                                                                                                                        | Options                                                                                                                                                                                                                                                    | Recommendation                                                                                                                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Which page comes after a log-in with no `returnTo`, and for a logged-in candidate on `/log-in`, `/sign-up` or `/reset-password`?                                                                                                | (a) `/profile`. (b) `/` until the dashboard (p07) is built.                                                                                                                                                                                                | (a). The dashboard item changes 1 constant in `lib/return-to.ts` later. The plan uses (a).                                                                                                                                                                                                          |
+| Q2  | Is the session warning (p21) in R1-44?                                                                                                                                                                                          | (a) Yes, for `/account/*` only. (b) Yes, for each page with a session (also `/profile`). (c) In another item.                                                                                                                                              | (a). The component is ready for other pages; `/profile` is a file of R1-12 and the form pages do not exist. With (c), remove TC-R1-44-48 and `SessionWarning`. Known limit of (a): 2 tabs do not share the timer; a tab that is idle ends the session at its own idle end.                          |
+| Q3  | Does the screen change Bengali digits to ASCII digits in the mobile number, the date of birth and the OTP?                                                                                                                      | (a) Yes. (b) No: the browser check refuses them.                                                                                                                                                                                                           | (a). Bengali keyboards on phones give these digits. The log-in field and the passwords go as typed. With (b), remove the `toAsciiDigits` steps of Tasks 2 and 4 and the Bengali rows of TC-R1-44-08 and TC-R1-44-12.                                                                                |
+| Q4  | Are the routes `/reset-password`, `/account/change-mobile`, `/account/change-email` and the 2 links below `Contact details` of `/profile` correct?                                                                              | (a) Yes. (b) Other names.                                                                                                                                                                                                                                  | (a).                                                                                                                                                                                                                                                                                                |
+| Q5  | How does the browser reach the OTP service in production? `README.md` says that each path under `/candidate/v1/` goes to the candidate group, but `POST /candidate/v1/otp/request` and `/verify` are routes of the OTP service. | (a) A path rule of the CDN or the ingress: `/candidate/v1/otp/` to `O`. (b) The candidate group forwards the 2 routes to `O` (an API change; not in this plan). (c) An origin of its own for `O` (needs CORS, a CSP change, and breaks the `Origin` rule). | (a): no code change; the e2e proxy does the same. The runbook for the deployment (R1-32 or R1-33) must have this rule. Note for the lead: `C` and `O` both verify challenges of the action `otp_request`; if they do not use the same Redis, 1 solved challenge can be used 1 time at each service. |
+| Q6  | The texts of the account screens are in 2 files of `apps/portal/i18n/`. Owner answer 3 of the UX document says "one translation file per language".                                                                             | (a) Keep the 2 portal files; the Board reviewer gets 2 file pairs. (b) Move the keys to `packages/ui/i18n/*.json` after R1-13 and R1-24 merge (a move with no text change). (c) Move them now (merge conflicts with the 2 other sessions).                 | (b).                                                                                                                                                                                                                                                                                                |
+| Q7  | Is the log-out in 2 steps (header link, then a button on `/log-out`) acceptable?                                                                                                                                                | (a) Yes. (b) 1 click: the header control becomes a button that sends the `DELETE` (a change of `PortalHeader` in `packages/ui`, and a way to give it the call).                                                                                            | (a) for this item; (b) as a follow-up if the owner wants it. A `GET` must never end a session in both options.                                                                                                                                                                                      |
+| Q8  | The portal counts the tries left from its own setting `OTP_MAX_TRIES`. A different value in the portal and in `O`, or tries in another window, gives a wrong number.                                                            | (a) Accept; the deployment sets both from 1 value. (b) The API gives the tries left in the `422` body (an API change of R1-05 and R1-06). (c) Do not show the number.                                                                                      | (a) now. (b) is better later, but it changes the rule "a limited verify gives the same 422" (owner answer Q17 of R1-06), so it needs an owner decision.                                                                                                                                             |
+| Q9  | The registration flow has no `Back` button on steps 2 and 3 (mockup p04 has one).                                                                                                                                               | (a) No `Back`; `Start again` after an expiry. (b) `Back` from step 3 to step 2.                                                                                                                                                                            | (a). The draft of R1-06 has 1 direction; a `Back` needs a check of what the API accepts for a second email.                                                                                                                                                                                         |
 
 ## Design conflicts
 
