@@ -1,5 +1,5 @@
 // The duplicate check (R1-08): the match rule of the names, the store of the duplicate entries and
-// the links, and the check step of the worker.
+// the links, the unlink of a link (R1-50), and the check step of the worker.
 export { cleanText } from './match/clean.js';
 export { FIELD_THRESHOLD, MAX_SCORE, matchIdentity, nameLevel } from './match/match.js';
 export type { IdentityInput, MatchFields, MatchLevel, MatchResult } from './match/match.js';
@@ -16,8 +16,18 @@ export {
   markWorkProcessed,
   pairOf,
   pendingWork,
+  UNLINK_LOCK,
+  UNLINK_REASON_CODES,
+  unlinkEntry,
 } from './store.js';
-export type { DuplicateDecision, DuplicateEntry, DuplicateStatus, WorkItem } from './store.js';
+export type {
+  DuplicateDecision,
+  DuplicateEntry,
+  DuplicateStatus,
+  UnlinkReasonCode,
+  UnlinkResult,
+  WorkItem,
+} from './store.js';
 export { findCandidates } from './search.js';
 export type { CandidateIdentity } from './search.js';
 export {
