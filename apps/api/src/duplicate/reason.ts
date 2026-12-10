@@ -4,7 +4,17 @@ import { UNLINK_REASON_CODES } from '@prb/duplicates';
 // The longest reason of a decision or of an unlink, in code points.
 export const MAX_REASON = 1000;
 
-export type UnlinkInputError = 'reason_code_invalid' | 'reason_required' | 'reason_too_long';
+export type ReasonError = 'reason_required' | 'reason_too_long';
+export type UnlinkInputError = 'reason_code_invalid' | ReasonError;
+
+// The rule of the reason of a decision (R1-08) and of an unlink (R1-50): reason_required when the
+// reason is not a string, '' or only white space; reason_too_long when it has more than
+// MAX_REASON code points. Else the reason.
+export function checkReason(reason: unknown): { reason: string } | { error: ReasonError } {
+  if (typeof reason !== 'string' || reason.trim() === '') return { error: 'reason_required' };
+  if (Array.from(reason).length > MAX_REASON) return { error: 'reason_too_long' };
+  return { reason };
+}
 
 // Gives the first error in this order, or null: the code is not 1 of UNLINK_REASON_CODES (exact
 // compare; missing, null and '' too); the reason is missing, null, '' or only white space; the
@@ -18,12 +28,6 @@ export function checkUnlinkInput(input: {
   if (typeof code !== 'string' || !(UNLINK_REASON_CODES as readonly string[]).includes(code)) {
     return 'reason_code_invalid';
   }
-  const reason = input.reason;
-  if (typeof reason !== 'string' || reason.trim() === '') {
-    return 'reason_required';
-  }
-  if (Array.from(reason).length > MAX_REASON) {
-    return 'reason_too_long';
-  }
-  return null;
+  const checked = checkReason(input.reason);
+  return 'error' in checked ? checked.error : null;
 }

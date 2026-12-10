@@ -36,9 +36,7 @@ import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import type { ListQueryDto } from './duplicate.dto.js';
-import { MAX_REASON, checkUnlinkInput } from './reason.js';
-
-export { MAX_REASON } from './reason.js';
+import { checkReason, checkUnlinkInput } from './reason.js';
 
 export const DEFAULT_LIMIT = 50;
 
@@ -245,13 +243,10 @@ export class DuplicateService {
   ): Promise<DecisionResult> {
     const id = storedIdOf(pathId);
     return this.guarded(call, async () => {
-      const { decision, reason } = input;
-      if (reason === undefined || reason === null || reason.trim() === '') {
-        throw new CodedHttpException(422, 'reason_required');
-      }
-      if (Array.from(reason).length > MAX_REASON) {
-        throw new CodedHttpException(422, 'reason_too_long');
-      }
+      const { decision } = input;
+      const checked = checkReason(input.reason);
+      if ('error' in checked) throw new CodedHttpException(422, checked.error);
+      const { reason } = checked;
       const at = this.runtime.now();
       const context = call.auditOf({
         action: 'duplicate.decide',
