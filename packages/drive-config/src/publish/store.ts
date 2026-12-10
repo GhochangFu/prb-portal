@@ -88,16 +88,27 @@ function badInput(driveCode: string, version: number): Refused | null {
 }
 
 /**
+ * A write function of the store ran in a transaction that is not read committed. This is an error
+ * of the caller (the API runs each write in withAudit with read committed), not a refusal.
+ */
+export class PublishNeedsReadCommitted extends Error {
+  constructor() {
+    super('publish_needs_read_committed');
+    this.name = 'PublishNeedsReadCommitted';
+  }
+}
+
+/**
  * The transaction lock of a drive. The functions read the rows again after the lock, so the
  * transaction must have the isolation read committed (each statement sees the rows that the
- * transaction before committed). Throws with another isolation.
+ * transaction before committed). Throws PublishNeedsReadCommitted with another isolation.
  */
 async function lockDrive(trx: Trx, driveCode: string): Promise<void> {
   const level = await sql<{
     level: string;
   }>`select pg_catalog.current_setting('transaction_isolation') as level`.execute(trx);
   if (level.rows[0]?.level !== 'read committed') {
-    throw new Error('publish_needs_read_committed');
+    throw new PublishNeedsReadCommitted();
   }
   await sql`select pg_advisory_xact_lock(${sql.lit(LOCK_KEY)}, hashtext(${driveCode}))`.execute(
     trx,

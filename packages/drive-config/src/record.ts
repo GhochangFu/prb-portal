@@ -84,7 +84,12 @@ const CONNECTION_CODES = new Set([
   'ENOTFOUND',
 ]);
 
-const decoder = new TextDecoder();
+/**
+ * The decoder of the candidate file and of the open point list. runDrive refuses a file that is not
+ * UTF-8 before this decoder runs; a fatal decoder makes sure that a file is never stored with a
+ * replacement character in place of a bad byte.
+ */
+const decoder = new TextDecoder('utf-8', { fatal: true });
 
 const SQL_STATE = /^[0-9A-Z]{5}$/;
 
