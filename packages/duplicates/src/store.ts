@@ -80,6 +80,7 @@ function toEntry(row: EntryRow): DuplicateEntry {
       name: row.match_fields.name,
       dateOfBirth: row.match_fields.dateOfBirth,
       fatherName: row.match_fields.fatherName,
+      motherName: row.match_fields.motherName,
     },
     status: row.status,
     detectedAt: row.detected_at,
@@ -144,6 +145,7 @@ export async function insertEntries(
       name: row.fields.name,
       dateOfBirth: row.fields.dateOfBirth,
       fatherName: row.fields.fatherName,
+      motherName: row.fields.motherName,
     });
     const result = await write(() =>
       sql<{ id: string }>`insert into public.duplicate_entry (id, account_a, account_b, score,

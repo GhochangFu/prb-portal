@@ -2,7 +2,7 @@
 // key is the list of the consonant codes of the token, with the marker A when the token starts
 // with a vowel. Latin and Bengali letters write the same codes, so that a romanised name and its
 // Bengali form can have the same key. No phonetic library and no transliteration library.
-import { tokensOf } from './clean.js';
+import { tokensOf, type TextKind } from './clean.js';
 
 export interface NameToken {
   key: string; // step 3, never empty
@@ -17,8 +17,9 @@ export const SHORT_FORMS: ReadonlySet<string> = new Set(
   ['MD', 'MOHD', 'MHD', 'মোঃ', 'মো', 'মোহাঃ', 'মুঃ'].map((form) => form.normalize('NFC')),
 );
 
-// The Sanskrit and the Anglicised form of 3 Bengali surnames (Chattopadhyay and Chatterjee,
-// Bandyopadhyay and Banerjee, Mukhopadhyay and Mukherjee) get 1 key.
+// The Sanskrit and the Anglicised form of 4 Bengali surnames (Chattopadhyay and Chatterjee,
+// Bandyopadhyay and Banerjee, Mukhopadhyay and Mukherjee, Gangopadhyay and Ganguly; owner answer
+// Q3 B of 2026-12-10) get 1 key.
 export const SURNAME_KEYS: Readonly<Record<string, string>> = {
   CTPDYY: 'CTRJ',
   CYTRJ: 'CTRJ',
@@ -26,6 +27,8 @@ export const SURNAME_KEYS: Readonly<Record<string, string>> = {
   BNDPDYY: 'BNRJ',
   BYNRJ: 'BNRJ',
   MKPDYY: 'MKRJ',
+  GNGLY: 'GNGL', // GANGULY
+  GNGPDYY: 'GNGL', // GANGOPADHYAY, গঙ্গোপাধ্যায়
 };
 
 // Latin: the groups of letters with 1 code, longest first, then the single letters.
@@ -205,8 +208,9 @@ export function tokenKey(token: string): string {
   return SURNAME_KEYS[key] ?? key;
 }
 
-// The tokens of a name or of a father's name with their keys. A token with an empty key is removed.
-export function nameTokens(text: string, kind: 'name' | 'father'): NameToken[] {
+// The tokens of a name or of the name of a parent with their keys. A token with an empty key is
+// removed.
+export function nameTokens(text: string, kind: TextKind): NameToken[] {
   const result: NameToken[] = [];
   for (const token of tokensOf(text, kind)) {
     const key = tokenKey(token);

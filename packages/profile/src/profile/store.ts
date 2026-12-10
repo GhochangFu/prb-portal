@@ -405,24 +405,41 @@ export async function writeSection(
   return versionOfResult(result.rows);
 }
 
-// The statement of readFatherNames (a test reads its plan with EXPLAIN): the father's name of
-// each account of the list that has one.
-export function fatherNamesStatement(
-  accountIds: readonly string[],
-): RawBuilder<{ account_id: string; father_name: string }> {
-  return sql<{ account_id: string; father_name: string }>`
-    select account_id::text as account_id, father_name
-      from candidate_profile
-     where account_id = any(${accountIds}::uuid[]) and father_name is not null`;
+// The names of the parents of an account (null: not saved).
+export interface ParentNames {
+  fatherName: string | null;
+  motherName: string | null;
 }
 
-// The father's name of each account of the list that has one (the duplicate check of R1-08). The
-// key is the account ID. An empty list gives an empty map with no statement.
-export async function readFatherNames(
+interface ParentNamesRow {
+  account_id: string;
+  father_name: string | null;
+  mother_name: string | null;
+}
+
+// The statement of readParentNames (a test reads its plan with EXPLAIN): the father's name and the
+// mother's name of each account of the list that has one of them.
+export function parentNamesStatement(accountIds: readonly string[]): RawBuilder<ParentNamesRow> {
+  return sql<ParentNamesRow>`
+    select account_id::text as account_id, father_name, mother_name
+      from candidate_profile
+     where account_id = any(${accountIds}::uuid[])
+       and (father_name is not null or mother_name is not null)`;
+}
+
+// The names of the parents of each account of the list that has a father's name or a mother's
+// name (the duplicate check of R1-08). The key is the account ID. An empty list gives an empty map
+// with no statement.
+export async function readParentNames(
   db: Kysely<unknown> | Transaction<unknown>,
   accountIds: readonly string[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, ParentNames>> {
   if (accountIds.length === 0) return new Map();
-  const result = await fatherNamesStatement(accountIds).execute(db);
-  return new Map(result.rows.map((row) => [row.account_id, row.father_name]));
+  const result = await parentNamesStatement(accountIds).execute(db);
+  return new Map(
+    result.rows.map((row) => [
+      row.account_id,
+      { fatherName: row.father_name, motherName: row.mother_name },
+    ]),
+  );
 }

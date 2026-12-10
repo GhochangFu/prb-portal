@@ -24,7 +24,7 @@ import {
   type MatchFields,
 } from '@prb/duplicates';
 import { CodedHttpException, LOGGER } from '@prb/http';
-import { readFatherNames } from '@prb/profile';
+import { readParentNames } from '@prb/profile';
 import { findStaffById, type StaffAccount } from '@prb/staff';
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
@@ -189,14 +189,14 @@ export class DuplicateService {
         const entry = await findEntry(trx, id);
         if (entry === undefined) throw duplicateNotFound();
         const pair = accountsOf(entry, await identitiesOf(trx, [entry]));
-        const fathers = await readFatherNames(
+        const parents = await readParentNames(
           trx,
           pair.map((identity) => identity.id),
         );
         const [a, b] = pair.map((identity): EntryAccount => ({
           ...queueAccount(identity),
           dateOfBirth: identity.dateOfBirth,
-          fatherName: fathers.get(identity.id) ?? null,
+          fatherName: parents.get(identity.id)?.fatherName ?? null,
           registeredAt: identity.registeredAt.toISOString(),
         })) as [EntryAccount, EntryAccount];
         return {

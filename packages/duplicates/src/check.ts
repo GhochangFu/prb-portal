@@ -1,5 +1,5 @@
 // The check step of the duplicate check (R1-08): the worker processes the work items that the
-// trigger duplicate_check_enqueue wrote at a save of a new father's name. 1 work item is 1
+// trigger duplicate_check_enqueue wrote at a save of a new father's name or mother's name. 1 work item is 1
 // withAudit transaction (read committed): lock the work row, compare the account with the other
 // accounts of the same date of birth, write the new entries, mark the work row. An error rolls
 // back all of it and writes 1 log line; the next run tries the item again.
@@ -51,7 +51,7 @@ interface EntryRow {
 // The entries of the account: 1 for each other account that matches.
 async function matchesOf(db: Kysely<unknown>, accountId: string): Promise<EntryRow[]> {
   const { subject, candidates } = await findCandidates(db, accountId);
-  if (subject?.fatherName == null) return [];
+  if (subject?.fatherName == null || subject.motherName === null) return [];
   const rows: EntryRow[] = [];
   for (const candidate of candidates) {
     const result = matchIdentity(subject, candidate);
