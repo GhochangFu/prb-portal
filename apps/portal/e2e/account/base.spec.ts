@@ -14,17 +14,16 @@ test('R1-44 base: the browser reaches the OTP service through the proxy', async 
   page,
   world,
 }) => {
+  // The messages of W stay for the whole run: the test counts from its own start.
+  const toN1 = async () =>
+    (await world.messages()).filter((item) => item.to === '+919876500011').length;
+  const before = await toN1();
   const answer = await page.request.post(OTP_REQUEST, {
     headers: { origin: ORIGIN },
     data: { purpose: 'registration', channel: 'sms', recipient: '9876500011' },
   });
   expect(answer.status()).toBe(202);
-  await expect
-    .poll(
-      async () => (await world.messages()).filter((item) => item.to === '+919876500011').length,
-      { timeout: MESSAGE_LIMIT_MS },
-    )
-    .toBe(1);
+  await expect.poll(async () => (await toN1()) - before, { timeout: MESSAGE_LIMIT_MS }).toBe(1);
 });
 
 test('R1-44 base: a challenge of C verifies at O and at C', async ({ page, accounts }) => {

@@ -173,7 +173,8 @@ test.describe('the change of the mobile number or the email ID', () => {
       oldToken: expect.any(String) as unknown,
       newToken: expect.any(String) as unknown,
     });
-    expect(apiStatuses(rec)).toEqual([202, 200, 202, 200, 204]);
+    // The recorder keeps an answer after it read its headers: the last one can come later.
+    await expect.poll(() => apiStatuses(rec)).toEqual([202, 200, 202, 200, 204]);
     const t2 = await sessionValue(page);
     expect(t2).toBeDefined();
     expect(t2).not.toBe(t1);
@@ -222,7 +223,8 @@ test.describe('the change of the mobile number or the email ID', () => {
     expect(apiCalls(rec).every((c) => (c.body as { channel: string }).channel === 'email')).toBe(
       true,
     );
-    expect(apiStatuses(rec)).toEqual([202, 200, 202, 200, 204]);
+    // The recorder keeps an answer after it read its headers: the last one can come later.
+    await expect.poll(() => apiStatuses(rec)).toEqual([202, 200, 202, 200, 204]);
     expect(await sessionValue(page)).toBe(t1);
     const rows = await accounts.accountRows();
     expect(rows.map((row) => row.email)).toEqual(['ananya.new@example.test']);
@@ -325,7 +327,8 @@ test.describe('the change of the mobile number or the email ID', () => {
       'Another account uses this mobile number. Enter a different number.',
     );
     await expect(newValueField(page)).toHaveValue('');
-    expect(apiStatuses(rec)).toEqual([202, 200, 202, 200, 409]);
+    // The recorder keeps an answer after it read its headers: the last one can come later.
+    await expect.poll(() => apiStatuses(rec)).toEqual([202, 200, 202, 200, 409]);
     const html = await page.content();
     expect(html).not.toContain('SK. RAHAMAN');
     expect(html).not.toContain('WBPRB26R0000002');
