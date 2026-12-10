@@ -1443,7 +1443,7 @@ exists before R1-29 (Q5, a lead default).
 2 points are not design conflicts. They are conflicts between a test case and a lead instruction
 or another item. The lead agent decides them.
 
-- **C1 (lead decision: option (a)).** TC-R1-13-24, the words "and no `ETag`".** Express adds an `ETag` header to each JSON
+- **C1. TC-R1-13-24, the words "and no `ETag`" (lead decision: option (a)).** Express adds an `ETag` header to each JSON
   answer of the API (the tests of R1-06 and R1-12 know this header). Only the app bootstrap can
   switch it off (`app.set('etag', false)` in `apps/api/src/app.factory.ts`), for each route of
   each group. The lead instruction says: no change to an app bootstrap. **What the plan does:**
