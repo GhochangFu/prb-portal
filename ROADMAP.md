@@ -146,14 +146,14 @@ with the apps, and the admin console uses the same tokens.
 
 ## M6 Admin console
 
-| ID    | Item                                                                                     | Design    | Depends             | State  | Plan | PR  |
-| ----- | ---------------------------------------------------------------------------------------- | --------- | ------------------- | ------ | ---- | --- |
-| R1-24 | Admin console shell and live dashboard from the drive statistics                         | §11.2     | R1-04, R1-07, R1-38 | `todo` |      |     |
-| R1-25 | Helpdesk search, read only                                                               | §11.2     | R1-24               | `todo` |      |     |
-| R1-26 | Duplicate-check queue screen                                                             | §7, §11.2 | R1-08, R1-24        | `todo` |      |     |
-| R1-27 | Reconciliation screen                                                                    | §13       | R1-20, R1-24        | `todo` |      |     |
-| R1-28 | Audit log view and export                                                                | §14       | R1-03, R1-24        | `todo` |      |     |
-| R1-45 | Staff password reset with an OTP to the staff e-mail (design §16), follow-up of R1-07 Q3 | §16       | R1-07               | `todo` |      |     |
+| ID    | Item                                                                                     | Design    | Depends             | State    | Plan                                                             | PR                                                      |
+| ----- | ---------------------------------------------------------------------------------------- | --------- | ------------------- | -------- | ---------------------------------------------------------------- | ------------------------------------------------------- |
+| R1-24 | Admin console shell and live dashboard from the drive statistics                         | §11.2     | R1-04, R1-07, R1-38 | `review` | [item plan](docs/superpowers/plans/items/R1-24-admin-console.md) | [#49](https://github.com/GhochangFu/prb-portal/pull/49) |
+| R1-25 | Helpdesk search, read only                                                               | §11.2     | R1-24               | `todo`   |                                                                  |                                                         |
+| R1-26 | Duplicate-check queue screen                                                             | §7, §11.2 | R1-08, R1-24        | `todo`   |                                                                  |                                                         |
+| R1-27 | Reconciliation screen                                                                    | §13       | R1-20, R1-24        | `todo`   |                                                                  |                                                         |
+| R1-28 | Audit log view and export                                                                | §14       | R1-03, R1-24        | `todo`   |                                                                  |                                                         |
+| R1-45 | Staff password reset with an OTP to the staff e-mail (design §16), follow-up of R1-07 Q3 | §16       | R1-07               | `todo`   |                                                                  |                                                         |
 
 ## M7 Configuration publish and editors
 
