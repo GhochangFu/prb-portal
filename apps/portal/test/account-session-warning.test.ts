@@ -316,4 +316,58 @@ describe('the session warning: the other paths', () => {
     await advance(300_000);
     expect(api.logOut).not.toHaveBeenCalled();
   });
+
+  it('TC-R1-44-48 (component) a read that ends after the page left sets no timer', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    api.readSessionTimes.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { unmount } = render(
+      createElement(SessionWarning, { lang: 'en', returnTo: '/account/change-email' }),
+    );
+    unmount();
+    await act(async () => {
+      answer({ ok: true, value: { idleExpiresInSeconds: 1, absoluteExpiresInSeconds: 43_200 } });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    // The read gave 1 s: a timer set after the unmount would log the candidate out from the
+    // next page.
+    await advance(IDLE_MS);
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(1);
+    expect(api.logOut).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-44-48 (component) at the idle end a failed read is read once more before the log-out', async () => {
+    await mount('/account/change-email');
+    await advance(1_680_000);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    // Another tab moved the idle end; the first read at the idle end fails (5xx, network).
+    otherCall();
+    api.readSessionTimes.mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    await advance(120_000);
+    await advance(0);
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(4);
+    expect(api.logOut).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-44-48 (component) at the idle end 2 failed reads log out', async () => {
+    await mount('/account/change-email');
+    await advance(1_680_000);
+    api.readSessionTimes
+      .mockResolvedValueOnce({ ok: false, kind: 'unavailable' })
+      .mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    await advance(120_000);
+    await advance(0);
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(4);
+    expect(api.logOut).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(
+      '/log-in?returnTo=%2Faccount%2Fchange-email&notice=session-ended',
+    );
+  });
 });
