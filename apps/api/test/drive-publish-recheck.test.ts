@@ -328,7 +328,10 @@ describe('publish of a corrigendum', () => {
       (change) => change.db_user === superuser,
     );
     expect(given).toHaveLength(1);
-    expect(given[0]).toMatchObject({ operation: 'UPDATE', reason: 'R1-29 test: given state' });
+    expect(given[0]).toMatchObject({
+      operation: 'UPDATE',
+      row_key: { drive_code: CODE, version: 2 },
+    });
 
     await w.cookie('SA1');
     w.fake.calls.length = 0;

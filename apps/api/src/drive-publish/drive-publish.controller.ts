@@ -1,8 +1,9 @@
 // The routes of the configuration publish in the admin group (R1-29, design §8.3, §8.4, §10, §16).
 // The drive list needs a staff session; the service checks the role and keeps only the drives that
 // config.read allows (planner decision P6). The other read routes need config.read for the drive
-// of the path, and the routes that change a state need config.publish for it: StaffGuard checks it
-// before the service runs. The input checks, in this order: a body key that the route does not
+// of the path, the routes that change a state need config.publish for it, and the decision on a
+// re-check list needs corrigendum.approve for it (a PRB admin): StaffGuard checks it before the
+// service runs. The input checks, in this order: a body key that the route does not
 // know, or a value of a wrong type: 400 (ValidationPipe); a query key that the route does not know,
 // or a repeated key: 400; a drive code that does not have the form of a drive code: 404
 // drive_not_found; a version that does not have the form of a version: 400; then the reason (422).
@@ -17,11 +18,15 @@ import {
   ApproveBody,
   PrepareBody,
   PublishBody,
+  RecheckApproveBody,
+  RecheckRefuseBody,
   RefuseBody,
   noQuery,
   queryOf,
   type CompareBody,
   type DrivesBody,
+  type PublishStateBody,
+  type RecheckBody,
   type StateBody,
   type VersionBody,
   type VersionListBody,
@@ -121,8 +126,45 @@ export class DrivePublishController {
     @Param('version') version: string,
     @Body() body: PublishBody,
     @Req() req: Request,
-  ): Promise<StateBody> {
+  ): Promise<PublishStateBody> {
     noQuery(req);
     return this.publish.publish(callOf(req), driveCode, version, body);
+  }
+
+  @RequirePermission('config.read', { kind: 'drive', drive: 'driveCode' })
+  @Get(':driveCode/versions/:version/recheck')
+  recheck(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Req() req: Request,
+  ): Promise<RecheckBody> {
+    noQuery(req);
+    return this.publish.recheck(callOf(req), driveCode, version);
+  }
+
+  @RequirePermission('corrigendum.approve', { kind: 'drive', drive: 'driveCode' })
+  @Post(':driveCode/versions/:version/recheck/approve')
+  @HttpCode(200)
+  recheckApprove(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Body() body: RecheckApproveBody,
+    @Req() req: Request,
+  ): Promise<StateBody> {
+    noQuery(req);
+    return this.publish.recheckApprove(callOf(req), driveCode, version, body);
+  }
+
+  @RequirePermission('corrigendum.approve', { kind: 'drive', drive: 'driveCode' })
+  @Post(':driveCode/versions/:version/recheck/refuse')
+  @HttpCode(200)
+  recheckRefuse(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Body() body: RecheckRefuseBody,
+    @Req() req: Request,
+  ): Promise<StateBody> {
+    noQuery(req);
+    return this.publish.recheckRefuse(callOf(req), driveCode, version, body);
   }
 }

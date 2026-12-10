@@ -4,7 +4,13 @@
 // ValidationPipe refuses a body key that the route does not know, or a value of a wrong type (400).
 import { BadRequestException } from '@nestjs/common';
 import { IsOptional, IsString, Matches } from 'class-validator';
-import type { CompareSections, PublishState, TestCandidateReport } from '@prb/drive-config/publish';
+import type {
+  CompareSections,
+  PublishState,
+  RecheckState,
+  RecheckView,
+  TestCandidateReport,
+} from '@prb/drive-config/publish';
 import type { Request } from 'express';
 
 // A version in the path or in the query: 1 to 6 digits, with no leading zero.
@@ -59,7 +65,7 @@ export interface VersionListBody {
 
 // The newest re-check list of the version, in short (route 3).
 export interface RecheckSummary {
-  state: string;
+  state: RecheckState;
   madeAt: string;
   checked: number;
   notEligible: number;
@@ -83,11 +89,40 @@ export interface CompareBody {
   sections: CompareSections;
 }
 
-// The answer of a state change (routes 5 to 8).
+// The answer of a state change (routes 5 to 8, 10, 11).
 export interface StateBody {
   driveCode: string;
   version: number;
   state: PublishState;
+}
+
+// The counts of a new re-check list.
+export interface RecheckCounts {
+  checked: number;
+  notEligible: number;
+  feeChanged: number;
+}
+
+// The answer of a publish (route 8). A corrigendum also has the counts of its re-check list.
+export interface PublishStateBody extends StateBody {
+  recheck?: RecheckCounts;
+}
+
+// The newest re-check list of a version (route 9). Each list has at most 1000 entries, in the order
+// of the application ID; the counts are those of the complete list. An entry has no value of the
+// application (no name, no birth date, no mobile).
+export interface RecheckBody {
+  driveCode: string;
+  fromVersion: number;
+  toVersion: number;
+  state: RecheckState;
+  madeAt: string;
+  checked: number;
+  notEligibleCount: number;
+  feeChangedCount: number;
+  otherVersionCount: number;
+  notEligible: RecheckView['notEligible'];
+  feeChanges: RecheckView['feeChanges'];
 }
 
 // The body of a prepare and of a publish. The reason is optional; the service refuses more than
@@ -120,6 +155,21 @@ export class ApproveBody {
 // reason, an empty reason or only white space gives 422 reason_required, more than 1000 code points
 // 422 reason_too_long.
 export class RefuseBody {
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
+}
+
+// The body of the approval of a re-check list by a PRB admin: an optional reason.
+export class RecheckApproveBody {
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
+}
+
+// The body of the refusal of a re-check list by a PRB admin. A reason that is not a string gives
+// 400. The service checks the text as for RefuseBody (422 reason_required, reason_too_long).
+export class RecheckRefuseBody {
   @IsOptional()
   @IsString()
   reason?: string | null;
