@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   actionMessage,
+  canDecideRecheck,
   errorOf,
+  formErrorOf,
   formatChangeValue,
   formatFee,
   formatFeeDifference,
@@ -13,7 +15,9 @@ import {
   reasonError,
   REASON_MAX,
   stateWord,
+  versionControls,
 } from '../lib/drive-view.js';
+import type { MeView, VersionView } from '../lib/admin-api.server.js';
 import { TEXT } from '../lib/messages.js';
 
 const GENERIC = 'The action cannot be done now. Try again later.';
@@ -211,5 +215,76 @@ describe('drive configuration texts and formats', () => {
       expect(readNotice({ notice, v: '2' }), notice).toBeUndefined();
     }
     expect(readNotice({})).toBeUndefined();
+  });
+  it('TC-R1-29-77 (form) a reason notice names the form of the error', () => {
+    expect(readNotice({ notice: 'approval_reason_too_long' })).toEqual({
+      notice: 'approval_reason_too_long',
+    });
+    expect(formErrorOf('reason_required')).toEqual({ form: 'refuse', error: 'reason_required' });
+    expect(formErrorOf('reason_too_long')).toEqual({ form: 'refuse', error: 'reason_too_long' });
+    expect(formErrorOf('approval_reason_too_long')).toEqual({
+      form: 'approve',
+      error: 'reason_too_long',
+    });
+    for (const notice of ['approved', 'changed', 'in_progress'] as const) {
+      expect(formErrorOf(notice), notice).toBeUndefined();
+    }
+    expect(formErrorOf(undefined)).toBeUndefined();
+  });
+});
+
+function me(id: string, role: string): MeView {
+  return {
+    id,
+    email: `${id}@prb.example.test`,
+    name: id,
+    role,
+    passwordMustChange: false,
+    permissions: [],
+  };
+}
+
+const SA1 = me('sa1', 'super_admin');
+const SA2 = me('sa2', 'super_admin');
+const PA1 = me('pa1', 'prb_admin');
+
+function view(
+  state: string,
+  preparedBy: string | null = null,
+): Pick<VersionView, 'state' | 'driveCode' | 'preparedBy'> {
+  return {
+    state,
+    driveCode: 'kp_cons_2024',
+    preparedBy: preparedBy === null ? null : { id: preparedBy, name: preparedBy },
+  };
+}
+
+describe('the controls of a drive page', () => {
+  it('TC-R1-29-74 (controls) the controls of a version follow the state and the permission', () => {
+    for (const state of ['recorded', 'refused', 'recheck_refused']) {
+      expect(versionControls(view(state), SA1), state).toBe('prepare');
+    }
+    expect(versionControls(view('prepared', 'sa1'), SA2)).toBe('decide');
+    expect(versionControls(view('prepared', 'sa1'), SA1)).toBe('own_version');
+    expect(versionControls(view('approved', 'sa1'), SA1)).toBe('publish');
+    // A re-check link for each staff member that can read the version.
+    expect(versionControls(view('awaiting_recheck', 'sa1'), SA1)).toBe('recheck_link');
+    expect(versionControls(view('awaiting_recheck', 'sa1'), PA1)).toBe('recheck_link');
+    expect(versionControls(view('awaiting_recheck', 'sa1'), undefined)).toBe('recheck_link');
+    // No config.publish: no control.
+    for (const state of ['recorded', 'prepared', 'approved', 'published', 'superseded']) {
+      expect(versionControls(view(state, 'sa1'), PA1), state).toBeUndefined();
+      expect(versionControls(view(state, 'sa1'), undefined), state).toBeUndefined();
+    }
+    expect(versionControls(view('published', 'sa1'), SA1)).toBeUndefined();
+  });
+
+  it('TC-R1-29-77 (controls) only a PRB admin decides a re-check that waits', () => {
+    expect(canDecideRecheck('awaiting_approval', 'kp_cons_2024', PA1)).toBe(true);
+    expect(canDecideRecheck('awaiting_approval', 'kp_cons_2024', SA1)).toBe(false);
+    expect(canDecideRecheck('awaiting_approval', 'kp_cons_2024', undefined)).toBe(false);
+    for (const state of ['approved', 'refused', 'stale']) {
+      expect(canDecideRecheck(state, 'kp_cons_2024', PA1), state).toBe(false);
+    }
   });
 });

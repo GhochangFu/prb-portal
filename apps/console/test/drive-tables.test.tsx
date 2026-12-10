@@ -1,6 +1,8 @@
 // The display logic of the tables of the drive configuration pages (components/drives/*), rendered
 // on the server with no browser: the cell of each value, the word of each state and each result,
 // and the text of a value of an unknown form.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ChangeTable } from '../components/drives/ChangeTable.js';
@@ -13,6 +15,8 @@ import type {
   VersionEntry,
   VersionView,
 } from '../lib/admin-api.server.js';
+import { stateWord } from '../lib/drive-view.js';
+import { DRIVE_WORDS } from '../lib/messages.js';
 
 const ENTITY: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"' };
 
@@ -153,7 +157,7 @@ describe('the table of the test candidates', () => {
     expect(bodyRows(renderToStaticMarkup(<TestCandidateTable report={PASSED} />))).toEqual([
       ['Candidate 1', 'Not shown', 'Not shown', 'Not shown', 'Not shown'],
       ['C-02', 'Eligible', '₹170 online, ₹193 e-Sahaj', '3', '1'],
-      ['Candidate 3', 'Not known', 'No fee rule applies', 'Not shown', 'Not shown'],
+      ['Candidate 3', 'Unknown', 'No fee rule applies', 'Not shown', 'Not shown'],
       ['C-04', 'Not shown', 'Not shown', 'Not shown', 'Not shown'],
       ['C-05', 'Not eligible', '₹170 online', 'Not shown', 'Not shown'],
       ['Candidate 6', 'Eligible', 'Not shown', 'Not shown', 'Not shown'],
@@ -240,7 +244,7 @@ describe('the tables of a re-check', () => {
     const html = renderToStaticMarkup(<RecheckTables recheck={RECHECK} />);
     expect(bodyRows(html)).toEqual([
       ['A-0001', 'Draft', 'Over the age limit', 'R1, R3'],
-      ['A-0002', 'Submitted', 'Not known', 'Not shown'],
+      ['A-0002', 'Submitted', 'Unknown', 'Not shown'],
       ['A-0003', 'Not shown', 'Not shown', 'Not shown'],
       ['A-0004', 'Submitted', 'e-Sahaj', '₹193', '₹203', '₹10 higher'],
       ['A-0005', 'Draft', 'Online', '₹180', '₹170', '₹10 lower'],
@@ -272,16 +276,29 @@ describe('the tables of a re-check', () => {
     expect(html).not.toContain('The first 1000 are shown.');
   });
 
-  it('TC-R1-29-77 (states) the word of each state of a re-check', () => {
+  it('TC-R1-29-77 (states) the word of each state of a re-check, as the state of the version', () => {
     expect(
       ['awaiting_approval', 'approved', 'refused', 'stale', 'toString'].map(recheckStateWord),
     ).toEqual([
-      'Waiting for the approval of a PRB admin',
+      'Waiting for re-check approval',
       'Approved',
       'Refused',
       'Replaced by a new list',
       'Unknown',
     ]);
+    // The re-check waits: the 2 pages show the same text.
+    expect(recheckStateWord('awaiting_approval')).toBe(stateWord('awaiting_recheck'));
+  });
+
+  it('TC-R1-29-71 (words) a value that is not known has 1 word on each drive page', () => {
+    expect(DRIVE_WORDS.candidateResult.unknown).toBe('Unknown');
+    expect(DRIVE_WORDS.age.unknown).toBe('Unknown');
+    expect(stateWord('weird')).toBe('Unknown');
+    const source = readFileSync(
+      fileURLToPath(new URL('../lib/messages.ts', import.meta.url)),
+      'utf8',
+    );
+    expect(source).not.toMatch(/not known/i);
   });
 });
 

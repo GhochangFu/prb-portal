@@ -1,0 +1,192 @@
+// The title and the form errors of the version page and the re-check page (R1-29), with the
+// answers of the admin group replaced. The title starts with "Error: " only when the page shows
+// the form of the error, and the error shows at the field of the form that was sent.
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as AdminApi from '../lib/admin-api.server.js';
+import type { MeView, RecheckView, VersionView } from '../lib/admin-api.server.js';
+import { encodeStaff } from '../lib/staff-context.js';
+
+vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof AdminApi>()),
+  getVersion: vi.fn(),
+  getRecheck: vi.fn(),
+}));
+
+const requestHeaders = new Map<string, string>();
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve({ get: (name: string) => requestHeaders.get(name) ?? null }),
+  cookies: () => Promise.resolve({ get: (name: string) => ({ name, value: 'A'.repeat(43) }) }),
+}));
+vi.mock('next/navigation', () => ({
+  redirect: () => {
+    throw new Error('redirect');
+  },
+  forbidden: () => {
+    throw new Error('forbidden');
+  },
+  notFound: () => {
+    throw new Error('notFound');
+  },
+}));
+
+const { getRecheck, getVersion } = await import('../lib/admin-api.server.js');
+const versionPage = await import('../app/drives/[code]/versions/[version]/page.js');
+const recheckPage = await import('../app/drives/[code]/versions/[version]/recheck/page.js');
+
+const CODE = 'kp_cons_2024';
+const VERSION_TITLE = 'Configuration version – WBPRB Admin Console';
+const RECHECK_TITLE = 'Re-check of the applications – WBPRB Admin Console';
+
+function me(id: string, role: string): MeView {
+  return {
+    id,
+    email: `${id}@prb.example.test`,
+    name: id,
+    role,
+    passwordMustChange: false,
+    permissions: [],
+  };
+}
+
+const SA1 = me('sa1', 'super_admin');
+const SA2 = me('sa2', 'super_admin');
+const PA1 = me('pa1', 'prb_admin');
+
+const VIEW: VersionView = {
+  driveCode: CODE,
+  names: { en: 'KP Constable / Lady Constable 2024', bn: 'কলকাতা পুলিশ' },
+  publishedVersion: 1,
+  version: 2,
+  state: 'prepared',
+  contentHash: 'a'.repeat(64),
+  recordedAt: '2026-12-08T09:00:00.000Z',
+  preparedBy: { id: 'sa1', name: 'RINA DAS' },
+  preparedAt: '2026-12-08T09:10:00.000Z',
+  decidedBy: null,
+  decidedAt: null,
+  refusalReason: null,
+  publishedBy: null,
+  publishedAt: null,
+  testCandidates: { status: 'passed', total: 1, passed: 1, failed: 0, results: [] },
+  recheck: null,
+};
+
+const RECHECK: RecheckView = {
+  driveCode: CODE,
+  fromVersion: 1,
+  toVersion: 2,
+  state: 'awaiting_approval',
+  madeAt: '2026-12-08T10:00:00.000Z',
+  checked: 0,
+  notEligibleCount: 0,
+  feeChangedCount: 0,
+  otherVersionCount: 0,
+  notEligible: [],
+  feeChanges: [],
+};
+
+const params = Promise.resolve({ code: CODE, version: '2' });
+const query = (notice?: string) =>
+  Promise.resolve(notice === undefined ? {} : ({ notice } as Record<string, string>));
+
+function signedIn(staff: MeView): void {
+  requestHeaders.set('x-prb-staff', encodeStaff(staff));
+}
+
+beforeEach(() => {
+  vi.mocked(getVersion).mockResolvedValue({ status: 'ok', value: VIEW });
+  vi.mocked(getRecheck).mockResolvedValue({ status: 'ok', value: RECHECK });
+});
+
+afterEach(() => {
+  requestHeaders.clear();
+  vi.mocked(getVersion).mockReset();
+  vi.mocked(getRecheck).mockReset();
+});
+
+async function versionTitle(notice?: string): Promise<unknown> {
+  return (await versionPage.generateMetadata({ params, searchParams: query(notice) })).title;
+}
+
+async function recheckTitle(notice?: string): Promise<unknown> {
+  return (await recheckPage.generateMetadata({ params, searchParams: query(notice) })).title;
+}
+
+describe('the title of the version page', () => {
+  it('TC-R1-29-76 (title) "Error: " only when the refusal form with the error is on the page', async () => {
+    signedIn(SA2);
+    expect(await versionTitle('reason_required')).toBe(`Error: ${VERSION_TITLE}`);
+    expect(await versionTitle('reason_too_long')).toBe(`Error: ${VERSION_TITLE}`);
+    expect(await versionTitle('approved')).toBe(VERSION_TITLE);
+    expect(await versionTitle()).toBe(VERSION_TITLE);
+    // The error of the approval form of a re-check is not on this page.
+    expect(await versionTitle('approval_reason_too_long')).toBe(VERSION_TITLE);
+
+    // The preparer and a PRB admin get no refusal form.
+    for (const staff of [SA1, PA1]) {
+      signedIn(staff);
+      expect(await versionTitle('reason_required'), staff.id).toBe(VERSION_TITLE);
+    }
+    // The state moved on: no refusal form.
+    signedIn(SA2);
+    vi.mocked(getVersion).mockResolvedValue({
+      status: 'ok',
+      value: { ...VIEW, state: 'refused' },
+    });
+    expect(await versionTitle('reason_required')).toBe(VERSION_TITLE);
+    // An answer that is not 200 gives the page of the answer, not a title with "Error: ".
+    vi.mocked(getVersion).mockResolvedValue({ status: 'unavailable' });
+    expect(await versionTitle('reason_required')).toBe(VERSION_TITLE);
+  });
+});
+
+describe('the re-check page', () => {
+  it('TC-R1-29-85 (title) "Error: " only when the decision forms are on the page', async () => {
+    signedIn(PA1);
+    expect(await recheckTitle('reason_required')).toBe(`Error: ${RECHECK_TITLE}`);
+    expect(await recheckTitle('approval_reason_too_long')).toBe(`Error: ${RECHECK_TITLE}`);
+    expect(await recheckTitle('recheck_refused')).toBe(RECHECK_TITLE);
+
+    signedIn(SA1);
+    expect(await recheckTitle('reason_required')).toBe(RECHECK_TITLE);
+
+    signedIn(PA1);
+    vi.mocked(getRecheck).mockResolvedValue({
+      status: 'ok',
+      value: { ...RECHECK, state: 'refused' },
+    });
+    expect(await recheckTitle('reason_required')).toBe(RECHECK_TITLE);
+  });
+
+  async function recheckHtml(notice: string): Promise<string> {
+    signedIn(PA1);
+    return renderToStaticMarkup(await recheckPage.default({ params, searchParams: query(notice) }));
+  }
+
+  // The attributes of the reason field with the id.
+  function fieldOf(html: string, id: string): string {
+    const field = Array.from(html.matchAll(/<textarea[^>]*>/g), (match) => match[0]).find((tag) =>
+      tag.includes(` id="${id}"`),
+    );
+    expect(field, id).toBeDefined();
+    return field ?? '';
+  }
+
+  it('TC-R1-29-77 (no JavaScript) a too long approval reason shows its error at the approval field', async () => {
+    const html = await recheckHtml('approval_reason_too_long');
+    expect(fieldOf(html, 'recheck-approve-reason')).toContain('aria-invalid="true"');
+    expect(fieldOf(html, 'recheck-refuse-reason')).not.toContain('aria-invalid');
+    expect(html).toContain('href="#recheck-approve-reason"');
+    expect(html).not.toContain('href="#recheck-refuse-reason"');
+    expect(html).toContain('The reason must be 1000 characters or fewer');
+  });
+
+  it('TC-R1-29-85 (no JavaScript) a refusal reason error shows at the refusal field', async () => {
+    const html = await recheckHtml('reason_required');
+    expect(fieldOf(html, 'recheck-refuse-reason')).toContain('aria-invalid="true"');
+    expect(fieldOf(html, 'recheck-approve-reason')).not.toContain('aria-invalid');
+    expect(html).toContain('href="#recheck-refuse-reason"');
+    expect(html).not.toContain('href="#recheck-approve-reason"');
+  });
+});

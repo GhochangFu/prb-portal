@@ -148,6 +148,17 @@ describe('POST /drives/:code/versions/:version/act', () => {
     }
   });
 
+  it('TC-R1-29-77 (route) a reason of a re-check approval that M refuses goes to the approval form', async () => {
+    actMock.mockResolvedValueOnce({ status: 422, body: { error: 'reason_too_long' } });
+    const approve = await post(form('recheck-approve', { reason: 'ক'.repeat(1001) }));
+    expect(approve.status).toBe(303);
+    expect(approve.headers.get('location')).toBe(`${PAGE}/recheck?notice=approval_reason_too_long`);
+    // The refusal of a re-check keeps the notice of the refusal form.
+    actMock.mockResolvedValueOnce({ status: 422, body: { error: 'reason_too_long' } });
+    const refuse = await post(form('recheck-refuse', { reason: 'No' }));
+    expect(refuse.headers.get('location')).toBe(`${PAGE}/recheck?notice=reason_too_long`);
+  });
+
   it('TC-R1-29-79 (route) each answer of M maps to a page with no detail', async () => {
     const redirects: [unknown, number, string][] = [
       [{ error: 'invalid_state', state: 'approved' }, 409, `${PAGE}?notice=changed`],
