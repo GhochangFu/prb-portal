@@ -37,9 +37,12 @@ describe('the decision function', () => {
     expect(isPermissionCode('toString')).toBe(false);
     expect(isPermissionCode(3)).toBe(false);
 
-    // (a) super_admin with no grant: each code, each target.
+    // (a) super_admin with no grant: each code, each target. R1-29: corrigendum.approve is for
+    // prb_admin only, so super_admin does not have it.
     for (const code of CODES) {
-      for (const target of TARGETS) expect(allows('super_admin', [], code, target)).toBe(true);
+      for (const target of TARGETS) {
+        expect(allows('super_admin', [], code, target)).toBe(code !== 'corrigendum.approve');
+      }
     }
     // (b) prb_admin: only its built-in set, in each target.
     expect(allows('prb_admin', [], 'dashboard.read', DRIVE)).toBe(true);

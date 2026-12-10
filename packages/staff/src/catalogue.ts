@@ -26,6 +26,11 @@ export const PERMISSIONS = {
   // valid for all drives: a grant of this code has no drive.
   'duplicate.check': { scopes: ['all'], roles: ['super_admin', 'prb_user'] },
   'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
+  // R1-29: the publish of the drive configuration, the read of it, and the approval of a
+  // corrigendum. No grant can give them: only the built-in rules of the roles apply.
+  'config.publish': { scopes: ['drive'], roles: ['super_admin'] },
+  'config.read': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
+  'corrigendum.approve': { scopes: ['drive'], roles: ['prb_admin'] },
 } as const satisfies Record<string, PermissionRule>;
 
 export type PermissionCode = keyof typeof PERMISSIONS;
@@ -35,6 +40,8 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'dashboard.read',
   'results.confirm',
   'audit.read',
+  'config.read',
+  'corrigendum.approve',
 ];
 
 // The roles that get their permissions only from grants.
