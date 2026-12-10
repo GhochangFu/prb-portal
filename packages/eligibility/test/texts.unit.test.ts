@@ -24,8 +24,13 @@ function isNfc(text: string): boolean {
   return text === text.normalize('NFC');
 }
 
-function wholeWord(word: string): RegExp {
-  return new RegExp(`(?<![A-Za-z0-9_])${word}(?![A-Za-z0-9_])`);
+// The words of a text: the runs of ASCII letters, digits and `_` (no RegExp from a variable).
+function wordsOf(text: string): string[] {
+  return text.split(/[^A-Za-z0-9_]+/).filter((part) => part !== '');
+}
+
+function hasWholeWord(text: string, word: string): boolean {
+  return wordsOf(text).includes(word);
 }
 
 function operatorsOf(condition: Condition | undefined, out: Set<string>): void {
@@ -100,10 +105,10 @@ describe('TC-R1-13-20 the rule texts use the labels', () => {
           const where = `${code} ${rule.id}: ${entry}`;
           expect(entry.length, where).toBeGreaterThan(0);
           for (const id of fieldIds) {
-            expect(wholeWord(id).test(entry), `${where} has ${id}`).toBe(false);
+            expect(hasWholeWord(entry, id), `${where} has ${id}`).toBe(false);
           }
           for (const word of OPERATOR_WORDS) {
-            expect(wholeWord(word).test(entry), `${where} has ${word}`).toBe(false);
+            expect(hasWholeWord(entry, word), `${where} has ${word}`).toBe(false);
           }
           for (const mark of ['"', '{', '}']) {
             expect(entry.includes(mark), `${where} has ${mark}`).toBe(false);
