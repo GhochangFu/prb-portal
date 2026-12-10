@@ -25,5 +25,7 @@ export { activeTelemetry, traceLogFields, withTelemetry } from './context.js';
 export { injectTraceCarrier, withSpan, withTraceCarrier } from './carrier.js';
 export { createTelemetryMemory } from './memory.js';
 export type { MemoryPoint, TelemetryMemory } from './memory.js';
+export { stopOnSignals } from './stop.js';
+export type { Closable, StopDeps } from './stop.js';
 export { startTelemetry } from './telemetry.js';
 export type { StartTelemetryOptions, Telemetry, TelemetryLogger } from './telemetry.js';
