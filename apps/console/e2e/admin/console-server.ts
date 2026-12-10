@@ -1,0 +1,88 @@
+// The web server of the console e2e tests (the webServer of playwright.config.ts; Node.js runs
+// this file itself). It starts the proxy of 1 origin on ORIGIN_PORT and `next start` on NEXT_PORT
+// with ADMIN_API_URL set to the forwarder of services.ts (planner decision D14). Each output line
+// of next start goes to the console log file (consoleLogFile() of state.ts): "the console log" of
+// the test-case file. SIGTERM and SIGINT stop both.
+//
+// With the argument --dev (the script dev:origin) it starts `next dev` on NEXT_PORT instead, and
+// the proxy sends /admin/v1/ to the origin of ADMIN_API_URL of the environment. It writes no log
+// file.
+import { spawn, spawnSync } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { startOneOrigin } from './one-origin.ts';
+import { API_PORT, NEXT_PORT, ORIGIN_PORT, TAP_PORT } from './ports.ts';
+import { consoleLogFile } from './state.ts';
+
+const appDir = fileURLToPath(new URL('../../', import.meta.url));
+const nextBin = createRequire(import.meta.url).resolve('next/dist/bin/next');
+const dev = process.argv.includes('--dev');
+
+function apiOrigin(): string {
+  if (!dev) return `http://127.0.0.1:${String(API_PORT)}`;
+  const value = process.env.ADMIN_API_URL;
+  if (value === undefined || value === '') {
+    throw new Error('dev:origin needs ADMIN_API_URL (the origin of the admin group)');
+  }
+  return new URL(value).origin;
+}
+
+async function main(): Promise<void> {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  // NODE_OPTIONS of the runner can hold a loader: next runs with Node.js only.
+  delete env.NODE_OPTIONS;
+  if (dev) {
+    const copy = spawnSync(
+      process.execPath,
+      ['../../packages/ui/scripts/copy-assets.mjs', 'public'],
+      { cwd: appDir, stdio: 'inherit' },
+    );
+    if (copy.status !== 0) throw new Error('copy-assets failed');
+  } else {
+    env.ADMIN_API_URL = `http://127.0.0.1:${String(TAP_PORT)}`;
+  }
+
+  const proxy = await startOneOrigin(ORIGIN_PORT, {
+    api: apiOrigin(),
+    console: `http://127.0.0.1:${String(NEXT_PORT)}`,
+  });
+  const next = spawn(
+    process.execPath,
+    [nextBin, dev ? 'dev' : 'start', '--hostname', '127.0.0.1', '--port', String(NEXT_PORT)],
+    { cwd: appDir, env, stdio: ['ignore', dev ? 'inherit' : 'pipe', dev ? 'inherit' : 'pipe'] },
+  );
+  if (!dev) {
+    const log = createWriteStream(consoleLogFile(), { flags: 'w' });
+    next.stdout?.pipe(log);
+    // The errors of next start show in the output of Playwright too.
+    next.stderr?.on('data', (chunk: Buffer) => {
+      log.write(chunk);
+      process.stderr.write(chunk);
+    });
+  }
+
+  let stopping = false;
+  const stop = (code: number): void => {
+    if (stopping) return;
+    stopping = true;
+    next.kill('SIGTERM');
+    void proxy.close().finally(() => process.exit(code));
+  };
+  next.on('exit', (code) => {
+    stop(code ?? 1);
+  });
+  process.on('SIGTERM', () => {
+    stop(0);
+  });
+  process.on('SIGINT', () => {
+    stop(0);
+  });
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(
+    `console server: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
+  process.exit(1);
+});

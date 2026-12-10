@@ -21,7 +21,12 @@ test('TC-R1-24-02 (build) the static files have no setting and no cookie code', 
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
     const text = readFileSync(file, 'latin1');
-    for (const value of ['ADMIN_API_URL', 'api-internal.test', '127.0.0.1:3108', 'document.cookie']) {
+    for (const value of [
+      'ADMIN_API_URL',
+      'api-internal.test',
+      '127.0.0.1:3108',
+      'document.cookie',
+    ]) {
       expect(text.includes(value), `${file} contains ${value}`).toBe(false);
     }
   }
