@@ -28,6 +28,23 @@ follows. These decisions win over the text of `README.md`, `Application-form.md`
 5. **The admin console uses the same tokens.** The design system covers the candidate portal
    only. R1-38 makes the layout of the admin console from the same tokens and components.
 
+## Owner decisions of 2026-12-10: the Harbor Fog palette (PR #55)
+
+The owner chose the Harbor Fog palette (Ink `#1f2d3a`, Primary `#3f6c8c`, Secondary `#9db7c4`,
+Accent `#e0a458`, Paper `#f3f1ec`). PR #55 changes `tokens.json`, `README.md`,
+`components/bundle.css` and the Cover preview in this folder for it. The High contrast theme is
+not changed.
+
+6. **Dark `primary` is `#8fbcd8`.** It is Secondary with a little more colour: with `#9db7c4`
+   the filled button looked disabled on the dark surface. `primary-hover` and `primary-text` in
+   Dark are `#a9cce2`.
+7. **The portal header has the Harbor Fog wave band.** 4 layered waves (Accent, Secondary,
+   Primary, Ink), 46px high, under the logo row, in Light and Dark and at phone width. The header
+   has no bottom border. High contrast has a plain header. The underline of the current nav link
+   is `marigold`; its text stays `primary-text`.
+8. **The focus ring stays `#b35c00`** (Light; `#ffb547` in Dark). `marigold`, the focus ring and
+   `warning` are close ambers in Light. The owner keeps them; this point is closed.
+
 ## Not in this copy
 
 - `assets/Logos/wbprb-logo.png`: the artifact does not serve the image file. The logo README says

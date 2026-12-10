@@ -21,8 +21,17 @@ const TEXT_PAIRS: [fg: string, bg: string][] = [
   ['on-primary', 'primary-hover'],
   ['on-primary', 'primary'],
   ['primary-text', 'primary-soft'],
+  ['primary-text', 'surface'],
+  ['primary-text', 'canvas'],
   ['primary-hover', 'surface'],
   ['primary-hover', 'canvas'],
+  ['ink', 'surface'],
+  ['ink', 'canvas'],
+  ['ink-muted', 'surface'],
+  ['ink-muted', 'canvas'],
+  ['ink-muted', 'surface-sunken'],
+  ['marigold-text', 'marigold-soft'],
+  ['marigold-text', 'surface'],
   ['on-brand-deep', 'brand-deep'],
   ['on-brand-deep-muted', 'brand-deep'],
 ];
@@ -32,6 +41,8 @@ const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
   ['focus-ring', 'canvas'],
   ['focus-ring', 'surface-sunken'],
   ['focus-ring', 'primary-soft'],
+  ['line-strong', 'surface'],
+  ['line-strong', 'canvas'],
   // The inverse ring is used only on the dark bars (lead change L1 of the test-case file).
   ['focus-ring-inverse', 'brand-deep'],
 ];
