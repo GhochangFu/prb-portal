@@ -269,6 +269,13 @@ export function ContactChangeFlow(props: {
         router.refresh();
         return;
       }
+      // A server error or a time-out: the server may have saved the change before. A retry with the
+      // used tokens would get a wrong error, so back to the first step with the value read again.
+      if (result.kind === 'unavailable') {
+        restart({ key: 'account.error.contactChangeUnknown' });
+        router.refresh();
+        return;
+      }
       setFormError(message);
     });
   }

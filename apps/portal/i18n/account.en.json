@@ -38,6 +38,7 @@
   "account.error.forbidden": "We could not accept this request. Reload the page and try again.",
   "account.error.badRequest": "Check the details that you entered and try again.",
   "account.error.server": "We could not complete this now. Try again in a few minutes.",
+  "account.error.contactChangeUnknown": "We do not know if the change is saved. Check the current value above before you try again.",
   "account.error.nameRequired": "Enter your name",
   "account.error.name": "Enter your name in English letters or in Bengali letters, not both. Use 100 characters or fewer.",
   "account.error.dateOfBirthRequired": "Enter your date of birth",
