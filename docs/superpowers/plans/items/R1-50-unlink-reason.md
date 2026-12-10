@@ -256,6 +256,12 @@ grant update (unlinked_at, unlinked_by, unlink_reason_code, unlink_reason)
       of a list or a count of migrations that "Files" does not name, add `0011_candidate_unlink` there.
 - [ ] **Step 6: Commit.** `feat(db): the unlink columns of candidate_link (0011)`
 
+**Item gate addition (lead agent, 2026-12-10).** A nit of the security reviewer: the column right
+of `prb_app` let it clear or change a set unlink. The new test case TC-R1-50-41 (in
+`packages/db/test/duplicate-check.test.ts`) and the trigger `candidate_link_unlink_once` of
+`0011_candidate_unlink.sql` (before update of the 4 unlink columns: refuse each change of a set
+unlink with `23514`) close it. TC-R1-08-01 and TC-R1-03-21 list the new trigger.
+
 ## Task 2: The permission `duplicate.unlink`
 
 **Files:**

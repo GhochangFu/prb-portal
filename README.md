@@ -2277,7 +2277,8 @@ Runbook:
 
 - To find the entry ID of a link: read the `object_id` of the `duplicate.decide` event in the
   audit log, or a super admin reads the queue with `status=duplicate`. The queue screen is R1-26.
-- A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`.
+- A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`. The trigger
+  `candidate_link_unlink_once` refuses each change of a set unlink (`23514`), also with SQL.
 - All unlinks run one after the other (a transaction advisory lock with the key `7267, 1`), so
   `stillLinked` is always correct, also for 2 unlinks at the same time.
 
