@@ -34,3 +34,21 @@ export function decodeStaff(value: string | null): MeView | undefined {
     return undefined;
   }
 }
+
+type HeaderOf = (name: string) => string | null;
+
+// The matcher of proxy.ts skips a prefetch request (the header next-router-prefetch, or purpose:
+// prefetch). The proxy then removed no x-prb-* header, so its values come from the browser.
+function seenByProxy(get: HeaderOf): boolean {
+  return get('next-router-prefetch') === null && get('purpose')?.toLowerCase() !== 'prefetch';
+}
+
+/** The staff member that proxy.ts gave to this request, or undefined. */
+export function staffOfRequest(get: HeaderOf): MeView | undefined {
+  return seenByProxy(get) ? decodeStaff(get(STAFF_HEADER)) : undefined;
+}
+
+/** The request ID that proxy.ts gave to this request, or undefined. */
+export function requestIdOfRequest(get: HeaderOf): string | undefined {
+  return seenByProxy(get) ? (get(REQUEST_ID_HEADER) ?? undefined) : undefined;
+}

@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { BUILT_FUNCTIONS, consoleNavigation, langOf, roleLabel } from '../lib/navigation';
 import { RequestIdProvider } from '../components/RequestId';
 import { readShellContext } from '../lib/shell-context';
-import { decodeStaff, REQUEST_ID_HEADER, STAFF_HEADER } from '../lib/staff-context';
+import { requestIdOfRequest, staffOfRequest } from '../lib/staff-context';
 
 // Each page is made for each request, so that Next.js puts the nonce of the
 // Content-Security-Policy (proxy.ts) on its scripts.
@@ -27,8 +27,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     (name) => requestHeaders.get(name),
     (name) => requestCookies.get(name)?.value,
   );
-  const me = decodeStaff(requestHeaders.get(STAFF_HEADER));
-  const requestId = requestHeaders.get(REQUEST_ID_HEADER) ?? undefined;
+  const me = staffOfRequest((name) => requestHeaders.get(name));
+  const requestId = requestIdOfRequest((name) => requestHeaders.get(name));
   const items = me === undefined ? undefined : consoleNavigation(me, BUILT_FUNCTIONS);
   const pathname = path.split(/[?#]/, 1)[0];
   const current = CONSOLE_FUNCTIONS.find(

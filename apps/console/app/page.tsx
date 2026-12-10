@@ -4,10 +4,11 @@ import { Notice, PageHeader } from '@prb/ui';
 import { headers } from 'next/headers';
 import { TEXT } from '../lib/messages';
 import { BUILT_FUNCTIONS, consoleNavigation } from '../lib/navigation';
-import { decodeStaff, STAFF_HEADER } from '../lib/staff-context';
+import { staffOfRequest } from '../lib/staff-context';
 
 export default async function HomePage() {
-  const me = decodeStaff((await headers()).get(STAFF_HEADER));
+  const requestHeaders = await headers();
+  const me = staffOfRequest((name) => requestHeaders.get(name));
   const noFunction = me !== undefined && consoleNavigation(me, BUILT_FUNCTIONS).length === 0;
   return (
     <>
