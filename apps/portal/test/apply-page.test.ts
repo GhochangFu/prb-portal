@@ -407,6 +407,32 @@ describe('the controls of the application form', () => {
     ]);
   });
 
+  it('TC-R1-14-64 (page) (gate) a number with decimals gets the decimal keypad; a whole number the numeric one', () => {
+    const number = (id: string, decimals: number) => ({
+      id,
+      section: 'education',
+      type: 'number' as const,
+      required: true,
+      min: 0,
+      max: 100,
+      decimals,
+      label: { en: id, bn: id },
+    });
+    const mode = (decimals: number): string | null | undefined => {
+      const view = show(
+        createElement(FieldControl, {
+          lang: 'en',
+          field: number(`f${String(decimals)}`, decimals),
+          view: draftView(),
+          error: undefined,
+        }),
+      );
+      return view.container.querySelector('input')?.getAttribute('inputmode');
+    };
+    expect(mode(2)).toBe('decimal');
+    expect(mode(0)).toBe('numeric');
+  });
+
   it('TC-R1-14-64 (page) (gate) a value of the profile is read-only, not required and has no mark', async () => {
     const view = show(await applyPageFor());
     const input = view.container.querySelector<HTMLInputElement>('input[id="gender"]');
