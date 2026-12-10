@@ -1,0 +1,129 @@
+// The calls of the application page to the candidate group C (R1-14): the server read of the draft
+// and the start of a draft in the browser.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { startDraft } from '../lib/candidate-api.client.js';
+import { loadDraft } from '../lib/candidate-api.server.js';
+import { draftView } from './apply-fixtures.js';
+
+const TOKEN = 'a'.repeat(43);
+const CODE = 'wbp_cons_2024';
+
+function answer(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+describe('the server read of the draft', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.stubEnv('CANDIDATE_API_URL', 'http://127.0.0.1:3104');
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('TC-R1-14-61 (api) no session gives unauthorized and calls nothing', async () => {
+    expect(await loadDraft(undefined, CODE)).toStrictEqual({ status: 'unauthorized' });
+    expect(await loadDraft('', CODE)).toStrictEqual({ status: 'unauthorized' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-14-61 (api) 200 gives the view; only the session cookie is sent, with no-store', async () => {
+    const view = draftView();
+    fetchMock.mockResolvedValueOnce(answer(200, view));
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({ status: 'ok', value: view });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://127.0.0.1:3104/candidate/v1/drives/${CODE}/application`,
+      {
+        headers: { cookie: `__Host-prb_session=${TOKEN}` },
+        cache: 'no-store',
+        signal: expect.any(AbortSignal) as AbortSignal,
+      },
+    );
+  });
+
+  it('TC-R1-14-61 (api) 401 gives unauthorized; the 2 bodies of 404 give their status', async () => {
+    fetchMock.mockResolvedValueOnce(answer(401, { error: 'unauthorized', requestId: 'r' }));
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({ status: 'unauthorized' });
+    fetchMock.mockResolvedValueOnce(answer(404, { error: 'drive_not_found', requestId: 'r' }));
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({ status: 'drive_not_found' });
+    fetchMock.mockResolvedValueOnce(answer(404, { error: 'draft_not_found', requestId: 'r' }));
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({ status: 'draft_not_found' });
+  });
+
+  it('TC-R1-14-61 (api) each other status, another 404 body and an answer of another shape throw', async () => {
+    fetchMock.mockResolvedValueOnce(answer(500, { error: 'internal_error', requestId: 'r' }));
+    await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_500');
+    fetchMock.mockResolvedValueOnce(answer(409, { error: 'profile_incomplete', requestId: 'r' }));
+    await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_409');
+    fetchMock.mockResolvedValueOnce(answer(404, { error: 'not_found', requestId: 'r' }));
+    await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_404');
+    fetchMock.mockResolvedValueOnce(answer(200, { ...draftView(), version: 0 }));
+    await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_bad_answer');
+    fetchMock.mockResolvedValueOnce(answer(200, { ...draftView(), form: { sections: 1 } }));
+    await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_bad_answer');
+  });
+});
+
+interface Call {
+  url: string;
+  init: RequestInit | undefined;
+}
+
+// fetch answers with the status and the JSON body; each call is recorded.
+function answerAll(status: number, body: unknown): Call[] {
+  const calls: Call[] = [];
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    return Promise.resolve(answer(status, body));
+  });
+  return calls;
+}
+
+describe('the start of a draft in the browser', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('TC-R1-14-61 (api) startDraft sends 1 POST with the body {} to the same origin', async () => {
+    const calls = answerAll(201, draftView());
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(`/candidate/v1/drives/${CODE}/application`);
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(calls[0]?.init?.body).toBe('{}');
+    expect(new Headers(calls[0]?.init?.headers).get('content-type')).toBe('application/json');
+    expect(calls[0]?.init?.credentials).toBe('same-origin');
+    expect(calls[0]?.init?.cache).toBe('no-store');
+  });
+
+  it('TC-R1-14-61 (api) the 5 results of startDraft', async () => {
+    answerAll(200, draftView());
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started' });
+    for (const code of ['drive_not_open', 'profile_incomplete', 'not_eligible'] as const) {
+      answerAll(409, { error: code, requestId: 'r' });
+      await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'refused', code });
+    }
+    answerAll(401, { error: 'unauthorized', requestId: 'r' });
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'unauthorized' });
+    for (const [status, error] of [
+      [409, 'draft_changed'],
+      [400, 'bad_request'],
+      [403, 'forbidden'],
+      [404, 'drive_not_found'],
+      [500, 'internal_error'],
+    ] as const) {
+      answerAll(status, { error, requestId: 'r' });
+      await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'failed' });
+    }
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('network')));
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'failed' });
+  });
+});

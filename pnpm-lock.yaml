@@ -352,6 +352,12 @@ importers:
       '@prb/accounts':
         specifier: workspace:*
         version: link:../../packages/accounts
+      '@prb/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@prb/drives':
+        specifier: workspace:*
+        version: link:../../packages/drives
       '@prb/eligibility':
         specifier: workspace:*
         version: link:../../packages/eligibility
