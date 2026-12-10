@@ -1,8 +1,13 @@
-// The paths of the account screens (lib/account-paths.ts, lib/no-store-paths.ts) and the portal
+// The paths of the account screens (lib/account-paths.ts) and the portal
 // setting OTP_MAX_TRIES (lib/portal-env.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACCOUNT_ROUTES, isFlowPath, logInHrefFor, parseNotice } from '../lib/account-paths.js';
-import { isAccountPath } from '../lib/no-store-paths.js';
+import {
+  ACCOUNT_ROUTES,
+  isAccountPath,
+  isFlowPath,
+  logInHrefFor,
+  parseNotice,
+} from '../lib/account-paths.js';
 import { safeReturnTo } from '../lib/return-to.js';
 import { otpMaxTries } from '../lib/portal-env.js';
 

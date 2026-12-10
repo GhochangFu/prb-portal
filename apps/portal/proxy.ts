@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { isAccountPath } from './lib/no-store-paths';
+import { isAccountPath } from './lib/account-paths';
 
 // Content-Security-Policy with a new nonce for each request (design §16). Next.js reads the
 // policy from the request header and puts the nonce on its own scripts.

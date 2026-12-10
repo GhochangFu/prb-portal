@@ -1,4 +1,6 @@
 // The paths of the account screens (R1-44) and the log-in URL with its return path and notice.
+// The 1 list of the account pages: proxy.ts (no-store), the layout (brand-only header) and the
+// return path of the log-in use it. Only a type import: proxy.ts must not load @prb/ui.
 import type { Lang } from '@prb/ui';
 
 export const ACCOUNT_ROUTES = {
@@ -11,6 +13,17 @@ export const ACCOUNT_ROUTES = {
   changeEmail: '/account/change-email',
 } as const;
 
+const ACCOUNT_PAGES: ReadonlySet<string> = new Set(Object.values(ACCOUNT_ROUTES));
+
+/** The pages that the log-in never returns to (no loop): each account page but the contact
+ *  change pages. */
+export const NO_RETURN_PAGES: readonly string[] = [
+  ACCOUNT_ROUTES.logIn,
+  ACCOUNT_ROUTES.logOut,
+  ACCOUNT_ROUTES.signUp,
+  ACCOUNT_ROUTES.resetPassword,
+];
+
 // The pages with only the brand in the header (planner decision P3, ux §7).
 const FLOW_PAGES: ReadonlySet<string> = new Set([
   ACCOUNT_ROUTES.signUp,
@@ -20,6 +33,13 @@ const FLOW_PAGES: ReadonlySet<string> = new Set([
 
 function pathnameOf(path: string): string {
   return path.split(/[?#]/, 1)[0] ?? '';
+}
+
+/** True for the 7 pages of ACCOUNT_ROUTES and the same paths under /bn. No browser and no CDN
+ *  keeps their answers (design §7: shared computers; TC-R1-44-77). */
+export function isAccountPath(pathname: string): boolean {
+  const rest = pathname.startsWith('/bn/') ? pathname.slice('/bn'.length) : pathname;
+  return ACCOUNT_PAGES.has(rest);
 }
 
 /** True for /sign-up, /log-in, /reset-password and the same under /bn (with or without a query). */
