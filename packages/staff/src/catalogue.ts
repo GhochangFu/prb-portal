@@ -25,6 +25,9 @@ export const PERMISSIONS = {
   // R1-08: the central queue of the duplicate check. The pairs are pairs of accounts, which are
   // valid for all drives: a grant of this code has no drive.
   'duplicate.check': { scopes: ['all'], roles: ['super_admin', 'prb_user'] },
+  // R1-50: the unlink of a wrong link of 2 accounts. Built-in for prb_admin; a prb_user cannot
+  // get it (R1-08 owner answer Q7: only a PRB admin or a super admin).
+  'duplicate.unlink': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
   'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
 } as const satisfies Record<string, PermissionRule>;
 
@@ -35,6 +38,7 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'dashboard.read',
   'results.confirm',
   'audit.read',
+  'duplicate.unlink',
 ];
 
 // The roles that get their permissions only from grants.

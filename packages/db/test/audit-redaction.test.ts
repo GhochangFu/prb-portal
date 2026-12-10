@@ -316,6 +316,7 @@ describe('R1-12 the redaction lists with versions', () => {
         '0008_drive_config_version',
         STAFF_ACCOUNT_MIGRATION,
         '0010_duplicate_check',
+        '0011_candidate_unlink',
       ],
     });
   });

@@ -1,8 +1,8 @@
 // The routes of the duplicate queue (R1-08) in the admin group: only with the permission
-// duplicate.check (scope all). The entry ID comes only from the path (not a UUID: 400). The actor
-// is the account that StaffGuard read for this request, and the audit context comes from
-// auditContextOf. StaffGuard already checked req.ip, the Origin of the console and the
-// Content-Type.
+// duplicate.check (scope all). The unlink route (R1-50) needs the permission duplicate.unlink
+// (scope all). The entry ID comes only from the path (not a UUID: 400). The actor is the account
+// that StaffGuard read for this request, and the audit context comes from auditContextOf.
+// StaffGuard already checked req.ip, the Origin of the console and the Content-Type.
 import {
   Body,
   Controller,
@@ -21,13 +21,14 @@ import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { RequirePermission } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
-import { DecisionDto, ListQueryDto } from './duplicate.dto.js';
+import { DecisionDto, ListQueryDto, UnlinkDto } from './duplicate.dto.js';
 import {
   DuplicateService,
   type DecisionResult,
   type DuplicateCall,
   type EntryView,
   type QueuePage,
+  type UnlinkAnswer,
 } from './duplicate.service.js';
 
 function callOf(req: Request): DuplicateCall {
@@ -64,6 +65,20 @@ export class DuplicateController {
   ): Promise<DecisionResult> {
     return this.duplicates.decide(callOf(req), id, {
       decision: body.decision as DuplicateDecision,
+      reason: body.reason,
+    });
+  }
+
+  @RequirePermission('duplicate.unlink', { kind: 'all' })
+  @Post(':id/unlink')
+  @HttpCode(200)
+  unlink(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: UnlinkDto,
+    @Req() req: Request,
+  ): Promise<UnlinkAnswer> {
+    return this.duplicates.unlink(callOf(req), id, {
+      reasonCode: body.reasonCode,
       reason: body.reason,
     });
   }

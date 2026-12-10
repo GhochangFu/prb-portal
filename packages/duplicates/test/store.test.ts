@@ -1,5 +1,6 @@
 // The store of the duplicate check (R1-08): the entries, the decisions, the links and the work
-// items, as prb_app. Each write runs in withAudit with a system context.
+// items, as prb_app. Each write runs in withAudit with a system context. The unlink of a link
+// (R1-50) and the active links.
 import { randomUUID } from 'node:crypto';
 import { withAudit } from '@prb/audit';
 import { rejection } from '@prb/test-world';
@@ -15,11 +16,17 @@ import {
   markWorkProcessed,
   pairOf,
   pendingWork,
+  UNLINK_LOCK,
+  UNLINK_REASON_CODES,
+  unlinkEntry,
   type DuplicateEntry,
   type MatchFields,
+  type UnlinkReasonCode,
+  type UnlinkResult,
 } from '../src/index.js';
 import {
   adminRows,
+  asAdmin,
   changesAfter,
   maxChangeId,
   resetDuplicatesWorld,
@@ -33,6 +40,7 @@ import {
 
 const FIELDS: MatchFields = { name: true, dateOfBirth: true, fatherName: true, motherName: true };
 const R1 = 'Same person: same photo and same address';
+const U1 = 'Different persons: the photos and the signatures differ';
 const at = (seconds: number): Date => new Date(T0.getTime() + seconds * 1000);
 
 let world: DuplicatesWorld;
@@ -81,6 +89,62 @@ async function confirm(entryId: string, staff: string, now: Date): Promise<Dupli
     return entry;
   });
 }
+
+// The unlink of the entry (1 withAudit, read committed).
+async function unlink(
+  entryId: string,
+  staff: string,
+  now: Date,
+  reasonCode: UnlinkReasonCode = 'different_person',
+  reason: string = U1,
+): Promise<UnlinkResult | 'not_found' | 'not_linked'> {
+  return withAudit(
+    world.db,
+    SYSTEM_CONTEXT,
+    (trx) => unlinkEntry(trx, { id: entryId, unlinkedBy: staff, reasonCode, reason, now }),
+    { isolationLevel: 'read committed' },
+  );
+}
+
+// The unlink result. Throws when the unlink gives no result.
+function unlinked(result: UnlinkResult | 'not_found' | 'not_linked'): UnlinkResult {
+  if (typeof result === 'string') throw new Error(result);
+  return result;
+}
+
+// The unlink of the link of the entry with direct SQL (as the superuser with the test actor): the
+// code other and the reason sql.
+async function sqlUnlink(entryId: string, staff: string): Promise<void> {
+  await asAdmin(world, (admin) =>
+    admin.query(
+      "update candidate_link set unlinked_at = now(), unlinked_by = $2, unlink_reason_code = 'other', unlink_reason = 'sql' where entry_id = $1",
+      [entryId, staff],
+    ),
+  );
+}
+
+interface LinkRow {
+  id: string;
+  linked_at: Date;
+  linked_by: string;
+  unlinked_at: Date | null;
+  unlinked_by: string | null;
+  unlink_reason_code: string | null;
+  unlink_reason: string | null;
+}
+
+// The link row of the entry.
+async function linkOf(entryId: string): Promise<LinkRow | undefined> {
+  const rows = await adminRows(world, (admin) =>
+    admin.query<LinkRow>(
+      'select id::text as id, linked_at, linked_by::text as linked_by, unlinked_at, unlinked_by::text as unlinked_by, unlink_reason_code, unlink_reason from candidate_link where entry_id = $1',
+      [entryId],
+    ),
+  );
+  return rows[0];
+}
+
+const lk = (accountId: string): Promise<string[]> => linkedAccountsOf(world.db, accountId);
 
 describe('the duplicate store', () => {
   it('TC-R1-08-03 (store) pairOf gives the canonical order, and insertEntries writes a pair 1 time', async () => {
@@ -286,5 +350,202 @@ describe('the duplicate store', () => {
       sqlState: expect.stringMatching(/^23/) as unknown,
     });
     expect(JSON.stringify(error)).not.toContain(u1);
+  });
+});
+
+describe('the unlink of a link (R1-50)', () => {
+  it('TC-R1-50-01 (store) a link with the 4 unlink columns null is active', async () => {
+    const a = await seedCandidate(world, 'C1');
+    const b = await seedCandidate(world, 'C2');
+    const staff = await seedStaff(world);
+    const entryId = await seedEntry(a, b);
+    await confirm(entryId, staff, at(60));
+
+    expect(await linkOf(entryId)).toMatchObject({
+      unlinked_at: null,
+      unlinked_by: null,
+      unlink_reason_code: null,
+      unlink_reason: null,
+    });
+    expect(await lk(a)).toStrictEqual([b]);
+  });
+
+  it('TC-R1-50-03 (store) linkedAccountsOf does not follow a link that SQL unlinked', async () => {
+    const a = await seedCandidate(world, 'C1');
+    const b = await seedCandidate(world, 'C2');
+    const c = await seedCandidate(world, 'C10');
+    const staff = await seedStaff(world);
+    const ab = await seedEntry(a, b);
+    await confirm(ab, staff, at(60));
+    await confirm(await seedEntry(b, c), staff, at(120));
+
+    await sqlUnlink(ab, staff);
+    expect(await lk(a)).toStrictEqual([]);
+    expect(await lk(b)).toStrictEqual([c]);
+  });
+
+  it('TC-R1-50-11 (store) unlinkEntry sets the 4 columns of the link and the decision of the entry', async () => {
+    expect(UNLINK_REASON_CODES).toStrictEqual([
+      'different_person',
+      'wrong_decision',
+      'data_entry_error',
+      'other',
+    ]);
+    expect(UNLINK_LOCK).toStrictEqual([7267, 1]);
+
+    const a = await seedCandidate(world, 'C1');
+    const b = await seedCandidate(world, 'C2');
+    const staff = await seedStaff(world);
+    const entryId = await seedEntry(a, b);
+    await confirm(entryId, staff, at(600));
+    const linkBefore = await linkOf(entryId);
+    const before = await maxChangeId(world);
+
+    const result = await unlink(entryId, staff, at(900));
+    expect(result).toMatchObject({
+      stillLinked: false,
+      entry: {
+        id: entryId,
+        status: 'not_duplicate',
+        decidedAt: at(900),
+        decidedBy: staff,
+        decisionReason: U1,
+      },
+    });
+    expect(await findEntry(world.db, entryId)).toStrictEqual(unlinked(result).entry);
+    expect(await linkOf(entryId)).toStrictEqual({
+      id: linkBefore?.id,
+      linked_at: at(600),
+      linked_by: staff,
+      unlinked_at: at(900),
+      unlinked_by: staff,
+      unlink_reason_code: 'different_person',
+      unlink_reason: U1,
+    });
+    const changes = await changesAfter(world, before);
+    expect(changes.map((c) => [c.table_name, c.operation])).toStrictEqual([
+      ['candidate_link', 'UPDATE'],
+      ['duplicate_entry', 'UPDATE'],
+    ]);
+    expect(await lk(a)).toStrictEqual([]);
+    expect(await lk(b)).toStrictEqual([]);
+  });
+
+  it('TC-R1-50-25 (store) unlinkEntry gives not_found and not_linked, and changes nothing then', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    const u5 = await seedCandidate(world, 'C5');
+    const u10 = await seedCandidate(world, 'C10');
+    const staff = await seedStaff(world);
+
+    expect(await unlink(randomUUID(), staff, at(900))).toBe('not_found');
+    expect(await unlink('abc', staff, at(900))).toBe('not_found');
+
+    const open = await seedEntry(u1, u5);
+    expect(await unlink(open, staff, at(900))).toBe('not_linked');
+    expect(await findEntry(world.db, open)).toMatchObject({ status: 'open', decidedAt: null });
+
+    const refused = await seedEntry(u1, u10);
+    await withAudit(world.db, SYSTEM_CONTEXT, (trx) =>
+      decideEntry(trx, {
+        id: refused,
+        decision: 'not_duplicate',
+        decidedBy: staff,
+        reason: R1,
+        now: at(300),
+      }),
+    );
+    const refusedBefore = await findEntry(world.db, refused);
+    expect(await unlink(refused, staff, at(900))).toBe('not_linked');
+    expect(await findEntry(world.db, refused)).toStrictEqual(refusedBefore);
+
+    const entryId = await seedEntry(u1, u2);
+    await confirm(entryId, staff, at(600));
+    unlinked(await unlink(entryId, staff, at(900)));
+    const entryBefore = await findEntry(world.db, entryId);
+    const linkBefore = await linkOf(entryId);
+    const before = await maxChangeId(world);
+    expect(await unlink(entryId, staff, at(960), 'other', 'Second try')).toBe('not_linked');
+    expect(await findEntry(world.db, entryId)).toStrictEqual(entryBefore);
+    expect(await linkOf(entryId)).toStrictEqual(linkBefore);
+    expect(await changesAfter(world, before)).toStrictEqual([]);
+  });
+
+  it('TC-R1-50-29 (store) a chain: the unlink of 1 link splits the group', async () => {
+    const a = await seedCandidate(world, 'C1');
+    const b = await seedCandidate(world, 'C2');
+    const c = await seedCandidate(world, 'C10');
+    const staff = await seedStaff(world);
+    const ab = await seedEntry(a, b);
+    await confirm(ab, staff, at(60));
+    await confirm(await seedEntry(b, c), staff, at(120));
+
+    expect(unlinked(await unlink(ab, staff, at(900))).stillLinked).toBe(false);
+    expect(await lk(a)).toStrictEqual([]);
+    expect(await lk(b)).toStrictEqual([c]);
+    expect(await lk(c)).toStrictEqual([b]);
+  });
+
+  it('TC-R1-50-30 (store) a triangle: stillLinked is true, then false', async () => {
+    const a = await seedCandidate(world, 'C1');
+    const b = await seedCandidate(world, 'C2');
+    const c = await seedCandidate(world, 'C10');
+    const staff = await seedStaff(world);
+    const ab = await seedEntry(a, b);
+    const bc = await seedEntry(b, c);
+    await confirm(ab, staff, at(60));
+    await confirm(bc, staff, at(120));
+    await confirm(await seedEntry(a, c), staff, at(180));
+
+    expect(unlinked(await unlink(ab, staff, at(900))).stillLinked).toBe(true);
+    expect(await lk(a)).toStrictEqual([b, c].sort());
+    expect(unlinked(await unlink(bc, staff, at(960))).stillLinked).toBe(false);
+    expect(await lk(a)).toStrictEqual([c]);
+    expect(await lk(c)).toStrictEqual([a]);
+    expect(await lk(b)).toStrictEqual([]);
+  });
+
+  it('TC-R1-50-27 (store) 2 unlinks of 1 triangle at the same time run one after the other', async () => {
+    for (let round = 0; round < 10; round += 1) {
+      await resetDuplicatesWorld(world);
+      const a = await seedCandidate(world, 'C1');
+      const b = await seedCandidate(world, 'C2');
+      const c = await seedCandidate(world, 'C10');
+      const staff = await seedStaff(world);
+      const ab = await seedEntry(a, b);
+      const bc = await seedEntry(b, c);
+      await confirm(ab, staff, at(60));
+      await confirm(bc, staff, at(120));
+      await confirm(await seedEntry(a, c), staff, at(180));
+
+      const results = await Promise.all([unlink(ab, staff, at(900)), unlink(bc, staff, at(900))]);
+      const still = results.map((result) => unlinked(result).stillLinked);
+      expect(still.filter((value) => value)).toHaveLength(1);
+      expect(await lk(a)).toStrictEqual([c]);
+      expect(await lk(c)).toStrictEqual([a]);
+      expect(await lk(b)).toStrictEqual([]);
+    }
+  }, 120_000);
+
+  it('TC-R1-50-03 (store, error) a refused unlink write gives DuplicateStoreError with no value', async () => {
+    const a = await seedCandidate(world, 'C1');
+    const b = await seedCandidate(world, 'C2');
+    const staff = await seedStaff(world);
+    const entryId = await seedEntry(a, b);
+    await confirm(entryId, staff, at(600));
+
+    const error = await rejection(unlink(entryId, staff, at(900), 'different_person', ''));
+    expect(error).toMatchObject({
+      name: 'DuplicateStoreError',
+      message: 'duplicate_write_refused',
+      constraint: 'candidate_link_unlink_reason_check',
+    });
+    expect(await linkOf(entryId)).toMatchObject({
+      unlinked_at: null,
+      unlinked_by: null,
+      unlink_reason_code: null,
+      unlink_reason: null,
+    });
+    expect(await findEntry(world.db, entryId)).toMatchObject({ status: 'duplicate' });
   });
 });

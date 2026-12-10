@@ -126,7 +126,7 @@ export function fakeHash(): string {
 }
 
 // begin, the test actor, fn, commit (as the superuser).
-async function asAdmin<T>(
+export async function asAdmin<T>(
   world: DuplicatesWorld,
   fn: (admin: pg.Client) => Promise<T>,
 ): Promise<T> {
