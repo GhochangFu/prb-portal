@@ -75,7 +75,8 @@ function fieldIds(): string[] {
 function namesField(code: string, id: string): boolean {
   if (WORDS.has(id)) return code.includes(`'${id}'`) || code.includes(`"${id}"`);
   // The ID as a whole word (a field ID is 1 word of letters, digits and '_').
-  return (code.match(/\w+/g) ?? []).includes(id);
+  const words: string[] = code.match(/\w+/g) ?? [];
+  return words.includes(id);
 }
 
 // A Kysely builder call with the table application_draft.

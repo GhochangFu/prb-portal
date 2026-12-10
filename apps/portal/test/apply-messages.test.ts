@@ -75,7 +75,7 @@ function expectGoodText(text: string, other: string, form: FormModel, field: Fie
   // The labels are in double quotes; a label can have a word that is also a field ID.
   const unquoted = text.replace(/"[^"]*"/g, '""');
   // The words of the text (a field ID is 1 word of letters, digits and '_').
-  const words = new Set(unquoted.match(/\w+/g) ?? []);
+  const words = new Set<string>(unquoted.match(/\w+/g) ?? []);
   for (const item of form.fields) {
     expect(words.has(item.id), item.id).toBe(false);
   }
