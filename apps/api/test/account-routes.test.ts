@@ -7,6 +7,7 @@ import {
   ACCOUNT,
   CHALLENGE,
   IPA,
+  ORIGIN,
   P1,
   P3,
   SESSION,
@@ -72,6 +73,12 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/profile/education',
   'PUT /candidate/v1/profile/languages',
   'PUT /candidate/v1/profile/aadhaar',
+  // R1-13: the drive list; each method that changes data gives 404 after the guard (P9).
+  'GET /candidate/v1/drives',
+  'POST /candidate/v1/drives',
+  'PUT /candidate/v1/drives',
+  'PATCH /candidate/v1/drives',
+  'DELETE /candidate/v1/drives',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -161,7 +168,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(27);
+    expect(routes).toHaveLength(32);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',
@@ -175,9 +182,17 @@ describe('the routes of the candidate group', () => {
     for (const route of routes) {
       const [method = '', path = ''] = route.split(' ');
       const body = bodies[route];
-      const res = await c.send(method.toLowerCase() as Method, path, {
-        ...(body === undefined ? {} : { body }),
-      });
+      // c.send has no PATCH (R1-13): the same headers through supertest.
+      const res =
+        method === 'PATCH'
+          ? await request(c.server)
+              .patch(path)
+              .set('X-Forwarded-For', IPA)
+              .set('User-Agent', UA)
+              .set('Origin', ORIGIN)
+          : await c.send(method.toLowerCase() as Method, path, {
+              ...(body === undefined ? {} : { body }),
+            });
       if (res.status === 401) {
         expectError(res, 401, 'unauthorized');
         expect(res.headers['set-cookie'], route).toBeUndefined();

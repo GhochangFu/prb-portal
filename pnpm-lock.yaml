@@ -70,9 +70,18 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../../packages/drive-config
+      '@prb/drives':
+        specifier: workspace:*
+        version: link:../../packages/drives
       '@prb/duplicates':
         specifier: workspace:*
         version: link:../../packages/duplicates
+      '@prb/eligibility':
+        specifier: workspace:*
+        version: link:../../packages/eligibility
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -82,6 +91,9 @@ importers:
       '@prb/profile':
         specifier: workspace:*
         version: link:../../packages/profile
+      '@prb/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@prb/staff':
         specifier: workspace:*
         version: link:../../packages/staff
@@ -334,6 +346,9 @@ importers:
 
   apps/portal:
     dependencies:
+      '@prb/eligibility':
+        specifier: workspace:*
+        version: link:../../packages/eligibility
       '@prb/profile':
         specifier: workspace:*
         version: link:../../packages/profile
@@ -368,6 +383,9 @@ importers:
       '@prb/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../../packages/drive-config
       '@prb/notify':
         specifier: workspace:*
         version: link:../../packages/notify
@@ -710,6 +728,21 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+
+  packages/eligibility:
+    dependencies:
+      '@prb/drives':
+        specifier: workspace:*
+        version: link:../drives
+      '@prb/profile':
+        specifier: workspace:*
+        version: link:../profile
+      '@prb/rules':
+        specifier: workspace:*
+        version: link:../rules
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/http:
     dependencies:
