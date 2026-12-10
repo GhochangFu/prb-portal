@@ -61,7 +61,7 @@ describe('the server read of the draft', () => {
   it('TC-R1-14-61 (api) each other status, another 404 body and an answer of another shape throw', async () => {
     fetchMock.mockResolvedValueOnce(answer(500, { error: 'internal_error', requestId: 'r' }));
     await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_500');
-    fetchMock.mockResolvedValueOnce(answer(409, { error: 'profile_incomplete', requestId: 'r' }));
+    fetchMock.mockResolvedValueOnce(answer(409, { error: 'draft_changed', requestId: 'r' }));
     await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_409');
     fetchMock.mockResolvedValueOnce(answer(404, { error: 'not_found', requestId: 'r' }));
     await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_404');
@@ -69,6 +69,33 @@ describe('the server read of the draft', () => {
     await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_bad_answer');
     fetchMock.mockResolvedValueOnce(answer(200, { ...draftView(), form: { sections: 1 } }));
     await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_bad_answer');
+  });
+
+  it('TC-R1-14-62 (api) (gate) 409 profile_incomplete gives its status with the missing sections', async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(409, { error: 'profile_incomplete', missingSections: ['address'], requestId: 'r' }),
+    );
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({
+      status: 'profile_incomplete',
+      missingSections: ['address'],
+    });
+    // A section name that is not known is not kept.
+    fetchMock.mockResolvedValueOnce(
+      answer(409, {
+        error: 'profile_incomplete',
+        missingSections: ['personal', 'x', 1],
+        requestId: 'r',
+      }),
+    );
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({
+      status: 'profile_incomplete',
+      missingSections: ['personal'],
+    });
+    fetchMock.mockResolvedValueOnce(answer(409, { error: 'profile_incomplete', requestId: 'r' }));
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({
+      status: 'profile_incomplete',
+      missingSections: [],
+    });
   });
 });
 
@@ -168,6 +195,11 @@ describe('the save of a section in the browser', () => {
     await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
       status: 'closed',
     });
+    answerAll(409, { error: 'profile_incomplete', missingSections: ['address'], requestId: 'r' });
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'profile_incomplete',
+      missingSections: ['address'],
+    });
     answerAll(401, { error: 'unauthorized', requestId: 'r' });
     await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
       status: 'unauthorized',
@@ -176,7 +208,6 @@ describe('the save of a section in the browser', () => {
       [200, { ...draftView(), version: 0 }],
       [422, { error: 'draft_invalid', requestId: 'r' }],
       [422, { error: 'draft_invalid', fields: [{ fieldId: 1 }], requestId: 'r' }],
-      [409, { error: 'profile_incomplete', requestId: 'r' }],
       [404, { error: 'draft_not_found', requestId: 'r' }],
       [413, { error: 'payload_too_large', requestId: 'r' }],
       [500, { error: 'internal_error', requestId: 'r' }],

@@ -2,7 +2,7 @@
 // The application page /drives/<code>/apply (R1-14): the page only reads (L11), the start panel,
 // the states with no form, and the frame with the sections and the summary. The 2 API files are
 // mocks.
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draftView, driveItem } from './apply-fixtures.js';
@@ -17,7 +17,7 @@ vi.mock('next/headers', () => ({
           : undefined,
     }),
 }));
-const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`redirect ${url}`);
@@ -37,6 +37,7 @@ vi.mock('../lib/candidate-api.server.js', async (importOriginal) => ({
 vi.mock('../lib/candidate-api.client.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   startDraft: vi.fn(),
+  saveDraftSection: vi.fn(),
 }));
 
 const server = await import('../lib/candidate-api.server.js');
@@ -175,6 +176,47 @@ describe('the states of the application page with no form', () => {
     );
     expect(view.queryByRole('button', { name: 'Start application' })).toBeNull();
     expect(view.container.querySelector('form')).toBeNull();
+  });
+
+  it('TC-R1-14-62 (page) (gate) a draft with a profile that is not complete: the sections and the link, no form', async () => {
+    loadDraft.mockResolvedValue({ status: 'profile_incomplete', missingSections: ['address'] });
+    loadDrives.mockResolvedValue({ status: 'ok', value: { drives: [driveItem()] } });
+    const view = show(await applyPage('en', CODE, undefined));
+    expect(view.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([
+      'WBP Constable / Lady Constable 2024',
+    ]);
+    expect(view.container.textContent).toContain(
+      'Your profile is not complete. Complete these sections to see if you can apply: Address.',
+    );
+    expect(view.getByRole('link', { name: 'Complete your profile' }).getAttribute('href')).toBe(
+      '/profile',
+    );
+    expect(view.queryByRole('button', { name: 'Start application' })).toBeNull();
+    expect(view.container.querySelector('form')).toBeNull();
+    expect(client.startDraft).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-14-62 (page) (gate) a save refused with profile_incomplete: the sections and the link to the profile', async () => {
+    loadDraft.mockResolvedValue({ status: 'ok', value: draftView() });
+    vi.mocked(client.saveDraftSection).mockResolvedValue({
+      status: 'profile_incomplete',
+      missingSections: ['address'],
+    });
+    const view = show(await applyPage('en', CODE, undefined));
+    const form = view.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(view.container.textContent).toContain(
+        'Your profile is not complete. Complete these sections to see if you can apply: Address.',
+      );
+    });
+    expect(client.saveDraftSection).toHaveBeenCalledTimes(1);
+    expect(view.getByRole('link', { name: 'Complete your profile' }).getAttribute('href')).toBe(
+      '/profile',
+    );
+    expect(view.container.textContent).not.toContain('We could not save this step.');
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('TC-R1-14-62 (page) (b) a closed drive: the notice and the saved values as text, no save', async () => {
