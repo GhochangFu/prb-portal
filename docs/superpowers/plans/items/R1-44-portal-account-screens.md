@@ -1328,7 +1328,13 @@ These tests check the work of Tasks 6 to 10 on all pages. Write them and run the
 
 ---
 
-## Owner questions (open; the owner did not decide them)
+## Owner questions
+
+**Owner answers (2026-12-10, relayed by the lead session):** Q1 (a), Q2 (a), Q3 (a), Q4 (a),
+Q5 (a) with the note for R1-32/R1-33 and the shared Redis, Q6 (b) (keep the 2 portal files now; a
+later item moves the texts to `packages/ui/i18n`), Q7 (a), Q8 (a), Q9 (a). Q10 of the PR (the
+Bengali texts) (a): they stay drafts for the Board's reader. The table below is the text of the
+questions as the plan asked them.
 
 | No. | Question                                                                                                                                                                                                                        | Options                                                                                                                                                                                                                                                    | Recommendation                                                                                                                                                                                                                                                                                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
