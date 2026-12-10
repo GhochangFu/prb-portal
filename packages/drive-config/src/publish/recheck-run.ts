@@ -100,14 +100,21 @@ async function eachPage(
   }
 }
 
-/** The error of a configuration pair that recheckApplications refuses. */
-function refusedPair(code: string): Error {
-  return new Error(`recheck_${code}`);
+/**
+ * recheckApplications refused the pair of configurations (another drive, a version that is not
+ * newer, or a configuration that is not loaded). The message is fixed and holds no data.
+ */
+export class RecheckPairRefused extends Error {
+  constructor() {
+    super('recheck_pair_refused');
+    this.name = 'RecheckPairRefused';
+  }
 }
 
 /**
  * The complete re-check list of a corrigendum, from the old to the new version of 1 drive. Throws
- * RecheckPortInvalid or RecheckSourceUnavailable for a problem of the port.
+ * RecheckPortInvalid or RecheckSourceUnavailable for a problem of the port, and RecheckPairRefused
+ * when recheckApplications refuses the 2 configurations.
  */
 export async function collectRecheck(
   source: ApplicationSource,
@@ -117,7 +124,7 @@ export async function collectRecheck(
   // The check of the pair before the first page (no page with no application calls it).
   const pair = recheckApplications(oldConfig, newConfig, []);
   if (!pair.ok || !oldConfig.ok || !newConfig.ok) {
-    throw refusedPair(pair.ok ? 'invalid_config' : pair.code);
+    throw new RecheckPairRefused();
   }
   let checked = 0;
   let otherVersion = 0;
@@ -126,7 +133,7 @@ export async function collectRecheck(
   const marker = await eachPage(source, input.driveCode, (page) => {
     const result = recheckApplications(oldConfig, newConfig, page);
     if (!result.ok) {
-      throw refusedPair(result.code);
+      throw new RecheckPairRefused();
     }
     // The pages are in the order of the ID, so the joined lists are in that order too.
     checked += result.checked;

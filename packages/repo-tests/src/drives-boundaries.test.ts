@@ -134,6 +134,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     const names = Object.keys(publish).sort();
     expect(names).toEqual([
       'RECHECK_PAGE_SIZE',
+      'RecheckPairRefused',
       'RecheckPortInvalid',
       'RecheckSourceUnavailable',
       'approveRecheck',

@@ -12,6 +12,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { recordDriveConfig } from '../src/index.js';
 import {
+  RecheckPairRefused,
   RecheckPortInvalid,
   RecheckSourceUnavailable,
   approveRecheck,
@@ -101,6 +102,7 @@ async function step<T extends { ok: boolean }>(
         }
         return result;
       },
+      { isolationLevel: 'read committed' },
     );
   } catch (error) {
     if (error instanceof Refused) {
@@ -635,6 +637,16 @@ describe('publish and the re-check of a corrigendum', () => {
         differencePaise: 1000,
       },
     ]);
+    // The limit is an integer from 0 to 1000.
+    for (const [limit, count] of [
+      [Number.NaN, 0],
+      [-5, 0],
+      [Number.POSITIVE_INFINITY, 4],
+      [2.9, 2],
+    ] as const) {
+      const cut = await readRecheck(app, CODE, 2, limit);
+      expect(cut.ok && cut.feeChanges.length).toBe(count);
+    }
     expect(await readRecheck(app, CODE, 3, 10)).toStrictEqual({
       ok: false,
       code: 'recheck_not_found',
@@ -696,6 +708,11 @@ describe('publish and the re-check of a corrigendum', () => {
     expect(await readRecheckMarker(fake, CODE)).toStrictEqual({ count: 6, lastId: 'A-0006' });
     fake.set(CODE, []);
     expect(await readRecheckMarker(fake, CODE)).toStrictEqual({ count: 0, lastId: null });
+    // A pair that recheckApplications refuses: a named error with a fixed message.
+    const swapped = { driveCode: CODE, oldConfig: input.newConfig, newConfig: input.oldConfig };
+    const pair = await collectRecheck(fake, swapped).catch((error: unknown) => error);
+    expect(pair).toBeInstanceOf(RecheckPairRefused);
+    expect((pair as Error).message).toBe('recheck_pair_refused');
   });
 
   it('TC-R1-29-86 (store) a changed marker', async () => {
@@ -780,6 +797,25 @@ describe('publish and the re-check of a corrigendum', () => {
 });
 
 describe('2 requests at the same time on 1 drive', () => {
+  it('TC-R1-29-66 (store, isolation) a write function refuses a transaction that is not read committed', async () => {
+    for (const level of ['repeatable read', 'serializable'] as const) {
+      await expect(
+        app
+          .transaction()
+          .setIsolationLevel(level)
+          .execute((trx) =>
+            prepareVersion(trx, {
+              driveCode: CODE,
+              version: 2,
+              actorId: staff.preparer,
+              now: NOW,
+            }),
+          ),
+      ).rejects.toThrow('publish_needs_read_committed');
+    }
+    expect(await publishRow(CODE, 2)).toBeUndefined();
+  });
+
   it('TC-R1-29-65 (store) 2 corrigendum publishes at the same time give exactly 1 success', async () => {
     for (let round = 0; round < 5; round += 1) {
       await clearPublish();

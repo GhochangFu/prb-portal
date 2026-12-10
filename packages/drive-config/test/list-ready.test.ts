@@ -59,6 +59,7 @@ async function step<T extends { ok: boolean }>(
       }
       return outcome;
     },
+    { isolationLevel: 'read committed' },
   );
   return result;
 }
@@ -100,7 +101,14 @@ async function publishCorrigendum(): Promise<void> {
     newConfig: plan.newConfig,
   });
   await step((trx) =>
-    storeRecheck(trx, { driveCode, version, actorId: staff.preparer, now: NOW, run }),
+    storeRecheck(trx, {
+      driveCode,
+      version,
+      actorId: staff.preparer,
+      now: NOW,
+      run,
+      expect: { kind: 'corrigendum' },
+    }),
   );
   expect(await listReadyDrives(app)).toStrictEqual([{ driveCode: CODE, version: 1 }]);
   await step((trx) =>

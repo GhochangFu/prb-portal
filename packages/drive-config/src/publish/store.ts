@@ -25,6 +25,7 @@ import type {
   Outcome,
   PublishPlan,
   PublishState,
+  RecheckExpectation,
   RecheckMarker,
   RecheckRun,
   RecheckState,
@@ -38,9 +39,12 @@ import type {
 /**
  * The first key of the transaction lock of a drive; the second is hashtext(<driveCode>). The keys
  * in use: 7262 migrations (@prb/db), 7263 audit, 7264 drive statistics (@prb/summary), 7265 record,
- * 7266 publish.
+ * 7266 masters (@prb/profile, with the second key 1), 7267 publish.
  */
-const LOCK_KEY = 7266;
+const LOCK_KEY = 7267;
+
+/** The most entries of each list of a re-check answer (planner decision P9). */
+const RECHECK_LIST_LIMIT = 1000;
 
 /** The highest version of the table check `drive_config_version_version_check`. */
 const MAX_VERSION = 999_999;
@@ -67,6 +71,10 @@ function invalidState(state: PublishState): Refused {
   return { ok: false, code: 'invalid_state', state };
 }
 
+function sameMarker(a: RecheckMarker, b: RecheckMarker): boolean {
+  return a.count === b.count && a.lastId === b.lastId;
+}
+
 function isVersion(version: number): boolean {
   return Number.isInteger(version) && version >= 1 && version <= MAX_VERSION;
 }
@@ -79,7 +87,18 @@ function badInput(driveCode: string, version: number): Refused | null {
   return isVersion(version) ? null : refuse('version_not_found');
 }
 
+/**
+ * The transaction lock of a drive. The functions read the rows again after the lock, so the
+ * transaction must have the isolation read committed (each statement sees the rows that the
+ * transaction before committed). Throws with another isolation.
+ */
 async function lockDrive(trx: Trx, driveCode: string): Promise<void> {
+  const level = await sql<{
+    level: string;
+  }>`select pg_catalog.current_setting('transaction_isolation') as level`.execute(trx);
+  if (level.rows[0]?.level !== 'read committed') {
+    throw new Error('publish_needs_read_committed');
+  }
   await sql`select pg_advisory_xact_lock(${sql.lit(LOCK_KEY)}, hashtext(${driveCode}))`.execute(
     trx,
   );
@@ -662,17 +681,27 @@ async function insertItems(trx: Trx, recheckId: string, run: RecheckRun): Promis
  * The publish of a corrigendum (design §8.4 corrigendum points 1 and 2): stores the re-check list
  * and sets `awaiting_recheck`. The published version does not change until a PRB admin approves
  * the list. A `renew` (a version in `awaiting_recheck`) sets the open list to `stale` first.
+ * `expect`: the plan that the caller saw before the port. Under the lock, a different plan kind, a
+ * different stored marker, or a `renew` whose new marker is the stored marker (planner decision
+ * P1) gives `invalid_state`: of 2 requests at the same time, only 1 stores a list.
  */
 export async function storeRecheck(
   trx: Trx,
-  input: { driveCode: string; version: number; actorId: string; now: Date; run: RecheckRun },
+  input: {
+    driveCode: string;
+    version: number;
+    actorId: string;
+    now: Date;
+    run: RecheckRun;
+    expect: RecheckExpectation;
+  },
 ): Promise<
   Outcome<{
     state: 'awaiting_recheck';
     recheck: { checked: number; notEligible: number; feeChanged: number };
   }>
 > {
-  const { driveCode, version, actorId, now, run } = input;
+  const { driveCode, version, actorId, now, run, expect } = input;
   const bad = badInput(driveCode, version);
   if (bad !== null) {
     return bad;
@@ -683,10 +712,22 @@ export async function storeRecheck(
     return plan;
   }
   const state: PublishState = plan.kind === 'renew' ? 'awaiting_recheck' : 'approved';
-  if (plan.kind === 'first' || plan.fromVersion !== run.fromVersion || run.toVersion !== version) {
+  if (
+    plan.kind === 'first' ||
+    plan.kind !== expect.kind ||
+    plan.fromVersion !== run.fromVersion ||
+    run.toVersion !== version
+  ) {
     return invalidState(state);
   }
   if (plan.kind === 'renew') {
+    if (
+      expect.kind !== 'renew' ||
+      !sameMarker(plan.stored, expect.stored) ||
+      sameMarker(plan.stored, run.marker)
+    ) {
+      return invalidState(state);
+    }
     await sql`update drive_config_recheck set state = 'stale'
       where drive_code = ${driveCode} and to_version = ${version}
         and state = 'awaiting_approval'`.execute(trx);
@@ -734,7 +775,15 @@ function feeOf(amount: string | null, feeCode: string | null): RecheckFee {
   return amount === null ? { code: feeCode ?? '' } : Number(amount);
 }
 
-/** The newest re-check list of a version with at most `limit` entries in each list (P9). */
+/** `limit` as an integer from 0 to RECHECK_LIST_LIMIT (`NaN`: 0). */
+function listLimit(limit: number): number {
+  return Number.isNaN(limit) ? 0 : Math.min(RECHECK_LIST_LIMIT, Math.max(0, Math.trunc(limit)));
+}
+
+/**
+ * The newest re-check list of a version with at most `limit` entries in each list (P9; at most
+ * 1000).
+ */
 export async function readRecheck(
   db: Db,
   driveCode: string,
@@ -774,7 +823,7 @@ export async function readRecheck(
         old_fee_paise::text as old_fee_paise, old_fee_code, new_fee_paise::text as new_fee_paise,
         new_fee_code, difference_paise::text as difference_paise
       from drive_config_recheck_item where recheck_id = ${row.id}::bigint and kind = ${kind}
-      order by application_id collate "C" limit ${Math.max(0, Math.trunc(limit))}`.execute(db);
+      order by application_id collate "C" limit ${listLimit(limit)}`.execute(db);
   const notEligible = (await items('not_eligible')).rows.map((item): RecheckNotEligible => ({
     applicationId: item.application_id,
     status: item.status,
@@ -848,7 +897,7 @@ export async function approveRecheck(
     return context;
   }
   const { open } = context;
-  if (open.marker_count !== marker.count || open.marker_last_id !== marker.lastId) {
+  if (!sameMarker({ count: open.marker_count, lastId: open.marker_last_id }, marker)) {
     return refuse('recheck_stale');
   }
   // The old published row first: a drive has at most 1 published row (unique index).

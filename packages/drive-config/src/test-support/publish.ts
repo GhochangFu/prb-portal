@@ -81,6 +81,7 @@ export async function seedPublishStaff(db: Kysely<unknown>, now: Date): Promise<
           firstPasswordExpiresAt: new Date(now.getTime() + DAY_MS),
           now,
         }),
+      { isolationLevel: 'read committed' },
     );
     ids[seed.key] = id;
   }
@@ -137,5 +138,6 @@ export async function publishForTest(
           published_by = excluded.published_by, published_at = excluded.published_at,
           live_at = excluded.live_at, superseded_at = null`.execute(trx);
     },
+    { isolationLevel: 'read committed' },
   );
 }

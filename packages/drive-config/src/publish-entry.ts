@@ -19,6 +19,7 @@ export {
 } from './publish/store.js';
 export {
   RECHECK_PAGE_SIZE,
+  RecheckPairRefused,
   RecheckPortInvalid,
   RecheckSourceUnavailable,
   collectRecheck,
@@ -33,6 +34,7 @@ export type {
   Outcome,
   PublishPlan,
   PublishState,
+  RecheckExpectation,
   RecheckMarker,
   RecheckRun,
   RecheckState,

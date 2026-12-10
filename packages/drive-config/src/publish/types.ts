@@ -14,7 +14,11 @@ import type { CentralTables, DriveState } from '../tables.js';
 
 /** A Kysely or a transaction of the prb_app login on prb_central. */
 export type Db = QueryExecutorProvider;
-/** A transaction of the prb_app login (in withAudit of @prb/audit) with the isolation read committed. */
+/**
+ * A transaction of the prb_app login in withAudit of @prb/audit. The caller must give withAudit the
+ * option `{ isolationLevel: 'read committed' }`: each write function takes the lock of the drive
+ * and then reads the rows again, and throws with another isolation.
+ */
 export type Trx = Transaction<CentralTables>;
 
 /** `recorded`: the version has no publish row. */
@@ -123,6 +127,9 @@ export interface ApplicationSource {
     options: { afterId: string | null; limit: number },
   ): Promise<readonly RecheckApplication[]>;
 }
+
+/** The plan that the caller of storeRecheck saw before it read the port (planPublish). */
+export type RecheckExpectation = { kind: 'corrigendum' } | { kind: 'renew'; stored: RecheckMarker };
 
 /** The complete re-check list of a corrigendum, before it is stored. */
 export interface RecheckRun {
