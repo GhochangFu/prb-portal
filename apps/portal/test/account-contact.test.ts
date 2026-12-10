@@ -220,6 +220,24 @@ describe('the contact change flow', () => {
     expect(back?.getAttribute('href')).toBe('/profile');
   });
 
+  it('TC-R1-44-65 after the change the page shows the new value as the current value', async () => {
+    const mobile = flow('sms', '9876500001');
+    await toConfirm(mobile, '9876500021');
+    await click(mobile, 'Change mobile number');
+    expect(mobile.container.textContent).toContain('Current mobile number: +91 98765 00021');
+    expect(mobile.container.textContent).not.toContain('+91 98765 00001');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    router.refresh.mockReset();
+    const email = flow('email', 'ananya@example.test');
+    await toConfirm(email, 'ananya.new@example.test');
+    await click(email, 'Change email ID');
+    expect(email.container.textContent).toContain('Current email ID: ananya.new@example.test');
+    expect(email.container.textContent).not.toContain('ananya@example.test');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('TC-R1-44-69 (flow) a taken value goes back to the first step with an empty field', async () => {
     api.changeContact.mockResolvedValue(failure(409, 'account_exists'));
     const f = flow('sms', '9876500001');

@@ -155,6 +155,8 @@ test.describe('the change of the mobile number or the email ID', () => {
     await expect(main(page).getByRole('status').filter({ hasText: 'changed' })).toHaveText(
       'Your mobile number is changed.',
     );
+    await expect(main(page)).toContainText('Current mobile number: +91 98765 00021');
+    await expect(main(page)).not.toContainText('+91 98765 00001');
 
     const calls = apiCalls(rec);
     expect(calls.map((c) => c.path)).toEqual([OTP, VERIFY, OTP, VERIFY, CHANGE]);
