@@ -85,18 +85,18 @@ shows it again for the new columns.
 
 ## Planner decisions
 
-| No. | Decision |
-| --- | -------- |
-| D1 | **Lock.** `unlinkEntry` takes `pg_catalog.pg_advisory_xact_lock(7267, 1)` as its first statement. All unlinks run one after the other (an unlink is a rare admin action). The keys `7262` to `7266` are in use (`packages/profile/src/masters/store.ts` lists them). The constant is `UNLINK_LOCK = [7267, 1] as const` in `packages/duplicates/src/store.ts`. |
-| D2 | **Order in the transaction** (1 `withAudit`, `read committed`): the lock; `update candidate_link ... where entry_id = $1 and unlinked_at is null returning`; `update duplicate_entry ... where id = $1 and status = 'duplicate' returning`; `linkedAccountsOf(trx, accountA)`. The link is first, so a refused link update changes no entry row (TC-R1-50-28). |
-| D3 | **No deadlock with a decision of R1-08.** `decideEntry` changes only a row with `status = 'open'`, and the link of that entry is not visible before the commit. An unlink at that time finds no link row and gives `not_linked`. |
-| D4 | **The check of the body** is the pure function `checkUnlinkInput` in the new file `apps/api/src/duplicate/reason.ts`. `MAX_REASON` moves to this file; `duplicate.service.ts` keeps the export with `export { MAX_REASON } from './reason.js'`. The list of the codes is `UNLINK_REASON_CODES` of `@prb/duplicates` (the store owns the values of the column). |
-| D5 | **No new index.** `candidate_link_account_b_idx` and `candidate_link_pair_key` serve the recursive read. The number of unlinked rows is small. |
-| D6 | **Time of the tests.** The test-case file has `T0` = `2026-12-10T10:00:00.000Z`. The world `apps/api/test/duplicate-world.ts` has `T0` = `2026-12-09T10:00:00.000Z`. The new file `apps/api/test/unlink-world.ts` has `T50 = Date.parse('2026-12-10T10:00:00.000Z')` and `at50(w, seconds)`, which calls `w.at((T50 - T0) / 1000 + seconds)`. Each API test of this item calls `at50(w, 0)` before it makes a candidate or a staff session. The store tests of `packages/duplicates` assert no fixed time text and keep the `T0` of their world. |
-| D7 | **`C11`** is not in `CANDIDATES` of the 2 test worlds (a new key can change R1-08 tests that read all candidates). `unlink-world.ts` has `c11(w)`: `w.register({ name: 'ANANYA MONDAL', dateOfBirth: '2003-08-14', mobile: '9876500012' })`, then `w.saveFather(made, 'SUBRATA MONDAL')` with the answer `200`. TC-R1-50-33 says "with the R1-06 flow"; the integration test uses this seed, and TC-R1-50-40 uses the full flow. |
-| D8 | **`@prb/db` cannot import `@prb/duplicates`.** So the parts "`lk(n)` is ..." of TC-R1-50-01 and TC-R1-50-03 are tests in `packages/duplicates/test/store.test.ts` with the names `TC-R1-50-01 (store)` and `TC-R1-50-03 (store)`. The other parts are in `packages/db/test/duplicate-check.test.ts`. |
-| D9 | **R1-08 tests that change** (same task as the cause): `TC-R1-08-01` (the run applies 2 files; `candidate_link` has 10 columns), `TC-R1-08-02` (the columns that `prb_app` can update), `TC-R1-08-50` (the route list has 4 routes). |
-| D10 | A link row whose entry does not have the status `duplicate` is a broken state. `unlinkEntry` throws `Error('duplicate_link_state_invalid')`. The transaction rolls back and the answer is `500`. No test case asks for this state. |
+| No. | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1  | **Lock.** `unlinkEntry` takes `pg_catalog.pg_advisory_xact_lock(7267, 1)` as its first statement. All unlinks run one after the other (an unlink is a rare admin action). The keys `7262` to `7266` are in use (`packages/profile/src/masters/store.ts` lists them). The constant is `UNLINK_LOCK = [7267, 1] as const` in `packages/duplicates/src/store.ts`.                                                                                                                                                                                   |
+| D2  | **Order in the transaction** (1 `withAudit`, `read committed`): the lock; `update candidate_link ... where entry_id = $1 and unlinked_at is null returning`; `update duplicate_entry ... where id = $1 and status = 'duplicate' returning`; `linkedAccountsOf(trx, accountA)`. The link is first, so a refused link update changes no entry row (TC-R1-50-28).                                                                                                                                                                                   |
+| D3  | **No deadlock with a decision of R1-08.** `decideEntry` changes only a row with `status = 'open'`, and the link of that entry is not visible before the commit. An unlink at that time finds no link row and gives `not_linked`.                                                                                                                                                                                                                                                                                                                 |
+| D4  | **The check of the body** is the pure function `checkUnlinkInput` in the new file `apps/api/src/duplicate/reason.ts`. `MAX_REASON` moves to this file; `duplicate.service.ts` keeps the export with `export { MAX_REASON } from './reason.js'`. The list of the codes is `UNLINK_REASON_CODES` of `@prb/duplicates` (the store owns the values of the column).                                                                                                                                                                                   |
+| D5  | **No new index.** `candidate_link_account_b_idx` and `candidate_link_pair_key` serve the recursive read. The number of unlinked rows is small.                                                                                                                                                                                                                                                                                                                                                                                                   |
+| D6  | **Time of the tests.** The test-case file has `T0` = `2026-12-10T10:00:00.000Z`. The world `apps/api/test/duplicate-world.ts` has `T0` = `2026-12-09T10:00:00.000Z`. The new file `apps/api/test/unlink-world.ts` has `T50 = Date.parse('2026-12-10T10:00:00.000Z')` and `at50(w, seconds)`, which calls `w.at((T50 - T0) / 1000 + seconds)`. Each API test of this item calls `at50(w, 0)` before it makes a candidate or a staff session. The store tests of `packages/duplicates` assert no fixed time text and keep the `T0` of their world. |
+| D7  | **`C11`** is not in `CANDIDATES` of the 2 test worlds (a new key can change R1-08 tests that read all candidates). `unlink-world.ts` has `c11(w)`: `w.register({ name: 'ANANYA MONDAL', dateOfBirth: '2003-08-14', mobile: '9876500012' })`, then `w.saveFather(made, 'SUBRATA MONDAL')` with the answer `200`. TC-R1-50-33 says "with the R1-06 flow"; the integration test uses this seed, and TC-R1-50-40 uses the full flow.                                                                                                                 |
+| D8  | **`@prb/db` cannot import `@prb/duplicates`.** So the parts "`lk(n)` is ..." of TC-R1-50-01 and TC-R1-50-03 are tests in `packages/duplicates/test/store.test.ts` with the names `TC-R1-50-01 (store)` and `TC-R1-50-03 (store)`. The other parts are in `packages/db/test/duplicate-check.test.ts`.                                                                                                                                                                                                                                             |
+| D9  | **R1-08 tests that change** (same task as the cause): `TC-R1-08-01` (the run applies 2 files; `candidate_link` has 10 columns), `TC-R1-08-02` (the columns that `prb_app` can update), `TC-R1-08-50` (the route list has 4 routes).                                                                                                                                                                                                                                                                                                              |
+| D10 | A link row whose entry does not have the status `duplicate` is a broken state. `unlinkEntry` throws `Error('duplicate_link_state_invalid')`. The transaction rolls back and the answer is `500`. No test case asks for this state.                                                                                                                                                                                                                                                                                                               |
 
 ## Notes for the lead agent
 
@@ -243,17 +243,17 @@ grant update (unlinked_at, unlinked_by, unlink_reason_code, unlink_reason)
     `chainProblems()` is `{ audit_event: 0, audit_change: 0 }`.
   - Add the line `'0011_candidate_unlink',` to the 10 other test files of "Files".
 - [ ] **Step 2: Run and see the failure.**
-  `cd /home/user/prb-portal/packages/db && PATH=/opt/node24/bin:$PATH pnpm exec vitest run test/duplicate-check.test.ts`.
-  Expected: `TC-R1-50-01` fails (`'central: applied 1'` is not in the lines: the run applies 0),
-  `TC-R1-50-02` and `TC-R1-50-03` fail (the column `unlinked_at` does not exist, SQLSTATE `42703`),
-  `TC-R1-08-01` and `TC-R1-08-02` fail.
+      `cd /home/user/prb-portal/packages/db && PATH=/opt/node24/bin:$PATH pnpm exec vitest run test/duplicate-check.test.ts`.
+      Expected: `TC-R1-50-01` fails (`'central: applied 1'` is not in the lines: the run applies 0),
+      `TC-R1-50-02` and `TC-R1-50-03` fail (the column `unlinked_at` does not exist, SQLSTATE `42703`),
+      `TC-R1-08-01` and `TC-R1-08-02` fail.
 - [ ] **Step 3: Commit.** `test(red): TC-R1-50-01, TC-R1-50-02, TC-R1-50-03`
 - [ ] **Step 4: Write the migration file** with the SQL of "Interfaces". Do not change `0010`.
 - [ ] **Step 5: Run all tests of the 4 packages.**
-  `cd /home/user/prb-portal && PATH=/opt/node24/bin:$PATH pnpm build`, then in each of
-  `packages/db`, `packages/audit`, `packages/summary`, `packages/test-world`:
-  `PATH=/opt/node24/bin:$PATH pnpm exec vitest run`. Expected: all pass. If a test fails because
-  of a list or a count of migrations that "Files" does not name, add `0011_candidate_unlink` there.
+      `cd /home/user/prb-portal && PATH=/opt/node24/bin:$PATH pnpm build`, then in each of
+      `packages/db`, `packages/audit`, `packages/summary`, `packages/test-world`:
+      `PATH=/opt/node24/bin:$PATH pnpm exec vitest run`. Expected: all pass. If a test fails because
+      of a list or a count of migrations that "Files" does not name, add `0011_candidate_unlink` there.
 - [ ] **Step 6: Commit.** `feat(db): the unlink columns of candidate_link (0011)`
 
 ## Task 2: The permission `duplicate.unlink`
@@ -306,15 +306,15 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
     `422` `role_takes_no_grants`. `grantRows` of the 2 accounts has length 0.
     `w.auditEvents('staff.permission_grant')` has length 0.
 - [ ] **Step 2: Run and see the failure.** In `packages/staff`:
-  `pnpm exec vitest run test/catalogue.unit.test.ts`. Expected: `TC-R1-50-04` fails
-  (`PERMISSIONS['duplicate.unlink']` is `undefined`), `TC-R1-50-05` fails (`'unknown_permission'`).
-  In `apps/api`: `pnpm exec vitest run test/unlink-grant.test.ts`. Expected: (a) gives
-  `unknown_permission`.
+      `pnpm exec vitest run test/catalogue.unit.test.ts`. Expected: `TC-R1-50-04` fails
+      (`PERMISSIONS['duplicate.unlink']` is `undefined`), `TC-R1-50-05` fails (`'unknown_permission'`).
+      In `apps/api`: `pnpm exec vitest run test/unlink-grant.test.ts`. Expected: (a) gives
+      `unknown_permission`.
 - [ ] **Step 3: Commit.** `test(red): TC-R1-50-04, TC-R1-50-05, TC-R1-50-06`
 - [ ] **Step 4: Change the catalogue** as in "Interfaces".
 - [ ] **Step 5: Build and run.** `pnpm build` at the root. Then `pnpm exec vitest run` in
-  `packages/staff`, and `pnpm exec vitest run test/unlink-grant.test.ts test/duplicate-grant.test.ts`
-  in `apps/api`. Expected: all pass, with no change of an R1-07 or R1-08 test.
+      `packages/staff`, and `pnpm exec vitest run test/unlink-grant.test.ts test/duplicate-grant.test.ts`
+      in `apps/api`. Expected: all pass, with no change of an R1-07 or R1-08 test.
 - [ ] **Step 6: Commit.** `feat(staff): the permission duplicate.unlink`
 
 ## Task 3: The store: active links and `unlinkEntry`
@@ -348,7 +348,13 @@ export interface UnlinkResult {
 // entry has no active link (status open or not_duplicate, or its link is unlinked already).
 export async function unlinkEntry(
   trx: Transaction<unknown>,
-  input: { id: string; unlinkedBy: string; reasonCode: UnlinkReasonCode; reason: string; now: Date },
+  input: {
+    id: string;
+    unlinkedBy: string;
+    reasonCode: UnlinkReasonCode;
+    reason: string;
+    now: Date;
+  },
 ): Promise<UnlinkResult | 'not_found' | 'not_linked'>;
 ```
 
@@ -369,13 +375,13 @@ inside `write(...)`):
 Change the comment of the function: "... through other active links (`unlinked_at` is null)".
 
 - [ ] **Step 1: Write the failing tests** in `packages/duplicates/test/store.test.ts`. Use
-  `seedEntry`, `confirm`, `seedCandidate`, `seedStaff`, `adminRows`, `maxChangeId` and
-  `changesAfter` of the file. Use the candidates `C1`, `C2`, `C10`, `C5` (a store test needs no
-  match). Add 2 helpers: `unlink(entryId, staff, now, reasonCode = 'different_person', reason = U1)`
-  (1 `withAudit` with `SYSTEM_CONTEXT` and `{ isolationLevel: 'read committed' }`), and
-  `sqlUnlink(entryId, staff)` (as the superuser with the test actor: sets the 4 columns with the
-  code `other` and the reason `sql`). `U1` is
-  `'Different persons: the photos and the signatures differ'`.
+      `seedEntry`, `confirm`, `seedCandidate`, `seedStaff`, `adminRows`, `maxChangeId` and
+      `changesAfter` of the file. Use the candidates `C1`, `C2`, `C10`, `C5` (a store test needs no
+      match). Add 2 helpers: `unlink(entryId, staff, now, reasonCode = 'different_person', reason = U1)`
+      (1 `withAudit` with `SYSTEM_CONTEXT` and `{ isolationLevel: 'read committed' }`), and
+      `sqlUnlink(entryId, staff)` (as the superuser with the test actor: sets the 4 columns with the
+      code `other` and the reason `sql`). `U1` is
+      `'Different persons: the photos and the signatures differ'`.
   - `it('TC-R1-50-01 (store) a link with the 4 unlink columns null is active')`: `a`-`b`
     confirmed; `linkedAccountsOf(world.db, a)` is strictly `[b]`.
   - `it('TC-R1-50-03 (store) linkedAccountsOf does not follow a link that SQL unlinked')`: `a`-`b`
@@ -410,18 +416,18 @@ Change the comment of the function: "... through other active links (`unlinked_a
     `['different_person', 'wrong_decision', 'data_entry_error', 'other']` and `UNLINK_LOCK` is
     strictly `[7267, 1]` (in the test `TC-R1-50-11 (store)`).
 - [ ] **Step 2: Run and see the failure.** In `packages/duplicates`:
-  `pnpm exec vitest run test/store.test.ts`. Expected: the file fails, because `unlinkEntry`,
-  `UNLINK_REASON_CODES` and `UNLINK_LOCK` are not exports of `../src/index.js`. To see the failure
-  of `TC-R1-50-03 (store)` alone, run it with only the `sqlUnlink` helper: `linkedAccountsOf(a)` is
-  `[b]`, not `[]`.
+      `pnpm exec vitest run test/store.test.ts`. Expected: the file fails, because `unlinkEntry`,
+      `UNLINK_REASON_CODES` and `UNLINK_LOCK` are not exports of `../src/index.js`. To see the failure
+      of `TC-R1-50-03 (store)` alone, run it with only the `sqlUnlink` helper: `linkedAccountsOf(a)` is
+      `[b]`, not `[]`.
 - [ ] **Step 3: Commit.** `test(red): TC-R1-50-01, TC-R1-50-03, TC-R1-50-11, TC-R1-50-25, TC-R1-50-27, TC-R1-50-29, TC-R1-50-30 (store)`
 - [ ] **Step 4: Write the code** of "Interfaces". Add `UNLINK_LOCK`, `UNLINK_REASON_CODES`,
-  `unlinkEntry` and the types `UnlinkReasonCode`, `UnlinkResult` to `index.ts`. Change the first
-  comment of `store.ts`: a link row gets only the 4 unlink columns after its insert.
+      `unlinkEntry` and the types `UnlinkReasonCode`, `UnlinkResult` to `index.ts`. Change the first
+      comment of `store.ts`: a link row gets only the 4 unlink columns after its insert.
 - [ ] **Step 5: Run all tests of the package and the boundary test.** In `packages/duplicates`:
-  `pnpm exec vitest run`. In `packages/repo-tests`:
-  `pnpm exec vitest run src/duplicate-boundaries.test.ts`. Expected: all pass (the R1-08 tests of
-  `linkedAccountsOf` do not change).
+      `pnpm exec vitest run`. In `packages/repo-tests`:
+      `pnpm exec vitest run src/duplicate-boundaries.test.ts`. Expected: all pass (the R1-08 tests of
+      `linkedAccountsOf` do not change).
 - [ ] **Step 6: Commit.** `feat(duplicates): unlinkEntry, and linkedAccountsOf follows only active links`
 
 ## Task 4: The check of the unlink body, the DTO and the error codes
@@ -485,28 +491,28 @@ export class UnlinkDto {
 `import { MAX_REASON } from './reason.js';` and `export { MAX_REASON } from './reason.js';`.
 
 - [ ] **Step 1: Write the failing test** `apps/api/test/unlink-input.unit.test.ts`:
-  `it('TC-R1-50-20 checkUnlinkInput gives the first error of the body')`, with `U1` and
-  `KI = 'কি'`: (a) `{ reasonCode: 'different_person', reason: U1 }`: `null`;
-  (b) `{ reasonCode: 'x', reason: '' }`: `'reason_code_invalid'`;
-  (c) `{ reasonCode: 'other', reason: '  ' }`: `'reason_required'`;
-  (d) `{ reasonCode: 'other', reason: KI.repeat(499) + 'ক' }` (999 code points): `null`;
-  (e) `{ reasonCode: 'other', reason: KI.repeat(500) }`: `null`;
-  (f) `{ reasonCode: 'other', reason: 'a'.repeat(1001) }`: `'reason_too_long'`;
-  (g) `{ reasonCode: 'toString', reason: U1 }`: `'reason_code_invalid'`;
-  (h) `{ reasonCode: '__proto__', reason: U1 }`: `'reason_code_invalid'`. Also: `{}` gives
-  `'reason_code_invalid'`; `{ reasonCode: 'other' }`, `{ reasonCode: 'other', reason: null }` and
-  `{ reasonCode: 'other', reason: ' ' }` give `'reason_required'`;
-  `{ reasonCode: 'other', reason: '😀'.repeat(1000) }` gives `null`. `UNLINK_REASON_CODES` (from
-  `@prb/duplicates`) is strictly `['different_person', 'wrong_decision', 'data_entry_error', 'other']`,
-  and `MAX_REASON` is `1000`.
+      `it('TC-R1-50-20 checkUnlinkInput gives the first error of the body')`, with `U1` and
+      `KI = 'কি'`: (a) `{ reasonCode: 'different_person', reason: U1 }`: `null`;
+      (b) `{ reasonCode: 'x', reason: '' }`: `'reason_code_invalid'`;
+      (c) `{ reasonCode: 'other', reason: '  ' }`: `'reason_required'`;
+      (d) `{ reasonCode: 'other', reason: KI.repeat(499) + 'ক' }` (999 code points): `null`;
+      (e) `{ reasonCode: 'other', reason: KI.repeat(500) }`: `null`;
+      (f) `{ reasonCode: 'other', reason: 'a'.repeat(1001) }`: `'reason_too_long'`;
+      (g) `{ reasonCode: 'toString', reason: U1 }`: `'reason_code_invalid'`;
+      (h) `{ reasonCode: '__proto__', reason: U1 }`: `'reason_code_invalid'`. Also: `{}` gives
+      `'reason_code_invalid'`; `{ reasonCode: 'other' }`, `{ reasonCode: 'other', reason: null }` and
+      `{ reasonCode: 'other', reason: ' ' }` give `'reason_required'`;
+      `{ reasonCode: 'other', reason: '😀'.repeat(1000) }` gives `null`. `UNLINK_REASON_CODES` (from
+      `@prb/duplicates`) is strictly `['different_person', 'wrong_decision', 'data_entry_error', 'other']`,
+      and `MAX_REASON` is `1000`.
 - [ ] **Step 2: Run and see the failure.** In `apps/api`:
-  `pnpm exec vitest run test/unlink-input.unit.test.ts`. Expected: the import of
-  `../src/duplicate/reason.js` fails (no such file).
+      `pnpm exec vitest run test/unlink-input.unit.test.ts`. Expected: the import of
+      `../src/duplicate/reason.js` fails (no such file).
 - [ ] **Step 3: Commit.** `test(red): TC-R1-50-20`
 - [ ] **Step 4: Write the code** of "Interfaces".
 - [ ] **Step 5: Build and run.** `pnpm build` at the root. In `apps/api`:
-  `pnpm exec vitest run test/unlink-input.unit.test.ts test/duplicate-decision.test.ts`. Expected:
-  all pass.
+      `pnpm exec vitest run test/unlink-input.unit.test.ts test/duplicate-decision.test.ts`. Expected:
+      all pass.
 - [ ] **Step 6: Commit.** `feat(api): the check of the unlink body and its error codes`
 
 ## Task 5: The route `POST /admin/v1/duplicates/:id/unlink`
@@ -579,13 +585,24 @@ export const UL1 = { reasonCode: 'different_person', reason: U1 };
 export const iso50 = (seconds: number): string => new Date(T50 + seconds * 1000).toISOString();
 export function at50(w: DuplicateWorld, seconds: number): void;
 // UB(e, body): POST /admin/v1/duplicates/<id>/unlink
-export function ub(m: StaffApiApp, id: string, body: unknown, options?: SendOptions): Promise<request.Response>;
+export function ub(
+  m: StaffApiApp,
+  id: string,
+  body: unknown,
+  options?: SendOptions,
+): Promise<request.Response>;
 export function c11(w: DuplicateWorld): Promise<Candidate>; // D7
 // All 10 columns of each link, order by linked_at, id.
 export function linkRows(w: DuplicateWorld): Promise<Row[]>;
 export function lk(w: DuplicateWorld, c: Candidate): Promise<string[]>; // linkedAccountsOf(w.w8Db(), id)
 // "Cx-Cy linked": PU4 sends DD(e, { decision: 'duplicate', reason: R1 }) and gets 200. Gives the entry ID.
-export function link(w: DuplicateWorld, m: StaffApiApp, pu4Cookie: string, x: Candidate, y: Candidate): Promise<string>;
+export function link(
+  w: DuplicateWorld,
+  m: StaffApiApp,
+  pu4Cookie: string,
+  x: Candidate,
+  y: Candidate,
+): Promise<string>;
 // "e is unchanged": w.entries(), linkRows(w) and w.auditCounts() are strictly equal before and after fn.
 export function expectUnchanged(w: DuplicateWorld, fn: () => Promise<void>): Promise<void>;
 export function unlinkEvents(w: DuplicateWorld, entryId?: string): Promise<Row[]>; // w.auditEvents('duplicate.unlink')
@@ -598,7 +615,7 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
 `TC-R1-08-65` of `apps/api/test/duplicate-decision.test.ts`.
 
 - [ ] **Step 1: Write the failing tests of the access** in `apps/api/test/unlink-access.test.ts`
-  (the patterns of `apps/api/test/duplicate-access.test.ts`; copy its helper `storeSession`).
+      (the patterns of `apps/api/test/duplicate-access.test.ts`; copy its helper `storeSession`).
   - `it('TC-R1-50-07 the unlink route declares the permission duplicate.unlink')`: the routes of
     `StaffRouteCheck` that start with `DUPLICATES` are the 3 routes of R1-08 and
     `POST /admin/v1/duplicates/:id/unlink`. The `access` of the unlink route is strictly
@@ -692,7 +709,7 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
     `U1`, the Bengali text, `DROP TABLE`, or the session token of `PA1`.
     `w.expectNoPersonalData(m.logs.text)`.
 - [ ] **Step 3: Write the failing tests of the body** in `apps/api/test/unlink-body.test.ts`. In
-  each test `C1`-`C2` is linked and `PA1` is logged in.
+      each test `C1`-`C2` is linked and `PA1` is logged in.
   - `it('TC-R1-50-16 a reason code that is not in the list is refused')`: inside
     `expectUnchanged`, `ub(e12, ...)` with `reason: U1` and `reasonCode`: (a) no key; (b) `null`;
     (c) `''`; (d) `'DIFFERENT_PERSON'`; (e) `'different_person '`; (f) `'merge'`; (g) `'open'`:
@@ -776,7 +793,7 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
     `422`; `ub(e12, UL1)` by `PU4`: `403`; `ub(e12, UL1)` with no cookie: `401`;
     `ub(e12, { ...UL1, status: 'open' })` by `PA1`: `400`. After it `unlinkEvents(w)` has length 0.
 - [ ] **Step 5: Write the failing tests of the links and of the check** in
-  `apps/api/test/unlink-links.test.ts`. `PA1` sends each unlink.
+      `apps/api/test/unlink-links.test.ts`. `PA1` sends each unlink.
   - `it('TC-R1-50-29 a chain: the unlink of 1 link splits the group')`: `C1`, `C2`, `C10`;
     `C1`-`C2` and `C2`-`C10` linked; `lk(c1)` is `[u2, u10].sort()`. (a) `ub(e12, UL1)`: `200`,
     `stillLinked` `false`; `lk(c1)` `[]`, `lk(c2)` `[u10]`, `lk(c10)` `[u2]`; the link row of
@@ -827,7 +844,7 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
     `{ error, requestId: res.headers['x-request-id'] }`, and the body text plus
     `JSON.stringify(res.headers)` does not contain: `duplicate_entry`, `candidate_link`,
     `unlink_reason`, `unlinked_`, `candidate_link_unlink`, `SQLSTATE`, `42501`, `23514`,
-    `    at `, `/src/`, `.ts`, or a name of a candidate.
+    `   at`, `/src/`, `.ts`, or a name of a candidate.
   - `apps/api/test/e2e/duplicate-flows.e2e.test.ts`, a new test in the `describe`, with the
     helpers of the file (`mSender`, `staffLogin`, `startJob`, `workerDone`, `saveFather`,
     `expectChainOk`, `registrationFlow`):
@@ -846,20 +863,20 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
     have this sub-sequence: `duplicate.decide`, `staff.login`, `duplicate.unlink`,
     `duplicate.check` with `new_value.entries === 0`.
 - [ ] **Step 7: Run and see the failure.** In `apps/api`:
-  `pnpm exec vitest run test/unlink-access.test.ts test/unlink.test.ts test/unlink-body.test.ts test/unlink-state.test.ts test/unlink-links.test.ts test/unlink-errors.test.ts test/e2e/duplicate-flows.e2e.test.ts`.
-  Expected: each test of R1-50 fails, because the route does not exist: `ub` gives `404`
-  `not_found` (TC-R1-50-07: the route list has 3 routes). The R1-08 tests of the 2 changed files
-  pass.
+      `pnpm exec vitest run test/unlink-access.test.ts test/unlink.test.ts test/unlink-body.test.ts test/unlink-state.test.ts test/unlink-links.test.ts test/unlink-errors.test.ts test/e2e/duplicate-flows.e2e.test.ts`.
+      Expected: each test of R1-50 fails, because the route does not exist: `ub` gives `404`
+      `not_found` (TC-R1-50-07: the route list has 3 routes). The R1-08 tests of the 2 changed files
+      pass.
 - [ ] **Step 8: Commit.** `test(red): TC-R1-50-07 to TC-R1-50-19, TC-R1-50-21 to TC-R1-50-38, TC-R1-50-40`
-  (2 or more `test(red)` commits are permitted, 1 for each test file, all before the code commit).
+      (2 or more `test(red)` commits are permitted, 1 for each test file, all before the code commit).
 - [ ] **Step 9: Write the code** of "Interfaces": the method `unlink` of `DuplicateService`, the
-  route of `DuplicateController`, and the imports (`unlinkEntry`, `UnlinkReasonCode` of
-  `@prb/duplicates`; `checkUnlinkInput` of `./reason.js`; `UnlinkDto`). Change the first comment of
-  the service: the unlink is a 4th operation.
+      route of `DuplicateController`, and the imports (`unlinkEntry`, `UnlinkReasonCode` of
+      `@prb/duplicates`; `checkUnlinkInput` of `./reason.js`; `UnlinkDto`). Change the first comment of
+      the service: the unlink is a 4th operation.
 - [ ] **Step 10: Run.** `pnpm build` at the root. The command of Step 7: all tests pass. Then all
-  tests of the API: in `apps/api`, `PATH=/opt/node24/bin:$PATH pnpm test`. Then in
-  `packages/repo-tests`: `pnpm exec vitest run src/duplicate-boundaries.test.ts`. Expected: all
-  pass; no test is skipped.
+      tests of the API: in `apps/api`, `PATH=/opt/node24/bin:$PATH pnpm test`. Then in
+      `packages/repo-tests`: `pnpm exec vitest run src/duplicate-boundaries.test.ts`. Expected: all
+      pass; no test is skipped.
 - [ ] **Step 11: Commit.** `feat(api): POST /admin/v1/duplicates/:id/unlink with a reason`
 
 ## Task 6: The README
@@ -872,8 +889,8 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
 **Interfaces:** None.
 
 - [ ] **Step 1: Write the failing test** (the pattern of
-  `packages/repo-tests/src/duplicate-docs.test.ts`, with `cellsOf`):
-  `it('TC-R1-50-39 the README names the permission, the route, the reason codes and the audit action of the unlink, and .env.example has no new setting')`.
+      `packages/repo-tests/src/duplicate-docs.test.ts`, with `cellsOf`):
+      `it('TC-R1-50-39 the README names the permission, the route, the reason codes and the audit action of the unlink, and .env.example has no new setting')`.
   - The table rows of the README with `cells[0] === '`duplicate.unlink`'` have length 1;
     `cells[1]` matches `/^all\b/`; `cells[2]` contains `` `super_admin` `` and `` `prb_admin` ``,
     and does not contain `` `prb_user` ``.
@@ -884,14 +901,14 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
     `0011_candidate_unlink`, and the sentence `follows only the active links`.
   - No line of `.env.example` matches `/unlink/i` or `/duplicate/i`.
 - [ ] **Step 2: Run and see the failure.** In `packages/repo-tests`:
-  `pnpm exec vitest run src/unlink-docs.test.ts`. Expected: the number of rows with
-  `duplicate.unlink` is 0.
+      `pnpm exec vitest run src/unlink-docs.test.ts`. Expected: the number of rows with
+      `duplicate.unlink` is 0.
 - [ ] **Step 3: Commit.** `test(red): TC-R1-50-39`
 - [ ] **Step 4: Change `README.md`.**
   - The role table: the row `prb_admin` becomes "`dashboard.read`, `results.confirm`,
     `audit.read` and `duplicate.unlink` in all drives. No grant."
   - The catalogue table: a new row after `duplicate.check`:
-    `` | `duplicate.unlink` | all (no grant) | `super_admin`, `prb_admin` | ``.
+    ``| `duplicate.unlink` | all (no grant) | `super_admin`, `prb_admin` |``.
   - The section "Duplicate check", "The tables": the row `candidate_link` says that a row is kept,
     that `prb_app` can set only `unlinked_at`, `unlinked_by`, `unlink_reason_code` and
     `unlink_reason` (migration `0011_candidate_unlink`), and that it cannot remove a row. The text
@@ -913,7 +930,7 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
     log events: `duplicate_unlinked` (info, API: `entryId`, `reasonCode`, `actorId`,
     `requestId`).
 - [ ] **Step 5: Run.** In `packages/repo-tests`: `pnpm exec vitest run`. Expected: all pass
-  (TC-R1-08-73 too).
+      (TC-R1-08-73 too).
 - [ ] **Step 6: Commit.** `docs: the unlink of a wrong link in the README`
 
 ## After the tasks: static checks and coverage
@@ -921,27 +938,27 @@ mobile numbers and `w.seedEntry(x, y, { status: 'duplicate', decidedBy: pu4.seed
 - [ ] `cd /home/user/prb-portal && PATH=/opt/node24/bin:$PATH pnpm lint`
 - [ ] `PATH=/opt/node24/bin:$PATH pnpm typecheck`
 - [ ] `PATH=/opt/node24/bin:$PATH pnpm format:check` (run `pnpm exec prettier --write` on the
-  changed files if it fails; this plan file too)
+      changed files if it fails; this plan file too)
 - [ ] `PATH=/opt/node24/bin:$PATH pnpm test` in `packages/duplicates`, `packages/staff`,
-  `packages/db` and `apps/api`: the line coverage of each is 80 % or more.
+      `packages/db` and `apps/api`: the line coverage of each is 80 % or more.
 - [ ] Check with `git diff --stat main` that no file of "Do not change" is in the change.
 
 ## Test case map
 
-| Test cases | Task | File |
-| ---------- | ---- | ---- |
-| TC-R1-50-01, -02, -03 | 1 (and 3 for the `lk` parts, D8) | `packages/db/test/duplicate-check.test.ts`, `packages/duplicates/test/store.test.ts` |
-| TC-R1-50-04, -05 | 2 | `packages/staff/test/catalogue.unit.test.ts` |
-| TC-R1-50-06 | 2 | `apps/api/test/unlink-grant.test.ts` |
-| TC-R1-50-20 | 4 | `apps/api/test/unlink-input.unit.test.ts` |
-| TC-R1-50-07, -08, -09, -10, -12 | 5 | `apps/api/test/unlink-access.test.ts` |
-| TC-R1-50-11, -13, -14, -15, -35, -36 | 5 | `apps/api/test/unlink.test.ts` |
-| TC-R1-50-16, -17, -18, -19, -21 | 5 | `apps/api/test/unlink-body.test.ts` |
-| TC-R1-50-22, -23, -24, -25, -26, -27, -28, -38 | 5 | `apps/api/test/unlink-state.test.ts` |
-| TC-R1-50-29, -30, -31, -32, -33, -34 | 5 | `apps/api/test/unlink-links.test.ts` |
-| TC-R1-50-37 | 5 | `apps/api/test/unlink-errors.test.ts` |
-| TC-R1-50-40 | 5 | `apps/api/test/e2e/duplicate-flows.e2e.test.ts` |
-| TC-R1-50-39 | 6 | `packages/repo-tests/src/unlink-docs.test.ts` |
+| Test cases                                     | Task                             | File                                                                                 |
+| ---------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------ |
+| TC-R1-50-01, -02, -03                          | 1 (and 3 for the `lk` parts, D8) | `packages/db/test/duplicate-check.test.ts`, `packages/duplicates/test/store.test.ts` |
+| TC-R1-50-04, -05                               | 2                                | `packages/staff/test/catalogue.unit.test.ts`                                         |
+| TC-R1-50-06                                    | 2                                | `apps/api/test/unlink-grant.test.ts`                                                 |
+| TC-R1-50-20                                    | 4                                | `apps/api/test/unlink-input.unit.test.ts`                                            |
+| TC-R1-50-07, -08, -09, -10, -12                | 5                                | `apps/api/test/unlink-access.test.ts`                                                |
+| TC-R1-50-11, -13, -14, -15, -35, -36           | 5                                | `apps/api/test/unlink.test.ts`                                                       |
+| TC-R1-50-16, -17, -18, -19, -21                | 5                                | `apps/api/test/unlink-body.test.ts`                                                  |
+| TC-R1-50-22, -23, -24, -25, -26, -27, -28, -38 | 5                                | `apps/api/test/unlink-state.test.ts`                                                 |
+| TC-R1-50-29, -30, -31, -32, -33, -34           | 5                                | `apps/api/test/unlink-links.test.ts`                                                 |
+| TC-R1-50-37                                    | 5                                | `apps/api/test/unlink-errors.test.ts`                                                |
+| TC-R1-50-40                                    | 5                                | `apps/api/test/e2e/duplicate-flows.e2e.test.ts`                                      |
+| TC-R1-50-39                                    | 6                                | `packages/repo-tests/src/unlink-docs.test.ts`                                        |
 
 Audit gate (§14): TC-R1-50-13, TC-R1-50-14 and TC-R1-50-03 show the audit rows of each data change.
 Permission gate (§16): TC-R1-50-08 (no login) and TC-R1-50-09 (no permission).
