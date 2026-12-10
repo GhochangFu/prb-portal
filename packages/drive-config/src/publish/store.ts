@@ -39,9 +39,10 @@ import type {
 /**
  * The first key of the transaction lock of a drive; the second is hashtext(<driveCode>). The keys
  * in use: 7262 migrations (@prb/db), 7263 audit, 7264 drive statistics (@prb/summary), 7265 record,
- * 7266 masters (@prb/profile, with the second key 1), 7267 publish.
+ * 7266 masters (@prb/profile, with the second key 1), 7267 unlink (@prb/duplicates, R1-50, with the
+ * second key 1), 7268 publish.
  */
-const LOCK_KEY = 7267;
+const LOCK_KEY = 7268;
 
 /** The most entries of each list of a re-check answer (planner decision P9). */
 const RECHECK_LIST_LIMIT = 1000;
