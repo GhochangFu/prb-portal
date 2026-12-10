@@ -594,16 +594,18 @@ export function usePublishWorld(): () => PublishWorld {
             await c.query("alter system set log_statement = 'all'");
             await c.query('select pg_reload_conf()');
           });
-          // A new session reads the setting after the server read the file again.
-          for (let tries = 0; tries < 50; tries += 1) {
-            const value = await base.central(
+          // A new session reads the setting after the server read the file again. After 5 s with
+          // no setting, the test fails (a log with no statement would prove nothing).
+          let value: string | undefined;
+          for (let tries = 0; tries < 50 && value !== 'all'; tries += 1) {
+            if (tries > 0) await new Promise((resolve) => setTimeout(resolve, 100));
+            value = await base.central(
               async (c) =>
                 (await c.query<{ log_statement: string }>('show log_statement')).rows[0]
                   ?.log_statement,
             );
-            if (value === 'all') break;
-            await new Promise((resolve) => setTimeout(resolve, 100));
           }
+          if (value !== 'all') throw new Error('log_statement is not on');
           statementLogOn = true;
         }
         return base.pg.serverLog();
