@@ -17,6 +17,7 @@ import { LangText, PersonName, timeOrNone } from '../../../../../components/driv
 import {
   DRIVE_CODE,
   VERSION_NUMBER,
+  type DriveAction,
   type PersonView,
   type VersionView,
 } from '../../../../../lib/admin-api.server';
@@ -91,19 +92,27 @@ function Controls({
   view,
   path,
   kind,
-  token,
+  tokenOf,
   reasonError,
 }: {
   view: VersionView;
   path: string;
   kind: ReturnType<typeof versionControls>;
-  token: string;
+  /** The form token of an action: each form carries the token of its own action. */
+  tokenOf: (action: DriveAction) => string;
   reasonError: ReasonNotice | undefined;
 }): ReactNode {
   const url = `${path}/act`;
   let controls: ReactNode = null;
   if (kind === 'prepare') {
-    controls = <ActionForm url={url} action="prepare" token={token} label={TEXT.preparePublish} />;
+    controls = (
+      <ActionForm
+        url={url}
+        action="prepare"
+        token={tokenOf('prepare')}
+        label={TEXT.preparePublish}
+      />
+    );
   } else if (kind === 'own_version') {
     controls = <p>{TEXT.ownVersion}</p>;
   } else if (kind === 'decide') {
@@ -112,7 +121,7 @@ function Controls({
         <ActionForm
           url={url}
           action="approve"
-          token={token}
+          token={tokenOf('approve')}
           label={TEXT.approve}
           contentHash={view.contentHash}
         >
@@ -124,7 +133,7 @@ function Controls({
         <ReasonForm
           url={url}
           action="refuse"
-          token={token}
+          token={tokenOf('refuse')}
           id="refuse-reason"
           label={TEXT.refuse}
           fieldLabel={TEXT.refusalReason}
@@ -197,7 +206,7 @@ export default async function VersionPage({
         view={view}
         path={path}
         kind={versionControls(view, call.me)}
-        token={formTokenOf(call.token, code, version)}
+        tokenOf={(action) => formTokenOf(call.token, code, version, action)}
         reasonError={formError?.form === 'refuse' ? formError.error : undefined}
       />
       <section aria-labelledby="candidates-heading">

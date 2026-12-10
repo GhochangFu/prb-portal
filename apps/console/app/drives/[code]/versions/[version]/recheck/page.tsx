@@ -70,7 +70,6 @@ export default async function RecheckPage({
   const formError = formErrorOf(shown?.notice);
   const canDecide = canDecideRecheck(recheck.state, code, call.me);
   const url = `${versionPath}/act`;
-  const token = formTokenOf(call.token, code, version);
   return (
     <>
       <PageHeader
@@ -90,7 +89,7 @@ export default async function RecheckPage({
           <ReasonForm
             url={url}
             action="recheck-approve"
-            token={token}
+            token={formTokenOf(call.token, code, version, 'recheck-approve')}
             id="recheck-approve-reason"
             label={TEXT.approveRecheck}
             fieldLabel={TEXT.approvalReason}
@@ -101,7 +100,7 @@ export default async function RecheckPage({
           <ReasonForm
             url={url}
             action="recheck-refuse"
-            token={token}
+            token={formTokenOf(call.token, code, version, 'recheck-refuse')}
             id="recheck-refuse-reason"
             label={TEXT.refuseRecheck}
             fieldLabel={TEXT.refusalReason}

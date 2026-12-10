@@ -1,8 +1,8 @@
 // POST /drives/:code/versions/:version/act: the action forms of the drive configuration (R1-29,
 // design §8.4) send here: prepare, approve, refuse, publish, and the re-check decision of a PRB
-// admin. The handler checks the path, the session cookie, the form token and the action, sends 1
-// call to the admin group, and answers 303 to the page with a notice of a closed list, or a plain
-// page with no detail (design §16). No redirect target has a hash, an actor or a token. The
+// admin. The handler checks the path, the session cookie, the action and the form token of that
+// action (a token of another action is refused), sends 1 call to the admin group, and answers 303
+// to the page with a notice of a closed list, or a plain page with no detail (design §16). No redirect target has a hash, an actor or a token. The
 // console decides no permission: the admin group checks each call (and the Origin of the browser).
 import { t } from '@prb/ui';
 import type { NextRequest } from 'next/server';
@@ -102,9 +102,10 @@ export async function POST(
   if (token === undefined || !TOKEN_PATTERN.test(token)) return seeOther(endedPath(page));
 
   const form = await request.formData().catch(() => null);
-  if (!formTokenOk(token, code, version, form?.get('token'))) return noAccess();
   const action = field(form, 'action');
   if (!isAction(action)) return notFound();
+  // The token is bound to the action: the token of the approve form cannot send a refusal.
+  if (!formTokenOk(token, code, version, action, form?.get('token'))) return noAccess();
   // The page of the form: a reason that is not valid goes back to it.
   const formPage = action.startsWith('recheck-') ? `${page}/recheck` : page;
   const withNotice = (notice: DriveNotice, target = page): Response =>

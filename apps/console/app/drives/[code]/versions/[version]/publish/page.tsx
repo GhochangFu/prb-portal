@@ -53,7 +53,7 @@ export default async function PublishPage({ params }: { params: Params }): Promi
         <ActionForm
           url={`${versionPath}/act`}
           action="publish"
-          token={formTokenOf(call.token, code, version)}
+          token={formTokenOf(call.token, code, version, 'publish')}
           label={again ? TEXT.publishAgain : TEXT.publish}
         >
           <p>{again ? TEXT.publishAgainExplain : TEXT.publishExplain}</p>

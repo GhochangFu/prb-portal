@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AdminApi from '../lib/admin-api.server.js';
+import type { DriveAction } from '../lib/admin-api.server.js';
 import { formTokenOf } from '../lib/form-token.server.js';
 
 vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
@@ -45,7 +46,7 @@ function post(
 
 // The fields of a valid form of the action, with the token of the action.
 function form(action: string, extra: Record<string, string> = {}): Record<string, string> {
-  return { action, token: formTokenOf(SESSION, CODE, '2', action), ...extra };
+  return { action, token: formTokenOf(SESSION, CODE, '2', action as DriveAction), ...extra };
 }
 
 describe('POST /drives/:code/versions/:version/act', () => {
