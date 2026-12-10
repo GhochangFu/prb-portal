@@ -3,6 +3,7 @@
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
 import 'server-only';
 import type { ProfileView } from '@prb/profile';
+import { cache } from 'react';
 import { candidateApiUrl } from './portal-env';
 
 export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' };
@@ -33,11 +34,18 @@ export async function loadProfile(sessionToken: string | undefined): Promise<Loa
   return loaded.status === 'ok' ? { status: 'ok', value: loaded.value as ProfileView } : loaded;
 }
 
+/**
+ * GET /candidate/v1/account (R1-06), the body as sent. 1 call for each request (cache of React):
+ * the shell header (lib/account-api.server.ts) and the page share it.
+ */
+export const loadAccountBody: (sessionToken: string | undefined) => Promise<Loaded<unknown>> =
+  cache((sessionToken: string | undefined) => load('/candidate/v1/account', sessionToken));
+
 /** GET /candidate/v1/account (R1-06): only the registration number. */
 export async function loadAccount(
   sessionToken: string | undefined,
 ): Promise<Loaded<{ registrationNumber: string }>> {
-  const loaded = await load('/candidate/v1/account', sessionToken);
+  const loaded = await loadAccountBody(sessionToken);
   if (loaded.status !== 'ok') return loaded;
   const { registrationNumber } = loaded.value as { registrationNumber: string };
   return { status: 'ok', value: { registrationNumber } };
