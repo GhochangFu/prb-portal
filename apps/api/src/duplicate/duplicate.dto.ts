@@ -1,5 +1,5 @@
-// The query of the queue list and the body of a decision (R1-08). The global ValidationPipe
-// refuses each other key (400).
+// The query of the queue list and the body of a decision (R1-08) and of an unlink (R1-50). The
+// global ValidationPipe refuses each other key (400).
 import { IsOptional, IsString, Matches } from 'class-validator';
 
 export class ListQueryDto {
@@ -25,6 +25,20 @@ export class DecisionDto {
   @IsString()
   @Matches(/^(duplicate|not_duplicate)$/)
   decision!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reason?: string | null;
+}
+
+// The body of an unlink. The service checks the values (422); here only the type and an upper
+// limit of the size of each text.
+export class UnlinkDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reasonCode?: string | null;
 
   @IsOptional()
   @IsString()

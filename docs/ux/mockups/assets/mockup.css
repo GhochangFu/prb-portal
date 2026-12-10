@@ -1,5 +1,5 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: locked (design system "WBPRB Candidate Portal")
- * paper: canvas #f3f5f8 · accent: primary #23407a (Kantha indigo) · display: Public Sans · body: Public Sans, Noto Sans Bengali
+ * paper: canvas #f3f1ec (Harbor Fog paper) · accent: primary #3f6c8c (Harbor Fog primary) · display: Public Sans · body: Public Sans, Noto Sans Bengali
  * nav: portal top bar with text nav (menu button on phones); console top bar with side nav (9 functions) · signature: the Kantha stitch of the stepper and the stage timeline · states: loading, empty, error, busy, locked, pending payment
  * axes: light/grotesk-sans/cool · posture: public office counter · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, the shell is the design system's own and does not change from screen to screen; that is the point of an Operate surface, so variety lives in the content (stepper, slip, stage timeline, tables) */

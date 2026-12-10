@@ -84,8 +84,8 @@ test('TC-R1-38-28 has 3 colour themes as buttons, with the white logo plate in e
 
   await clickAndLoad(page, page.getByRole('button', { name: 'Dark', exact: true }));
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  expect(await canvas()).toBe('#0e141e');
-  await expect(body).toHaveCSS('background-color', 'rgb(14, 20, 30)');
+  expect(await canvas()).toBe('#121a22');
+  await expect(body).toHaveCSS('background-color', 'rgb(18, 26, 34)');
   expect(await pressed()).toEqual(['Dark']);
   await expect(plate).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.reload();
@@ -102,7 +102,7 @@ test('TC-R1-38-28 has 3 colour themes as buttons, with the white logo plate in e
 
   await clickAndLoad(page, page.getByRole('button', { name: 'Standard', exact: true }));
   await expect(html).not.toHaveAttribute('data-theme');
-  await expect(body).toHaveCSS('background-color', 'rgb(243, 245, 248)');
+  await expect(body).toHaveCSS('background-color', 'rgb(243, 241, 236)');
   expect(await pressed()).toEqual(['Standard']);
   await expect(plate).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.reload();

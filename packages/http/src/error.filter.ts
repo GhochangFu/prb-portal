@@ -62,6 +62,9 @@ export type HttpErrorCode =
   | 'duplicate_not_found' // 404
   | 'duplicate_already_decided' // 409
   | 'reason_too_long' // 422: a reason of more than 1000 code points
+  // The codes of the unlink (R1-50).
+  | 'duplicate_not_linked' // 409: the entry has no active link
+  | 'reason_code_invalid' // 422: the reason code is not in the list
   // The code of the dashboard (R1-24).
   | 'drive_not_found' // 404: not a ready drive, or not the form of a drive code
   // The codes of the application draft (R1-14).
