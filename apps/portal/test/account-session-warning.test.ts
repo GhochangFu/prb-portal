@@ -196,6 +196,23 @@ describe('the session warning', () => {
     expect(assign).toHaveBeenCalledTimes(1);
   });
 
+  it('TC-R1-44-48 (component) a failed first read sets the timers from the default idle time', async () => {
+    api.readSessionTimes.mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    await mount('/account/change-email');
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(1);
+    await advance(1_679_000);
+    expect(showModal).not.toHaveBeenCalled();
+    // The warning time of the default idle time (1 800 s): the page reads the session again.
+    await advance(1_000);
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(2);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    await advance(120_000);
+    expect(api.logOut).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(
+      '/log-in?returnTo=%2Faccount%2Fchange-email&notice=session-ended',
+    );
+  });
+
   it('TC-R1-44-47 (component) a 401 of the session read goes to the log-in page', async () => {
     api.readSessionTimes.mockResolvedValue(UNAUTHORIZED);
     await mount('/account/change-mobile');
