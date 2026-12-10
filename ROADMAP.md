@@ -162,6 +162,10 @@ with the apps, and the admin console uses the same tokens.
 | R1-51 | Registration count on the admin dashboard: the number of central candidate accounts (owner answer Q1 A of 2026-12-10, review of #49); the payment counts come with R1-18 or R1-20 | §11.2     | R1-24               | `todo` |                                                                  |                                                         |
 | R1-52 | Staff session warning in the admin console before the idle end ("Stay signed in"), follow-up of R1-24 Q5 (owner answer A of 2026-12-10, review of #49)                            | §16       | R1-24               | `todo` |                                                                  |                                                         |
 
+- R1-26 note (owner answer Q4 B of 2026-12-10, review of #54): a PRB admin has `duplicate.unlink`
+  (R1-50) but cannot read the duplicate queue (`duplicate.check` is only for `super_admin` and
+  `prb_user`). R1-26 decides the read access of the PRB admin to the queue.
+
 ## M7 Configuration publish and editors
 
 | ID    | Item                                                                                           | Design      | Depends      | State  | Plan | PR  |
