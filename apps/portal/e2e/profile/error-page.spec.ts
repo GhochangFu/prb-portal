@@ -50,10 +50,15 @@ test('R1-12 base: an error of C shows the error page of the portal in the langua
       'href',
       lang === 'en' ? '/' : '/bn',
     );
-    // The text that the page shows (the page has no profile data).
+    // The page shows no technical detail. The main content has no profile data (since R1-44 the
+    // header of a logged-in page shows the name of the candidate).
     const shown = await page.locator('body').innerText();
-    for (const word of [...TECHNICAL, 'ANANYA', 'XXXX']) {
+    for (const word of TECHNICAL) {
       expect(shown, `${path}: ${word}`).not.toContain(word);
+    }
+    const main = await page.locator('main').innerText();
+    for (const word of ['ANANYA', 'XXXX']) {
+      expect(main, `${path}: ${word}`).not.toContain(word);
     }
   }
 });
