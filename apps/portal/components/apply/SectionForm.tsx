@@ -34,6 +34,7 @@ const NOTICE_TEXT: Record<NonNullable<DraftSave['notice']>, MessageKey> = {
   changed: 'apply.changed',
   failed: 'apply.failed',
   unavailable: 'apply.unavailable',
+  too_large: 'apply.tooLarge',
 };
 
 export function SectionForm({

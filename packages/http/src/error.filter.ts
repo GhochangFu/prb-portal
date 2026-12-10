@@ -80,6 +80,7 @@ export type HttpErrorCode =
   | 'not_eligible' // 409
   | 'draft_changed' // 409
   | 'draft_invalid' // 422: the body also has fields with fieldId and params
+  | 'draft_too_large' // 422: the stored values would be larger than 64 KiB
   | 'drive_unavailable' // 503: the database of the drive does not answer; try again later
   // The codes of the configuration publish (R1-29).
   | 'approver_is_preparer' // 403

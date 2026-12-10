@@ -151,6 +151,7 @@ export async function startDraft(driveCode: string): Promise<DraftStartResult> {
 export type DraftSaveResult =
   | { status: 'saved'; view: DraftView }
   | { status: 'invalid'; fields: FieldIssue[] } // 422 draft_invalid
+  | { status: 'too_large' } // 422 draft_too_large (R1-14 review)
   | { status: 'changed' } // 409 draft_changed
   | { status: 'closed' } // 409 drive_not_open
   | { status: 'profile_incomplete'; missingSections: MissingSection[] } // 409 profile_incomplete
@@ -205,6 +206,7 @@ export async function saveDraftSection(
       return view === null ? { status: 'failed' } : { status: 'saved', view };
     }
     if (res.status === 422) {
+      if (isObject(answer) && answer.error === 'draft_too_large') return { status: 'too_large' };
       const fields = issuesOf(answer);
       return fields === undefined ? { status: 'failed' } : { status: 'invalid', fields };
     }

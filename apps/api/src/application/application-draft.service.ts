@@ -102,6 +102,16 @@ class VersionMoved extends Error {
 // The Retry-After of a drive database that does not answer (R1-14 review nit 1).
 const DRIVE_RETRY_SECONDS = 30;
 
+// The check of migration 0007 that limits field_values to 64 KiB (R1-14 review).
+const SIZE_CHECK = 'application_draft_field_values_size';
+
+// A save that makes the stored values larger than the limit: the database refuses it (23514).
+function isTooLarge(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
+  return code === '23514' && constraint === SIZE_CHECK;
+}
+
 function draftChanged(): CodedHttpException {
   return new CodedHttpException(409, 'draft_changed');
 }
@@ -455,6 +465,8 @@ export class ApplicationDraftService {
       return await run();
     } catch (error) {
       if (error instanceof HttpException) throw error;
+      // The transaction rolled back: no row change and no audit event (R1-14 review).
+      if (isTooLarge(error)) throw new CodedHttpException(422, 'draft_too_large');
       const driveCodeOfLog = DRIVE_CODE_PATTERN.test(driveCode) ? driveCode : null;
       if (error instanceof DriveUnavailableError) {
         // The drive database does not answer (R1-14 review nit 1): 503, try again later. The

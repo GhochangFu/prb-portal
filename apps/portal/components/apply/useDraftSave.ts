@@ -33,7 +33,7 @@ export interface ShownError {
 
 export interface DraftSave {
   errors: readonly ShownError[];
-  notice: 'changed' | 'failed' | 'unavailable' | undefined;
+  notice: 'changed' | 'failed' | 'unavailable' | 'too_large' | undefined;
   /** The profile sections to complete after a save refused with 409 profile_incomplete. */
   profileMissing: readonly ProfileSection[] | undefined;
   busy: boolean;
@@ -78,7 +78,9 @@ export function useDraftSave(options: {
   const router = useRouter();
   const announce = useAnnounce();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
-  const [notice, setNotice] = useState<'changed' | 'failed' | 'unavailable' | undefined>(undefined);
+  const [notice, setNotice] = useState<
+    'changed' | 'failed' | 'unavailable' | 'too_large' | undefined
+  >(undefined);
   const [profileMissing, setProfileMissing] = useState<readonly ProfileSection[] | undefined>(
     undefined,
   );
@@ -160,6 +162,10 @@ export function useDraftSave(options: {
       case 'unauthorized':
         window.location.assign(applyLogInHref(view.driveCode, lang));
         return;
+      case 'too_large':
+        // The answers together are larger than the size limit of a draft (R1-14 review).
+        setNotice('too_large');
+        break;
       case 'unavailable':
         // The drive database does not answer: try again later (R1-14 review nit 1).
         setNotice('unavailable');
