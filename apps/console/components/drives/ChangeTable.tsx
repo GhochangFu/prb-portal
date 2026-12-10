@@ -6,24 +6,9 @@ import { DataTable } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { CompareChange, CompareView } from '../../lib/admin-api.server';
 import { formatChangeValue, formatFee, formatIstDateTime } from '../../lib/drive-view';
-import { TEXT } from '../../lib/messages';
+import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from '../../lib/messages';
 
 export type SectionKey = keyof CompareView['sections'];
-
-/** The headings of the sections, in the order of the page. */
-export const SECTION_TITLES: Readonly<Record<SectionKey, string>> = {
-  dates: 'Dates and edit window',
-  eligibility: 'Eligibility rules',
-  form: 'Form fields',
-  fees: 'Fees',
-  other: 'Other changes',
-};
-
-const CHANGE_WORDS: Readonly<Record<string, string>> = {
-  added: 'Added',
-  removed: 'Removed',
-  changed: 'Changed',
-};
 
 // A date-time of the configuration (for example 2024-03-31T23:59:59+05:30).
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -89,16 +74,16 @@ export function ChangeTable({
 }): ReactElement {
   return (
     <DataTable
-      caption={`${SECTION_TITLES[section]}: the changes from version ${String(from)} to version ${String(to)}`}
+      caption={DRIVE_TEXT.changesCaption(DRIVE_WORDS.section[section], from, to)}
       columns={[
-        { key: 'item', label: 'Item' },
-        { key: 'change', label: 'Change' },
-        { key: 'before', label: 'Before' },
-        { key: 'after', label: 'After' },
+        { key: 'item', label: DRIVE_TEXT.itemColumn },
+        { key: 'change', label: DRIVE_TEXT.changeColumn },
+        { key: 'before', label: DRIVE_TEXT.beforeColumn },
+        { key: 'after', label: DRIVE_TEXT.afterColumn },
       ]}
       rows={changes.map((change) => ({
         item: itemCell(change),
-        change: CHANGE_WORDS[change.change] ?? 'Changed',
+        change: wordOf(DRIVE_WORDS.change, change.change, DRIVE_WORDS.change.changed),
         before:
           change.change === 'added' ? TEXT.notSet : valueCell(section, change.path, change.old),
         after:

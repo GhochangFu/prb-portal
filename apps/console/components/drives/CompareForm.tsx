@@ -3,8 +3,8 @@
 // form (the same version 2 times) shows in the ErrorSummary and at the select "To version".
 import { Button, ErrorSummary, SelectField } from '@prb/ui';
 import type { ReactElement } from 'react';
+import { DRIVE_TEXT } from '../../lib/messages';
 
-export const SAME_VERSION = 'Select 2 different versions';
 const FROM_ID = 'compare-from';
 const TO_ID = 'compare-to';
 
@@ -24,7 +24,7 @@ export function CompareForm({
 }): ReactElement {
   const options = versions.map((version) => ({
     value: String(version),
-    label: `Version ${String(version)}`,
+    label: DRIVE_TEXT.version(version),
   }));
   return (
     <form method="get" action={`/drives/${code}/compare`} className="rb-form">
@@ -32,7 +32,7 @@ export function CompareForm({
       <SelectField
         id={FROM_ID}
         name="from"
-        label="From version"
+        label={DRIVE_TEXT.fromVersion}
         required
         options={options}
         defaultValue={from === undefined ? undefined : String(from)}
@@ -40,7 +40,7 @@ export function CompareForm({
       <SelectField
         id={TO_ID}
         name="to"
-        label="To version"
+        label={DRIVE_TEXT.toVersion}
         required
         options={options}
         defaultValue={to === undefined ? undefined : String(to)}
@@ -48,7 +48,7 @@ export function CompareForm({
       />
       <div className="rb-actions">
         <Button type="submit" variant="secondary">
-          Compare
+          {DRIVE_TEXT.compareButton}
         </Button>
       </div>
     </form>

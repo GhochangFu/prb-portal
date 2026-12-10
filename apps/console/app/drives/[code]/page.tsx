@@ -9,9 +9,10 @@ import { CompareForm } from '../../../components/drives/CompareForm';
 import { LangText, VersionTable } from '../../../components/drives/VersionTable';
 import { DRIVE_CODE, getVersions } from '../../../lib/admin-api.server';
 import { loadedValue, pageCall } from '../../../lib/drive-page.server';
+import { DRIVE_TEXT } from '../../../lib/messages';
 
 export const metadata: Metadata = {
-  title: 'Drive versions – WBPRB Admin Console',
+  title: DRIVE_TEXT.versionsTitle,
 };
 
 export default async function DrivePage({
@@ -32,21 +33,17 @@ export default async function DrivePage({
       : numbers[1];
   return (
     <>
-      <PageHeader title={list.names?.en ?? code} meta={`Drive ${code}`} />
+      <PageHeader title={list.names?.en ?? code} meta={DRIVE_TEXT.driveMeta(code)} />
       {list.names === null ? null : (
         <p>
           <LangText text={list.names.bn} />
         </p>
       )}
-      <p>
-        {list.publishedVersion === null
-          ? 'Published version: Not published'
-          : `Published version: ${String(list.publishedVersion)}`}
-      </p>
+      <p>{DRIVE_TEXT.publishedVersion(list.publishedVersion)}</p>
       <VersionTable code={code} versions={list.versions} />
       {numbers.length < 2 ? null : (
         <section aria-labelledby="compare-heading">
-          <h2 id="compare-heading">Compare 2 versions</h2>
+          <h2 id="compare-heading">{DRIVE_TEXT.compareHeading}</h2>
           <CompareForm code={code} versions={numbers} from={from} to={highest} />
         </section>
       )}

@@ -6,12 +6,8 @@ import { PageHeader } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
-import {
-  ChangeTable,
-  SECTION_TITLES,
-  type SectionKey,
-} from '../../../../components/drives/ChangeTable';
-import { CompareForm, SAME_VERSION } from '../../../../components/drives/CompareForm';
+import { ChangeTable, type SectionKey } from '../../../../components/drives/ChangeTable';
+import { CompareForm } from '../../../../components/drives/CompareForm';
 import {
   DRIVE_CODE,
   VERSION_NUMBER,
@@ -20,10 +16,10 @@ import {
   type CompareView,
 } from '../../../../lib/admin-api.server';
 import { loadedValue, pageCall } from '../../../../lib/drive-page.server';
+import { DRIVE_TEXT, DRIVE_WORDS, TEXT } from '../../../../lib/messages';
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const TITLE = 'Compare 2 versions';
 const SECTIONS: readonly SectionKey[] = ['dates', 'eligibility', 'form', 'fees', 'other'];
 
 // A version number of the query: 1 value with the form of a version number.
@@ -39,7 +35,7 @@ export async function generateMetadata({
   const query = await searchParams;
   const from = versionOf(query.from);
   const same = from !== undefined && from === versionOf(query.to);
-  return { title: `${same ? 'Error: ' : ''}${TITLE} – WBPRB Admin Console` };
+  return { title: `${same ? DRIVE_TEXT.errorPrefix : ''}${DRIVE_TEXT.compareTitle}` };
 }
 
 function Sections({ compare }: { compare: CompareView }): ReactElement {
@@ -50,9 +46,9 @@ function Sections({ compare }: { compare: CompareView }): ReactElement {
         const id = `section-${key}`;
         return (
           <section key={key} aria-labelledby={id}>
-            <h2 id={id}>{SECTION_TITLES[key]}</h2>
+            <h2 id={id}>{DRIVE_WORDS.section[key]}</h2>
             {changes.length === 0 ? (
-              <p>No change</p>
+              <p>{TEXT.noChange}</p>
             ) : (
               <ChangeTable section={key} changes={changes} from={compare.from} to={compare.to} />
             )}
@@ -93,24 +89,24 @@ export default async function ComparePage({
       <PageHeader
         title={
           compare === undefined
-            ? TITLE
-            : `Changes from version ${from ?? ''} to version ${to ?? ''}`
+            ? DRIVE_TEXT.compareHeading
+            : DRIVE_TEXT.changesHeading(from ?? '', to ?? '')
         }
         meta={name}
       />
       <p>
-        <a href={`/drives/${code}`}>All versions of this drive</a>
+        <a href={`/drives/${code}`}>{DRIVE_TEXT.allVersions}</a>
       </p>
       <CompareForm
         code={code}
         versions={numbers}
         from={known(from) ? Number(from) : undefined}
         to={known(to) ? Number(to) : undefined}
-        error={same ? SAME_VERSION : undefined}
+        error={same ? DRIVE_TEXT.sameVersion : undefined}
       />
       {compare === undefined ? null : (
         <>
-          {compare.identical ? <p>The 2 versions have the same content.</p> : null}
+          {compare.identical ? <p>{DRIVE_TEXT.sameContent}</p> : null}
           <Sections compare={compare} />
         </>
       )}

@@ -9,9 +9,10 @@ import { LangText } from '../../components/drives/VersionTable';
 import { getDrives, type DriveList } from '../../lib/admin-api.server';
 import { loadedValue, pageCall } from '../../lib/drive-page.server';
 import { stateWord } from '../../lib/drive-view';
+import { DRIVE_TEXT } from '../../lib/messages';
 
 export const metadata: Metadata = {
-  title: 'Drive configuration – WBPRB Admin Console',
+  title: DRIVE_TEXT.listTitle,
 };
 
 const PATH = '/drives';
@@ -19,7 +20,7 @@ const PATH = '/drives';
 type DriveItem = DriveList['drives'][number];
 
 function nameCell(drive: DriveItem): ReactNode {
-  if (drive.names === null) return 'No version recorded';
+  if (drive.names === null) return DRIVE_TEXT.noVersionRecorded;
   return (
     <>
       <LangText text={drive.names.en} />
@@ -31,7 +32,9 @@ function nameCell(drive: DriveItem): ReactNode {
 
 function inProgressText(drive: DriveItem): string {
   const open = drive.inProgress;
-  return open === null ? 'None' : `Version ${String(open.version)}: ${stateWord(open.state)}`;
+  return open === null
+    ? DRIVE_TEXT.none
+    : DRIVE_TEXT.inProgress(open.version, stateWord(open.state));
 }
 
 export default async function DrivesPage(): Promise<ReactElement> {
@@ -39,23 +42,25 @@ export default async function DrivesPage(): Promise<ReactElement> {
   const list = loadedValue(await getDrives(call.token, call.forward), PATH);
   return (
     <>
-      <PageHeader title="Drive configuration" />
+      <PageHeader title={DRIVE_TEXT.listHeading} />
       {list.drives.length === 0 ? (
-        <p>No drive is in your scope.</p>
+        <p>{DRIVE_TEXT.noDriveInScope}</p>
       ) : (
         <DataTable
-          caption="Drives"
+          caption={DRIVE_TEXT.drivesCaption}
           columns={[
-            { key: 'drive', label: 'Drive' },
-            { key: 'name', label: 'Name' },
-            { key: 'published', label: 'Published version' },
-            { key: 'progress', label: 'Version in progress' },
+            { key: 'drive', label: DRIVE_TEXT.driveColumn },
+            { key: 'name', label: DRIVE_TEXT.nameColumn },
+            { key: 'published', label: DRIVE_TEXT.publishedVersionColumn },
+            { key: 'progress', label: DRIVE_TEXT.inProgressColumn },
           ]}
           rows={list.drives.map((drive) => ({
             drive: <a href={`/drives/${drive.driveCode}`}>{drive.driveCode}</a>,
             name: nameCell(drive),
             published:
-              drive.publishedVersion === null ? 'Not published' : String(drive.publishedVersion),
+              drive.publishedVersion === null
+                ? DRIVE_TEXT.notPublished
+                : String(drive.publishedVersion),
             progress: inProgressText(drive),
           }))}
         />

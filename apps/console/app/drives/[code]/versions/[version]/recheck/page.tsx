@@ -15,11 +15,11 @@ import { DRIVE_CODE, VERSION_NUMBER, getRecheck } from '../../../../../../lib/ad
 import { loadedValue, pageCall } from '../../../../../../lib/drive-page.server';
 import { formatIstDateTime, isReasonNotice, readNotice } from '../../../../../../lib/drive-view';
 import { formTokenOf } from '../../../../../../lib/form-token.server';
-import { TEXT } from '../../../../../../lib/messages';
+import { DRIVE_TEXT, TEXT } from '../../../../../../lib/messages';
 import { allowsInDrive } from '../../../../../../lib/navigation';
 import type { SearchParams } from '../../../../../../lib/search-params';
 
-const TITLE = 'Re-check of the applications – WBPRB Admin Console';
+const TITLE = DRIVE_TEXT.recheckTitle;
 
 // The title starts with "Error: " when the page shows the error of a reason (no JavaScript).
 export async function generateMetadata({
@@ -28,7 +28,8 @@ export async function generateMetadata({
   searchParams: SearchParams;
 }): Promise<Metadata> {
   const shown = readNotice(await searchParams);
-  return { title: shown !== undefined && isReasonNotice(shown.notice) ? `Error: ${TITLE}` : TITLE };
+  const error = shown !== undefined && isReasonNotice(shown.notice);
+  return { title: error ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
 }
 
 export default async function RecheckPage({
@@ -56,15 +57,15 @@ export default async function RecheckPage({
   return (
     <>
       <PageHeader
-        title={`Re-check of the applications for version ${String(recheck.toVersion)}`}
-        meta={`Drive ${code}: from version ${String(recheck.fromVersion)} to version ${String(recheck.toVersion)}`}
+        title={DRIVE_TEXT.recheckPageHeading(recheck.toVersion)}
+        meta={DRIVE_TEXT.recheckMeta(code, recheck.fromVersion, recheck.toVersion)}
       />
       {shown === undefined || reasonError !== undefined ? null : (
         <StatusMessage notice={shown.notice} version={shown.version} />
       )}
-      <p>{`Checked at ${formatIstDateTime(recheck.madeAt)}`}</p>
-      <p>{`State: ${recheckStateWord(recheck.state)}`}</p>
-      <p>{`Applications checked: ${formatNumber(recheck.checked)}`}</p>
+      <p>{DRIVE_TEXT.checkedAt(formatIstDateTime(recheck.madeAt))}</p>
+      <p>{DRIVE_TEXT.recheckState(recheckStateWord(recheck.state))}</p>
+      <p>{DRIVE_TEXT.applicationsChecked(formatNumber(recheck.checked))}</p>
       <RecheckTables recheck={recheck} />
       {canDecide ? (
         <section aria-labelledby="decision-heading">
@@ -93,7 +94,7 @@ export default async function RecheckPage({
         </section>
       ) : null}
       <p>
-        <a href={versionPath}>{`Go to version ${String(recheck.toVersion)}`}</a>
+        <a href={versionPath}>{DRIVE_TEXT.goToVersion(recheck.toVersion)}</a>
       </p>
     </>
   );

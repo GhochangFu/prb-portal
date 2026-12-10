@@ -79,6 +79,178 @@ export const TEXT = {
   publishNotNow: 'This version cannot be published now. Only an approved version can be published.',
 } as const;
 
+// The words of the values of the drive configuration pages (R1-29). A value that is not in a list
+// shows TEXT.stateUnknown (a state) or TEXT.notShown (another value).
+export const DRIVE_WORDS = {
+  /** The publish state of a version. */
+  versionState: {
+    recorded: 'Recorded',
+    prepared: 'Prepared',
+    approved: 'Approved',
+    refused: 'Refused',
+    awaiting_recheck: 'Waiting for re-check approval',
+    recheck_refused: 'Re-check refused',
+    published: 'Published',
+    superseded: 'Replaced',
+  },
+  /** The state of a re-check of the applications. */
+  recheckState: {
+    awaiting_approval: 'Waiting for the approval of a PRB admin',
+    approved: 'Approved',
+    refused: 'Refused',
+    stale: 'Replaced by a new list',
+  },
+  /** The sections of the compare view, in the order of the page. */
+  section: {
+    dates: 'Dates and edit window',
+    eligibility: 'Eligibility rules',
+    form: 'Form fields',
+    fees: 'Fees',
+    other: 'Other changes',
+  },
+  /** The kind of a change of the compare view. */
+  change: { added: 'Added', removed: 'Removed', changed: 'Changed' },
+  /** The result of a test candidate. */
+  candidateResult: { eligible: 'Eligible', not_eligible: 'Not eligible', unknown: 'Not known' },
+  /** The status of an application. */
+  applicationStatus: { draft: 'Draft', submitted: 'Submitted' },
+  /** The channel of an application. */
+  channel: { online: 'Online', esahaj: 'e-Sahaj' },
+  /** The result of the age check of an application. */
+  age: {
+    meets: 'Meets the age limit',
+    over_age: 'Over the age limit',
+    under_age: 'Under the age limit',
+    no_band: 'No age limit applies',
+    unknown: 'Not known',
+  },
+} as const satisfies Record<string, Readonly<Record<string, string>>>;
+
+/** The word of the value in the list, or `other` when the value is not in the list. */
+export function wordOf(
+  words: Readonly<Record<string, string>>,
+  value: unknown,
+  other: string,
+): string {
+  return typeof value === 'string' && Object.hasOwn(words, value)
+    ? (words[value] as string)
+    : other;
+}
+
+// The other texts of the drive configuration pages (R1-29). The texts of the actions and the
+// errors are in TEXT. A function gives a text with a value.
+export const DRIVE_TEXT = {
+  // The titles of the pages (the browser tab). A page with a form error adds errorPrefix.
+  listTitle: 'Drive configuration – WBPRB Admin Console',
+  versionsTitle: 'Drive versions – WBPRB Admin Console',
+  compareTitle: 'Compare 2 versions – WBPRB Admin Console',
+  versionTitle: 'Configuration version – WBPRB Admin Console',
+  publishTitle: 'Publish a configuration version – WBPRB Admin Console',
+  recheckTitle: 'Re-check of the applications – WBPRB Admin Console',
+  errorPrefix: 'Error: ',
+  // The drive list.
+  listHeading: 'Drive configuration',
+  noDriveInScope: 'No drive is in your scope.',
+  drivesCaption: 'Drives',
+  driveColumn: 'Drive',
+  nameColumn: 'Name',
+  publishedVersionColumn: 'Published version',
+  inProgressColumn: 'Version in progress',
+  noVersionRecorded: 'No version recorded',
+  notPublished: 'Not published',
+  none: 'None',
+  inProgress: (version: number, state: string) => `Version ${String(version)}: ${state}`,
+  // The versions of 1 drive.
+  driveMeta: (code: string) => `Drive ${code}`,
+  publishedVersion: (version: number | null) =>
+    `Published version: ${version === null ? 'Not published' : String(version)}`,
+  versionsCaption: 'Versions of the configuration',
+  versionColumn: 'Version',
+  stateColumn: 'State',
+  preparedByColumn: 'Prepared by',
+  decidedByColumn: 'Approved or refused by',
+  publishedColumn: 'Published',
+  viewVersion: (version: number) => `View version ${String(version)}`,
+  compareHeading: 'Compare 2 versions',
+  fromVersion: 'From version',
+  toVersion: 'To version',
+  compareButton: 'Compare',
+  version: (version: number) => `Version ${String(version)}`,
+  sameVersion: 'Select 2 different versions',
+  driveLink: 'Go to the drive configuration',
+  // The compare view.
+  changesHeading: (from: string, to: string) => `Changes from version ${from} to version ${to}`,
+  allVersions: 'All versions of this drive',
+  sameContent: 'The 2 versions have the same content.',
+  changesCaption: (section: string, from: number, to: number) =>
+    `${section}: the changes from version ${String(from)} to version ${String(to)}`,
+  itemColumn: 'Item',
+  changeColumn: 'Change',
+  beforeColumn: 'Before',
+  afterColumn: 'After',
+  // 1 version.
+  versionNotFound: 'Version not found',
+  detailsTitle: 'Version details',
+  stateLabel: 'State',
+  recordedLabel: 'Recorded',
+  preparedByLabel: 'Prepared by',
+  decidedByLabel: 'Approved or refused by',
+  publishedByLabel: 'Published by',
+  contentHashLabel: 'Content hash',
+  candidatesHeading: 'Test candidates',
+  recheckHeading: 'Re-check of the applications',
+  recheckSummary: (state: string, madeAt: string) => `State: ${state}. Checked at ${madeAt}.`,
+  viewRecheck: 'View the re-check of the applications',
+  // The test candidates of a version.
+  candidatesCaption: 'Results of the test candidates',
+  candidateColumn: 'Candidate',
+  resultColumn: 'Result',
+  feeColumn: 'Fee',
+  fieldsColumn: 'Fields shown',
+  documentsColumn: 'Documents required',
+  candidate: (position: number) => `Candidate ${String(position)}`,
+  onlineFee: (fee: string) => `${fee} online`,
+  onlineAndEsahajFee: (online: string, esahaj: string) => `${online} online, ${esahaj} e-Sahaj`,
+  noCandidates: 'This version has no test candidates.',
+  oneCandidatePasses: 'The test candidate passes with this version.',
+  candidatesPass: (total: string) => `The ${total} test candidates pass with this version.`,
+  candidatesFail: (failed: string, total: string) =>
+    `Test candidates that do not pass with this version: ${failed} of ${total}.`,
+  // The publish of 1 version.
+  publishQuestion: (version: number, name: string) =>
+    `Publish version ${String(version)} of ${name}?`,
+  goBackToVersion: (version: number) => `Go back to version ${String(version)}`,
+  // The re-check of the applications.
+  recheckNotFound: 'Re-check not found',
+  recheckPageHeading: (version: number) =>
+    `Re-check of the applications for version ${String(version)}`,
+  recheckMeta: (code: string, from: number, to: number) =>
+    `Drive ${code}: from version ${String(from)} to version ${String(to)}`,
+  checkedAt: (madeAt: string) => `Checked at ${madeAt}`,
+  recheckState: (state: string) => `State: ${state}`,
+  applicationsChecked: (count: string) => `Applications checked: ${count}`,
+  goToVersion: (version: number) => `Go to version ${String(version)}`,
+  listHeadingCount: (title: string, count: string) => `${title} (${count})`,
+  notEligibleHeading: 'Applications that are not eligible now',
+  notEligibleCaption: 'Applications that are not eligible with the new version',
+  feeDifferencesHeading: 'Fee differences',
+  feeDifferencesCaption: 'Applications with another fee in the new version',
+  applicationColumn: 'Application',
+  statusColumn: 'Status',
+  ageColumn: 'Age',
+  rulesColumn: 'Rules not met',
+  channelColumn: 'Channel',
+  oldFeeColumn: 'Old fee',
+  newFeeColumn: 'New fee',
+  differenceColumn: 'Difference',
+  otherVersionCount: (count: string) =>
+    `Applications of another configuration version (not checked): ${count}`,
+  // The texts of the formats of drive-view.ts.
+  versionInProgress: (version: number) =>
+    `Version ${String(version)} of this drive is in progress. Finish or refuse it first.`,
+  feeDifference: (amount: string, higher: boolean) => `${amount} ${higher ? 'higher' : 'lower'}`,
+} as const;
+
 /** The message of a 429: the wait in minutes, rounded up. It does not say what is locked. */
 export function tooManyTriesMessage(retryAfterSeconds: number | undefined): string {
   if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds)) {

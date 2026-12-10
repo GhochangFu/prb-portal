@@ -3,7 +3,7 @@
 // formatPaise of @prb/ui (no second copy). No message shows a code of the API or a detail (§16).
 import { formatPaise } from '@prb/ui';
 import type { DriveAction } from './admin-api.server';
-import { TEXT } from './messages';
+import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from './messages';
 import { langOf } from './navigation';
 import { queryValue } from './search-params';
 
@@ -70,7 +70,7 @@ export function actionMessage(
   if (typeof error !== 'string') return TEXT.actionFailed;
   if (error === 'version_in_progress') {
     return isVersionNumber(failure.version)
-      ? `Version ${failure.version} of this drive is in progress. Finish or refuse it first.`
+      ? DRIVE_TEXT.versionInProgress(failure.version)
       : TEXT.actionFailed;
   }
   return Object.hasOwn(MESSAGE_OF_CODE, error)
@@ -166,20 +166,9 @@ export function readNotice(
   return { notice, version: Number(v) };
 }
 
-const STATE_WORDS: Readonly<Record<string, string>> = {
-  recorded: 'Recorded',
-  prepared: 'Prepared',
-  approved: 'Approved',
-  refused: 'Refused',
-  awaiting_recheck: 'Waiting for re-check approval',
-  recheck_refused: 'Re-check refused',
-  published: 'Published',
-  superseded: 'Replaced',
-};
-
 /** The word of a publish state. A state that is not known shows "Unknown". */
 export function stateWord(state: string): string {
-  return Object.hasOwn(STATE_WORDS, state) ? (STATE_WORDS[state] as string) : TEXT.stateUnknown;
+  return wordOf(DRIVE_WORDS.versionState, state, TEXT.stateUnknown);
 }
 
 /** A fee in paise as rupees, or the text of a fee code. */
@@ -197,7 +186,7 @@ export function formatFee(fee: number | { code: string }): string {
 export function formatFeeDifference(paise: number | null): string {
   if (paise === null) return TEXT.notShown;
   if (paise === 0) return TEXT.noChange;
-  return `${formatPaise(Math.abs(paise))} ${paise > 0 ? 'higher' : 'lower'}`;
+  return DRIVE_TEXT.feeDifference(formatPaise(Math.abs(paise)), paise > 0);
 }
 
 const IST_DATE_TIME = new Intl.DateTimeFormat('en-GB', {

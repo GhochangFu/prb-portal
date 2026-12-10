@@ -6,13 +6,7 @@ import { DataTable, formatNumber } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { VersionView } from '../../lib/admin-api.server';
 import { formatFee } from '../../lib/drive-view';
-import { TEXT } from '../../lib/messages';
-
-const RESULT_WORDS: Readonly<Record<string, string>> = {
-  eligible: 'Eligible',
-  not_eligible: 'Not eligible',
-  unknown: 'Not known',
-};
+import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from '../../lib/messages';
 
 interface CandidateRow {
   id: string;
@@ -35,8 +29,10 @@ function feeText(fee: unknown): string {
   if (!isRecord(fee)) return TEXT.notShown;
   if (typeof fee.code === 'string') return formatFee({ code: fee.code });
   if (!isFeeAmount(fee.online)) return TEXT.notShown;
-  const online = `${formatFee(fee.online)} online`;
-  return isFeeAmount(fee.esahaj) ? `${online}, ${formatFee(fee.esahaj)} e-Sahaj` : online;
+  const online = formatFee(fee.online);
+  return isFeeAmount(fee.esahaj)
+    ? DRIVE_TEXT.onlineAndEsahajFee(online, formatFee(fee.esahaj))
+    : DRIVE_TEXT.onlineFee(online);
 }
 
 function countText(list: unknown): string {
@@ -46,19 +42,16 @@ function countText(list: unknown): string {
 function rowOf(result: unknown, index: number): CandidateRow {
   if (!isRecord(result)) {
     return {
-      id: `Candidate ${String(index + 1)}`,
+      id: DRIVE_TEXT.candidate(index + 1),
       result: TEXT.notShown,
       fee: TEXT.notShown,
       fields: TEXT.notShown,
       documents: TEXT.notShown,
     };
   }
-  const overall = typeof result.overall === 'string' ? result.overall : '';
   return {
-    id: typeof result.id === 'string' ? result.id : `Candidate ${String(index + 1)}`,
-    result: Object.hasOwn(RESULT_WORDS, overall)
-      ? (RESULT_WORDS[overall] as string)
-      : TEXT.notShown,
+    id: typeof result.id === 'string' ? result.id : DRIVE_TEXT.candidate(index + 1),
+    result: wordOf(DRIVE_WORDS.candidateResult, result.overall, TEXT.notShown),
     fee: feeText(result.fee),
     fields: countText(result.visibleFields),
     documents: countText(result.requiredDocuments),
@@ -67,14 +60,12 @@ function rowOf(result: unknown, index: number): CandidateRow {
 
 /** The summary line of the test candidates. */
 export function candidateSummary(report: VersionView['testCandidates']): string {
-  if (report.status === 'missing') return 'This version has no test candidates.';
+  if (report.status === 'missing') return DRIVE_TEXT.noCandidates;
   const total = formatNumber(report.total);
   if (report.status === 'passed') {
-    return report.total === 1
-      ? 'The test candidate passes with this version.'
-      : `The ${total} test candidates pass with this version.`;
+    return report.total === 1 ? DRIVE_TEXT.oneCandidatePasses : DRIVE_TEXT.candidatesPass(total);
   }
-  return `Test candidates that do not pass with this version: ${formatNumber(report.failed)} of ${total}.`;
+  return DRIVE_TEXT.candidatesFail(formatNumber(report.failed), total);
 }
 
 export function TestCandidateTable({
@@ -87,13 +78,13 @@ export function TestCandidateTable({
       <p>{candidateSummary(report)}</p>
       {report.results.length === 0 ? null : (
         <DataTable
-          caption="Results of the test candidates"
+          caption={DRIVE_TEXT.candidatesCaption}
           columns={[
-            { key: 'id', label: 'Candidate' },
-            { key: 'result', label: 'Result' },
-            { key: 'fee', label: 'Fee' },
-            { key: 'fields', label: 'Fields shown', numeric: true },
-            { key: 'documents', label: 'Documents required', numeric: true },
+            { key: 'id', label: DRIVE_TEXT.candidateColumn },
+            { key: 'result', label: DRIVE_TEXT.resultColumn },
+            { key: 'fee', label: DRIVE_TEXT.feeColumn },
+            { key: 'fields', label: DRIVE_TEXT.fieldsColumn, numeric: true },
+            { key: 'documents', label: DRIVE_TEXT.documentsColumn, numeric: true },
           ]}
           rows={report.results.map((result, index) => ({ ...rowOf(result, index) }))}
         />

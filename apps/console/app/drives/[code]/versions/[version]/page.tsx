@@ -31,11 +31,11 @@ import {
   type ReasonNotice,
 } from '../../../../../lib/drive-view';
 import { formTokenOf } from '../../../../../lib/form-token.server';
-import { TEXT } from '../../../../../lib/messages';
+import { DRIVE_TEXT, TEXT } from '../../../../../lib/messages';
 import { allowsInDrive } from '../../../../../lib/navigation';
 import type { SearchParams } from '../../../../../lib/search-params';
 
-const TITLE = 'Configuration version – WBPRB Admin Console';
+const TITLE = DRIVE_TEXT.versionTitle;
 
 // The title starts with "Error: " when the page shows the error of a reason (no JavaScript).
 export async function generateMetadata({
@@ -44,7 +44,8 @@ export async function generateMetadata({
   searchParams: SearchParams;
 }): Promise<Metadata> {
   const shown = readNotice(await searchParams);
-  return { title: shown !== undefined && isReasonNotice(shown.notice) ? `Error: ${TITLE}` : TITLE };
+  const error = shown !== undefined && isReasonNotice(shown.notice);
+  return { title: error ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
 }
 
 // The states from which a super admin can prepare the version.
@@ -63,15 +64,15 @@ function step(person: PersonView | null, at: string | null): ReactNode {
 
 function detailRows(view: VersionView): { label: string; value: ReactNode }[] {
   return [
-    { label: 'State', value: stateWord(view.state) },
-    { label: 'Recorded', value: formatIstDateTime(view.recordedAt) },
-    { label: 'Prepared by', value: step(view.preparedBy, view.preparedAt) },
-    { label: 'Approved or refused by', value: step(view.decidedBy, view.decidedAt) },
+    { label: DRIVE_TEXT.stateLabel, value: stateWord(view.state) },
+    { label: DRIVE_TEXT.recordedLabel, value: formatIstDateTime(view.recordedAt) },
+    { label: DRIVE_TEXT.preparedByLabel, value: step(view.preparedBy, view.preparedAt) },
+    { label: DRIVE_TEXT.decidedByLabel, value: step(view.decidedBy, view.decidedAt) },
     ...(view.refusalReason === null
       ? []
       : [{ label: TEXT.refusalReason, value: <LangText text={view.refusalReason} /> }]),
-    { label: 'Published by', value: step(view.publishedBy, view.publishedAt) },
-    { label: 'Content hash', value: <code>{view.contentHash}</code> },
+    { label: DRIVE_TEXT.publishedByLabel, value: step(view.publishedBy, view.publishedAt) },
+    { label: DRIVE_TEXT.contentHashLabel, value: <code>{view.contentHash}</code> },
   ];
 }
 
@@ -167,14 +168,14 @@ export default async function VersionPage({
   const { recheck } = view;
   return (
     <>
-      <PageHeader title={`Version ${String(view.version)}`} meta={view.names?.en ?? code} />
+      <PageHeader title={DRIVE_TEXT.version(view.version)} meta={view.names?.en ?? code} />
       {shown === undefined || reasonError !== undefined ? null : (
         <StatusMessage notice={shown.notice} version={shown.version} />
       )}
       <p>
-        <a href={`/drives/${code}`}>All versions of this drive</a>
+        <a href={`/drives/${code}`}>{DRIVE_TEXT.allVersions}</a>
       </p>
-      <ReviewList title="Version details" rows={detailRows(view)} locked />
+      <ReviewList title={DRIVE_TEXT.detailsTitle} rows={detailRows(view)} locked />
       <Controls
         view={view}
         path={path}
@@ -183,17 +184,20 @@ export default async function VersionPage({
         reasonError={reasonError}
       />
       <section aria-labelledby="candidates-heading">
-        <h2 id="candidates-heading">Test candidates</h2>
+        <h2 id="candidates-heading">{DRIVE_TEXT.candidatesHeading}</h2>
         <TestCandidateTable report={view.testCandidates} />
       </section>
       {recheck === null ? null : (
         <section aria-labelledby="recheck-heading">
-          <h2 id="recheck-heading">Re-check of the applications</h2>
+          <h2 id="recheck-heading">{DRIVE_TEXT.recheckHeading}</h2>
           <p>
-            {`State: ${recheckStateWord(recheck.state)}. Checked at ${formatIstDateTime(recheck.madeAt)}.`}
+            {DRIVE_TEXT.recheckSummary(
+              recheckStateWord(recheck.state),
+              formatIstDateTime(recheck.madeAt),
+            )}
           </p>
           <p>
-            <a href={`${path}/recheck`}>View the re-check of the applications</a>
+            <a href={`${path}/recheck`}>{DRIVE_TEXT.viewRecheck}</a>
           </p>
         </section>
       )}

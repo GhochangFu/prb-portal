@@ -5,38 +5,7 @@ import { DataTable, formatNumber } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { RecheckView } from '../../lib/admin-api.server';
 import { formatFee, formatFeeDifference } from '../../lib/drive-view';
-import { TEXT } from '../../lib/messages';
-
-const STATUS_WORDS: Readonly<Record<string, string>> = {
-  draft: 'Draft',
-  submitted: 'Submitted',
-};
-
-const CHANNEL_WORDS: Readonly<Record<string, string>> = {
-  online: 'Online',
-  esahaj: 'e-Sahaj',
-};
-
-const AGE_WORDS: Readonly<Record<string, string>> = {
-  meets: 'Meets the age limit',
-  over_age: 'Over the age limit',
-  under_age: 'Under the age limit',
-  no_band: 'No age limit applies',
-  unknown: 'Not known',
-};
-
-const RECHECK_STATE_WORDS: Readonly<Record<string, string>> = {
-  awaiting_approval: 'Waiting for the approval of a PRB admin',
-  approved: 'Approved',
-  refused: 'Refused',
-  stale: 'Replaced by a new list',
-};
-
-function wordOf(words: Readonly<Record<string, string>>, value: unknown): string {
-  return typeof value === 'string' && Object.hasOwn(words, value)
-    ? (words[value] as string)
-    : TEXT.notShown;
-}
+import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from '../../lib/messages';
 
 function rulesText(rules: unknown[]): string {
   const ids = rules.filter((rule): rule is string => typeof rule === 'string');
@@ -58,8 +27,8 @@ function Section({
 }): ReactElement {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id}>{`${title} (${formatNumber(count)})`}</h2>
-      {count === 0 ? <p>None</p> : children}
+      <h2 id={id}>{DRIVE_TEXT.listHeadingCount(title, formatNumber(count))}</h2>
+      {count === 0 ? <p>{DRIVE_TEXT.none}</p> : children}
       {count > shown ? <p>{TEXT.cutList}</p> : null}
     </section>
   );
@@ -67,9 +36,7 @@ function Section({
 
 /** The word of the state of a re-check. */
 export function recheckStateWord(state: string): string {
-  return Object.hasOwn(RECHECK_STATE_WORDS, state)
-    ? (RECHECK_STATE_WORDS[state] as string)
-    : TEXT.stateUnknown;
+  return wordOf(DRIVE_WORDS.recheckState, state, TEXT.stateUnknown);
 }
 
 export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactElement {
@@ -77,55 +44,53 @@ export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactEleme
     <>
       <Section
         id="recheck-not-eligible"
-        title="Applications that are not eligible now"
+        title={DRIVE_TEXT.notEligibleHeading}
         count={recheck.notEligibleCount}
         shown={recheck.notEligible.length}
       >
         <DataTable
-          caption="Applications that are not eligible with the new version"
+          caption={DRIVE_TEXT.notEligibleCaption}
           columns={[
-            { key: 'id', label: 'Application' },
-            { key: 'status', label: 'Status' },
-            { key: 'age', label: 'Age' },
-            { key: 'rules', label: 'Rules not met' },
+            { key: 'id', label: DRIVE_TEXT.applicationColumn },
+            { key: 'status', label: DRIVE_TEXT.statusColumn },
+            { key: 'age', label: DRIVE_TEXT.ageColumn },
+            { key: 'rules', label: DRIVE_TEXT.rulesColumn },
           ]}
           rows={recheck.notEligible.map((entry) => ({
             id: entry.applicationId,
-            status: wordOf(STATUS_WORDS, entry.status),
-            age: wordOf(AGE_WORDS, entry.ageResult),
+            status: wordOf(DRIVE_WORDS.applicationStatus, entry.status, TEXT.notShown),
+            age: wordOf(DRIVE_WORDS.age, entry.ageResult, TEXT.notShown),
             rules: rulesText(entry.failedRules),
           }))}
         />
       </Section>
       <Section
         id="recheck-fees"
-        title="Fee differences"
+        title={DRIVE_TEXT.feeDifferencesHeading}
         count={recheck.feeChangedCount}
         shown={recheck.feeChanges.length}
       >
         <DataTable
-          caption="Applications with another fee in the new version"
+          caption={DRIVE_TEXT.feeDifferencesCaption}
           columns={[
-            { key: 'id', label: 'Application' },
-            { key: 'status', label: 'Status' },
-            { key: 'channel', label: 'Channel' },
-            { key: 'old', label: 'Old fee', numeric: true },
-            { key: 'new', label: 'New fee', numeric: true },
-            { key: 'difference', label: 'Difference' },
+            { key: 'id', label: DRIVE_TEXT.applicationColumn },
+            { key: 'status', label: DRIVE_TEXT.statusColumn },
+            { key: 'channel', label: DRIVE_TEXT.channelColumn },
+            { key: 'old', label: DRIVE_TEXT.oldFeeColumn, numeric: true },
+            { key: 'new', label: DRIVE_TEXT.newFeeColumn, numeric: true },
+            { key: 'difference', label: DRIVE_TEXT.differenceColumn },
           ]}
           rows={recheck.feeChanges.map((entry) => ({
             id: entry.applicationId,
-            status: wordOf(STATUS_WORDS, entry.status),
-            channel: wordOf(CHANNEL_WORDS, entry.channel),
+            status: wordOf(DRIVE_WORDS.applicationStatus, entry.status, TEXT.notShown),
+            channel: wordOf(DRIVE_WORDS.channel, entry.channel, TEXT.notShown),
             old: formatFee(entry.oldFee),
             new: formatFee(entry.newFee),
             difference: formatFeeDifference(entry.differencePaise),
           }))}
         />
       </Section>
-      <p>
-        {`Applications of another configuration version (not checked): ${formatNumber(recheck.otherVersionCount)}`}
-      </p>
+      <p>{DRIVE_TEXT.otherVersionCount(formatNumber(recheck.otherVersionCount))}</p>
     </>
   );
 }

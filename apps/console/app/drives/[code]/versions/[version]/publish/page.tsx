@@ -11,11 +11,11 @@ import { ActionForm } from '../../../../../../components/drives/ActionForm';
 import { DRIVE_CODE, VERSION_NUMBER, getVersion } from '../../../../../../lib/admin-api.server';
 import { loadedValue, pageCall } from '../../../../../../lib/drive-page.server';
 import { formTokenOf } from '../../../../../../lib/form-token.server';
-import { TEXT } from '../../../../../../lib/messages';
+import { DRIVE_TEXT, TEXT } from '../../../../../../lib/messages';
 import { allowsInDrive } from '../../../../../../lib/navigation';
 
 export const metadata: Metadata = {
-  title: 'Publish a configuration version – WBPRB Admin Console',
+  title: DRIVE_TEXT.publishTitle,
 };
 
 export default async function PublishPage({
@@ -36,8 +36,8 @@ export default async function PublishPage({
   return (
     <>
       <PageHeader
-        title={`Publish version ${String(view.version)} of ${view.names?.en ?? code}?`}
-        meta={`Drive ${code}`}
+        title={DRIVE_TEXT.publishQuestion(view.version, view.names?.en ?? code)}
+        meta={DRIVE_TEXT.driveMeta(code)}
       />
       {canPublish ? (
         <ActionForm
@@ -52,7 +52,7 @@ export default async function PublishPage({
         <p>{TEXT.publishNotNow}</p>
       )}
       <p>
-        <a href={versionPath}>{`Go back to version ${String(view.version)}`}</a>
+        <a href={versionPath}>{DRIVE_TEXT.goBackToVersion(view.version)}</a>
       </p>
     </>
   );
