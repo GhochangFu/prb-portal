@@ -146,4 +146,48 @@ describe('the sources of the application draft', () => {
       }
     }
   });
+
+  it('TC-R1-14-54 (gate) the draft module builds no SQL text and reads the account and the profile through their modules', () => {
+    const api = files.filter((file) => file.startsWith('apps/api/src/application/'));
+    expect(api.length).toBeGreaterThan(3);
+    // A template string that starts with an SQL word and has no sql tag; an SQL text joined with +.
+    const untagged = /(?<!\bsql(?:<[^>]*>)?)`\s*(?:select|insert|update|delete|with)\b/i;
+    // Each pattern is for 1 code line; a + in quotes (the operator of eb('version', '+', 1)) is not
+    // a join.
+    const joined = [
+      /['"`]\s*(?:select|insert|update|delete)\b[^'"`]*['"`]\s*\+/i,
+      /(?:^|[^'"`])\+\s*['"`][^'"`]*\b(?:from|where|values|set|into)\b/i,
+    ];
+    for (const file of api) {
+      const lines = codeLinesOf(text(file));
+      const code = lines.map((line) => line.text).join('\n');
+      expect(code, `${file}: untagged SQL template`).not.toMatch(untagged);
+      for (const { line, text: lineText } of lines) {
+        for (const pattern of joined) {
+          expect(lineText, `${file}:${String(line)}: SQL joined with +`).not.toMatch(pattern);
+        }
+      }
+    }
+
+    // The account: sessionAccountOf of the account module, which reads it with findAccountById.
+    const service = text('apps/api/src/application/application-draft.service.ts');
+    expect(importsOf(service)).toContain('../account/request.js');
+    expect(service).toMatch(/\bsessionAccountOf\(/);
+    expect(text('apps/api/src/account/request.ts')).toMatch(/\bfindAccountById\(/);
+    // The profile: profileInputOf of drives/profile-input.ts, which uses the exports of
+    // @prb/profile (readProfileRow, buildProfileView).
+    expect(importsOf(service)).toContain('../drives/profile-input.js');
+    const input = text('apps/api/src/drives/profile-input.ts');
+    expect(input).toMatch(/import\s*\{[^}]*\breadProfileRow\b[^}]*\}\s*from\s*'@prb\/profile'/);
+    expect(input).toMatch(/import\s*\{[^}]*\bbuildProfileView\b[^}]*\}\s*from\s*'@prb\/profile'/);
+    // No other file of the module reads an account or a profile itself.
+    for (const file of api) {
+      for (const specifier of importsOf(text(file))) {
+        expect(specifier, `${file}: ${specifier}`).not.toBe('@prb/profile');
+      }
+      const source = text(file);
+      expect(source, `${file}: findAccountById`).not.toMatch(/\bfindAccountById\(/);
+      expect(source, `${file}: readProfileRow`).not.toMatch(/\breadProfileRow\(/);
+    }
+  });
 });
