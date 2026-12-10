@@ -1,7 +1,7 @@
-// The calls of the application page to the candidate group C (R1-14): the server read of the draft
-// and the start of a draft in the browser.
+// The calls of the application page to the candidate group C (R1-14): the server read of the draft,
+// the start of a draft and the save of a section in the browser.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startDraft } from '../lib/candidate-api.client.js';
+import { saveDraftSection, startDraft } from '../lib/candidate-api.client.js';
 import { loadDraft } from '../lib/candidate-api.server.js';
 import { draftView } from './apply-fixtures.js';
 
@@ -125,5 +125,70 @@ describe('the start of a draft in the browser', () => {
     }
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('network')));
     await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'failed' });
+  });
+});
+
+describe('the save of a section in the browser', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const BODY = { version: 2, values: { service_group: 'N', nco: false, msp: false } };
+
+  it('TC-R1-14-58 (api) saveDraftSection sends 1 PUT with exactly the version and the values', async () => {
+    const view = draftView(CODE, { version: 3 });
+    const calls = answerAll(200, view);
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'saved',
+      view,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(`/candidate/v1/drives/${CODE}/application/sections/service`);
+    expect(calls[0]?.init?.method).toBe('PUT');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toStrictEqual(BODY);
+    expect(new Headers(calls[0]?.init?.headers).get('content-type')).toBe('application/json');
+    expect(calls[0]?.init?.credentials).toBe('same-origin');
+    expect(calls[0]?.init?.cache).toBe('no-store');
+  });
+
+  it('TC-R1-14-65 (api) the results of saveDraftSection', async () => {
+    const fields = [
+      { path: 'values.service_years', fieldId: 'service_years', code: 'above_max', params: {} },
+    ];
+    answerAll(422, { error: 'draft_invalid', fields, requestId: 'r' });
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'invalid',
+      fields,
+    });
+    answerAll(409, { error: 'draft_changed', requestId: 'r' });
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'changed',
+    });
+    answerAll(409, { error: 'drive_not_open', requestId: 'r' });
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'closed',
+    });
+    answerAll(401, { error: 'unauthorized', requestId: 'r' });
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'unauthorized',
+    });
+    for (const [status, body] of [
+      [200, { ...draftView(), version: 0 }],
+      [422, { error: 'draft_invalid', requestId: 'r' }],
+      [422, { error: 'draft_invalid', fields: [{ fieldId: 1 }], requestId: 'r' }],
+      [409, { error: 'profile_incomplete', requestId: 'r' }],
+      [404, { error: 'draft_not_found', requestId: 'r' }],
+      [413, { error: 'payload_too_large', requestId: 'r' }],
+      [500, { error: 'internal_error', requestId: 'r' }],
+    ] as const) {
+      answerAll(status, body);
+      await expect(saveDraftSection(CODE, 'service', BODY), String(status)).resolves.toStrictEqual({
+        status: 'failed',
+      });
+    }
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('network')));
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'failed',
+    });
   });
 });
