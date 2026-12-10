@@ -1,4 +1,4 @@
-import type { Condition, EligibilityRule, RuleConfig } from '@prb/rules';
+import type { Condition, RuleConfig } from '@prb/rules';
 import { describe, expect, it } from 'vitest';
 import { MONTHS, TEMPLATES } from '../src/templates.js';
 import {
@@ -11,18 +11,13 @@ import {
   toBengaliDigits,
 } from '../src/texts.js';
 import type { RuleTextCause } from '../src/texts.js';
-import {
-  DRIVE_CODES,
-  editedDrive,
-  fieldOf,
-  renamed,
-  repoDrive,
-  rulesOf,
-} from './support/drives.js';
+import { DRIVE_CODES, editedDrive, renamed, repoDrive, rulesOf } from './support/drives.js';
 import type { JsonObject } from './support/drives.js';
 
 const LATIN = /[A-Za-z]/;
 const ASCII_DIGIT = /[0-9]/;
+type EligibilityRule = RuleConfig['eligibility']['rules'][number];
+
 const OPERATOR_WORDS = ['ne', 'eq', 'not_in', 'is_true', 'gte', 'lte'];
 
 function isNfc(text: string): boolean {
@@ -175,35 +170,45 @@ describe('TC-R1-13-21 each text exists in English and in Bengali', () => {
   });
 
   it('TC-R1-13-21 a rule with no template fails, with no empty text', () => {
+    // The engine refuses `is_set` as a check, so the rule has it in its `when`.
     const isSet = editedDrive('kp_si_2023', (config) => {
       renamed(config, 't_is_set');
       (rulesOf(config).eligibility as { rules: JsonObject[] }).rules.push({
         id: 't_post_given',
         kind: 'condition',
-        check: { op: 'is_set', field: 'post_option' },
+        when: { op: 'is_set', field: 'post_option' },
+        check: { op: 'eq', field: 'gender', value: 'M' },
       });
     });
     const given = ruleText(isSet.rules, 't_post_given');
-    expect(given.en).toBe('Post option is given');
+    expect(given.en).toBe('If Post option is given, then Gender is Male');
     expect(given.bn.length).toBeGreaterThan(0);
 
-    const textField = editedDrive('kp_si_2023', (config) => {
-      renamed(config, 't_text_field');
-      const field = fieldOf(config, 'class_x_year');
-      field.type = 'text';
-      field.maxLength = 4;
-      delete field.min;
-      delete field.max;
-      delete field.decimals;
-      (rulesOf(config).form as { crossFieldRules: unknown[] }).crossFieldRules = [];
-      (rulesOf(config).eligibility as { rules: JsonObject[] }).rules.push({
-        id: 't_class_x',
-        kind: 'condition',
-        check: { op: 'eq', field: 'class_x_year', value: '2010' },
-      });
-    });
-    expect(causeOf(() => ruleText(textField.rules, 't_class_x'))).toBe('unsupported_value');
-    expect(causeOf(() => ruleText(textField.rules, 'no_such_rule'))).toBe('unknown_rule');
+    // The engine refuses `eq` on a text field, so the copy is not loaded: the text only.
+    const base = repoDrive('kp_si_2023').rules;
+    const textField: RuleConfig = {
+      ...base,
+      form: {
+        ...base.form,
+        fields: base.form.fields.map((field) =>
+          field.id === 'class_x_year'
+            ? {
+                id: field.id,
+                section: field.section,
+                label: field.label,
+                required: false,
+                type: 'text',
+                maxLength: 4,
+              }
+            : field,
+        ),
+      },
+    };
+    const textRules = withRules(textField, [
+      check('t_class_x', { op: 'eq', field: 'class_x_year', value: '2010' }),
+    ]);
+    expect(causeOf(() => ruleText(textRules, 't_class_x'))).toBe('unsupported_value');
+    expect(causeOf(() => ruleText(textRules, 'no_such_rule'))).toBe('unknown_rule');
   });
 });
 

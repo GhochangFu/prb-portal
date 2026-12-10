@@ -1,9 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { REQUIRED_SECTIONS, buildDriveItem, missingSectionsOf } from '../src/item.js';
 import type { ProfileInput } from '../src/item.js';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText } from '../src/texts.js';
-import { editedDrive, fieldOf, renamed, repoDrive, rulesOf } from './support/drives.js';
-import type { JsonObject } from './support/drives.js';
+import type * as Texts from '../src/texts.js';
+import { repoDrive } from './support/drives.js';
+
+/** The rule whose text the mock of ruleText cannot make. */
+const NO_TEXT_RULE = 'ews_ur';
+
+vi.mock('../src/texts.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof Texts>();
+  return {
+    ...actual,
+    ruleText: (...args: Parameters<typeof actual.ruleText>) => {
+      if (args[1] === 'ews_ur') {
+        throw new actual.RuleTextError(args[1], 'unsupported_operator');
+      }
+      return actual.ruleText(...args);
+    },
+  };
+});
 
 const ALL_SECTIONS = ['personal', 'contact', 'address', 'education', 'languages'];
 
@@ -89,35 +105,27 @@ describe('the item of a drive (support tests)', () => {
   });
 
   it('gives the generic text to a rule with no text and calls onTextError 1 time', () => {
-    const copy = editedDrive('kp_si_2023', (config: JsonObject) => {
-      renamed(config, 't_text_rule');
-      const field = fieldOf(config, 'class_x_year');
-      field.type = 'text';
-      field.maxLength = 4;
-      delete field.min;
-      delete field.max;
-      delete field.decimals;
-      (rulesOf(config).form as { crossFieldRules: unknown[] }).crossFieldRules = [];
-      (rulesOf(config).eligibility as { rules: JsonObject[] }).rules.push({
-        id: 't_class_x',
-        kind: 'condition',
-        check: { op: 'eq', field: 'class_x_year', value: '2010' },
-      });
-    });
+    // The loader refuses each rule that has no text, so a mock of ruleText throws for 1 rule.
     const errors: string[] = [];
-    const item = buildDriveItem(copy, { ...p1(), dateOfBirth: '1998-06-15' }, 'open', (ruleId) => {
+    const ews = { ...p1(), category: 'EWS' };
+    const item = buildDriveItem(drive, ews, 'open', (ruleId) => {
       errors.push(ruleId);
     });
-    const rule = item.eligibility.rules.find((entry) => entry.ruleId === 't_class_x');
+    expect(item.eligibility.rules.map((entry) => entry.ruleId)).toStrictEqual([
+      'age',
+      'ews_wb',
+      'ews_ur',
+    ]);
+    const rule = item.eligibility.rules.find((entry) => entry.ruleId === NO_TEXT_RULE);
     expect(rule).toStrictEqual({
-      ruleId: 't_class_x',
-      outcome: 'unknown',
-      reason: 'depends_on_form',
+      ruleId: NO_TEXT_RULE,
+      outcome: 'meets',
+      reason: null,
       text: GENERIC_RULE_TEXT,
       value: null,
     });
-    expect(errors).toStrictEqual(['t_class_x']);
-    expect(() => buildDriveItem(copy, p1(), 'open')).not.toThrow();
+    expect(errors).toStrictEqual([NO_TEXT_RULE]);
+    expect(() => buildDriveItem(drive, ews, 'open')).not.toThrow();
   });
 
   it('gives an over-age profile with a possible claim the text of its band', () => {
