@@ -4,7 +4,15 @@
 // is a file in the temporary directory with the process ID of the holder; a file of a process
 // that ended is removed. The name has a hash of this folder, so 2 checkouts do not share it.
 import { createHash } from 'node:crypto';
-import { closeSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
+import {
+  closeSync,
+  linkSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,13 +25,17 @@ const LOCK_FILE = join(
 export const LOCK_LIMIT_MS = 30 * 60_000;
 const STEP_MS = 200;
 
-function holderAlive(): boolean {
-  let pid: number;
+// The text of the lock file, or null when there is no file.
+function readHolder(file: string): string | null {
   try {
-    pid = Number(readFileSync(LOCK_FILE, 'utf8'));
+    return readFileSync(file, 'utf8');
   } catch {
-    return false;
+    return null;
   }
+}
+
+function alive(holder: string | null): boolean {
+  const pid = Number(holder);
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
@@ -31,6 +43,26 @@ function holderAlive(): boolean {
   } catch {
     return false;
   }
+}
+
+// Removes the lock file of the dead holder `stale` and no other file. 2 waiters can both see the
+// dead holder: the file is first renamed (only 1 rename finds it), and a file of a new holder
+// that a waiter renamed by mistake is put back (linkSync never replaces a file).
+function removeStale(stale: string): void {
+  const moved = `${LOCK_FILE}.${String(process.pid)}.stale`;
+  try {
+    renameSync(LOCK_FILE, moved);
+  } catch {
+    return; // another waiter removed it, or there is no file
+  }
+  if (readHolder(moved) !== stale) {
+    try {
+      linkSync(moved, LOCK_FILE);
+    } catch {
+      // a third process has the lock now; the new holder keeps its process alive (no clash)
+    }
+  }
+  rmSync(moved, { force: true });
 }
 
 /** Waits for the lock (at most LOCK_LIMIT_MS). Gives the function that frees it. */
@@ -48,9 +80,11 @@ export async function lockWorld(): Promise<() => void> {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
     // An empty file can be a holder that did not write its ID yet: wait 1 step before a removal.
-    if (!holderAlive()) {
+    const holder = readHolder(LOCK_FILE);
+    if (!alive(holder)) {
       await new Promise((resolve) => setTimeout(resolve, STEP_MS));
-      if (!holderAlive()) rmSync(LOCK_FILE, { force: true });
+      const again = readHolder(LOCK_FILE);
+      if (again !== null && again === holder && !alive(again)) removeStale(again);
       continue;
     }
     if (Date.now() > end) throw new Error('the lock of the e2e world did not become free');
