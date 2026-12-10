@@ -138,7 +138,11 @@ test.describe('the security of the account pages', () => {
     const codes = await sentCodes(world, sentBefore);
     // The 2 codes of the email change and the code of the reset.
     expect(codes).toHaveLength(3);
-    for (const code of codes) rec.addSecret(code);
+    // The wrong codes that the candidate typed (sendWrongThenRight) are secrets too.
+    for (const code of codes) {
+      rec.addSecret(code);
+      rec.addSecret(wrongCode(code));
+    }
     await rec.expectNoLeak(await accounts.logs());
 
     const cookies = await context.cookies();

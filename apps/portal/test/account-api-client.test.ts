@@ -501,4 +501,23 @@ describe('the bot check of the client', () => {
     });
     expect(plain).toHaveBeenCalledTimes(1);
   });
+
+  it('TC-R1-44-35 (client) a page that went away stops the solver and sends no second request', async () => {
+    const issued = adapter.issue('login');
+    fetchMock.mockImplementation(() => Promise.resolve(answer(200, issued)));
+    const controller = new AbortController();
+    const call = vi
+      .fn<(botCheck?: { challenge: string; nonce: string }) => Promise<ApiResult<string>>>()
+      .mockImplementation(() => {
+        controller.abort();
+        return Promise.resolve(required);
+      });
+    const onSolving = vi.fn<(solving: boolean) => void>();
+    expect(await withBotCheck('login', call, onSolving, controller.signal)).toStrictEqual({
+      ok: false,
+      kind: 'bot_check_failed',
+    });
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(onSolving.mock.calls).toStrictEqual([[true], [false]]);
+  });
 });
