@@ -74,10 +74,14 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
   vle_operator: 'VLE operator',
 };
 
-/** The word of a role. A role that is not in the list throws. */
-export function roleLabel(role: string): string {
-  if (!Object.hasOwn(ROLE_LABELS, role)) throw new Error('Unknown staff role');
-  return ROLE_LABELS[role] as string;
+/**
+ * The word of a role. A role that is not in the list (a new role of the admin group) shows its
+ * code, and onUnknown is called: every page, /sign-out too, still works.
+ */
+export function roleLabel(role: string, onUnknown?: () => void): string {
+  if (Object.hasOwn(ROLE_LABELS, role)) return ROLE_LABELS[role] as string;
+  onUnknown?.();
+  return role;
 }
 
 /** 'bn' when the text has a character of the Bengali block (U+0980 to U+09FF). */

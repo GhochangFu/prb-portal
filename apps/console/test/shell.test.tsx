@@ -22,12 +22,9 @@ const DISPLAY: DisplaySettings = { theme: 'light', textSize: 100 };
 
 describe('console shell values', () => {
   it('TC-R1-24-37 gives a word for each role, and marks only the current function', () => {
-    expect(['super_admin', 'prb_admin', 'prb_user', 'vle_operator'].map(roleLabel)).toEqual([
-      'Super admin',
-      'PRB admin',
-      'PRB user',
-      'VLE operator',
-    ]);
+    expect(
+      ['super_admin', 'prb_admin', 'prb_user', 'vle_operator'].map((role) => roleLabel(role)),
+    ).toEqual(['Super admin', 'PRB admin', 'PRB user', 'VLE operator']);
 
     const html = renderToStaticMarkup(
       <ConsoleShell

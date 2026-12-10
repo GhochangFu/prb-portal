@@ -6,6 +6,7 @@ import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { BUILT_FUNCTIONS, consoleNavigation, langOf, roleLabel } from '../lib/navigation';
 import { RequestIdProvider } from '../components/RequestId';
+import { log } from '../lib/log';
 import { readShellContext } from '../lib/shell-context';
 import { requestIdOfRequest, staffOfRequest } from '../lib/staff-context';
 
@@ -43,7 +44,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           staff={
             me === undefined
               ? undefined
-              : { name: me.name, role: roleLabel(me.role), nameLang: langOf(me.name) }
+              : {
+                  name: me.name,
+                  role: roleLabel(me.role, () => {
+                    log({ event: 'staff_role_unknown', requestId: requestId ?? '', role: me.role });
+                  }),
+                  nameLang: langOf(me.name),
+                }
           }
           items={items}
           current={current}

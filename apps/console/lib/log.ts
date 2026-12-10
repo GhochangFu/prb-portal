@@ -9,6 +9,7 @@ export interface LogFields {
   path?: string;
   status?: number;
   errorName?: string;
+  role?: string; // the code of a staff role (no secret)
 }
 
 export function log(fields: LogFields): void {
