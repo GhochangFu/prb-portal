@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   changePassword,
   loadMe,
+  loadStatistics,
   secondFactor,
   signIn,
   signOut,
@@ -183,5 +184,64 @@ describe('admin-api.client (sign-in calls)', () => {
     }
     expect(sent[3]?.init.body).toBe('{"code":"123456"}');
     expect(sent[4]?.init.body).toBe('{"currentPassword":"a","newPassword":"b"}');
+  });
+});
+
+describe('admin-api.client (dashboard calls)', () => {
+  it('TC-R1-24-64 (client) only the automatic refresh sends X-Prb-Background: 1', async () => {
+    const sent = stubFetch(() => json(200, { driveCode: 'kpsi26' }));
+    await loadStatistics('kpsi26', { background: true });
+    await loadStatistics('kpsi26', { background: false });
+    expect(sent.map((call) => call.url)).toEqual([
+      '/admin/v1/dashboard/drives/kpsi26/statistics',
+      '/admin/v1/dashboard/drives/kpsi26/statistics',
+    ]);
+    expect(new Headers(sent[0]?.init.headers).get('x-prb-background')).toBe('1');
+    expect(new Headers(sent[1]?.init.headers).has('x-prb-background')).toBe(false);
+    for (const call of sent) {
+      expect(call.init.method ?? 'GET').toBe('GET');
+      expect(call.init.credentials).toBe('same-origin');
+      expect(call.init.cache).toBe('no-store');
+    }
+  });
+
+  it('TC-R1-24-51 (client) the URL has no query and the drive code is encoded', async () => {
+    const sent = stubFetch(() => json(404, { error: 'drive_not_found' }));
+    expect(await loadStatistics('a/b', { background: false })).toEqual({
+      status: 'error',
+      http: 404,
+      code: 'drive_not_found',
+      retryAfterSeconds: undefined,
+    });
+    expect(sent[0]?.url).toBe('/admin/v1/dashboard/drives/a%2Fb/statistics');
+    expect(sent[0]?.url).not.toContain('?');
+  });
+
+  it('TC-R1-24-62 (client) the statistics of the answer, and an answer of the wrong form', async () => {
+    const body = {
+      driveCode: 'kpsi26',
+      calculatedAt: '2026-12-08T09:59:30.000Z',
+      applications: 165,
+      byStage: [{ value: 'application', count: 165 }],
+      byState: [],
+      byCategory: [],
+      byGender: [],
+      byDistrict: [],
+      byPost: [{ value: null, count: 165 }],
+    };
+    stubFetch(() => json(200, body));
+    expect(await loadStatistics('kpsi26', { background: false })).toEqual({
+      status: 'ok',
+      value: body,
+    });
+    stubFetch(() => json(200, { ...body, applications: '165' }));
+    expect((await loadStatistics('kpsi26', { background: false })).status).toBe('error');
+    stubFetch(() => json(200, { ...body, byPost: [{ value: 1, count: 1 }] }));
+    expect((await loadStatistics('kpsi26', { background: false })).status).toBe('error');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+    expect(await loadStatistics('kpsi26', { background: true })).toEqual({ status: 'failed' });
   });
 });
