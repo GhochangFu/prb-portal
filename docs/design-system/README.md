@@ -18,11 +18,12 @@ The visual language is **Swiss Design** (Design Style Atlas #13) for structure �
 ## Colour
 
 - The page ground is `canvas`; every card, form panel, table and modal sits on `surface` with a `border-card` `line` border. Borders separate; shadows only lift (`shadow-sm` on cards, `shadow-lg` on modals and the language menu).
-- `primary` (Kantha indigo, #23407a) is the one brand colour: the primary button, links (`primary-text`), the active nav underline, checked controls and the sewn stitch. White on `primary` is `on-primary` (10:1).
+- The palette is **Harbor Fog**: Ink `#1f2d3a`, Primary `#3f6c8c`, Secondary `#9db7c4`, Accent `#e0a458`, Paper `#f3f1ec`. Light uses Paper for `canvas`, Ink for `ink` and `brand-deep`, Primary for `primary`; Dark uses Secondary for `primary` and the Accent itself for `marigold`. The High contrast theme does not use the palette.
+- `primary` (harbor blue, #3f6c8c) is the one brand colour: the primary button, links (`primary-text`), the active nav underline, checked controls and the sewn stitch. White on `primary` is `on-primary` (5.6:1).
 - `brand-deep` is the government band: the utility bar and the footer only, with `on-brand-deep` and `on-brand-deep-muted` text.
 - `marigold` is the highlight thread. It appears in three places only: the ring around the current step, the inner ring of the seal, and the deadline strip (`marigold-soft` with `marigold-text`). It never carries text itself.
 - Text is `ink`; secondary text is `ink-muted`; disabled text is `ink-disabled` on `surface-sunken`, always with a reason nearby.
-- Status has five tones — `success`, `warning`, `danger`, `info`, `neutral` — each with a solid mark colour, a `-soft` ground, a `-line` border and a `-text` colour that reads at 4.5:1 on its own ground and on `surface`. `brand` (indigo) is a sixth badge tone for "Admit card issued". Every status is a word in a tinted chip; colour only repeats it, and no status carries a decorative dot.
+- Status has five tones — `success`, `warning`, `danger`, `info`, `neutral` — each with a solid mark colour, a `-soft` ground, a `-line` border and a `-text` colour that reads at 4.5:1 on its own ground and on `surface`. `brand` (harbor blue) is a sixth badge tone for "Admit card issued". Every status is a word in a tinted chip; colour only repeats it, and no status carries a decorative dot.
 - Required fields carry `required-mark` (an alias of `danger-text`).
 - Three themes: **Light** (default), **Dark**, and **High contrast** (the GIGW contrast option: black ground, white text, yellow `primary`, cyan `focus-ring`, every text pair 7:1 or better, borders in white). The theme toggle in the utility bar switches `data-theme` on `html` between `light` and `contrast`; Dark follows `prefers-color-scheme` only if the Board wants it.
 - Every text pair named in a token's usage note has been measured: 4.5:1 or better in Light and Dark, 7:1 or better in High contrast; control borders, the focus ring and status marks 3:1 or better.
@@ -53,7 +54,7 @@ Load them with `https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;60
 ## The stitch
 
 - `rb-stitch` is a `stitch-weight` (3px) running stitch: `stitch-dash` (10px) of `stitch`, `stitch-gap` (6px) of nothing.
-- Sewn (`stitch`, indigo) means done; a 1px dotted `stitch-pending` thread means not yet. The stepper, the stage timeline and the slip's frame all speak this one rule.
+- Sewn (`stitch`, harbor blue) means done; a 1px dotted `stitch-pending` thread means not yet. The stepper, the stage timeline and the slip's frame all speak this one rule.
 - Where it appears: under each form section's title, between step markers, between done stages, around the acknowledgement slip, and around the seal. Never as a card border, a page divider in prose, or a background pattern.
 
 ## States

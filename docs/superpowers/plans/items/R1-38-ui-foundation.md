@@ -466,7 +466,7 @@ Parallel with Task 3. Owner of all CSS files, `assets/`, `scripts/`, `src/tokens
   export function compareTokensCss(tokens: TokensJson, cssText: string): string[];
   ```
 
-  Difference texts: `--primary (light): CSS #23407a, tokens.json #23407b` and
+  Difference texts: `--primary (light): CSS #3f6c8c, tokens.json #3f6c8d` and
   `--line-soft (light) missing`. Theme names in the text: `light`, `dark`, `contrast`. A plain
   token has no theme in the text: `--control-h: CSS 48px, tokens.json 50px`, `--control-h missing`.
 
