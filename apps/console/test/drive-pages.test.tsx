@@ -1,6 +1,7 @@
 // The title and the form errors of the version page and the re-check page (R1-29), with the
 // answers of the admin group replaced. The title starts with "Error: " only when the page shows
 // the form of the error, and the error shows at the field of the form that was sent.
+import { createHmac } from 'node:crypto';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AdminApi from '../lib/admin-api.server.js';
@@ -41,6 +42,8 @@ const recheckNotFound =
   await import('../app/drives/[code]/versions/[version]/recheck/not-found.js');
 
 const CODE = 'kp_cons_2024';
+// The session cookie of the mock of next/headers.
+const SESSION = 'A'.repeat(43);
 const VERSION_TITLE = 'Configuration version – WBPRB Admin Console';
 const RECHECK_TITLE = 'Re-check of the applications – WBPRB Admin Console';
 
@@ -312,5 +315,53 @@ describe('the re-check page', () => {
     expect(fieldOf(html, 'recheck-approve-reason')).not.toContain('aria-invalid');
     expect(html).toContain('href="#recheck-refuse-reason"');
     expect(html).not.toContain('href="#recheck-approve-reason"');
+  });
+});
+
+// The action and the token of each form of the HTML, in the order of the page.
+function formsOf(html: string): [string, string][] {
+  return Array.from(html.matchAll(/<form[^>]*>(.*?)<\/form>/g), (form) => {
+    const body = form[1] ?? '';
+    const action = /name="action" value="([^"]*)"/.exec(body)?.[1] ?? '';
+    const token = /name="token" value="([^"]*)"/.exec(body)?.[1] ?? '';
+    return [action, token];
+  });
+}
+
+// The action and its token: the HMAC of the drive, the version and the action (TC-R1-29-91).
+const own = (action: string): [string, string] => [
+  action,
+  createHmac('sha256', SESSION).update(`drive-act:${CODE}:2:${action}`).digest('base64url'),
+];
+
+describe('the form token of each action form', () => {
+  it('TC-R1-29-92 (pages) each action form carries the token of its own action', async () => {
+    const versionForms = async (staff: MeView, view: VersionView) => {
+      signedIn(staff);
+      vi.mocked(getVersion).mockResolvedValue({ status: 'ok', value: view });
+      return formsOf(
+        renderToStaticMarkup(await versionPage.default({ params, searchParams: searchOf() })),
+      );
+    };
+    expect(await versionForms(SA1, { ...VIEW, state: 'recorded', preparedBy: null })).toEqual([
+      own('prepare'),
+    ]);
+    expect(await versionForms(SA2, VIEW)).toEqual([own('approve'), own('refuse')]);
+
+    signedIn(SA1);
+    vi.mocked(getVersion).mockResolvedValue({
+      status: 'ok',
+      value: { ...VIEW, state: 'approved' },
+    });
+    expect(formsOf(renderToStaticMarkup(await publishPage.default({ params })))).toEqual([
+      own('publish'),
+    ]);
+
+    signedIn(PA1);
+    expect(
+      formsOf(
+        renderToStaticMarkup(await recheckPage.default({ params, searchParams: searchOf() })),
+      ),
+    ).toEqual([own('recheck-approve'), own('recheck-refuse')]);
   });
 });

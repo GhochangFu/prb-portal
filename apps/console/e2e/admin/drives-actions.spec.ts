@@ -219,7 +219,11 @@ test('TC-R1-29-74 the console shows no publish control to a PRB admin, and M ref
   const hash = String((await world.publishRow(CODE, 2))?.content_hash);
   const forged = await page.request.post(ACT, {
     headers: { origin: E2E_ORIGIN },
-    form: { action: 'approve', token: formTokenOf(String(cookie), CODE, '2'), contentHash: hash },
+    form: {
+      action: 'approve',
+      token: formTokenOf(String(cookie), CODE, '2', 'approve'),
+      contentHash: hash,
+    },
     maxRedirects: 0,
   });
   expect(forged.status()).toBe(403);

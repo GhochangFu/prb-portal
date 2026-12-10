@@ -43,9 +43,9 @@ function post(
   return POST(request, { params: Promise.resolve({ code, version }) });
 }
 
-// The fields of a valid form of the action.
+// The fields of a valid form of the action, with the token of the action.
 function form(action: string, extra: Record<string, string> = {}): Record<string, string> {
-  return { action, token: formTokenOf(SESSION, CODE, '2'), ...extra };
+  return { action, token: formTokenOf(SESSION, CODE, '2', action), ...extra };
 }
 
 describe('POST /drives/:code/versions/:version/act', () => {
@@ -61,7 +61,7 @@ describe('POST /drives/:code/versions/:version/act', () => {
     const other = await post({
       action: 'approve',
       contentHash: HASH,
-      token: formTokenOf('B'.repeat(43), CODE, '2'),
+      token: formTokenOf('B'.repeat(43), CODE, '2', 'approve'),
     });
     expect(other.status).toBe(403);
 
@@ -96,6 +96,28 @@ describe('POST /drives/:code/versions/:version/act', () => {
     expect(badCookie.status).toBe(303);
 
     expect(actMock).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-29-92 (route) the token of 1 action does not send another action', async () => {
+    const approveToken = formTokenOf(SESSION, CODE, '2', 'approve');
+    const refuse = await post({ action: 'refuse', reason: 'No', token: approveToken });
+    expect(refuse.status).toBe(403);
+    expect(await refuse.text()).toContain(NO_ACCESS);
+    const publish = await post({ action: 'publish', token: approveToken });
+    expect(publish.status).toBe(403);
+    const recheck = await post({
+      action: 'recheck-approve',
+      token: formTokenOf(SESSION, CODE, '2', 'recheck-refuse'),
+    });
+    expect(recheck.status).toBe(403);
+    // An unknown action stays refused as before, whatever the token.
+    expect((await post({ action: 'delete', token: approveToken })).status).toBe(404);
+    expect(actMock).not.toHaveBeenCalled();
+    // The token of the same action is accepted.
+    actMock.mockResolvedValueOnce({ status: 200, body: { state: 'refused' } });
+    const own = await post(form('refuse', { reason: 'No' }));
+    expect(own.status).toBe(303);
+    expect(actMock).toHaveBeenCalledTimes(1);
   });
 
   it('TC-R1-29-75 (route) each action sends its body and goes back to the version page', async () => {
