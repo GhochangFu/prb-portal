@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 describe('@prb/staff/catalogue', () => {
   it('TC-R1-24-32 (entry) @prb/staff/catalogue gives allows with no store', async () => {
-    const entry: Record<string, unknown> = await import('@prb/staff/catalogue');
+    // The name is in a variable: the typecheck of this package runs before its build, so tsc must
+    // not resolve the entry. The test script builds the package first.
+    const name = '@prb/staff/catalogue';
+    const entry = (await import(name)) as Record<string, unknown>;
     expect(typeof entry.allows).toBe('function');
     expect(entry.PERMISSIONS).toBeTypeOf('object');
 
