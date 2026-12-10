@@ -11,6 +11,13 @@ export function toBengaliDigits(text: string): string {
   return text.replace(/[0-9]/g, (d) => BENGALI_DIGITS[Number(d)] ?? d);
 }
 
+const ASCII_OF_BENGALI = new Map(BENGALI_DIGITS.map((digit, index) => [digit, String(index)]));
+
+/** Changes each Bengali digit (the 10 code points from 0x09E6) to the ASCII digit. */
+export function toAsciiDigits(text: string): string {
+  return Array.from(text, (char) => ASCII_OF_BENGALI.get(char) ?? char).join('');
+}
+
 function digits(text: string, lang: Lang): string {
   return lang === 'bn' ? toBengaliDigits(text) : text;
 }

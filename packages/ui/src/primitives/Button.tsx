@@ -18,6 +18,12 @@ export interface ButtonProps {
   icon?: IconName;
   busy?: boolean;
   busyLabel?: string;
+  /** The native attribute, for a button only (no href). Use it only before the page is hydrated. */
+  disabled?: boolean;
+  /** aria-disabled="true"; a click is cancelled as for busy. The button keeps the focus. */
+  inactive?: boolean;
+  /** The id of the element that tells why the button is inactive (aria-describedby). */
+  describedBy?: string;
   onClick?: () => void;
   children: ReactNode;
 }
@@ -39,7 +45,8 @@ function classes({ variant, size, block }: ButtonProps): string {
  * `onClick` and does not submit the form again (double submit). A busy link (with `href`) is the
  * same, and also has `aria-disabled`: a click does not navigate. The guard acts at the time of the
  * click; the type does not change, because a type that changes in the render can change before
- * the browser submits the first click.
+ * the browser submits the first click. An `inactive` button (no action is possible now) has
+ * `aria-disabled` and the same guard; `describedBy` names the text that tells why.
  */
 export function Button(props: ButtonProps): ReactElement {
   const {
@@ -50,6 +57,9 @@ export function Button(props: ButtonProps): ReactElement {
     icon,
     busy = false,
     busyLabel,
+    disabled,
+    inactive = false,
+    describedBy,
     onClick,
     children,
   } = props;
@@ -72,9 +82,10 @@ export function Button(props: ButtonProps): ReactElement {
         className={classes(props)}
         href={href}
         aria-busy={busy ? 'true' : undefined}
-        aria-disabled={busy ? 'true' : undefined}
+        aria-disabled={busy || inactive ? 'true' : undefined}
+        aria-describedby={describedBy}
         onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-          if (busy) {
+          if (busy || inactive) {
             event.preventDefault();
             return;
           }
@@ -91,9 +102,12 @@ export function Button(props: ButtonProps): ReactElement {
       className={classes(props)}
       name={name}
       value={value}
+      disabled={disabled}
       aria-busy={busy ? 'true' : undefined}
+      aria-disabled={inactive ? 'true' : undefined}
+      aria-describedby={describedBy}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
-        if (busy) {
+        if (busy || inactive) {
           event.preventDefault();
           return;
         }

@@ -20,6 +20,7 @@ export interface TextFieldProps {
   maxLength?: number | undefined;
   defaultValue?: string | undefined;
   readOnly?: boolean | undefined;
+  spellCheck?: boolean | undefined;
 }
 
 /** Order: label, hint, input, error. The error is directly under the input that it is about. */
@@ -41,6 +42,7 @@ export function TextField(props: TextFieldProps): ReactElement {
       maxLength={props.maxLength}
       defaultValue={props.defaultValue}
       readOnly={props.readOnly}
+      spellCheck={props.spellCheck}
       aria-invalid={error === undefined ? undefined : 'true'}
       aria-describedby={describedBy(hintId, errorId)}
     />
