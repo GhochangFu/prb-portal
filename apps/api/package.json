@@ -7,6 +7,10 @@
     "./app": {
       "types": "./dist/app.factory.d.ts",
       "default": "./dist/app.factory.js"
+    },
+    "./application-source": {
+      "types": "./dist/drive-publish/application-source.d.ts",
+      "default": "./dist/drive-publish/application-source.js"
     }
   },
   "scripts": {

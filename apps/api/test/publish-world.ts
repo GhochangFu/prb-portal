@@ -43,6 +43,7 @@ import type request from 'supertest';
 import { afterAll, beforeEach, expect } from 'vitest';
 import { applicationSourceModule } from '../src/drive-publish/application-source.js';
 import {
+  IPA,
   SEEDS,
   useStaffWorld,
   type ApiApp,
@@ -72,6 +73,10 @@ const TEST_DRIVES = [
 ] as const;
 // The highest version of `G` for each drive: kp_cons_2024 has 3, the other drives 1.
 const BASE_HIGHEST = 3;
+// The highest version of a drive in `G`.
+function highestOf(code: string): number {
+  return code === CODE ? BASE_HIGHEST : 1;
+}
 // The actor and the reason of each record of the world.
 const RECORD_ACTOR = 'staff-0001';
 const RECORD_REASON = 'R1-29 test seed';
@@ -165,8 +170,8 @@ export interface PublishWorld extends StaffWorld {
   hashOf(code: string, version: number): Promise<string>;
   // Records a version of a drive of drives/: its v1 files with the version set and the edit.
   recordEdited(code: string, version: number, edit: (config: JsonObject) => void): Promise<void>;
-  // Puts other files in place of a recorded version of `G` (for GA). The next reset records the
-  // version of `G` again.
+  // Puts other files in place of a recorded version of `G` (for GA), and records the higher versions
+  // of `G` again after it. The next reset records the versions of `G` again.
   replaceVersion(code: string, version: number, files: DriveFileSet): Promise<void>;
   publishRows(): Promise<Row[]>; // the rows of the publish table, read as the superuser
   snapshot(): Promise<PublishSnapshot>;
@@ -251,27 +256,28 @@ export function usePublishWorld(): () => PublishWorld {
       if (!result.ok) throw new Error(`record ${files.configPath}: ${result.code}`);
     };
 
-    // Removes 1 version and its rows, with no trigger (a test reset, not a change of the portal).
-    const removeVersion = (code: string, version: number): Promise<void> =>
+    // Removes the versions from `version` up of a drive and their rows, with no trigger (a test
+    // reset, not a change of the portal). The record command adds only the next version.
+    const removeFrom = (code: string, version: number): Promise<void> =>
       base.pg.guardOff(CENTRAL, async (c) => {
         await c.query(
-          'delete from public.drive_config_recheck_item where recheck_id in (select id from public.drive_config_recheck where drive_code = $1 and to_version = $2)',
+          'delete from public.drive_config_recheck_item where recheck_id in (select id from public.drive_config_recheck where drive_code = $1 and to_version >= $2)',
           [code, version],
         );
         await c.query(
-          'delete from public.drive_config_recheck where drive_code = $1 and to_version = $2',
+          'delete from public.drive_config_recheck where drive_code = $1 and to_version >= $2',
           [code, version],
         );
         await c.query(
-          'delete from public.drive_config_publish where drive_code = $1 and version = $2',
+          'delete from public.drive_config_publish where drive_code = $1 and version >= $2',
           [code, version],
         );
         await c.query(
-          'delete from public.drive_config_test_set where drive_code = $1 and version = $2',
+          'delete from public.drive_config_test_set where drive_code = $1 and version >= $2',
           [code, version],
         );
         await c.query(
-          'delete from public.drive_config_version where drive_code = $1 and version = $2',
+          'delete from public.drive_config_version where drive_code = $1 and version >= $2',
           [code, version],
         );
       });
@@ -318,8 +324,10 @@ export function usePublishWorld(): () => PublishWorld {
         );
       });
       for (const { code, version } of replaced.splice(0)) {
-        await removeVersion(code, version);
-        await record(await baseFiles(code, version));
+        await removeFrom(code, version);
+        for (let next = version; next <= highestOf(code); next += 1) {
+          await record(await baseFiles(code, next));
+        }
       }
       fake.calls.length = 0;
       fake.failNext(0);
@@ -357,7 +365,7 @@ export function usePublishWorld(): () => PublishWorld {
           action,
           objectType: 'drive_config',
           objectId: `${code}/${String(version)}`,
-          ip: null,
+          ip: IPA,
         },
         async (trx) => {
           const result = await fn(trx);
@@ -481,9 +489,12 @@ export function usePublishWorld(): () => PublishWorld {
         );
       },
       async replaceVersion(code, version, files) {
-        await removeVersion(code, version);
+        await removeFrom(code, version);
         replaced.push({ code, version });
         await record(files);
+        for (let next = version + 1; next <= highestOf(code); next += 1) {
+          await record(await baseFiles(code, next));
+        }
       },
       publishRows: () =>
         base.central(async (c) => {
@@ -494,20 +505,28 @@ export function usePublishWorld(): () => PublishWorld {
         }),
       async snapshot() {
         const tables = await base.central(async (c) => {
-          const rowsOf = async (text: string): Promise<string[]> =>
-            (await c.query<{ row: string }>(text)).rows.map((row) => row.row);
+          type Text = { row: string };
+          const texts = (result: { rows: Text[] }): string[] => result.rows.map((row) => row.row);
           return {
-            drive_config_publish: await rowsOf(
-              'select t::text as row from public.drive_config_publish t order by 1',
+            drive_config_publish: texts(
+              await c.query<Text>(
+                'select t::text as row from public.drive_config_publish t order by 1',
+              ),
             ),
-            drive_config_recheck: await rowsOf(
-              'select t::text as row from public.drive_config_recheck t order by 1',
+            drive_config_recheck: texts(
+              await c.query<Text>(
+                'select t::text as row from public.drive_config_recheck t order by 1',
+              ),
             ),
-            drive_config_recheck_item: await rowsOf(
-              'select t::text as row from public.drive_config_recheck_item t order by 1',
+            drive_config_recheck_item: texts(
+              await c.query<Text>(
+                'select t::text as row from public.drive_config_recheck_item t order by 1',
+              ),
             ),
-            drive_config_version: await rowsOf(
-              'select t::text as row from public.drive_config_version t order by 1',
+            drive_config_version: texts(
+              await c.query<Text>(
+                'select t::text as row from public.drive_config_version t order by 1',
+              ),
             ),
           };
         });

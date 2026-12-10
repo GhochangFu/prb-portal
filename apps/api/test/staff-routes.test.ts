@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
+import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -40,6 +41,10 @@ const ADMIN_ROUTES = [
   'DELETE /admin/v1/staff/:id/permissions/:grantId',
   'GET /admin/v1/dashboard/drives',
   'GET /admin/v1/dashboard/drives/:driveCode/statistics',
+  'GET /admin/v1/drives',
+  'GET /admin/v1/drives/:driveCode/compare',
+  'GET /admin/v1/drives/:driveCode/versions',
+  'GET /admin/v1/drives/:driveCode/versions/:version',
   'GET /admin/v1/duplicates',
   'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/me',
@@ -92,6 +97,25 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'GET /admin/v1/dashboard/drives/:driveCode/statistics',
       'get',
       `/admin/v1/dashboard/drives/${D1}/statistics`,
+      undefined,
+    ],
+    ['GET /admin/v1/drives', 'get', '/admin/v1/drives', undefined],
+    [
+      'GET /admin/v1/drives/:driveCode/compare',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/compare?from=1&to=2',
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/versions',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/versions',
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/versions/:version',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/versions/1',
       undefined,
     ],
     ['GET /admin/v1/duplicates', 'get', '/admin/v1/duplicates', undefined],
@@ -164,6 +188,7 @@ describe('the routes of the admin group', () => {
 
     const spies = [
       ...spyAll(m.app.get(DashboardService)),
+      ...spyAll(m.app.get(DrivePublishService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),

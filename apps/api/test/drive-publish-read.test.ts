@@ -299,7 +299,7 @@ describe('the read routes of the configuration publish', () => {
     const w = world();
     await w.g1();
     await w.cookie('SA1');
-    const before = await w.auditCounts();
+    const before = await w.snapshot();
     const cases: [string, string, number, string][] = [
       ['a', compareOf(CODE, 'from=2&to=2'), 422, 'same_version'],
       ['b', compareOf(CODE, 'from=1&to=7'), 404, 'version_not_found'],
@@ -317,7 +317,7 @@ describe('the read routes of the configuration publish', () => {
       expectError(res, status, error);
       expect(res.text, label).not.toContain('closesAt');
     }
-    expect(await w.auditCounts()).toStrictEqual(before);
+    await w.nothingChanged(before);
   });
 
   it('TC-R1-29-30 both directions, and no change', async () => {
