@@ -18,6 +18,8 @@ import { CONSOLE_TEXT, type ConsoleFunctionKey, consoleFunctionKeys } from './te
 export interface ConsoleStaff {
   name: string;
   role: string;
+  /** The language of the name when it is not English: a Bengali name gets `lang="bn"`. */
+  nameLang?: 'bn' | undefined;
 }
 
 export interface ConsoleShellProps {
@@ -139,7 +141,9 @@ export function ConsoleShell({
             )}
             <div className="rb-header-user">
               <div>
-                <div className="rb-header-user-name">{staff.name}</div>
+                <div className="rb-header-user-name" lang={staff.nameLang}>
+                  {staff.name}
+                </div>
                 <div className="rb-header-user-id">{staff.role}</div>
               </div>
               <Button variant="secondary" size="sm" href={CONSOLE_TEXT.signOutHref}>

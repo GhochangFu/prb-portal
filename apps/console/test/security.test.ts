@@ -18,10 +18,12 @@ describe('security headers', () => {
     expect(headers['Referrer-Policy']).toBe('same-origin');
     expect(headers['Strict-Transport-Security']).toMatch(/max-age=\d{8,}/);
 
-    const policies = [1, 2].map(() => {
-      const res = proxy(new NextRequest('http://localhost/'));
-      return res.headers.get('Content-Security-Policy') ?? '';
-    });
+    const policies = await Promise.all(
+      [1, 2].map(async () => {
+        const res = await proxy(new NextRequest('http://localhost/'));
+        return res.headers.get('Content-Security-Policy') ?? '';
+      }),
+    );
     const nonces = policies.map((csp) => /'nonce-([^']+)'/.exec(csp)?.[1]);
     for (const csp of policies) {
       expect(csp).toContain("default-src 'self'");
@@ -33,5 +35,14 @@ describe('security headers', () => {
     }
     expect(nonces[0]).toBeTruthy();
     expect(nonces[0]).not.toBe(nonces[1]);
+  });
+});
+
+describe('the Permissions-Policy header', () => {
+  it('TC-R1-24-68 (headers) each path turns off the camera, the microphone and the location', async () => {
+    const entries = (await nextConfig.headers?.()) ?? [];
+    const all = entries.find((e) => e.source === '/:path*');
+    const policy = all?.headers.find((h) => h.key === 'Permissions-Policy')?.value;
+    expect(policy).toBe('camera=(), microphone=(), geolocation=()');
   });
 });

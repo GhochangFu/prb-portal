@@ -328,3 +328,40 @@ describe('FigureRow', () => {
     expect(texts(host.querySelectorAll('dt'))).toEqual(STATS.map((s) => s.label));
   });
 });
+
+describe('R1-24 additions', () => {
+  it('TC-R1-24-67 (ui) a figure with no today value shows no "+… today"', () => {
+    const html = renderToStaticMarkup(
+      <FigureRow items={[{ label: 'Applications', count: 165 }]} />,
+    );
+    expect(html).toContain('165');
+    expect(html).not.toContain('<small');
+    expect(html).not.toContain('today');
+
+    const withToday = renderToStaticMarkup(
+      <FigureRow items={[{ label: 'Applications', count: 165, today: 3 }]} />,
+    );
+    expect(withToday).toContain('+3 today');
+  });
+
+  it('TC-R1-24-80 (ui) a Bengali staff name has lang="bn"', () => {
+    const name = 'সৌরভ পাল';
+    const shell = (nameLang?: 'bn'): ReactElement => (
+      <ConsoleShell
+        path="/dashboard"
+        display={DISPLAY}
+        staff={{ name, role: 'Super admin', nameLang }}
+      >
+        <h1>Dashboard</h1>
+      </ConsoleShell>
+    );
+
+    const bn = one(dom(shell('bn')), '.rb-header-user-name');
+    expect(bn.getAttribute('lang')).toBe('bn');
+    // Same code units, so the same code points: no normalisation of the stored name.
+    expect(bn.textContent).toBe(name);
+
+    const plain = one(dom(shell()), '.rb-header-user-name');
+    expect(plain.hasAttribute('lang')).toBe(false);
+  });
+});
