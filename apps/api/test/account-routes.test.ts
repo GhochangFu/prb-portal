@@ -72,6 +72,9 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/profile/education',
   'PUT /candidate/v1/profile/languages',
   'PUT /candidate/v1/profile/aadhaar',
+  // R1-13: the drive list; each other method of its path gives 404 after the guard (P9).
+  'GET /candidate/v1/drives',
+  '_ALL /candidate/v1/drives',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -161,7 +164,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(27);
+    expect(routes).toHaveLength(29);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',
@@ -175,7 +178,9 @@ describe('the routes of the candidate group', () => {
     for (const route of routes) {
       const [method = '', path = ''] = route.split(' ');
       const body = bodies[route];
-      const res = await c.send(method.toLowerCase() as Method, path, {
+      // A handler of each method (@All()) gets a POST.
+      const verb = method === '_ALL' ? 'post' : (method.toLowerCase() as Method);
+      const res = await c.send(verb, path, {
         ...(body === undefined ? {} : { body }),
       });
       if (res.status === 401) {
