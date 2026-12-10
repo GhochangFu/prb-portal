@@ -17,6 +17,8 @@ export {
   runTestCandidates,
   storeRecheck,
 } from './publish/store.js';
+export { labelsOf } from './publish/labels.js';
+export type { ConfigLabels, LabelText } from './publish/labels.js';
 export {
   RECHECK_PAGE_SIZE,
   RecheckPairRefused,

@@ -6,6 +6,7 @@ import { BadRequestException } from '@nestjs/common';
 import { IsString, Matches, ValidateIf } from 'class-validator';
 import type {
   CompareSections,
+  ConfigLabels,
   PublishState,
   RecheckState,
   RecheckView,
@@ -76,12 +77,16 @@ export interface RecheckSummary {
   otherVersion: number;
 }
 
+// Route 3. labels: the English and Bengali labels of each field and each document of the
+// configuration of the version, by ID (owner answer Q8); empty maps when the content cannot be
+// loaded.
 export interface VersionBody extends VersionItem {
   driveCode: string;
   names: Names | null;
   publishedVersion: number | null;
   testCandidates: TestCandidateReport;
   recheck: RecheckSummary | null;
+  labels: ConfigLabels;
 }
 
 export interface CompareBody {

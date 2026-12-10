@@ -162,7 +162,13 @@ export interface VersionList {
   versions: VersionEntry[];
 }
 
-/** The answer of GET /admin/v1/drives/:driveCode/versions/:version. */
+/** The English and Bengali labels by ID (an ID with no label has no entry). */
+export type LabelMap = Record<string, DriveNames>;
+
+/**
+ * The answer of GET /admin/v1/drives/:driveCode/versions/:version. labels: the labels of the
+ * fields and the documents of the configuration of the version (owner answer Q8).
+ */
 export interface VersionView extends VersionEntry {
   driveCode: string;
   names: DriveNames | null;
@@ -182,6 +188,7 @@ export interface VersionView extends VersionEntry {
     feeChanged: number;
     otherVersion: number;
   } | null;
+  labels: { fields: LabelMap; documents: LabelMap };
 }
 
 export interface CompareChange {

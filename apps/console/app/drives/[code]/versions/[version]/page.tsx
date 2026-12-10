@@ -211,7 +211,7 @@ export default async function VersionPage({
       />
       <section aria-labelledby="candidates-heading">
         <h2 id="candidates-heading">{DRIVE_TEXT.candidatesHeading}</h2>
-        <TestCandidateTable report={view.testCandidates} />
+        <TestCandidateTable report={view.testCandidates} labels={view.labels} />
       </section>
       {recheck === null ? null : (
         <section aria-labelledby="recheck-heading">

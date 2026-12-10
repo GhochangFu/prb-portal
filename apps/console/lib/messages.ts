@@ -224,6 +224,11 @@ export const DRIVE_TEXT = {
   fieldsColumn: 'Fields shown',
   documentsColumn: 'Documents required',
   candidate: (position: number) => `Candidate ${String(position)}`,
+  // The fold of a long list of test candidates (a details element).
+  otherCandidates: (count: number, text: string) =>
+    count === 1 ? 'Show the other test candidate' : `Show the other ${text} test candidates`,
+  otherCandidatesCaption: (from: string, to: string) =>
+    from === to ? `Test candidate ${from}` : `Test candidates ${from} to ${to}`,
   onlineFee: (fee: string) => `${fee} online`,
   onlineAndEsahajFee: (online: string, esahaj: string) => `${online} online, ${esahaj} e-Sahaj`,
   noCandidates: 'This version has no test candidates.',

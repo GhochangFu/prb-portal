@@ -2622,7 +2622,7 @@ in the path, the guard checks the permission for that drive before the route run
 | -------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
 | `GET /admin/v1/drives`                                               | a staff session       | The drives that `config.read` allows, in the order of the code. A role with no `config.read`: `403`. |
 | `GET /admin/v1/drives/:driveCode/versions`                           | `config.read`         | The versions with their states, highest version first.                                               |
-| `GET /admin/v1/drives/:driveCode/versions/:version`                  | `config.read`         | 1 version, the result of its stored test candidates and its newest re-check list in short.           |
+| `GET /admin/v1/drives/:driveCode/versions/:version`                  | `config.read`         | 1 version, the result of its test candidates, its newest re-check list in short, and `labels`.       |
 | `GET /admin/v1/drives/:driveCode/compare?from=&to=`                  | `config.read`         | The readable changes from version `from` to version `to`.                                            |
 | `POST /admin/v1/drives/:driveCode/versions/:version/prepare`         | `config.publish`      | `{ "reason"? }`                                                                                      |
 | `POST /admin/v1/drives/:driveCode/versions/:version/approve`         | `config.publish`      | `{ "contentHash", "reason"? }`                                                                       |
@@ -2635,6 +2635,10 @@ in the path, the guard checks the permission for that drive before the route run
 - A version of the 2 version routes has `publishedBy` and `publishedAt` (who asked to publish
   the version, and when) and `liveAt` (when the version became live: the first publish, or the
   approval of its re-check list; `null` while it is not live).
+- `labels` of 1 version: `{ "fields": { "<id>": { "en", "bn" } }, "documents": { ... } }`, the
+  labels of each field and each document of the configuration of that version. The console shows
+  them in place of the IDs in the table of the test candidates (an ID with no label shows the ID).
+  Empty maps when the stored content cannot be loaded.
 - A state change answers `200` `{ "driveCode", "version", "state" }`. A refused request writes no
   row and no audit event.
 - A body key or a query key that the route does not know, a repeated query key, a missing

@@ -27,6 +27,7 @@ import {
   approveVersion,
   collectRecheck,
   compareVersions,
+  labelsOf,
   listDriveStates,
   listVersions,
   planPublish,
@@ -238,8 +239,10 @@ export class DrivePublishService {
     );
   }
 
-  // Route 3: 1 version with the result of its stored test candidates and its newest re-check list in
-  // short (null when the version has no re-check list). 1 audit event drive_config.version_read.
+  // Route 3: 1 version with the result of its stored test candidates, its newest re-check list in
+  // short (null when the version has no re-check list) and the labels of the fields and the
+  // documents of its configuration (empty maps when the content cannot be loaded). 1 audit event
+  // drive_config.version_read.
   version(call: PublishCall, driveCode: string, versionText: string): Promise<VersionBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -257,6 +260,7 @@ export class DrivePublishService {
           if (item === undefined) throw coded('version_not_found');
           const testCandidates = await runTestCandidates(trx, driveCode, version);
           const recheck = await this.recheckSummary(trx, call, driveCode, version);
+          const config = await readVersionConfig(trx, driveCode, version);
           return {
             driveCode,
             names: list.names,
@@ -264,6 +268,7 @@ export class DrivePublishService {
             ...item,
             testCandidates,
             recheck,
+            labels: config.ok ? labelsOf(config.config) : { fields: {}, documents: {} },
           };
         },
       ),
