@@ -204,6 +204,9 @@ test.describe('the log-in page', () => {
     const cases: [string, string][] = [
       ['/log-in?returnTo=%2Fprofile', '/profile'],
       ['/bn/log-in?returnTo=%2Fbn%2Fprofile', '/bn/profile'],
+      // R1-13 lead decision C2: a candidate who came from the drive list returns there.
+      ['/log-in?returnTo=%2Fdrives', '/drives'],
+      ['/bn/log-in?returnTo=%2Fbn%2Fdrives', '/bn/drives'],
       ['/log-in?returnTo=https%3A%2F%2Fevil.example%2F', '/profile'],
       ['/log-in?returnTo=%2F%2Fevil.example%2Fx', '/profile'],
       ['/log-in?returnTo=%2F%5Cevil.example', '/profile'],
