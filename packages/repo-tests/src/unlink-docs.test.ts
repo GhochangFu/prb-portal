@@ -25,7 +25,10 @@ const ROWS = README.split('\n')
 
 describe('the README of the unlink', () => {
   it('TC-R1-50-39 the README names the permission, the route, the reason codes and the audit action of the unlink, and .env.example has no new setting', () => {
-    const rows = ROWS.filter((cells) => cells[0] === '`duplicate.unlink`');
+    // The row of the catalogue table (the audit action table has a row with the same first cell).
+    const rows = ROWS.filter(
+      (cells) => cells[0] === '`duplicate.unlink`' && cells[1]?.startsWith('all') === true,
+    );
     expect(rows).toHaveLength(1);
     const [row] = rows;
     expect(row?.[1]).toMatch(/^all\b/);
@@ -58,7 +61,8 @@ describe('the README of the unlink', () => {
       expect(section, text).toContain(text);
     }
 
-    const settings = ENV_EXAMPLE.split('\n').filter((line) => /unlink|duplicate/i.test(line));
+    // \bunlink: the audit setting AUDIT_UNLINKED_MAX_AGE_MINUTES (R1-03) is not a setting of R1-50.
+    const settings = ENV_EXAMPLE.split('\n').filter((line) => /\bunlink|duplicate/i.test(line));
     expect(settings).toEqual([]);
   });
 });
