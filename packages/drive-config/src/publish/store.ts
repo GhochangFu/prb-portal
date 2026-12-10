@@ -867,12 +867,15 @@ export async function readRecheck(
   };
 }
 
-/** The checks of a re-check decision: the state `awaiting_recheck` and the open list. */
+/**
+ * The checks of a re-check decision: the state `awaiting_recheck` and the open list. It also gives
+ * the state of the drive: only the approval needs a ready drive.
+ */
 async function recheckContext(
   trx: Trx,
   driveCode: string,
   version: number,
-): Promise<{ ok: true; open: OpenRecheck } | Refused> {
+): Promise<{ ok: true; open: OpenRecheck; driveState: DriveState } | Refused> {
   const bad = badInput(driveCode, version);
   if (bad !== null) {
     return bad;
@@ -886,13 +889,16 @@ async function recheckContext(
     return invalidState(context.state);
   }
   const open = await openRecheck(trx, driveCode, version);
-  return open === undefined ? refuse('recheck_not_found') : { ok: true, open };
+  return open === undefined
+    ? refuse('recheck_not_found')
+    : { ok: true, open, driveState: context.driveState };
 }
 
 /**
  * A PRB admin approves the re-check list (design §8.4 corrigendum point 3): the version is live.
- * `marker`: the marker that the API read through the port now; a different marker changes nothing
- * (`recheck_stale`, planner decision P1).
+ * The drive must still be ready (`drive_not_ready`, as the publish). `marker`: the marker that the
+ * API read through the port now; a different marker changes nothing (`recheck_stale`, planner
+ * decision P1).
  */
 export async function approveRecheck(
   trx: Trx,
@@ -911,6 +917,9 @@ export async function approveRecheck(
     return context;
   }
   const { open } = context;
+  if (context.driveState !== 'ready') {
+    return refuse('drive_not_ready');
+  }
   if (!sameMarker({ count: open.marker_count, lastId: open.marker_last_id }, marker)) {
     return refuse('recheck_stale');
   }

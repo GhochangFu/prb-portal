@@ -2681,7 +2681,8 @@ The object of a version is `drive_config` `<code>/<version>`.
 | `recheck_unavailable`     | 503    | The application source cannot be read. Try again later                                             |
 
 The codes `drive_not_found` (`404`) and `drive_not_ready` (`409`: the drive is not in the state
-`ready`) are also used.
+`ready`) are also used. The prepare, the publish and the approval of a re-check list need a ready
+drive; the refusal of a re-check list does not.
 
 ### Limits
 
