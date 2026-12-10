@@ -1,7 +1,8 @@
 'use client';
 // The session warning p21 (planner decision P11): the native dialog of @prb/ui opens 2 minutes
 // before the idle end of the session. "Stay logged in" extends the session; at the idle end the
-// page ends the session and goes to the log-in page.
+// page ends the session and goes to the log-in page. Before the warning and before the end, the
+// page reads the times of the session again (another call can have moved the idle end).
 import { languageHref, Modal, type Lang } from '@prb/ui';
 import {
   useCallback,
@@ -53,33 +54,59 @@ export function SessionWarning(props: { lang: Lang; returnTo: string }): ReactEl
     window.location.assign(logInHrefFor(lang, { returnTo, notice: 'session-ended' }));
   }, [lang, returnTo]);
 
-  // Reads the times of the session and sets the 2 timers.
-  const schedule = useCallback(async (): Promise<void> => {
-    const result = await readSessionTimes();
+  const end = useCallback((): void => {
     clearTimers();
-    if (!result.ok) {
-      if (result.kind === 'code' && result.code === 'unauthorized') toLogIn();
-      return;
-    }
-    const idleMs = result.value.idleExpiresInSeconds * 1000;
-    timers.current = [
-      setTimeout(
-        () => {
-          setOpen(true);
-        },
-        Math.max(0, idleMs - WARNING_SECONDS * 1000),
-      ),
-      setTimeout(() => {
-        setOpen(false);
-        void logOut().finally(toLogIn);
-      }, idleMs),
-    ];
+    setOpen(false);
+    void logOut().finally(toLogIn);
   }, [clearTimers, toLogIn]);
 
+  // Reads the times of the session and sets the 2 timers from them. Each other call of the page
+  // with the session moves the idle end on the server, and GET /candidate/v1/session does not
+  // move it: so the page reads the times again before the warning ('warn') and before the log-out
+  // at the idle end ('end'), and sets new timers when the server has more time left.
+  const check = useCallback(
+    async (step: 'start' | 'warn' | 'end'): Promise<void> => {
+      const result = await readSessionTimes();
+      if (!result.ok) {
+        if (step === 'end') end();
+        else if (result.kind === 'code' && result.code === 'unauthorized') {
+          clearTimers();
+          setOpen(false);
+          toLogIn();
+        } else if (step === 'warn') setOpen(true); // the timer of the idle end stays
+        return;
+      }
+      const idleSeconds = result.value.idleExpiresInSeconds;
+      if (idleSeconds <= 0) {
+        end();
+        return;
+      }
+      clearTimers();
+      const idleMs = idleSeconds * 1000;
+      const warnMs = idleMs - WARNING_SECONDS * 1000;
+      if (warnMs > 0) {
+        setOpen(false);
+        timers.current.push(
+          setTimeout(() => {
+            void check('warn');
+          }, warnMs),
+        );
+      } else {
+        setOpen(true);
+      }
+      timers.current.push(
+        setTimeout(() => {
+          void check('end');
+        }, idleMs),
+      );
+    },
+    [clearTimers, end, toLogIn],
+  );
+
   useEffect(() => {
-    void schedule();
+    void check('start');
     return clearTimers;
-  }, [schedule, clearTimers]);
+  }, [check, clearTimers]);
 
   async function stay(): Promise<void> {
     setOpen(false);
@@ -89,7 +116,7 @@ export function SessionWarning(props: { lang: Lang; returnTo: string }): ReactEl
       toLogIn();
       return;
     }
-    await schedule();
+    await check('start');
   }
 
   return (
