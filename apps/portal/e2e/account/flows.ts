@@ -42,6 +42,12 @@ function text(page: Page, key: TextKey): string {
   return value;
 }
 
+// The input of the label. The required mark `*` is in the text of the label (aria-hidden), so
+// getByLabel with exact does not find it: the accessible name has no mark.
+function field(page: Page, key: TextKey): Locator {
+  return page.getByRole('textbox', { name: text(page, key), exact: true });
+}
+
 function button(page: Page, key: TextKey): Locator {
   return page.getByRole('main').getByRole('button', { name: text(page, key), exact: true });
 }
@@ -75,14 +81,14 @@ async function sendAndVerify(page: Page, world: World, to: string): Promise<void
 /** Step 1 of the registration (on /sign-up, or /bn/sign-up when the page is on it). */
 export async function signUpToStep2(page: Page, world: World, person: AccountInput): Promise<void> {
   await openUnlessOn(page, '/sign-up');
-  await page.getByLabel(text(page, 'account.field.name'), { exact: true }).fill(person.name);
+  await field(page, 'account.field.name').fill(person.name);
   const [year = '', month = '', day = ''] = person.dateOfBirth.split('-');
   const date = page.getByRole('group', { name: text(page, 'account.field.dateOfBirth') });
   const parts = date.getByRole('textbox');
   await parts.nth(0).fill(day);
   await parts.nth(1).fill(month);
   await parts.nth(2).fill(year);
-  await page.getByLabel(text(page, 'account.field.mobile'), { exact: true }).fill(person.mobile);
+  await field(page, 'account.field.mobile').fill(person.mobile);
   await sendAndVerify(page, world, `+91${person.mobile}`);
   await expect(
     page.getByRole('heading', { name: text(page, 'account.signUp.email.h2') }),
@@ -92,7 +98,7 @@ export async function signUpToStep2(page: Page, world: World, person: AccountInp
 /** Steps 1 and 2 of the registration. The page then shows step 3 (the password). */
 export async function signUpToStep3(page: Page, world: World, person: AccountInput): Promise<void> {
   await signUpToStep2(page, world, person);
-  await page.getByLabel(text(page, 'account.field.email'), { exact: true }).fill(person.email);
+  await field(page, 'account.field.email').fill(person.email);
   await sendAndVerify(page, world, person.email);
   await expect(
     page.getByRole('heading', { name: text(page, 'account.signUp.password.h2') }),
@@ -102,7 +108,7 @@ export async function signUpToStep3(page: Page, world: World, person: AccountInp
 /** Types the log-in text and the password on /log-in (opens it when needed), then Log in. */
 export async function logInOnPage(page: Page, login: string, password: string): Promise<void> {
   await openUnlessOn(page, '/log-in');
-  await page.getByLabel(text(page, 'account.field.login'), { exact: true }).fill(login);
-  await page.getByLabel(text(page, 'account.field.password'), { exact: true }).fill(password);
+  await field(page, 'account.field.login').fill(login);
+  await field(page, 'account.field.password').fill(password);
   await button(page, 'account.logIn.submit').click();
 }
