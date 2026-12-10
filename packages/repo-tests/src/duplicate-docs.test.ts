@@ -1,5 +1,5 @@
-// R1-08 (TC-R1-08-73): the README names the permission duplicate.check, the 3 duplicate routes,
-// the audit actions and the worker step. The item adds no setting, so .env.example does not
+// R1-08 (TC-R1-08-73): the README names the permission duplicate.check, the mother's name as a
+// field of the match rule, the 3 duplicate routes, the audit actions and the worker step. The item adds no setting, so .env.example does not
 // change.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,6 +41,21 @@ describe('the README of the duplicate check', () => {
       'duplicate_check_work',
     ]) {
       expect(README, text).toContain(text);
+    }
+
+    // The owner answers of 2026-12-10: the mother's name is the 4th field of the match rule.
+    const start = README.indexOf('## Duplicate check');
+    expect(start).toBeGreaterThanOrEqual(0);
+    const end = README.indexOf('\n## ', start + 1);
+    const section = README.slice(start, end < 0 ? undefined : end);
+    for (const text of [
+      "the father's name and the mother's name each have a level of 80 or more",
+      "A side with no father's name or no mother's name is not compared",
+      'Ganguly',
+      'motherName',
+      'mother',
+    ]) {
+      expect(section, text).toContain(text);
     }
 
     const settings = ENV_EXAMPLE.split('\n').filter((line) => /duplicate/i.test(line));
