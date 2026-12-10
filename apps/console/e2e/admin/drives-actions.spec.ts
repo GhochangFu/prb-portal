@@ -11,6 +11,10 @@ import { tableOf, tableTexts } from './pages';
 import { E2E_ORIGIN, TAP_PORT, UA } from './ports';
 import { STAFF_COOKIE, type SeedName, type World } from './world';
 
+// Each flow signs in 2 or 3 persons and runs axe after each step: on a slow runner that takes
+// more than the default 30 s.
+test.describe.configure({ timeout: 90_000 });
+
 const CODE = 'kp_cons_2024';
 const NAME_EN = 'KP Constable / Lady Constable 2024';
 const PAGE = `/drives/${CODE}/versions/2`;

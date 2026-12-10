@@ -69,14 +69,16 @@ function isMap(value: Json | undefined): value is JsonMap {
 
 /** The value of a list at a dotted path of keys, as an own key only. */
 function listAt(root: Json, list: string): Json[] | null {
-  let node: Json | undefined = root;
-  for (const key of list.split('.')) {
-    if (!isMap(node) || !Object.hasOwn(node, key)) {
-      return null;
-    }
-    node = node[key];
+  return listBelow(root, list.split('.'));
+}
+
+/** The list at the keys below a node, or `null`. Each step reads an own key only. */
+function listBelow(node: Json | undefined, keys: readonly string[]): Json[] | null {
+  const [key, ...rest] = keys;
+  if (key === undefined) {
+    return Array.isArray(node) ? node : null;
   }
-  return Array.isArray(node) ? node : null;
+  return isMap(node) && Object.hasOwn(node, key) ? listBelow(node[key], rest) : null;
 }
 
 /** The string key `id` of the entry at an index of a list, or `null`. */
