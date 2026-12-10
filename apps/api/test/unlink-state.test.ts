@@ -49,6 +49,16 @@ async function setReasonRight(w: DuplicateWorld, grant: boolean): Promise<void> 
   );
 }
 
+// The UPDATE right of prb_app on the decision reason of the entry (0010). Without it, the update of
+// the entry (the step after the update of the link) fails.
+async function setDecisionRight(w: DuplicateWorld, grant: boolean): Promise<void> {
+  await w.central((c) =>
+    grant
+      ? c.query('grant update (decision_reason) on public.duplicate_entry to prb_app')
+      : c.query('revoke update (decision_reason) on public.duplicate_entry from prb_app'),
+  );
+}
+
 describe('the state of the entry of an unlink', () => {
   it('TC-R1-50-22 the entry ID of the path of an unlink', async () => {
     const w = world();
@@ -271,6 +281,40 @@ describe('the state of the entry of an unlink', () => {
     expect(errors).toHaveLength(1);
     expect(m.logs.text).not.toContain(U1);
     w.expectNoPersonalData(m.logs.text);
+    expect((await ub(m, e12, UL1, { cookie: pa1.cookie })).status).toBe(200);
+    expect(await unlinkEvents(w)).toHaveLength(1);
+  });
+
+  it('TC-R1-50-28 (later step) an error after the update of the link rolls the link back', async () => {
+    const w = world();
+    const { m, made, sessions, e } = await linkedWorld(w, ['C1', 'C2'], [['C1', 'C2']]);
+    const e12 = await e('C1', 'C2');
+    const pa1 = session(sessions, 'PA1');
+
+    // The update of the link succeeds; the update of the entry fails (42501).
+    await setDecisionRight(w, false);
+    try {
+      await expectUnchanged(w, async () => {
+        expectError(await ub(m, e12, UL1, { cookie: pa1.cookie }), 500, 'internal_error');
+      });
+    } finally {
+      await setDecisionRight(w, true);
+    }
+
+    expect((await entryRow(w, e12))?.status).toBe('duplicate');
+    expect(await linkOf(w, e12)).toMatchObject({
+      unlinked_at: null,
+      unlinked_by: null,
+      unlink_reason_code: null,
+      unlink_reason: null,
+    });
+    expect(await lk(w, one(made, 'C1'))).toStrictEqual([one(made, 'C2').account.id]);
+    const errors = m.logs.lines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line.event === 'duplicate_admin_error');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.errorCode).toBe('42501');
+    expect(await unlinkEvents(w)).toHaveLength(0);
     expect((await ub(m, e12, UL1, { cookie: pa1.cookie })).status).toBe(200);
     expect(await unlinkEvents(w)).toHaveLength(1);
   });
