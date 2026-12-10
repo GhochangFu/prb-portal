@@ -3,6 +3,9 @@
 // R1-24 test cases). Before the hydration "Refresh" is a link that loads the page again, so it
 // works with no JavaScript. The automatic refresh runs each 60 s while the page is visible and
 // sends the header X-Prb-Background: 1: it does not keep the session alive (owner question Q4).
+// The time of the last refresh is a visible text outside the live region. The live region (only for
+// a screen reader) says the time only after a refresh that the user started: the automatic refresh
+// is not announced each minute.
 import { Button } from '@prb/ui';
 import {
   useCallback,
@@ -44,7 +47,9 @@ export function DashboardLive({
   const [view, setView] = useState(initial);
   const [shownAt, setShownAt] = useState(now);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  // The visible time text of the last refresh, and the text of the live region.
+  const [updated, setUpdated] = useState('');
+  const [announced, setAnnounced] = useState('');
   // A call runs: a second call does nothing (a double click, a tick during a click).
   const running = useRef(false);
   // The time of the last call (the page load is the first).
@@ -62,7 +67,8 @@ export function DashboardLive({
           const at = new Date().toISOString();
           setView({ kind: 'figures', stats: result.value });
           setShownAt(at);
-          setMessage(updatedText(at));
+          setUpdated(updatedText(at));
+          setAnnounced(background ? '' : updatedText(at));
         } else if (result.status === 'error' && result.http === 401) {
           // The session has ended: the page request gets the 303 of proxy.ts.
           window.location.reload();
@@ -96,7 +102,10 @@ export function DashboardLive({
 
   return (
     <>
-      <p aria-live="polite">{message}</p>
+      <p aria-live="polite" className="rb-sr">
+        {announced}
+      </p>
+      {updated === '' ? null : <p id="figures-updated">{updated}</p>}
       <div className="rb-actions">
         {hydrated ? (
           <Button
