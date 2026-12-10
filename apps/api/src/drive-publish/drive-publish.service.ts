@@ -130,21 +130,21 @@ function checkDriveCode(driveCode: string): void {
   if (!DRIVE_CODE_PATTERN.test(driveCode)) throw driveNotFound();
 }
 
-// An optional reason: null when there is none; 422 reason_too_long above 1000 code points. The text
-// is kept with no trim and no normalization.
+// An optional reason: null when there is none, when it is empty or when it has only white space;
+// 422 reason_too_long above 1000 code points. Other text is kept with no trim and no normalization.
 function optionalReason(reason: string | undefined): string | null {
   if (reason === undefined) return null;
   if (Array.from(reason).length > MAX_REASON) {
     throw new CodedHttpException(422, 'reason_too_long');
   }
-  return reason;
+  return reason.trim() === '' ? null : reason;
 }
 
 // The reason of a route that needs one: no reason, an empty reason or only white space gives 422
 // reason_required.
 function requiredReason(reason: string | undefined): string {
   const text = optionalReason(reason);
-  if (text === null || text.trim() === '') throw new CodedHttpException(422, 'reason_required');
+  if (text === null) throw new CodedHttpException(422, 'reason_required');
   return text;
 }
 

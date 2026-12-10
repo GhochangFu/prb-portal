@@ -530,14 +530,16 @@ describe('the PRB admin decides the re-check list', () => {
       await w.reset();
       await w.g3();
       await w.cookie('PA1');
+      // The reset of the world keeps the audit rows: count the events of this step only.
+      const before = await eventsFor(w, 'drive_config.recheck_approved', CODE, 2);
       const res = await post(w, 'PA1', CODE, 2, 'recheck/approve', { reason });
       expectState(res, CODE, 2, 'published', JSON.stringify(reason));
       const rechecks = await recheckRows(w);
       expect(rechecks).toHaveLength(1);
       expect(rechecks[0]).toMatchObject({ state: 'approved', reason: null });
       const events = await eventsFor(w, 'drive_config.recheck_approved', CODE, 2);
-      expect(events).toHaveLength(1);
-      expect((events[0] as Row).reason).toBeNull();
+      expect(events).toHaveLength(before.length + 1);
+      expect((events.at(-1) as Row).reason).toBeNull();
     }
   });
 
