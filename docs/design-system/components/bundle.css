@@ -30,7 +30,11 @@
 .rb-utility-set { display: inline-flex; align-items: center; gap: var(--space-1); }
 .rb-utility-set + .rb-utility-set { border-left: var(--border-card) solid var(--on-brand-deep-muted); padding-left: var(--space-2); margin-left: var(--space-1); }
 .rb-utility-group [aria-pressed="true"] { color: var(--on-brand-deep); font-weight: 700; text-decoration: underline; }
-.rb-header { background: var(--surface); border-bottom: var(--border-card) solid var(--line); }
+/* Harbor Fog wave band (owner decision, 10 December 2026): 4 layered waves under the logo row,
+ * decoration only. A data: URI cannot read CSS variables, so the SVG keeps the 4 palette hexes:
+ * Accent, Secondary, Primary, Ink. High contrast has a plain header (GIGW). */
+.rb-header { --hf-waves-big: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C120 0 260 36 400 18 S680 0 800 16 S1060 36 1200 10 V60 H0Z' fill='%23E0A458'/%3E%3Cpath d='M0 30 C160 10 320 50 520 28 S880 8 1000 30 S1140 46 1200 24 V60 H0Z' fill='%239DB7C4'/%3E%3Cpath d='M0 40 C140 24 300 60 480 40 S820 22 960 42 S1120 56 1200 36 V60 H0Z' fill='%233F6C8C'/%3E%3Cpath d='M0 50 C200 38 380 64 600 48 S980 36 1200 50 V60 H0Z' fill='%231F2D3A'/%3E%3C/svg%3E"); padding-bottom: 46px; background: var(--hf-waves-big) left bottom / 100% 46px no-repeat, var(--surface); border-bottom: 0; }
+[data-theme='contrast'] .rb-header { background: var(--surface); padding-bottom: 0; border-bottom: var(--border-card) solid var(--line); }
 .rb-header-in { max-width: var(--container-max); margin: 0 auto; min-height: var(--header-h); padding: var(--space-3) var(--space-6); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .rb-brand { display: flex; align-items: center; gap: var(--space-3); text-decoration: none; color: var(--ink); }
 .rb-logo-plate { display: inline-flex; flex: none; background: var(--logo-plate); border-radius: var(--radius-base); padding: var(--space-1); }
@@ -46,7 +50,7 @@
 .rb-nav-in { max-width: var(--container-max); margin: 0 auto; padding: 0 var(--space-6); display: flex; gap: var(--space-6); overflow-x: auto; }
 .rb-nav a { color: var(--ink-muted); text-decoration: none; font-weight: 600; padding: var(--space-3) 0; border-bottom: var(--stitch-weight) solid transparent; white-space: nowrap; }
 .rb-nav a:hover { color: var(--ink); }
-.rb-nav a[aria-current="page"] { color: var(--primary-text); border-bottom-color: var(--primary); }
+.rb-nav a[aria-current='page'] { color: var(--primary-text); border-bottom-color: var(--marigold); }
 .rb-page { max-width: var(--container-max); margin: 0 auto; padding: var(--space-8) var(--space-6); }
 .rb-breadcrumb { display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
 .rb-breadcrumb li + li::before { content: "/"; margin-right: var(--space-2); color: var(--ink-muted); }
