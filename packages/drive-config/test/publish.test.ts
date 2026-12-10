@@ -759,6 +759,34 @@ describe('publish and the re-check of a corrigendum', () => {
     expect((await recheckRows()).map((row) => row.state)).toStrictEqual(['stale', 'approved']);
   });
 
+  it('TC-R1-29-90 (store) the approval of a re-check checks that the drive is still ready', async () => {
+    await publishAll(CODE, 1);
+    await prepare(CODE, 2);
+    await approve(CODE, 2);
+    expect(await publish(CODE, 2)).toMatchObject({ ok: true, state: 'awaiting_recheck' });
+    const marker = await storedMarker(2);
+    const setState = (state: string) =>
+      superuser((client) =>
+        client.query('update drive_database set state = $2 where drive_code = $1', [CODE, state]),
+      );
+    await setState('failed');
+    try {
+      const before = await snapshot();
+      const events = await stepEvents();
+      expect(await approveList(2, marker)).toStrictEqual({ ok: false, code: 'drive_not_ready' });
+      expect(await snapshot()).toStrictEqual(before);
+      expect(await stepEvents()).toBe(events);
+      expect((await publishRow(CODE, 2))?.state).toBe('awaiting_recheck');
+      expect((await publishRow(CODE, 1))?.state).toBe('published');
+      expect(await recheckRows()).toMatchObject([{ state: 'awaiting_approval' }]);
+      // The refusal of the re-check still works.
+      expect(await refuseList(2)).toStrictEqual({ ok: true, state: 'recheck_refused' });
+      expect((await publishRow(CODE, 1))?.state).toBe('published');
+    } finally {
+      await setState('ready');
+    }
+  });
+
   it('TC-R1-29-23 (store) publish checks the published version again', async () => {
     await publishAll(CODE, 1);
     await prepare(CODE, 2);

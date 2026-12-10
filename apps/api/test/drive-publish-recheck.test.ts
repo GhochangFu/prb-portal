@@ -569,6 +569,37 @@ describe('the PRB admin decides the re-check list', () => {
     expect(await entryOf(1)).toMatchObject({ state: 'superseded', publishedAt: t0, liveAt: t0 });
   });
 
+  it('TC-R1-29-90 the approval of a re-check checks that the drive is still ready', async () => {
+    const w = world();
+    await w.g3();
+    await w.cookie('PA1');
+    const setState = (state: string): Promise<unknown> =>
+      w.pg.guardOff('prb_central', (c) =>
+        c.query('update public.drive_database set state = $2 where drive_code = $1', [CODE, state]),
+      );
+    await setState('failed');
+    try {
+      const before = await w.snapshot();
+      const res = await post(w, 'PA1', CODE, 2, 'recheck/approve', { reason: APPROVE_REASON });
+      expectCoded(res, 409, 'drive_not_ready', {});
+      await w.nothingChanged(before);
+      expect(await rowOf(w, CODE, 2)).toMatchObject({ state: 'awaiting_recheck' });
+      expect(await rowOf(w, CODE, 1)).toMatchObject({ state: 'published' });
+      expect(await recheckRows(w)).toMatchObject([{ state: 'awaiting_approval' }]);
+      expect(await eventsFor(w, 'drive_config.recheck_approved', CODE, 2)).toHaveLength(0);
+      // The refusal of the re-check still works when the drive is not ready.
+      expectState(
+        await post(w, 'PA1', CODE, 2, 'recheck/refuse', { reason: REFUSE_REASON }),
+        CODE,
+        2,
+        'recheck_refused',
+      );
+      expect(await rowOf(w, CODE, 1)).toMatchObject({ state: 'published' });
+    } finally {
+      await setState('ready');
+    }
+  });
+
   it('TC-R1-29-44 (empty reason) an empty or white-space reason on the approval is no reason', async () => {
     const w = world();
     for (const reason of ['', '  ']) {
