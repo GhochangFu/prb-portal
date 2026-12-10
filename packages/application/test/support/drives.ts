@@ -1,0 +1,208 @@
+import { readFileSync } from 'node:fs';
+import { loadDriveConfig, loadDriveConfigText } from '@prb/drives';
+import type { DriveFacts } from '@prb/drives';
+import type { RuleConfig } from '@prb/rules';
+import type { ProfileFormValues } from '../../src/types.js';
+
+/** The folder `drives/` of the repository. */
+const DRIVES_ROOT = new URL('../../../../drives/', import.meta.url);
+
+/** The 4 drives of the repository. */
+export const DRIVE_CODES = ['kp_si_2023', 'kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'] as const;
+
+/** A loaded drive configuration. */
+export interface LoadedDrive {
+  facts: DriveFacts;
+  rules: RuleConfig;
+}
+
+/** A JSON object of a test copy. */
+export interface JsonObject {
+  [key: string]: unknown;
+}
+
+function fileText(code: string): string {
+  return readFileSync(new URL(`${code}/v1.json`, DRIVES_ROOT), 'utf8');
+}
+
+function ok(result: ReturnType<typeof loadDriveConfigText>): LoadedDrive {
+  if (!result.ok) {
+    throw new Error(`the drive does not load: ${JSON.stringify(result.errors)}`);
+  }
+  return { facts: result.facts, rules: result.rules };
+}
+
+/** The drive `drives/<code>/v1.json` of the repository, loaded. */
+export function repoDrive(code: string): LoadedDrive {
+  const bytes = new Uint8Array(readFileSync(new URL(`${code}/v1.json`, DRIVES_ROOT)));
+  return ok(loadDriveConfig(bytes, `drives/${code}/v1.json`));
+}
+
+/** A changed copy of a drive of the repository, loaded. */
+export function editedDrive(code: string, edit: (config: JsonObject) => void): LoadedDrive {
+  const config = JSON.parse(fileText(code)) as JsonObject;
+  edit(config);
+  return ok(loadDriveConfigText(JSON.stringify(config)));
+}
+
+/** The `rules` object of a JSON copy. */
+export function rulesOf(config: JsonObject): JsonObject {
+  return config.rules as JsonObject;
+}
+
+interface FormJson {
+  sections: JsonObject[];
+  fields: JsonObject[];
+}
+
+function formOf(config: JsonObject): FormJson {
+  return rulesOf(config).form as FormJson;
+}
+
+/** Gives a copy a new drive code (and the rule version that goes with it). */
+export function renamed(config: JsonObject, code: string): void {
+  config.driveCode = code;
+  rulesOf(config).version = `${code}.v1`;
+}
+
+/** Takes the code out of the values of each condition on the field (a leaf `in` or `not_in`). */
+function dropValue(node: unknown, field: string, code: string): void {
+  if (Array.isArray(node)) {
+    node.forEach((part) => {
+      dropValue(part, field, code);
+    });
+    return;
+  }
+  if (typeof node !== 'object' || node === null) return;
+  const entry = node as { field?: unknown; values?: unknown };
+  if (entry.field === field && Array.isArray(entry.values)) {
+    entry.values = (entry.values as unknown[]).filter((value) => value !== code);
+  }
+  Object.values(node).forEach((value) => {
+    dropValue(value, field, code);
+  });
+}
+
+/** A past drive shape: the option code leaves the pick-list and each condition on the field. */
+export function withoutOption(config: JsonObject, field: string, code: string): void {
+  const pickList = formOf(config).fields.find((entry) => entry.id === field) as {
+    options: { code: string }[];
+  };
+  pickList.options = pickList.options.filter((option) => option.code !== code);
+  const rules = rulesOf(config);
+  dropValue([rules.eligibility, rules.age, rules.fee, rules.documents], field, code);
+}
+
+/**
+ * `t_text_2024` of the test-case file: `wbp_cons_2024` with a 4th section `other` that has 2 text
+ * fields.
+ */
+export function textDrive(): LoadedDrive {
+  return editedDrive('wbp_cons_2024', (config) => {
+    renamed(config, 't_text_2024');
+    const form = formOf(config);
+    form.sections.push({ id: 'other', title: { en: 'Other details', bn: 'অন্যান্য তথ্য' } });
+    form.fields.push(
+      {
+        id: 'identification_mark',
+        section: 'other',
+        type: 'text',
+        maxLength: 100,
+        required: true,
+        label: { en: 'Identification mark', bn: 'সনাক্তকরণ চিহ্ন' },
+      },
+      {
+        id: 'name_in_bengali',
+        section: 'other',
+        type: 'text',
+        maxLength: 50,
+        format: 'name_bn',
+        required: false,
+        label: { en: 'Name in Bengali', bn: 'বাংলায় নাম' },
+      },
+    );
+  });
+}
+
+interface BandJson {
+  id: string;
+  when?: unknown;
+  minYears: number;
+  maxYears: number;
+}
+
+/**
+ * `t_obc_split_2024` of the test-case file: `wbp_cons_2024` with no option `O`, the band `abo_mf`
+ * for `A` only (18 to 33) and a new band `b_mf` for `B` (18 to 31) after it.
+ */
+export function obcSplitDrive(): LoadedDrive {
+  return editedDrive('wbp_cons_2024', (config) => {
+    renamed(config, 't_obc_split_2024');
+    withoutOption(config, 'category', 'O');
+    const bands = (rulesOf(config).age as { bands: BandJson[] }).bands;
+    const index = bands.findIndex((band) => band.id === 'abo_mf');
+    const mf = { op: 'in', field: 'gender', values: ['M', 'F'] };
+    bands[index] = {
+      id: 'abo_mf',
+      when: { op: 'all', of: [{ op: 'in', field: 'category', values: ['A'] }, mf] },
+      minYears: 18,
+      maxYears: 33,
+    };
+    bands.splice(index + 1, 0, {
+      id: 'b_mf',
+      when: { op: 'all', of: [{ op: 'in', field: 'category', values: ['B'] }, mf] },
+      minYears: 18,
+      maxYears: 31,
+    });
+  });
+}
+
+/** The 5 profile fields of the drive files, in the key order of driveValuesOf. */
+export const PROFILE_KEYS = ['birth_date', 'gender', 'category', 'domicile_state', 'ews'];
+
+/** The profile values of a candidate (male, UR, West Bengal, as P1 of the test-case file). */
+export function profileOf(
+  values: Partial<Record<string, string | boolean>> = {},
+): ProfileFormValues {
+  const all: Record<string, string | boolean> = {
+    birth_date: '1995-06-15',
+    gender: 'M',
+    category: 'G',
+    domicile_state: '36',
+    ews: false,
+  };
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined) all[key] = value;
+  }
+  return { values: all, fromProfile: [...PROFILE_KEYS], allowedOptions: {} };
+}
+
+/** No profile value. */
+export const NO_PROFILE: ProfileFormValues = { values: {}, fromProfile: [], allowedOptions: {} };
+
+/** The bodies of the test-case file for `wbp_cons_2024`. */
+export const SVC_N = { service_group: 'N', nco: false, msp: false };
+export function svcH(years: number, months: number, days: number) {
+  return {
+    service_group: 'H',
+    service_years: years,
+    service_months: months,
+    service_days: days,
+    nco: false,
+    msp: false,
+  };
+}
+export const EDU_W = { class_x_year: 2011, hs_passed: true, hs_year: 2013, graduation_year: 2016 };
+
+/** A deep frozen copy of a value. */
+export function deepFrozen<T>(value: T): T {
+  const copy = JSON.parse(JSON.stringify(value)) as T;
+  const stack: unknown[] = [copy];
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (typeof node === 'object' && node !== null) {
+      Object.freeze(node);
+      stack.push(...Object.values(node));
+    }
+  }
+  return copy;
+}
