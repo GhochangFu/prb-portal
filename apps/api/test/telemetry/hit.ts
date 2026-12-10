@@ -18,7 +18,17 @@ export function hit(value: string, text: string): boolean {
   }
 }
 
-// JSON.stringify of the attributes, the events, the links and the resource attributes of a span.
+// JSON.stringify of each part of a span that an exporter sends: the name, the status (with its
+// message), the instrumentation scope, the attributes, the events, the links and the resource
+// attributes.
 export function spanText(span: ReadableSpan): string {
-  return JSON.stringify([span.attributes, span.events, span.links, span.resource.attributes]);
+  return JSON.stringify([
+    span.name,
+    span.status,
+    span.instrumentationScope,
+    span.attributes,
+    span.events,
+    span.links,
+    span.resource.attributes,
+  ]);
 }
