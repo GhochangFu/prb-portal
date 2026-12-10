@@ -14,7 +14,7 @@ import {
 } from '@prb/drive-config/test-support';
 import type { RecheckApplication } from '@prb/drives';
 import type request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { NO_APPLICATIONS } from '../src/drive-publish/application-source.js';
 import {
   usePublishWorld,
@@ -310,12 +310,10 @@ describe('publish of a corrigendum', () => {
     await w.approveAs('SA2', CODE, 3);
     await w.publishAs('SA1', CODE, 3);
     await approveRecheck(w, CODE, 3);
-    // The given state: the superuser sets the publish row of version 2 to approved.
+    // The given state: the superuser sets the publish row of version 2 to approved. The audit
+    // trigger reads no audit context for a superuser UPDATE, so the test sets none.
     const superuser = await w.central(async (c) => {
       await c.query('begin');
-      await c.query(
-        "select set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'R1-29 test: given state', true)",
-      );
       await c.query(
         "update public.drive_config_publish set state = 'approved', refusal_reason = null, decided_by = $2 where drive_code = $1 and version = 2",
         [CODE, w.account('SA2').account.id],
@@ -331,6 +329,8 @@ describe('publish of a corrigendum', () => {
     expect(given[0]).toMatchObject({
       operation: 'UPDATE',
       row_key: { drive_code: CODE, version: 2 },
+      old_row: { state: 'refused' },
+      new_row: { state: 'approved' },
     });
 
     await w.cookie('SA1');
@@ -465,12 +465,11 @@ describe('the PRB admin decides the re-check list', () => {
     onlyPages();
     expect(await readyVersion(w, CODE)).toBe(1);
 
-    // The type of the port has only the method page: a use of another method does not compile.
+    // The type of the port has only the method page (tsc checks the key set), and the port object
+    // too.
+    expectTypeOf<keyof ApplicationSource>().toEqualTypeOf<'page'>();
     const port: ApplicationSource = NO_APPLICATIONS;
     expect(Object.keys(port)).toStrictEqual(['page']);
-    // @ts-expect-error The port has no method that changes an application.
-    const update: unknown = port.update;
-    expect(update).toBeUndefined();
 
     await approveRecheck(w, CODE, 2);
     onlyPages();

@@ -265,6 +265,29 @@ describe('the read routes of the configuration publish', () => {
     expect(await w.auditEvents('drive_config.version_read')).toHaveLength(1);
   });
 
+  it('TC-R1-29-19 (errors) a bad version text gives 400, an unknown version 404', async () => {
+    const w = world();
+    await w.g1();
+    await w.cookie('SA1');
+    const before = await w.snapshot();
+    for (const text of ['0', '01', '-1', '1.5', 'abc', '1234567', '2%3Bselect%201']) {
+      const res = await w.send('SA1', 'get', versionOf(CODE, text));
+      expect(res.status, text).toBe(400);
+      expectError(res, 400, 'bad_request');
+    }
+    for (const [code, version] of [
+      [CODE, 7],
+      ['kp_si_2023', 2],
+    ] as const) {
+      const res = await w.send('SA1', 'get', versionOf(code, version));
+      expect(res.status, `${code} ${String(version)}`).toBe(404);
+      expectError(res, 404, 'version_not_found');
+      expect(res.text).not.toContain('contentHash');
+    }
+    await w.nothingChanged(before);
+    expect(await w.auditEvents('drive_config.version_read')).toHaveLength(0);
+  });
+
   it('TC-R1-29-26 the compare groups the changes', async () => {
     const w = world();
     await w.g1();

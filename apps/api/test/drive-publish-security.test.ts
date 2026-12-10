@@ -288,6 +288,7 @@ describe('input from the browser', () => {
     // (b)
     const forwarded = await w.send('SA2', 'get', versionsOf(CODE), { ip: "203.0.113.7'--" });
     expect(forwarded.status, forwarded.text).toBe(400);
+    expectError(forwarded, 400, 'bad_request');
     // (c)
     expectError(
       await w.send('SA2', 'get', `${DRIVES}/kp_cons_2024;select%201/versions`),

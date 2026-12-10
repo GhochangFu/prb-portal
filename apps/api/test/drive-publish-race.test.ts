@@ -148,7 +148,8 @@ async function whileLocked(
           async (other) =>
             (
               await other.query<{ count: number }>(
-                "select count(*)::int as count from pg_catalog.pg_locks where locktype = 'advisory' and not granted",
+                "select count(*)::int as count from pg_catalog.pg_locks where locktype = 'advisory' and classid = $1::int::oid and objid::int = hashtext($2) and objsubid = 2 and not granted",
+                [LOCK_KEY, code],
               )
             ).rows[0]?.count ?? 0,
         );

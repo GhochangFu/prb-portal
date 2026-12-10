@@ -502,17 +502,19 @@ export function usePublishWorld(): () => PublishWorld {
       appDb: () => db,
       async changeContent(code, version) {
         await base.central(async (c) => {
-          const before = await c.query<{ content: string }>(
-            'select content from public.drive_config_version where drive_code = $1 and version = $2',
-            [code, version],
-          );
-          const content = before.rows[0]?.content;
-          if (content === undefined) throw new Error(`no version ${code} ${String(version)}`);
-          changed.push({ code, version, content });
-          await c.query(
-            'alter table public.drive_config_version disable trigger drive_config_version_insert_only',
-          );
+          // 1 transaction: a failed statement rolls back the whole change, so the hash check and
+          // the trigger cannot stay off.
+          await c.query('begin');
           try {
+            const before = await c.query<{ content: string }>(
+              'select content from public.drive_config_version where drive_code = $1 and version = $2',
+              [code, version],
+            );
+            const content = before.rows[0]?.content;
+            if (content === undefined) throw new Error(`no version ${code} ${String(version)}`);
+            await c.query(
+              'alter table public.drive_config_version disable trigger drive_config_version_insert_only',
+            );
             await c.query(
               'alter table public.drive_config_version drop constraint drive_config_version_content_hash_check',
             );
@@ -523,10 +525,14 @@ export function usePublishWorld(): () => PublishWorld {
             await c.query(
               "alter table public.drive_config_version add constraint drive_config_version_content_hash_check check (content_hash ~ '^[0-9a-f]{64}$' and content_hash = encode(sha256(convert_to(content, 'UTF8')), 'hex')) not valid",
             );
-          } finally {
             await c.query(
               'alter table public.drive_config_version enable trigger drive_config_version_insert_only',
             );
+            await c.query('commit');
+            changed.push({ code, version, content });
+          } catch (error) {
+            await c.query('rollback');
+            throw error;
           }
         });
       },
