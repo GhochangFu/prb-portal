@@ -41,6 +41,37 @@ export class ApplicationDraftController {
     return this.drafts.read(req, driveCode);
   }
 
+  // The save of a section: 200 with the view.
+  @Put('sections/:sectionId')
+  save(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Param('sectionId') sectionId: string,
+    @Body() body: unknown,
+  ): Promise<DraftView> {
+    return this.drafts.save(req, driveCode, sectionId, body);
+  }
+
+  @Get('sections/:sectionId')
+  readSection(): never {
+    throw new NotFoundException();
+  }
+
+  @Post('sections/:sectionId')
+  postSection(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch('sections/:sectionId')
+  patchSection(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete('sections/:sectionId')
+  deleteSection(): never {
+    throw new NotFoundException();
+  }
+
   // The other methods (R1-13 P9): NestJS runs no guard for a path with no route, so these
   // handlers let LoginGuard check the Origin and the session first. Then 404. No draft is ever
   // removed (owner decision: no withdraw).

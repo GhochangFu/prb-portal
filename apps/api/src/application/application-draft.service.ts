@@ -12,7 +12,8 @@
 // in 1 transaction with the audit event. Each data change writes the audit event in the drive
 // database (withAudit). A read writes nothing.
 //
-// The log lines (planner decision P15): application_draft_started, drive_config_unreadable (a
+// The log lines (planner decision P15): application_draft_started, application_draft_saved (result
+// changed or unchanged), application_draft_conflict, drive_config_unreadable (a
 // version that is not readable: 404), drive_rule_text_missing, application_draft_failed (an error
 // that is not an HttpException: 500). No line has a value of the form, of the profile or of the
 // configuration.
@@ -24,7 +25,14 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import type { CandidateAccount } from '@prb/accounts';
-import { buildDraftView, profileFormValues, type DraftView } from '@prb/application';
+import {
+  buildDraftView,
+  checkSection,
+  parseSaveBody,
+  profileFormValues,
+  type DraftView,
+  type SectionCheck,
+} from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN, type DriveFacts } from '@prb/drives';
 import {
@@ -52,7 +60,7 @@ import {
   type DriveDb,
 } from './drive-connections.provider.js';
 import { readCurrentDrive } from './drive-reader.js';
-import { insertDraft, readDraft, type DraftRow } from './draft.store.js';
+import { insertDraft, readDraft, updateDraft, type DraftRow } from './draft.store.js';
 import { DRIVE_CONNECTIONS } from './tokens.js';
 
 const OBJECT_TYPE = 'application_draft';
@@ -73,6 +81,64 @@ type ViewRow = Pick<DraftRow, 'version' | 'fieldValues' | 'savedSections' | 'upd
 // error rolls back the audit event too.
 class DraftExists extends Error {
   override readonly name = 'DraftExists';
+}
+
+// Another request changed the draft between the read and the update: the update changed no row.
+// The error rolls back the audit event too.
+class VersionMoved extends Error {
+  override readonly name = 'VersionMoved';
+}
+
+function draftChanged(): CodedHttpException {
+  return new CodedHttpException(409, 'draft_changed');
+}
+
+// The own value of a key of a stored map (undefined when the map has no such own key).
+function ownOf(values: Readonly<Record<string, unknown>>, key: string): unknown {
+  return Object.hasOwn(values, key) ? values[key] : undefined;
+}
+
+// The 2 maps have the same keys with the same values (the values are text, numbers or yes/no).
+function sameValues(
+  a: Readonly<Record<string, unknown>>,
+  b: Readonly<Record<string, unknown>>,
+): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => ownOf(a, key) === ownOf(b, key));
+}
+
+// Equal values (planner decision P7): the section is saved, no stored value changes and the row
+// has the current configuration version. Such a save writes nothing.
+function isUnchanged(row: DraftRow, check: SectionCheck, sectionId: string, drive: Drive): boolean {
+  return (
+    row.savedSections.includes(sectionId) &&
+    row.configVersion === drive.version &&
+    sameValues(row.fieldValues, check.stored)
+  );
+}
+
+// The audit values of a save (planner decision P6): the changed fields of the section, with the
+// value before (when it had one) and after (when it has one).
+function auditValuesOf(
+  rules: RuleConfig,
+  sectionId: string,
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+): { oldValue: object; newValue: object } {
+  const old = new Map<string, unknown>();
+  const next = new Map<string, unknown>();
+  for (const field of rules.form.fields) {
+    if (field.section !== sectionId) continue;
+    const was = ownOf(before, field.id);
+    const is = ownOf(after, field.id);
+    if (was === is) continue;
+    if (was !== undefined) old.set(field.id, was);
+    if (is !== undefined) next.set(field.id, is);
+  }
+  return {
+    oldValue: { section: sectionId, values: Object.fromEntries(old) },
+    newValue: { section: sectionId, values: Object.fromEntries(next) },
+  };
 }
 
 function driveNotFound(): CodedHttpException {
@@ -185,6 +251,109 @@ export class ApplicationDraftService {
       if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
       const facts = profileFactsOf(await profileInputOf(this.runtime.db, account));
       return this.viewOf(req, drive, windowOf(drive.facts, this.runtime.now()), row, facts);
+    });
+  }
+
+  /**
+   * PUT of a section. The order of the checks (planner decision P8): the body (400), the drive
+   * (404), the draft (404), the section (404), the window (409), the profile (409), the values
+   * (422), equal values (200, no write), the version (409 draft_changed), the update with the
+   * audit event in 1 transaction.
+   */
+  save(req: Request, driveCode: string, sectionId: string, body: unknown): Promise<DraftView> {
+    const parsed = parseSaveBody(body);
+    if (parsed === null) throw new BadRequestException();
+    return this.guarded(req, driveCode, async () => {
+      const requestId = requestIdOf(req);
+      const drive = await this.currentDrive(req, driveCode);
+      const db = await this.driveDb(driveCode);
+      const { account } = await sessionAccountOf(this.runtime, req);
+      const row = await readDraft(db, account.id);
+      if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
+      if (!drive.rules.form.sections.some((section) => section.id === sectionId)) {
+        throw new CodedHttpException(404, 'section_not_found');
+      }
+      const now = this.runtime.now();
+      if (windowOf(drive.facts, now) !== 'open') {
+        throw new CodedHttpException(409, 'drive_not_open');
+      }
+      const facts = profileFactsOf(await profileInputOf(this.runtime.db, account));
+      const profile = profileFormValues(facts, drive.rules);
+      const check = checkSection(drive.rules, sectionId, parsed.values, row.fieldValues, profile);
+      if (check.issues.length > 0) {
+        throw new CodedHttpException(422, 'draft_invalid', { fields: check.issues });
+      }
+      const log = (event: string, fields: object = {}): void => {
+        this.logger.info(
+          { event, accountId: account.id, driveCode, section: sectionId, ...fields, requestId },
+          event.replaceAll('_', ' '),
+        );
+      };
+      if (isUnchanged(row, check, sectionId, drive)) {
+        log('application_draft_saved', { result: 'unchanged' });
+        return this.viewOf(req, drive, 'open', row, facts);
+      }
+      if (parsed.version !== row.version) {
+        log('application_draft_conflict');
+        throw draftChanged();
+      }
+      const savedSections = drive.rules.form.sections
+        .map((section) => section.id)
+        .filter((id) => id === sectionId || row.savedSections.includes(id));
+      const context = auditContextOf(req, {
+        action: 'application.draft_saved',
+        objectType: OBJECT_TYPE,
+        objectId: account.id,
+        ...auditValuesOf(drive.rules, sectionId, row.fieldValues, check.stored),
+      });
+      // undefined: another save came first (the update changed no row).
+      const version = await withAudit(
+        db,
+        context,
+        async (trx) => {
+          const updated = await updateDraft(trx, {
+            candidateId: account.id,
+            expectedVersion: row.version,
+            configVersion: drive.version,
+            rulesVersion: drive.rulesVersion,
+            fieldValues: check.stored,
+            savedSections,
+            now,
+          });
+          if (updated === undefined) throw new VersionMoved();
+          return updated;
+        },
+        { isolationLevel: 'read committed' },
+      ).catch((error: unknown) => {
+        if (error instanceof VersionMoved) return undefined;
+        throw error;
+      });
+      if (version === undefined) {
+        // Equal values give the view of the stored draft, else 409.
+        const moved = await readDraft(db, account.id);
+        if (moved === undefined) throw new Error('the draft is not stored');
+        const again = checkSection(
+          drive.rules,
+          sectionId,
+          parsed.values,
+          moved.fieldValues,
+          profile,
+        );
+        if (again.issues.length === 0 && isUnchanged(moved, again, sectionId, drive)) {
+          log('application_draft_saved', { result: 'unchanged' });
+          return this.viewOf(req, drive, 'open', moved, facts);
+        }
+        log('application_draft_conflict');
+        throw draftChanged();
+      }
+      log('application_draft_saved', { result: 'changed' });
+      const saved: ViewRow = {
+        version,
+        fieldValues: check.stored,
+        savedSections,
+        updatedAt: now,
+      };
+      return this.viewOf(req, drive, 'open', saved, facts);
     });
   }
 

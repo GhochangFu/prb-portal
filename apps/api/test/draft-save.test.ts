@@ -47,7 +47,7 @@ interface RuleItem {
   ruleId: string;
   outcome: string;
   reason: string | null;
-  text: string;
+  text: { en: string; bn: string };
 }
 
 function eligibilityOf(body: Record<string, unknown>): { overall: string; rules: RuleItem[] } {
@@ -84,16 +84,20 @@ describe('the save of a section of an application draft', () => {
     expect(eligibility.rules[0]).toMatchObject({
       ruleId: 'age',
       outcome: 'meets',
-      text: 'Age on 1 January 2024: 18 to 30 years',
+      text: { en: 'Age on 1 January 2024: 18 to 30 years' },
     });
 
     const row = await draftRow(w, DBW, p1.id);
     expect(row).toMatchObject({ version: 2, saved_sections: ['service'] });
     expect(row?.field_values).toStrictEqual({ ...P1_FORM, ...SVC_N });
 
+    // The start wrote the first event and change of the test.
     const events = await driveEvents(w, DBW);
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
+    expect(events.map((row) => row.action)).toEqual([
+      'application.draft_started',
+      'application.draft_saved',
+    ]);
+    expect(events[1]).toMatchObject({
       action: 'application.draft_saved',
       actor_role: 'candidate',
       actor_id: p1.id,
@@ -105,8 +109,8 @@ describe('the save of a section of an application draft', () => {
       request_id: res.headers['x-request-id'],
     });
     const changes = await driveChanges(w, DBW);
-    expect(changes).toHaveLength(1);
-    expect(changes[0]).toMatchObject({
+    expect(changes.map((row) => row.operation)).toEqual(['INSERT', 'UPDATE']);
+    expect(changes[1]).toMatchObject({
       table_name: 'application_draft',
       operation: 'UPDATE',
       actor_role: 'candidate',
@@ -183,7 +187,7 @@ describe('the save of a section of an application draft', () => {
       const body = bodyOf(res);
       expect(valuesOf(body).category).toBe('C');
       expect(statesOf(res)[0]).toBe('incomplete');
-      expect(ruleOf(body, 'age')?.text).toBe('Age on 1 January 2024: 18 to 35 years');
+      expect(ruleOf(body, 'age')?.text.en).toBe('Age on 1 January 2024: 18 to 35 years');
       expect(body.fee).toStrictEqual({ onlinePaise: 2000 });
       expect(body.version).toBe(4);
     });
@@ -228,7 +232,7 @@ describe('the save of a section of an application draft', () => {
       expect(ruleOf(body, 'age')).toMatchObject({
         outcome: 'does_not_meet',
         reason: 'over_age',
-        text: 'Age on 1 January 2024: 18 to 27 years',
+        text: { en: 'Age on 1 January 2024: 18 to 27 years' },
       });
       expect(eligibilityOf(body).overall).toBe('not_eligible');
     });

@@ -72,3 +72,34 @@ export async function insertDraft(
     .execute();
   return made.length === 1;
 }
+
+/** update ... where candidate_id = ? and version = ?, version + 1, returning version. undefined
+ * when the stored version is not expectedVersion. */
+export async function updateDraft(
+  trx: DriveTrx,
+  change: {
+    candidateId: string;
+    expectedVersion: number;
+    configVersion: number;
+    rulesVersion: string;
+    fieldValues: Record<string, unknown>;
+    savedSections: string[];
+    now: Date;
+  },
+): Promise<number | undefined> {
+  const row = await trx
+    .updateTable('application_draft')
+    .set((eb) => ({
+      config_version: change.configVersion,
+      rules_version: change.rulesVersion,
+      field_values: JSON.stringify(change.fieldValues),
+      saved_sections: change.savedSections,
+      version: eb('version', '+', 1),
+      updated_at: change.now,
+    }))
+    .where('candidate_id', '=', change.candidateId)
+    .where('version', '=', change.expectedVersion)
+    .returning('version')
+    .executeTakeFirst();
+  return row?.version;
+}
