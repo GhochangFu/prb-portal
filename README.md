@@ -1630,10 +1630,15 @@ can enter the number again. The browser keeps no Aadhaar number (no `localStorag
 | Variable            | Values                                                                                                                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `CANDIDATE_API_URL` | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it. |
+| `OTP_MAX_TRIES`     | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                   |
 
-The browser calls the candidate group on the origin of the portal. The CDN or the ingress must send
-each request whose path starts with `/candidate/v1/` to the candidate group, and each other path
-to the portal. So the session cookie `__Host-prb_session` and the `Origin` rule work with 1 origin.
+The browser calls the candidate group and the OTP service on the origin of the portal. The CDN or
+the ingress must send each request whose path starts with `/candidate/v1/otp/` to the OTP service,
+each other request whose path starts with `/candidate/v1/` to the candidate group, and each other
+path to the portal. So the session cookie `__Host-prb_session` and the `Origin` rule work with 1
+origin. The candidate group and the OTP service must have the same `BOT_CHECK_HMAC_KEY` and the
+same `PORTAL_ORIGIN`. This routing rule is to be confirmed: the owner did not yet answer the
+question of how the browser reaches the OTP service in production (R1-44 plan, owner question Q5).
 
 #### The profile browser tests
 
@@ -1644,10 +1649,65 @@ pnpm --filter portal exec playwright test --project=profile
 
 The project `profile` needs Docker. Its setup project starts PostgreSQL (all central migrations),
 Redis, the candidate group, the OTP service, the notification worker with the fake adapters and a
-proxy of 1 origin on `http://localhost:3100`, which does the work of the CDN. New Aadhaar keys are
-made at each run. The tests run one at a time on 1 database; each test starts with no account and
-the test masters. To use a Chromium that is already installed, set `PLAYWRIGHT_CHROMIUM_PATH`.
-`pnpm --filter portal test:e2e` runs this project with the other browser tests of the portal.
+proxy of 1 origin on `http://localhost:3100`, which does the work of the CDN (`/candidate/v1/otp/`
+to the OTP service, each other `/candidate/v1/` path to the candidate group, each other path to the
+portal). New Aadhaar keys are made at each run. The bot check uses the adapter `pow` with 8 bits,
+and a device makes 5 requests of an action before the first challenge. The tests run one at a time
+on 1 database; each test starts with no account, an empty Redis and the test masters. To use a
+Chromium that is already installed, set `PLAYWRIGHT_CHROMIUM_PATH`. The project `account` (the
+account screens, R1-44) uses the same services:
+
+```sh
+pnpm --filter portal exec playwright test --project=account
+```
+
+The web server of the tests writes the output of the portal to a file in the temporary directory
+of the system; the account tests check that no log has a password, a code or a token.
+`pnpm --filter portal test:e2e` runs the 2 projects with the other browser tests of the portal.
+
+### The account screens of the portal
+
+The portal has the screens of the candidate account (R1-44) in English and in Bengali:
+
+| Page                                                      | English                  | Bengali                     | Session |
+| --------------------------------------------------------- | ------------------------ | --------------------------- | ------- |
+| Registration: details and mobile OTP, email OTP, password | `/sign-up`               | `/bn/sign-up`               | No      |
+| Account created (the registration number)                 | `/sign-up/done`          | `/bn/sign-up/done`          | Yes     |
+| Log in                                                    | `/log-in`                | `/bn/log-in`                | No      |
+| Log out                                                   | `/log-out`               | `/bn/log-out`               | Yes     |
+| Reset your password (OTP to the mobile number)            | `/reset-password`        | `/bn/reset-password`        | No      |
+| Change mobile number (2 OTPs)                             | `/account/change-mobile` | `/bn/account/change-mobile` | Yes     |
+| Change email ID (2 OTPs)                                  | `/account/change-email`  | `/bn/account/change-email`  | Yes     |
+
+- With no session, `/account/change-mobile` and `/account/change-email` go to the log-in page with
+  `returnTo` (the path of the page), and `/sign-up/done` and `/log-out` go to the log-in page. With
+  a session, `/sign-up` and `/reset-password` go to `/profile`, and `/log-in` goes to `returnTo`
+  (see below).
+- After the log-in the browser goes to `returnTo`, or to `/profile` (`/bn/profile` on a Bengali
+  page). `returnTo` is used only when it is a path of the portal with letters, digits, `_`, `-` and
+  `/` (and a query of these, `=` and `&`), of 512 characters or fewer, and not a log-in, log-out,
+  sign-up or reset page. Each other value gives `/profile`.
+- The log-in page reads `notice` from the query: `logged-out` (`You are logged out.`) or
+  `session-ended` (`Your session ended. Log in again.`). Each other value is ignored.
+- The log-out has 2 steps: the header link `Log out` opens `/log-out`, and the button `Log out` on
+  that page sends `DELETE /candidate/v1/session`. A `GET /log-out` never ends a session.
+- The screens keep no secret in the browser: no OTP, password, verification token or registration
+  ID in a URL, `localStorage`, `sessionStorage`, `indexedDB`, a cookie that the script can read or
+  a log line. The flow state is in the memory of the page only. Each form sends with
+  `method="post"`. Each submit button is disabled until the page runs its script; with no
+  JavaScript the page shows a notice (`account.noscript`).
+- The account pages have `Cache-Control: no-store` and `<meta name="robots" content="noindex">`.
+- The bot check runs in the browser: after `428 bot_check_required` the screen gets a challenge,
+  solves the proof of work on the main thread in time slices of 12 ms (no Web Worker, so the
+  Content-Security-Policy does not change) and sends the request again with the solution. While
+  it solves, the page shows a status text (`account.status.botCheck`).
+- The session warning is on `/account/change-mobile` and `/account/change-email`. The page reads
+  `GET /candidate/v1/session` (this route does not move the idle end). 2 minutes before the idle
+  end it reads the times again. When no other call moved the idle end, a dialog opens with the
+  buttons `Stay logged in` (`POST /candidate/v1/session/extend`) and `Log out`. At the idle end
+  the page reads the times again. When the session has no time left, the page sends
+  `DELETE /candidate/v1/session` and goes to the log-in page with `notice=session-ended`.
+- The texts are in `apps/portal/i18n/account.en.json` and `apps/portal/i18n/account.bn.json`.
 
 ## Staff accounts
 
