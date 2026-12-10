@@ -208,14 +208,20 @@ describe('buildDraftView', () => {
       allowedOptions: {},
     };
     const unknown = ruleItem(
-      view({ profile: noBirthDate, fieldValues: stored, birthDate: '' }),
+      view({ profile: noBirthDate, fieldValues: { service_group: 'N' }, birthDate: '' }),
       'age',
     );
     expect(unknown).toMatchObject({ outcome: 'unknown', reason: 'depends_on_form', value: null });
   });
 
   it('TC-R1-14-12 (view) P10: the service rules have params.years and the generic text', () => {
-    const draft = view({ fieldValues: { ...profileOf().values, ...svcH(3, 0, 0) } });
+    // P5 (born 1990) is over the normal band, so the band of the home guards applies (O4).
+    const p5 = profileOf({ birth_date: '1990-06-15' });
+    const draft = view({
+      profile: p5,
+      fieldValues: { ...p5.values, ...svcH(3, 0, 0) },
+      birthDate: '1990-06-15',
+    });
     expect(ruleItem(draft, 'min_service')).toMatchObject({
       text: GENERIC_RULE_TEXT,
       value: null,
@@ -259,9 +265,12 @@ describe('buildDraftView', () => {
     // A frozen object that inherits the parsed configuration: the engine reads it as parsed, but
     // the text of the extra rule cannot be made (the option X does not exist).
     const rules = Object.freeze(
-      Object.assign(Object.create(CONS.rules) as RuleConfig, {
-        eligibility: { rules: [...CONS.rules.eligibility.rules, extra] },
-      }),
+      Object.create(CONS.rules, {
+        eligibility: {
+          enumerable: true,
+          value: { rules: [...CONS.rules.eligibility.rules, extra] },
+        },
+      }) as RuleConfig,
     );
     expect(evaluateCandidate(rules, 'x', {}).rules.map((rule) => rule.ruleId)).toContain(
       't_no_text',
