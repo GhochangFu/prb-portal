@@ -208,6 +208,12 @@ describe('the drive list', () => {
       version: 2,
       edit(config) {
         config.closesAt = '2024-04-12T23:59:59+05:30';
+        // The edit window starts after the new close (a rule of the loader).
+        config.editWindow = {
+          opensAt: '2024-04-15T00:00:00+05:30',
+          closesAt: '2024-04-21T23:59:59+05:30',
+          maxEdits: 1,
+        };
         const age = (config.rules as { age: { bands: { id: string; maxYears: number }[] } }).age;
         const band = age.bands.find((entry) => entry.id === 'g_mf');
         if (band === undefined) throw new Error('no band g_mf');
