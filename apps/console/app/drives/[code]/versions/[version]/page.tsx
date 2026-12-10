@@ -82,7 +82,7 @@ function detailRows(view: VersionView): { label: string; value: ReactNode }[] {
       label: DRIVE_TEXT.publishRequestedByLabel,
       value: step(view.publishedBy, view.publishedAt),
     },
-    { label: DRIVE_TEXT.liveSinceLabel, value: timeOrNone(view.liveAt) },
+    { label: DRIVE_TEXT.wentLiveLabel, value: timeOrNone(view.liveAt) },
     { label: DRIVE_TEXT.contentHashLabel, value: <code>{view.contentHash}</code> },
   ];
 }

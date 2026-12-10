@@ -1,7 +1,8 @@
 // The versions of 1 drive, highest version first (R1-29, the version list of the drive page). A
 // state is a word. A Bengali text (a name of a staff member) is in an element with lang="bn". The
-// time of the publish request and the live time are 2 columns: a version that waits for the
-// re-check approval has a publish request, but it is not live.
+// time of the publish request and the time the version went live are 2 columns: a version that
+// waits for the re-check approval has a publish request, but it never went live ("None"). A
+// superseded version keeps the time it went live; its state word says it is replaced.
 import { DataTable } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { PersonView, VersionEntry } from '../../lib/admin-api.server';
@@ -40,7 +41,7 @@ export function VersionTable({
         { key: 'prepared', label: DRIVE_TEXT.preparedByColumn },
         { key: 'decided', label: DRIVE_TEXT.decidedByColumn },
         { key: 'requested', label: DRIVE_TEXT.publishRequestedColumn },
-        { key: 'live', label: DRIVE_TEXT.liveSinceColumn },
+        { key: 'live', label: DRIVE_TEXT.wentLiveColumn },
       ]}
       rows={versions.map((entry) => ({
         version: (
