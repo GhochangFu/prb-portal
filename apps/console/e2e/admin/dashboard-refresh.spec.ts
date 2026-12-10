@@ -189,3 +189,37 @@ test('TC-R1-24-59 (refresh) the old-figures notice shows when the automatic refr
   await expect.poll(() => figureOf(page, 'Applications')).toBe('165');
   await world.grantStatisticsRead();
 });
+
+test('TC-R1-24-64 (refresh) the next automatic refresh comes 60 s after a click on "Refresh"', async ({
+  page,
+  world,
+}) => {
+  await world.seedST();
+  await world.seed('PA1');
+  await world.logIn(page, 'PA1');
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1_000);
+  await page.goto('/dashboard?drive=kpsi26');
+  const refresh = page.getByRole('button', { name: 'Refresh' });
+  await expect(refresh).toBeVisible();
+  const requests = collectStatisticsRequests(page);
+
+  // A click 40 s after the load.
+  await page.clock.runFor(40_000);
+  const clicked = page.waitForResponse((res) => isStatisticsRequest(res.request()));
+  await refresh.click();
+  expect((await clicked).status()).toBe(200);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.headers()['x-prb-background']).toBeUndefined();
+
+  // 60 s after the load (20 s after the click): no automatic refresh.
+  await page.clock.runFor(59_000);
+  expect(requests).toHaveLength(1);
+  // 60 s after the click: the automatic refresh.
+  const answer = page.waitForResponse((res) => isStatisticsRequest(res.request()));
+  await page.clock.runFor(1_000);
+  expect((await answer).status()).toBe(200);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.headers()['x-prb-background']).toBe('1');
+});
