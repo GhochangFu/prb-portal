@@ -50,7 +50,7 @@ for (const viewport of [V1280, V390]) {
         fonts.push({ url: response.url(), status: response.status() });
       }
     });
-    await page.goto('/');
+    await page.goto('/sign-in');
     await page.waitForLoadState('networkidle');
     const origin = new URL(page.url()).origin;
     expect(requests.length).toBeGreaterThan(0);

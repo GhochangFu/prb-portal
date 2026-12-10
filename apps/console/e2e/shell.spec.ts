@@ -19,7 +19,7 @@ test('TC-R1-38-29 (console) with no JavaScript at 320 px the display buttons sho
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: V320 });
   const page = await context.newPage();
-  await page.goto(`${BASE_URL}/`);
+  await page.goto(`${BASE_URL}/sign-in`);
   await expect(page.locator('.rb-display-toggle')).toBeHidden();
   await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
   // Signed out, the console has no side nav (TC-R1-38-70); the unit and CSS tests cover the
@@ -36,13 +36,11 @@ test.describe('console shell, signed out', () => {
   test('TC-R1-38-70 shows the signed-out console shell with no function, no drive and no staff', async ({
     page,
   }) => {
-    const res = await page.goto('/');
+    const res = await page.goto('/sign-in');
     expect(res?.status()).toBe(200);
     await expect(page).toHaveTitle('WBPRB Admin Console');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'WBPRB Admin Console' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 
     const brand = page.getByRole('banner').getByRole('link', { name: /Admin console/ });
     await expect(brand).toBeVisible();
@@ -76,7 +74,9 @@ test.describe('console shell, signed out', () => {
   test('TC-R1-38-32 (console) a path with no page gives 404 in the shell with no technical detail', async ({
     page,
   }) => {
-    const res = await page.goto('/no-such-page');
+    // Signed out, a path with no page is a session page: 303 to /sign-in (R1-24 proxy.ts). A path
+    // under /view/ has no page for the browser in each state.
+    const res = await page.goto('/view/no-such-page');
     expect(res?.status()).toBe(404);
     await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeVisible();
     await expect(page.getByRole('contentinfo')).toContainText('For staff of the Board only');
@@ -95,7 +95,7 @@ test.describe('console shell, signed out', () => {
   test('TC-R1-38-86 (console) has no language switch and nothing in Hindi', async ({ page }) => {
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
-    await page.goto('/');
+    await page.goto('/sign-in');
     await page.waitForLoadState('networkidle');
     await expect(page.getByRole('group', { name: 'Language' })).toHaveCount(0);
     await expect(page.locator('[hreflang="hi"], [lang="hi"]')).toHaveCount(0);
@@ -113,7 +113,7 @@ test.describe('console shell, signed out', () => {
     page,
   }) => {
     const cspMessages = collectCspMessages(page);
-    const res = await page.goto('/');
+    const res = await page.goto('/sign-in');
     await page.waitForLoadState('networkidle');
     // Each display button posts the form; the page loads again after the 303.
     for (const name of ['A+ Larger text', 'High contrast']) {
@@ -122,7 +122,7 @@ test.describe('console shell, signed out', () => {
           (response) =>
             response.request().resourceType() === 'document' &&
             response.request().method() === 'GET' &&
-            new URL(response.url()).pathname === '/',
+            new URL(response.url()).pathname === '/sign-in',
         ),
         page.getByRole('button', { name }).click(),
       ]);
@@ -155,7 +155,7 @@ test.describe('console shell, signed out', () => {
           fontResponses.push({ url: response.url(), status: response.status() });
         }
       });
-      await page.goto('/');
+      await page.goto('/sign-in');
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.waitForLoadState('networkidle');
 
@@ -193,7 +193,7 @@ test.describe('console shell at 320 px', () => {
     page,
   }) => {
     await context.addCookies(displayCookies({ size: '120' }));
-    await page.goto('/');
+    await page.goto('/sign-in');
     await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
@@ -212,13 +212,13 @@ test.describe('TC-R1-38-75 (console) axe on the console shell', () => {
     }) => {
       await context.addCookies(displayCookies({ theme }));
       await page.setViewportSize(V1280);
-      await page.goto('/');
+      await page.goto('/sign-in');
       if (theme !== 'light')
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectNoAxeViolations(page);
 
       await page.setViewportSize(V320);
-      await page.goto('/');
+      await page.goto('/sign-in');
       await expectNoAxeViolations(page);
       // The signed-out console has no Menu button: only the display settings open at 320 px.
       await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
