@@ -268,6 +268,25 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       args: [],
     },
   ],
+  // R1-50 (0011_candidate_unlink): an unlink is set 1 time (before update of the 4 unlink
+  // columns, for each row).
+  candidate_link: [
+    {
+      name: 'candidate_link_unlink_once',
+      enabled: 'O',
+      type: 19,
+      row: true,
+      before: true,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'candidate_link_unlink_once',
+      qual: false,
+      columns: 4,
+      args: [],
+    },
+  ],
   // R1-10: the version record accepts INSERT only (before update, delete or truncate, for each
   // statement).
   drive_config_version: [

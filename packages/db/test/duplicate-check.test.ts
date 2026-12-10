@@ -300,6 +300,10 @@ describe('R1-08 the central duplicate check tables', () => {
           { name: 'audit_delete_guard', enabled: 'O', args: '' },
           { name: 'audit_row', enabled: 'O', args: 'id\\000' },
           { name: 'audit_truncate', enabled: 'O', args: '' },
+          // R1-50 (0011): an unlink is set 1 time.
+          ...(table === 'candidate_link'
+            ? [{ name: 'candidate_link_unlink_once', enabled: 'O', args: '' }]
+            : []),
         ]);
       }
       const index = await client.query(

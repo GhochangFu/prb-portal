@@ -22,3 +22,24 @@ alter table candidate_link
 -- entry, linked_at or linked_by.
 grant update (unlinked_at, unlinked_by, unlink_reason_code, unlink_reason)
   on candidate_link to prb_app;
+
+-- An unlink is set 1 time (item gate of R1-50): after the 4 unlink columns are set, no login
+-- (also not the owner) can clear or change them, so an unlink cannot be undone and its reason
+-- cannot change. The function runs with the rights of the caller.
+create function candidate_link_unlink_once() returns trigger
+  language plpgsql set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if old.unlinked_at is not null
+     and (new.unlinked_at is distinct from old.unlinked_at
+       or new.unlinked_by is distinct from old.unlinked_by
+       or new.unlink_reason_code is distinct from old.unlink_reason_code
+       or new.unlink_reason is distinct from old.unlink_reason) then
+    raise exception using errcode = 'check_violation', message = 'candidate_link_unlink_once';
+  end if;
+  return new;
+end $$;
+revoke all on function candidate_link_unlink_once() from public;
+create trigger candidate_link_unlink_once before update of unlinked_at, unlinked_by,
+  unlink_reason_code, unlink_reason on candidate_link
+  for each row execute function candidate_link_unlink_once();
