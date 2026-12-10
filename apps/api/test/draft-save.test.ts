@@ -4,9 +4,10 @@
 // fields, writes the row and 1 audit event in the drive database, and gives the view. Equal values
 // write nothing; a version that is not the stored version gives 409.
 import { describe, expect, it } from 'vitest';
-import { expectError } from './account-world.js';
+import { eventsOf, expectError } from './account-world.js';
 import {
   APP,
+  BIG_SECTIONS,
   EDU_W,
   P1,
   P1_FORM,
@@ -16,6 +17,7 @@ import {
   SVC_H,
   SVC_N,
   T1,
+  bigEdit,
   bodyOf,
   call,
   draftRow,
@@ -347,6 +349,37 @@ describe('the save of a section of an application draft', () => {
       (await driveRows(w, 't_text_2024', 'application_draft')).map((row) => row.candidate_id),
     ).toEqual([p1.id]);
     expect(await driveRows(w, DBW, 'application_draft')).toEqual([]);
+  });
+
+  it('R1-14 review: a save that makes the draft larger than 64 KiB gives 422 draft_too_large; nothing is written', async () => {
+    const w = world();
+    setClock(w, T1);
+    await testDrive(w, 't_big_2024', bigEdit);
+    const c = await w.c();
+    const p1 = await cand(w, c, P1);
+    expect((await start(c, p1.cookie, 't_big_2024')).status).toBe(201);
+    // 1900 characters of 4 bytes each: about 7600 bytes for each field, 15 KiB for each section.
+    const long = '\u{1F600}'.repeat(1900);
+    let version = 1;
+    for (const id of BIG_SECTIONS.slice(0, 4)) {
+      const res = await saveSection(c, p1.cookie, 't_big_2024', id, version, {
+        [`${id}_a`]: long,
+        [`${id}_b`]: long,
+      });
+      expect(res.status, `${id} ${res.text.slice(0, 200)}`).toBe(200);
+      version = bodyOf(res).version as number;
+    }
+    const before = await draftRow(w, 't_big_2024', p1.id);
+    const events = (await driveEvents(w, 't_big_2024')).length;
+
+    const res = await saveSection(c, p1.cookie, 't_big_2024', 'big5', version, {
+      big5_a: long,
+      big5_b: long,
+    });
+    expectError(res, 422, 'draft_too_large');
+    expect(await draftRow(w, 't_big_2024', p1.id)).toStrictEqual(before);
+    expect(await driveEvents(w, 't_big_2024')).toHaveLength(events);
+    expect(eventsOf(c, 'application_draft_failed')).toEqual([]);
   });
 
   it('TC-R1-14-27 the values of hidden fields are dropped', async () => {

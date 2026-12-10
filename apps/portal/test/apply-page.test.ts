@@ -232,6 +232,25 @@ describe('the states of the application page with no form', () => {
     });
   });
 
+  it('R1-14 review: a save refused with draft_too_large gives the too-long text in each language', async () => {
+    loadDraft.mockResolvedValue({ status: 'ok', value: draftView() });
+    vi.mocked(client.saveDraftSection).mockResolvedValue({ status: 'too_large' });
+    for (const [lang, text] of [
+      ['en', 'Your answers are too long to save. Make some answers shorter and try again.'],
+      ['bn', 'আপনার উত্তরগুলি সংরক্ষণের জন্য খুব বড়। কিছু উত্তর ছোট করে আবার চেষ্টা করুন।'],
+    ] as const) {
+      const view = show(await applyPage(lang, CODE, undefined));
+      const form = view.container.querySelector('form');
+      if (form === null) throw new Error('no form');
+      fireEvent.submit(form);
+      await waitFor(() => {
+        expect(view.container.textContent).toContain(text);
+      });
+      expect(view.container.textContent).not.toContain('We could not save this step.');
+      cleanup();
+    }
+  });
+
   it('TC-R1-14-62 (page) (gate) a save refused with profile_incomplete: the sections and the link to the profile', async () => {
     loadDraft.mockResolvedValue({ status: 'ok', value: draftView() });
     vi.mocked(client.saveDraftSection).mockResolvedValue({

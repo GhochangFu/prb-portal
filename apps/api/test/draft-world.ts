@@ -300,6 +300,26 @@ export function textEdit(config: JsonObject): void {
   );
 }
 
+// t_big_2024 (R1-14 review): 5 more sections `big1`..`big5`, each with 2 optional text fields of
+// at most 2000 characters. 5 full sections are more than the size limit of a draft (64 KiB).
+export const BIG_SECTIONS = ['big1', 'big2', 'big3', 'big4', 'big5'] as const;
+export function bigEdit(config: JsonObject): void {
+  const form = formOf(config);
+  for (const id of BIG_SECTIONS) {
+    form.sections.push({ id, title: { en: `Notes ${id}`, bn: `টীকা ${id}` } });
+    for (const part of ['a', 'b']) {
+      form.fields.push({
+        id: `${id}_${part}`,
+        section: id,
+        type: 'text',
+        maxLength: 2000,
+        required: false,
+        label: { en: `Note ${id} ${part}`, bn: `টীকা ${id} ${part}` },
+      });
+    }
+  }
+}
+
 // Takes the code out of the values of each condition on the field.
 function dropValue(node: unknown, field: string, code: string): void {
   if (Array.isArray(node)) {

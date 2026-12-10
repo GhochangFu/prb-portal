@@ -217,6 +217,11 @@ describe('the save of a section in the browser', () => {
     await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
       status: 'unavailable',
     });
+    // R1-14 review: the draft would be larger than its size limit.
+    answerAll(422, { error: 'draft_too_large', requestId: 'r' });
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'too_large',
+    });
     for (const [status, body] of [
       [200, { ...draftView(), version: 0 }],
       [422, { error: 'draft_invalid', requestId: 'r' }],
