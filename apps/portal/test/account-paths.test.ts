@@ -1,8 +1,9 @@
 // The paths of the account screens (lib/account-paths.ts, lib/no-store-paths.ts) and the portal
 // setting OTP_MAX_TRIES (lib/portal-env.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isFlowPath, logInHrefFor, parseNotice } from '../lib/account-paths.js';
+import { ACCOUNT_ROUTES, isFlowPath, logInHrefFor, parseNotice } from '../lib/account-paths.js';
 import { isAccountPath } from '../lib/no-store-paths.js';
+import { safeReturnTo } from '../lib/return-to.js';
 import { otpMaxTries } from '../lib/portal-env.js';
 
 afterEach(() => {
@@ -62,6 +63,32 @@ describe('the paths of the account screens', () => {
     }
     for (const path of ['/', '/bn', '/profile', '/account', '/log-in/x', '/bn/bn/log-in']) {
       expect(isAccountPath(path), path).toBe(false);
+    }
+  });
+
+  it('TC-R1-44-77 (paths) the no-store list, the flow pages and the return path agree with ACCOUNT_ROUTES', () => {
+    const routes = Object.values(ACCOUNT_ROUTES);
+    expect(routes).toHaveLength(7);
+    for (const route of routes) {
+      for (const lang of ['en', 'bn'] as const) {
+        const path = lang === 'bn' ? `/bn${route}` : route;
+        expect(isAccountPath(path), path).toBe(true);
+        // A brand-only page is never a return path (no loop).
+        if (isFlowPath(path)) expect(safeReturnTo(path, lang), path).not.toBe(path);
+      }
+    }
+    // The log-in never returns to a page of the account flows, only to a contact change page.
+    const flows: readonly string[] = [
+      ACCOUNT_ROUTES.signUp,
+      ACCOUNT_ROUTES.signUpDone,
+      ACCOUNT_ROUTES.logIn,
+      ACCOUNT_ROUTES.logOut,
+      ACCOUNT_ROUTES.resetPassword,
+    ];
+    for (const route of routes) {
+      const refused = flows.includes(route);
+      expect(safeReturnTo(route, 'en') !== route, route).toBe(refused);
+      expect(safeReturnTo(`/bn${route}`, 'bn') !== `/bn${route}`, `/bn${route}`).toBe(refused);
     }
   });
 
