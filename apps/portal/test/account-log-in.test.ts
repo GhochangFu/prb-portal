@@ -173,6 +173,9 @@ describe('the log-in form', () => {
     await submit(container);
     expect(api.logIn).not.toHaveBeenCalled();
     expect(alertBox(container)?.textContent).toContain(LOGIN_FAILED);
+    // The same answer as a refused log-in: the password field is empty (TC-R1-44-42, -78).
+    expect(input(container, 'password').value).toBe('');
+    expect(input(container, 'login').value).toBe('9876500001');
 
     // A 400 of C gives the same text, never the text of account.error.badRequest.
     api.logIn.mockResolvedValueOnce(BAD_REQUEST);
