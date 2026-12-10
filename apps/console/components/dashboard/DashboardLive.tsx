@@ -75,6 +75,10 @@ export function DashboardLive({
           return;
         } else if (!background) {
           setView({ kind: 'error' });
+        } else {
+          // A failed automatic refresh keeps the figures, but the time of the check moves on: the
+          // old-figures notice shows when the figures are older than 300 s.
+          setShownAt(new Date().toISOString());
         }
       } finally {
         running.current = false;
