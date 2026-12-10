@@ -450,10 +450,6 @@ describe('R1-08 the central duplicate check tables', () => {
       email: 'ananya.mandal@example.test',
     });
     await seedAccounts([c1, c2]);
-    const update = (set: string): Promise<unknown> =>
-      asMigrator((client) =>
-        client.query(`update candidate_profile set ${set} where account_id = $1`, [c1.id]),
-      );
     const workInserts = async (): Promise<number> =>
       withAdmin(world, CENTRAL, async (client) => {
         const result = await client.query<{ n: number }>(
@@ -469,16 +465,40 @@ describe('R1-08 the central duplicate check tables', () => {
       ),
     );
     expect(await workRows(), 'new father, no mother').toHaveLength(1);
-    await update("mother_name = 'MITA MONDAL'");
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
     expect(await workRows(), 'new mother').toHaveLength(2);
     expect(await workInserts(), 'the audit rows of the work rows').toBe(2);
-    await update("mother_name = 'MITA MONDAL'");
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
     expect(await workRows(), 'the same mother').toHaveLength(2);
-    await update("father_name = 'SUBRATA MANDAL', mother_name = 'MITA MANDAL'");
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set father_name = 'SUBRATA MANDAL', mother_name = 'MITA MANDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
     expect(await workRows(), 'both new in 1 statement').toHaveLength(3);
-    await update('mother_name = null');
+    await asMigrator((client) =>
+      client.query('update candidate_profile set mother_name = null where account_id = $1', [
+        c1.id,
+      ]),
+    );
     expect(await workRows(), 'mother null').toHaveLength(3);
-    await update("mother_name = 'MITA MONDAL'");
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
     expect(await workRows(), 'a mother again').toHaveLength(4);
     await asMigrator((client) =>
       client.query(
