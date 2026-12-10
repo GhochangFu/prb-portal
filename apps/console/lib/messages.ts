@@ -25,6 +25,40 @@ export const TEXT = {
   enterCode: 'Enter the 6-digit code',
   codeFormat: 'Enter the 6-digit code from your authenticator app',
   passwordsDiffer: 'The 2 new passwords are not the same.',
+  actionFailed: 'The action cannot be done now. Try again later.',
+  versionChanged:
+    'This version changed while you looked at it. The page now shows its current state.',
+  ownVersion: 'You prepared this version. Another super admin must approve it.',
+  notNewer: 'Only a version higher than the published version can be published.',
+  reasonRequired: 'Enter the reason for the refusal',
+  reasonTooLong: 'The reason must be 1000 characters or fewer',
+  recheckUnavailable:
+    'The applications cannot be checked now. Nothing has changed. Try again later.',
+  recheckStale:
+    'The applications changed after the list was made. A super admin must publish the version again to make a new list.',
+  candidatesFailed: 'The test candidates do not pass with this version. It cannot be approved.',
+  candidatesMissing:
+    'This version has no test candidates. Record it again with its test candidate file.',
+  driveNotReady: 'This drive is not ready.',
+  versionUnreadable: 'This version cannot be read. Tell the technical team.',
+  changedObject: 'Changed (see the configuration file)',
+  cutList: 'The first 1000 are shown.',
+  notSet: 'Not set',
+  noFeeRule: 'No fee rule applies',
+  noEsahajFee: 'No e-Sahaj fee applies',
+  noFee: 'No fee is shown',
+  noChange: 'No change',
+  notShown: 'Not shown',
+  yes: 'Yes',
+  no: 'No',
+  stateUnknown: 'Unknown',
+  noticePrepared: 'The version is prepared. Another super admin must approve it.',
+  noticeApproved: 'The version is approved.',
+  noticeRefused: 'The version is refused.',
+  noticeAwaitingRecheck:
+    'The version is published. The list of applications waits for the approval of a PRB admin.',
+  noticeRecheckApproved: 'The re-check is approved. The version is published.',
+  noticeRecheckRefused: 'The re-check is refused.',
 } as const;
 
 /** The message of a 429: the wait in minutes, rounded up. It does not say what is locked. */

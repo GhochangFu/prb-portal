@@ -1,0 +1,173 @@
+// The texts and the formats of the drive configuration screens (R1-29). It reads no setting and
+// makes no call: the pages and the action route use these functions. The money format is
+// formatPaise of @prb/ui (no second copy). No message shows a code of the API or a detail (§16).
+import { formatPaise } from '@prb/ui';
+import { TEXT } from './messages';
+import { langOf } from './navigation';
+
+/** The notices that the pages show after an action. The query of the page has the closed list. */
+export type DriveNotice =
+  | 'prepared'
+  | 'approved'
+  | 'refused'
+  | 'awaiting_recheck'
+  | 'recheck_approved'
+  | 'recheck_refused'
+  | 'changed'
+  | 'in_progress'
+  | 'not_newer'
+  | 'own_version'
+  | 'reason_required'
+  | 'reason_too_long'
+  | 'recheck_stale'
+  | 'candidates_missing'
+  | 'candidates_failed'
+  | 'not_ready'
+  | 'unreadable';
+
+const MESSAGE_OF_CODE: Readonly<Record<string, string>> = {
+  invalid_state: TEXT.versionChanged,
+  content_changed: TEXT.versionChanged,
+  version_not_newer: TEXT.notNewer,
+  approver_is_preparer: TEXT.ownVersion,
+  reason_required: TEXT.reasonRequired,
+  reason_too_long: TEXT.reasonTooLong,
+  recheck_unavailable: TEXT.recheckUnavailable,
+  recheck_stale: TEXT.recheckStale,
+  test_candidates_failed: TEXT.candidatesFailed,
+  test_candidates_missing: TEXT.candidatesMissing,
+  drive_not_ready: TEXT.driveNotReady,
+  version_unreadable: TEXT.versionUnreadable,
+};
+
+function isVersionNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 999_999;
+}
+
+/**
+ * The text of a failed action. The text depends only on the code of the error (and the version of
+ * `version_in_progress`, when it is a whole number): never on the status or on other values of the
+ * body. A network error and each other error give the general text.
+ */
+export function actionMessage(
+  failure: { status: number; error?: unknown; version?: unknown } | { network: true },
+): string {
+  if (!('status' in failure)) return TEXT.actionFailed;
+  const { error } = failure;
+  if (typeof error !== 'string') return TEXT.actionFailed;
+  if (error === 'version_in_progress') {
+    return isVersionNumber(failure.version)
+      ? `Version ${failure.version} of this drive is in progress. Finish or refuse it first.`
+      : TEXT.actionFailed;
+  }
+  return Object.hasOwn(MESSAGE_OF_CODE, error)
+    ? (MESSAGE_OF_CODE[error] as string)
+    : TEXT.actionFailed;
+}
+
+const NOTICE_OF_CODE: Readonly<Record<string, DriveNotice>> = {
+  invalid_state: 'changed',
+  content_changed: 'changed',
+  version_not_newer: 'not_newer',
+  approver_is_preparer: 'own_version',
+  reason_required: 'reason_required',
+  reason_too_long: 'reason_too_long',
+  recheck_stale: 'recheck_stale',
+  test_candidates_missing: 'candidates_missing',
+  test_candidates_failed: 'candidates_failed',
+  drive_not_ready: 'not_ready',
+  version_unreadable: 'unreadable',
+};
+
+/**
+ * The notice of a page for the answer of the admin group, or null when the answer needs a plain
+ * page (status 500 or 503, a 401, each other 403, an answer that is not known).
+ */
+export function noticeOf(
+  status: number,
+  body: unknown,
+): { notice: DriveNotice; version?: number } | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { error, version } = body as { error?: unknown; version?: unknown };
+  if (typeof error !== 'string') return null;
+  if (status === 409 && error === 'version_in_progress') {
+    return isVersionNumber(version) ? { notice: 'in_progress', version } : null;
+  }
+  const known = [403, 409, 422].includes(status) && Object.hasOwn(NOTICE_OF_CODE, error);
+  return known ? { notice: NOTICE_OF_CODE[error] as DriveNotice } : null;
+}
+
+const STATE_WORDS: Readonly<Record<string, string>> = {
+  recorded: 'Recorded',
+  prepared: 'Prepared',
+  approved: 'Approved',
+  refused: 'Refused',
+  awaiting_recheck: 'Waiting for re-check approval',
+  recheck_refused: 'Re-check refused',
+  published: 'Published',
+  superseded: 'Replaced',
+};
+
+/** The word of a publish state. A state that is not known shows "Unknown". */
+export function stateWord(state: string): string {
+  return Object.hasOwn(STATE_WORDS, state) ? (STATE_WORDS[state] as string) : TEXT.stateUnknown;
+}
+
+/** A fee in paise as rupees, or the text of a fee code. */
+export function formatFee(fee: number | { code: string }): string {
+  if (typeof fee === 'number') return formatPaise(fee);
+  if (fee.code === 'no_fee_rule') return TEXT.noFeeRule;
+  if (fee.code === 'no_esahaj_fee') return TEXT.noEsahajFee;
+  return TEXT.noFee;
+}
+
+/** The difference of 2 fees: "10 rupees higher", "No change"; null: a fee is a code. */
+export function formatFeeDifference(paise: number | null): string {
+  if (paise === null) return TEXT.notShown;
+  if (paise === 0) return TEXT.noChange;
+  return `${formatPaise(Math.abs(paise))} ${paise > 0 ? 'higher' : 'lower'}`;
+}
+
+const IST_DATE_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  hour12: true,
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+/** '31 March 2024, 11:59:59 pm IST'. No value: "Not set". */
+export function formatIstDateTime(value: string | null): string {
+  if (value === null) return TEXT.notSet;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return TEXT.notSet;
+  const parts = IST_DATE_TIME.formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  const period = part('dayPeriod').toLowerCase();
+  return `${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')}:${part('second')} ${period} IST`;
+}
+
+/** A value of a change as a text. An object or a list never shows as raw JSON. */
+export function formatChangeValue(value: unknown): { text: string; lang?: 'bn' } {
+  if (value === null || value === undefined) return { text: TEXT.notSet };
+  if (typeof value === 'string') {
+    const lang = langOf(value);
+    return lang === undefined ? { text: value } : { text: value, lang };
+  }
+  if (typeof value === 'number') return { text: String(value) };
+  if (typeof value === 'boolean') return { text: value ? TEXT.yes : TEXT.no };
+  return { text: TEXT.changedObject };
+}
+
+/** The most code points of a reason (the admin group checks the same limit). */
+export const REASON_MAX = 1000;
+
+/** The error of a reason of a refusal: empty or only white space, or more than 1000 code points. */
+export function reasonError(text: string): 'reason_required' | 'reason_too_long' | null {
+  if (text.trim() === '') return 'reason_required';
+  return Array.from(text).length > REASON_MAX ? 'reason_too_long' : null;
+}

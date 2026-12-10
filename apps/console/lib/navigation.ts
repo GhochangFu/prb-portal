@@ -6,7 +6,7 @@ import { allows, type GrantView, type Target } from '@prb/staff/catalogue';
 import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 
 /** The functions that have a page. Later items add their keys. */
-export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard'];
+export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard', 'drives'];
 
 export interface MeLike {
   role: string;
@@ -22,7 +22,7 @@ export interface MeLike {
 /** The permission of each key, or the role `super_admin` for the keys with no code yet. */
 const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }> = {
   dashboard: 'dashboard.read',
-  drives: { role: 'super_admin' },
+  drives: 'config.read',
   seats: { role: 'super_admin' },
   helpdesk: 'helpdesk.search',
   payments: 'payment.reconcile',
