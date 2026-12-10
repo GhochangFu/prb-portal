@@ -1,7 +1,9 @@
-// The answers and the input checks of the routes of the configuration publish (R1-29, design §8.3,
-// §8.4, §16). The drive code and the version go to the store only after the pattern check. A query
-// key that the route does not know, or a repeated key, gives 400.
+// The answers, the bodies and the input checks of the routes of the configuration publish (R1-29,
+// design §8.3, §8.4, §16). The drive code and the version go to the store only after the pattern
+// check. A query key that the route does not know, or a repeated key, gives 400. The global
+// ValidationPipe refuses a body key that the route does not know, or a value of a wrong type (400).
 import { BadRequestException } from '@nestjs/common';
+import { IsOptional, IsString, Matches } from 'class-validator';
 import type { CompareSections, PublishState, TestCandidateReport } from '@prb/drive-config/publish';
 import type { Request } from 'express';
 
@@ -79,6 +81,48 @@ export interface CompareBody {
   to: number;
   identical: boolean;
   sections: CompareSections;
+}
+
+// The answer of a state change (routes 5 to 8).
+export interface StateBody {
+  driveCode: string;
+  version: number;
+  state: PublishState;
+}
+
+// The body of a prepare and of a publish. The reason is optional; the service refuses more than
+// 1000 code points (422 reason_too_long). The audit event has the reason.
+export class PrepareBody {
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
+}
+
+export class PublishBody {
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
+}
+
+// The body of an approval: the hash of the content that the approver saw (64 lower-case hex
+// characters, else 400) and an optional reason.
+export class ApproveBody {
+  @IsString()
+  @Matches(/^[0-9a-f]{64}$/)
+  contentHash!: string;
+
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
+}
+
+// The body of a refusal. A reason that is not a string gives 400. The service checks the text: no
+// reason, an empty reason or only white space gives 422 reason_required, more than 1000 code points
+// 422 reason_too_long.
+export class RefuseBody {
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
 }
 
 // The query of a route that has no query: each key gives 400.

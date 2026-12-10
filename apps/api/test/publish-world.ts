@@ -16,11 +16,8 @@ import {
   type DriveFileSet,
 } from '@prb/drive-config';
 import {
-  approveVersion,
   collectRecheck,
   planPublish,
-  prepareVersion,
-  publishFirst,
   storeRecheck,
   type CentralTables,
   type Trx,
@@ -157,8 +154,11 @@ export interface PublishWorld extends StaffWorld {
     path: string,
     options?: SendOptions,
   ): Promise<request.Response>;
-  // The steps of `P(code, n)`. They use the store functions of @prb/drive-config/publish in withAudit
-  // with the account as the actor (as the write routes do). A refusal fails the test.
+  // The steps of `P(code, n)` through the routes 5 to 8 with the session of the account (the
+  // approval with the stored hash of the version). An answer other than 200 fails the test. The
+  // publish of a corrigendum (a version after a published version) uses the store functions of
+  // @prb/drive-config/publish in withAudit with the account as the actor, until route 8 makes the
+  // re-check list.
   prepareAs(name: PublishName, code: string, version: number): Promise<void>;
   approveAs(name: PublishName, code: string, version: number): Promise<void>;
   publishAs(name: PublishName, code: string, version: number): Promise<void>;
@@ -449,6 +449,20 @@ export function usePublishWorld(): () => PublishWorld {
         return hash;
       });
 
+    // 1 write route with the session of the account. An answer other than 200 fails the test.
+    const act = async (
+      name: PublishName,
+      code: string,
+      version: number,
+      route: 'prepare' | 'approve' | 'publish',
+      body: object,
+    ): Promise<void> => {
+      const res = await w.send(name, 'post', `${versionOf(code, version)}/${route}`, { body });
+      if (res.status !== 200) {
+        throw new Error(`${route} ${code}/${String(version)}: ${String(res.status)} ${res.text}`);
+      }
+    };
+
     const w: PublishWorld = {
       ...base,
       M,
@@ -475,35 +489,16 @@ export function usePublishWorld(): () => PublishWorld {
         const cookie = name === null ? undefined : await w.cookie(name);
         return M.send(method, path, { ...options, ...(cookie === undefined ? {} : { cookie }) });
       },
-      prepareAs: (name, code, version) =>
-        step(name, 'drive_config.prepared', code, version, (trx) =>
-          prepareVersion(trx, {
-            driveCode: code,
-            version,
-            actorId: account(name).account.id,
-            now: base.now(),
-          }),
-        ),
+      prepareAs: (name, code, version) => act(name, code, version, 'prepare', {}),
       async approveAs(name, code, version) {
-        const contentHash = await hashOf(code, version);
-        await step(name, 'drive_config.approved', code, version, (trx) =>
-          approveVersion(trx, {
-            driveCode: code,
-            version,
-            actorId: account(name).account.id,
-            contentHash,
-            now: base.now(),
-          }),
-        );
+        await act(name, code, version, 'approve', { contentHash: await hashOf(code, version) });
       },
       async publishAs(name, code, version) {
         const actorId = account(name).account.id;
         const plan = await planPublish(db, { driveCode: code, version });
         if (!plan.ok) throw new Error(`publish plan refused: ${JSON.stringify(plan)}`);
         if (plan.kind === 'first') {
-          await step(name, 'drive_config.published', code, version, (trx) =>
-            publishFirst(trx, { driveCode: code, version, actorId, now: base.now() }),
-          );
+          await act(name, code, version, 'publish', {});
           return;
         }
         const run = await collectRecheck(fake, {

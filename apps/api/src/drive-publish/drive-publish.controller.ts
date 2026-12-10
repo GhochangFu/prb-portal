@@ -1,21 +1,28 @@
-// The read routes of the configuration publish in the admin group (R1-29, design §8.3, §8.4, §10,
-// §16). The drive list needs a staff session; the service checks the role and keeps only the
-// drives that config.read allows (planner decision P6). The other routes need config.read for the
-// drive of the path: StaffGuard checks it before the service runs. The input checks, in this order:
-// a query key that the route does not know, or a repeated key: 400; a drive code that does not
-// have the form of a drive code: 404 drive_not_found; a version that does not have the form of a
-// version: 400. The actor is the account that StaffGuard read for this request.
-import { Controller, Get, Inject, Param, Req } from '@nestjs/common';
+// The routes of the configuration publish in the admin group (R1-29, design §8.3, §8.4, §10, §16).
+// The drive list needs a staff session; the service checks the role and keeps only the drives that
+// config.read allows (planner decision P6). The other read routes need config.read for the drive
+// of the path, and the routes that change a state need config.publish for it: StaffGuard checks it
+// before the service runs. The input checks, in this order: a body key that the route does not
+// know, or a value of a wrong type: 400 (ValidationPipe); a query key that the route does not know,
+// or a repeated key: 400; a drive code that does not have the form of a drive code: 404
+// drive_not_found; a version that does not have the form of a version: 400; then the reason (422).
+// The actor is the account that StaffGuard read for this request.
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
 import { requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { RequirePermission, StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
 import {
+  ApproveBody,
+  PrepareBody,
+  PublishBody,
+  RefuseBody,
   noQuery,
   queryOf,
   type CompareBody,
   type DrivesBody,
+  type StateBody,
   type VersionBody,
   type VersionListBody,
 } from './drive-publish.dto.js';
@@ -65,5 +72,57 @@ export class DrivePublishController {
   compare(@Param('driveCode') driveCode: string, @Req() req: Request): Promise<CompareBody> {
     const query = queryOf(req, ['from', 'to']);
     return this.publish.compare(callOf(req), driveCode, query);
+  }
+
+  @RequirePermission('config.publish', { kind: 'drive', drive: 'driveCode' })
+  @Post(':driveCode/versions/:version/prepare')
+  @HttpCode(200)
+  prepare(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Body() body: PrepareBody,
+    @Req() req: Request,
+  ): Promise<StateBody> {
+    noQuery(req);
+    return this.publish.prepare(callOf(req), driveCode, version, body);
+  }
+
+  @RequirePermission('config.publish', { kind: 'drive', drive: 'driveCode' })
+  @Post(':driveCode/versions/:version/approve')
+  @HttpCode(200)
+  approve(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Body() body: ApproveBody,
+    @Req() req: Request,
+  ): Promise<StateBody> {
+    noQuery(req);
+    return this.publish.approve(callOf(req), driveCode, version, body);
+  }
+
+  @RequirePermission('config.publish', { kind: 'drive', drive: 'driveCode' })
+  @Post(':driveCode/versions/:version/refuse')
+  @HttpCode(200)
+  refuse(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Body() body: RefuseBody,
+    @Req() req: Request,
+  ): Promise<StateBody> {
+    noQuery(req);
+    return this.publish.refuse(callOf(req), driveCode, version, body);
+  }
+
+  @RequirePermission('config.publish', { kind: 'drive', drive: 'driveCode' })
+  @Post(':driveCode/versions/:version/publish')
+  @HttpCode(200)
+  publishVersion(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Body() body: PublishBody,
+    @Req() req: Request,
+  ): Promise<StateBody> {
+    noQuery(req);
+    return this.publish.publish(callOf(req), driveCode, version, body);
   }
 }

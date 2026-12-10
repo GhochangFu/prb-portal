@@ -1,11 +1,13 @@
 // The configuration publish of the admin group (R1-29, design §8.3, §8.4, §10, §14, §16): the drive
 // list of the console, the versions of a drive with their publish states, 1 version with the result
-// of its stored test candidates, and the readable compare of 2 versions. The publish store reads
-// and changes the tables (no SQL here); the staff names come from findStaffById of @prb/staff
-// (planner decision P5). Each read is 1 withAudit with no data change
-// (design §14 point 1): 1 audit event and 0 change rows. A refusal throws in the callback, so it
-// writes no event. A drive code that does not have the form of a drive code gives 404 with no query
-// and no audit context. A database error gives 1 log line and 500 with no detail.
+// of its stored test candidates, the readable compare of 2 versions, and the state changes prepare,
+// approve, refuse and publish. The publish store reads and changes the tables (no SQL here); the
+// staff names come from findStaffById of @prb/staff (planner decision P5). Each read is 1 withAudit
+// with no data change (design §14 point 1): 1 audit event and 0 change rows. Each state change is
+// 1 withAudit with the isolation read committed (the store takes the lock of the drive): the change
+// and 1 audit event. A refusal throws in the callback, so it writes no event. A drive code that
+// does not have the form of a drive code gives 404 with no query and no audit context. A database
+// error gives 1 log line and 500 with no detail.
 import {
   ForbiddenException,
   HttpException,
@@ -16,21 +18,29 @@ import {
 } from '@nestjs/common';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import {
+  approveVersion,
   compareVersions,
   listDriveStates,
   listVersions,
+  planPublish,
+  prepareVersion,
+  publishFirst,
   readVersionConfig,
+  refuseVersion,
   runTestCandidates,
   type ApplicationSource,
+  type CentralTables,
   type Db,
   type DriveStateEntry,
+  type Outcome,
   type Refusal,
+  type Trx,
   type VersionEntry,
 } from '@prb/drive-config/publish';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { PERMISSIONS, allows, findStaffById, type StaffAccount, type StaffGrant } from '@prb/staff';
-import type { Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../audit/request-audit.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
@@ -43,12 +53,18 @@ import {
   type DrivesBody,
   type Names,
   type Person,
+  type StateBody,
   type VersionBody,
   type VersionItem,
   type VersionListBody,
 } from './drive-publish.dto.js';
 
+// The tables of the store as a type that $extendTables of Kysely takes (an index signature).
+type Tables = { [K in keyof CentralTables]: CentralTables[K] };
+
 const PERMISSION = 'config.read';
+// The most code points of a reason (the audit log and the publish row have the same limit).
+const MAX_REASON = 1000;
 // The roles that have config.read (planner decision P6: route 1 has no drive in the path).
 const READ_ROLES: readonly string[] = PERMISSIONS[PERMISSION].roles;
 
@@ -90,6 +106,29 @@ function checkDriveCode(driveCode: string): void {
   if (!DRIVE_CODE_PATTERN.test(driveCode)) throw driveNotFound();
 }
 
+// An optional reason: null when there is none; 422 reason_too_long above 1000 code points. The text
+// is kept with no trim and no normalization.
+function optionalReason(reason: string | null | undefined): string | null {
+  if (reason === undefined || reason === null) return null;
+  if (Array.from(reason).length > MAX_REASON) {
+    throw new CodedHttpException(422, 'reason_too_long');
+  }
+  return reason;
+}
+
+// The reason of a route that needs one: no reason, an empty reason or only white space gives 422
+// reason_required.
+function requiredReason(reason: string | null | undefined): string {
+  const text = optionalReason(reason);
+  if (text === null || text.trim() === '') throw new CodedHttpException(422, 'reason_required');
+  return text;
+}
+
+// The audit object of a version.
+function objectOf(driveCode: string, version: number): { objectType: string; objectId: string } {
+  return { objectType: 'drive_config', objectId: `${driveCode}/${String(version)}` };
+}
+
 function iso(value: Date | null): string | null {
   return value === null ? null : value.toISOString();
 }
@@ -112,6 +151,8 @@ function driveItem(entry: DriveStateEntry): DriveItem {
 export class DrivePublishService {
   // The port to the applications (the re-check of a corrigendum).
   readonly source: ApplicationSource;
+  // The pool of the runtime with the types of the tables of the store (the write functions).
+  private readonly central: Kysely<CentralTables>;
 
   constructor(
     @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
@@ -119,6 +160,7 @@ export class DrivePublishService {
     @Optional() @Inject(APPLICATION_SOURCE) source?: ApplicationSource,
   ) {
     this.source = source ?? NO_APPLICATIONS;
+    this.central = runtime.db.$extendTables<Tables>();
   }
 
   // Route 1: the drives that config.read allows for the caller, in the order of the drive code. A
@@ -219,6 +261,177 @@ export class DrivePublishService {
           return { driveCode, from, to, identical: result.identical, sections: result.sections };
         },
       ),
+    );
+  }
+
+  // Route 5: a super admin prepares a recorded version (or a refused version again). The old state
+  // goes into the audit event: the service reads it before the transaction, and the store gives it
+  // again under the lock of the drive; a difference gives 409 invalid_state.
+  prepare(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    body: { reason?: string | null | undefined },
+  ): Promise<StateBody> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    const reason = optionalReason(body.reason);
+    return this.guarded(call, driveCode, version, async () => {
+      const list = await listVersions(this.central, driveCode);
+      if (!list.ok) throw this.refused(call, list, driveCode, version);
+      const before = list.versions.find((entry) => entry.version === version)?.state ?? 'recorded';
+      await this.change(
+        call,
+        driveCode,
+        version,
+        { action: 'drive_config.prepared', oldValue: { state: before }, reason },
+        async (trx) => {
+          const result = await prepareVersion(trx, {
+            driveCode,
+            version,
+            actorId: call.actor.id,
+            now: this.runtime.now(),
+          });
+          return result.ok && result.from !== before
+            ? { ok: false, code: 'invalid_state', state: result.from }
+            : result;
+        },
+        (result) => ({ state: 'prepared', contentHash: result.contentHash }),
+      );
+      return { driveCode, version, state: 'prepared' };
+    });
+  }
+
+  // Route 6: a second super admin approves the content with the hash of the body (the content that
+  // the approver saw). The stored test candidates must pass.
+  approve(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    body: { contentHash: string; reason?: string | null | undefined },
+  ): Promise<StateBody> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    const reason = optionalReason(body.reason);
+    const { contentHash } = body;
+    return this.guarded(call, driveCode, version, async () => {
+      await this.change(
+        call,
+        driveCode,
+        version,
+        {
+          action: 'drive_config.approved',
+          oldValue: { state: 'prepared' },
+          newValue: { state: 'approved', contentHash },
+          reason,
+        },
+        (trx) =>
+          approveVersion(trx, {
+            driveCode,
+            version,
+            actorId: call.actor.id,
+            contentHash,
+            now: this.runtime.now(),
+          }),
+      );
+      return { driveCode, version, state: 'approved' };
+    });
+  }
+
+  // Route 7: a second super admin refuses a prepared version with a reason.
+  refuse(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    body: { reason?: string | null | undefined },
+  ): Promise<StateBody> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    const reason = requiredReason(body.reason);
+    return this.guarded(call, driveCode, version, async () => {
+      await this.change(
+        call,
+        driveCode,
+        version,
+        {
+          action: 'drive_config.refused',
+          oldValue: { state: 'prepared' },
+          newValue: { state: 'refused' },
+          reason,
+          reasonRequired: true,
+        },
+        (trx) =>
+          refuseVersion(trx, {
+            driveCode,
+            version,
+            actorId: call.actor.id,
+            reason,
+            now: this.runtime.now(),
+          }),
+      );
+      return { driveCode, version, state: 'refused' };
+    });
+  }
+
+  // Route 8: a super admin publishes an approved version. The first version of a drive is live at
+  // once. A version after a published version (a corrigendum) needs the re-check of the
+  // applications; this route does not make it yet and gives 503 recheck_unavailable (temporary).
+  publish(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    body: { reason?: string | null | undefined },
+  ): Promise<StateBody> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    const reason = optionalReason(body.reason);
+    return this.guarded(call, driveCode, version, async () => {
+      const plan = await planPublish(this.central, { driveCode, version });
+      if (!plan.ok) throw this.refused(call, plan, driveCode, version);
+      if (plan.kind !== 'first') throw new CodedHttpException(503, 'recheck_unavailable');
+      await this.change(
+        call,
+        driveCode,
+        version,
+        {
+          action: 'drive_config.published',
+          oldValue: { state: 'approved', publishedVersion: null },
+          newValue: { state: 'published', publishedVersion: version },
+          reason,
+        },
+        (trx) =>
+          publishFirst(trx, {
+            driveCode,
+            version,
+            actorId: call.actor.id,
+            now: this.runtime.now(),
+          }),
+      );
+      return { driveCode, version, state: 'published' };
+    });
+  }
+
+  // 1 state change of a version: the store function and 1 audit event in 1 transaction with the
+  // isolation read committed. A refusal of the store throws in the callback (no audit event).
+  // newValue: the new value of the audit event from the result of the store (else the new value of
+  // the action).
+  private change<T>(
+    call: PublishCall,
+    driveCode: string,
+    version: number,
+    action: Pick<AuditAction, 'action' | 'oldValue' | 'newValue' | 'reason' | 'reasonRequired'>,
+    run: (trx: Trx) => Promise<Outcome<T>>,
+    newValue?: (result: T) => unknown,
+  ): Promise<T> {
+    return withAudit(
+      this.central,
+      call.auditOf({ ...action, ...objectOf(driveCode, version) }),
+      async (trx): Promise<T> => {
+        const result = await run(trx);
+        if (!result.ok) throw this.refused(call, result, driveCode, version);
+        return result;
+      },
+      { isolationLevel: 'read committed', ...(newValue === undefined ? {} : { newValue }) },
     );
   }
 
