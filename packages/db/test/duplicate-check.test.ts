@@ -215,7 +215,8 @@ describe('R1-08 the central duplicate check tables', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    expect(first.lines).toContain('central: applied 1');
+    // R1-29: the publish file (0011) sorts after the duplicate file.
+    expect(first.lines).toContain('central: applied 2');
     expect(first.lines).toContain(`  ${MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {

@@ -142,6 +142,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0008_drive_config_version',
         STAFF_ACCOUNT_MIGRATION,
         '0010_duplicate_check',
+        '0011_drive_config_publish',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });

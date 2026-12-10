@@ -184,6 +184,12 @@ describe('withAudit', () => {
         // R1-12: no right on commissionerate (no code of the API reads it).
         commissionerate: [],
         district: ['SELECT'],
+        // R1-29: UPDATE only on the state columns of the publish and the re-check (TC-R1-29-60 in
+        // @prb/db). No write on the test set.
+        drive_config_publish: both,
+        drive_config_recheck: both,
+        drive_config_recheck_item: both,
+        drive_config_test_set: ['SELECT'],
         drive_config_version: ['SELECT'],
         drive_database: ['SELECT'],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
@@ -215,6 +221,10 @@ describe('withAudit', () => {
         candidate_summary: [],
         commissionerate: ['SELECT'],
         district: ['SELECT'],
+        drive_config_publish: [],
+        drive_config_recheck: [],
+        drive_config_recheck_item: [],
+        drive_config_test_set: [],
         drive_config_version: [],
         drive_database: [],
         drive_statistic: [],
