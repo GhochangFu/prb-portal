@@ -125,7 +125,7 @@ async function seedST(): Promise<void> {
 
 async function statisticRows(): Promise<unknown[]> {
   return withAdmin(world, CENTRAL, async (client) => {
-    const found = await client.query(
+    const found = await client.query<Record<string, unknown>>(
       'select id::text as id, drive_code, stage, state, category, gender, district, post, application_count from drive_statistic order by id',
     );
     return found.rows;
