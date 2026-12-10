@@ -134,7 +134,9 @@ intent of each test case stays.
   section is `incomplete` and asks the value again.
 - **Configuration version (changed after the item gate).** A draft keeps the configuration
   version it started with; the read and the save use it. A new draft starts with the highest
-  recorded version (TC-R1-14-15). This replaces lead decision L7 (move at the next save), because
+  recorded version (TC-R1-14-15). The dates of the window are those of the current version for the
+  start, the read and the save: a new closing date applies to every draft at once (TC-R1-14-15 (d),
+  (e)). This replaces lead decision L7 (move at the next save), because
   design §8.4 says the system changes nothing before the PRB admin approves the corrigendum
   re-check.
 - **Allowed options (Q9).** `allowedOptions` in the DV stays: for a past drive with `A` and `B`
