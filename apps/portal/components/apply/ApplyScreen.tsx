@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDraft, loadDrives } from '../../lib/candidate-api.server';
 import { applyLogInHref } from '../../lib/drive-paths';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
+import { ApplyLive } from './ApplyLive';
 import { DocumentTitle } from './DocumentTitle';
 import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
@@ -83,8 +84,10 @@ export function ApplyScreen({
   });
   return (
     <ApplyFrame lang={lang} view={view} current={current}>
-      {allSaved ? <Notice tone="success">{t(lang, 'apply.allSaved')}</Notice> : null}
-      <SectionForm key={current} lang={lang} view={view} sectionId={current} />
+      <ApplyLive>
+        {allSaved ? <Notice tone="success">{t(lang, 'apply.allSaved')}</Notice> : null}
+        <SectionForm key={current} lang={lang} view={view} sectionId={current} />
+      </ApplyLive>
       {rows.length === 0 ? null : (
         <section className="rb-panel" aria-labelledby="rb-apply-eligibility">
           <div className="rb-panel-head">

@@ -12,11 +12,13 @@ import {
   type ProfileFormValues,
 } from '@prb/application/form';
 import type { ProfileSection } from '@prb/eligibility';
-import type { Lang } from '@prb/ui';
+import { t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { saveDraftSection } from '../../lib/candidate-api.client';
+import { focusSectionHeading, requestSettle, useAnnounce } from './ApplyLive';
+import { savedTimeOf } from './display';
 import { applyLogInHref, sectionHref } from '../../lib/drive-paths';
 import { readSectionValues } from './formValues';
 import { fieldErrorText } from './messages';
@@ -74,6 +76,7 @@ export function useDraftSave(options: {
 }): DraftSave {
   const { lang, view, sectionId, rules } = options;
   const router = useRouter();
+  const announce = useAnnounce();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
   const [notice, setNotice] = useState<'changed' | 'failed' | undefined>(undefined);
   const [profileMissing, setProfileMissing] = useState<readonly ProfileSection[] | undefined>(
@@ -117,16 +120,33 @@ export function useDraftSave(options: {
       values,
     });
     switch (result.status) {
-      case 'saved':
-        router.push(sectionHref(view.driveCode, nextSection(), lang));
+      case 'saved': {
+        const next = nextSection();
+        const saved = result.view;
+        const message = saved.sections.every((section) => section.state === 'complete')
+          ? t(lang, 'apply.allSaved')
+          : saved.savedAt === null
+            ? undefined
+            : t(lang, 'apply.savedAt', { time: savedTimeOf(saved.savedAt, lang) });
+        if (next === sectionId && saved.version === view.version) {
+          // The same section with the same version: no form mounts again.
+          focusSectionHeading();
+          if (message !== undefined) announce(message);
+        } else {
+          // The form of the section that comes takes the focus and announces the message.
+          requestSettle(message);
+        }
+        router.push(sectionHref(view.driveCode, next, lang));
         router.refresh();
         break;
+      }
       case 'invalid':
         show(result.fields);
         break;
       case 'changed':
         // The latest answers of the server replace the fields of this section.
         setNotice('changed');
+        requestSettle(t(lang, 'apply.changed'));
         router.replace(sectionHref(view.driveCode, sectionId, lang));
         router.refresh();
         break;

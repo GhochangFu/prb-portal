@@ -9,6 +9,7 @@ import { startDraft } from '../../lib/candidate-api.client';
 import { applyLogInHref } from '../../lib/drive-paths';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
+import { requestSettle } from './ApplyLive';
 
 export function StartButton({ lang, driveCode }: { lang: Lang; driveCode: string }): ReactElement {
   const router = useRouter();
@@ -21,8 +22,12 @@ export function StartButton({ lang, driveCode }: { lang: Lang; driveCode: string
     const result = await startDraft(driveCode);
     switch (result.status) {
       case 'started':
+        // The page shows the form; its heading takes the focus (the button is gone).
+        requestSettle();
+        router.refresh();
+        return;
       case 'refused':
-        // The page shows the form, or the cause of the refusal.
+        // The page shows the cause of the refusal.
         router.refresh();
         return;
       case 'unauthorized':

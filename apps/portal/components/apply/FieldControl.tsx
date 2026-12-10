@@ -98,12 +98,16 @@ export function FieldControl({
       );
     }
     case 'date':
+      // The date of birth comes from the profile: no date of the form is a birth date, so the
+      // parts have no bday token (WCAG 1.3.5).
       return (
         <DateOfBirth
           id={field.id}
           name={field.id}
           lang={lang}
           legend={label}
+          hint={hint}
+          autoComplete="off"
           error={error}
           required={field.required}
           defaultValue={dateParts(stored)}
