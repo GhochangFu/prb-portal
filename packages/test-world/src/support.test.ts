@@ -303,4 +303,14 @@ describe('the support of the test world', () => {
       await second.remove();
     }
   });
+
+  it('TC-R1-29-06 (world support) serverLog has the lines that the server wrote before the call', async () => {
+    // A LOG message goes to the server log with the default log_min_messages.
+    await withAdmin(world, 'postgres', (admin) =>
+      admin.query("do $$ begin raise log 'prb-world-support-log-line'; end $$"),
+    );
+    const log = await world.serverLog();
+    expect(log).toContain('prb-world-support-log-line');
+    expect(log).toContain('database system is ready to accept connections');
+  });
 });
