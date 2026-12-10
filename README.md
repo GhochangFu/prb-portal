@@ -195,6 +195,10 @@ is in [The admin console](#the-admin-console). The telemetry settings are in
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
 
+The candidate group reads `DRIVE_POOL_MAX` (1 to 50, default 5) for the application drafts. At the
+first draft request for a drive, it opens 1 pool for that drive database, with the login of
+`CENTRAL_DATABASE_URL`, and closes it when the API stops.
+
 A bad or missing setting stops the service with exit code 1. The message names the variables and
 never shows a value.
 
