@@ -157,6 +157,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0004_no_application_delete',
             '0005_audit_delete_guard',
             '0006_audit_redaction',
+            '0007_application_draft',
           ],
         },
       ],

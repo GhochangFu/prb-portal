@@ -2,6 +2,7 @@
 // candidate. prb_app has SELECT, INSERT and UPDATE, no DELETE. The runner adds the audit triggers.
 // @prb/db cannot use @prb/test-world (it depends on @prb/db): the world of this package gives the
 // state A of the plan (prb_central and the drive drive_a with all files).
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTestActor } from './support/actor.js';
 import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
@@ -36,8 +37,13 @@ const COLUMNS: [string, string, boolean, string | null, boolean][] = [
   ['updated_at', 'timestamp with time zone', true, 'now()', false],
 ];
 
-const INSERT =
-  "insert into application_draft (candidate_id, config_version, rules_version, field_values) values ($1, $2, 'wbp_cons_2024.v1', $3::jsonb)";
+// 1 draft row: candidate_id, config_version, field_values (JSON text).
+function insertDraft(client: pg.Client, values: [string, number, string]): Promise<unknown> {
+  return client.query(
+    "insert into application_draft (candidate_id, config_version, rules_version, field_values) values ($1, $2, 'wbp_cons_2024.v1', $3::jsonb)",
+    values,
+  );
+}
 
 describe('R1-14 the drive table application_draft', () => {
   it('TC-R1-14-48 (migration) the table has the columns of L1', async () => {
@@ -49,14 +55,7 @@ describe('R1-14 the drive table application_draft', () => {
         default_value: string | null;
         identity: boolean;
       }>(
-        `select a.attname as name, format_type(a.atttypid, a.atttypmod) as type,
-                a.attnotnull as not_null, pg_get_expr(d.adbin, d.adrelid) as default_value,
-                a.attidentity = 'a' as identity
-           from pg_attribute a
-           left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
-          where a.attrelid = 'public.application_draft'::regclass and a.attnum > 0
-            and not a.attisdropped
-          order by a.attnum`,
+        "select a.attname as name, format_type(a.atttypid, a.atttypmod) as type, a.attnotnull as not_null, pg_get_expr(d.adbin, d.adrelid) as default_value, a.attidentity = 'a' as identity from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum where a.attrelid = 'public.application_draft'::regclass and a.attnum > 0 and not a.attisdropped order by a.attnum",
       );
       expect(
         columns.rows.map((r) => [r.name, r.type, r.not_null, r.default_value, r.identity]),
@@ -66,9 +65,9 @@ describe('R1-14 the drive table application_draft', () => {
 
   it('TC-R1-14-48 (migration) the checks refuse bad rows', async () => {
     await withLogin(world, APP, DRIVE, async (client) => {
-      await withTestActor(client, () => client.query(INSERT, ['cand-48', 1, '{}']));
+      await withTestActor(client, () => insertDraft(client, ['cand-48', 1, '{}']));
       const refused = (values: [string, number, string]): Promise<unknown> =>
-        sqlState(withTestActor(client, () => client.query(INSERT, values)));
+        sqlState(withTestActor(client, () => insertDraft(client, values)));
       expect(await refused(['cand-48', 1, '{}']), 'same candidate_id').toBe('23505');
       expect(await refused(['', 1, '{}']), "candidate_id ''").toBe('23514');
       expect(await refused(['cand-48b', 0, '{}']), 'config_version 0').toBe('23514');
@@ -101,7 +100,7 @@ describe('R1-14 the drive table application_draft', () => {
       }
     });
     await withLogin(world, APP, DRIVE, async (client) => {
-      await withTestActor(client, () => client.query(INSERT, ['cand-43', 1, '{}']));
+      await withTestActor(client, () => insertDraft(client, ['cand-43', 1, '{}']));
       await withTestActor(client, () =>
         client.query(
           "update application_draft set version = version + 1 where candidate_id = 'cand-43'",
@@ -135,7 +134,7 @@ describe('R1-14 the drive table application_draft', () => {
       return r.rows[0]?.n ?? -1;
     });
     await withLogin(world, MIGRATOR, DRIVE, async (client) => {
-      await client.query(INSERT, ['cand-47', 1, '{}']);
+      await insertDraft(client, ['cand-47', 1, '{}']);
     });
     await withAdmin(world, DRIVE, async (client) => {
       const r = await client.query<{ operation: string; db_user: string }>(

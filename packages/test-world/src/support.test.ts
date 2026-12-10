@@ -102,6 +102,7 @@ describe('the support of the test world', () => {
       '0004_no_application_delete',
       '0005_audit_delete_guard',
       '0006_audit_redaction',
+      '0007_application_draft',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,
@@ -261,6 +262,7 @@ describe('the support of the test world', () => {
       '0004_no_application_delete.sql',
       '0005_audit_delete_guard.sql',
       '0006_audit_redaction.sql',
+      '0007_application_draft.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

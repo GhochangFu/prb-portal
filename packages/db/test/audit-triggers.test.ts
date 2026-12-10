@@ -172,6 +172,7 @@ const TRUNCATE_TRIGGER = {
 // The primary key columns of each data table, in key order (the arguments of audit_row).
 const KEYS: Record<string, string[]> = {
   application: ['id'],
+  application_draft: ['id'],
   drive_column: ['column_name'],
   schema_migration: ['name'],
   audit_copy: ['table_name', 'day'],
@@ -587,9 +588,17 @@ describe('the data triggers', () => {
         ],
       },
       [DRIVE]: {
-        data: ['application', 'drive_column', 'schema_migration', 'audit_copy', 'summary_outbox'],
+        data: [
+          'application',
+          'application_draft',
+          'drive_column',
+          'schema_migration',
+          'audit_copy',
+          'summary_outbox',
+        ],
         all: [
           'application',
+          'application_draft',
           'audit_change',
           'audit_copy',
           'audit_event',

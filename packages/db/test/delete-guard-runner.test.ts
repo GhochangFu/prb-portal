@@ -337,8 +337,14 @@ describe('R1-42 the migration runner', () => {
     expect(drives).toMatchObject({
       status: 'ok',
       drives: [
-        { code: 'drive_a', applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION] },
-        { code: 'drive_b', applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION] },
+        {
+          code: 'drive_a',
+          applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION, '0007_application_draft'],
+        },
+        {
+          code: 'drive_b',
+          applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION, '0007_application_draft'],
+        },
       ],
     });
     expect(await data()).toEqual(rowsBefore);
