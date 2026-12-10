@@ -41,7 +41,6 @@ const ACCOUNT_EXISTS: Partial<Record<ErrorContext, AccountMessageKey>> = {
   registrationStart: 'account.error.mobileTaken',
   registrationEmail: 'account.error.emailTaken',
   registrationComplete: 'account.error.accountTakenNow',
-  registrationCompleteRetry: 'account.error.accountTakenNow',
   contactChangeSms: 'account.error.contactMobileTaken',
   contactChangeEmail: 'account.error.contactEmailTaken',
 };
@@ -123,12 +122,7 @@ export function accountErrorKey(
     case 'verification_invalid':
       return { key: 'account.error.verificationInvalid' };
     case 'registration_expired':
-      return {
-        key:
-          context === 'registrationCompleteRetry'
-            ? 'account.error.registrationMaybeDone'
-            : 'account.error.registrationExpired',
-      };
+      return { key: 'account.error.registrationExpired' };
     case 'registration_incomplete':
       return { key: 'account.error.registrationIncomplete' };
     case 'account_exists':

@@ -40,7 +40,6 @@ export type ErrorContext =
   | 'registrationStart'
   | 'registrationEmail'
   | 'registrationComplete'
-  | 'registrationCompleteRetry'
   | 'resetOtp'
   | 'resetVerify'
   | 'resetComplete'

@@ -107,7 +107,6 @@ const MSG: Row[] = [
     key: 'account.error.registrationMaybeDone',
     english:
       'Your account can already exist. Log in with your mobile number. If you cannot log in, start again.',
-    call: { context: 'registrationCompleteRetry', failure: code(422, 'registration_expired') },
   },
   {
     key: 'account.error.registrationIncomplete',
@@ -316,7 +315,6 @@ describe('the messages of the account screens', () => {
         code(422, 'registration_expired'),
         'account.error.registrationExpired',
       ],
-      ['registrationCompleteRetry', code(409, 'account_exists'), 'account.error.accountTakenNow'],
       ['resetComplete', code(409, 'account_exists'), 'account.error.server'],
       ['resetComplete', code(422, 'current_password_wrong'), 'account.error.currentPasswordWrong'],
       ['registrationEmail', UNAVAILABLE, 'account.error.server'],
