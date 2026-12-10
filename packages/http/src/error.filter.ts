@@ -67,7 +67,7 @@ export type HttpErrorCode =
   // The code of the dashboard (R1-24).
   | 'drive_not_found' // 404: not a ready drive, or not the form of a drive code
   // The codes of the configuration publish (R1-29).
-  | 'approver_is_preparer' // 409
+  | 'approver_is_preparer' // 403
   | 'version_not_found' // 404
   | 'recheck_not_found' // 404
   | 'invalid_state' // 409: the body also has the state

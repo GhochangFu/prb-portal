@@ -647,7 +647,11 @@ describe('the PRB admin decides the re-check list', () => {
     for (const value of [
       'Sk. Rahaman',
       'শেখ রহমান',
-      '1993-06-15',
+      // The birth dates of the applications: A-0001, A-0002, A-0006 (sample32), A-0003, A-0004,
+      // A-0005.
+      '1999-06-15',
+      '1994-06-15',
+      '1995-01-01',
       '1994-01-01',
       'values',
       'name_en',
