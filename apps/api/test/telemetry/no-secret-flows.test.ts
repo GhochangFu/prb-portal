@@ -3,6 +3,7 @@
 // no metric point holds an OTP code, a password, a TOTP value, a recovery code, an Aadhaar number,
 // a session or pending cookie, a verification token or a registration ID. A failed search names the
 // kind of the value, never the value.
+import { SpanStatusCode } from '@opentelemetry/api';
 import { describe, expect, it } from 'vitest';
 import {
   EMAIL,
@@ -82,7 +83,7 @@ function expectNoValue(text: string, values: readonly FlowValue[]): void {
 
 describe('no secret in a log line, a span or a metric (the real flows)', () => {
   it(
-    'TC-R1-40-61 the search finds a canary in each log stream and in a span',
+    'TC-R1-40-61 the search finds a canary in each log stream, in a span (attribute, name, status) and in a metric',
     async () => {
       const r = await run({
         before(s, services) {
@@ -95,12 +96,16 @@ describe('no secret in a log line, a span or a metric (the real flows)', () => {
             logger.info({ event: 'canary', note: CANARY }, 'canary');
           }
           const telemetry = s.w.handle('prb-api-candidate');
-          const span = telemetry?.tracer.startSpan('test.canary');
+          // The canary in a span attribute, a span name, a span status message and a metric
+          // attribute: the capture must read each of these parts.
+          const span = telemetry?.tracer.startSpan(`test.${CANARY}`);
           span?.setAttribute('prb.test.canary', CANARY);
+          span?.setStatus({ code: SpanStatusCode.ERROR, message: CANARY });
           span?.end();
+          telemetry?.meter.createCounter('prb.test.canary').add(1, { 'prb.test.canary': CANARY });
         },
       });
-      expect(r.text.split(CANARY).length - 1).toBe(5);
+      expect(r.text.split(CANARY).length - 1).toBe(8);
       expect(hit(CANARY, r.text)).toBe(true);
       const lines = r.logLines.map((line) => JSON.parse(line) as Record<string, unknown>);
       for (const [key, value] of [
