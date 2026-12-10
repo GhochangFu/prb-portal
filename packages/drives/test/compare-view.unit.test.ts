@@ -34,6 +34,17 @@ function copyOf(
   return loaded(`${JSON.stringify(config, null, 2)}\n`);
 }
 
+/**
+ * A result whose canonical text has a change that the loader refuses (an entry with no `id`). The
+ * view reads only the canonical text and the drive code, so the test needs no valid file.
+ */
+function unchecked(change: (config: JsonObject) => void): DriveConfigResult {
+  const result = v1();
+  const config = JSON.parse(result.canonicalText) as JsonObject;
+  change(config);
+  return { ...result, canonicalText: JSON.stringify(config) };
+}
+
 function indexOfId(config: JsonObject, listPath: string, id: string): number {
   const list = getAt(config, listPath) as { id: string }[];
   const index = list.findIndex((entry) => entry.id === id);
@@ -51,6 +62,13 @@ function earlier(config: JsonObject): string {
 
 function committedConfig(code: string = CODE): JsonObject {
   return JSON.parse(driveText(code)) as JsonObject;
+}
+
+function textOf(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new Error('not a text');
+  }
+  return value;
 }
 
 function view(a: DriveConfigResult, b: DriveConfigResult) {
@@ -130,8 +148,8 @@ describe('describeConfigChanges', () => {
       },
     ]);
     const bn = result.sections.form[0];
-    expect(Buffer.from(String(bn?.old)).equals(Buffer.from('শ্রেণি'))).toBe(true);
-    expect(Buffer.from(String(bn?.new)).equals(Buffer.from('সামাজিক শ্রেণি'))).toBe(true);
+    expect(Buffer.from(textOf(bn?.old)).equals(Buffer.from('শ্রেণি'))).toBe(true);
+    expect(Buffer.from(textOf(bn?.new)).equals(Buffer.from('সামাজিক শ্রেণি'))).toBe(true);
     expect(result.sections.dates).toStrictEqual([
       { path: 'editWindow.maxEdits', item: 'editWindow', change: 'changed', old: 1, new: 2 },
     ]);
@@ -208,7 +226,7 @@ describe('describeConfigChanges', () => {
     expect(view(v1(), extra).sections.form[0]?.item).toBe('document photo');
 
     // A list entry with no string id, and a list that has no id rule.
-    const noId = copyOf((c) => {
+    const noId = unchecked((c) => {
       (getAt(c, 'rules.documents') as unknown[]).push(7);
     });
     expect(view(v1(), noId).sections.form[0]?.item).toBe('rules.documents 0');
@@ -216,7 +234,7 @@ describe('describeConfigChanges', () => {
       setAt(c, 'rules.form.sections[2].title.en', 'Studies');
     });
     expect(view(v1(), section).sections.form[0]?.item).toBe('rules.form.sections 2');
-    const noIdBand = copyOf((c) => {
+    const noIdBand = unchecked((c) => {
       (getAt(c, 'rules.age.bands') as unknown[]).push({ minYears: 1 });
     });
     const bandCount = (getAt(committedConfig(), 'rules.age.bands') as unknown[]).length;
