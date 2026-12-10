@@ -87,6 +87,9 @@ export interface AccountWorld {
   // api.log + otp.log + worker.log of the state directory + PORTAL_LOG.
   logs(): Promise<string>;
   auditActions(action: string): Promise<Record<string, unknown>[]>; // ordered by id
+  // Locks the table candidate_account against writes (LOCK TABLE ... IN EXCLUSIVE MODE) until the
+  // returned function ends the transaction: a new account of C waits for it.
+  holdAccountWrites(): Promise<() => Promise<void>>;
   accountRows(): Promise<Record<string, unknown>[]>; // ordered by the registration number
 }
 
@@ -219,6 +222,20 @@ export function accountWorld(connections: Connections): AccountWorld {
           (await c.query<Row>('select * from audit_event where action = $1 order by id', [action]))
             .rows,
       ),
+    async holdAccountWrites() {
+      const client = new pg.Client({ connectionString: stateValue('PRB_E2E_ADMIN_URL') });
+      client.on('error', ignore);
+      await client.connect();
+      await client.query('begin');
+      await client.query('lock table candidate_account in exclusive mode');
+      return async () => {
+        try {
+          await client.query('commit');
+        } finally {
+          await client.end();
+        }
+      };
+    },
     accountRows: () =>
       asAdmin(
         async (c) =>

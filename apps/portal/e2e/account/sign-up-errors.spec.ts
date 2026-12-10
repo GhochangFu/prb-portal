@@ -579,23 +579,23 @@ test('TC-R1-44-33 a repeated complete after a lost answer does not make 2 accoun
   world,
   accounts,
 }) => {
+  test.setTimeout(60_000);
   await signUpToStep3(page, world, N1);
-  await page.route(
-    `**${REG_COMPLETE}`,
-    async (route) => {
-      // The request goes to C; the answer never reaches the page. (TC-R1-38-89 allows the text of
-      // a fetch call only in the API client files.)
-      const sendToServer = route.fetch.bind(route);
-      await sendToServer();
-      await route.abort('connectionreset');
-    },
-    { times: 1 },
-  );
-  await typePasswords(page, N1.password);
-  await mainButton(page, en['account.signUp.create']).click();
+  // The first complete request goes to C, and C waits for the lock of candidate_account longer
+  // than the time limit of the page (ACCOUNT_API_TIMEOUT_MS, 10 s): the page stops its wait, so the
+  // answer never reaches it. After the end of the lock, C makes the account.
+  const release = await accounts.holdAccountWrites();
   const main = page.getByRole('main');
-  await expect(main).toContainText(en['account.error.server']);
-  expect(await accounts.accountRows()).toHaveLength(1);
+  try {
+    const sent = page.waitForRequest((req) => req.url().endsWith(REG_COMPLETE));
+    await typePasswords(page, N1.password);
+    await mainButton(page, en['account.signUp.create']).click();
+    await sent;
+    await expect(main).toContainText(en['account.error.server'], { timeout: 15_000 });
+  } finally {
+    await release();
+  }
+  await expect.poll(async () => (await accounts.accountRows()).length).toBe(1);
   expect(await createAccount(page)).toBe(422);
   await expect(main).toContainText(en['account.error.registrationMaybeDone']);
   await expect(main.getByRole('alert').getByRole('link', { name: 'Log in' })).toHaveAttribute(
