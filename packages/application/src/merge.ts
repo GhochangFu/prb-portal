@@ -46,6 +46,25 @@ function knownStored(
   return base;
 }
 
+/**
+ * The stored values without a value that the profile no longer allows: when the profile gives a
+ * list of allowed options for a field (an OBC candidate on a drive with A and B, L4), a stored
+ * value outside the list (for example C from an earlier SC profile) is not used.
+ */
+function withoutStaleChoices<T>(
+  stored: ReadonlyMap<string, T>,
+  profile: ProfileFormValues,
+): Map<string, T> {
+  const kept = new Map(stored);
+  for (const [key, value] of stored) {
+    const allowed = ownValue(profile.allowedOptions, key);
+    if (Array.isArray(allowed) && !allowed.includes(value)) {
+      kept.delete(key);
+    }
+  }
+  return kept;
+}
+
 /** Steps 4 to 6 of the merge: the profile values on top, 1 engine run, no hidden field. */
 function settle<T>(
   rules: RuleConfig,
@@ -56,7 +75,8 @@ function settle<T>(
   effective: Record<string, T | DraftValue>;
   result: CandidateResult;
 } {
-  const effective = new Map<string, T | DraftValue>(stored);
+  const kept = withoutStaleChoices(stored, profile);
+  const effective = new Map<string, T | DraftValue>(kept);
   for (const field of rules.form.fields) {
     const value = ownValue(profile.values, field.id);
     if (isDraftValue(value)) {
@@ -69,7 +89,7 @@ function settle<T>(
   const result = evaluateCandidate(rules, RUN_ID, ordered(rules, effective, all));
   const visible = new Set(result.visibleFields);
   return {
-    stored: ordered(rules, stored, visible),
+    stored: ordered(rules, kept, visible),
     effective: ordered(rules, effective, visible),
     result,
   };

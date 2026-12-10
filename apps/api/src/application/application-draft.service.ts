@@ -195,7 +195,7 @@ export class ApplicationDraftService {
         action: 'application.draft_started',
         objectType: OBJECT_TYPE,
         objectId: account.id,
-        newValue: { driveCode, configVersion: drive.version },
+        newValue: { driveCode, configVersion: drive.version, values },
       });
       try {
         await withAudit(
