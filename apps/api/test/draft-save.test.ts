@@ -192,18 +192,18 @@ describe('the save of a section of an application draft', () => {
       expect(body.version).toBe(4);
     });
 
-    // (c) A save of personal confirms the profile value.
+    // (c) A save of personal confirms the profile value: 1 event with only the changed value.
+    const eventsBefore = await driveEvents(w, DBW, 'application.draft_saved');
     const res = await saveSection(c, p1.cookie, DBW, 'personal', 4, {});
     expect(res.status, res.text).toBe(200);
     expect(bodyOf(res).version).toBe(5);
     expect(statesOf(res)[0]).toBe('complete');
     const events = await driveEvents(w, DBW, 'application.draft_saved');
+    expect(events).toHaveLength(eventsBefore.length + 1);
     const event = events.at(-1);
-    expect(event).toMatchObject({
-      object_type: 'application_draft',
-      old_value: { section: 'personal', values: { category: 'G' } },
-      new_value: { section: 'personal', values: { category: 'C' } },
-    });
+    expect(event).toMatchObject({ object_type: 'application_draft' });
+    expect(event?.old_value).toStrictEqual({ section: 'personal', values: { category: 'G' } });
+    expect(event?.new_value).toStrictEqual({ section: 'personal', values: { category: 'C' } });
   });
 
   it('TC-R1-14-15 a new configuration version applies to the read and to the next save', async () => {

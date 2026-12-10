@@ -6,6 +6,7 @@ import type { RuleConfig } from '@prb/rules';
 import { describe, expect, it, vi } from 'vitest';
 import * as formEntry from '../src/form.js';
 import * as mainEntry from '../src/index.js';
+import { checkSection } from '../src/check.js';
 import { effectiveValues } from '../src/merge.js';
 import { profileFormValues } from '../src/profile-values.js';
 import type { ProfileFormValues } from '../src/types.js';
@@ -333,6 +334,25 @@ describe('sectionStates', () => {
     expect(states).toContainEqual({ id: 'education', state: 'incomplete' });
     expect(states).toContainEqual({ id: 'personal', state: 'complete' });
   });
+  it('TC-R1-14-14 (states) a profile field that showIf hides does not keep its section incomplete', () => {
+    // ews is asked only of a UR candidate (as the rule vector tc-04); this candidate is SC.
+    const rules = editedDrive('wbp_cons_2024', (config) => {
+      const form = rulesOf(config).form as { fields: Record<string, unknown>[] };
+      const ews = form.fields.find((field) => field.id === 'ews');
+      if (ews === undefined) throw new Error('no ews field');
+      ews.showIf = { op: 'eq', field: 'category', value: 'G' };
+    }).rules;
+    const profile = profileOf({ category: 'C' });
+    const check = checkSection(rules, 'personal', {}, profile.values, profile);
+    expect(check.issues).toEqual([]);
+    expect(Object.hasOwn(check.stored, 'ews')).toBe(false);
+    const { result } = effectiveValues(rules, check.stored, profile);
+    expect(result.visibleFields).not.toContain('ews');
+    expect(sectionStates(rules, ['personal'], check.stored, profile, result)).toContainEqual({
+      id: 'personal',
+      state: 'complete',
+    });
+  });
 });
 
 describe('parseDraftView', () => {
@@ -382,6 +402,7 @@ describe('the entries', () => {
       'parseSaveBody',
     ]);
     expect(Object.keys(mainEntry).sort()).toEqual([
+      'auditValuesOf',
       'buildDraftView',
       'checkSection',
       'effectiveValues',
