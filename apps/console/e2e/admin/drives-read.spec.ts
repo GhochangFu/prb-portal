@@ -101,6 +101,19 @@ test('TC-R1-29-73 the version list of a drive (Review Focus line 4)', async ({ p
     ).toHaveAttribute('href', `/drives/${CODE}/versions/${String(version)}`);
   }
   await expectNoAxeViolations(page);
+
+  // The version page: the result of each test candidate with the fields shown and the documents
+  // required (design §8.4 point 2), as lists, not counts.
+  await page.goto(`/drives/${CODE}/versions/2`);
+  const candidates = tableOf(page, 'Results of the test candidates');
+  await expect(candidates.locator('caption')).toHaveCount(1);
+  const result = await tableTexts(candidates);
+  expect(result.head).toEqual(['Candidate', 'Result', 'Fee', 'Fields shown', 'Documents required']);
+  expect(result.rows[0]?.slice(0, 2)).toEqual(['c32-61-01-a-minus', 'Not eligible']);
+  expect(result.rows[0]?.[4]).toBe('None');
+  const fields = candidates.locator('tbody tr').first().locator('td').nth(3).locator('ul > li');
+  expect(await fields.allInnerTexts()).toContain('birth_date');
+  await expectNoAxeViolations(page);
 });
 
 test('TC-R1-29-78 the compare view (Review Focus line 4)', async ({ page, world }) => {

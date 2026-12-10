@@ -142,13 +142,19 @@ const PASSED: VersionView['testCandidates'] = {
       id: 'C-02',
       overall: 'eligible',
       fee: { online: 17000, esahaj: 19300 },
-      visibleFields: [1, 2, 3],
-      requiredDocuments: [1],
+      visibleFields: ['name_en', 'birth_date', 'category'],
+      requiredDocuments: ['photo'],
     },
     { overall: 'unknown', fee: { code: 'no_fee_rule' } },
     { id: 'C-04', overall: 'weird', fee: { online: -1 }, visibleFields: 'x' },
-    { id: 'C-05', overall: 'not_eligible', fee: { online: 17000, esahaj: 'x' } },
-    { id: 7, overall: 'eligible', fee: null },
+    {
+      id: 'C-05',
+      overall: 'not_eligible',
+      fee: { online: 17000, esahaj: 'x' },
+      visibleFields: [],
+      requiredDocuments: ['ছবি'],
+    },
+    { id: 7, overall: 'eligible', fee: null, visibleFields: [1], requiredDocuments: ['a', 2] },
   ],
 };
 
@@ -156,12 +162,24 @@ describe('the table of the test candidates', () => {
   it('TC-R1-29-75 (cells) a result of an unknown form shows "Not shown", never raw JSON', () => {
     expect(bodyRows(renderToStaticMarkup(<TestCandidateTable report={PASSED} />))).toEqual([
       ['Candidate 1', 'Not shown', 'Not shown', 'Not shown', 'Not shown'],
-      ['C-02', 'Eligible', '₹170 online, ₹193 e-Sahaj', '3', '1'],
+      ['C-02', 'Eligible', '₹170 online, ₹193 e-Sahaj', 'name_enbirth_datecategory', 'photo'],
       ['Candidate 3', 'Unknown', 'No fee rule applies', 'Not shown', 'Not shown'],
       ['C-04', 'Not shown', 'Not shown', 'Not shown', 'Not shown'],
-      ['C-05', 'Not eligible', '₹170 online', 'Not shown', 'Not shown'],
+      ['C-05', 'Not eligible', '₹170 online', 'None', 'ছবি'],
       ['Candidate 6', 'Eligible', 'Not shown', 'Not shown', 'Not shown'],
     ]);
+  });
+
+  it('TC-R1-29-75 (cells) the fields shown and the documents required of each candidate (design §8.4 point 2)', () => {
+    const html = renderToStaticMarkup(<TestCandidateTable report={PASSED} />);
+    // 1 list item for each field and each document; a Bengali value has lang="bn".
+    expect(html).toContain('<ul><li>name_en</li><li>birth_date</li><li>category</li></ul>');
+    expect(html).toContain('<ul><li>photo</li></ul>');
+    expect(html).toContain('<ul><li><span lang="bn">ছবি</span></li></ul>');
+    // The 2 columns are lists, not numbers.
+    expect(html).not.toContain('rb-num');
+    expect(html).toContain('<caption');
+    expect(html).toContain('scope="col"');
   });
 
   it('TC-R1-29-75 (summary) the summary line of each status', () => {
