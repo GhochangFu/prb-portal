@@ -31,7 +31,7 @@ import {
   type DuplicatesWorld,
 } from './support/world.js';
 
-const FIELDS: MatchFields = { name: true, dateOfBirth: true, fatherName: true };
+const FIELDS: MatchFields = { name: true, dateOfBirth: true, fatherName: true, motherName: true };
 const R1 = 'Same person: same photo and same address';
 const at = (seconds: number): Date => new Date(T0.getTime() + seconds * 1000);
 

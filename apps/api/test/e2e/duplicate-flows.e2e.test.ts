@@ -269,6 +269,7 @@ describe('the full API flows of the duplicate check', () => {
           name: true,
           dateOfBirth: true,
           fatherName: true,
+          motherName: true,
         });
 
         const decided = await m('post', `${DUPLICATES}/${item.id}/decision`, {

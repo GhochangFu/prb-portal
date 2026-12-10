@@ -294,4 +294,38 @@ describe('the check step', () => {
       runDuplicateCheckJob({ centralDatabaseUrl: closed.toString(), logger: log }),
     ).rejects.toThrow();
   });
+
+  it('TC-R1-08-76 a different mother name makes no entry', async () => {
+    await seedCandidate(world, 'C1');
+    await settle();
+    const u2 = await seedCandidate(world, 'C2', { values: { mother: 'RINA GHOSH' } });
+
+    await settle();
+
+    expect(await entryPairs()).toHaveLength(0);
+    const events = await adminRows(world, (admin) =>
+      admin.query<{ new_value: unknown }>(
+        "select new_value from audit_event where action = 'duplicate.check' and object_id = $1",
+        [u2],
+      ),
+    );
+    expect(events.map((row) => row.new_value)).toStrictEqual([{ entries: 0 }]);
+  });
+
+  it('TC-R1-08-77 an account with no mother name is not compared until it has one', async () => {
+    const u1 = await seedCandidate(world, 'C1', { values: { mother: null } });
+    const u2 = await seedCandidate(world, 'C2');
+
+    await settle();
+    expect(await entryPairs(), 'no mother').toHaveLength(0);
+
+    await asMigrator((client) =>
+      client.query(
+        "update public.candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1::uuid",
+        [u1],
+      ),
+    );
+    await settle();
+    expect(await entryPairs(), 'with the mother').toStrictEqual([pair(u1, u2)]);
+  });
 });

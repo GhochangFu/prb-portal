@@ -20,61 +20,85 @@ export const SYSTEM_CONTEXT: AuditContext = {
   ip: null,
 };
 
+// The mother of each candidate (the test-case file: each save of the father has the mother
+// MITA MONDAL).
+export const MOTHER = 'MITA MONDAL';
+
 export type CandidateName = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'C9' | 'C10';
 
 export const CANDIDATES: Record<
   CandidateName,
-  { name: string; dateOfBirth: string; mobile: string; father: string }
+  { name: string; dateOfBirth: string; mobile: string; father: string; mother: string }
 > = {
   C1: {
     name: 'ANANYA MONDAL',
     dateOfBirth: '2003-08-14',
     mobile: '9876500001',
     father: 'SUBRATA MONDAL',
+    mother: MOTHER,
   },
   C2: {
     name: 'ANANYA MANDAL',
     dateOfBirth: '2003-08-14',
     mobile: '9876500011',
     father: 'SUBRATA MANDAL',
+    mother: MOTHER,
   },
   C3: {
     name: 'SK. RAHAMAN',
     dateOfBirth: '1999-01-31',
     mobile: '9876500002',
     father: 'ABDUL KARIM',
+    mother: MOTHER,
   },
   C4: {
     name: 'SHAIKH RAHMAN',
     dateOfBirth: '1999-01-31',
     mobile: '9876500003',
     father: 'ABDUL KARIM',
+    mother: MOTHER,
   },
   C5: {
     name: 'RIYA GHOSH',
     dateOfBirth: '2003-08-14',
     mobile: '9876500005',
     father: 'SUBRATA MONDAL',
+    mother: MOTHER,
   },
   C6: {
     name: 'ANANYA MONDAL',
     dateOfBirth: '2003-08-15',
     mobile: '9876500006',
     father: 'SUBRATA MONDAL',
+    mother: MOTHER,
   },
   C7: {
     name: 'ANANYA MONDAL',
     dateOfBirth: '2003-08-14',
     mobile: '9876500007',
     father: 'TAPAS GHOSH',
+    mother: MOTHER,
   },
-  C8: { name: 'অনন্যা মণ্ডল', dateOfBirth: '2003-08-14', mobile: '9876500008', father: 'সুব্রত মণ্ডল' },
-  C9: { name: 'অনন্যা মন্ডল', dateOfBirth: '2003-08-14', mobile: '9876500009', father: 'সূব্রত মন্ডল' },
+  C8: {
+    name: 'অনন্যা মণ্ডল',
+    dateOfBirth: '2003-08-14',
+    mobile: '9876500008',
+    father: 'সুব্রত মণ্ডল',
+    mother: MOTHER,
+  },
+  C9: {
+    name: 'অনন্যা মন্ডল',
+    dateOfBirth: '2003-08-14',
+    mobile: '9876500009',
+    father: 'সূব্রত মন্ডল',
+    mother: MOTHER,
+  },
   C10: {
     name: 'ANANYA MONDAL',
     dateOfBirth: '2003-08-14',
     mobile: '9876500010',
     father: 'SUBRATA MONDAL',
+    mother: MOTHER,
   },
 };
 
@@ -122,14 +146,15 @@ async function asAdmin<T>(
   });
 }
 
-// Adds the account of the candidate, and its profile with the father of its row unless father is
-// false. The registration number has the number of the candidate. Returns the account ID.
+// Adds the account of the candidate, and its profile with the father and the mother of its row
+// unless father is false. values.mother null: the profile has no mother's name. The registration
+// number has the number of the candidate. Returns the account ID.
 export async function seedCandidate(
   world: DuplicatesWorld,
   name: CandidateName,
   options: {
     father?: boolean;
-    values?: { name?: string; father?: string; dateOfBirth?: string };
+    values?: { name?: string; father?: string; mother?: string | null; dateOfBirth?: string };
   } = {},
 ): Promise<string> {
   const row = CANDIDATES[name];
@@ -150,8 +175,12 @@ export async function seedCandidate(
     );
     if (options.father !== false) {
       await admin.query(
-        'insert into candidate_profile (account_id, version, father_name) values ($1, 1, $2)',
-        [id, options.values?.father ?? row.father],
+        'insert into candidate_profile (account_id, version, father_name, mother_name) values ($1, 1, $2, $3)',
+        [
+          id,
+          options.values?.father ?? row.father,
+          options.values?.mother === undefined ? row.mother : options.values.mother,
+        ],
       );
     }
   });
@@ -159,11 +188,11 @@ export async function seedCandidate(
 }
 
 // 5,000 more accounts with the dates of birth 1990-01-01 plus n days (none is 2003-08-14), each
-// with a profile and a father's name: 1 statement.
+// with a profile, a father's name and a mother's name: 1 statement.
 export async function seedMany(world: DuplicatesWorld): Promise<void> {
   await asAdmin(world, (admin) =>
     admin.query(
-      "with n as (select g as n from pg_catalog.generate_series(0, 5000) g where date '1990-01-01' + g <> date '2003-08-14'), a as (insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad((100000 + n.n)::text, 7, '0'), 'PERSON NUMBER', date '1990-01-01' + n.n, (7000000000 + n.n)::text, 'p' || n.n || '@example.test', $1, now(), now(), now() from n returning id) insert into candidate_profile (account_id, version, father_name) select a.id, 1, 'FATHER NUMBER' from a",
+      "with n as (select g as n from pg_catalog.generate_series(0, 5000) g where date '1990-01-01' + g <> date '2003-08-14'), a as (insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad((100000 + n.n)::text, 7, '0'), 'PERSON NUMBER', date '1990-01-01' + n.n, (7000000000 + n.n)::text, 'p' || n.n || '@example.test', $1, now(), now(), now() from n returning id) insert into candidate_profile (account_id, version, father_name, mother_name) select a.id, 1, 'FATHER NUMBER', 'MOTHER NUMBER' from a",
       [fakeHash()],
     ),
   );

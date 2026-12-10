@@ -18,7 +18,7 @@ const world = useDuplicateWorld();
 
 const CENTRAL = 'prb_central';
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
-const ALL_TRUE = { name: true, dateOfBirth: true, fatherName: true };
+const ALL_TRUE = { name: true, dateOfBirth: true, fatherName: true, motherName: true };
 
 async function setInsertRight(w: DuplicateWorld, grant: boolean): Promise<void> {
   await w.central((c) =>
@@ -300,17 +300,44 @@ describe('the duplicate check of a save of the father name', () => {
     expect(text).not.toContain('duplicate key');
   });
 
-  it('TC-R1-08-34 a save with no change of the father name starts no check', async () => {
+  it('TC-R1-08-34 a save with no change of the father name and the mother name starts no check', async () => {
     const w = world();
     const c1 = await w.candidate('C1');
     await w.settle();
     const before = (await w.workRows()).length;
 
     const same = await w.saveFather(c1, 'SUBRATA MONDAL');
-    const mother = await w.saveFather(c1, 'SUBRATA MONDAL', { motherName: 'MITA MANDAL' });
+    const gender = await w.saveFather(c1, 'SUBRATA MONDAL', { gender: 'male' });
 
-    expect([same.status, mother.status]).toStrictEqual([200, 200]);
+    expect([same.status, gender.status]).toStrictEqual([200, 200]);
     expect(await w.workRows()).toHaveLength(before);
+  });
+
+  it('TC-R1-08-78 a save of a new mother name makes exactly 1 work row', async () => {
+    const w = world();
+    const c1 = await w.candidate('C1');
+    await w.settle();
+    const before = (await w.workRows()).length;
+    const workInserts = async (): Promise<Row[]> =>
+      (await w.auditChanges('duplicate_check_work')).filter((row) => row.operation === 'INSERT');
+    const insertsBefore = (await workInserts()).length;
+
+    const mother = await w.saveFather(c1, 'SUBRATA MONDAL', { motherName: 'MITA MANDAL' });
+    expect(mother.status).toBe(200);
+    expect(await w.workRows(), 'new mother').toHaveLength(before + 1);
+    const inserts = await workInserts();
+    expect(inserts).toHaveLength(insertsBefore + 1);
+    const saves = await w.auditEvents('profile.personal_update');
+    const last = saves.at(-1) ?? {};
+    expect(inserts.at(-1)?.txid).toBe(last.txid);
+
+    const both = await w.saveFather(c1, 'SUBRATA MANDAL', { motherName: 'MITA MONDAL' });
+    expect(both.status).toBe(200);
+    expect(await w.workRows(), 'both new').toHaveLength(before + 2);
+
+    const again = await w.saveFather(c1, 'SUBRATA MANDAL', { motherName: 'MITA MONDAL' });
+    expect(again.status).toBe(200);
+    expect(await w.workRows(), 'the same values').toHaveLength(before + 2);
   });
 
   it('TC-R1-08-36 the log lines and the audit values of the check have no personal data', async () => {

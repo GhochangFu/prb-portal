@@ -78,7 +78,7 @@ function fakeHash(): string {
   return `$argon2id$v=19$m=19456,t=2,p=1$${b64(16)}$${b64(32)}`;
 }
 
-// The account and the profile with the father (the trigger writes 1 work item), as the superuser
+// The account and the profile with the father and the mother (the trigger writes 1 work item), as the superuser
 // with the test actor.
 async function seed(name: keyof typeof SEEDS, number: number): Promise<string> {
   const row = SEEDS[name];
@@ -101,7 +101,7 @@ async function seed(name: keyof typeof SEEDS, number: number): Promise<string> {
       ],
     );
     await admin.query(
-      'insert into candidate_profile (account_id, version, father_name) values ($1, 1, $2)',
+      "insert into candidate_profile (account_id, version, father_name, mother_name) values ($1, 1, $2, 'MITA MONDAL')",
       [id, row.father],
     );
     await admin.query('commit');

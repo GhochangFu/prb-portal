@@ -48,6 +48,8 @@ export type { StaffApiApp, Seeded };
 // The values of the conventions of the test-case file of R1-08.
 export const T0 = Date.parse('2026-12-09T10:00:00.000Z');
 export const R1 = 'Same person: same photo and same address';
+// The mother of each save of the father (the test-case file), unless a test gives another one.
+export const MOTHER = 'MITA MONDAL';
 export const DUPLICATES = '/admin/v1/duplicates';
 export const ORIGIN_M = CONSOLE_ORIGIN;
 export const D1 = 'kpsi26';
@@ -255,9 +257,16 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
     };
     const baseAt = base.at.bind(base);
     const staffEnv: Record<string, string> = { ...staffTestEnv() };
-    const known_: { names: string[]; fathers: string[]; mobiles: string[]; emails: string[] } = {
+    const known_: {
+      names: string[];
+      fathers: string[];
+      mothers: string[];
+      mobiles: string[];
+      emails: string[];
+    } = {
       names: [],
       fathers: [],
+      mothers: [],
       mobiles: [],
       emails: [],
     };
@@ -293,13 +302,15 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
       },
       async saveFather(candidate, fatherName, change = {}) {
         known_.fathers.push(fatherName);
+        const motherName = change.motherName ?? MOTHER;
+        if (typeof motherName === 'string') known_.mothers.push(motherName);
         await app();
         const row = await base.profileRow(candidate.account.id);
         const version = typeof row?.version === 'number' ? row.version : 0;
         return base.put('personal', candidate.cookie, {
           version,
           fatherName,
-          motherName: 'MITA MONDAL',
+          motherName: MOTHER,
           gender: 'female',
           category: 'UR',
           ...change,
@@ -371,7 +382,7 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
                   id,
                   ...pair,
                   score: 95,
-                  fields: { name: true, dateOfBirth: true, fatherName: true },
+                  fields: { name: true, dateOfBirth: true, fatherName: true, motherName: true },
                 },
               ],
               now,
@@ -448,6 +459,7 @@ export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => 
         ...known_.names.map((name) => name.normalize('NFC')),
         ...dates,
         ...known_.fathers,
+        ...known_.mothers,
         ...known_.mobiles,
         ...known_.emails,
         R1,

@@ -406,12 +406,9 @@ describe('R1-08 the central duplicate check tables', () => {
     );
     expect(await workRows(), 'new father').toEqual([{ account_id: c1.id, processed_at: null }]);
     await asMigrator((client) =>
-      client.query(
-        "update candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1",
-        [c1.id],
-      ),
+      client.query("update candidate_profile set gender = 'female' where account_id = $1", [c1.id]),
     );
-    expect(await workRows(), 'mother only').toHaveLength(1);
+    expect(await workRows(), 'other column').toHaveLength(1);
     await asMigrator((client) =>
       client.query(
         "update candidate_profile set father_name = 'SUBRATA MONDAL' where account_id = $1",
@@ -441,6 +438,57 @@ describe('R1-08 the central duplicate check tables', () => {
     const rows = await workRows();
     expect(rows.map((r) => r.account_id)).toEqual([c1.id, c1.id, c2.id]);
     expect(rows.every((r) => r.processed_at === null)).toBe(true);
+  });
+
+  it('TC-R1-08-78 (trigger) a new or different mother name that is not null makes 1 work row', async () => {
+    await world.stateC();
+    const c1 = a1();
+    const c2 = a1({
+      registration_no: 'WBPRB26R0000011',
+      name: 'ANANYA MANDAL',
+      mobile: '9876500011',
+      email: 'ananya.mandal@example.test',
+    });
+    await seedAccounts([c1, c2]);
+    const update = (set: string): Promise<unknown> =>
+      asMigrator((client) =>
+        client.query(`update candidate_profile set ${set} where account_id = $1`, [c1.id]),
+      );
+    const workInserts = async (): Promise<number> =>
+      withAdmin(world, CENTRAL, async (client) => {
+        const result = await client.query<{ n: number }>(
+          "select count(*)::int as n from audit_change where table_name = 'duplicate_check_work' and operation = 'INSERT' and db_user = 'prb_migrator'",
+        );
+        return result.rows[0]?.n ?? -1;
+      });
+
+    await asMigrator((client) =>
+      client.query(
+        "insert into candidate_profile (account_id, version, father_name) values ($1, 1, 'SUBRATA MONDAL')",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'new father, no mother').toHaveLength(1);
+    await update("mother_name = 'MITA MONDAL'");
+    expect(await workRows(), 'new mother').toHaveLength(2);
+    expect(await workInserts(), 'the audit rows of the work rows').toBe(2);
+    await update("mother_name = 'MITA MONDAL'");
+    expect(await workRows(), 'the same mother').toHaveLength(2);
+    await update("father_name = 'SUBRATA MANDAL', mother_name = 'MITA MANDAL'");
+    expect(await workRows(), 'both new in 1 statement').toHaveLength(3);
+    await update('mother_name = null');
+    expect(await workRows(), 'mother null').toHaveLength(3);
+    await update("mother_name = 'MITA MONDAL'");
+    expect(await workRows(), 'a mother again').toHaveLength(4);
+    await asMigrator((client) =>
+      client.query(
+        "insert into candidate_profile (account_id, version, mother_name) values ($1, 1, 'RINA GHOSH')",
+        [c2.id],
+      ),
+    );
+    const rows = await workRows();
+    expect(rows.map((r) => r.account_id)).toEqual([c1.id, c1.id, c1.id, c1.id, c2.id]);
+    expect(await workInserts()).toBe(5);
   });
 
   it('TC-R1-08-41 (schema) a grant can have no drive, 1 time for each account and code', async () => {
