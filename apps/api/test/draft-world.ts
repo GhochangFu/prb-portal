@@ -101,6 +101,8 @@ export function SVC_H(y: unknown, m: unknown, d: unknown): Record<string, unknow
   };
 }
 export const EDU_W = { class_x_year: 2011, hs_passed: true, hs_year: 2013, graduation_year: 2016 };
+// The service of TC-R1-14-37 and TC-R1-14-44: group E with 0 years, 0 months and 0 days.
+export const SVC_E = { ...SVC_H(0, 0, 0), service_group: 'E' };
 
 export interface CallOptions {
   cookie?: string;
@@ -400,6 +402,23 @@ export async function withDraft(
   const res = await start(c, made.cookie, code);
   expect(res.status, res.text).toBe(201);
   return made;
+}
+
+// The draft of TC-R1-14-10 in wbp_cons_2024: personal saved with {}, service with SVC-N and
+// education with EDU-W (version 4). The answer of the last PUT.
+export async function fullDraft(c: ApiApp, cookie: string): Promise<request.Response> {
+  const steps: [string, Record<string, unknown>][] = [
+    ['personal', {}],
+    ['service', SVC_N],
+    ['education', EDU_W],
+  ];
+  let last: request.Response | undefined;
+  for (const [index, [section, values]] of steps.entries()) {
+    last = await saveSection(c, cookie, 'wbp_cons_2024', section, index + 1, values);
+    expect(last.status, `${section} ${last.text}`).toBe(200);
+  }
+  if (last === undefined) throw new Error('no save');
+  return last;
 }
 
 // Registers the hooks of the test file (see useDriveListWorld). Before each test: no draft in a
