@@ -67,14 +67,28 @@ export class DriveListService {
         }
         const window = windowOf(read.facts, now);
         if (window === 'closed') continue;
-        items.push(
-          buildDriveItem({ facts: read.facts, rules: read.rules }, profile, window, (ruleId) => {
-            this.logger.warn(
-              { event: 'drive_rule_text_missing', driveCode: ready.driveCode, ruleId, requestId },
-              'drive rule text missing',
-            );
-          }),
-        );
+        // A failure of 1 drive leaves out that drive only, with 1 warning line; the list goes on.
+        try {
+          items.push(
+            buildDriveItem({ facts: read.facts, rules: read.rules }, profile, window, (ruleId) => {
+              this.logger.warn(
+                { event: 'drive_rule_text_missing', driveCode: ready.driveCode, ruleId, requestId },
+                'drive rule text missing',
+              );
+            }),
+          );
+        } catch (error) {
+          this.logger.warn(
+            {
+              event: 'drive_item_failed',
+              driveCode: ready.driveCode,
+              version: ready.version,
+              ...errorFields(error),
+              requestId,
+            },
+            'drive item failed',
+          );
+        }
       }
       return { drives: orderDrives(items) };
     } catch (error) {

@@ -34,13 +34,18 @@ export const GENDER_CODES: Readonly<Record<Gender, string>> = {
 /**
  * The option codes of each profile category: a list of code sets in the order of preference. The
  * first set with 1 or more codes in the option list of the drive applies. Each of its codes that
- * the drive has gives 1 value set. OBC: A and B, never O (Q3). EWS: E, else G (with `ews` true).
+ * the drive has gives 1 value set. EWS: E, else G (with `ews` true).
+ *
+ * OBC, owner decision Q3 (2026-12-10): OBC-A and OBC-B were only for past drives; from the current
+ * drive on, there is 1 category OBC, with the same age range, fee and other criteria. So OBC is the
+ * single OBC option O of the drive. Only a past drive with A and B and no O checks OBC as A and as
+ * B. The profile has no OBC sub-category.
  */
 export const CATEGORY_CODES: Readonly<Record<Category, readonly (readonly string[])[]>> = {
   UR: [['G']],
   SC: [['C']],
   ST: [['T']],
-  OBC: [['A', 'B']],
+  OBC: [['O'], ['A', 'B']],
   EWS: [['E'], ['G']],
 };
 

@@ -5,6 +5,8 @@ import { Icon } from '../primitives/Icon.js';
 import { t, type Lang } from '../text/i18n.js';
 
 export interface EligibilityRow {
+  /** A stable ID of the rule (for example its rule ID), used as the React key; else the index. */
+  id?: string;
   rule: string;
   /** `unknown`: the profile cannot decide the rule; the application form checks it. */
   result: 'meets' | 'fails' | 'unknown';
@@ -23,8 +25,8 @@ export function EligibilityList({
   if (rows.length === 0) return null;
   return (
     <dl className="rb-checks">
-      {rows.map((row) => (
-        <div key={row.rule}>
+      {rows.map((row, index) => (
+        <div key={row.id ?? `row-${String(index)}`}>
           <dt>{row.rule}</dt>
           <dd>
             {row.result === 'meets' ? (

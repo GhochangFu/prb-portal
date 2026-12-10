@@ -23,6 +23,11 @@ export function rowsOf(rules: readonly DriveRuleItem[], lang: Lang): Eligibility
     const parts: string[] = [];
     if (rule.value !== null) parts.push(rule.value[lang]);
     if (rule.reason !== null) parts.push(t(lang, REASON_KEYS[rule.reason]));
-    return { rule: rule.text[lang], result: RESULTS[rule.outcome], value: parts.join(' ') };
+    return {
+      id: rule.ruleId,
+      rule: rule.text[lang],
+      result: RESULTS[rule.outcome],
+      value: parts.join(' '),
+    };
   });
 }
