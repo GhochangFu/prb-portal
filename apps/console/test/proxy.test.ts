@@ -1,4 +1,8 @@
-import { getRewrittenUrl, isRewrite } from 'next/experimental/testing/server';
+import {
+  getRewrittenUrl,
+  isRewrite,
+  unstable_doesMiddlewareMatch,
+} from 'next/experimental/testing/server';
 import { NextRequest, type NextResponse } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Loaded, MeView } from '../lib/admin-api.server.js';
@@ -7,7 +11,7 @@ import { decodeStaff, encodeStaff } from '../lib/staff-context.js';
 vi.mock('../lib/admin-api.server.js', () => ({ getMe: vi.fn() }));
 
 const { getMe } = await import('../lib/admin-api.server.js');
-const { proxy } = await import('../proxy.js');
+const { config, proxy } = await import('../proxy.js');
 const getMeMock = vi.mocked(getMe);
 
 const ORIGIN = 'http://127.0.0.1:3102';
@@ -303,5 +307,52 @@ describe('proxy.ts: the session check', () => {
     const [, home] = answers[4] as [string, NextResponse];
     expect(decodeStaff(pageHeader(home, 'x-prb-staff'))).toEqual(PA1);
     expect(pageHeader(home, 'x-prb-request-id')).toBe(home.headers.get('x-request-id'));
+  });
+});
+
+describe('proxy.ts: a prefetch request', () => {
+  const PREFETCH: Record<string, string>[] = [
+    { 'next-router-prefetch': '1' },
+    { purpose: 'prefetch' },
+    { purpose: 'Prefetch' },
+  ];
+
+  it('TC-R1-24-24 (prefetch) the matcher runs the proxy for a prefetch request of each page', () => {
+    for (const headers of PREFETCH) {
+      for (const path of ['/account/password', '/sign-in/set-up', '/sign-in/recovery-codes', '/']) {
+        expect(
+          unstable_doesMiddlewareMatch({
+            config,
+            url: `${ORIGIN}${path}`,
+            headers: { ...headers },
+          }),
+          `${path} ${JSON.stringify(headers)}`,
+        ).toBe(true);
+      }
+    }
+    for (const matcher of config.matcher) expect(matcher).not.toHaveProperty('missing');
+    // The static files of Next.js need no proxy.
+    for (const path of ['/_next/static/chunks/a.js', '/_next/image', '/favicon.ico']) {
+      expect(unstable_doesMiddlewareMatch({ config, url: `${ORIGIN}${path}` }), path).toBe(false);
+    }
+  });
+
+  it('TC-R1-24-24 (prefetch) a prefetch request with no session gives 303, and with a session the CSP and no-store', async () => {
+    for (const headers of PREFETCH) {
+      const res = await proxy(request('/account/password', { headers }));
+      expect(res.status).toBe(303);
+      expect(location(res)).toBe('/sign-in?returnTo=%2Faccount%2Fpassword');
+      const setUp = await proxy(request('/sign-in/set-up', { headers }));
+      expect(setUp.status).toBe(303);
+      expect(location(setUp)).toBe('/sign-in');
+    }
+    getMeMock.mockResolvedValue(me(PA1));
+    const page = await proxy(
+      request('/dashboard', { cookies: session, headers: { 'next-router-prefetch': '1' } }),
+    );
+    expect(isNext(page)).toBe(true);
+    expect(page.headers.get('cache-control')).toContain('no-store');
+    expect(page.headers.get('content-security-policy')).toMatch(/'nonce-[^']+'/);
+    expect(decodeStaff(pageHeader(page, 'x-prb-staff'))).toEqual(PA1);
   });
 });

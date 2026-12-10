@@ -27,23 +27,23 @@ describe('the staff header of proxy.ts', () => {
   });
 });
 
-describe('a request that the proxy did not see', () => {
+describe('the staff member and the request ID of a request', () => {
   const headersOf =
     (values: Record<string, string>) =>
     (name: string): string | null =>
       values[name] ?? null;
 
-  it('TC-R1-24-36 (context) a prefetch request gives no staff member and no request ID', () => {
-    const staff = encodeStaff(SB);
-    // The matcher of proxy.ts skips these requests, so their x-prb-* headers come from the browser.
-    for (const prefetch of [
-      { 'next-router-prefetch': '1' },
-      { purpose: 'prefetch' },
-      { purpose: 'Prefetch' },
-    ]) {
-      const get = headersOf({ 'x-prb-staff': staff, 'x-prb-request-id': 'x', ...prefetch });
-      expect(staffOfRequest(get), JSON.stringify(prefetch)).toBeUndefined();
-      expect(requestIdOfRequest(get), JSON.stringify(prefetch)).toBeUndefined();
+  it('TC-R1-24-24 (prefetch) a prefetch request gives the staff member and the request ID of the proxy', () => {
+    // proxy.ts runs for each page request, a prefetch request too: it removes the x-prb-* headers
+    // of the browser and sets its own.
+    for (const prefetch of [{ 'next-router-prefetch': '1' }, { purpose: 'prefetch' }]) {
+      const get = headersOf({
+        'x-prb-staff': encodeStaff(SB),
+        'x-prb-request-id': 'r',
+        ...prefetch,
+      });
+      expect(staffOfRequest(get), JSON.stringify(prefetch)).toEqual(SB);
+      expect(requestIdOfRequest(get), JSON.stringify(prefetch)).toBe('r');
     }
   });
 
