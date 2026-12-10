@@ -13,8 +13,15 @@ const REQUEST_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
  * number, word or hex value). The request IDs of the text are removed first.
  */
 export function hasFigure(body: string, figure: string): boolean {
-  const alone = new RegExp(`(?<![0-9A-Za-z])${figure}(?![0-9A-Za-z])`);
-  return alone.test(body.replace(REQUEST_ID, ''));
+  const text = body.replace(REQUEST_ID, '');
+  const isWordChar = (char: string | undefined): boolean =>
+    char !== undefined && /[0-9A-Za-z]/.test(char);
+  for (let at = text.indexOf(figure); at !== -1; at = text.indexOf(figure, at + 1)) {
+    if (!isWordChar(text[at - 1]) && !isWordChar(text[at + figure.length])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** The path of a statistics request of the browser. */
