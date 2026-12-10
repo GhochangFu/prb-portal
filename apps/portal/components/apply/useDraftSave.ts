@@ -33,7 +33,7 @@ export interface ShownError {
 
 export interface DraftSave {
   errors: readonly ShownError[];
-  notice: 'changed' | 'failed' | undefined;
+  notice: 'changed' | 'failed' | 'unavailable' | undefined;
   /** The profile sections to complete after a save refused with 409 profile_incomplete. */
   profileMissing: readonly ProfileSection[] | undefined;
   busy: boolean;
@@ -78,7 +78,7 @@ export function useDraftSave(options: {
   const router = useRouter();
   const announce = useAnnounce();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
-  const [notice, setNotice] = useState<'changed' | 'failed' | undefined>(undefined);
+  const [notice, setNotice] = useState<'changed' | 'failed' | 'unavailable' | undefined>(undefined);
   const [profileMissing, setProfileMissing] = useState<readonly ProfileSection[] | undefined>(
     undefined,
   );
@@ -160,6 +160,10 @@ export function useDraftSave(options: {
       case 'unauthorized':
         window.location.assign(applyLogInHref(view.driveCode, lang));
         return;
+      case 'unavailable':
+        // The drive database does not answer: try again later (R1-14 review nit 1).
+        setNotice('unavailable');
+        break;
       case 'failed':
         setNotice('failed');
         break;

@@ -20,7 +20,8 @@
 //
 // The log lines (planner decision P15): application_draft_started, application_draft_saved (result
 // changed or unchanged), application_draft_conflict, drive_config_unreadable (a
-// version that is not readable: 404), drive_rule_text_missing, application_draft_failed (an error
+// version that is not readable: 404), drive_rule_text_missing, application_draft_unavailable (the
+// drive database does not answer: 503 drive_unavailable), application_draft_failed (another error
 // that is not an HttpException: 500). No line has a value of the form, of the profile or of the
 // configuration.
 import {
@@ -64,6 +65,7 @@ import {
   DriveConnectionsHolder,
   DriveNotFoundError,
   DriveNotReadyError,
+  DriveUnavailableError,
   type DriveDb,
 } from './drive-connections.provider.js';
 import { readCurrentDrive, readDriveVersion, type CurrentDrive } from './drive-reader.js';
@@ -96,6 +98,9 @@ class DraftExists extends Error {
 class VersionMoved extends Error {
   override readonly name = 'VersionMoved';
 }
+
+// The Retry-After of a drive database that does not answer (R1-14 review nit 1).
+const DRIVE_RETRY_SECONDS = 30;
 
 function draftChanged(): CodedHttpException {
   return new CodedHttpException(409, 'draft_changed');
@@ -450,11 +455,29 @@ export class ApplicationDraftService {
       return await run();
     } catch (error) {
       if (error instanceof HttpException) throw error;
+      const driveCodeOfLog = DRIVE_CODE_PATTERN.test(driveCode) ? driveCode : null;
+      if (error instanceof DriveUnavailableError) {
+        // The drive database does not answer (R1-14 review nit 1): 503, try again later. The
+        // line has the name and the code of the error only, never its message or the address.
+        this.logger.warn(
+          {
+            event: 'application_draft_unavailable',
+            accountId,
+            driveCode: driveCodeOfLog,
+            ...errorFields(error),
+            requestId: requestIdOf(req),
+          },
+          'application draft: drive database unavailable',
+        );
+        throw new CodedHttpException(503, 'drive_unavailable', {
+          retryAfterSeconds: DRIVE_RETRY_SECONDS,
+        });
+      }
       this.logger.error(
         {
           event: 'application_draft_failed',
           accountId,
-          driveCode: DRIVE_CODE_PATTERN.test(driveCode) ? driveCode : null,
+          driveCode: driveCodeOfLog,
           ...errorFields(error),
           requestId: requestIdOf(req),
         },

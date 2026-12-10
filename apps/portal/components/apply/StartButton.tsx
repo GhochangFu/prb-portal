@@ -15,10 +15,11 @@ export function StartButton({ lang, driveCode }: { lang: Lang; driveCode: string
   const router = useRouter();
   const hydrated = useHydrated();
   const busyState = useBusy();
-  const [failed, setFailed] = useState(false);
+  // The notice of a start that did not work: failed, or the drive database does not answer.
+  const [failed, setFailed] = useState<'failed' | 'unavailable' | undefined>(undefined);
 
   const start = async (): Promise<void> => {
-    setFailed(false);
+    setFailed(undefined);
     const result = await startDraft(driveCode);
     switch (result.status) {
       case 'started':
@@ -33,19 +34,20 @@ export function StartButton({ lang, driveCode }: { lang: Lang; driveCode: string
       case 'unauthorized':
         window.location.assign(applyLogInHref(driveCode, lang));
         return;
+      case 'unavailable':
       case 'failed':
-        setFailed(true);
+        setFailed(result.status);
         return;
     }
   };
 
   return (
     <>
-      {failed ? (
+      {failed === undefined ? null : (
         <Notice tone="danger" announce>
-          {t(lang, 'apply.start.failed')}
+          {t(lang, failed === 'unavailable' ? 'apply.unavailable' : 'apply.start.failed')}
         </Notice>
-      ) : null}
+      )}
       <p>
         <Button
           variant="primary"

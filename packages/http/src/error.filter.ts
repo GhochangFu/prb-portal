@@ -2,6 +2,9 @@
 // profile_invalid (R1-12) also has fields: the path and the code of each field that fails.
 // draft_invalid (R1-14) also has fields: the path, the field ID, the code and the params of each
 // field that fails. profile_incomplete (R1-14) also has missingSections.
+// A status of 500 or more gives 500 internal_error and an error log line, with 1 exception: a
+// CodedHttpException with status 503 (drive_unavailable, R1-14 review) keeps its status and code
+// and writes no log line. The service that throws it writes its own line.
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
@@ -74,7 +77,8 @@ export type HttpErrorCode =
   | 'profile_incomplete' // 409: the body also has missingSections
   | 'not_eligible' // 409
   | 'draft_changed' // 409
-  | 'draft_invalid'; // 422: the body also has fields with fieldId and params
+  | 'draft_invalid' // 422: the body also has fields with fieldId and params
+  | 'drive_unavailable'; // 503: the database of the drive does not answer; try again later
 
 // A field that fails: the path in the body and a fixed code. Never the value. draft_invalid
 // (R1-14) also gives the field ID and the params of the code (for example the limit).
@@ -86,7 +90,7 @@ export interface HttpFieldError {
 }
 
 // An HttpException with a fixed code. The filter writes this code for a status below
-// 500, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
+// 500 and for 503, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
 // never a text of a caller. The filter writes fields only for profile_invalid and draft_invalid,
 // and missingSections only for profile_incomplete.
 export class CodedHttpException extends HttpException {
@@ -140,6 +144,11 @@ function statusOf(exception: unknown): number {
   return exception instanceof HttpException ? exception.getStatus() : 500;
 }
 
+// A coded 503: a known service that is down for a short time. The caller can try again.
+function isCodedUnavailable(exception: unknown, status: number): boolean {
+  return status === 503 && exception instanceof CodedHttpException;
+}
+
 @Catch()
 export class SafeErrorFilter implements ExceptionFilter {
   constructor(private readonly logger: Logger) {}
@@ -150,14 +159,15 @@ export class SafeErrorFilter implements ExceptionFilter {
     const res = http.getResponse<Response>();
     const requestId = typeof req.id === 'string' ? req.id : '';
     let status = statusOf(exception);
-    if (status >= 500) {
+    const coded = status < 500 || isCodedUnavailable(exception, status);
+    if (!coded) {
       this.logger.error({ err: exception, requestId }, 'unhandled error');
       status = 500;
     }
     let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
     let fields: HttpFieldError[] | undefined;
     let missingSections: string[] | undefined;
-    if (status < 500 && exception instanceof CodedHttpException) {
+    if (coded && exception instanceof CodedHttpException) {
       error = exception.code;
       const seconds = exception.retryAfterSeconds;
       if (seconds !== undefined) res.setHeader('Retry-After', String(Math.ceil(seconds)));

@@ -91,6 +91,18 @@ export function StartPanel({
  * A draft whose profile misses a value that the draft needs (item gate, 409 profile_incomplete of
  * the read): the drive name, the sections to complete and the link to the profile. No form.
  */
+/** The drive database does not answer (503 drive_unavailable, R1-14 review nit 1): try again later. */
+export function UnavailablePanel({ lang }: { lang: Lang }): ReactElement {
+  const title = t(lang, 'apply.start.title');
+  return (
+    <>
+      <DocumentTitle parts={[title]} />
+      <PageHeader title={title} />
+      <Notice tone="warning">{t(lang, 'apply.unavailable')}</Notice>
+    </>
+  );
+}
+
 export function ProfileNeededPanel({
   lang,
   item,

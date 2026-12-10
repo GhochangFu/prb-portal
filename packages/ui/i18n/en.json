@@ -308,6 +308,7 @@
   "apply.savedAt": "Draft saved at {time}",
   "apply.changed": "Your application changed in another window. We loaded the latest answers.",
   "apply.failed": "We could not save this step. Try again.",
+  "apply.unavailable": "The applications of this drive are not available just now. Try again in a few minutes.",
   "apply.allSaved": "You saved each step. You can change your answers until the last date.",
   "apply.steps": "Steps of the application",
   "apply.yes": "Yes",

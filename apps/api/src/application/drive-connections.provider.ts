@@ -9,6 +9,7 @@ import {
   loadDriveConnectionsConfig,
   DriveNotFoundError,
   DriveNotReadyError,
+  DriveUnavailableError,
   type DriveConnections,
   type DriveDatabase,
 } from '@prb/db/connections';
@@ -16,7 +17,7 @@ import type { Kysely, Transaction } from 'kysely';
 
 export type DriveDb = Kysely<DriveDatabase>;
 export type DriveTrx = Transaction<DriveDatabase>;
-export { DriveNotFoundError, DriveNotReadyError };
+export { DriveNotFoundError, DriveNotReadyError, DriveUnavailableError };
 
 /** The connections of the settings of the process environment. */
 function connectionsOfEnv(): DriveConnections {

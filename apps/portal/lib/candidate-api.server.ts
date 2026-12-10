@@ -81,7 +81,9 @@ export type LoadedDraft =
   | { status: 'drive_not_found' }
   | { status: 'draft_not_found' }
   // 409: a value of the profile that the draft needs is missing (item gate).
-  | { status: 'profile_incomplete'; missingSections: ProfileSection[] };
+  | { status: 'profile_incomplete'; missingSections: ProfileSection[] }
+  // 503 drive_unavailable: the database of the drive does not answer (R1-14 review nit 1).
+  | { status: 'unavailable' };
 
 // The JSON error body, or undefined.
 async function errorBodyOf(res: Response): Promise<Record<string, unknown> | undefined> {
@@ -97,7 +99,8 @@ async function errorBodyOf(res: Response): Promise<Record<string, unknown> | und
 
 /**
  * GET /candidate/v1/drives/<code>/application (R1-14). 404 gives the status of its `error` code;
- * 409 profile_incomplete gives its status with the missing sections. Each other status, a
+ * 409 profile_incomplete gives its status with the missing sections; 503 drive_unavailable gives
+ * `unavailable`. Each other status, a
  * timeout, and an answer that parseDraftView refuses, throws.
  */
 export async function loadDraft(
@@ -110,9 +113,10 @@ export async function loadDraft(
     sessionToken,
   );
   if (res.status === 401) return { status: 'unauthorized' };
-  if (res.status === 404 || res.status === 409) {
+  if (res.status === 404 || res.status === 409 || res.status === 503) {
     const body = await errorBodyOf(res);
     const code = body?.error;
+    if (res.status === 503 && code === 'drive_unavailable') return { status: 'unavailable' };
     if (res.status === 404 && (code === 'drive_not_found' || code === 'draft_not_found')) {
       return { status: code };
     }

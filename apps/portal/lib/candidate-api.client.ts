@@ -107,7 +107,13 @@ export type DraftStartResult =
   | { status: 'started' }
   | { status: 'refused'; code: 'drive_not_open' | 'profile_incomplete' | 'not_eligible' }
   | { status: 'unauthorized' }
+  | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
   | { status: 'failed' };
+
+// 503 drive_unavailable: the database of the drive does not answer; try again later.
+function isDriveUnavailable(status: number, body: unknown): boolean {
+  return status === 503 && isObject(body) && body.error === 'drive_unavailable';
+}
 
 const START_REFUSALS = ['drive_not_open', 'profile_incomplete', 'not_eligible'] as const;
 
@@ -133,6 +139,9 @@ export async function startDraft(driveCode: string): Promise<DraftStartResult> {
       const code = START_REFUSALS.find((item) => isObject(error) && error.error === item);
       if (code !== undefined) return { status: 'refused', code };
     }
+    if (res.status === 503 && isDriveUnavailable(503, await errorOf(res))) {
+      return { status: 'unavailable' };
+    }
     return { status: 'failed' };
   } catch {
     return { status: 'failed' };
@@ -146,6 +155,7 @@ export type DraftSaveResult =
   | { status: 'closed' } // 409 drive_not_open
   | { status: 'profile_incomplete'; missingSections: MissingSection[] } // 409 profile_incomplete
   | { status: 'unauthorized' }
+  | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
   | { status: 'failed' };
 
 const PARAM_KEYS = ['min', 'max', 'decimals', 'ruleId'];
@@ -205,6 +215,7 @@ export async function saveDraftSection(
         return { status: 'profile_incomplete', missingSections: missingSectionsOf(answer) };
       }
     }
+    if (isDriveUnavailable(res.status, answer)) return { status: 'unavailable' };
     return { status: 'failed' };
   } catch {
     return { status: 'failed' };

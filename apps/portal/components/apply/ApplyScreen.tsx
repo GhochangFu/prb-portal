@@ -17,7 +17,7 @@ import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
 import { ReadOnlyAnswers } from './ReadOnlyAnswers';
 import { SectionForm } from './SectionForm';
-import { ProfileNeededPanel, StartPanel } from './StartPanel';
+import { ProfileNeededPanel, StartPanel, UnavailablePanel } from './StartPanel';
 
 /** The page. No session: redirect(applyLogInHref). drive_not_found: notFound(). */
 export async function applyPage(
@@ -31,6 +31,7 @@ export async function applyPage(
   const loaded = await loadDraft(token, driveCode);
   if (loaded.status === 'unauthorized') redirect(applyLogInHref(driveCode, lang));
   if (loaded.status === 'drive_not_found') notFound();
+  if (loaded.status === 'unavailable') return <UnavailablePanel lang={lang} />;
   if (loaded.status === 'draft_not_found') {
     const drives = await loadDrives(token);
     if (drives.status !== 'ok') redirect(applyLogInHref(driveCode, lang));

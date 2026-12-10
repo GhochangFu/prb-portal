@@ -16,6 +16,7 @@ import {
   languageHref,
   t,
   type Lang,
+  type MessageKey,
 } from '@prb/ui';
 import { useMemo, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { useDocumentTitle } from '../account/useDocumentTitle';
@@ -27,6 +28,13 @@ import { ProfileIncompleteNotice } from './ProfileIncompleteNotice';
 import { answerFields, profileOf, useDraftSave, type DraftSave } from './useDraftSave';
 
 type Rules = ReturnType<typeof formRulesOf>;
+
+// The text of each notice of a save.
+const NOTICE_TEXT: Record<NonNullable<DraftSave['notice']>, MessageKey> = {
+  changed: 'apply.changed',
+  failed: 'apply.failed',
+  unavailable: 'apply.unavailable',
+};
 
 export function SectionForm({
   lang,
@@ -47,9 +55,9 @@ export function SectionForm({
         // The live region of the page announces "changed"; a failed save is an alert.
         <Notice
           tone={save.notice === 'changed' ? 'warning' : 'danger'}
-          announce={save.notice === 'failed'}
+          announce={save.notice !== 'changed'}
         >
-          {t(lang, save.notice === 'changed' ? 'apply.changed' : 'apply.failed')}
+          {t(lang, NOTICE_TEXT[save.notice])}
         </Notice>
       )}
       {save.profileMissing === undefined ? null : (
