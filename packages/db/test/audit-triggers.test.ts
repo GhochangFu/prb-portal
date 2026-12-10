@@ -249,8 +249,8 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       args: [],
     },
   ],
-  // R1-08 (0010_duplicate_check): a new father's name makes a work item of the duplicate check
-  // (after insert or update of father_name, for each row).
+  // R1-08 (0010_duplicate_check): a new father's name or mother's name makes a work item of the
+  // duplicate check (after insert or update of father_name, mother_name, for each row).
   candidate_profile: [
     {
       name: 'duplicate_check_enqueue',
@@ -264,7 +264,7 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       truncate: false,
       fn: 'duplicate_check_enqueue',
       qual: false,
-      columns: 1,
+      columns: 2,
       args: [],
     },
   ],
