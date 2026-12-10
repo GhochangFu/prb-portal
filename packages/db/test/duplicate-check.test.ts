@@ -2,9 +2,10 @@
 // duplicate_check_work, their rights, the index on the date of birth, the trigger
 // duplicate_check_enqueue on candidate_profile, and the grant with no drive in
 // staff_permission_grant. R1-50 central migration 0011_candidate_unlink: the 4 unlink columns of
-// candidate_link, their checks and the right of prb_app to set only these columns. @prb/db cannot use withAudit (plan change P2 of R1-06), and it cannot
-// import @prb/audit (that package has @prb/db as a dependency): the chain check of R1-03 is the
-// same SQL compare here (seq, prev_hash and hash of each linked row).
+// candidate_link, their checks and the right of prb_app to set only these columns. @prb/db cannot
+// use withAudit (plan change P2 of R1-06), and it cannot import @prb/audit (that package has
+// @prb/db as a dependency): the chain check of R1-03 is the same SQL compare here (seq, prev_hash
+// and hash of each linked row).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
