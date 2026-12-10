@@ -2,7 +2,7 @@
 // client; no database.
 import { SpanKind } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   kyselyTraceLog,
   startTelemetry,
@@ -100,6 +100,29 @@ describe('kyselyTraceLog', () => {
       expect(text(span)).not.toContain('234123412346');
       expect(text(span)).not.toContain('duplicate key');
     }
+  });
+
+  it('TC-R1-40-92 (pg, slow start) the span lasts exactly the query time when the span start is slow', async () => {
+    // Each read of the clock is 10 ms after the last one, as on a busy CI runner where the first
+    // span takes time to start. The span ends when the query ended, not when the span start ended.
+    let clock = Date.now();
+    const slow = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 10));
+    try {
+      const log = kyselyTraceLog();
+      await inJob(() => {
+        log(
+          event({
+            level: 'query',
+            query: { sql: 'select 1', parameters: [] },
+            queryDurationMillis: 12,
+          }),
+        );
+      });
+    } finally {
+      slow.mockRestore();
+    }
+    const [span] = memory.spans.filter((s) => s.kind === SpanKind.CLIENT) as [ReadableSpan];
+    expect(span.duration[0] * 1000 + span.duration[1] / 1e6).toBe(12);
   });
 
   it('TC-R1-40-92 (pg, no span) a query event with no handle in the context makes no span', () => {
