@@ -1,0 +1,70 @@
+// The waits, the countdowns and the masked recipients of the account screens.
+import { toBengaliDigits, type Lang } from '@prb/ui';
+import bn from '../i18n/account.bn.json' with { type: 'json' };
+import en from '../i18n/account.en.json' with { type: 'json' };
+
+type UnitKey =
+  | 'account.unit.second'
+  | 'account.unit.seconds'
+  | 'account.unit.minute'
+  | 'account.unit.minutes'
+  | 'account.unit.hour'
+  | 'account.unit.hours';
+
+const UNITS: Readonly<Record<Lang, Readonly<Record<UnitKey, string>>>> = { en, bn };
+
+// Whole seconds as the Retry-After header gives them (R1-06: rounded up).
+const WHOLE_SECONDS = /^[0-9]{1,6}$/;
+
+function digits(lang: Lang, text: string): string {
+  return lang === 'bn' ? toBengaliDigits(text) : text;
+}
+
+function unit(lang: Lang, n: number, one: UnitKey, many: UnitKey): string {
+  return UNITS[lang][n === 1 ? one : many].replace('{n}', digits(lang, String(n)));
+}
+
+function seconds(value: string | number | null | undefined): number | null {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 1 ? value : null;
+  if (typeof value !== 'string' || !WHOLE_SECONDS.test(value)) return null;
+  const n = Number(value);
+  return n >= 1 ? n : null;
+}
+
+/** '15 minutes', '1 hour 1 minute'; Bengali digits and unit words for bn. null: no time. */
+export function formatWait(
+  lang: Lang,
+  retryAfter: string | number | null | undefined,
+): string | null {
+  const s = seconds(retryAfter);
+  if (s === null) return null;
+  if (s < 60) return unit(lang, s, 'account.unit.second', 'account.unit.seconds');
+  const m = Math.ceil(s / 60);
+  if (m < 60) return unit(lang, m, 'account.unit.minute', 'account.unit.minutes');
+  const h = Math.floor(m / 60);
+  const hours = unit(lang, h, 'account.unit.hour', 'account.unit.hours');
+  const rest = m % 60;
+  if (rest === 0) return hours;
+  return `${hours} ${unit(lang, rest, 'account.unit.minute', 'account.unit.minutes')}`;
+}
+
+/** 'm:ss'; Bengali digits for bn. */
+export function formatCountdown(lang: Lang, seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return digits(lang, `${m}:${String(s).padStart(2, '0')}`);
+}
+
+/** '9876500011' gives '+91 98XXXXX011' (Latin digits in each language). */
+export function maskMobile(mobile: string): string {
+  return `+91 ${mobile.slice(0, 2)}XXXXX${mobile.slice(-3)}`;
+}
+
+/** 'riya.das@example.test' gives 'ri***@example.test'; the first 2 characters of the local part. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  const local = at < 0 ? email : email.slice(0, at);
+  const domain = at < 0 ? '' : email.slice(at);
+  return `${local.slice(0, 2)}***${domain}`;
+}
