@@ -1,6 +1,8 @@
 // Tests of the test candidate file that `drive-config record` stores with a version, in the
 // insert-only table drive_config_test_set (R1-29, design §8.4 point 2).
 import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ACTOR,
@@ -208,10 +210,24 @@ describe('drive-config record and the test set', () => {
     const before = await world.counts();
     const run = await record(world.migratorUrl, root);
     expect(run.code).toBe(1);
+    expect(run.err).toEqual(['drive kp_cons_2024 version 1: record_failed (SQLSTATE P0001)']);
     expect(await setRows()).toEqual([]);
     const after = await world.counts();
     expect(after.versionRows).toBe(before.versionRows);
     expect(after.versionChanges).toBe(before.versionChanges);
     expect(after.recordEvents).toBe(before.recordEvents);
+  });
+
+  it('TC-R1-29-20 (open points not UTF-8) the record refuses the run and writes nothing', async () => {
+    const root = await tree([{}], POINTS);
+    // 1 byte that is not UTF-8 in the open point list.
+    await writeFile(join(root, 'open-points.json'), Uint8Array.from([0x7b, 0xff, 0x7d]));
+    const before = await world.counts();
+    const run = await record(world.migratorUrl, root);
+    expect(run.code).toBe(1);
+    expect(run.err).toEqual(['openPoints: invalid_encoding']);
+    expect(await setRows()).toEqual([]);
+    expect(await setCounts()).toEqual({ sets: 0, setChanges: 0, setEvents: 0 });
+    expect(await world.counts()).toEqual(before);
   });
 });
