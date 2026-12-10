@@ -123,7 +123,8 @@ export function FieldControl({
           hint={hint}
           error={error}
           required={field.required}
-          inputMode="numeric"
+          // A number with decimals needs the '.' key: the numeric keypad of a phone has none.
+          inputMode={field.decimals > 0 ? 'decimal' : 'numeric'}
           width="sm"
           defaultValue={scalarText(stored)}
         />

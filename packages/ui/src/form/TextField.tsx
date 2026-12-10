@@ -16,7 +16,7 @@ export interface TextFieldProps {
   name?: string | undefined;
   type?: 'text' | 'email' | 'tel' | 'password' | undefined;
   autoComplete?: string | undefined;
-  inputMode?: 'numeric' | 'text' | 'email' | 'tel' | undefined;
+  inputMode?: 'numeric' | 'decimal' | 'text' | 'email' | 'tel' | undefined;
   maxLength?: number | undefined;
   defaultValue?: string | undefined;
   readOnly?: boolean | undefined;
