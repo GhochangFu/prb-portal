@@ -146,10 +146,20 @@ create table drive_config_recheck_item (
   constraint drive_config_recheck_item_channel_check check (channel in ('online', 'esahaj'))
 );
 
--- prb_app reads the 4 tables. It adds and changes the rows of the publish and of the re-check (only
--- the columns of a state change), and adds the items. It cannot write a version or a test set, and
--- it cannot remove a row. prb_read has no right. Each right is explicit (0002: no default rights).
--- The identity column of drive_config_recheck needs no right on its sequence.
+-- prb_app reads the 4 tables and adds rows to drive_config_publish, drive_config_recheck and
+-- drive_config_recheck_item. The UPDATE rights are column rights: only the columns that a state
+-- change of the publish store writes.
+-- drive_config_publish: each column except the key (drive_code, version), so a row cannot move to
+-- another version. A new prepare of a version in the state refused or recheck_refused writes
+-- content_hash, prepared_by and prepared_at again, and clears decided_by, decided_at,
+-- refusal_reason, published_by and published_at. Each other step writes state and its own
+-- columns of the list.
+-- drive_config_recheck: only state and the decision (decided_by, decided_at, reason). The drive,
+-- the 2 versions, the time, the counts and the marker of a list do not change after the insert.
+-- drive_config_recheck_item: no UPDATE right (an item does not change).
+-- prb_app cannot write a version or a test set, and it cannot remove a row. prb_read has no right.
+-- Each right is explicit (0002: no default rights). The identity column of drive_config_recheck
+-- needs no right on its sequence.
 revoke all on drive_config_test_set, drive_config_publish, drive_config_recheck,
   drive_config_recheck_item from public, prb_app, prb_read;
 grant select on drive_config_test_set to prb_app;
