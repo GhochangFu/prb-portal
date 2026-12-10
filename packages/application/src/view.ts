@@ -33,6 +33,8 @@ export function sectionStates(
 ): { id: string; state: SectionState }[] {
   // A cross_field error has the path of its left field: it belongs to the section of that field.
   const failed = new Set(result.fieldErrors.map((error) => fieldOfPath(error.path)));
+  // A profile field that showIf hides is not stored (merge.ts), so it is not compared.
+  const visible = new Set(result.visibleFields);
   const fromProfile = new Set(profile.fromProfile);
   return rules.form.sections.map((section) => {
     if (!savedSections.includes(section.id)) {
@@ -43,6 +45,7 @@ export function sectionStates(
       (field) =>
         failed.has(field.id) ||
         (fromProfile.has(field.id) &&
+          visible.has(field.id) &&
           ownValue(storedValues, field.id) !== ownValue(profile.values, field.id)),
     );
     return { id: section.id, state: incomplete ? 'incomplete' : 'complete' };

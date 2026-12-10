@@ -38,6 +38,7 @@ import {
   profileFormValues,
   type DraftView,
   type SectionCheck,
+  auditValuesOf,
 } from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN, type DriveFacts } from '@prb/drives';
@@ -121,30 +122,6 @@ function isUnchanged(row: DraftRow, check: SectionCheck, sectionId: string, driv
     row.configVersion === drive.version &&
     sameValues(row.fieldValues, check.stored)
   );
-}
-
-// The audit values of a save (planner decision P6): the changed fields of the section, with the
-// value before (when it had one) and after (when it has one).
-function auditValuesOf(
-  rules: RuleConfig,
-  sectionId: string,
-  before: Readonly<Record<string, unknown>>,
-  after: Readonly<Record<string, unknown>>,
-): { oldValue: object; newValue: object } {
-  const old = new Map<string, unknown>();
-  const next = new Map<string, unknown>();
-  for (const field of rules.form.fields) {
-    if (field.section !== sectionId) continue;
-    const was = ownOf(before, field.id);
-    const is = ownOf(after, field.id);
-    if (was === is) continue;
-    if (was !== undefined) old.set(field.id, was);
-    if (is !== undefined) next.set(field.id, is);
-  }
-  return {
-    oldValue: { section: sectionId, values: Object.fromEntries(old) },
-    newValue: { section: sectionId, values: Object.fromEntries(next) },
-  };
 }
 
 function driveNotFound(): CodedHttpException {
