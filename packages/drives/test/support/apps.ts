@@ -50,13 +50,13 @@ export function apps(): RecheckApplication[] {
     // The engine allows a maximum of N years when the birth date is on or after the reference date
     // (2024-01-01) minus N years. Thus maxYears 30 of `g_mf` allows 1994-01-01 and later, and
     // maxYears 29 allows 1995-01-01 and later.
-    // 29 years and 6 months on 2024-01-01: eligible with `K1`, not eligible with `K2A`. (The
-    // test-case file has 1993-06-15, which is not eligible with `K1` too.)
+    // 29 years and 6 months on 2024-01-01: eligible with `K1`, not eligible with `K2A`.
     app('A-0003', 'submitted', 'online', { ...sample32(), birth_date: '1994-06-15' }),
-    // Exactly 29 years on 2024-01-01: the last allowed birth date with maxYears 29. (The test-case
-    // file has 1994-01-02, which is not eligible with maxYears 29.)
+    // Exactly 29 years on 2024-01-01: the last allowed birth date with maxYears 29, so eligible
+    // with `K1` and with `K2A`.
     app('A-0004', 'draft', 'online', { ...sample32(), birth_date: '1995-01-01' }),
-    // Exactly 30 years on 2024-01-01: the last allowed birth date with maxYears 30.
+    // Exactly 30 years on 2024-01-01: the last allowed birth date with maxYears 30, so eligible
+    // with `K1`, not eligible with `K2A`.
     app('A-0005', 'submitted', 'esahaj', { ...sample32(), gender: 'F', birth_date: '1994-01-01' }),
     app('A-0006', 'draft', 'online', withoutCategory()),
   ];

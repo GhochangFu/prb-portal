@@ -307,7 +307,7 @@ describe('describeConfigChanges', () => {
     ];
     const cases = CODES.flatMap((code) => edits.map((edit) => [code, ...edit] as const));
 
-    it.each(cases)('%s: %s', (code, _name, change, section) => {
+    it.each(cases)('TC-R1-29-31 %s: %s', (code, _name, change, section) => {
       const a = v1(code);
       const b = copyOf(change, code);
       const copyA = structuredClone(a);
