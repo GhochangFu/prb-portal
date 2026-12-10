@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The OTP step of the account screens: the hook components/account/useOtp.ts and the code form
 // components/account/OtpPanel.tsx, in React with a host page. The calls to C and O are mocks.
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OtpSent, Verified } from '../lib/account-api.client.js';
@@ -9,6 +9,7 @@ import type { ApiResult } from '../lib/account-api.types.js';
 
 const { useOtp } = await import('../components/account/useOtp.js');
 const { OtpPanel } = await import('../components/account/OtpPanel.js');
+const { useBusy } = await import('../lib/use-busy.js');
 
 type Send = () => Promise<ApiResult<OtpSent>>;
 type Verify = (code: string) => Promise<ApiResult<Verified>>;
@@ -115,7 +116,7 @@ function verifyButton(p: Page): HTMLButtonElement {
 
 function resendButton(p: Page): HTMLButtonElement {
   const button = [...p.container.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-    (b.textContent ?? '').startsWith('Resend OTP'),
+    b.textContent.startsWith('Resend OTP'),
   );
   if (button === undefined) throw new Error('no Resend button');
   return button;
@@ -129,7 +130,7 @@ function describedText(element: Element): string {
 }
 
 function statusTexts(p: Page): string[] {
-  return [...p.container.querySelectorAll('[role="status"]')].map((e) => e.textContent ?? '');
+  return [...p.container.querySelectorAll('[role="status"]')].map((e) => e.textContent);
 }
 
 async function advance(ms: number): Promise<void> {
@@ -299,5 +300,31 @@ describe('the OTP step of the account screens', () => {
     expect(all.map((b) => b.getAttribute('aria-label'))).toEqual(
       [1, 2, 3, 4, 5, 6].map((n) => `Digit ${n} of 6`),
     );
+  });
+
+  it('R1-44 use-busy: run starts 1 task at a time', async () => {
+    const { result } = renderHook(() => useBusy());
+    let finish: () => void = () => undefined;
+    const task = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    act(() => {
+      result.current.run(task);
+      result.current.run(task);
+    });
+    expect(task).toHaveBeenCalledTimes(1);
+    expect(result.current.busy).toBe(true);
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    expect(result.current.busy).toBe(false);
+    act(() => {
+      result.current.run(task);
+    });
+    expect(task).toHaveBeenCalledTimes(2);
   });
 });

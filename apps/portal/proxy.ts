@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { isAccountPath } from './lib/no-store-paths';
 
 // Content-Security-Policy with a new nonce for each request (design §16). Next.js reads the
 // policy from the request header and puts the nonce on its own scripts.
@@ -17,8 +18,8 @@ function buildCsp(nonce: string): string {
   ].join('; ');
 }
 
-// The pages with the data of the candidate (R1-12). No browser and no CDN keeps their answers
-// (design §7: shared computers; TC-R1-12-72).
+// The pages with the data of the candidate (R1-12) and the account pages (R1-44). No browser and
+// no CDN keeps their answers (design §7: shared computers; TC-R1-12-72, TC-R1-44-77).
 const NO_STORE_PATHS = new Set(['/profile', '/bn/profile']);
 
 export function proxy(request: NextRequest): NextResponse {
@@ -32,8 +33,10 @@ export function proxy(request: NextRequest): NextResponse {
   requestHeaders.set('x-prb-path', request.nextUrl.pathname + request.nextUrl.search);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
-  if (NO_STORE_PATHS.has(request.nextUrl.pathname))
+  const { pathname } = request.nextUrl;
+  if (NO_STORE_PATHS.has(pathname) || isAccountPath(pathname)) {
     response.headers.set('Cache-Control', 'no-store');
+  }
   return response;
 }
 

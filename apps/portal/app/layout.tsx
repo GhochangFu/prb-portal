@@ -2,7 +2,11 @@ import '@prb/ui/styles.css';
 import '@prb/ui/fonts.css';
 import { htmlDisplayAttributes, loadSiteSettings, PortalShell, t } from '@prb/ui';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { loadSessionUser } from '../lib/account-api.server';
+import { isFlowPath } from '../lib/account-paths';
+import { SESSION_COOKIE } from '../lib/candidate-api.server';
 import { requestShellContext } from '../lib/request-context';
 import { currentNavOf } from '../lib/shell-context';
 
@@ -22,6 +26,13 @@ export async function generateMetadata(): Promise<Metadata> {
 // and the text size come from the session cookies, so the first paint has them.
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { lang, path, display } = await requestShellContext();
+  // The sign-up, log-in and reset pages have only the brand in the header (planner decision P3),
+  // so they need no user. Each other page shows the user of the session cookie (decision P2):
+  // with no cookie, 401 or an error of C, the header has no user and the page still shows.
+  const flow = isFlowPath(path);
+  const user = flow
+    ? undefined
+    : await loadSessionUser((await cookies()).get(SESSION_COOKIE)?.value);
   return (
     <html lang={lang} {...htmlDisplayAttributes(display)}>
       <body>
@@ -31,6 +42,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           display={display}
           settings={loadSiteSettings()}
           lastUpdated={LAST_UPDATED}
+          user={user}
+          flow={flow}
           currentNav={currentNavOf(path)}
         >
           {children}
