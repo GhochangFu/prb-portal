@@ -84,6 +84,9 @@ export function LogInForm(props: {
     busyState.run(async () => {
       const checked = checkFields(lang, login, secret);
       if (checked.items.length > 0) {
+        // A too-long password is refused like a wrong one, so the password field is emptied too
+        // (TC-R1-44-42, TC-R1-44-78).
+        if (loginPasswordTooLong(secret)) setPasswordKey((value) => value + 1);
         show(checked);
         return;
       }
