@@ -112,8 +112,9 @@ export function getDriveStatistics(
 
 // ---- The drive configuration (R1-29). The answers are typed as the API contract of the item. ----
 
-const DRIVE_CODE = /^[a-z][a-z0-9_]{0,52}$/;
-const VERSION_NUMBER = /^[1-9][0-9]{0,5}$/;
+/** The form of a drive code and of a version number in a path or a query (the API contract). */
+export const DRIVE_CODE = /^[a-z][a-z0-9_]{0,52}$/;
+export const VERSION_NUMBER = /^[1-9][0-9]{0,5}$/;
 
 export interface PersonView {
   id: string;

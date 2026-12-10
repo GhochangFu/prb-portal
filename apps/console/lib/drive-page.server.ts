@@ -1,0 +1,59 @@
+// The request values and the answer mapping of the drive configuration pages (R1-29), in the
+// pattern of the dashboard page: the session cookie and the values of the browser request go to
+// the read functions of admin-api.server.ts, and each answer that is not 200 gives the page of
+// R1-24 (the sign-in after an ended session, 403, 404, or the error page). The console decides no
+// permission: the admin group checks each call.
+import 'server-only';
+import { cookies, headers } from 'next/headers';
+import { forbidden, notFound, redirect } from 'next/navigation';
+import type { Loaded } from './admin-api.server';
+import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from './request-info';
+import { endedPath } from './session-ended';
+import { requestIdOfRequest } from './staff-context';
+
+/** The session token and the values of the browser request for 1 page. */
+export interface PageCall {
+  token: string;
+  forward: Forward;
+}
+
+/**
+ * An error of the admin group (no answer, or a status that is not known). The page then shows the
+ * error page of the console with no detail (design §16).
+ */
+export class AdminApiUnavailable extends Error {
+  constructor() {
+    super('admin_api_unavailable');
+    this.name = 'AdminApiUnavailable';
+  }
+}
+
+/** The values of the request of the page `path`. No session cookie: the sign-in after an end. */
+export async function pageCall(path: string): Promise<PageCall> {
+  const requestHeaders = await headers();
+  const get = (name: string): string | null => requestHeaders.get(name);
+  const token = (await cookies()).get(STAFF_COOKIE)?.value;
+  if (token === undefined || !TOKEN_PATTERN.test(token)) redirect(endedPath(path));
+  const client = clientIpOf(get('x-forwarded-for'));
+  return {
+    token,
+    forward: {
+      ip: client.ok ? client.ip : undefined,
+      userAgent: get('user-agent') ?? undefined,
+      requestId: requestIdOfRequest(get) ?? crypto.randomUUID(),
+    },
+  };
+}
+
+/**
+ * The value of a 200 answer. 401: the session ended after the check of proxy.ts (the proxy path
+ * /sign-in/ended clears the cookie); 403: the 403 page; 404: the not-found page of the segment;
+ * each other answer: the error page.
+ */
+export function loadedValue<T>(loaded: Loaded<T>, path: string): T {
+  if (loaded.status === 'ok') return loaded.value;
+  if (loaded.status === 'unauthorized') redirect(endedPath(path));
+  if (loaded.status === 'forbidden') forbidden();
+  if (loaded.status === 'not_found') notFound();
+  throw new AdminApiUnavailable();
+}
