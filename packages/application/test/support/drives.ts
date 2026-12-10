@@ -201,7 +201,7 @@ export function deepFrozen<T>(value: T): T {
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (typeof node === 'object' && node !== null) {
       Object.freeze(node);
-      stack.push(...Object.values(node));
+      stack.push(...(Object.values(node) as unknown[]));
     }
   }
   return copy;
