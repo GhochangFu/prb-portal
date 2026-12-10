@@ -479,7 +479,7 @@ describe('the version table of a drive', () => {
     expect(html).toContain('<a href="/drives/kp_cons_2024/versions/2">View version 2</a>');
   });
 
-  it('TC-R1-29-89 (cells) the time of the publish request and the live time are 2 facts', () => {
+  it('TC-R1-29-89 (cells) the time of the publish request and the time the version went live are 2 facts', () => {
     const html = renderToStaticMarkup(
       <VersionTable
         code="kp_cons_2024"
@@ -513,12 +513,13 @@ describe('the version table of a drive', () => {
       'Prepared by',
       'Approved or refused by',
       'Publish requested',
-      'Live since',
+      'Went live',
     ]);
-    expect(bodyRows(html).map((row) => row.slice(4))).toEqual([
-      // Not live: no live time.
-      ['8 December 2026, 11:00:00 am IST', 'None'],
-      ['8 December 2026, 10:00:00 am IST', '8 December 2026, 10:10:00 am IST'],
+    expect(bodyRows(html).map((row) => [row[1], ...row.slice(4)])).toEqual([
+      // It never went live: "None".
+      ['Waiting for re-check approval', '8 December 2026, 11:00:00 am IST', 'None'],
+      // Superseded: the time it went live, and the state word says it is replaced.
+      ['Replaced', '8 December 2026, 10:00:00 am IST', '8 December 2026, 10:10:00 am IST'],
     ]);
   });
 });

@@ -215,8 +215,8 @@ describe('the details of the version page', () => {
       }),
     );
     expect(requested['Publish requested by']).toBe('TAPAS GHOSH, 8 December 2026, 11:00:00 am IST');
-    // Not live: no live time.
-    expect(requested['Live since']).toBe('None');
+    // It never went live: "None".
+    expect(requested['Went live']).toBe('None');
     expect(requested).not.toHaveProperty('Published by');
 
     const live = detailsOf(
@@ -229,11 +229,11 @@ describe('the details of the version page', () => {
       }),
     );
     expect(live['Publish requested by']).toBe('TAPAS GHOSH, 8 December 2026, 11:00:00 am IST');
-    expect(live['Live since']).toBe('8 December 2026, 12:00:00 pm IST');
+    expect(live['Went live']).toBe('8 December 2026, 12:00:00 pm IST');
 
     const prepared = detailsOf(await versionHtml(VIEW));
     expect(prepared['Publish requested by']).toBe('None');
-    expect(prepared['Live since']).toBe('None');
+    expect(prepared['Went live']).toBe('None');
   });
 });
 

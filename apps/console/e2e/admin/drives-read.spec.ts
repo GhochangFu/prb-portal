@@ -94,7 +94,7 @@ test('TC-R1-29-73 the version list of a drive (Review Focus line 4)', async ({ p
     'Prepared by',
     'Approved or refused by',
     'Publish requested',
-    'Live since',
+    'Went live',
   ]);
   expect(rows.map((row) => row.slice(0, 3))).toEqual([
     ['View version 3', 'Recorded', 'None'],
