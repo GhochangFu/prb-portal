@@ -67,6 +67,14 @@ export function consoleNavigation(
   });
 }
 
+/**
+ * true when allows() of @prb/staff gives the permission in the drive. A page uses it only to
+ * decide which controls it shows: the admin group checks each action again.
+ */
+export function allowsInDrive(me: MeLike, code: string, driveCode: string): boolean {
+  return allows(me.role, grantsOf(me), code, { kind: 'drive', driveCode });
+}
+
 const ROLE_LABELS: Readonly<Record<string, string>> = {
   super_admin: 'Super admin',
   prb_admin: 'PRB admin',

@@ -6,15 +6,17 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { forbidden, notFound, redirect } from 'next/navigation';
-import type { Loaded } from './admin-api.server';
+import type { Loaded, MeView } from './admin-api.server';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from './request-info';
 import { endedPath } from './session-ended';
-import { requestIdOfRequest } from './staff-context';
+import { requestIdOfRequest, staffOfRequest } from './staff-context';
 
-/** The session token and the values of the browser request for 1 page. */
+/** The session token, the values of the browser request and the staff member for 1 page. */
 export interface PageCall {
   token: string;
   forward: Forward;
+  /** The staff member that proxy.ts read from the admin group (only to choose the controls). */
+  me: MeView | undefined;
 }
 
 /**
@@ -42,6 +44,7 @@ export async function pageCall(path: string): Promise<PageCall> {
       userAgent: get('user-agent') ?? undefined,
       requestId: requestIdOfRequest(get) ?? crypto.randomUUID(),
     },
+    me: staffOfRequest(get),
   };
 }
 

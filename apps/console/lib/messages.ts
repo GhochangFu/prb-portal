@@ -59,6 +59,24 @@ export const TEXT = {
     'The version is published. The list of applications waits for the approval of a PRB admin.',
   noticeRecheckApproved: 'The re-check is approved. The version is published.',
   noticeRecheckRefused: 'The re-check is refused.',
+  noticePublished: 'The version is published.',
+  actionFailedTitle: 'The action cannot be done now',
+  recheckUnavailableTitle: 'The applications cannot be checked now',
+  actionsHeading: 'Actions',
+  preparePublish: 'Prepare for publish',
+  approve: 'Approve',
+  refuse: 'Refuse',
+  publish: 'Publish',
+  recheckLink: 'Re-check of the applications',
+  decisionHeading: 'Decision of the PRB admin',
+  approveRecheck: 'Approve the re-check',
+  refuseRecheck: 'Refuse the re-check',
+  refusalReason: 'Reason for the refusal',
+  approvalReason: 'Reason for the approval',
+  contentHashOfVersion: 'Content hash of this version:',
+  publishExplain:
+    'If the drive has a published version, the applications are checked again. The new version is published when a PRB admin approves the list.',
+  publishNotNow: 'This version cannot be published now. Only an approved version can be published.',
 } as const;
 
 /** The message of a 429: the wait in minutes, rounded up. It does not say what is locked. */

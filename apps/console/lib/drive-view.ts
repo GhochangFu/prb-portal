@@ -2,28 +2,41 @@
 // makes no call: the pages and the action route use these functions. The money format is
 // formatPaise of @prb/ui (no second copy). No message shows a code of the API or a detail (§16).
 import { formatPaise } from '@prb/ui';
+import type { DriveAction } from './admin-api.server';
 import { TEXT } from './messages';
 import { langOf } from './navigation';
+import { queryValue } from './search-params';
 
 /** The notices that the pages show after an action. The query of the page has the closed list. */
-export type DriveNotice =
-  | 'prepared'
-  | 'approved'
-  | 'refused'
-  | 'awaiting_recheck'
-  | 'recheck_approved'
-  | 'recheck_refused'
-  | 'changed'
-  | 'in_progress'
-  | 'not_newer'
-  | 'own_version'
-  | 'reason_required'
-  | 'reason_too_long'
-  | 'recheck_stale'
-  | 'candidates_missing'
-  | 'candidates_failed'
-  | 'not_ready'
-  | 'unreadable';
+export const DRIVE_NOTICES = [
+  'prepared',
+  'approved',
+  'refused',
+  'published',
+  'awaiting_recheck',
+  'recheck_approved',
+  'recheck_refused',
+  'changed',
+  'in_progress',
+  'not_newer',
+  'own_version',
+  'reason_required',
+  'reason_too_long',
+  'recheck_stale',
+  'candidates_missing',
+  'candidates_failed',
+  'not_ready',
+  'unreadable',
+] as const;
+
+export type DriveNotice = (typeof DRIVE_NOTICES)[number];
+
+/** The 2 notices of a reason that is not valid: the form shows them in its ErrorSummary. */
+export type ReasonNotice = 'reason_required' | 'reason_too_long';
+
+export function isReasonNotice(notice: DriveNotice): notice is ReasonNotice {
+  return notice === 'reason_required' || notice === 'reason_too_long';
+}
 
 const MESSAGE_OF_CODE: Readonly<Record<string, string>> = {
   invalid_state: TEXT.versionChanged,
@@ -95,6 +108,49 @@ export function noticeOf(
   }
   const known = [403, 409, 422].includes(status) && Object.hasOwn(NOTICE_OF_CODE, error);
   return known ? { notice: NOTICE_OF_CODE[error] as DriveNotice } : null;
+}
+
+/**
+ * The notice of a page after a done action (status 200). A publish gives `awaiting_recheck` when
+ * the answer has this state (a corrigendum waits for the re-check approval), else `published`.
+ */
+export function doneNotice(action: DriveAction, body: unknown): DriveNotice {
+  switch (action) {
+    case 'prepare':
+      return 'prepared';
+    case 'approve':
+      return 'approved';
+    case 'refuse':
+      return 'refused';
+    case 'publish': {
+      const state =
+        typeof body === 'object' && body !== null ? (body as { state?: unknown }).state : undefined;
+      return state === 'awaiting_recheck' ? 'awaiting_recheck' : 'published';
+    }
+    case 'recheck-approve':
+      return 'recheck_approved';
+    case 'recheck-refuse':
+      return 'recheck_refused';
+  }
+}
+
+// The form of a version number in the query `v` (the pattern of the API contract).
+const VERSION_TEXT = /^[1-9][0-9]{0,5}$/;
+
+/**
+ * The notice of the query of a page: `notice` only from the closed list DRIVE_NOTICES, and `v` (the
+ * version of `in_progress`) only when it has the form of a version. Another value: no notice, or
+ * no version.
+ */
+export function readNotice(
+  params: Record<string, string | string[] | undefined>,
+): { notice: DriveNotice; version?: number } | undefined {
+  const value = queryValue(params, 'notice');
+  const notice = DRIVE_NOTICES.find((known) => known === value);
+  if (notice === undefined) return undefined;
+  const v = queryValue(params, 'v');
+  if (notice !== 'in_progress' || v === undefined || !VERSION_TEXT.test(v)) return { notice };
+  return { notice, version: Number(v) };
 }
 
 const STATE_WORDS: Readonly<Record<string, string>> = {

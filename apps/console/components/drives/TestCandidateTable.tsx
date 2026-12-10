@@ -87,7 +87,7 @@ export function TestCandidateTable({
       <p>{candidateSummary(report)}</p>
       {report.results.length === 0 ? null : (
         <DataTable
-          caption="Test candidates"
+          caption="Results of the test candidates"
           columns={[
             { key: 'id', label: 'Candidate' },
             { key: 'result', label: 'Result' },

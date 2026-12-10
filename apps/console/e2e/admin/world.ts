@@ -356,10 +356,13 @@ async function linesAfter(file: string, offset: number): Promise<string[]> {
     .filter((line) => line.trim() !== '');
 }
 
-// The UPDATE grant of prb_app on drive_config_publish: the columns of migration 0011. A revoke of
-// the table UPDATE also removes these column grants, so the grant gives each column again.
-const PUBLISH_UPDATE_GRANT =
-  'grant update (state, content_hash, prepared_by, prepared_at, decided_by, decided_at, refusal_reason, published_by, published_at, live_at, superseded_at) on public.drive_config_publish to prb_app';
+// Gives back the UPDATE grant of prb_app on drive_config_publish: the columns of migration 0011. A
+// revoke of the table UPDATE also removes these column grants, so the grant names each column.
+async function grantPublishUpdate(c: pg.Client): Promise<void> {
+  await c.query(
+    'grant update (state, content_hash, prepared_by, prepared_at, decided_by, decided_at, refusal_reason, published_by, published_at, live_at, superseded_at) on public.drive_config_publish to prb_app',
+  );
+}
 
 // The key of 1 staff session in Redis (R1-07): staff:sess:<h>.
 const SESSION_KEY = /(^|:)staff:sess:[0-9a-f]+$/;
@@ -480,7 +483,7 @@ export function createWorld(connections: Connections): World {
           [CONFIG_DRIVES],
         );
         await c.query('grant select on public.drive_statistic to prb_app');
-        await c.query(PUBLISH_UPDATE_GRANT);
+        await grantPublishUpdate(c);
         await c.query(
           "update public.drive_database set state = 'ready' where drive_code = any($1::text[])",
           [READY_DRIVES],
@@ -657,9 +660,8 @@ export function createWorld(connections: Connections): World {
     },
     breakApprove: (on) =>
       asAdmin(async (c) => {
-        await c.query(
-          on ? 'revoke update on public.drive_config_publish from prb_app' : PUBLISH_UPDATE_GRANT,
-        );
+        if (on) await c.query('revoke update on public.drive_config_publish from prb_app');
+        else await grantPublishUpdate(c);
       }),
   };
   // The actor of a store step: a seeded account of the running test.

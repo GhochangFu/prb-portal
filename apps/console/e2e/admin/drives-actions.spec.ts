@@ -20,7 +20,13 @@ const NO_ACCESS = 'You do not have access to this page';
 const BN_REASON = 'ফি-এর অঙ্ক বিজ্ঞাপনের সঙ্গে মেলে না';
 const EN_REASON = 'The fee row does not match the order';
 // The texts that no error body can have (design §16).
-const DETAILS = ['select', 'ECONNREFUSED', `127.0.0.1:${String(TAP_PORT)}`, 'internal_error'];
+const DETAILS = [
+  'at ',
+  'select',
+  'ECONNREFUSED',
+  `127.0.0.1:${String(TAP_PORT)}`,
+  'internal_error',
+];
 const STACK_LINE = /\n\s+at /;
 
 // A new page in a new browser context with the account signed in (the 2 POST calls of R1-07).
@@ -189,6 +195,8 @@ test('TC-R1-29-74 the console shows no publish control to a PRB admin, and M ref
     await expect(control(page, name), name).toHaveCount(0);
   }
 
+  // drivesWorld() approves version 1 of 3 drives: the count of this test starts after it.
+  const approved = await world.auditCount('drive_config.approved');
   const cookie = (await page.context().cookies()).find((c) => c.name === STAFF_COOKIE)?.value;
   expect(cookie).toBeDefined();
   const hash = String((await world.publishRow(CODE, 2))?.content_hash);
@@ -200,7 +208,7 @@ test('TC-R1-29-74 the console shows no publish control to a PRB admin, and M ref
   expect(forged.status()).toBe(403);
   expect(await forged.text()).toContain(NO_ACCESS);
   expect((await world.publishRow(CODE, 2))?.state).toBe('prepared');
-  expect(await world.auditCount('drive_config.approved')).toBe(0);
+  expect(await world.auditCount('drive_config.approved')).toBe(approved);
   await page.context().close();
 });
 
@@ -266,11 +274,12 @@ test('TC-R1-29-79 (a) errors show no technical detail: a version that changed', 
   const sa3 = await signedIn(browser, world, 'SA3');
   await sa2.goto(PAGE);
   await sa3.goto(PAGE);
+  const approved = await world.auditCount('drive_config.approved');
   await select(sa2, 'Approve', 'approved');
   await select(sa3, 'Approve', 'changed');
   await expect(detail(sa3, 'State')).toHaveText('Approved');
   await expect(sa3.getByRole('status').filter({ hasText: TEXT.versionChanged })).toBeVisible();
-  expect(await world.auditCount('drive_config.approved')).toBe(1);
+  expect(await world.auditCount('drive_config.approved')).toBe(approved + 1);
   await sa2.context().close();
   await sa3.context().close();
 });
@@ -326,23 +335,49 @@ test('TC-R1-29-83 a double click publishes 1 time', async ({ browser, world }) =
   const page = await signedIn(browser, world, 'SA1');
   await page.goto(`${PAGE}/publish`);
 
+  const published = await world.auditCount('drive_config.published');
   const posts: string[] = [];
   page.on('request', (request) => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === ACT) {
       posts.push(request.url());
     }
   });
+  // The answer comes 300 ms later. The page logs each change of aria-disabled of the button: a
+  // locator cannot read the old page while the navigation runs.
+  const marks: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().startsWith('aria-disabled=')) marks.push(message.text());
+  });
+  await page.evaluate(() => {
+    const button = document.querySelector('main form button[type="submit"]');
+    if (button === null) throw new Error('no submit button');
+    new MutationObserver(() => {
+      console.log(`aria-disabled=${String(button.getAttribute('aria-disabled'))}`);
+    }).observe(button, { attributes: true, attributeFilter: ['aria-disabled'] });
+  });
+  // The browser itself joins 2 submits that come before the first request starts, so a third
+  // click comes while the first request waits for its answer.
+  let requested: () => void = () => undefined;
+  const firstRequest = new Promise<void>((resolve) => {
+    requested = resolve;
+  });
   await page.route(`**${ACT}`, async (route) => {
+    requested();
     await new Promise((resolve) => setTimeout(resolve, 300));
     await route.continue();
   });
-  const button = control(page, 'Publish');
-  await button.dblclick();
-  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  const box = await control(page, 'Publish').boundingBox();
+  if (box === null) throw new Error('no button "Publish"');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.dblclick(x, y);
+  await firstRequest;
+  await page.mouse.click(x, y);
   await page.waitForURL((url) => url.searchParams.get('notice') === 'awaiting_recheck');
+  expect(marks).toEqual(['aria-disabled=true']);
   await expect(detail(page, 'State')).toHaveText('Waiting for re-check approval');
   expect(posts).toHaveLength(1);
-  expect(await world.auditCount('drive_config.published')).toBe(1);
+  expect(await world.auditCount('drive_config.published')).toBe(published + 1);
   await page.context().close();
 });
 
@@ -351,6 +386,7 @@ test('TC-R1-29-84 an ended session', async ({ browser, world }) => {
   await world.drivePrepare(CODE, 2, 'SA1');
   const page = await signedIn(browser, world, 'SA2');
   await page.goto(PAGE);
+  const approved = await world.auditCount('drive_config.approved');
   expect(await world.endSessions('sa2@prb.example.test')).toBeGreaterThan(0);
   await control(page, 'Approve').click();
   await page.waitForURL((url) => url.pathname === '/sign-in');
@@ -359,7 +395,7 @@ test('TC-R1-29-84 an ended session', async ({ browser, world }) => {
   expect(url.searchParams.get('returnTo')).toBe(PAGE);
   await expect(page.getByRole('main')).toContainText(TEXT.sessionEnded);
   expect((await world.publishRow(CODE, 2))?.state).toBe('prepared');
-  expect(await world.auditCount('drive_config.approved')).toBe(0);
+  expect(await world.auditCount('drive_config.approved')).toBe(approved);
   await page.context().close();
 });
 
