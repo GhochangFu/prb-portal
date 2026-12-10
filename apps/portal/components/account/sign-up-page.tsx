@@ -7,6 +7,7 @@ import {
   languageHref,
   Notice,
   PageHeader,
+  PORTAL_ROUTES,
   pageTitle,
   type Lang,
 } from '@prb/ui';
@@ -29,7 +30,7 @@ async function sessionToken(): Promise<string | undefined> {
 export async function signUpPage(lang: Lang): Promise<ReactElement> {
   // An error of C gives no user: the page still shows the flow.
   const user = await loadSessionUser(await sessionToken());
-  if (user !== undefined) redirect(languageHref('/profile', lang));
+  if (user !== undefined) redirect(languageHref(PORTAL_ROUTES.profile, lang));
   return <SignUpFlow lang={lang} maxTries={otpMaxTries()} />;
 }
 
@@ -47,7 +48,7 @@ export async function signUpDonePage(lang: Lang): Promise<ReactElement> {
       </p>
       <p>{name}</p>
       <p>{at(lang, 'account.done.keep')}</p>
-      <Button variant="primary" href={languageHref('/profile', lang)}>
+      <Button variant="primary" href={languageHref(PORTAL_ROUTES.profile, lang)}>
         {at(lang, 'account.done.profile')}
       </Button>
     </>

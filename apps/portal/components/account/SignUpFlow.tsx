@@ -28,6 +28,7 @@ import {
   verifyRegistrationOtp,
 } from '../../lib/account-api.client';
 import type { ApiFailure } from '../../lib/account-api.types';
+import { ACCOUNT_ROUTES } from '../../lib/account-paths';
 import { formatCountdown, maskEmail, maskMobile } from '../../lib/account-format';
 import {
   checkDateOfBirth,
@@ -140,7 +141,7 @@ export function SignUpFlow({
   // A complete request had no answer: the account can exist (TC-R1-44-33).
   const completeUnknown = useRef(false);
 
-  const logInHref = languageHref('/log-in', lang);
+  const logInHref = languageHref(ACCOUNT_ROUTES.logIn, lang);
   const logInLink = { label: at(lang, 'account.action.logIn'), href: logInHref };
 
   function focusOn(id: string): void {
@@ -209,7 +210,7 @@ export function SignUpFlow({
           logInLink,
           {
             label: at(lang, 'account.action.resetPassword'),
-            href: languageHref('/reset-password', lang),
+            href: languageHref(ACCOUNT_ROUTES.resetPassword, lang),
           },
         ],
       });
@@ -374,7 +375,7 @@ export function SignUpFlow({
       if (result.ok) {
         // A full page load: the memory with the password and the IDs is gone, and the layout
         // reads the new session.
-        window.location.assign(languageHref('/sign-up/done', lang));
+        window.location.assign(languageHref(ACCOUNT_ROUTES.signUpDone, lang));
         return;
       }
       if (result.kind === 'unavailable') completeUnknown.current = true;
@@ -451,7 +452,7 @@ export function SignUpFlow({
   const hasErrors = summary.length > 0 || alertErrors.length > 0;
   useDocumentTitle([stepNames[step - 1] ?? '', at(lang, 'account.signUp.title')], hasErrors);
 
-  const action = languageHref('/sign-up', lang);
+  const action = languageHref(ACCOUNT_ROUTES.signUp, lang);
   const solving = startSolving || (idle && control.solving);
 
   function sendButton(): ReactElement {
