@@ -248,7 +248,7 @@ describe('input from the browser', () => {
     await w.cookie('PA1');
     const before = await w.snapshot();
     for (const act of ['recheck/approve', 'recheck/refuse'] as const) {
-      for (const reason of [5, true, ['x'], { text: 'x' }]) {
+      for (const reason of [null, 5, true, ['x'], { text: 'x' }]) {
         const res = await post(w, 'PA1', CODE, 2, act, { reason });
         expect(res.status, `${act} ${JSON.stringify(reason)} ${res.text}`).toBe(400);
         expectError(res, 400, 'bad_request');
@@ -256,6 +256,30 @@ describe('input from the browser', () => {
     }
     await w.nothingChanged(before);
     expect(await rowOf(w, CODE, 2)).toMatchObject({ state: 'awaiting_recheck' });
+  });
+
+  it('TC-R1-29-56 (e) a reason that is not a string gives 400 on prepare, approve, refuse and publish', async () => {
+    const w = world();
+    await w.g1();
+    await w.prepareAs('SA1', CODE, 2);
+    await w.cookie('SA2');
+    const contentHash = await w.hashOf(CODE, 2);
+    const before = await w.snapshot();
+    for (const reason of [null, 5, true, ['x'], { text: 'x' }]) {
+      const label = JSON.stringify(reason);
+      const answers = [
+        await post(w, 'SA2', CODE, 3, 'prepare', { reason }),
+        await post(w, 'SA2', CODE, 2, 'approve', { contentHash, reason }),
+        await post(w, 'SA2', CODE, 2, 'refuse', { reason }),
+        await post(w, 'SA2', CODE, 2, 'publish', { reason }),
+      ];
+      for (const res of answers) {
+        expect(res.status, `${label} ${res.text}`).toBe(400);
+        expectError(res, 400, 'bad_request');
+      }
+    }
+    await w.nothingChanged(before);
+    expect(await rowOf(w, CODE, 2)).toMatchObject({ state: 'prepared' });
   });
 
   it('TC-R1-29-57 each input is a parameter', async () => {
