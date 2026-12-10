@@ -71,6 +71,7 @@ const TEST_DRIVES = [
   { code: 't_creating', state: 'creating', recorded: true },
   { code: 't_failed', state: 'failed', recorded: true },
 ] as const;
+const TEST_CODES: readonly string[] = TEST_DRIVES.map((drive) => drive.code);
 // The highest version of `G` for each drive: kp_cons_2024 has 3, the other drives 1.
 const BASE_HIGHEST = 3;
 // The highest version of a drive in `G`.
@@ -174,6 +175,18 @@ export interface PublishWorld extends StaffWorld {
   // of `G` again after it. The next reset records the versions of `G` again.
   replaceVersion(code: string, version: number, files: DriveFileSet): Promise<void>;
   publishRows(): Promise<Row[]>; // the rows of the publish table, read as the superuser
+  appDb(): Kysely<CentralTables>; // prb_central as prb_app (for listReadyDrives)
+  // As the superuser, 1 character of the content of a version changes (as TC-R1-13-06: the trigger
+  // off, the hash check removed). The hash check comes back at once as NOT VALID, so it checks the
+  // new rows. The next reset puts the content back and validates the check again.
+  changeContent(code: string, version: number): Promise<void>;
+  // A ready test drive (a code `t_...` that is not in `G`) with version 1: the content of
+  // kp_cons_2024 v1 with the code changed. record true: the migration login records it (with the
+  // test candidate file of kp_cons_2024 v1 for the code). record false: the superuser puts in the
+  // rows, with no test candidate file. The next reset removes the drive and its rows.
+  addTestDrive(code: string, options: { record: boolean }): Promise<void>;
+  // Puts another test candidate file in place of the stored file of a version, with no trigger.
+  replaceTestSet(code: string, version: number, candidates: string): Promise<void>;
   snapshot(): Promise<PublishSnapshot>;
   // "Nothing changed": the 4 tables are byte-equal to the snapshot and the audit counts are the
   // same. The fake port has only the method page, so it can get no other call.
@@ -224,6 +237,28 @@ async function testVersion(code: string): Promise<{ hash: string; text: string }
   return { hash: loaded.contentHash, text: loaded.canonicalText };
 }
 
+// The files of version 1 of a test drive: the files of kp_cons_2024 v1 with the code and the rules
+// version of the drive.
+async function testFiles(code: string): Promise<DriveFileSet> {
+  const folder = join(DEFAULT_DRIVES_ROOT, CODE);
+  const config = JSON.parse(await readFile(join(folder, 'v1.json'), 'utf8')) as JsonObject;
+  config.driveCode = code;
+  (config.rules as JsonObject).version = `${code}.v1`;
+  const candidates = JSON.parse(
+    await readFile(join(folder, 'v1.candidates.json'), 'utf8'),
+  ) as JsonObject;
+  candidates.driveCode = code;
+  const bytes = (value: unknown): Uint8Array =>
+    new TextEncoder().encode(`${JSON.stringify(value, null, 2)}\n`);
+  const points = await readFile(join(DEFAULT_DRIVES_ROOT, 'open-points.json')).catch(() => null);
+  return {
+    configPath: join(DEFAULT_DRIVES_ROOT, code, 'v1.json'),
+    config: bytes(config),
+    candidates: bytes(candidates),
+    openPoints: points === null ? null : new Uint8Array(points),
+  };
+}
+
 // The log_statement setting is server-wide: it stays on for the test file.
 let statementLogOn = false;
 
@@ -235,6 +270,8 @@ export function usePublishWorld(): () => PublishWorld {
   let store: Kysely<CentralTables> | undefined;
   // The versions of `G` that replaceVersion changed.
   const replaced: { code: string; version: number }[] = [];
+  // The versions whose content changeContent changed, with the content before the change.
+  const changed: { code: string; version: number; content: string }[] = [];
   let world: PublishWorld | undefined;
 
   afterAll(async () => {
@@ -314,6 +351,25 @@ export function usePublishWorld(): () => PublishWorld {
         await c.query('delete from public.drive_config_recheck_item');
         await c.query('delete from public.drive_config_recheck');
         await c.query('delete from public.drive_config_publish');
+        // The test drives of addTestDrive.
+        await c.query(
+          "delete from public.drive_config_test_set where drive_code like 't\\_%' and drive_code <> all($1)",
+          [TEST_CODES],
+        );
+        await c.query(
+          "delete from public.drive_config_version where drive_code like 't\\_%' and drive_code <> all($1)",
+          [TEST_CODES],
+        );
+        await c.query(
+          "delete from public.drive_database where drive_code like 't\\_%' and drive_code <> all($1)",
+          [TEST_CODES],
+        );
+        for (const { code, version, content } of changed) {
+          await c.query(
+            'update public.drive_config_version set content = $3 where drive_code = $1 and version = $2',
+            [code, version, content],
+          );
+        }
         await c.query(
           'delete from public.drive_config_test_set where version > (case when drive_code = $1 then $2::int else 1 end)',
           [CODE, BASE_HIGHEST],
@@ -328,6 +384,13 @@ export function usePublishWorld(): () => PublishWorld {
         for (let next = version; next <= highestOf(code); next += 1) {
           await record(await baseFiles(code, next));
         }
+      }
+      if (changed.splice(0).length > 0) {
+        await base.central((c) =>
+          c.query(
+            'alter table public.drive_config_version validate constraint drive_config_version_content_hash_check',
+          ),
+        );
       }
       fake.calls.length = 0;
       fake.failNext(0);
@@ -502,6 +565,63 @@ export function usePublishWorld(): () => PublishWorld {
             'select * from public.drive_config_publish order by drive_code, version',
           );
           return result.rows;
+        }),
+      appDb: () => db,
+      async changeContent(code, version) {
+        await base.central(async (c) => {
+          const before = await c.query<{ content: string }>(
+            'select content from public.drive_config_version where drive_code = $1 and version = $2',
+            [code, version],
+          );
+          const content = before.rows[0]?.content;
+          if (content === undefined) throw new Error(`no version ${code} ${String(version)}`);
+          changed.push({ code, version, content });
+          await c.query(
+            'alter table public.drive_config_version disable trigger drive_config_version_insert_only',
+          );
+          try {
+            await c.query(
+              'alter table public.drive_config_version drop constraint drive_config_version_content_hash_check',
+            );
+            await c.query(
+              "update public.drive_config_version set content = overlay(content placing 'X' from 3 for 1) where drive_code = $1 and version = $2",
+              [code, version],
+            );
+            await c.query(
+              "alter table public.drive_config_version add constraint drive_config_version_content_hash_check check (content_hash ~ '^[0-9a-f]{64}$' and content_hash = encode(sha256(convert_to(content, 'UTF8')), 'hex')) not valid",
+            );
+          } finally {
+            await c.query(
+              'alter table public.drive_config_version enable trigger drive_config_version_insert_only',
+            );
+          }
+        });
+      },
+      async addTestDrive(code, options) {
+        if (!/^t_/.test(code) || TEST_CODES.includes(code))
+          throw new Error(`not a new test drive: ${code}`);
+        const content = options.record ? null : await testVersion(code);
+        await base.pg.guardOff(CENTRAL, async (c) => {
+          await c.query(
+            "insert into public.drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, 'ready')",
+            [code, base.pg.host, base.pg.port, `prb_drive_${code}`],
+          );
+          if (content !== null) {
+            await c.query(
+              'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, 1, $2, $3, $4)',
+              [code, content.hash, content.text, `${code}.v1`],
+            );
+          }
+        });
+        if (options.record) await record(await testFiles(code));
+      },
+      replaceTestSet: (code, version, candidates) =>
+        base.pg.guardOff(CENTRAL, async (c) => {
+          const result = await c.query(
+            'update public.drive_config_test_set set candidates = $3 where drive_code = $1 and version = $2',
+            [code, version, candidates],
+          );
+          if (result.rowCount !== 1) throw new Error(`no test set ${code} ${String(version)}`);
         }),
       async snapshot() {
         const tables = await base.central(async (c) => {
