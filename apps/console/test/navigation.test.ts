@@ -54,7 +54,7 @@ const BOSS: MeLike = { role: 'boss', permissions: [grant('helpdesk.search', 'kps
 describe('console navigation', () => {
   it('TC-R1-24-32 with all 9 keys built, shows only the functions of the role and the grants', () => {
     expect(consoleNavigation(SA1, ALL_KEYS)).toEqual(ALL_KEYS);
-    expect(consoleNavigation(PA1, ALL_KEYS)).toEqual(['dashboard', 'audit']);
+    expect(consoleNavigation(PA1, ALL_KEYS)).toEqual(['dashboard', 'drives', 'audit']);
     expect(consoleNavigation(PU1, ALL_KEYS)).toEqual(['helpdesk']);
     expect(consoleNavigation(PU4, ALL_KEYS)).toEqual(['helpdesk', 'duplicates']);
     expect(consoleNavigation(PU2, ALL_KEYS)).toEqual([]);
@@ -65,12 +65,28 @@ describe('console navigation', () => {
     expect(vi.mocked(allows)).toHaveBeenCalled();
   });
 
-  it('TC-R1-24-33 with the built set of R1-24, shows only the dashboard', () => {
-    expect(BUILT_FUNCTIONS).toEqual(['dashboard']);
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard']);
-    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard']);
+  it('TC-R1-24-33 with the built set, shows only the dashboard and the drive configuration', () => {
+    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
     expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual([]);
+  });
+
+  it('TC-R1-29-69 the navigation entry of the drive configuration follows config.read', () => {
+    const forged: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('config.read', 'kp_cons_2024')],
+    };
+    expect(BUILT_FUNCTIONS).toContain('dashboard');
+    expect(BUILT_FUNCTIONS).toContain('drives');
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation({ role: 'vle_operator', permissions: [] }, BUILT_FUNCTIONS)).toEqual(
+      [],
+    );
+    expect(consoleNavigation(forged, BUILT_FUNCTIONS)).toEqual([]);
   });
 
   it('TC-R1-24-03 (first path) after the sign-in goes to the first function or the returnTo', () => {
