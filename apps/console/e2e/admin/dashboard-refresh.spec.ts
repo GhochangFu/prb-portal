@@ -127,7 +127,7 @@ test('TC-R1-24-58 an error of the statistics shows the error notice, and "Refres
   // The navigation and the select still work.
   const nav = page.getByRole('navigation', { name: 'Console' });
   await expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
-  const select = page.getByLabel('Drive', { exact: true });
+  const select = page.getByRole('combobox', { name: 'Drive', exact: true });
   await select.selectOption('wbpc26');
   await page.waitForURL(`${E2E_ORIGIN}/dashboard?drive=wbpc26`);
   await expect(danger).toHaveText(TEXT.figuresError);

@@ -57,19 +57,21 @@ test('TC-R1-24-26 an idle or an old session goes back to the sign-in page', asyn
   expect(cleared[0]).toMatch(/^__Host-prb_staff=; .*Max-Age=0/);
   expect(await ended.text()).not.toContain('1234567');
 
-  // (c) A request each 600 s keeps the session up to the absolute end at T0+28800.
-  await control.clock(T0);
+  // (c) A request each 600 s keeps the session up to the absolute end at T1+28800. A new
+  // sign-in at T1 (1 h after T0: a new TOTP step; R1-07 refuses a code that was used).
+  const T1 = T0 + 3_600 * SECOND;
+  await control.clock(T1);
   await world.logIn({ request }, 'PA1');
   const times = [];
   for (let s = 600; s <= 28_200; s += 600) times.push(s);
   times.push(28_799);
   for (const s of times) {
-    await control.clock(T0 + s * SECOND);
+    await control.clock(T1 + s * SECOND);
     const res = await request.get('/dashboard?drive=kpsi26', NO_REDIRECT);
-    expect(res.status(), `T0+${String(s)}`).toBe(200);
+    expect(res.status(), `T1+${String(s)}`).toBe(200);
     await res.dispose();
   }
-  await control.clock(T0 + 28_800 * SECOND);
+  await control.clock(T1 + 28_800 * SECOND);
   const old = await request.get('/dashboard?drive=kpsi26', NO_REDIRECT);
   expect(old.status()).toBe(303);
   expect(location(old)).toBe(
@@ -137,12 +139,14 @@ test('TC-R1-24-65 the automatic refresh does not keep a session alive', async ({
   expect(ended.status()).toBe(303);
   expect(location(ended)).toBe('/sign-in?returnTo=%2Fdashboard&notice=session-ended');
 
-  // A second run: a refresh with the button (no header) moves the idle end.
-  await control.clock(T0);
+  // A second run at T1 (a new TOTP step): a refresh with the button (no header) moves the idle
+  // end.
+  const T1 = T0 + 3_600 * SECOND;
+  await control.clock(T1);
   await world.logIn({ request }, 'PA1');
-  await control.clock(T0 + 600 * SECOND);
+  await control.clock(T1 + 600 * SECOND);
   expect((await request.get(STATISTICS)).status()).toBe(200);
-  await control.clock(T0 + 1_499 * SECOND);
+  await control.clock(T1 + 1_499 * SECOND);
   const kept = await request.get('/dashboard?drive=kpsi26', NO_REDIRECT);
   expect(kept.status()).toBe(200);
   expect(await kept.text()).toContain('165');
@@ -151,9 +155,13 @@ test('TC-R1-24-65 the automatic refresh does not keep a session alive', async ({
 test('TC-R1-24-70 the audit events have the client address of the trusted hop and the device', async ({
   request,
   world,
+  control,
   playwright,
 }) => {
   await world.seedST();
+  // Each sign-in in its own TOTP step (R1-07 refuses a code that was used).
+  let step = 0;
+  await control.clock(T0);
   await world.seed('PA1');
   await world.logIn({ request }, 'PA1');
   const cookie = `${STAFF_COOKIE}=${await staffToken(request)}`;
@@ -186,6 +194,8 @@ test('TC-R1-24-70 the audit events have the client address of the trusted hop an
       extraHTTPHeaders: { 'x-forwarded-for': forwardedFor },
     });
     try {
+      step += 1;
+      await control.clock(T0 + step * 30 * SECOND);
       await world.logIn({ request: onM }, 'PA1');
     } finally {
       await onM.dispose();

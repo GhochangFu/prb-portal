@@ -2,7 +2,7 @@
 // forwarder gives an answer of the wrong form, so the page throws: no test hook in the product.
 import { TEXT } from '../../lib/messages';
 import { expect, test } from './fixtures';
-import { TAP_PORT } from './ports';
+import { T0, TAP_PORT } from './ports';
 
 const NO_REDIRECT = { maxRedirects: 0 };
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
@@ -20,6 +20,8 @@ test('TC-R1-24-71 an error of the page gives 500 with the request ID and no deta
   control,
 }) => {
   await world.seedST();
+  // 2 sign-ins: each in its own TOTP step (R1-07 refuses a code that was used).
+  await control.clock(T0);
   await world.seed('PA1');
   await world.logIn({ request }, 'PA1');
   await control.fault(FAULT);
@@ -37,6 +39,7 @@ test('TC-R1-24-71 an error of the page gives 500 with the request ID and no deta
     expect(body.includes(detail), detail).toBe(false);
   }
 
+  await control.clock(T0 + 30_000);
   await world.logIn(page, 'PA1');
   await control.fault(FAULT);
   const answer = await page.goto('/dashboard?drive=kpsi26');

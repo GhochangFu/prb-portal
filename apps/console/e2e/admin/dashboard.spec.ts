@@ -4,7 +4,7 @@ import { calculatedText } from '../../lib/dashboard-view';
 import { expectNoAxeViolations } from '../helpers';
 import { EXTRA_KPSI26, figureOf, figuresOf, tablesOf } from './dashboard-pages';
 import { expect, test } from './fixtures';
-import { E2E_ORIGIN, UA } from './ports';
+import { E2E_ORIGIN, T0, UA } from './ports';
 
 const NO_REDIRECT = { maxRedirects: 0 };
 
@@ -80,7 +80,7 @@ test('TC-R1-24-54 the select "Drive" has the ready drives of the scope and chang
   await world.logIn(page, 'PA1');
   await page.goto('/dashboard?drive=kpsi26');
 
-  const select = page.getByLabel('Drive', { exact: true });
+  const select = page.getByRole('combobox', { name: 'Drive', exact: true });
   await expect(select.locator('option')).toHaveText(['kpc26', 'kpsi26', 'wbpc26']);
   await expect(select).toHaveValue('kpsi26');
   // The control "Refresh" is a button after the hydration.
@@ -101,7 +101,7 @@ test('TC-R1-24-55 a drive with no run shows the empty state', async ({ page, wor
   await world.logIn(page, 'PA1');
 
   await page.goto('/dashboard');
-  await expect(page.getByLabel('Drive', { exact: true })).toHaveValue('kpc26');
+  await expect(page.getByRole('combobox', { name: 'Drive', exact: true })).toHaveValue('kpc26');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Drive kpc26');
   await expect(page.getByRole('heading', { level: 3 })).toHaveText('No figures yet');
   await expect(page.locator('main')).toContainText(
@@ -117,22 +117,43 @@ test('TC-R1-24-55 a drive with no run shows the empty state', async ({ page, wor
 
 test('TC-R1-24-61 an unknown, a not-ready or a script drive gives 404 "Drive not found"', async ({
   request,
+  page,
   world,
+  control,
 }) => {
   await world.seedST();
+  // 2 sign-ins: each in its own TOTP step (R1-07 refuses a code that was used).
+  await control.clock(T0);
   await world.seed('PA1');
   await world.logIn({ request }, 'PA1');
-  for (const drive of ['zz99', 'wbps26', '%3Cscript%3Ealert(1)%3C%2Fscript%3E']) {
+  const drives = ['zz99', 'wbps26', '%3Cscript%3Ealert(1)%3C%2Fscript%3E'];
+  for (const drive of drives) {
     const res = await request.get(`/dashboard?drive=${drive}`, NO_REDIRECT);
     expect(res.status(), drive).toBe(404);
+    // Next.js 16.4 renders a notFound() of a page in the browser (the error shell of the
+    // server answer has the not-found tree in its Flight data).
     const body = await res.text();
-    expect(body, drive).toMatch(/<h1[^>]*>Drive not found<\/h1>/);
+    expect(body, drive).toContain('Drive not found');
     expect(body, drive).not.toContain('<script>alert(1)</script>');
     expect(body, drive).not.toContain('165');
   }
   // An array value is not a drive.
   const twice = await request.get('/dashboard?drive=kpsi26&drive=wbpc26', NO_REDIRECT);
   expect(twice.status()).toBe(404);
+
+  await control.clock(T0 + 30_000);
+  await world.logIn(page, 'PA1');
+  for (const drive of drives) {
+    const answer = await page.goto(`/dashboard?drive=${drive}`);
+    expect(answer?.status(), drive).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Drive not found');
+    await expect(page.getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    );
+    expect(await page.locator('script', { hasText: 'alert(1)' }).count(), drive).toBe(0);
+    await expect(page.locator('main')).not.toContainText('alert(1)');
+  }
 });
 
 test('TC-R1-24-63 the dashboard works with no JavaScript', async ({ browser, world }) => {
@@ -163,7 +184,7 @@ test('TC-R1-24-63 the dashboard works with no JavaScript', async ({ browser, wor
     const form = page.locator('main form');
     await expect(form).toHaveAttribute('method', 'get');
     await expect(form).toHaveAttribute('action', '/dashboard');
-    await page.getByLabel('Drive', { exact: true }).selectOption('wbpc26');
+    await page.getByRole('combobox', { name: 'Drive', exact: true }).selectOption('wbpc26');
     await page.getByRole('button', { name: 'Show' }).click();
     await page.waitForURL(`${E2E_ORIGIN}/dashboard?drive=wbpc26`);
     expect(await figureOf(page, 'Applications')).toBe('12,34,567');

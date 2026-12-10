@@ -152,3 +152,62 @@ export function signOut(): Promise<Call> {
 export function loadMe(): Promise<Call<MeView>> {
   return call('GET', '/admin/v1/me', 200, { check: isMe });
 }
+
+// The dashboard (R1-24 Task 10).
+import type { StatisticCount, StatisticsBody } from './admin-api.server';
+
+/** The header of the automatic refresh: the admin group does not move the idle end (Q4). */
+const BACKGROUND_HEADER = 'X-Prb-Background';
+
+function isCountList(value: unknown): value is StatisticCount[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        isObject(item) &&
+        (typeof item.value === 'string' || item.value === null) &&
+        typeof item.count === 'number',
+    )
+  );
+}
+
+function isStatistics(body: unknown): body is StatisticsBody {
+  return (
+    isObject(body) &&
+    typeof body.driveCode === 'string' &&
+    (typeof body.calculatedAt === 'string' || body.calculatedAt === null) &&
+    typeof body.applications === 'number' &&
+    [
+      body.byStage,
+      body.byState,
+      body.byCategory,
+      body.byGender,
+      body.byDistrict,
+      body.byPost,
+    ].every(isCountList)
+  );
+}
+
+/**
+ * GET /admin/v1/dashboard/drives/:driveCode/statistics. The automatic refresh (background) sends
+ * the header X-Prb-Background: 1; the button "Refresh" sends no such header.
+ */
+export async function loadStatistics(
+  driveCode: string,
+  options: { background: boolean },
+): Promise<Call<StatisticsBody>> {
+  const init: RequestInit = { method: 'GET', credentials: 'same-origin', cache: 'no-store' };
+  if (options.background) init.headers = { [BACKGROUND_HEADER]: '1' };
+  let res: Response;
+  try {
+    res = await fetch(
+      `/admin/v1/dashboard/drives/${encodeURIComponent(driveCode)}/statistics`,
+      init,
+    );
+  } catch {
+    return { status: 'failed' };
+  }
+  const body = await bodyOf(res);
+  if (res.status !== 200) return errorOf(res, body);
+  return isStatistics(body) ? { status: 'ok', value: body } : errorOf(res, undefined);
+}
