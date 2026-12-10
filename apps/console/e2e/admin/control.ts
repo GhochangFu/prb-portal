@@ -45,6 +45,8 @@ export interface Control {
   drivePublish(code: string, version: number, by: StepActor): Promise<void>;
   // Records the next version of a drive with the edit of the name (the drive must be ready).
   recordEdited(code: string, version: number, edit: EditName): Promise<void>;
+  // The fake port of M gives 1 more application of the drive (a copy of A-0001 with the ID).
+  addApplication(code: string, applicationId: string): Promise<void>;
 }
 
 function driveStep(
@@ -94,5 +96,8 @@ export const control: Control = {
   },
   recordEdited: async (code, version, edit) => {
     await send({ op: 'drive-record', driveCode: code, version, edit });
+  },
+  addApplication: async (code, applicationId) => {
+    await send({ op: 'app-add', driveCode: code, applicationId });
   },
 };

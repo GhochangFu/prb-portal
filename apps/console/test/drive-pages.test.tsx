@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AdminApi from '../lib/admin-api.server.js';
 import type { MeView, RecheckView, VersionView } from '../lib/admin-api.server.js';
+import { TEXT } from '../lib/messages.js';
 import { encodeStaff } from '../lib/staff-context.js';
 
 vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
@@ -33,6 +34,7 @@ vi.mock('next/navigation', () => ({
 const { getRecheck, getVersion } = await import('../lib/admin-api.server.js');
 const versionPage = await import('../app/drives/[code]/versions/[version]/page.js');
 const recheckPage = await import('../app/drives/[code]/versions/[version]/recheck/page.js');
+const publishPage = await import('../app/drives/[code]/versions/[version]/publish/page.js');
 const driveNotFound = await import('../app/drives/[code]/not-found.js');
 const versionNotFound = await import('../app/drives/[code]/versions/[version]/not-found.js');
 const recheckNotFound =
@@ -177,6 +179,36 @@ describe('the title of the not-found pages', () => {
     ).rejects.toThrow('notFound');
     expect(getVersion).not.toHaveBeenCalled();
     expect(getRecheck).not.toHaveBeenCalled();
+  });
+});
+
+describe('the confirm page of the publish', () => {
+  async function publishHtml(state: string): Promise<string> {
+    vi.mocked(getVersion).mockResolvedValue({ status: 'ok', value: { ...VIEW, state } });
+    return renderToStaticMarkup(await publishPage.default({ params }));
+  }
+
+  it('TC-R1-29-86 (publish page) the form is on the page for approved and awaiting_recheck', async () => {
+    signedIn(SA1);
+    const approved = await publishHtml('approved');
+    expect(approved).toContain('<form');
+    expect(approved).toContain(`>${TEXT.publish}</button>`);
+    expect(approved).not.toContain(TEXT.publishNotNow);
+    // A version that waits for the re-check approval: publish again to make a new list.
+    const renew = await publishHtml('awaiting_recheck');
+    expect(renew).toContain('<form');
+    expect(renew).toContain(`>${TEXT.publishAgain}</button>`);
+    expect(renew).toContain(TEXT.publishAgainExplain);
+    expect(renew).not.toContain(TEXT.publishNotNow);
+    // Each other state: no form.
+    for (const state of ['prepared', 'published', 'recheck_refused']) {
+      const html = await publishHtml(state);
+      expect(html, state).not.toContain('<form');
+      expect(html, state).toContain(TEXT.publishNotNow);
+    }
+    // No config.publish: no form.
+    signedIn(PA1);
+    expect(await publishHtml('awaiting_recheck')).not.toContain('<form');
   });
 });
 

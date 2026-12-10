@@ -453,6 +453,53 @@ test('TC-R1-29-85 the PRB admin refuses the re-check', async ({ browser, world }
   await page.context().close();
 });
 
+test('TC-R1-29-86 (console) a super admin publishes again after recheck_stale', async ({
+  browser,
+  world,
+  control: ports,
+}) => {
+  await world.drivesWorld();
+  await world.drivePrepare(CODE, 2, 'SA1');
+  await world.driveApprove(CODE, 2, 'SA2');
+  await world.drivePublish(CODE, 2, 'SA1');
+  expect((await world.publishRow(CODE, 2))?.state).toBe('awaiting_recheck');
+  // An application after the list: the marker of the list is old.
+  await ports.addApplication(CODE, 'A-0008');
+
+  const pa1 = await signedIn(browser, world, 'PA1');
+  await pa1.goto(`${PAGE}/recheck`);
+  await select(pa1, 'Approve the re-check', 'recheck_stale');
+  await expect(pa1.getByRole('main')).toContainText(TEXT.recheckStale);
+  await expect(detail(pa1, 'State')).toHaveText('Waiting for re-check approval');
+  // A PRB admin has no config.publish: no link to publish again.
+  await expect(control(pa1, TEXT.publishAgain)).toHaveCount(0);
+  await expectNoAxeViolations(pa1);
+  await pa1.context().close();
+
+  const published = await world.auditCount('drive_config.published');
+  const sa1 = await signedIn(browser, world, 'SA1');
+  await sa1.goto(PAGE);
+  await expect(control(sa1, 'Re-check of the applications')).toBeVisible();
+  await expectNoAxeViolations(sa1);
+  await control(sa1, TEXT.publishAgain).click();
+  await sa1.waitForURL(`${E2E_ORIGIN}${PAGE}/publish`);
+  await expect(sa1.getByRole('heading', { level: 1 })).toHaveText(
+    `Publish version 2 of ${NAME_EN}?`,
+  );
+  await expect(sa1.getByRole('main')).toContainText(TEXT.publishAgainExplain);
+  await expectNoAxeViolations(sa1);
+  await select(sa1, TEXT.publishAgain, 'awaiting_recheck');
+  await expect(detail(sa1, 'State')).toHaveText('Waiting for re-check approval');
+  expect(await world.auditCount('drive_config.published')).toBe(published + 1);
+  await expectNoAxeViolations(sa1);
+  // The new list has the 7 applications of the port.
+  await control(sa1, 'Re-check of the applications').click();
+  await sa1.waitForURL(`${E2E_ORIGIN}${PAGE}/recheck`);
+  await expect(sa1.getByRole('main')).toContainText('Applications checked: 7');
+  await expectNoAxeViolations(sa1);
+  await sa1.context().close();
+});
+
 test.describe('with no JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 

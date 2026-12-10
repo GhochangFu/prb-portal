@@ -267,8 +267,7 @@ describe('the controls of a drive page', () => {
     expect(versionControls(view('prepared', 'sa1'), SA2)).toBe('decide');
     expect(versionControls(view('prepared', 'sa1'), SA1)).toBe('own_version');
     expect(versionControls(view('approved', 'sa1'), SA1)).toBe('publish');
-    // A re-check link for each staff member that can read the version.
-    expect(versionControls(view('awaiting_recheck', 'sa1'), SA1)).toBe('recheck_link');
+    // A re-check link for each staff member that can read the version (TC-R1-29-86 (controls)).
     expect(versionControls(view('awaiting_recheck', 'sa1'), PA1)).toBe('recheck_link');
     expect(versionControls(view('awaiting_recheck', 'sa1'), undefined)).toBe('recheck_link');
     // No config.publish: no control.
@@ -277,6 +276,19 @@ describe('the controls of a drive page', () => {
       expect(versionControls(view(state, 'sa1'), undefined), state).toBeUndefined();
     }
     expect(versionControls(view('published', 'sa1'), SA1)).toBeUndefined();
+  });
+
+  it('TC-R1-29-86 (controls) in awaiting_recheck config.publish also gives the link to publish again', () => {
+    // A super admin publishes the version again to make a new list after recheck_stale (planner
+    // decision P1): the re-check link and the link "Publish again".
+    for (const staff of [SA1, SA2]) {
+      expect(versionControls(view('awaiting_recheck', 'sa1'), staff), staff.id).toBe(
+        'recheck_and_publish',
+      );
+    }
+    // No config.publish: only the re-check link.
+    expect(versionControls(view('awaiting_recheck', 'sa1'), PA1)).toBe('recheck_link');
+    expect(versionControls(view('awaiting_recheck', 'sa1'), undefined)).toBe('recheck_link');
   });
 
   it('TC-R1-29-77 (controls) only a PRB admin decides a re-check that waits', () => {

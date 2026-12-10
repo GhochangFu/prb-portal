@@ -109,6 +109,9 @@ export type ControlOp =
     }
   // R1-29: records the next version of a drive: its v1 files with the edit of the name.
   | { op: 'drive-record'; driveCode: string; version: number; edit: EditName }
+  // R1-29: the fake port gives 1 more application for the drive: a copy of A-0001 with the ID,
+  // after the applications of the reset (a new marker of the re-check, TC-R1-29-86).
+  | { op: 'app-add'; driveCode: string; applicationId: string }
   // The real clock, no fault, Redis running, M running with the default settings.
   | { op: 'reset' };
 
@@ -442,6 +445,13 @@ async function start(
       case 'drive-step':
         await driveStep(op);
         return;
+      case 'app-add': {
+        const base = op.driveCode === CODE ? recheckTestApplications() : [];
+        const [first] = recheckTestApplications();
+        if (first === undefined) throw new Error('no test application');
+        fake.set(op.driveCode, [...base, { ...first, applicationId: op.applicationId }]);
+        return;
+      }
       case 'drive-record':
         await record(
           editedVersionFiles({
