@@ -190,7 +190,8 @@ describe('the access to the duplicate routes', () => {
     const routes = m.app
       .get(StaffRouteCheck, { strict: false })
       .routes()
-      .filter((route) => route.path.startsWith(DUPLICATES));
+      // The unlink route of R1-50 has its own permission (TC-R1-50-07).
+      .filter((route) => route.path.startsWith(DUPLICATES) && !route.path.endsWith('/unlink'));
 
     expect(routes.map((route) => `${route.method} ${route.path}`).sort()).toStrictEqual(
       [

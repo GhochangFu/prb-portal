@@ -23,6 +23,7 @@ import {
   type Seeded,
 } from '../duplicate-world.js';
 import { PROFILE } from '../profile-world.js';
+import { U1, UL1, at50 } from '../unlink-world.js';
 import {
   IPA,
   PENDING_COOKIE,
@@ -213,6 +214,48 @@ interface QueueItemBody {
   accounts: { registrationNo: string }[];
 }
 
+// The 2 registrations of C1 and C2 of the test-case file of R1-50 (TC-R1-50-40).
+const ANANYA = [
+  {
+    name: 'ANANYA MONDAL',
+    dateOfBirth: '2003-08-14',
+    mobile: '9876500001',
+    email: 'ananya.mondal@example.test',
+    father: 'SUBRATA MONDAL',
+    ip: '203.0.113.31',
+  },
+  {
+    name: 'ANANYA MANDAL',
+    dateOfBirth: '2003-08-14',
+    mobile: '9876500011',
+    email: 'ananya.mandal@example.test',
+    father: 'SUBRATA MANDAL',
+    ip: '203.0.113.32',
+  },
+] as const;
+
+// The audit log has the actions in this order (other events can be between them).
+async function expectSubsequence(
+  w: DuplicateWorld,
+  wanted: [string, ((value: unknown) => boolean) | null][],
+): Promise<void> {
+  const events = await w.central(
+    async (c) =>
+      (
+        await c.query<{ action: string; new_value: unknown }>(
+          'select action, new_value from public.audit_event order by id',
+        )
+      ).rows,
+  );
+  let next = 0;
+  for (const event of events) {
+    const want = wanted[next];
+    if (want === undefined) break;
+    if (event.action === want[0] && (want[1] === null || want[1](event.new_value))) next += 1;
+  }
+  expect(next, 'the sub-sequence of the audit actions').toBe(wanted.length);
+}
+
 describe('the full API flows of the duplicate check', () => {
   it(
     'TC-R1-08-74 register 2 accounts of 1 person, see the entry in the queue, confirm the duplicate',
@@ -362,6 +405,118 @@ describe('the full API flows of the duplicate check', () => {
       } finally {
         await job.stop();
       }
+    },
+    FLOW_TIMEOUT_MS,
+  );
+
+  it(
+    'TC-R1-50-40 confirm a duplicate, unlink it with a reason, and a new check does not open it again',
+    async () => {
+      const w = world();
+      let clock = 0;
+      at50(w, clock);
+      await w.startW();
+      const o = await w.o();
+      const cApp = await w.c();
+      const ctx: FlowContext = {
+        w,
+        c: fetchSender(await baseOf(cApp.app, () => cApp.app.getHttpServer())),
+        o: fetchSender(await baseOf(o.app, () => o.app.getHttpServer())),
+        pause: (seconds) => {
+          clock += seconds;
+          at50(w, clock);
+          return Promise.resolve();
+        },
+      };
+      const job = startJob(w);
+      try {
+        const numbers: string[] = [];
+        const cookies: string[] = [];
+        for (const person of ANANYA) {
+          const c = from(ctx.c, person.ip);
+          const own: FlowContext = { ...ctx, c, o: from(ctx.o, person.ip) };
+          const { registrationNumber, cookie } = await registrationFlow(own, person);
+          numbers.push(registrationNumber);
+          cookies.push(cookie);
+          const saved = await saveFather(c, cookie, person.father);
+          expect([200, 201]).toContain(saved.status);
+        }
+        await workerDone(w);
+
+        const pu4 = await w.staff('PU4');
+        const pa1 = await w.staff('PA1');
+        clock += 30;
+        at50(w, clock);
+        const admin = await w.admin();
+        const m = mSender(await baseOf(admin.app, () => admin.server));
+        const pu4Cookie = await staffLogin(w, m, pu4);
+
+        const list = await m('get', DUPLICATES, { cookie: pu4Cookie });
+        expect(list.status).toBe(200);
+        const items = (list.body as { items: QueueItemBody[] }).items;
+        expect(items).toHaveLength(1);
+        const id = items[0]?.id ?? '';
+        const decided = await m('post', `${DUPLICATES}/${id}/decision`, {
+          cookie: pu4Cookie,
+          body: { decision: 'duplicate', reason: R1 },
+        });
+        expect(decided.status).toBe(200);
+        expect((decided.body as { status: string }).status).toBe('duplicate');
+
+        const pa1Cookie = await staffLogin(w, m, pa1);
+        const unlinked = await m('post', `${DUPLICATES}/${id}/unlink`, {
+          cookie: pa1Cookie,
+          body: UL1,
+        });
+        expect(unlinked.status).toBe(200);
+        expect(unlinked.body).toMatchObject({ status: 'not_duplicate', stillLinked: false });
+
+        const first = ANANYA[0];
+        const accountId = await w.central(
+          async (c) =>
+            (
+              await c.query<{ id: string }>(
+                'select id::text as id from public.candidate_account where registration_no = $1',
+                [numbers[0]],
+              )
+            ).rows[0]?.id ?? '',
+        );
+        const row = await w.profileRow(accountId);
+        const version = typeof row?.version === 'number' ? row.version : 0;
+        const saved = await saveFather(
+          from(ctx.c, first.ip),
+          cookies[0] ?? '',
+          'SUBRATA MANDAL',
+          version,
+        );
+        expect(saved.status).toBe(200);
+        await workerDone(w);
+
+        const open = await m('get', `${DUPLICATES}?status=open`, { cookie: pu4Cookie });
+        expect(open.status).toBe(200);
+        expect((open.body as { items: unknown[] }).items).toStrictEqual([]);
+        const entry = await m('get', `${DUPLICATES}/${id}`, { cookie: pu4Cookie });
+        expect(entry.status).toBe(200);
+        expect(entry.body).toMatchObject({ status: 'not_duplicate', decision: { reason: U1 } });
+
+        for (const [index, person] of ANANYA.entries()) {
+          const login = await ctx.c('post', SESSION, {
+            body: { login: numbers[index], password: P1 },
+            ip: person.ip,
+          });
+          expect(login.status).toBe(200);
+        }
+      } finally {
+        await job.stop();
+      }
+
+      await expectChainOk(w);
+      await expectSubsequence(w, [
+        ['duplicate.decide', null],
+        ['staff.login', null],
+        ['duplicate.unlink', null],
+        ['duplicate.check', (value) => (value as { entries?: unknown } | null)?.entries === 0],
+      ]);
     },
     FLOW_TIMEOUT_MS,
   );
