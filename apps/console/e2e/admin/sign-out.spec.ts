@@ -82,14 +82,14 @@ test('TC-R1-24-29 the sign-out needs the button and the console Origin', async (
   expect((await request.get(ME)).status()).toBe(401);
 });
 
-test('TC-R1-24-30 2 sign-outs at the same time both give 204 and 1 logout event', async ({
+test('TC-R1-24-30 2 sign-outs at the same time both give 204 and end the session', async ({
   request,
   world,
   playwright,
 }) => {
-  // R1-07 finding (not changed in R1-24, as the plan says): 2 DELETE /admin/v1/session at the same
-  // time write 2 staff.logout events. The lead decides; until then this test is marked as failing.
-  test.fail(true, 'R1-07 writes 1 staff.logout event for each of the 2 DELETE calls');
+  // R1-07 writes the staff.logout event before it ends the session (a failed audit write keeps the
+  // session). So 2 DELETE calls at the same time can each write 1 event: 1 or 2 events (lead
+  // decision for R1-24; owner question Q12).
   await world.seed('PA1');
   await world.logIn({ request }, 'PA1');
   const token = (await request.storageState()).cookies.find(
@@ -115,7 +115,9 @@ test('TC-R1-24-30 2 sign-outs at the same time both give 204 and 1 logout event'
   expect((await world.redisKeys('*staff:sess:*')).filter((key) => SESSION_KEY.test(key))).toEqual(
     [],
   );
-  expect(await world.auditEvents('staff.logout')).toHaveLength(1);
+  const events = await world.auditEvents('staff.logout');
+  expect(events.length).toBeGreaterThanOrEqual(1);
+  expect(events.length).toBeLessThanOrEqual(2);
 });
 
 test('TC-R1-24-25 (text) /sign-in shows the notice of an ended session', async ({ page }) => {

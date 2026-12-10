@@ -382,3 +382,8 @@ The plan `R1-24-admin-console.md`, section "Changes to the test cases (for the l
 values of TC-R1-24-02, -03, -08, -13, -14, -18, -19, -20, -22, -25 to -30, -54, -59, -65, -69,
 -70, -71 and the `403` rule of the drive list route. The lead accepts each change. Where a line of
 this file and that table differ, the table is the expected result.
+
+**TC-R1-24-30 (lead change during the build).** R1-07 writes the `staff.logout` event before it
+ends the session, so that a failed audit write keeps the session. Thus 2 sign-outs at the same time
+can each write 1 event. Expected result: both answers `204`, the session is not in Redis, and the
+audit tables have 1 or 2 `staff.logout` events. R1-24 does not change R1-07 (owner question Q12).
