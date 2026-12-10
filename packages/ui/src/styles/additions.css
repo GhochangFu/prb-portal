@@ -543,9 +543,11 @@ progress.rb-upload-progress {
   border-top: var(--border-card) solid var(--line-soft);
   margin: 0 0 var(--space-6);
 }
-/* The result of one eligibility rule: a word with an icon, not a status badge. */
+/* The result of one eligibility rule: a word with an icon, not a status badge. The unknown result
+   has the text colour of the row. */
 .rb-rule-ok,
-.rb-rule-no {
+.rb-rule-no,
+.rb-rule-unknown {
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;

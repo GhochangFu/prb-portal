@@ -7,7 +7,7 @@
 // JSON line in a file of the temporary directory (argument 1). When all services are ready, the
 // process writes the state file (state.ts) with the URLs, the 2 Aadhaar key texts and the path of
 // the message file (the values PRB_E2E_*). No value goes to a file of the repository.
-import { appendFileSync, createWriteStream } from 'node:fs';
+import { appendFileSync, createWriteStream, readFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadBotCheckConfig } from '@prb/bot-check';
@@ -72,6 +72,22 @@ function fileLogger(file: string): NotifyLogger {
   return { info: line('info'), warn: line('warn'), error: line('error') };
 }
 
+// The test clock of the drive list tests (R1-13, planner decision P13): each call reads the file
+// `<dir>/clock`. An ISO text gives that time; no file or an empty file gives the real time. Only
+// the e2e tests have this clock.
+function e2eClock(dir: string): () => Date {
+  const file = join(dir, 'clock');
+  return () => {
+    let text = '';
+    try {
+      text = readFileSync(file, 'utf8').trim();
+    } catch {
+      // No file: the real time.
+    }
+    return text === '' ? new Date() : new Date(text);
+  };
+}
+
 // Starts each service. Each stop function goes into stops, the last started first.
 async function start(
   dir: string,
@@ -130,7 +146,10 @@ async function start(
       REDIS_URL: redis.url,
       LOG_LEVEL: 'info',
     }),
-    { logStream: createWriteStream(join(dir, 'api.log')), account: { queuePrefix: QUEUE_PREFIX } },
+    {
+      logStream: createWriteStream(join(dir, 'api.log')),
+      account: { queuePrefix: QUEUE_PREFIX, now: e2eClock(dir) },
+    },
   );
   await api.listen(API_PORT, '127.0.0.1');
   stops.unshift(() => api.close());

@@ -92,11 +92,16 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     expect(JSON.stringify(config)).not.toContain(secret);
   });
 
-  it('TC-R1-10-46 (read) the subpath @prb/drive-config/read exports only the 2 read functions', async () => {
+  it('TC-R1-10-46 (read) the subpath @prb/drive-config/read exports only the 3 read functions', async () => {
     const read: Record<string, unknown> = await import('@prb/drive-config/read');
-    expect(Object.keys(read).sort()).toEqual(['latestConfigVersion', 'readConfigVersion']);
+    expect(Object.keys(read).sort()).toEqual([
+      'latestConfigVersion',
+      'listReadyDrives',
+      'readConfigVersion',
+    ]);
     expect(typeof read.readConfigVersion).toBe('function');
     expect(typeof read.latestConfigVersion).toBe('function');
+    expect(typeof read.listReadyDrives).toBe('function');
   });
 
   it('TC-R1-10-07 (repo) @prb/drives does not use the database', () => {

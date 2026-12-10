@@ -5,7 +5,7 @@ export type PolicySlug =
 
 export const PORTAL_ROUTES = {
   home: '/',
-  adverts: '/advertisements',
+  adverts: '/drives',
   how: '/help#how',
   faq: '/help#faq',
   dashboard: '/dashboard',

@@ -8,6 +8,7 @@ export {
   formatMoney,
   formatNumber,
   toAsciiDigits,
+  formatPaise,
   toBengaliDigits,
 } from './format.js';
 export { langOfPath, languageHref, pageTitle, safePath } from './paths.js';
