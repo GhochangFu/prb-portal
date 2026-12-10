@@ -72,6 +72,10 @@ describe('R1-14 the drive table application_draft', () => {
       expect(await refused(['', 1, '{}']), "candidate_id ''").toBe('23514');
       expect(await refused(['cand-48b', 0, '{}']), 'config_version 0').toBe('23514');
       expect(await refused(['cand-48c', 1, '[]']), "field_values '[]'").toBe('23514');
+      // The size limit of field_values: 64 KiB of JSON text (review nit 2).
+      const big = (length: number): string => JSON.stringify({ name: 'x'.repeat(length) });
+      expect(await refused(['cand-48e', 1, big(65_536)]), 'field_values > 64 KiB').toBe('23514');
+      await withTestActor(client, () => insertDraft(client, ['cand-48f', 1, big(65_000)]));
       const version0 = sqlState(
         withTestActor(client, () =>
           client.query(
