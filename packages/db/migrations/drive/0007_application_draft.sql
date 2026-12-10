@@ -17,6 +17,8 @@ create table application_draft (
   constraint application_draft_candidate_id_check check (candidate_id <> ''),
   constraint application_draft_config_version_check check (config_version >= 1),
   constraint application_draft_field_values_check check (jsonb_typeof(field_values) = 'object'),
+  -- A size limit: 64 KiB of JSON text. A form has some tens of short answers (review nit 2).
+  constraint application_draft_field_values_size check (octet_length(field_values::text) <= 65536),
   constraint application_draft_version_check check (version >= 1)
 );
 revoke all on application_draft from public, prb_app;
