@@ -46,7 +46,8 @@ async function signedIn(
   return page;
 }
 
-// axe runs in the page: only with JavaScript.
+// axe runs in the page: only with JavaScript. With javaScriptEnabled false, AxeBuilder.analyze()
+// stops with "Frame cannot run scripts" (tried in R1-29 Task 17).
 async function axe(page: Page, javaScriptEnabled: boolean): Promise<void> {
   if (javaScriptEnabled) await expectNoAxeViolations(page);
 }
