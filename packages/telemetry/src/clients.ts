@@ -32,9 +32,12 @@ export function kyselyTraceLog(): (event: KyselyLogEvent) => void {
     const telemetry = activeTelemetry();
     if (telemetry === undefined) return;
     const sqlText = event.query.sql;
+    // The query ended now. 1 read of the clock for the start and the end: a slow span start does
+    // not make the span longer than the query.
+    const endTime = Date.now();
     const span = telemetry.tracer.startSpan(operationOf(sqlText), {
       kind: SpanKind.CLIENT,
-      startTime: Date.now() - event.queryDurationMillis,
+      startTime: endTime - event.queryDurationMillis,
       attributes: {
         'db.system.name': 'postgresql',
         'db.query.text': sqlText.slice(0, MAX_SQL),
@@ -42,7 +45,7 @@ export function kyselyTraceLog(): (event: KyselyLogEvent) => void {
     });
     // Never event.query.parameters and never event.error: they can hold values.
     if (event.level === 'error') span.setStatus({ code: SpanStatusCode.ERROR });
-    span.end();
+    span.end(endTime);
   };
 }
 
