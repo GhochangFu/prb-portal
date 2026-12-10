@@ -6,7 +6,7 @@ import { allows, type GrantView, type Target } from '@prb/staff/catalogue';
 import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 
 /** The functions that have a page. Later items add their keys. */
-export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard'];
+export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard', 'drives'];
 
 export interface MeLike {
   role: string;
@@ -22,7 +22,7 @@ export interface MeLike {
 /** The permission of each key, or the role `super_admin` for the keys with no code yet. */
 const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }> = {
   dashboard: 'dashboard.read',
-  drives: { role: 'super_admin' },
+  drives: 'config.read',
   seats: { role: 'super_admin' },
   helpdesk: 'helpdesk.search',
   payments: 'payment.reconcile',
@@ -65,6 +65,14 @@ export function consoleNavigation(
     if (typeof rule !== 'string') return me.role === rule.role;
     return targets.some((target) => allows(me.role, grants, rule, target));
   });
+}
+
+/**
+ * true when allows() of @prb/staff gives the permission in the drive. A page uses it only to
+ * decide which controls it shows: the admin group checks each action again.
+ */
+export function allowsInDrive(me: MeLike, code: string, driveCode: string): boolean {
+  return allows(me.role, grantsOf(me), code, { kind: 'drive', driveCode });
 }
 
 const ROLE_LABELS: Readonly<Record<string, string>> = {

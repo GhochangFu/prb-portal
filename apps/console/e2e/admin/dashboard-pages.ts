@@ -4,6 +4,26 @@ import type { Page, Request } from '@playwright/test';
 import type { StatisticRow } from './world';
 import { statRow } from './world';
 
+// A request ID (a UUID). A body of a page can have one: its random hex digits can contain the
+// digits of a figure.
+const REQUEST_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * true when the text of a body has the figure as a number of its own (not a part of a longer
+ * number, word or hex value). The request IDs of the text are removed first.
+ */
+export function hasFigure(body: string, figure: string): boolean {
+  const text = body.replace(REQUEST_ID, '');
+  const isWordChar = (char: string | undefined): boolean =>
+    char !== undefined && /[0-9A-Za-z]/.test(char);
+  for (let at = text.indexOf(figure); at !== -1; at = text.indexOf(figure, at + 1)) {
+    if (!isWordChar(text[at - 1]) && !isWordChar(text[at + figure.length])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The path of a statistics request of the browser. */
 export const STATISTICS_PATH = /^\/admin\/v1\/dashboard\/drives\/[^/]+\/statistics$/;
 

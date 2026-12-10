@@ -1,12 +1,15 @@
 // The world of the drive list tests in the browser (R1-13): the fixture `drives` on the `world`
 // fixture of ../fixtures. The 4 drives of drives/ are recorded with recordDriveConfig of
-// @prb/drive-config (D4; a second call records nothing). The test clock is the file `clock` in the
+// @prb/drive-config (D4; a second call records nothing) and then published (R1-29: the list shows
+// the published version only). The test clock is the file `clock` in the
 // temporary directory of the services process (planner decision P13): services.ts gives the
 // candidate group the time of the file, else the real time. The fixture removes the file after each
 // test, so the other profile tests use the real time.
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { DEFAULT_DRIVES_ROOT, readDriveFiles, recordDriveConfig } from '@prb/drive-config';
+import { publishForTest } from '@prb/drive-config/test-support';
 import { testPassword } from '@prb/testing';
 import type { Page } from '@playwright/test';
 import { test as base } from '../fixtures';
@@ -80,16 +83,23 @@ export const test = base.extend<{ drives: Drives }>({
         await writeFile(clock, iso);
       },
       async seedD4() {
-        for (const code of DRIVE_CODES) {
-          const files = await readDriveFiles(driveFile(code), DEFAULT_DRIVES_ROOT);
-          if (!files.ok) throw new Error(`no files for ${code}: ${files.code}`);
-          const result = await recordDriveConfig({
-            files: files.files,
-            actor: 'staff-0001',
-            reason: 'R1-13 e2e seed',
-            url: setting('PRB_E2E_MIGRATOR_URL'),
-          });
-          if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
+        const url = setting('PRB_E2E_MIGRATOR_URL');
+        const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
+        try {
+          for (const code of DRIVE_CODES) {
+            const files = await readDriveFiles(driveFile(code), DEFAULT_DRIVES_ROOT);
+            if (!files.ok) throw new Error(`no files for ${code}: ${files.code}`);
+            const result = await recordDriveConfig({
+              files: files.files,
+              actor: 'staff-0001',
+              reason: 'R1-13 e2e seed',
+              url,
+            });
+            if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
+            await publishForTest(db, { driveCode: code, version: 1 });
+          }
+        } finally {
+          await db.destroy();
         }
       },
       async cand(page, values) {

@@ -25,6 +25,7 @@ import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './suppo
 const CENTRAL = 'prb_central';
 const MIGRATION = '0010_duplicate_check';
 const UNLINK_MIGRATION = '0011_candidate_unlink';
+const PUBLISH_MIGRATION = '0012_drive_config_publish';
 const UNLINK_COLUMNS = ['unlinked_at', 'unlinked_by', 'unlink_reason_code', 'unlink_reason'];
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
@@ -272,10 +273,12 @@ describe('R1-08 the central duplicate check tables', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-50: the unlink file sorts after the duplicate file.
-    expect(first.lines).toContain('central: applied 2');
+    // R1-50 and R1-29: the unlink file (0011) and the publish file (0012) sort after the
+    // duplicate file.
+    expect(first.lines).toContain('central: applied 3');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
+    expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
       expect((await historyOf(client)).map((r) => r.name)).toContain(MIGRATION);
@@ -628,7 +631,8 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    expect(first.lines).toContain('central: applied 1');
+    // R1-29: the publish file (0012) sorts after the unlink file.
+    expect(first.lines).toContain('central: applied 2');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {

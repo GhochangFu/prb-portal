@@ -5,33 +5,15 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CODE, sample32 } from '../../src/test-support/versions.js';
+import type { JsonObject, TreeDrive } from '../../src/test-support/versions.js';
 
-/** A JSON object of a test copy. */
-export interface JsonObject {
-  [key: string]: unknown;
-}
+// The builders of exam 32 moved to the subpath `@prb/drive-config/test-support` (R1-29).
+export { CODE, base32, sample32 } from '../../src/test-support/versions.js';
+export type { JsonObject, TreeDrive } from '../../src/test-support/versions.js';
 
 /** The folder `drives/` of the repository. */
 export const REPO_DRIVES_ROOT = fileURLToPath(new URL('../../../../drives/', import.meta.url));
-
-export const CODE = 'kp_cons_2024';
-
-/** 1 drive of a test tree. */
-export interface TreeDrive {
-  /** The folder and the drive code (default `kp_cons_2024`). */
-  code?: string;
-  /** The version (default 1). */
-  version?: number;
-  /** A change of the configuration (after the drive code and the version are set). */
-  edit?: (config: JsonObject) => void;
-  /**
-   * The candidate file: a list of candidates (the file is made with `candidateText`), the bytes
-   * of the file, or `null` for no candidate file. Default: the candidate `c32-sample`.
-   */
-  candidates?: readonly unknown[] | Uint8Array | null;
-  /** More root keys of the candidate file (they replace the keys of `candidateText`). */
-  more?: Record<string, unknown>;
-}
 
 /** The committed exam 32 configuration as an object (a new copy for each call). */
 export function committed32(): JsonObject {
@@ -60,33 +42,6 @@ export function candidateText(
     ...more,
   };
   return `${JSON.stringify(file, null, 2)}\n`;
-}
-
-/** The base values of a test candidate of exam 32. */
-export function base32(): Record<string, unknown> {
-  return {
-    ews: false,
-    service_group: 'N',
-    service_years: 0,
-    service_months: 0,
-    service_days: 0,
-    nco: false,
-    msp: false,
-    class_x_year: 2015,
-    hs_passed: true,
-    hs_year: 2017,
-  };
-}
-
-/** The values of `c32-sample`: base values, M, G, West Bengal, born 1999-06-15. */
-export function sample32(): Record<string, unknown> {
-  return {
-    ...base32(),
-    gender: 'M',
-    category: 'G',
-    domicile_state: '36',
-    birth_date: '1999-06-15',
-  };
 }
 
 export const FULL_FEE = { rowId: 'fee_full', online: 17000, esahaj: 19300 };

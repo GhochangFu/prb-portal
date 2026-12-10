@@ -37,9 +37,12 @@ describe('the decision function', () => {
     expect(isPermissionCode('toString')).toBe(false);
     expect(isPermissionCode(3)).toBe(false);
 
-    // (a) super_admin with no grant: each code, each target.
+    // (a) super_admin with no grant: each code, each target. R1-29: corrigendum.approve is for
+    // prb_admin only, so super_admin does not have it.
     for (const code of CODES) {
-      for (const target of TARGETS) expect(allows('super_admin', [], code, target)).toBe(true);
+      for (const target of TARGETS) {
+        expect(allows('super_admin', [], code, target)).toBe(code !== 'corrigendum.approve');
+      }
     }
     // (b) prb_admin: only its built-in set, in each target.
     expect(allows('prb_admin', [], 'dashboard.read', DRIVE)).toBe(true);
@@ -232,6 +235,78 @@ describe('the decision function', () => {
       'scope_not_allowed',
     );
   });
+
+  it('TC-R1-29-01 the 3 new codes and the built-in list', () => {
+    expect(PERMISSIONS['config.publish']).toStrictEqual({
+      scopes: ['drive'],
+      roles: ['super_admin'],
+    });
+    expect(PERMISSIONS['config.read']).toStrictEqual({
+      scopes: ['drive'],
+      roles: ['super_admin', 'prb_admin'],
+    });
+    expect(PERMISSIONS['corrigendum.approve']).toStrictEqual({
+      scopes: ['drive'],
+      roles: ['prb_admin'],
+    });
+    expect(PRB_ADMIN_PERMISSIONS).toStrictEqual([
+      'dashboard.read',
+      'results.confirm',
+      'audit.read',
+      'duplicate.unlink',
+      'config.read',
+      'corrigendum.approve',
+    ]);
+    expect(Object.keys(PERMISSIONS)).toHaveLength(17);
+    const earlier = {
+      'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
+      'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
+      'dashboard.read': { scopes: ['all', 'drive'], roles: ['super_admin', 'prb_admin'] },
+      'results.confirm': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
+      'helpdesk.search': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+      'verification.work': {
+        scopes: ['drive', 'board', 'venue'],
+        roles: ['super_admin', 'prb_user'],
+      },
+      'document.check': { scopes: ['drive', 'board', 'venue'], roles: ['super_admin', 'prb_user'] },
+      'interview.marks': { scopes: ['drive', 'venue'], roles: ['super_admin', 'prb_user'] },
+      'payment.reconcile': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+      'caste_change.review': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+      'duplicate.review': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+      'duplicate.check': { scopes: ['all'], roles: ['super_admin', 'prb_user'] },
+      'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
+      // R1-50 (merged before R1-29).
+      'duplicate.unlink': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
+    };
+    expect(Object.keys(earlier)).toHaveLength(14);
+    for (const [code, rule] of Object.entries(earlier)) {
+      expect(PERMISSIONS[code as PermissionCode], code).toStrictEqual(rule);
+    }
+  });
+
+  const NEW_CODES = ['config.publish', 'config.read', 'corrigendum.approve'] as const;
+  const EXPECTED: Record<string, readonly [boolean, boolean, boolean]> = {
+    super_admin: [true, true, false],
+    prb_admin: [false, true, true],
+    prb_user: [false, false, false],
+    vle_operator: [false, false, false],
+    boss: [false, false, false],
+  };
+  it.each(['kp_cons_2024', 'wbp_si_2024'])(
+    'TC-R1-29-02 allows() for each role and each new code (drive %s)',
+    (driveCode) => {
+      const target: Target = { kind: 'drive', driveCode };
+      for (const [role, expected] of Object.entries(EXPECTED)) {
+        // A forged active grant of each new code, in kp_cons_2024.
+        const forged = NEW_CODES.map((code) => grant(code, 'kp_cons_2024'));
+        NEW_CODES.forEach((code, index) => {
+          expect(allows(role, forged, code, target), `${role} ${code}`).toBe(
+            role === 'boss' ? false : expected[index],
+          );
+        });
+      }
+    },
+  );
 });
 
 describe('the permission duplicate.unlink (R1-50)', () => {
@@ -254,6 +329,8 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'results.confirm',
       'audit.read',
       'duplicate.unlink',
+      'config.read',
+      'corrigendum.approve',
     ]);
     // (a) to (e)
     expect(allows('super_admin', [], 'duplicate.unlink', ALL)).toBe(true);

@@ -6,7 +6,7 @@ export { cookieText, cookieValue } from './cookies.js';
 export { clientIpOf, requestIdOf } from './request.js';
 export { SAFE_METHODS, isSafeMethod, originAllowed } from './origin.js';
 export { CodedHttpException, SafeErrorFilter } from './error.filter.js';
-export type { HttpErrorCode, HttpFieldError } from './error.filter.js';
+export type { HttpErrorCode, HttpErrorDetails, HttpFieldError } from './error.filter.js';
 export { LOGGER, createHttpLogger, createLogger } from './logger.js';
 export type { LoggerSettings, LogLevel } from './logger.js';
 export { PinoNestLogger } from './nest-logger.js';

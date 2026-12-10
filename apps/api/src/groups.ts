@@ -5,6 +5,7 @@ import { PasswordResetModule } from './account/password-reset/password-reset.mod
 import { PasswordModule } from './account/password/password.module.js';
 import { RegistrationModule } from './account/registration/registration.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
+import { DrivePublishModule } from './drive-publish/drive-publish.module.js';
 import { DriveListModule } from './drives/drive-list.module.js';
 import { DuplicateModule } from './duplicate/duplicate.module.js';
 import { MastersModule } from './masters/masters.module.js';
@@ -25,5 +26,5 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     ProfileModule,
     DriveListModule,
   ],
-  admin: [AdminMetaModule, DuplicateModule, DashboardModule],
+  admin: [AdminMetaModule, DuplicateModule, DashboardModule, DrivePublishModule],
 };

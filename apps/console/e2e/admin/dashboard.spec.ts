@@ -2,7 +2,7 @@
 // empty state, an unknown drive and the page with no JavaScript.
 import { calculatedText } from '../../lib/dashboard-view';
 import { expectNoAxeViolations } from '../helpers';
-import { EXTRA_KPSI26, figureOf, figuresOf, tablesOf } from './dashboard-pages';
+import { EXTRA_KPSI26, figureOf, figuresOf, hasFigure, tablesOf } from './dashboard-pages';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, T0, UA } from './ports';
 
@@ -135,7 +135,8 @@ test('TC-R1-24-61 an unknown, a not-ready or a script drive gives 404 "Drive not
     const body = await res.text();
     expect(body, drive).toContain('Drive not found');
     expect(body, drive).not.toContain('<script>alert(1)</script>');
-    expect(body, drive).not.toContain('165');
+    // No figure of kpsi26 (165 applications). The body has a random request ID.
+    expect(hasFigure(body, '165'), drive).toBe(false);
   }
   // An array value is not a drive.
   const twice = await request.get('/dashboard?drive=kpsi26&drive=wbpc26', NO_REDIRECT);

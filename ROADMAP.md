@@ -168,11 +168,11 @@ with the apps, and the admin console uses the same tokens.
 
 ## M7 Configuration publish and editors
 
-| ID    | Item                                                                                           | Design      | Depends      | State  | Plan | PR  |
-| ----- | ---------------------------------------------------------------------------------------------- | ----------- | ------------ | ------ | ---- | --- |
-| R1-29 | 2-person publish, version compare, corrigendum re-check with PRB admin approval                | §8.4        | R1-10, R1-24 | `todo` |      |     |
-| R1-30 | Visual editor of the configuration and the template editor                                     | §8.3, §12.2 | R1-29, R1-17 | `todo` |      |     |
-| R1-31 | Agent helper: draft configuration from an advertisement, source line for each rule, no publish | §8.3        | R1-29        | `todo` |      |     |
+| ID    | Item                                                                                           | Design      | Depends      | State    | Plan                                                              | PR                                                      |
+| ----- | ---------------------------------------------------------------------------------------------- | ----------- | ------------ | -------- | ----------------------------------------------------------------- | ------------------------------------------------------- |
+| R1-29 | 2-person publish, version compare, corrigendum re-check with PRB admin approval                | §8.4        | R1-10, R1-24 | `review` | [item plan](docs/superpowers/plans/items/R1-29-config-publish.md) | [#53](https://github.com/GhochangFu/prb-portal/pull/53) |
+| R1-30 | Visual editor of the configuration and the template editor                                     | §8.3, §12.2 | R1-29, R1-17 | `todo`   |                                                                   |                                                         |
+| R1-31 | Agent helper: draft configuration from an advertisement, source line for each rule, no publish | §8.3        | R1-29        | `todo`   |                                                                   |                                                         |
 
 ## M8 Release readiness
 

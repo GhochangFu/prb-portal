@@ -7,14 +7,56 @@
 // an optional fault) and the control server (control.ts is its client). When all services are
 // ready, the process writes the state file (state.ts) with the URLs, STAFF_TOTP_KEY and the 2 log
 // file paths (the values PRB_E2E_*). No value goes to a file of the repository.
+// R1-29: the process also records the 4 drives of drives/ (version 1) and the versions 2
+// (`corrigendum()`) and 3 (`thirdVersion()`) of kp_cons_2024 with the migration login, as the
+// command `drive-config record` does, and M gets the fake port of the applications with `APPS`.
+// Their registry rows have the state failed until a test calls drivesWorld() (world.ts). The control
+// server does the store steps of the publish (the fake port is in this process).
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createWriteStream } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { openDatabase, parseConnectionUrl, withAudit, type ActorRole } from '@prb/audit';
+import {
+  DEFAULT_DRIVES_ROOT,
+  readDriveFiles,
+  recordDriveConfig,
+  type DriveFileSet,
+} from '@prb/drive-config';
+import {
+  approveVersion,
+  collectRecheck,
+  listVersions,
+  planPublish,
+  prepareVersion,
+  publishFirst,
+  storeRecheck,
+  type CentralTables,
+  type Trx,
+} from '@prb/drive-config/publish';
+import {
+  CODE,
+  corrigendum,
+  editedVersionFiles,
+  fakeApplicationSource,
+  recheckTestApplications,
+  thirdVersion,
+  type JsonObject,
+  type TreeDrive,
+} from '@prb/drive-config/test-support';
 import { startAuditWorld } from '@prb/test-world';
 import { staffTestEnv, startOwnRedis } from '@prb/testing';
 import { createApp, loadApiConfig } from 'api/app';
-import { API_PORT, CONTROL_PORT, E2E_ORIGIN, TAP_PORT } from './ports.ts';
+import { applicationSourceModule } from 'api/application-source';
+import type { Kysely } from 'kysely';
+import {
+  API_PORT,
+  BASE_HIGHEST,
+  CONFIG_DRIVES,
+  CONTROL_PORT,
+  E2E_ORIGIN,
+  TAP_PORT,
+} from './ports.ts';
 import { STATE_FILE, consoleLogFile, type ServicesState } from './state.ts';
 
 const CENTRAL = 'prb_central';
@@ -27,6 +69,11 @@ const UNREADY_DRIVES = [
 // The drives of state A of the test world that are not in E: state failed, so that the list of
 // the ready drives is the list of E.
 const OTHER_DRIVES = ['drive_a', 'drive_b'];
+// The actor and the reason of each record of the services.
+const RECORD_ACTOR = 'staff-0001';
+const RECORD_REASON = 'R1-29 console e2e seed';
+// The address of the actor context of a store step (the tests run on this computer).
+const STEP_IP = '127.0.0.1';
 
 type App = Awaited<ReturnType<typeof createApp>>;
 
@@ -50,8 +97,70 @@ export type ControlOp =
   | { op: 'redis-start' }
   | ({ op: 'fault' } & Fault)
   | { op: 'fault-clear' }
+  // R1-29: 1 store step of the publish of a version, with the staff member as the actor (as the
+  // write routes of M do). A refusal of the store is an error of the operation.
+  | {
+      op: 'drive-step';
+      step: DriveStep;
+      driveCode: string;
+      version: number;
+      actorId: string;
+      actorRole: ActorRole;
+    }
+  // R1-29: records the next version of a drive: its v1 files with the edit of the name.
+  | { op: 'drive-record'; driveCode: string; version: number; edit: EditName }
+  // R1-29: the fake port gives 1 more application for the drive: a copy of A-0001 with the ID,
+  // after the applications of the reset (a new marker of the re-check, TC-R1-29-86).
+  | { op: 'app-add'; driveCode: string; applicationId: string }
   // The real clock, no fault, Redis running, M running with the default settings.
   | { op: 'reset' };
+
+export type DriveStep = 'prepare' | 'approve' | 'publish';
+// The edited versions that a test can record: K2F of the test-case file (the corrigendum v2 with
+// the label of the field category, the edit window, and the e-Sahaj charge changed).
+export type EditName = 'K2F';
+
+const EDITS: Record<EditName, (config: JsonObject) => void> = {
+  K2F: (config) => {
+    editOf(corrigendum())(config);
+    const rules = config.rules as JsonObject;
+    const fields = (rules.form as JsonObject).fields as JsonObject[];
+    const category = fields.find((field) => field.id === 'category');
+    if (category === undefined) throw new Error('no field category');
+    category.label = { en: 'Social category', bn: 'সামাজিক শ্রেণি' };
+    (config.editWindow as JsonObject).maxEdits = 2;
+    (config.esahaj as JsonObject).chargePaise = 2500;
+    // The loader needs the same charge in the e-Sahaj channel of each fee row.
+    for (const row of (rules.fee as JsonObject).rows as JsonObject[]) {
+      (row.channels as JsonObject).esahaj = 2500;
+    }
+  },
+};
+
+function editOf(drive: TreeDrive): (config: JsonObject) => void {
+  const { edit } = drive;
+  if (edit === undefined) throw new Error('the test version has no edit');
+  return edit;
+}
+
+// The files of a version at the start: v1 of drives/, or the version 2 or 3 of kp_cons_2024.
+async function baseFiles(code: string, version: number): Promise<DriveFileSet> {
+  if (version === 1) {
+    const files = await readDriveFiles(
+      join(DEFAULT_DRIVES_ROOT, code, 'v1.json'),
+      DEFAULT_DRIVES_ROOT,
+    );
+    if (!files.ok) throw new Error(`no files for ${code}: ${files.code}`);
+    return files.files;
+  }
+  const drive = version === 2 ? corrigendum() : thirdVersion();
+  return editedVersionFiles({
+    root: DEFAULT_DRIVES_ROOT,
+    driveCode: code,
+    version,
+    edit: editOf(drive),
+  });
+}
 
 function listen(server: ReturnType<typeof createServer>, port: number): Promise<void> {
   return new Promise<void>((resolve, reject) => {
@@ -134,6 +243,42 @@ async function start(
     );
   });
 
+  // R1-29: the record of version 1 makes the drive database and its registry row (ready). The
+  // rows are then failed, so that the drive lists of the R1-24 tests do not change.
+  const record = async (files: DriveFileSet): Promise<void> => {
+    const result = await recordDriveConfig({
+      files,
+      actor: RECORD_ACTOR,
+      reason: RECORD_REASON,
+      url: audit.migratorUrl,
+    });
+    if (!result.ok) throw new Error(`record ${files.configPath}: ${result.code}`);
+  };
+  for (const code of CONFIG_DRIVES) await record(await baseFiles(code, 1));
+  for (let version = 2; version <= BASE_HIGHEST; version += 1) {
+    await record(await baseFiles(CODE, version));
+  }
+  await audit.guardOff(CENTRAL, (c) =>
+    c.query(
+      "update public.drive_database set state = 'failed' where drive_code = any($1::text[])",
+      [CONFIG_DRIVES],
+    ),
+  );
+  const store: Kysely<CentralTables> = openDatabase<CentralTables>(
+    parseConnectionUrl(audit.appUrl),
+    2,
+  );
+  stops.unshift(() => store.destroy());
+  // The fake port of M: APPS for kp_cons_2024, no application for each other drive.
+  const fake = fakeApplicationSource({ [CODE]: recheckTestApplications() });
+  const resetFake = (): void => {
+    fake.calls.length = 0;
+    fake.failNext(0);
+    fake.override(null);
+    for (const code of CONFIG_DRIVES)
+      fake.set(code, code === CODE ? recheckTestApplications() : []);
+  };
+
   // S7: the staff settings with new keys at each run, and the origin of the tests.
   const staffEnv = staffTestEnv();
   const baseEnv: Record<string, string> = {
@@ -161,6 +306,7 @@ async function start(
       logStream: createWriteStream(apiLog, { flags: 'a' }),
       staff: { now },
       signals: false,
+      modules: [applicationSourceModule(fake)],
     });
     await app.listen(API_PORT, '127.0.0.1');
     m = app;
@@ -176,6 +322,77 @@ async function start(
 
   let redisStopped = false;
   let fault: Fault | undefined;
+
+  // 1 store step in withAudit with the staff member as the actor. A refusal throws.
+  const step = async (
+    op: Extract<ControlOp, { op: 'drive-step' }>,
+    action: string,
+    fn: (trx: Trx) => Promise<{ ok: boolean }>,
+  ): Promise<void> => {
+    await withAudit(
+      store,
+      {
+        actorId: op.actorId,
+        actorRole: op.actorRole,
+        action,
+        objectType: 'drive_config',
+        objectId: `${op.driveCode}/${String(op.version)}`,
+        ip: STEP_IP,
+      },
+      async (trx) => {
+        const result = await fn(trx);
+        if (!result.ok) throw new Error(`${action} refused: ${JSON.stringify(result)}`);
+      },
+      { isolationLevel: 'read committed' },
+    );
+  };
+
+  // The steps of the publish, with the store functions that M uses.
+  const driveStep = async (op: Extract<ControlOp, { op: 'drive-step' }>): Promise<void> => {
+    const { driveCode, version, actorId } = op;
+    if (op.step === 'prepare') {
+      await step(op, 'drive_config.prepared', (trx) =>
+        prepareVersion(trx, { driveCode, version, actorId, now: now() }),
+      );
+      return;
+    }
+    if (op.step === 'approve') {
+      const listed = await listVersions(store, driveCode);
+      if (!listed.ok) throw new Error(`versions of ${driveCode}: ${listed.code}`);
+      const entry = listed.versions.find((one) => one.version === version);
+      if (entry === undefined) throw new Error(`no version ${driveCode} ${String(version)}`);
+      await step(op, 'drive_config.approved', (trx) =>
+        approveVersion(trx, {
+          driveCode,
+          version,
+          actorId,
+          contentHash: entry.contentHash,
+          now: now(),
+        }),
+      );
+      return;
+    }
+    const plan = await planPublish(store, { driveCode, version });
+    if (!plan.ok) throw new Error(`publish plan refused: ${plan.code}`);
+    if (plan.kind === 'first') {
+      await step(op, 'drive_config.published', (trx) =>
+        publishFirst(trx, { driveCode, version, actorId, now: now() }),
+      );
+      return;
+    }
+    const run = await collectRecheck(fake, {
+      driveCode,
+      oldConfig: plan.oldConfig,
+      newConfig: plan.newConfig,
+    });
+    const expect =
+      plan.kind === 'renew'
+        ? { kind: 'renew' as const, stored: plan.stored }
+        : { kind: 'corrigendum' as const };
+    await step(op, 'drive_config.published', (trx) =>
+      storeRecheck(trx, { driveCode, version, actorId, now: now(), run, expect }),
+    );
+  };
 
   // The forwarder: ADMIN_API_URL of the console server.
   const tap = createServer((req, res) => {
@@ -225,9 +442,30 @@ async function start(
       case 'fault-clear':
         fault = undefined;
         return;
+      case 'drive-step':
+        await driveStep(op);
+        return;
+      case 'app-add': {
+        const base = op.driveCode === CODE ? recheckTestApplications() : [];
+        const [first] = recheckTestApplications();
+        if (first === undefined) throw new Error('no test application');
+        fake.set(op.driveCode, [...base, { ...first, applicationId: op.applicationId }]);
+        return;
+      }
+      case 'drive-record':
+        await record(
+          editedVersionFiles({
+            root: DEFAULT_DRIVES_ROOT,
+            driveCode: op.driveCode,
+            version: op.version,
+            edit: EDITS[op.edit],
+          }),
+        );
+        return;
       case 'reset':
         fixedMs = null;
         fault = undefined;
+        resetFake();
         if (redisStopped) {
           await redis.startServer();
           redisStopped = false;

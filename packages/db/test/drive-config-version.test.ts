@@ -245,7 +245,9 @@ describe('the central table drive_config_version', () => {
     const statements: [string, (client: pg.Client) => Promise<unknown>][] = [
       ['update', (c) => c.query("update drive_config_version set content_hash = repeat('0', 64)")],
       ['delete', (c) => c.query('delete from drive_config_version')],
-      ['truncate', (c) => c.query('truncate drive_config_version')],
+      // R1-29: the publish tables refer to the version record, so a TRUNCATE without CASCADE
+      // fails before the trigger (0A000, below). With CASCADE, the trigger refuses it.
+      ['truncate', (c) => c.query('truncate drive_config_version cascade')],
     ];
     const check = async (
       client: pg.Client,
@@ -257,6 +259,10 @@ describe('the central table drive_config_version', () => {
         expect(refused.code, `${login} ${label}`).toBe('42501');
         expect(refused.message, `${login} ${label}`).toBe('drive_config_version_is_insert_only');
       }
+      const plain = await refusedIn(client, PRIVILEGED_CONTEXT, role, (c) =>
+        c.query('truncate drive_config_version'),
+      );
+      expect(plain.code, `${login} truncate without cascade`).toBe('0A000');
     };
     await asMigrator((client) => check(client, undefined, 'prb_migrator'));
     await withCentral((client) => check(client, 'prb_owner', 'superuser as prb_owner'));

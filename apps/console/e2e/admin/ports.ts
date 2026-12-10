@@ -18,3 +18,7 @@ export const E2E_ORIGIN = `http://127.0.0.1:${String(ORIGIN_PORT)}`;
 export const T0 = Date.parse('2026-12-08T10:00:00.000Z');
 // The User-Agent of each request of the tests.
 export const UA = 'prb-test/1.0';
+// R1-29: the 4 drives of drives/ that the services record (version 1), and the highest version of
+// kp_cons_2024 at the start (the versions 2 and 3 of the test-case file).
+export const CONFIG_DRIVES = ['kp_cons_2024', 'kp_si_2023', 'wbp_cons_2024', 'wbp_si_2024'];
+export const BASE_HIGHEST = 3;

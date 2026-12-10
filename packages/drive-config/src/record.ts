@@ -84,6 +84,13 @@ const CONNECTION_CODES = new Set([
   'ENOTFOUND',
 ]);
 
+/**
+ * The decoder of the candidate file and of the open point list. runDrive refuses a file that is not
+ * UTF-8 before this decoder runs; a fatal decoder makes sure that a file is never stored with a
+ * replacement character in place of a bad byte.
+ */
+const decoder = new TextDecoder('utf-8', { fatal: true });
+
 const SQL_STATE = /^[0-9A-Z]{5}$/;
 
 /** The step of the run: it selects the meaning of an error. */
@@ -101,6 +108,10 @@ export interface Version {
   contentHash: string;
   content: string;
   rulesVersion: string;
+  /** The UTF-8 text of the candidate file; the table drive_config_test_set stores it. */
+  candidates: string;
+  /** The UTF-8 text of `open-points.json`, or `null` when the file set has none. */
+  openPoints: string | null;
 }
 
 function codeOf(error: unknown): string | undefined {
@@ -165,7 +176,9 @@ async function driveState(
 async function insertVersion(
   trx: Transaction<CentralTables>,
   record: Version,
-): Promise<{ recorded: boolean } | { code: 'version_conflict' } | { expected: number }> {
+): Promise<
+  { recorded: boolean; needsTestSet?: true } | { code: 'version_conflict' } | { expected: number }
+> {
   const { driveCode, version, contentHash } = record;
   const found = await sql<{
     content_hash: string;
@@ -174,7 +187,16 @@ async function insertVersion(
   );
   const row = found.rows[0];
   if (row !== undefined) {
-    return row.content_hash === contentHash ? { recorded: false } : { code: 'version_conflict' };
+    if (row.content_hash !== contentHash) {
+      return { code: 'version_conflict' };
+    }
+    // A version that an earlier run recorded without a test set gets it now (backfill).
+    const stored = await sql<{
+      found: number;
+    }>`select 1 as found from drive_config_test_set where drive_code = ${driveCode} and version = ${version}`.execute(
+      trx,
+    );
+    return stored.rows.length === 0 ? { recorded: false, needsTestSet: true } : { recorded: false };
   }
   const last = await sql<{
     max: number | null;
@@ -189,7 +211,16 @@ async function insertVersion(
     values (${driveCode}, ${version}, ${contentHash}, ${record.content}, ${record.rulesVersion})`.execute(
     trx,
   );
+  await insertTestSet(trx, record);
   return { recorded: true };
+}
+
+/** The test candidate file of a version: 1 insert, in the transaction of the caller. */
+async function insertTestSet(trx: Transaction<CentralTables>, record: Version): Promise<void> {
+  await sql`insert into drive_config_test_set (drive_code, version, candidates, open_points)
+    values (${record.driveCode}, ${record.version}, ${record.candidates}, ${record.openPoints})`.execute(
+    trx,
+  );
 }
 
 type InsertResult = Awaited<ReturnType<typeof insertVersion>>;
@@ -232,10 +263,41 @@ async function recordVersion(
     );
   } catch (error) {
     if (error instanceof NotInserted) {
+      if ('needsTestSet' in error.result) {
+        await backfillTestSet(db, record, options);
+        return { recorded: false };
+      }
       return error.result;
     }
     throw error;
   }
+}
+
+/**
+ * The version row exists but its test set does not (a version of an earlier release): the insert
+ * of the set with its own audit_event row. The record lock of the caller prevents a second insert.
+ */
+async function backfillTestSet(
+  db: Kysely<CentralTables>,
+  record: Version,
+  options: Omit<RecordOptions, 'files'>,
+): Promise<void> {
+  const { driveCode, version, contentHash } = record;
+  await withAudit(
+    db,
+    {
+      actorId: options.actor,
+      actorRole: 'system',
+      action: 'drive_config.test_set_recorded',
+      objectType: 'drive_config',
+      objectId: `${driveCode}/${String(version)}`,
+      newValue: { driveCode, version, contentHash },
+      reason: options.reason,
+      ip: null,
+    },
+    (trx) => insertTestSet(trx, record),
+    { isolationLevel: 'read committed' },
+  );
 }
 
 /** Steps 3 to 6 on 1 pinned connection. */
@@ -335,6 +397,8 @@ export function prepareRecord(files: DriveFileSet): PreparedRecord {
       contentHash: loaded.contentHash,
       content: loaded.canonicalText,
       rulesVersion: loaded.rules.version,
+      candidates: decoder.decode(files.candidates),
+      openPoints: files.openPoints === null ? null : decoder.decode(files.openPoints),
     },
   };
 }

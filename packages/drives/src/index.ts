@@ -7,6 +7,16 @@ export type { Json } from './json.js';
 export type { DriveConfigResult, DriveFacts, EditWindowFacts } from './types.js';
 export { compareDriveConfigs } from './compare.js';
 export type { CompareResult, ConfigChange } from './compare.js';
+export { describeConfigChanges } from './compare-view.js';
+export type { ChangeSection, ConfigChangeView, ReadableChange } from './compare-view.js';
+export { recheckApplications } from './recheck.js';
+export type {
+  RecheckApplication,
+  RecheckFee,
+  RecheckFeeChange,
+  RecheckNotEligible,
+  RecheckResult,
+} from './recheck.js';
 export { parseOpenPoints } from './open-points.js';
 export type { OpenPoint, OpenPointDecision, OpenPointsResult } from './open-points.js';
 export { evaluateCandidate, runDrive } from './runner.js';

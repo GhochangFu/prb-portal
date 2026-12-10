@@ -2,6 +2,7 @@
 // the profile of the session, the window of each drive, the profile that is not complete, the
 // session, the cache header and the methods that are not GET.
 import { readFile } from 'node:fs/promises';
+import { publishForTest } from '@prb/drive-config/test-support';
 import type { DriveListResponse } from '@prb/eligibility';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +30,7 @@ import {
   itemOf,
   list,
   personal,
+  publishDb,
   ruleOf,
   seedVersion,
   setClock,
@@ -231,6 +233,20 @@ describe('the drive list', () => {
     });
     expect(item.eligibility.overall).toBe('unknown');
     expect(codesOf(res)).toEqual(['kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024']);
+  });
+
+  it('TC-R1-29-54 (api) a recorded version that is not published is not in the list', async () => {
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    const p1 = await cand(w, c, P1_VALUES);
+    await seedVersion(w, { code: 'kp_cons_2024', version: 2, publish: false });
+    const before = await list(c, p1.cookie);
+    expect(itemOf(before, 'kp_cons_2024').version).toBe(1);
+
+    await publishForTest(publishDb(), { driveCode: 'kp_cons_2024', version: 2 });
+    const after = await list(c, p1.cookie);
+    expect(itemOf(after, 'kp_cons_2024').version).toBe(2);
   });
 
   it('TC-R1-13-22 a profile that is not complete', async () => {

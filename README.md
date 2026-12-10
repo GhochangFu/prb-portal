@@ -18,31 +18,31 @@ console.
 
 ## Layout
 
-| Path                    | Content                                                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`              | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                   |
-| `apps/otp`              | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                           |
-| `apps/worker`           | BullMQ worker for the queue jobs.                                                                                                   |
-| `apps/portal`           | Next.js candidate portal.                                                                                                           |
-| `apps/console`          | Next.js admin console.                                                                                                              |
-| `apps/ui-gallery`       | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                           |
-| `packages/config`       | `loadConfig()`: typed and validated settings.                                                                                       |
-| `packages/db`           | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                               |
-| `packages/summary`      | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                             |
-| `packages/notify`       | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                        |
-| `packages/rules`        | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                        |
-| `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).            |
-| `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`) and the read functions of the recorded versions. |
-| `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                         |
-| `packages/telemetry`    | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").               |
-| `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                |
-| `packages/duplicates`   | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).              |
-| `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                         |
-| `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                           |
-| `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                            |
-| `packages/repo-tests`   | Checks of the repository files, the images and the dev stack.                                                                       |
-| `infra/dev`             | Local development stack (Docker Compose).                                                                                           |
-| `drives/`               | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").       |
+| Path                    | Content                                                                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`              | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                       |
+| `apps/otp`              | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                               |
+| `apps/worker`           | BullMQ worker for the queue jobs.                                                                                                       |
+| `apps/portal`           | Next.js candidate portal.                                                                                                               |
+| `apps/console`          | Next.js admin console.                                                                                                                  |
+| `apps/ui-gallery`       | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                               |
+| `packages/config`       | `loadConfig()`: typed and validated settings.                                                                                           |
+| `packages/db`           | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                                   |
+| `packages/summary`      | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                                 |
+| `packages/notify`       | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                            |
+| `packages/rules`        | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                            |
+| `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).                |
+| `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`), the read functions and the publish of the versions. |
+| `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                             |
+| `packages/telemetry`    | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").                   |
+| `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                    |
+| `packages/duplicates`   | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                  |
+| `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                             |
+| `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                               |
+| `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                                |
+| `packages/repo-tests`   | Checks of the repository files, the images and the dev stack.                                                                           |
+| `infra/dev`             | Local development stack (Docker Compose).                                                                                               |
+| `drives/`               | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").           |
 
 ## Commands
 
@@ -62,7 +62,7 @@ console.
 | `pnpm --filter portal test:e2e`                                                  | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
 | `pnpm --filter @prb/rules test:browser`                                          | The rule engine vectors in headless Chromium (2 time zones).                                               |
 | `pnpm --filter @prb/drive-config cli check <file>`                               | Run the test candidates of a configuration file. No database. Exit code 0, 1 or 2.                         |
-| `pnpm --filter @prb/drive-config cli record <file> --actor <id> --reason <text>` | Make the drive database if necessary and record the version (runbook 9).                                   |
+| `pnpm --filter @prb/drive-config cli record <file> --actor <id> --reason <text>` | Make the drive database if necessary, and record the version and its test candidate file (runbook 9).      |
 | `pnpm --filter @prb/drive-config cli open-points`                                | Print the open points for the owner, with the test candidates that differ from the legacy result.          |
 | `pnpm --filter @prb/drives test:browser`                                         | The runner on the 4 acceptance drives in headless Chromium; compares with the committed reports.           |
 | `pnpm --filter @prb/drives candidates:write`                                     | Write `drives/*/v1.candidates.json` and `drives/*/v1.report.json` again from the acceptance tables.        |
@@ -1939,8 +1939,8 @@ session. The browser never names the role, the permission or the scope.
 
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                                                                                                                                                                                |
-| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read` and `duplicate.unlink` in all drives. No grant.                                                                                                                                                |
+| `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage` and `config.publish`.                                                                                                                             |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                                                          |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
@@ -1964,6 +1964,12 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | `duplicate.check`     | all (a grant with no drive) | `super_admin`, `prb_user`     |
 | `duplicate.unlink`    | all (no grant)              | `super_admin`, `prb_admin`    |
 | `esahaj.kiosk`        | drive                       | `super_admin`, `vle_operator` |
+| `config.publish`      | drive (no grant)            | `super_admin`                 |
+| `config.read`         | drive (no grant)            | `super_admin`, `prb_admin`    |
+| `corrigendum.approve` | drive (no grant)            | `prb_admin`                   |
+
+No grant can give `config.publish`, `config.read` or `corrigendum.approve` (R1-29): only the
+built-in rules of the roles apply. A grant to a `prb_user` gives `422` `permission_not_allowed`.
 
 ### Routes of the staff management
 
@@ -2085,16 +2091,22 @@ The console checks `ADMIN_API_URL` at its first use, not at the start: the healt
 
 ### The pages of the console
 
-| Page                      | Content                                                                                                                                             |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`                | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice. |
-| `/sign-in/code`           | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                        |
-| `/sign-in/set-up`         | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                             |
-| `/sign-in/recovery-codes` | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                           |
-| `/account/password`       | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                  |
-| `/dashboard`              | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                       |
-| `/sign-out`               | A button that ends the session (`DELETE /admin/v1/session`).                                                                                        |
-| `/`                       | The home page with the navigation of the role.                                                                                                      |
+| Page                                  | Content                                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sign-in`                            | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                               |
+| `/sign-in/code`                       | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                      |
+| `/sign-in/set-up`                     | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                           |
+| `/sign-in/recovery-codes`             | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                         |
+| `/account/password`                   | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                |
+| `/dashboard`                          | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                     |
+| `/drives`                             | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                             |
+| `/drives/<code>`                      | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                |
+| `/drives/<code>/compare`              | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                              |
+| `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls. |
+| `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                      |
+| `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                               |
+| `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                      |
+| `/`                                   | The home page with the navigation of the role.                                                                                                                                                    |
 
 - `proxy.ts` checks each page request. A page with no session cookie gives `303` to
   `/sign-in?returnTo=<path>`. A session that ended adds `&notice=session-ended` and clears the
@@ -2403,8 +2415,10 @@ The engine uses these proposals. They are not owner decisions yet.
 A drive configuration is a versioned file in git (design §8.3). The file holds the facts of the
 drive and the rules of `@prb/rules`. It holds no SQL text and no procedure name: a key that the
 format does not know is refused. Before a version goes live, its test candidates must give the
-expected results (design §8.4). Then the command `record` stores the version in the central
-database, with audit rows.
+expected results (design §8.4). Then the command `record` stores the version and its test
+candidate file in the central database, with audit rows. A recorded version is not live: 2 super
+admins publish it in the console (see [Publish a version](#publish-a-version), R1-29). A drive is
+in the drive list of the candidates only when it has a published version.
 
 ### The files
 
@@ -2488,6 +2502,8 @@ default is `drives/`).
 3. Run `pnpm --filter @prb/drive-config cli check drives/<code>/v<n+1>.json` until the exit code is 0. A gap is a combination with no age band or no fee row: change the configuration.
 4. Commit the files through a pull request.
 5. After the merge, run `record` (runbook 9).
+6. Publish the version in the console: 1 super admin prepares it, a second super admin approves
+   it, then a super admin publishes it (see [Publish a version](#publish-a-version)).
 
 ### The table `drive_config_version`
 
@@ -2502,23 +2518,181 @@ with the migration login writes it.
 `@prb/drive-config/read` gives the read functions for the `prb_app` login:
 `readConfigVersion(db, driveCode, version)` (the configuration of a version, after a check of the
 hash and a new load; codes `drive_not_found`, `version_not_found`, `content_hash_mismatch`,
-`invalid_content`) and `latestConfigVersion(db, driveCode)` (the highest version, or `null`).
+`invalid_content`), `latestConfigVersion(db, driveCode)` (the highest version, or `null`) and
+`listReadyDrives(db)` (the drives in the state `ready` that have a published version, with that
+version).
+
+The central table `drive_config_test_set` (R1-29) holds the test candidate file
+(`v<n>.candidates.json`) of each recorded version, and the text of `drives/open-points.json`. It
+has the same rules as `drive_config_version`: `INSERT` only, `prb_app` can only read it, and only
+`record` writes it. The approval of a version runs these stored test candidates again. A version
+that an earlier release recorded has no test set: run `record` for the same file again. The
+command then stores the test set for that version (a backfill) and prints
+`drive <code> version <n>: already recorded`.
 
 ### Audit rows
 
-Each recorded version writes 2 audit rows in the same transaction: the `audit_change` row of the
-trigger `audit_row` (the new row), and 1 `audit_event` row with `action` `drive_config.recorded`,
+Each recorded version writes 3 audit rows in the same transaction: 2 `audit_change` rows of the
+trigger `audit_row` (the new row of `drive_config_version` and the new row of
+`drive_config_test_set`), and 1 `audit_event` row with `action` `drive_config.recorded`,
 `object_type` `drive_config`, `object_id` `<code>/<version>`, `new_value`
 `{ driveCode, version, contentHash }`, `actor_id` from `--actor`, `actor_role` `system` (a
 command-line run with the migration login) and `reason` from `--reason`. Nothing checks the
-`--actor` value until R1-29; the real login is in `db_user` (`prb_migrator`) of the 2 rows. A
-repeated run of the same version writes no row.
+`--actor` value; the real login is in `db_user` (`prb_migrator`) of the rows. A repeated run of
+the same version writes no row. A run that stores only a missing test set (the backfill) writes
+the `audit_change` row of the test set and 1 `audit_event` row with `action`
+`drive_config.test_set_recorded` (the same `object_id`, `new_value`, actor and reason).
+
+### Publish a version
+
+A recorded version is not live. 2 super admins publish it in the console (R1-29, design §8.3,
+§8.4). The central migration `0012_drive_config_publish` adds 4 tables: `drive_config_test_set`
+(see above), `drive_config_publish` (the publish state of each version), `drive_config_recheck`
+(each re-check list of a corrigendum) and `drive_config_recheck_item` (the entries of a list).
+`prb_app` reads the 4 tables and adds rows to the last 3. It changes only some columns of
+`drive_config_publish` and `drive_config_recheck`. It cannot write a version or a test set, and it
+cannot remove a row.
+
+1. **Prepare.** A super admin (`config.publish`) prepares a recorded version: state `prepared`.
+   The drive must be in the state `ready`, the version must be higher than each published
+   version, no other version of the drive can be in progress, and the version must have a stored
+   test set.
+2. **Approve or refuse.** A second super admin opens the version, reads the result of the stored
+   test candidates and approves the content that the page shows: state `approved`. The approval
+   sends the content hash of that content, and the stored test candidates must pass. The super
+   admin who prepared the version cannot approve or refuse it. A refusal needs a reason: state
+   `refused`. A refused version can be prepared again; this starts a new 2-person approval.
+3. **Publish.** A super admin publishes the approved version. The first published version of a
+   drive is live at once: state `published`. A version after a published version is a
+   corrigendum: see [The corrigendum re-check](#the-corrigendum-re-check).
+
+The states of a version: `recorded` (no publish row), `prepared`, `approved`, `refused`,
+`awaiting_recheck`, `recheck_refused`, `published` and `superseded`. A drive has at most 1
+published version and at most 1 version in progress (`prepared`, `approved` or
+`awaiting_recheck`).
+
+**A drive is in the drive list of the candidates (`GET /candidate/v1/drives`) only when it is in
+the state `ready` and has a published version** (`listReadyDrives` of `@prb/drive-config/read`).
+The candidates see the published version, not the newest recorded version. A recorded version
+that nobody published changes nothing for the candidates.
+
+The compare view (`/drives/<code>/compare`) shows the readable changes from 1 version to another
+version of the same drive, in 5 sections. The same version 2 times gives `422` `same_version`.
+
+### The corrigendum re-check
+
+When a drive has a published version, the publish of a newer approved version (a corrigendum)
+does not make it live at once (design §8.4, corrigendum points 1 to 3):
+
+1. The API reads the applications of the drive through the application port, 1000 applications
+   for each page, and runs the published version and the new version on each application of the
+   published version. It stores the list: the applications that are not eligible now, the
+   applications whose fee of their channel changes, and the count of the applications of another
+   version (these are not checked). The new version gets the state `awaiting_recheck`. The
+   published version does not change.
+2. A PRB admin (`corrigendum.approve`) reads the list and approves it. Then the new version is
+   `published` and the version before it is `superseded`. Or the PRB admin refuses the list with a
+   reason: state `recheck_refused`. The published version stays, and the version list shows the
+   reason. A version in `recheck_refused` can be prepared again.
+
+The re-check does not change an application and sends no message. The answer of the re-check
+route and the console page show at most 1000 entries of each list, with the counts of the
+complete list. The stored list is complete.
+
+The list keeps a marker of the applications: their count and the highest application ID. The
+approval reads the marker again:
+
+- `409` `recheck_stale`: the applications changed after the list was made. The approval changes
+  nothing. A super admin must publish the version again: this makes a new list, and the old list
+  gets the state `stale`. A publish when the marker did not change gives `409` `invalid_state`.
+  The marker does not see a changed value in an application when no application is added.
+- `503` `recheck_unavailable`: the application source cannot be read. The publish or the approval
+  changes nothing, and the API writes 1 log line `recheck_unavailable`. Try again later.
+
+**Until R1-14 (the application drafts), the production application source gives no
+application.** So each re-check list is empty (0 applications checked), and the PRB admin
+approves or refuses an empty list.
+
+### Routes of the configuration publish
+
+The 11 routes are in the admin group, under `/admin/v1/drives` (R1-29). For a route with a drive
+in the path, the guard checks the permission for that drive before the route runs.
+
+| Route                                                                | Permission            | Body or answer                                                                                       |
+| -------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/drives`                                               | a staff session       | The drives that `config.read` allows, in the order of the code. A role with no `config.read`: `403`. |
+| `GET /admin/v1/drives/:driveCode/versions`                           | `config.read`         | The versions with their states, highest version first.                                               |
+| `GET /admin/v1/drives/:driveCode/versions/:version`                  | `config.read`         | 1 version, the result of its test candidates, its newest re-check list in short, and `labels`.       |
+| `GET /admin/v1/drives/:driveCode/compare?from=&to=`                  | `config.read`         | The readable changes from version `from` to version `to`.                                            |
+| `POST /admin/v1/drives/:driveCode/versions/:version/prepare`         | `config.publish`      | `{ "reason"? }`                                                                                      |
+| `POST /admin/v1/drives/:driveCode/versions/:version/approve`         | `config.publish`      | `{ "contentHash", "reason"? }`                                                                       |
+| `POST /admin/v1/drives/:driveCode/versions/:version/refuse`          | `config.publish`      | `{ "reason" }`                                                                                       |
+| `POST /admin/v1/drives/:driveCode/versions/:version/publish`         | `config.publish`      | `{ "reason"? }`. The answer of a corrigendum also has `recheck` (the counts of the new list).        |
+| `GET /admin/v1/drives/:driveCode/versions/:version/recheck`          | `config.read`         | The newest re-check list of the version.                                                             |
+| `POST /admin/v1/drives/:driveCode/versions/:version/recheck/approve` | `corrigendum.approve` | `{ "reason"? }`                                                                                      |
+| `POST /admin/v1/drives/:driveCode/versions/:version/recheck/refuse`  | `corrigendum.approve` | `{ "reason" }`                                                                                       |
+
+- A version of the 2 version routes has `publishedBy` and `publishedAt` (who asked to publish
+  the version, and when) and `liveAt` (when the version became live: the first publish, or the
+  approval of its re-check list; `null` while it is not live).
+- `labels` of 1 version: `{ "fields": { "<id>": { "en", "bn" } }, "documents": { ... } }`, the
+  labels of each field and each document of the configuration of that version. The console shows
+  them in place of the IDs in the table of the test candidates (an ID with no label shows the ID).
+  Empty maps when the stored content cannot be loaded.
+- A state change answers `200` `{ "driveCode", "version", "state" }`. A refused request writes no
+  row and no audit event.
+- A body key or a query key that the route does not know, a repeated query key, a missing
+  `from` or `to`, a version that is not 1 to 6 digits with no leading zero, or a `reason` that is
+  not a string (also `null`) gives `400`. A drive code that does not have the form of a drive code
+  gives `404` `drive_not_found`. A reason of more than 1000 code points gives `422`
+  `reason_too_long`. The 2 refuse routes need a reason: no reason or only white space gives `422`
+  `reason_required`.
+- An error of PostgreSQL gives 1 log line `config_publish_failed` and `500`. An application port
+  that breaks its contract gives 1 log line `recheck_port_invalid` and `500`.
+
+| Action                           | When                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| `drive_config.drives_read`       | A read of the drive list (no data change)                                        |
+| `drive_config.versions_read`     | A read of the versions of 1 drive (no data change)                               |
+| `drive_config.version_read`      | A read of 1 version (no data change)                                             |
+| `drive_config.compared`          | A compare of 2 versions (no data change); the object is `<code>/<from>..<to>`    |
+| `drive_config.recheck_read`      | A read of a re-check list (no data change)                                       |
+| `drive_config.prepared`          | A prepare                                                                        |
+| `drive_config.approved`          | An approval by the second super admin                                            |
+| `drive_config.refused`           | A refusal by the second super admin                                              |
+| `drive_config.published`         | A publish: the first version, a corrigendum, or a new list after `recheck_stale` |
+| `drive_config.recheck_approved`  | The approval of a re-check list by a PRB admin                                   |
+| `drive_config.recheck_refused`   | The refusal of a re-check list by a PRB admin                                    |
+| `drive_config.recorded`          | `drive-config record` of a new version                                           |
+| `drive_config.test_set_recorded` | `drive-config record` of the missing test set of a recorded version              |
+
+The object of a version is `drive_config` `<code>/<version>`.
+
+| Error code                | Status | Cause                                                                                              |
+| ------------------------- | ------ | -------------------------------------------------------------------------------------------------- |
+| `version_not_found`       | 404    | The drive has no recorded version with this number                                                 |
+| `recheck_not_found`       | 404    | The version has no re-check list                                                                   |
+| `approver_is_preparer`    | 403    | The super admin who prepared the version approves or refuses it                                    |
+| `invalid_state`           | 409    | The state of the version does not allow the step. The body also has `state`                        |
+| `version_in_progress`     | 409    | Another version of the drive is in progress. The body also has `version`                           |
+| `version_not_newer`       | 409    | The version is not higher than each published version of the drive                                 |
+| `content_changed`         | 409    | The `contentHash` of the approval is not the hash of the prepared version                          |
+| `version_unreadable`      | 409    | The stored content cannot be loaded. 1 log line `drive_config_unreadable`; tell the technical team |
+| `recheck_stale`           | 409    | The applications changed after the re-check list was made. A super admin publishes again           |
+| `same_version`            | 422    | The compare of a version with the same version                                                     |
+| `test_candidates_missing` | 422    | The version has no stored test set. Run `record` for the same file again (runbook 9)               |
+| `test_candidates_failed`  | 422    | The stored test candidates do not pass with this version                                           |
+| `recheck_unavailable`     | 503    | The application source cannot be read. Try again later                                             |
+
+The codes `drive_not_found` (`404`) and `drive_not_ready` (`409`: the drive is not in the state
+`ready`) are also used. The prepare, the publish and the approval of a re-check list need a ready
+drive; the refusal of a re-check list does not.
 
 ### Limits
 
-- `--actor` is a temporary record of the staff member. The command does not check the person: the
-  real login is the database login (`prb_migrator`) in `db_user` of the 2 audit rows. R1-29
-  replaces it with the staff login and the 2-person approval. There is no 2-person approval yet.
+- `--actor` is a record of the staff member. The command does not check the person: the real
+  login is the database login (`prb_migrator`) in `db_user` of the audit rows. The staff login and
+  the 2-person approval are in the publish of the version (R1-29), not in `record`.
 - The `audit_event` row has no IP address and no device (a command has no request).
 - The state list of the 4 drives has only 2 codes (`36` West Bengal, and `10` for another state)
   until the masters of R1-12.
@@ -2686,6 +2860,11 @@ search all outputs for these values, and `packages/repo-tests` checks the source
      `record_failed (SQLSTATE <state>)` or `unexpected error`: nothing is recorded. Find the cause
      (the SQLSTATE), then run it again.
 
+   After `record`, the version is not live. **Publish the version in the console** (R1-29, see
+   "Publish a version" in "Drive configuration"): 1 super admin prepares it, a second super admin
+   approves it, then a super admin publishes it. A drive with no published version is not in the
+   drive list of the candidates. For a corrigendum, a PRB admin then approves the re-check list.
+
 10. This release (R1-06) adds the role `prb_otp_dir`. Run `cli bootstrap` with
     `PRB_OTP_DIR_PASSWORD` **before** `cli migrate`: the migration `0007_candidate_account` grants
     rights to that role, and `cli bootstrap` fails without the setting.
@@ -2756,6 +2935,13 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     and the worker. The endpoint is a collector in the private network. Do not put a user name or
     a password in the URL. Check after a deployment that each of the 4 service names
     (`prb-api-candidate`, `prb-api-admin`, `prb-otp`, `prb-worker`) sends spans.
+18. **The deployment of R1-29.** (a) `pnpm --filter @prb/db migrate`: the central migration
+    `0012_drive_config_publish`. (b) For each version that a release before R1-29 recorded, run
+    `record` with the same file again (point 9). The command stores the missing test set and writes
+    1 audit event `drive_config.test_set_recorded`. A version with no test set cannot be prepared
+    (`422` `test_candidates_missing`). (c) Publish the current version of each drive in the
+    console (point 9). After the migration no drive has a published version, so the drive list of
+    the candidates is empty until this step.
 
 ## Source control
 
