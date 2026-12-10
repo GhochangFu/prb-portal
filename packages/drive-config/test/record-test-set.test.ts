@@ -2,7 +2,16 @@
 // insert-only table drive_config_test_set (R1-29, design §8.4 point 2).
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REASON, ACTOR, record, removeTrees, tree } from './support/record.js';
+import {
+  ACTOR,
+  FULL_FEE_16000,
+  REASON,
+  record,
+  removeTrees,
+  sampleWithFee,
+  setFullFee,
+  tree,
+} from './support/record.js';
 import { CODE, configPath, testPoint } from './support/trees.js';
 import { startConfigWorld, withClient } from './support/world.js';
 import type { ConfigWorld } from './support/world.js';
@@ -50,9 +59,7 @@ function setRows(): Promise<SetRow[]> {
 function setCounts(): Promise<SetCounts> {
   return withClient(world.admin('prb_central'), async (client) => {
     const result = await client.query<SetCounts>(
-      `select (select count(*) from drive_config_test_set)::int as sets,
-        (select count(*) from audit_change where table_name = 'drive_config_test_set')::int as "setChanges",
-        (select count(*) from audit_event where action = 'drive_config.test_set_recorded')::int as "setEvents"`,
+      'select (select count(*) from drive_config_test_set)::int as sets, (select count(*) from audit_change where table_name = \'drive_config_test_set\')::int as "setChanges", (select count(*) from audit_event where action = \'drive_config.test_set_recorded\')::int as "setEvents"',
     );
     const [row] = result.rows;
     if (row === undefined) {
@@ -78,11 +85,11 @@ describe('drive-config record and the test set', () => {
     expect(rows[0]?.open_points).toBe(readFileSync(`${root}/open-points.json`, 'utf8'));
 
     const ids = await withClient(world.admin('prb_central'), async (client) => {
-      const result = await client.query<{ table_name: string; event_id: string }>(
-        "select table_name, event_id::text from audit_change where table_name in ('drive_config_version', 'drive_config_test_set')",
+      const result = await client.query<{ table_name: string; txid: string }>(
+        "select table_name, txid::text from audit_change where table_name in ('drive_config_version', 'drive_config_test_set')",
       );
-      const events = await client.query<{ id: string }>(
-        "select id::text from audit_event where action = 'drive_config.recorded'",
+      const events = await client.query<{ txid: string }>(
+        "select txid::text from audit_event where action = 'drive_config.recorded'",
       );
       return { changes: result.rows, events: events.rows };
     });
@@ -92,7 +99,7 @@ describe('drive-config record and the test set', () => {
       'drive_config_version',
     ]);
     for (const change of ids.changes) {
-      expect(change.event_id).toBe(ids.events[0]?.id);
+      expect(change.txid).toBe(ids.events[0]?.txid);
     }
   });
 
@@ -173,8 +180,9 @@ describe('drive-config record and the test set', () => {
     const other = await tree([
       {
         edit: (config) => {
-          config.name = 'Another name';
+          setFullFee(config, 16000);
         },
+        candidates: [sampleWithFee(FULL_FEE_16000)],
       },
     ]);
     const before = await world.counts();

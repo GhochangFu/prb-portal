@@ -22,7 +22,17 @@ export interface DriveConfigVersionTable {
   recorded_by: ColumnType<string, never, never>;
 }
 
+/** The test candidate file of each version (`drive_config_test_set`, insert only). */
+export interface DriveConfigTestSetTable {
+  drive_code: string;
+  version: number;
+  candidates: string;
+  open_points: string | null;
+  recorded_at: ColumnType<Date, never, never>;
+}
+
 export interface CentralTables {
   drive_database: DriveDatabaseTable;
   drive_config_version: DriveConfigVersionTable;
+  drive_config_test_set: DriveConfigTestSetTable;
 }

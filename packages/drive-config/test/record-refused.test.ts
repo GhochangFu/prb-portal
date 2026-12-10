@@ -373,7 +373,8 @@ describe('drive-config record (refused)', () => {
         versionRows: 2,
         versionChanges: before.versionChanges + 1,
         recordEvents: before.recordEvents + 1,
-        auditChanges: before.auditChanges + 1,
+        // The version row and the test set row.
+        auditChanges: before.auditChanges + 2,
         auditEvents: before.auditEvents + 1,
       });
     });
