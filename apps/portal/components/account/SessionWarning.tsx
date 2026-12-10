@@ -1,0 +1,119 @@
+'use client';
+// The session warning p21 (planner decision P11): the native dialog of @prb/ui opens 2 minutes
+// before the idle end of the session. "Stay logged in" extends the session; at the idle end the
+// page ends the session and goes to the log-in page.
+import { languageHref, Modal, type Lang } from '@prb/ui';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
+import { extendSession, logOut, readSessionTimes } from '../../lib/account-api.client';
+import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
+import { at } from './messages';
+
+/** The warning comes this time before the idle end. */
+const WARNING_SECONDS = 120;
+
+// Tab on the last control of the open dialog goes to the first one, and Shift+Tab on the first one
+// goes to the last one: the focus stays in the dialog (Chromium moves it out of a modal dialog to
+// the browser controls).
+function keepFocusIn(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'Tab') return;
+  const dialog = event.currentTarget.querySelector('dialog[open]');
+  if (dialog === null) return;
+  const controls = [...dialog.querySelectorAll<HTMLElement>('a[href], button')];
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (first === undefined || last === undefined) return;
+  const active = document.activeElement;
+  if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  }
+}
+
+export function SessionWarning(props: { lang: Lang; returnTo: string }): ReactElement {
+  const { lang, returnTo } = props;
+  const [open, setOpen] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearTimers = useCallback((): void => {
+    for (const timer of timers.current) clearTimeout(timer);
+    timers.current = [];
+  }, []);
+
+  const toLogIn = useCallback((): void => {
+    window.location.assign(logInHrefFor(lang, { returnTo, notice: 'session-ended' }));
+  }, [lang, returnTo]);
+
+  // Reads the times of the session and sets the 2 timers.
+  const schedule = useCallback(async (): Promise<void> => {
+    const result = await readSessionTimes();
+    clearTimers();
+    if (!result.ok) {
+      if (result.kind === 'code' && result.code === 'unauthorized') toLogIn();
+      return;
+    }
+    const idleMs = result.value.idleExpiresInSeconds * 1000;
+    timers.current = [
+      setTimeout(
+        () => {
+          setOpen(true);
+        },
+        Math.max(0, idleMs - WARNING_SECONDS * 1000),
+      ),
+      setTimeout(() => {
+        setOpen(false);
+        void logOut().finally(toLogIn);
+      }, idleMs),
+    ];
+  }, [clearTimers, toLogIn]);
+
+  useEffect(() => {
+    void schedule();
+    return clearTimers;
+  }, [schedule, clearTimers]);
+
+  async function stay(): Promise<void> {
+    setOpen(false);
+    const result = await extendSession();
+    if (!result.ok && result.kind === 'code' && result.code === 'unauthorized') {
+      clearTimers();
+      toLogIn();
+      return;
+    }
+    await schedule();
+  }
+
+  return (
+    <div onKeyDown={keepFocusIn}>
+      <Modal
+        open={open}
+        lang={lang}
+        title={at(lang, 'account.session.title')}
+        safeAction={{
+          label: at(lang, 'account.session.stay'),
+          onClick: () => {
+            void stay();
+          },
+        }}
+        otherAction={{
+          label: at(lang, 'account.session.logOut'),
+          href: languageHref(ACCOUNT_ROUTES.logOut, lang),
+        }}
+        onClose={() => {
+          setOpen(false);
+        }}
+      >
+        <p>{at(lang, 'account.session.body')}</p>
+      </Modal>
+    </div>
+  );
+}

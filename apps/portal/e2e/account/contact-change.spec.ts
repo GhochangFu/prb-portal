@@ -6,12 +6,13 @@ import { formatWait } from '../../lib/account-format';
 import { A1, A2, ORIGIN, type World } from '../profile/world';
 import { otpBoxes, typeOtp } from './flows';
 import { record, type Recorder } from './recorder';
-import { codeFor, expect, test, wrongCode } from './support';
+import { codeFor, expect, test, wrongCode, type AccountWorld } from './support';
 
 const SESSION_COOKIE = '__Host-prb_session';
 const OTP = '/candidate/v1/account/contact-change/otp';
 const VERIFY = '/candidate/v1/account/contact-change/verify';
 const CHANGE = '/candidate/v1/account/contact-change';
+const SESSION = '/candidate/v1/session';
 const NOTICE = 'contact details were changed';
 
 type Lang = 'en' | 'bn';
@@ -44,6 +45,17 @@ function newValueField(page: Page): Locator {
 
 async function sessionValue(page: Page): Promise<string | undefined> {
   return (await page.context().cookies()).find((c) => c.name === SESSION_COOKIE)?.value;
+}
+
+// The events account.contact_change of the account (the audit table keeps the rows of the
+// earlier tests).
+async function changeEvents(
+  accounts: AccountWorld,
+  accountId: string,
+): Promise<Record<string, unknown>[]> {
+  return (await accounts.auditActions('account.contact_change')).filter(
+    (row) => row.object_id === accountId,
+  );
 }
 
 function apiCalls(rec: Recorder): { path: string; body: unknown }[] {
@@ -105,8 +117,9 @@ test.describe('the change of the mobile number or the email ID', () => {
     world,
     accounts,
   }) => {
-    await world.seedAccount(A1);
+    const a1 = await world.seedAccount(A1);
     const rec = record(page.context());
+    const sentBefore = (await world.messages()).length;
     rec.addSecret(A1.password);
     await world.logIn(page, A1);
     const t1 = await sessionValue(page);
@@ -151,7 +164,7 @@ test.describe('the change of the mobile number or the email ID', () => {
       channel: 'sms',
       target: 'new',
       newValue: '9876500021',
-      oldToken: expect.any(String) as unknown,
+      oldToken: expect.any(String),
     });
     expect(calls[3]?.body).toMatchObject({ channel: 'sms', target: 'new' });
     expect(calls[4]?.body).toEqual({
@@ -173,13 +186,14 @@ test.describe('the change of the mobile number or the email ID', () => {
 
     const rows = await accounts.accountRows();
     expect(rows.map((row) => row.mobile)).toEqual(['9876500021']);
-    const audit = await accounts.auditActions('account.contact_change');
+    const audit = await changeEvents(accounts, a1.id);
     expect(audit).toHaveLength(1);
     expect(audit[0]?.old_value).toEqual({ mobile: '9876500001' });
     expect(audit[0]?.new_value).toEqual({ mobile: '9876500021' });
     await expect
       .poll(async () =>
         (await world.messages())
+          .slice(sentBefore)
           .filter((m) => m.text.includes(NOTICE))
           .map((m) => m.to)
           .sort(),
@@ -193,8 +207,9 @@ test.describe('the change of the mobile number or the email ID', () => {
     world,
     accounts,
   }) => {
-    await world.seedAccount(A1);
+    const a1 = await world.seedAccount(A1);
     const rec = record(page.context());
+    const sentBefore = (await world.messages()).length;
     await world.logIn(page, A1);
     const t1 = await sessionValue(page);
     await page.goto('/account/change-email');
@@ -211,13 +226,14 @@ test.describe('the change of the mobile number or the email ID', () => {
     expect(await sessionValue(page)).toBe(t1);
     const rows = await accounts.accountRows();
     expect(rows.map((row) => row.email)).toEqual(['ananya.new@example.test']);
-    const audit = await accounts.auditActions('account.contact_change');
+    const audit = await changeEvents(accounts, a1.id);
     expect(audit).toHaveLength(1);
     expect(audit[0]?.old_value).toEqual({ email: 'ananya@example.test' });
     expect(audit[0]?.new_value).toEqual({ email: 'ananya.new@example.test' });
     await expect
       .poll(async () =>
         (await world.messages())
+          .slice(sentBefore)
           .filter((m) => m.text.includes(NOTICE))
           .map((m) => `${m.channel} ${m.to}`)
           .sort(),
@@ -249,9 +265,9 @@ test.describe('the change of the mobile number or the email ID', () => {
     await expect(main(page).locator('#new-value-error')).toContainText(
       'The new email ID is the same as your current email ID. Enter a different email ID.',
     );
-    expect(
-      rec.requests.filter((req) => new URL(req.url).pathname.startsWith('/candidate/')),
-    ).toEqual([]);
+    // The session warning reads the times of the session (GET); no other request goes to C.
+    const sent = rec.requests.filter((req) => new URL(req.url).pathname.startsWith('/candidate/'));
+    expect(sent.filter((req) => !(req.method === 'GET' && req.url.endsWith(SESSION)))).toEqual([]);
   });
 
   test('TC-R1-44-68 each of the 2 codes has its own tries', async ({ page, world }) => {
@@ -298,7 +314,7 @@ test.describe('the change of the mobile number or the email ID', () => {
     world,
     accounts,
   }) => {
-    await world.seedAccount(A1);
+    const a1 = await world.seedAccount(A1);
     await world.seedAccount(A2);
     await world.logIn(page, A1);
     const rec = record(page.context());
@@ -315,7 +331,7 @@ test.describe('the change of the mobile number or the email ID', () => {
     expect(html).not.toContain('WBPRB26R0000002');
     const rows = await accounts.accountRows();
     expect(rows.map((row) => row.mobile)).toEqual(['9876500001', '9876500002']);
-    expect(await accounts.auditActions('account.contact_change')).toHaveLength(0);
+    expect(await changeEvents(accounts, a1.id)).toHaveLength(0);
   });
 
   test('TC-R1-44-70 the limit of 3 new values in 1 day shows with the wait', async ({
@@ -373,7 +389,7 @@ test.describe('the change of the mobile number or the email ID', () => {
     world,
     accounts,
   }) => {
-    await world.seedAccount(A1);
+    const a1 = await world.seedAccount(A1);
     await world.logIn(page, A1);
     const page2 = await page.context().newPage();
     await page.goto('/account/change-mobile');
@@ -405,11 +421,11 @@ test.describe('the change of the mobile number or the email ID', () => {
     await expect(main(loser)).toContainText(shown);
     const loserText = (await main(loser).textContent()) ?? '';
     if (loserText.includes(invalid)) await expect(main(loser)).toContainText(invalid);
-    expect(await accounts.auditActions('account.contact_change')).toHaveLength(1);
+    expect(await changeEvents(accounts, a1.id)).toHaveLength(1);
   });
 
   test('TC-R1-44-72 a double click changes 1 time', async ({ page, world, accounts }) => {
-    await world.seedAccount(A1);
+    const a1 = await world.seedAccount(A1);
     await world.logIn(page, A1);
     const rec = record(page.context());
     await page.goto('/account/change-email');
@@ -426,7 +442,7 @@ test.describe('the change of the mobile number or the email ID', () => {
       rec.requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === CHANGE),
     ).toHaveLength(1);
     await expect(main(page).getByRole('alert')).toHaveCount(0);
-    expect(await accounts.auditActions('account.contact_change')).toHaveLength(1);
+    expect(await changeEvents(accounts, a1.id)).toHaveLength(1);
   });
 
   test('TC-R1-44-73 the change of the mobile number in Bengali', async ({ page, world }) => {

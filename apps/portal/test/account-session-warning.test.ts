@@ -30,8 +30,8 @@ async function advance(ms: number): Promise<void> {
   });
 }
 
-async function mount(returnTo: string): Promise<HTMLElement> {
-  const { container } = render(createElement(SessionWarning, { lang: 'en', returnTo }));
+async function mount(returnTo: string, lang: 'en' | 'bn' = 'en'): Promise<HTMLElement> {
+  const { container } = render(createElement(SessionWarning, { lang, returnTo }));
   await act(async () => {
     await Promise.resolve();
     await Promise.resolve();
@@ -134,7 +134,7 @@ describe('the session warning', () => {
   });
 
   it('R1-44 session warning: the Bengali page uses the Bengali log-in page', async () => {
-    const container = await mount('/bn/account/change-email');
+    const container = await mount('/bn/account/change-email', 'bn');
     await advance(1_680_000);
     expect(container.querySelector('dialog')?.textContent).toContain(
       '২ মিনিট পরে আপনার সেশন শেষ হবে',
