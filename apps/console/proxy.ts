@@ -14,6 +14,7 @@ import {
   type Forward,
 } from './lib/request-info';
 import { readReturnTo } from './lib/return-to';
+import { ENDED_PATH } from './lib/session-ended';
 import { encodeStaff, REQUEST_ID_HEADER, STAFF_HEADER } from './lib/staff-context';
 import { unavailablePage } from './lib/status-page';
 
@@ -156,6 +157,21 @@ async function sessionPage(context: Context, forward: Forward): Promise<NextResp
   return next(context);
 }
 
+// /sign-in/ended?returnTo=: a page got 401 from the admin group (the session ended after the
+// check of this proxy). A page cannot set a cookie, so it sends the browser here. The cookie is
+// cleared only when the admin group does not know the session: a link of another site cannot sign
+// a staff member out.
+async function endedPage(context: Context, forward: Forward): Promise<NextResponse> {
+  const { request } = context;
+  const returnTo = readReturnTo(request.nextUrl.searchParams.get('returnTo'));
+  const target = `/sign-in?returnTo=${encodeURIComponent(returnTo)}&notice=session-ended`;
+  if (request.cookies.get(STAFF_COOKIE)?.value === undefined) return seeOther(context, target);
+  const token = cookieToken(request, STAFF_COOKIE);
+  if (token === undefined) return seeOther(context, target, true);
+  const loaded = await getMe(token, forward);
+  return seeOther(context, target, loaded.status === 'unauthorized');
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (request.headers.get(REWRITE_HEADER) === REWRITE_MARK) return rewritten(request);
   const requestId = crypto.randomUUID();
@@ -199,11 +215,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
     return next(context);
   }
-  return sessionPage(context, {
+  const forward: Forward = {
     ip: client.ip,
     userAgent: request.headers.get('user-agent') ?? undefined,
     requestId,
-  });
+  };
+  if (pathname === ENDED_PATH) return endedPage(context, forward);
+  return sessionPage(context, forward);
 }
 
 // Each page request, a prefetch request too: any client can send the headers

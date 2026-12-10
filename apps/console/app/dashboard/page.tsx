@@ -13,7 +13,7 @@ import { DriveForm } from '../../components/dashboard/DriveForm';
 import { getDashboardDrives, getDriveStatistics } from '../../lib/admin-api.server';
 import { TEXT } from '../../lib/messages';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from '../../lib/request-info';
-import { readReturnTo } from '../../lib/return-to';
+import { endedPath } from '../../lib/session-ended';
 import { requestIdOfRequest } from '../../lib/staff-context';
 
 export const metadata: Metadata = {
@@ -27,10 +27,10 @@ function pathOf(drive: string | undefined): string {
   return drive === undefined ? '/dashboard' : `/dashboard?drive=${encodeURIComponent(drive)}`;
 }
 
+// The admin group ended the session after the check of proxy.ts: the proxy path /sign-in/ended
+// clears the cookie (a page cannot set a cookie) and gives 303 to the sign-in page.
 function sessionEnded(drive: string | undefined): never {
-  redirect(
-    `/sign-in?returnTo=${encodeURIComponent(readReturnTo(pathOf(drive)))}&notice=session-ended`,
-  );
+  redirect(endedPath(pathOf(drive)));
 }
 
 export default async function DashboardPage({
