@@ -11,47 +11,60 @@ import type { ReactElement } from 'react';
 import { ReasonForm } from '../../../../../../components/drives/ReasonForm';
 import { RecheckTables, recheckStateWord } from '../../../../../../components/drives/RecheckTables';
 import { StatusMessage } from '../../../../../../components/drives/StatusMessage';
-import { DRIVE_CODE, VERSION_NUMBER, getRecheck } from '../../../../../../lib/admin-api.server';
-import { loadedValue, pageCall } from '../../../../../../lib/drive-page.server';
-import { formatIstDateTime, isReasonNotice, readNotice } from '../../../../../../lib/drive-view';
+import { DRIVE_CODE, VERSION_NUMBER } from '../../../../../../lib/admin-api.server';
+import { loadedValue, readRecheck } from '../../../../../../lib/drive-page.server';
+import {
+  canDecideRecheck,
+  formErrorOf,
+  formatIstDateTime,
+  readNotice,
+} from '../../../../../../lib/drive-view';
 import { formTokenOf } from '../../../../../../lib/form-token.server';
 import { DRIVE_TEXT, TEXT } from '../../../../../../lib/messages';
-import { allowsInDrive } from '../../../../../../lib/navigation';
 import type { SearchParams } from '../../../../../../lib/search-params';
 
 const TITLE = DRIVE_TEXT.recheckTitle;
 
-// The title starts with "Error: " when the page shows the error of a reason (no JavaScript).
+type Params = Promise<{ code: string; version: string }>;
+
+// The title starts with "Error: " only when the page shows the decision forms with the error of a
+// reason (no JavaScript). The page reads the re-check only for a notice of a form error, with the
+// same answer as the page (readRecheck).
 export async function generateMetadata({
+  params,
   searchParams,
 }: {
+  params: Params;
   searchParams: SearchParams;
 }): Promise<Metadata> {
-  const shown = readNotice(await searchParams);
-  const error = shown !== undefined && isReasonNotice(shown.notice);
-  return { title: error ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
+  const { code, version } = await params;
+  const formError = formErrorOf(readNotice(await searchParams)?.notice);
+  if (formError === undefined || !DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) {
+    return { title: TITLE };
+  }
+  const path = `/drives/${code}/versions/${version}/recheck`;
+  const { call, loaded } = await readRecheck(path, code, version);
+  const shown = loaded.status === 'ok' && canDecideRecheck(loaded.value.state, code, call.me);
+  return { title: shown ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
 }
 
 export default async function RecheckPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ code: string; version: string }>;
+  params: Params;
   searchParams: SearchParams;
 }): Promise<ReactElement> {
   const { code, version } = await params;
   if (!DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) notFound();
   const versionPath = `/drives/${code}/versions/${version}`;
   const path = `${versionPath}/recheck`;
-  const call = await pageCall(path);
-  const recheck = loadedValue(await getRecheck(call.token, call.forward, code, version), path);
+  const { call, loaded } = await readRecheck(path, code, version);
+  const recheck = loadedValue(loaded, path);
   const shown = readNotice(await searchParams);
-  const reasonError =
-    shown !== undefined && isReasonNotice(shown.notice) ? shown.notice : undefined;
-  const canDecide =
-    recheck.state === 'awaiting_approval' &&
-    call.me !== undefined &&
-    allowsInDrive(call.me, 'corrigendum.approve', code);
+  // A form error is not a status message: the form that was sent shows it at its field.
+  const formError = formErrorOf(shown?.notice);
+  const canDecide = canDecideRecheck(recheck.state, code, call.me);
   const url = `${versionPath}/act`;
   const token = formTokenOf(call.token, code, version);
   return (
@@ -60,7 +73,7 @@ export default async function RecheckPage({
         title={DRIVE_TEXT.recheckPageHeading(recheck.toVersion)}
         meta={DRIVE_TEXT.recheckMeta(code, recheck.fromVersion, recheck.toVersion)}
       />
-      {shown === undefined || reasonError !== undefined ? null : (
+      {shown === undefined || formError !== undefined ? null : (
         <StatusMessage notice={shown.notice} version={shown.version} />
       )}
       <p>{DRIVE_TEXT.checkedAt(formatIstDateTime(recheck.madeAt))}</p>
@@ -79,6 +92,7 @@ export default async function RecheckPage({
             fieldLabel={TEXT.approvalReason}
             required={false}
             variant="primary"
+            serverError={formError?.form === 'approve' ? formError.error : undefined}
           />
           <ReasonForm
             url={url}
@@ -89,7 +103,7 @@ export default async function RecheckPage({
             fieldLabel={TEXT.refusalReason}
             required
             variant="danger"
-            serverError={reasonError}
+            serverError={formError?.form === 'refuse' ? formError.error : undefined}
           />
         </section>
       ) : null}

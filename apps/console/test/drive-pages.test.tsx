@@ -87,8 +87,7 @@ const RECHECK: RecheckView = {
 };
 
 const params = Promise.resolve({ code: CODE, version: '2' });
-const query = (notice?: string) =>
-  Promise.resolve(notice === undefined ? {} : ({ notice } as Record<string, string>));
+const searchOf = (notice?: string) => Promise.resolve(notice === undefined ? {} : { notice });
 
 function signedIn(staff: MeView): void {
   requestHeaders.set('x-prb-staff', encodeStaff(staff));
@@ -106,11 +105,11 @@ afterEach(() => {
 });
 
 async function versionTitle(notice?: string): Promise<unknown> {
-  return (await versionPage.generateMetadata({ params, searchParams: query(notice) })).title;
+  return (await versionPage.generateMetadata({ params, searchParams: searchOf(notice) })).title;
 }
 
 async function recheckTitle(notice?: string): Promise<unknown> {
-  return (await recheckPage.generateMetadata({ params, searchParams: query(notice) })).title;
+  return (await recheckPage.generateMetadata({ params, searchParams: searchOf(notice) })).title;
 }
 
 describe('the title of the version page', () => {
@@ -161,7 +160,9 @@ describe('the re-check page', () => {
 
   async function recheckHtml(notice: string): Promise<string> {
     signedIn(PA1);
-    return renderToStaticMarkup(await recheckPage.default({ params, searchParams: query(notice) }));
+    return renderToStaticMarkup(
+      await recheckPage.default({ params, searchParams: searchOf(notice) }),
+    );
   }
 
   // The attributes of the reason field with the id.

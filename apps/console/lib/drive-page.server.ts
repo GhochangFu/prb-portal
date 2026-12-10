@@ -6,7 +6,15 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { forbidden, notFound, redirect } from 'next/navigation';
-import type { Loaded, MeView } from './admin-api.server';
+import { cache } from 'react';
+import {
+  getRecheck,
+  getVersion,
+  type Loaded,
+  type MeView,
+  type RecheckView,
+  type VersionView,
+} from './admin-api.server';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from './request-info';
 import { endedPath } from './session-ended';
 import { requestIdOfRequest, staffOfRequest } from './staff-context';
@@ -60,3 +68,28 @@ export function loadedValue<T>(loaded: Loaded<T>, path: string): T {
   if (loaded.status === 'not_found') notFound();
   throw new AdminApiUnavailable();
 }
+
+/** The request values of a page and the answer of the admin group for it. */
+export interface PageRead<T> {
+  call: PageCall;
+  loaded: Loaded<T>;
+}
+
+/**
+ * 1 version for the page `path`. generateMetadata and the page use the same answer: 1 call to the
+ * admin group for each request (React cache).
+ */
+export const readVersion = cache(
+  async (path: string, code: string, version: string): Promise<PageRead<VersionView>> => {
+    const call = await pageCall(path);
+    return { call, loaded: await getVersion(call.token, call.forward, code, version) };
+  },
+);
+
+/** The re-check of 1 version for the page `path`, 1 time for each request (as readVersion). */
+export const readRecheck = cache(
+  async (path: string, code: string, version: string): Promise<PageRead<RecheckView>> => {
+    const call = await pageCall(path);
+    return { call, loaded: await getRecheck(call.token, call.forward, code, version) };
+  },
+);

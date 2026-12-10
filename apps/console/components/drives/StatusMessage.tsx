@@ -20,6 +20,7 @@ const TEXTS: Readonly<Record<Exclude<DriveNotice, 'in_progress'>, string>> = {
   own_version: TEXT.ownVersion,
   reason_required: TEXT.reasonRequired,
   reason_too_long: TEXT.reasonTooLong,
+  approval_reason_too_long: TEXT.reasonTooLong,
   recheck_stale: TEXT.recheckStale,
   candidates_missing: TEXT.candidatesMissing,
   candidates_failed: TEXT.candidatesFailed,

@@ -36,7 +36,7 @@ function Section({
 
 /** The word of the state of a re-check. */
 export function recheckStateWord(state: string): string {
-  return wordOf(DRIVE_WORDS.recheckState, state, TEXT.stateUnknown);
+  return wordOf(DRIVE_WORDS.recheckState, state, TEXT.unknown);
 }
 
 export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactElement {

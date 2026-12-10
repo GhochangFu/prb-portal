@@ -2,9 +2,9 @@
 // makes no call: the pages and the action route use these functions. The money format is
 // formatPaise of @prb/ui (no second copy). No message shows a code of the API or a detail (§16).
 import { formatPaise } from '@prb/ui';
-import type { DriveAction } from './admin-api.server';
+import type { DriveAction, MeView, VersionView } from './admin-api.server';
 import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from './messages';
-import { langOf } from './navigation';
+import { allowsInDrive, langOf } from './navigation';
 import { queryValue } from './search-params';
 
 /** The notices that the pages show after an action. The query of the page has the closed list. */
@@ -22,6 +22,7 @@ export const DRIVE_NOTICES = [
   'own_version',
   'reason_required',
   'reason_too_long',
+  'approval_reason_too_long',
   'recheck_stale',
   'candidates_missing',
   'candidates_failed',
@@ -36,6 +37,53 @@ export type ReasonNotice = 'reason_required' | 'reason_too_long';
 
 export function isReasonNotice(notice: DriveNotice): notice is ReasonNotice {
   return notice === 'reason_required' || notice === 'reason_too_long';
+}
+
+/** The error of a reason form of a page: the form that was sent and the notice of its field. */
+export interface FormError {
+  /** `approve`: the approval of a re-check (an optional reason). `refuse`: a refusal. */
+  form: 'approve' | 'refuse';
+  error: ReasonNotice;
+}
+
+/**
+ * The form error of the notice of a page. `approval_reason_too_long` is the error of the form
+ * "Approve the re-check"; the 2 other reason notices are the errors of a refusal form.
+ */
+export function formErrorOf(notice: DriveNotice | undefined): FormError | undefined {
+  if (notice === 'approval_reason_too_long') return { form: 'approve', error: 'reason_too_long' };
+  return notice !== undefined && isReasonNotice(notice)
+    ? { form: 'refuse', error: notice }
+    : undefined;
+}
+
+// The states from which a super admin can prepare the version.
+const PREPARE_FROM = ['recorded', 'refused', 'recheck_refused'];
+
+/**
+ * The controls of a version page for the staff member: `prepare`, `decide` (approve and refuse),
+ * `own_version` (the text for the preparer), `publish` (the link to the confirm page),
+ * `recheck_link`, or undefined (no control). The console decides only which controls it shows
+ * (allows() of @prb/staff); the admin group decides what is allowed.
+ */
+export function versionControls(
+  view: Pick<VersionView, 'state' | 'driveCode' | 'preparedBy'>,
+  me: MeView | undefined,
+): 'prepare' | 'decide' | 'own_version' | 'publish' | 'recheck_link' | undefined {
+  if (view.state === 'awaiting_recheck') return 'recheck_link';
+  if (me === undefined || !allowsInDrive(me, 'config.publish', view.driveCode)) return undefined;
+  if (PREPARE_FROM.includes(view.state)) return 'prepare';
+  if (view.state === 'prepared') return view.preparedBy?.id === me.id ? 'own_version' : 'decide';
+  return view.state === 'approved' ? 'publish' : undefined;
+}
+
+/** true when the re-check page shows the 2 decision forms (a PRB admin, a list that waits). */
+export function canDecideRecheck(state: string, code: string, me: MeView | undefined): boolean {
+  return (
+    state === 'awaiting_approval' &&
+    me !== undefined &&
+    allowsInDrive(me, 'corrigendum.approve', code)
+  );
 }
 
 const MESSAGE_OF_CODE: Readonly<Record<string, string>> = {
@@ -168,7 +216,7 @@ export function readNotice(
 
 /** The word of a publish state. A state that is not known shows "Unknown". */
 export function stateWord(state: string): string {
-  return wordOf(DRIVE_WORDS.versionState, state, TEXT.stateUnknown);
+  return wordOf(DRIVE_WORDS.versionState, state, TEXT.unknown);
 }
 
 /** A fee in paise as rupees, or the text of a fee code. */

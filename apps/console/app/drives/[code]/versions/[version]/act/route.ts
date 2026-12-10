@@ -144,7 +144,10 @@ export async function POST(
     if (known.version !== undefined) {
       return seeOther(`${page}?notice=${known.notice}&v=${String(known.version)}`);
     }
-    return withNotice(known.notice, isReasonNotice(known.notice) ? formPage : page);
+    if (!isReasonNotice(known.notice)) return withNotice(known.notice);
+    // A too long reason of the approval of a re-check shows at the field of the approval form.
+    const tooLongApproval = action === 'recheck-approve' && known.notice === 'reason_too_long';
+    return withNotice(tooLongApproval ? 'approval_reason_too_long' : known.notice, formPage);
   }
   if (status === 403) return noAccess();
   if (status === 404) return notFound();

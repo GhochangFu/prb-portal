@@ -17,39 +17,45 @@ import { LangText, PersonName } from '../../../../../components/drives/VersionTa
 import {
   DRIVE_CODE,
   VERSION_NUMBER,
-  getVersion,
-  type MeView,
   type PersonView,
   type VersionView,
 } from '../../../../../lib/admin-api.server';
-import { loadedValue, pageCall } from '../../../../../lib/drive-page.server';
+import { loadedValue, readVersion } from '../../../../../lib/drive-page.server';
 import {
+  formErrorOf,
   formatIstDateTime,
-  isReasonNotice,
   readNotice,
   stateWord,
+  versionControls,
   type ReasonNotice,
 } from '../../../../../lib/drive-view';
 import { formTokenOf } from '../../../../../lib/form-token.server';
 import { DRIVE_TEXT, TEXT } from '../../../../../lib/messages';
-import { allowsInDrive } from '../../../../../lib/navigation';
 import type { SearchParams } from '../../../../../lib/search-params';
 
 const TITLE = DRIVE_TEXT.versionTitle;
 
-// The title starts with "Error: " when the page shows the error of a reason (no JavaScript).
+type Params = Promise<{ code: string; version: string }>;
+
+// The title starts with "Error: " only when the page shows the refusal form with the error of its
+// reason (no JavaScript). The page reads the version only for a notice of a form error, with the
+// same answer as the page (readVersion).
 export async function generateMetadata({
+  params,
   searchParams,
 }: {
+  params: Params;
   searchParams: SearchParams;
 }): Promise<Metadata> {
-  const shown = readNotice(await searchParams);
-  const error = shown !== undefined && isReasonNotice(shown.notice);
-  return { title: error ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
+  const { code, version } = await params;
+  const formError = formErrorOf(readNotice(await searchParams)?.notice);
+  if (formError?.form !== 'refuse' || !DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) {
+    return { title: TITLE };
+  }
+  const { call, loaded } = await readVersion(`/drives/${code}/versions/${version}`, code, version);
+  const shown = loaded.status === 'ok' && versionControls(loaded.value, call.me) === 'decide';
+  return { title: shown ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
 }
-
-// The states from which a super admin can prepare the version.
-const PREPARE_FROM = ['recorded', 'refused', 'recheck_refused'];
 
 // A person of a step and the time of the step.
 function step(person: PersonView | null, at: string | null): ReactNode {
@@ -76,57 +82,55 @@ function detailRows(view: VersionView): { label: string; value: ReactNode }[] {
   ];
 }
 
-// The controls of the state for the staff member, or null when there is none.
+// The controls of the state for the staff member (versionControls), or null when there is none.
 function Controls({
   view,
   path,
-  me,
+  kind,
   token,
   reasonError,
 }: {
   view: VersionView;
   path: string;
-  me: MeView | undefined;
+  kind: ReturnType<typeof versionControls>;
   token: string;
   reasonError: ReasonNotice | undefined;
 }): ReactNode {
-  const canPublish = me !== undefined && allowsInDrive(me, 'config.publish', view.driveCode);
   const url = `${path}/act`;
   let controls: ReactNode = null;
-  if (canPublish && PREPARE_FROM.includes(view.state)) {
+  if (kind === 'prepare') {
     controls = <ActionForm url={url} action="prepare" token={token} label={TEXT.preparePublish} />;
-  } else if (canPublish && view.state === 'prepared') {
-    controls =
-      view.preparedBy?.id === me.id ? (
-        <p>{TEXT.ownVersion}</p>
-      ) : (
-        <>
-          <ActionForm
-            url={url}
-            action="approve"
-            token={token}
-            label={TEXT.approve}
-            contentHash={view.contentHash}
-          >
-            <p>
-              {`${TEXT.contentHashOfVersion} `}
-              <code>{view.contentHash}</code>
-            </p>
-          </ActionForm>
-          <ReasonForm
-            url={url}
-            action="refuse"
-            token={token}
-            id="refuse-reason"
-            label={TEXT.refuse}
-            fieldLabel={TEXT.refusalReason}
-            required
-            variant="danger"
-            serverError={reasonError}
-          />
-        </>
-      );
-  } else if (canPublish && view.state === 'approved') {
+  } else if (kind === 'own_version') {
+    controls = <p>{TEXT.ownVersion}</p>;
+  } else if (kind === 'decide') {
+    controls = (
+      <>
+        <ActionForm
+          url={url}
+          action="approve"
+          token={token}
+          label={TEXT.approve}
+          contentHash={view.contentHash}
+        >
+          <p>
+            {`${TEXT.contentHashOfVersion} `}
+            <code>{view.contentHash}</code>
+          </p>
+        </ActionForm>
+        <ReasonForm
+          url={url}
+          action="refuse"
+          token={token}
+          id="refuse-reason"
+          label={TEXT.refuse}
+          fieldLabel={TEXT.refusalReason}
+          required
+          variant="danger"
+          serverError={reasonError}
+        />
+      </>
+    );
+  } else if (kind === 'publish') {
     controls = (
       <div className="rb-actions">
         <Button variant="primary" href={`${path}/publish`}>
@@ -134,7 +138,7 @@ function Controls({
         </Button>
       </div>
     );
-  } else if (view.state === 'awaiting_recheck') {
+  } else if (kind === 'recheck_link') {
     controls = (
       <p>
         <a href={`${path}/recheck`}>{TEXT.recheckLink}</a>
@@ -154,22 +158,22 @@ export default async function VersionPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ code: string; version: string }>;
+  params: Params;
   searchParams: SearchParams;
 }): Promise<ReactElement> {
   const { code, version } = await params;
   if (!DRIVE_CODE.test(code) || !VERSION_NUMBER.test(version)) notFound();
   const path = `/drives/${code}/versions/${version}`;
-  const call = await pageCall(path);
-  const view = loadedValue(await getVersion(call.token, call.forward, code, version), path);
+  const { call, loaded } = await readVersion(path, code, version);
+  const view = loadedValue(loaded, path);
   const shown = readNotice(await searchParams);
-  const reasonError =
-    shown !== undefined && isReasonNotice(shown.notice) ? shown.notice : undefined;
+  // A form error is not a status message: the form shows it at its field.
+  const formError = formErrorOf(shown?.notice);
   const { recheck } = view;
   return (
     <>
       <PageHeader title={DRIVE_TEXT.version(view.version)} meta={view.names?.en ?? code} />
-      {shown === undefined || reasonError !== undefined ? null : (
+      {shown === undefined || formError !== undefined ? null : (
         <StatusMessage notice={shown.notice} version={shown.version} />
       )}
       <p>
@@ -179,9 +183,9 @@ export default async function VersionPage({
       <Controls
         view={view}
         path={path}
-        me={call.me}
+        kind={versionControls(view, call.me)}
         token={formTokenOf(call.token, code, version)}
-        reasonError={reasonError}
+        reasonError={formError?.form === 'refuse' ? formError.error : undefined}
       />
       <section aria-labelledby="candidates-heading">
         <h2 id="candidates-heading">{DRIVE_TEXT.candidatesHeading}</h2>

@@ -51,7 +51,7 @@ export const TEXT = {
   notShown: 'Not shown',
   yes: 'Yes',
   no: 'No',
-  stateUnknown: 'Unknown',
+  unknown: 'Unknown',
   noticePrepared: 'The version is prepared. Another super admin must approve it.',
   noticeApproved: 'The version is approved.',
   noticeRefused: 'The version is refused.',
@@ -79,8 +79,12 @@ export const TEXT = {
   publishNotNow: 'This version cannot be published now. Only an approved version can be published.',
 } as const;
 
+// A version that waits for the re-check approval, and its re-check: the 2 pages show 1 text.
+const AWAITING_RECHECK = 'Waiting for re-check approval';
+
 // The words of the values of the drive configuration pages (R1-29). A value that is not in a list
-// shows TEXT.stateUnknown (a state) or TEXT.notShown (another value).
+// shows TEXT.unknown (a state) or TEXT.notShown (another value). "Unknown" is the 1 word for a
+// value that the admin group does not know.
 export const DRIVE_WORDS = {
   /** The publish state of a version. */
   versionState: {
@@ -88,14 +92,14 @@ export const DRIVE_WORDS = {
     prepared: 'Prepared',
     approved: 'Approved',
     refused: 'Refused',
-    awaiting_recheck: 'Waiting for re-check approval',
+    awaiting_recheck: AWAITING_RECHECK,
     recheck_refused: 'Re-check refused',
     published: 'Published',
     superseded: 'Replaced',
   },
   /** The state of a re-check of the applications. */
   recheckState: {
-    awaiting_approval: 'Waiting for the approval of a PRB admin',
+    awaiting_approval: AWAITING_RECHECK,
     approved: 'Approved',
     refused: 'Refused',
     stale: 'Replaced by a new list',
@@ -111,7 +115,7 @@ export const DRIVE_WORDS = {
   /** The kind of a change of the compare view. */
   change: { added: 'Added', removed: 'Removed', changed: 'Changed' },
   /** The result of a test candidate. */
-  candidateResult: { eligible: 'Eligible', not_eligible: 'Not eligible', unknown: 'Not known' },
+  candidateResult: { eligible: 'Eligible', not_eligible: 'Not eligible', unknown: 'Unknown' },
   /** The status of an application. */
   applicationStatus: { draft: 'Draft', submitted: 'Submitted' },
   /** The channel of an application. */
@@ -122,7 +126,7 @@ export const DRIVE_WORDS = {
     over_age: 'Over the age limit',
     under_age: 'Under the age limit',
     no_band: 'No age limit applies',
-    unknown: 'Not known',
+    unknown: 'Unknown',
   },
 } as const satisfies Record<string, Readonly<Record<string, string>>>;
 
