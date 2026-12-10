@@ -375,3 +375,10 @@ above use the proposed values of the notes. An answer can change them.
 - **Q7. The way to the admin group.** A forward in the console server, or a rewrite of
   `/admin/v1/*` (notes). The planner decides. TC-R1-24-70 is true for both only when the forward
   copies the trusted `X-Forwarded-For` and the `User-Agent` to `M`.
+
+## Changes accepted by the lead (2026-12-10)
+
+The plan `R1-24-admin-console.md`, section "Changes to the test cases (for the lead)", changes the
+values of TC-R1-24-02, -03, -08, -13, -14, -18, -19, -20, -22, -25 to -30, -54, -59, -65, -69,
+-70, -71 and the `403` rule of the drive list route. The lead accepts each change. Where a line of
+this file and that table differ, the table is the expected result.
