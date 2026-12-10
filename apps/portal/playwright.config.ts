@@ -21,7 +21,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: 'profile/**',
+      testIgnore: ['profile/**', 'account/**'],
       use: browser,
     },
     {
@@ -49,9 +49,19 @@ export default defineConfig({
       workers: 1,
       use: { ...browser, baseURL: E2E_ORIGIN },
     },
+    {
+      // The account screens (R1-44). The same services as the project `profile`.
+      name: 'account',
+      testDir: 'e2e/account',
+      dependencies: ['profile-setup'],
+      fullyParallel: false,
+      workers: 1,
+      use: { ...browser, baseURL: E2E_ORIGIN },
+    },
   ],
   webServer: {
-    command: `pnpm exec next start --hostname 127.0.0.1 --port ${String(port)}`,
+    // next start, with its output in PORTAL_LOG (the logs of the portal for the account tests).
+    command: `node e2e/portal-server.ts ${String(port)}`,
     url: `http://127.0.0.1:${String(port)}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
