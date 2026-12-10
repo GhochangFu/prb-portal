@@ -3,7 +3,7 @@
 // "Use a recovery code" (step 2 of R1-07). The browser calls POST /admin/v1/session/second-factor
 // on the same origin; the answer sets the session cookie. A code is never kept after an error.
 import { Button, ErrorSummary, TextField } from '@prb/ui';
-import { useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { loadMe, secondFactor } from '../../lib/admin-api.client';
 import { normalizeCode } from '../../lib/forms';
 import { signInMessage, TEXT } from '../../lib/messages';
@@ -25,6 +25,11 @@ export function CodeForm({ returnTo }: { returnTo: string }): ReactElement {
   const form = useRef<HTMLFormElement>(null);
   const [recovery, setRecovery] = useState(false);
   const errors = useFormErrors();
+
+  // The page is the second step of the sign-in: the focus starts on the code field (TC-R1-24-76).
+  useEffect(() => {
+    document.getElementById('code')?.focus();
+  }, []);
 
   const fail = (message: string): void => {
     emptyFields(form.current, ['code']);
