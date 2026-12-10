@@ -92,6 +92,7 @@
   "upload.uploading": "{name}, আকার {size}। আপলোড হচ্ছে {percent}%",
   "errsum.one": "একটি সমস্যা আছে",
   "errsum.many": "{n}টি সমস্যা আছে",
+  "title.error": "ত্রুটি: {title}",
   "stepper.completed": "সম্পূর্ণ:",
   "review.change": "বদলান",
   "review.changeSection": "{section} বদলান",

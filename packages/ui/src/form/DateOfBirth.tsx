@@ -2,7 +2,7 @@
 // Never a calendar picker for a date of birth.
 import type { ReactElement } from 'react';
 import { t, type Lang, type MessageKey } from '../text/i18n.js';
-import { ErrorMessage, RequiredMark } from './parts.js';
+import { describedBy, ErrorMessage, RequiredMark } from './parts.js';
 
 type Part = 'day' | 'month' | 'year';
 
@@ -12,6 +12,8 @@ export interface DateOfBirthProps {
   lang?: Lang | undefined;
   /** The inputs are `<name>-day`, `<name>-month` and `<name>-year`. */
   name?: string | undefined;
+  /** A hint under the legend (the help text of a field); the fieldset is described by it. */
+  hint?: string | undefined;
   /** "Your age on 1 January 2027: 23 years 4 months 18 days". */
   ageText?: string | undefined;
   error?: string | undefined;
@@ -19,6 +21,11 @@ export interface DateOfBirthProps {
   invalidPart?: Part | undefined;
   required?: boolean | undefined;
   defaultValue?: { day: string; month: string; year: string } | undefined;
+  /**
+   * `bday` (the default): the parts have the tokens bday-day, bday-month and bday-year. `off`: a
+   * date that is not a birth date (WCAG 1.3.5), with no bday token.
+   */
+  autoComplete?: 'bday' | 'off' | undefined;
 }
 
 const PARTS: readonly {
@@ -35,14 +42,22 @@ const PARTS: readonly {
 
 /** One error for the whole date, under the 3 fields; only the wrong part has `aria-invalid`. */
 export function DateOfBirth(props: DateOfBirthProps): ReactElement {
-  const { id, legend, lang = 'en', name, ageText, error, invalidPart, required = false } = props;
+  const { id, legend, lang = 'en', name, hint, ageText, error, invalidPart } = props;
+  const required = props.required ?? false;
+  const birthDate = (props.autoComplete ?? 'bday') === 'bday';
+  const hintId = hint === undefined ? undefined : `${id}-hint`;
   const errorId = error === undefined ? undefined : `${id}-error`;
   return (
-    <fieldset className="rb-fieldset" aria-describedby={errorId}>
+    <fieldset className="rb-fieldset" aria-describedby={describedBy(hintId, errorId)}>
       <legend className="rb-legend">
         {legend}
         <RequiredMark required={required} lang={lang} />
       </legend>
+      {hint === undefined ? null : (
+        <p className="rb-hint" id={hintId}>
+          {hint}
+        </p>
+      )}
       <div className="rb-dob">
         {PARTS.map(({ part, key, autoComplete, width, maxLength }) => {
           const invalid =
@@ -58,7 +73,7 @@ export function DateOfBirth(props: DateOfBirthProps): ReactElement {
                 name={name === undefined ? undefined : `${name}-${part}`}
                 type="text"
                 inputMode="numeric"
-                autoComplete={autoComplete}
+                autoComplete={birthDate ? autoComplete : 'off'}
                 maxLength={maxLength}
                 required={required}
                 defaultValue={props.defaultValue?.[part]}

@@ -92,6 +92,7 @@
   "upload.uploading": "{name}, {size}. Uploading {percent}%",
   "errsum.one": "There is a problem",
   "errsum.many": "There are {n} problems",
+  "title.error": "Error: {title}",
   "stepper.completed": "Completed:",
   "review.change": "Change",
   "review.changeSection": "Change {section}",

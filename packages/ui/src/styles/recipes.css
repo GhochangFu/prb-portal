@@ -670,7 +670,10 @@
 .rb-choice {
   display: flex;
   gap: var(--space-3);
-  align-items: flex-start;
+  /* The label is the target of its control: 48 x 48 px or more (touch targets), content centred. */
+  align-items: center;
+  min-height: var(--control-h);
+  min-width: var(--control-h);
   cursor: pointer;
 }
 .rb-choice input {
