@@ -253,10 +253,11 @@ describe('the decision function', () => {
       'dashboard.read',
       'results.confirm',
       'audit.read',
+      'duplicate.unlink',
       'config.read',
       'corrigendum.approve',
     ]);
-    expect(Object.keys(PERMISSIONS)).toHaveLength(16);
+    expect(Object.keys(PERMISSIONS)).toHaveLength(17);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -274,8 +275,10 @@ describe('the decision function', () => {
       'duplicate.review': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
       'duplicate.check': { scopes: ['all'], roles: ['super_admin', 'prb_user'] },
       'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
+      // R1-50 (merged before R1-29).
+      'duplicate.unlink': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
     };
-    expect(Object.keys(earlier)).toHaveLength(13);
+    expect(Object.keys(earlier)).toHaveLength(14);
     for (const [code, rule] of Object.entries(earlier)) {
       expect(PERMISSIONS[code as PermissionCode], code).toStrictEqual(rule);
     }
@@ -326,6 +329,8 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'results.confirm',
       'audit.read',
       'duplicate.unlink',
+      'config.read',
+      'corrigendum.approve',
     ]);
     // (a) to (e)
     expect(allows('super_admin', [], 'duplicate.unlink', ALL)).toBe(true);
