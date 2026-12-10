@@ -154,9 +154,31 @@ async function publish(code: string, version: number, source: ApplicationSource 
     oldConfig: plan.oldConfig,
     newConfig: plan.newConfig,
   });
+  // The plan that the caller saw: the store refuses when it changed under the lock.
+  const expected =
+    plan.kind === 'renew'
+      ? { kind: 'renew' as const, stored: plan.stored }
+      : { kind: 'corrigendum' as const };
   return step((trx) =>
-    storeRecheck(trx, { driveCode: code, version, actorId: staff.preparer, now: NOW, run }),
+    storeRecheck(trx, {
+      driveCode: code,
+      version,
+      actorId: staff.preparer,
+      now: NOW,
+      run,
+      expect: expected,
+    }),
   );
+}
+
+/** The count of the audit_event rows of the store steps. */
+async function stepEvents(): Promise<number> {
+  return superuser(async (client) => {
+    const result = await client.query<{ n: number }>(
+      "select count(*)::int as n from audit_event where action = 'test.publish_step'",
+    );
+    return result.rows[0]?.n ?? 0;
+  });
 }
 
 /** `P(code, n)`: prepare, approve and the first publish. */
@@ -561,7 +583,14 @@ describe('publish and the re-check of a corrigendum', () => {
     ]);
     expect(
       await step((trx) =>
-        storeRecheck(trx, { driveCode: CODE, version: 2, actorId: staff.preparer, now: NOW, run }),
+        storeRecheck(trx, {
+          driveCode: CODE,
+          version: 2,
+          actorId: staff.preparer,
+          now: NOW,
+          run,
+          expect: { kind: 'corrigendum' },
+        }),
       ),
     ).toStrictEqual({
       ok: true,
@@ -751,6 +780,61 @@ describe('publish and the re-check of a corrigendum', () => {
 });
 
 describe('2 requests at the same time on 1 drive', () => {
+  it('TC-R1-29-65 (store) 2 corrigendum publishes at the same time give exactly 1 success', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      await clearPublish();
+      await publishAll(CODE, 1);
+      await prepare(CODE, 2);
+      await approve(CODE, 2);
+      const events = await stepEvents();
+      const results = await Promise.all([publish(CODE, 2), publish(CODE, 2)]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.find((result) => !result.ok)).toStrictEqual({
+        ok: false,
+        code: 'invalid_state',
+        state: 'awaiting_recheck',
+      });
+      expect((await recheckRows()).map((row) => row.state)).toStrictEqual(['awaiting_approval']);
+      expect(await stepEvents()).toBe(events + 1);
+    }
+  });
+
+  it('TC-R1-29-65 (store, renew) 2 new lists at the same time give exactly 1 success', async () => {
+    const [a1] = recheckTestApplications();
+    if (a1 === undefined) {
+      throw new Error('no application');
+    }
+    for (let round = 0; round < 5; round += 1) {
+      await clearPublish();
+      fake.set(CODE, recheckTestApplications());
+      await publishAll(CODE, 1);
+      await prepare(CODE, 2);
+      await approve(CODE, 2);
+      expect(await publish(CODE, 2)).toMatchObject({ ok: true, state: 'awaiting_recheck' });
+      // An unchanged marker makes no new list (planner decision P1).
+      const same = await snapshot();
+      expect(await publish(CODE, 2)).toStrictEqual({
+        ok: false,
+        code: 'invalid_state',
+        state: 'awaiting_recheck',
+      });
+      expect(await snapshot()).toStrictEqual(same);
+      fake.set(CODE, [...recheckTestApplications(), { ...a1, applicationId: 'A-0008' }]);
+      const events = await stepEvents();
+      const results = await Promise.all([publish(CODE, 2), publish(CODE, 2)]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.find((result) => !result.ok)).toStrictEqual({
+        ok: false,
+        code: 'invalid_state',
+        state: 'awaiting_recheck',
+      });
+      expect((await recheckRows()).map((row) => [row.state, row.marker_count])).toStrictEqual([
+        ['stale', 6],
+        ['awaiting_approval', 7],
+      ]);
+      expect(await stepEvents()).toBe(events + 1);
+    }
+  });
   it('TC-R1-29-66 (store) 2 prepares of 2 versions give exactly 1 success', async () => {
     for (let round = 0; round < 5; round += 1) {
       await clearPublish();
