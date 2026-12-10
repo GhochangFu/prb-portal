@@ -1,7 +1,8 @@
 // The duplicate queue of the admin group (R1-08, design §7, §10, §14): the list of the entries,
-// 1 entry and the decision of an entry. Each read is 1 withAudit with no data change (design §14 point 1, plan P13). An
-// answer has only the data of the task: no account UUID, no mobile number, no e-mail address and
-// no hash. A database error gives 1 log line and 500 with no detail.
+// 1 entry and the decision of an entry, and the unlink of a confirmed duplicate (R1-50). Each read
+// is 1 withAudit with no data change (design §14 point 1, plan P13). An answer has only the data of
+// the task: no account UUID, no mobile number, no e-mail address and no hash. A database error
+// gives 1 log line and 500 with no detail.
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -18,10 +19,12 @@ import {
   findEntry,
   insertLink,
   listEntries,
+  unlinkEntry,
   type DuplicateDecision,
   type DuplicateEntry,
   type DuplicateStatus,
   type MatchFields,
+  type UnlinkReasonCode,
 } from '@prb/duplicates';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { readParentNames, type ParentNames } from '@prb/profile';
@@ -33,7 +36,7 @@ import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import type { ListQueryDto } from './duplicate.dto.js';
-import { MAX_REASON } from './reason.js';
+import { MAX_REASON, checkUnlinkInput } from './reason.js';
 
 export { MAX_REASON } from './reason.js';
 
@@ -89,6 +92,13 @@ export interface DecisionResult {
   id: string;
   status: DuplicateDecision;
   decidedAt: string; // ISO 8601
+}
+
+export interface UnlinkAnswer {
+  id: string;
+  status: 'not_duplicate';
+  unlinkedAt: string; // ISO 8601
+  stillLinked: boolean; // the 2 accounts stay linked through other active links
 }
 
 export function duplicateNotFound(): CodedHttpException {
@@ -291,6 +301,63 @@ export class DuplicateService {
         'duplicate decided',
       );
       return { id, status: decision, decidedAt: at.toISOString() };
+    });
+  }
+
+  // 422 reason_code_invalid, 422 reason_required, 422 reason_too_long, 404 duplicate_not_found,
+  // 409 duplicate_not_linked. The link, the entry and the audit event are 1 transaction. The link
+  // row stays for the history; the entry gets the status not_duplicate. No account ID, no reason
+  // text and no name is in the answer or in the log line.
+  unlink(
+    call: DuplicateCall,
+    pathId: string,
+    input: { reasonCode?: string | null | undefined; reason?: string | null | undefined },
+  ): Promise<UnlinkAnswer> {
+    const id = storedIdOf(pathId);
+    return this.guarded(call, async () => {
+      const refusal = checkUnlinkInput(input);
+      if (refusal !== null) throw new CodedHttpException(422, refusal);
+      // checkUnlinkInput accepted the 2 values.
+      const reasonCode = input.reasonCode as UnlinkReasonCode;
+      const reason = input.reason as string;
+      const at = this.runtime.now();
+      const context = call.auditOf({
+        action: 'duplicate.unlink',
+        objectType: DUPLICATE_ENTRY_OBJECT_TYPE,
+        objectId: id,
+        oldValue: { status: 'duplicate', linked: true },
+        newValue: { status: 'not_duplicate', linked: false, reasonCode },
+        reason,
+        reasonRequired: true,
+      });
+      const stillLinked = await withAudit(
+        this.runtime.db,
+        context,
+        async (trx) => {
+          const result = await unlinkEntry(trx, {
+            id,
+            unlinkedBy: call.actor.id,
+            reasonCode,
+            reason,
+            now: at,
+          });
+          if (result === 'not_found') throw duplicateNotFound();
+          if (result === 'not_linked') throw new CodedHttpException(409, 'duplicate_not_linked');
+          return result.stillLinked;
+        },
+        { isolationLevel: 'read committed' },
+      );
+      this.logger.info(
+        {
+          event: 'duplicate_unlinked',
+          entryId: id,
+          reasonCode,
+          actorId: call.actor.id,
+          requestId: call.requestId,
+        },
+        'duplicate unlinked',
+      );
+      return { id, status: 'not_duplicate', unlinkedAt: at.toISOString(), stillLinked };
     });
   }
 
