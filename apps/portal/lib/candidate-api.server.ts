@@ -2,6 +2,7 @@
 // lib/candidate-api.client.ts are the only files of the portal that call C. Each call sends only
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
 import 'server-only';
+import { parseDraftView, type DraftView } from '@prb/application/form';
 import { parseDriveListResponse, type DriveListResponse } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import { cache } from 'react';
@@ -15,15 +16,20 @@ export const SESSION_COOKIE = '__Host-prb_session';
 /** Each call to C stops after this time; the portal then shows its error page. */
 export const CANDIDATE_API_TIMEOUT_MS = 10_000;
 
-// GET of a path of C with the session. No token, or 401: unauthorized. Each other status that is
-// not 200, and a timeout, throws: the portal shows its error page.
-async function load(path: string, sessionToken: string | undefined): Promise<Loaded<unknown>> {
-  if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
-  const res = await fetch(`${candidateApiUrl()}${path}`, {
+// GET of a path of C with the session cookie.
+function get(path: string, sessionToken: string): Promise<Response> {
+  return fetch(`${candidateApiUrl()}${path}`, {
     headers: { cookie: `${SESSION_COOKIE}=${sessionToken}` },
     cache: 'no-store',
     signal: AbortSignal.timeout(CANDIDATE_API_TIMEOUT_MS),
   });
+}
+
+// GET of a path of C with the session. No token, or 401: unauthorized. Each other status that is
+// not 200, and a timeout, throws: the portal shows its error page.
+async function load(path: string, sessionToken: string | undefined): Promise<Loaded<unknown>> {
+  if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
+  const res = await get(path, sessionToken);
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
   return { status: 'ok', value: (await res.json()) as unknown };
@@ -60,6 +66,49 @@ export async function loadDrives(
   if (loaded.status !== 'ok') return loaded;
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseDriveListResponse(loaded.value);
+  if (value === null) throw new Error('candidate_api_bad_answer');
+  return { status: 'ok', value };
+}
+
+export type LoadedDraft =
+  | { status: 'ok'; value: DraftView }
+  | { status: 'unauthorized' }
+  | { status: 'drive_not_found' }
+  | { status: 'draft_not_found' };
+
+// The error code of a JSON error body, or undefined.
+async function errorCodeOf(res: Response): Promise<unknown> {
+  try {
+    const body = (await res.json()) as unknown;
+    return typeof body === 'object' && body !== null
+      ? (body as { error?: unknown }).error
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * GET /candidate/v1/drives/<code>/application (R1-14). 404 gives the status of its `error` code.
+ * Each other status, a timeout, and an answer that parseDraftView refuses, throws.
+ */
+export async function loadDraft(
+  sessionToken: string | undefined,
+  driveCode: string,
+): Promise<LoadedDraft> {
+  if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
+  const res = await get(
+    `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application`,
+    sessionToken,
+  );
+  if (res.status === 401) return { status: 'unauthorized' };
+  if (res.status === 404) {
+    const code = await errorCodeOf(res);
+    if (code === 'drive_not_found' || code === 'draft_not_found') return { status: code };
+  }
+  if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
+  // An answer of another shape is not cast: the portal shows its error page.
+  const value = parseDraftView((await res.json()) as unknown);
   if (value === null) throw new Error('candidate_api_bad_answer');
   return { status: 'ok', value };
 }

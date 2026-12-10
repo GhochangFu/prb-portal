@@ -49,7 +49,7 @@ test.describe('the start of an application', () => {
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 2, name: 'Personal details' })).toBeVisible();
     for (const [label, value] of PROFILE_VALUES) {
-      const input = main.getByLabel(label, { exact: true });
+      const input = main.getByRole('textbox', { name: label, exact: true });
       await expect(input, label).toHaveValue(value);
       await expect(input, label).toHaveAttribute('readonly', '');
       const hint = await input.getAttribute('aria-describedby');

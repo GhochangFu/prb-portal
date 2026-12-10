@@ -99,3 +99,39 @@ export async function loadMasters(path: MastersPath): Promise<MasterOption[] | u
     return undefined;
   }
 }
+
+export type DraftStartResult =
+  | { status: 'started' }
+  | { status: 'refused'; code: 'drive_not_open' | 'profile_incomplete' | 'not_eligible' }
+  | { status: 'unauthorized' }
+  | { status: 'failed' };
+
+const START_REFUSALS = ['drive_not_open', 'profile_incomplete', 'not_eligible'] as const;
+
+/** The path of the draft of a drive (R1-14). */
+function draftPath(driveCode: string): string {
+  return `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application`;
+}
+
+/** POST /candidate/v1/drives/<code>/application with the body {}. 200 and 201 give `started`. */
+export async function startDraft(driveCode: string): Promise<DraftStartResult> {
+  try {
+    const res = await fetch(draftPath(driveCode), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 200 || res.status === 201) return { status: 'started' };
+    if (res.status === 401) return { status: 'unauthorized' };
+    if (res.status === 409) {
+      const error = await errorOf(res);
+      const code = START_REFUSALS.find((item) => isObject(error) && error.error === item);
+      if (code !== undefined) return { status: 'refused', code };
+    }
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}

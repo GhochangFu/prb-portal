@@ -7,7 +7,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draftView, driveItem } from './apply-fixtures.js';
 
-const cookieJar = vi.hoisted(() => ({ token: 'a'.repeat(43) as string | undefined }));
+const cookieJar = vi.hoisted((): { token: string | undefined } => ({ token: 'a'.repeat(43) }));
 vi.mock('next/headers', () => ({
   cookies: () =>
     Promise.resolve({
@@ -37,7 +37,6 @@ vi.mock('../lib/candidate-api.server.js', async (importOriginal) => ({
 vi.mock('../lib/candidate-api.client.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   startDraft: vi.fn(),
-  saveDraftSection: vi.fn(),
 }));
 
 const server = await import('../lib/candidate-api.server.js');
@@ -101,7 +100,6 @@ describe('the application page only reads', () => {
     expect(loadDraft).toHaveBeenCalledWith('a'.repeat(43), CODE);
     expect(loadDrives).toHaveBeenCalledTimes(1);
     expect(client.startDraft).not.toHaveBeenCalled();
-    expect(client.saveDraftSection).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     // The start panel: the drive, the fee, the rules and the button (not a link).
     expect(view.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([
@@ -122,7 +120,6 @@ describe('the application page only reads', () => {
     expect(loadDraft).toHaveBeenCalledTimes(1);
     expect(loadDrives).not.toHaveBeenCalled();
     expect(client.startDraft).not.toHaveBeenCalled();
-    expect(client.saveDraftSection).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
 });

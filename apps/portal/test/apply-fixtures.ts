@@ -2,6 +2,7 @@
 // drives/ (the form of the file, the values of P1 of the test-case file) and the item of the drive
 // list of that drive.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { DraftView, FormModel } from '@prb/application/form';
 import type { DriveListItem } from '@prb/eligibility';
 
@@ -16,8 +17,9 @@ interface DriveFile {
 
 /** The parsed file drives/<code>/v1.json. */
 export function driveFile(code: string): DriveFile {
-  const url = new URL(`../../../drives/${code}/v1.json`, import.meta.url);
-  return JSON.parse(readFileSync(url, 'utf8')) as DriveFile;
+  // Vitest runs in apps/portal (import.meta.url is not a file URL in jsdom).
+  const file = join(process.cwd(), '../../drives', code, 'v1.json');
+  return JSON.parse(readFileSync(file, 'utf8')) as DriveFile;
 }
 
 /** The 5 profile values of P1 in wbp_cons_2024 (TC-R1-14-01). */
