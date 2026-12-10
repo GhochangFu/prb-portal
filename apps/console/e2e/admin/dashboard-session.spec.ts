@@ -5,7 +5,7 @@ import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { TEXT } from '../../lib/messages';
 import { expect, test } from './fixtures';
 import { API_PORT, E2E_ORIGIN, NEXT_PORT, T0, UA } from './ports';
-import { STAFF_COOKIE } from './world';
+import { ME, STAFF_COOKIE } from './world';
 
 const NO_REDIRECT = { maxRedirects: 0 };
 const STATISTICS = '/admin/v1/dashboard/drives/kpsi26/statistics';
@@ -213,4 +213,38 @@ test('TC-R1-24-70 the audit events have the client address of the trusted hop an
   );
   expect(table.rows[0]?.name).toBe('audit_event');
   expect(JSON.stringify(await world.mLog())).not.toContain('syntax error');
+});
+
+test('TC-R1-24-25 (page) a session that ends after the check of the proxy clears the cookie', async ({
+  request,
+  world,
+  control,
+}) => {
+  await world.seedST();
+  await control.clock(T0);
+  await world.seed('PA1');
+  await world.logIn({ request }, 'PA1');
+  const me = await request.get(ME);
+  expect(me.status()).toBe(200);
+  // The session ends (901 s idle); the check of the proxy (GET /admin/v1/me) still gets the staff
+  // member, so the page calls the admin group and gets 401.
+  await control.clock(T0 + 901 * SECOND);
+  await control.fault({ method: 'GET', path: ME, status: 200, body: await me.text() });
+
+  let res = await request.get('/dashboard?drive=kpsi26', NO_REDIRECT);
+  const cookies: string[] = [];
+  for (let hop = 0; hop < 3 && res.status() >= 300 && res.status() < 400; hop += 1) {
+    cookies.push(...setCookies(res));
+    const next = location(res);
+    if (next.startsWith('/sign-in?')) break;
+    res = await request.get(next, NO_REDIRECT);
+  }
+  expect(location(res)).toBe(
+    '/sign-in?returnTo=%2Fdashboard%3Fdrive%3Dkpsi26&notice=session-ended',
+  );
+  const cleared = cookies.filter((line) => line.startsWith(`${STAFF_COOKIE}=`));
+  expect(cleared).toHaveLength(1);
+  expect(cleared[0]).toMatch(/^__Host-prb_staff=; .*Max-Age=0/);
+  const jar = (await request.storageState()).cookies;
+  expect(jar.find((item) => item.name === STAFF_COOKIE)).toBeUndefined();
 });

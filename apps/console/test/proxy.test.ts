@@ -356,3 +356,39 @@ describe('proxy.ts: a prefetch request', () => {
     expect(decodeStaff(pageHeader(page, 'x-prb-staff'))).toEqual(PA1);
   });
 });
+
+describe('proxy.ts: the end of a session that a page found', () => {
+  const ENDED = '/sign-in?returnTo=%2Fdashboard%3Fdrive%3Dkpsi26&notice=session-ended';
+  const path = `/sign-in/ended?returnTo=${encodeURIComponent('/dashboard?drive=kpsi26')}`;
+  const cleared = (res: NextResponse): boolean =>
+    /^__Host-prb_staff=; .*Max-Age=0/.test(res.headers.get('set-cookie') ?? '');
+
+  it('TC-R1-24-25 (page) /sign-in/ended clears the cookie of a session that the admin group ended', async () => {
+    getMeMock.mockResolvedValueOnce({ status: 'unauthorized' });
+    const ended = await proxy(request(path, { cookies: session }));
+    expect(ended.status).toBe(303);
+    expect(location(ended)).toBe(ENDED);
+    expect(cleared(ended)).toBe(true);
+    expect(ended.headers.get('content-security-policy')).toMatch(/'nonce-/);
+
+    const bad = await proxy(request(path, { cookies: { '__Host-prb_staff': 'abc' } }));
+    expect(location(bad)).toBe(ENDED);
+    expect(cleared(bad)).toBe(true);
+
+    const none = await proxy(request(path));
+    expect(location(none)).toBe(ENDED);
+    expect(cleared(none)).toBe(false);
+    expect(getMeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-24-25 (page) /sign-in/ended keeps the cookie of a session that the admin group knows', async () => {
+    // A link of another site cannot sign a staff member out.
+    getMeMock.mockResolvedValueOnce(me(PA1));
+    const kept = await proxy(request(path, { cookies: session }));
+    expect(kept.status).toBe(303);
+    expect(location(kept)).toBe(ENDED);
+    expect(kept.headers.get('set-cookie')).toBeNull();
+    const evil = await proxy(request('/sign-in/ended?returnTo=https%3A%2F%2Fevil.example%2F'));
+    expect(location(evil)).toBe('/sign-in?returnTo=%2F&notice=session-ended');
+  });
+});
