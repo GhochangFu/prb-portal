@@ -33,6 +33,10 @@ vi.mock('next/navigation', () => ({
 const { getRecheck, getVersion } = await import('../lib/admin-api.server.js');
 const versionPage = await import('../app/drives/[code]/versions/[version]/page.js');
 const recheckPage = await import('../app/drives/[code]/versions/[version]/recheck/page.js');
+const driveNotFound = await import('../app/drives/[code]/not-found.js');
+const versionNotFound = await import('../app/drives/[code]/versions/[version]/not-found.js');
+const recheckNotFound =
+  await import('../app/drives/[code]/versions/[version]/recheck/not-found.js');
 
 const CODE = 'kp_cons_2024';
 const VERSION_TITLE = 'Configuration version – WBPRB Admin Console';
@@ -137,6 +141,20 @@ describe('the title of the version page', () => {
     // An answer that is not 200 gives the page of the answer, not a title with "Error: ".
     vi.mocked(getVersion).mockResolvedValue({ status: 'unavailable' });
     expect(await versionTitle('reason_required')).toBe(VERSION_TITLE);
+  });
+});
+
+// The title of a module of a page (undefined: the module has no metadata of its own).
+function titleOf(module: { metadata?: { title?: unknown } }): unknown {
+  return module.metadata?.title;
+}
+
+describe('the title of the not-found pages', () => {
+  it('TC-R1-29-80 (title) each not-found page of a drive has its own title', () => {
+    // Next.js uses only the metadata of the layouts and of the not-found module for a 404 page.
+    expect(titleOf(driveNotFound)).toBe('Drive not found – WBPRB Admin Console');
+    expect(titleOf(versionNotFound)).toBe('Version not found – WBPRB Admin Console');
+    expect(titleOf(recheckNotFound)).toBe('Re-check not found – WBPRB Admin Console');
   });
 });
 

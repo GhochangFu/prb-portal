@@ -163,12 +163,14 @@ test('TC-R1-29-80 not-found pages', async ({ page, world }) => {
   const drive = await page.goto('/drives/zz99');
   expect(drive?.status()).toBe(404);
   await expect(heading).toHaveText('Drive not found');
+  await expect(page).toHaveTitle('Drive not found – WBPRB Admin Console');
   await expectNoAxeViolations(page);
 
   for (const version of ['7', 'abc']) {
     const answer = await page.goto(`/drives/${CODE}/versions/${version}`);
     expect(answer?.status(), version).toBe(404);
     await expect(heading).toHaveText('Version not found');
+    await expect(page).toHaveTitle('Version not found – WBPRB Admin Console');
     await expectNoAxeViolations(page);
   }
 
@@ -184,5 +186,6 @@ test('TC-R1-29-80 not-found pages', async ({ page, world }) => {
   const recheck = await page.goto(`/drives/${CODE}/versions/1/recheck`);
   expect(recheck?.status()).toBe(404);
   await expect(heading).toHaveText('Re-check not found');
+  await expect(page).toHaveTitle('Re-check not found – WBPRB Admin Console');
   await expectNoAxeViolations(page);
 });
