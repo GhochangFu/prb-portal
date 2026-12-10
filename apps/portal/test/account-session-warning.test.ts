@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // The session warning p21 (components/account/SessionWarning.tsx): the native dialog opens 120 s
-// before the idle end of the session, and the page logs out at the idle end. The calls to C are
-// mocks; jsdom has no showModal and no close, so they are spies.
+// before the idle end of the session, and the page logs out at the idle end. Before each of the 2
+// steps the page reads the times of the session again, because each other call of the page with
+// the session moves the idle end. The calls to C are mocks of a server whose idle end is
+// `idleEnd` on the fake clock; jsdom has no showModal and no close, so they are spies.
 import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +18,30 @@ vi.mock('../lib/account-api.client', () => api);
 
 const { SessionWarning } = await import('../components/account/SessionWarning.js');
 
-const TIMES = { ok: true, value: { idleExpiresInSeconds: 1800, absoluteExpiresInSeconds: 43_200 } };
+const IDLE_MS = 1_800_000;
+const UNAUTHORIZED = {
+  ok: false,
+  kind: 'code',
+  status: 401,
+  code: 'unauthorized',
+  retryAfter: null,
+};
+
+// The idle end of the session on the server, in ms of the fake clock.
+let idleEnd = 0;
+
+// GET /candidate/v1/session of the server: the seconds left (rounded up), or 401 after the end.
+function serverTimes() {
+  const left = Math.ceil((idleEnd - Date.now()) / 1000);
+  return left > 0
+    ? { ok: true, value: { idleExpiresInSeconds: left, absoluteExpiresInSeconds: 43_200 } }
+    : UNAUTHORIZED;
+}
+
+// Another call of the page with the session (or a call of another tab) moves the idle end.
+function otherCall(): void {
+  idleEnd = Date.now() + IDLE_MS;
+}
 
 let showModal: ReturnType<typeof vi.fn>;
 let close: ReturnType<typeof vi.fn>;
@@ -42,8 +67,12 @@ async function mount(returnTo: string, lang: 'en' | 'bn' = 'en'): Promise<HTMLEl
 beforeEach(() => {
   vi.useFakeTimers();
   for (const fn of Object.values(api)) fn.mockReset();
-  api.readSessionTimes.mockResolvedValue(TIMES);
-  api.extendSession.mockResolvedValue({ ok: true, value: null });
+  idleEnd = Date.now() + IDLE_MS;
+  api.readSessionTimes.mockImplementation(() => Promise.resolve(serverTimes()));
+  api.extendSession.mockImplementation(() => {
+    otherCall();
+    return Promise.resolve({ ok: true, value: null });
+  });
   api.logOut.mockResolvedValue({ ok: true, value: null });
   showModal = vi.fn(function (this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -91,7 +120,8 @@ describe('the session warning', () => {
     });
     expect(api.extendSession).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledTimes(1);
-    expect(api.readSessionTimes).toHaveBeenCalledTimes(2);
+    // 1 read at the mount, 1 before the warning, 1 after the extension.
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(3);
 
     // The new idle time: the warning again 120 s before its end, then the log-out at its end.
     await advance(1_680_000);
@@ -118,14 +148,56 @@ describe('the session warning', () => {
     );
   });
 
+  it('TC-R1-44-48 (component) a call that moved the idle end delays the warning', async () => {
+    await mount('/account/change-email');
+    await advance(1_000_000);
+    otherCall();
+    // The first warning time: the page reads the session again, and the server has 1 120 s left.
+    await advance(680_000);
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(2);
+    expect(showModal).not.toHaveBeenCalled();
+    // The new warning time is 120 s before the new idle end (1 000 000 + 1 800 000 ms).
+    await advance(999_000);
+    expect(showModal).not.toHaveBeenCalled();
+    await advance(1_000);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(api.logOut).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-44-48 (component) a call that moved the idle end during the warning stops the log-out', async () => {
+    await mount('/account/change-email');
+    await advance(1_680_000);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    otherCall();
+    // The old idle end: the page reads the session again; the server has 1 680 s left.
+    await advance(120_000);
+    expect(api.logOut).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+    await advance(1_559_000);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    await advance(1_000);
+    expect(showModal).toHaveBeenCalledTimes(2);
+    await advance(120_000);
+    expect(api.logOut).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(
+      '/log-in?returnTo=%2Faccount%2Fchange-email&notice=session-ended',
+    );
+  });
+
+  it('TC-R1-44-48 (component) a failed read before the warning shows the warning', async () => {
+    await mount('/account/change-email');
+    api.readSessionTimes.mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    await advance(1_680_000);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    await advance(120_000);
+    expect(api.logOut).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
   it('TC-R1-44-47 (component) a 401 of the session read goes to the log-in page', async () => {
-    api.readSessionTimes.mockResolvedValue({
-      ok: false,
-      kind: 'code',
-      status: 401,
-      code: 'unauthorized',
-      retryAfter: null,
-    });
+    api.readSessionTimes.mockResolvedValue(UNAUTHORIZED);
     await mount('/account/change-mobile');
     expect(assign).toHaveBeenCalledWith(
       '/log-in?returnTo=%2Faccount%2Fchange-mobile&notice=session-ended',

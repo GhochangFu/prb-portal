@@ -39,6 +39,8 @@ const SESSION = '/candidate/v1/session';
 const REG_START = '/candidate/v1/registration/start';
 // The free requests of a device for each action (BOT_CHECK_DEVICE_FREE of services.ts).
 const DEVICE_FREE = 5;
+// The key of 1 session in Redis (session.store.ts of apps/api).
+const SESSION_KEY = /^sess:[0-9a-f]+$/;
 
 /** WRONG(c): c with its last digit changed by 1, modulo 10. */
 export function wrongCode(code: string): string {
@@ -69,6 +71,9 @@ export interface AccountWorld {
   expireRegistrationDrafts(): Promise<void>; // del reg:draft:*
   expireVerificationTokens(): Promise<void>; // del otp:token:*
   endSessions(): Promise<void>; // del sess:*
+  // Moves createdAt and lastSeenAt of each session back by ms: for the server, ms more passed
+  // (the page clock of page.clock runs ahead of the clock of the services).
+  ageSessions(ms: number): Promise<void>;
   // 5 accepted OTP requests of the purpose registration for the recipient, from a request context
   // of its own (another device); the cooldown key is removed after each request.
   fillOtpSends(channel: 'sms' | 'email', recipient: string): Promise<void>;
@@ -137,6 +142,19 @@ export function accountWorld(connections: Connections): AccountWorld {
     expireRegistrationDrafts: () => deleteKeys('reg:draft:*'),
     expireVerificationTokens: () => deleteKeys('otp:token:*'),
     endSessions: () => deleteKeys('sess:*'),
+
+    async ageSessions(ms) {
+      // Only the session hashes (sess:<hex>), not the sets and the generations of the accounts.
+      const keys = (await redis.keys('sess:*')).filter((key) => SESSION_KEY.test(key));
+      for (const key of keys) {
+        const [createdAt, lastSeenAt] = await redis.hmget(key, 'createdAt', 'lastSeenAt');
+        if (createdAt === null || lastSeenAt === null) continue;
+        await redis.hset(key, {
+          createdAt: String(Number(createdAt) - ms),
+          lastSeenAt: String(Number(lastSeenAt) - ms),
+        });
+      }
+    },
 
     async fillOtpSends(channel, recipient) {
       const context = await newRequest.newContext({ baseURL: ORIGIN });
