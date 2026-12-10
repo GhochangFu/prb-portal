@@ -62,6 +62,9 @@ function guard(): StaffGuard {
   return new StaffGuard(new Reflector(), pino({ level: 'silent' }), runtime);
 }
 
+// The handler of the statistics route (the function that holds its access marker).
+const HANDLER: unknown = Reflect.get(DashboardController.prototype, 'statistics');
+
 // The context of GET /admin/v1/dashboard/drives/:driveCode/statistics.
 function statisticsContext(driveCode: string): ExecutionContext {
   const req = {
@@ -73,7 +76,7 @@ function statisticsContext(driveCode: string): ExecutionContext {
   };
   return {
     switchToHttp: () => ({ getRequest: () => req }),
-    getHandler: () => DashboardController.prototype.statistics,
+    getHandler: () => HANDLER,
     getClass: () => DashboardController,
   } as unknown as ExecutionContext;
 }

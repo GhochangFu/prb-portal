@@ -85,6 +85,9 @@ importers:
       '@prb/staff':
         specifier: workspace:*
         version: link:../../packages/staff
+      '@prb/summary':
+        specifier: workspace:*
+        version: link:../../packages/summary
       '@prb/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry

@@ -32,6 +32,7 @@
     "@prb/notify": "workspace:*",
     "@prb/profile": "workspace:*",
     "@prb/staff": "workspace:*",
+    "@prb/summary": "workspace:*",
     "@prb/telemetry": "workspace:*",
     "bullmq": "^6.7.10",
     "class-transformer": "^0.5.1",
