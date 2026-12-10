@@ -182,6 +182,7 @@ export interface AccountWorld {
   queueRedis: Redis; // a client of the Redis of the queues (rq); the same client as redis with 'same'
   ra: OwnRedis; // the Redis of REDIS_URL
   rq: OwnRedis; // the Redis of the queues: a second own Redis with 'own', else ra
+  redisUrl: string; // the URL of the own Redis of REDIS_URL (ra) of the test file
   fs: FakeSms;
   fe: MemoryEmail;
   queuePrefix: string; // the BullMQ prefix of C, O and W in this test
@@ -387,6 +388,7 @@ export function useAccountWorld(
   options: {
     realClock?: boolean;
     beforeTest?: (pg: AuditWorld) => Promise<void>;
+    drives?: string[]; // more drives of state A (in drive_database, state ready)
     queueRedis?: 'own' | 'same';
     // R1-40: C, M and O each get a memory handle on this memory (prb-api-candidate,
     // prb-api-admin, prb-otp).
@@ -430,7 +432,7 @@ export function useAccountWorld(
       queueAdmin.on('error', ignore);
     }
     pgWorld = audit;
-    await audit.stateA();
+    await audit.stateA(...(options.drives ?? []));
     db = audit.appDb(CENTRAL);
   });
 
@@ -553,6 +555,7 @@ export function useAccountWorld(
       handle,
       pg: audit,
       redis: client,
+      redisUrl: ownRedis.url,
       queueRedis: queueClient,
       ra: ownRedis,
       rq: queueRedis,

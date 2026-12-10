@@ -12,6 +12,7 @@ export const QUEUES = {
   driveStatistics: 'drive-statistics',
   summaryRebuild: 'summary-rebuild',
   notification: NOTIFICATION_QUEUE,
+  duplicateCheck: 'duplicate-check',
 } as const;
 
 // The audit jobs: audit-link on the queue `audit-link`, the other 2 on the queue `audit`. Each
@@ -29,3 +30,8 @@ export const SUMMARY_JOBS = {
   statistics: 'drive-statistics',
   rebuild: 'summary-rebuild',
 } as const;
+
+// The duplicate check job (R1-08), on the queue with the same name. The name is also the ID of its
+// job scheduler, which runs it each DUPLICATE_CHECK_INTERVAL_MS.
+export const DUPLICATE_JOBS = { check: 'duplicate-check' } as const;
+export const DUPLICATE_CHECK_INTERVAL_MS = 5000;

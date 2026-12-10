@@ -91,9 +91,9 @@ export interface Seeded {
   totpSecret: string | null; // K_<name> (base32), null when the 2FA is not enrolled
 }
 
-interface GrantSeed {
+export interface GrantSeed {
   code: string;
-  driveCode: string;
+  driveCode: string | null; // null: a grant with no drive (R1-08)
   boardCode?: string;
   venueCode?: string;
 }
@@ -407,6 +407,108 @@ export async function withBlockedAudit<T>(
   }
 }
 
+// The input of seedStaffAccount.
+export interface StaffAccountSeed {
+  email: string;
+  name: string;
+  role: StaffRole;
+  password: string;
+  enrolled: boolean;
+  grants: GrantSeed[];
+  status?: StaffStatus;
+  mustChange?: boolean;
+}
+
+// The staff account, with insertStaffAccount, updateStaffPassword (mustChange false, or the
+// change), setTotpSecret, enableTotp and insertGrant in withAudit (a system context 'test.seed').
+// The R1-08 world seeds its staff accounts with it in the PostgreSQL of the candidate world.
+export async function seedStaffAccount(
+  deps: { db: Kysely<unknown>; hasher: StaffPasswordHasher; totpKey: Buffer; now: Date },
+  input: StaffAccountSeed,
+): Promise<Seeded> {
+  const at = deps.now;
+  const passwordHash = await deps.hasher.hash(input.password);
+  const totpSecret = input.enrolled ? newSecret() : null;
+  const id = randomUUID();
+  await withAudit(deps.db, { ...SEED_CONTEXT, objectId: id }, async (trx) => {
+    // A first password ends 72 h after the seed (the default of
+    // STAFF_FIRST_PASSWORD_TTL_SECONDS).
+    const firstPasswordExpiresAt = new Date(at.getTime() + FIRST_PASSWORD_TTL_MS);
+    const made = await insertStaffAccount(trx, {
+      id,
+      email: input.email,
+      name: input.name,
+      role: input.role,
+      passwordHash,
+      firstPasswordExpiresAt,
+      now: at,
+    });
+    await updateStaffPassword(trx, {
+      id,
+      passwordHash,
+      expectedHash: made.passwordHash,
+      ...(input.mustChange === true
+        ? { mustChange: true, firstPasswordExpiresAt }
+        : { mustChange: false }),
+      now: at,
+    });
+    if (totpSecret !== null) {
+      const totpSecretEnc = encryptTotpSecret(deps.totpKey, totpSecret, id);
+      await setTotpSecret(trx, { id, totpSecretEnc, now: at });
+      await enableTotp(trx, { id, expectedSecretEnc: totpSecretEnc, now: at });
+    }
+    for (const grant of input.grants) {
+      await insertGrant(trx, {
+        id: randomUUID(),
+        accountId: id,
+        code: grant.code,
+        driveCode: grant.driveCode,
+        boardCode: grant.boardCode ?? null,
+        venueCode: grant.venueCode ?? null,
+        now: at,
+      });
+    }
+    if (input.status === 'disabled') {
+      await updateStaffStatus(trx, { id, from: 'active', to: 'disabled', now: at });
+    }
+  });
+  const account = await findStaffById(deps.db, id);
+  if (account === undefined) throw new Error('the seed made no account');
+  return { account, password: input.password, totpSecret };
+}
+
+// Log in the account: step 1 (POST /admin/v1/session with its e-mail and password), then the
+// second factor with code(K, step). Expects 200 and 204. Gives the Cookie header text of the
+// session cookie. cookie: more cookies of the 2 requests.
+export async function loginStaff(
+  app: Pick<ApiApp, 'send'>,
+  seeded: Seeded,
+  step: number,
+  options: { ip?: string; cookie?: string } = {},
+): Promise<string> {
+  const secret = seeded.totpSecret;
+  if (secret === null) throw new Error('the account has no 2FA');
+  const res = await app.send('post', SESSION, {
+    body: { email: seeded.account.email, password: seeded.password },
+    ip: options.ip ?? IPA,
+    ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+  });
+  expect(res.status).toBe(200);
+  const token = tokenIn(res, PENDING_SET_COOKIE);
+  if (token === undefined) throw new Error('no pending cookie');
+  const pending = `${PENDING_COOKIE}=${token}`;
+  const cookie = options.cookie === undefined ? pending : `${pending}; ${options.cookie}`;
+  const second = await app.send('post', SECOND_FACTOR, {
+    body: { code: totpAt(secret, step) },
+    ip: options.ip ?? IPA,
+    cookie,
+  });
+  expect(second.status).toBe(204);
+  const session = tokenIn(second, SESSION_SET_COOKIE);
+  if (session === undefined) throw new Error('no session cookie');
+  return `${STAFF_COOKIE}=${session}`;
+}
+
 // Registers the hooks of the test file. Before each test there is no staff row and Redis is
 // empty, so each test can run alone. The returned function gives the world of the running test.
 export function useStaffWorld(): () => StaffWorld {
@@ -485,67 +587,16 @@ export function useStaffWorld(): () => StaffWorld {
       LOG_LEVEL: 'info',
     });
 
-    const seedWith = async (input: {
-      email: string;
-      name: string;
-      role: StaffRole;
-      password: string;
-      enrolled: boolean;
-      grants: GrantSeed[];
-      status?: StaffStatus;
-      mustChange?: boolean;
-    }): Promise<Seeded> => {
-      const at = now();
-      const passwordHash = await passwordHasher.hash(input.password);
-      const totpSecret = input.enrolled ? newSecret() : null;
-      const totpKey = Buffer.from(w.env.STAFF_TOTP_KEY ?? '', 'base64');
-      const id = randomUUID();
-      await withAudit(appDb, { ...SEED_CONTEXT, objectId: id }, async (trx) => {
-        // A first password ends 72 h after the seed (the default of
-        // STAFF_FIRST_PASSWORD_TTL_SECONDS).
-        const firstPasswordExpiresAt = new Date(at.getTime() + FIRST_PASSWORD_TTL_MS);
-        const made = await insertStaffAccount(trx, {
-          id,
-          email: input.email,
-          name: input.name,
-          role: input.role,
-          passwordHash,
-          firstPasswordExpiresAt,
-          now: at,
-        });
-        await updateStaffPassword(trx, {
-          id,
-          passwordHash,
-          expectedHash: made.passwordHash,
-          ...(input.mustChange === true
-            ? { mustChange: true, firstPasswordExpiresAt }
-            : { mustChange: false }),
-          now: at,
-        });
-        if (totpSecret !== null) {
-          const totpSecretEnc = encryptTotpSecret(totpKey, totpSecret, id);
-          await setTotpSecret(trx, { id, totpSecretEnc, now: at });
-          await enableTotp(trx, { id, expectedSecretEnc: totpSecretEnc, now: at });
-        }
-        for (const grant of input.grants) {
-          await insertGrant(trx, {
-            id: randomUUID(),
-            accountId: id,
-            code: grant.code,
-            driveCode: grant.driveCode,
-            boardCode: grant.boardCode ?? null,
-            venueCode: grant.venueCode ?? null,
-            now: at,
-          });
-        }
-        if (input.status === 'disabled') {
-          await updateStaffStatus(trx, { id, from: 'active', to: 'disabled', now: at });
-        }
-      });
-      const account = await findStaffById(appDb, id);
-      if (account === undefined) throw new Error('the seed made no account');
-      return { account, password: input.password, totpSecret };
-    };
+    const seedWith = (input: StaffAccountSeed): Promise<Seeded> =>
+      seedStaffAccount(
+        {
+          db: appDb,
+          hasher: passwordHasher,
+          totpKey: Buffer.from(w.env.STAFF_TOTP_KEY ?? '', 'base64'),
+          now: now(),
+        },
+        input,
+      );
 
     const w: StaffWorld = {
       env: {
@@ -622,23 +673,7 @@ export function useStaffWorld(): () => StaffWorld {
         const token = tokenIn(res, PENDING_SET_COOKIE);
         return { res, pending: token === undefined ? undefined : `${PENDING_COOKIE}=${token}` };
       },
-      async login(app, seeded, options = {}) {
-        const secret = seeded.totpSecret;
-        if (secret === null) throw new Error('the account has no 2FA');
-        const { res, pending } = await w.step1(app, seeded, options);
-        expect(res.status).toBe(200);
-        if (pending === undefined) throw new Error('no pending cookie');
-        const cookie = options.cookie === undefined ? pending : `${pending}; ${options.cookie}`;
-        const second = await app.send('post', SECOND_FACTOR, {
-          body: { code: totpAt(secret, w.step()) },
-          ip: options.ip ?? IPA,
-          cookie,
-        });
-        expect(second.status).toBe(204);
-        const token = tokenIn(second, SESSION_SET_COOKIE);
-        if (token === undefined) throw new Error('no session cookie');
-        return `${STAFF_COOKIE}=${token}`;
-      },
+      login: (app, seeded, options = {}) => loginStaff(app, seeded, w.step(), options),
       async enrol(app, seeded, options = {}) {
         const ip = options.ip ?? IPA;
         const { res, pending } = await w.step1(app, seeded, { ip });

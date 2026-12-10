@@ -55,7 +55,11 @@ export type HttpErrorCode =
   | 'staff_not_found' // 404
   | 'profile_invalid' // 422: the body also has fields
   | 'profile_changed' // 409
-  | 'aadhaar_invalid'; // 422
+  | 'aadhaar_invalid' // 422
+  // The codes of the duplicate check (R1-08).
+  | 'duplicate_not_found' // 404
+  | 'duplicate_already_decided' // 409
+  | 'reason_too_long'; // 422: a reason of more than 1000 code points
 
 // A field that fails: the path in the body and a fixed code. Never the value.
 export interface HttpFieldError {

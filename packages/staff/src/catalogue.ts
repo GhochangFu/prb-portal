@@ -22,6 +22,9 @@ export const PERMISSIONS = {
   'payment.reconcile': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
   'caste_change.review': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
   'duplicate.review': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },
+  // R1-08: the central queue of the duplicate check. The pairs are pairs of accounts, which are
+  // valid for all drives: a grant of this code has no drive.
+  'duplicate.check': { scopes: ['all'], roles: ['super_admin', 'prb_user'] },
   'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
 } as const satisfies Record<string, PermissionRule>;
 
@@ -47,7 +50,7 @@ export function isPermissionCode(value: unknown): value is PermissionCode {
 }
 
 export interface GrantScope {
-  driveCode: string;
+  driveCode: string | null; // null: a grant with no drive, only for a code with the scope `all`
   boardCode: string | null;
   venueCode: string | null;
 }
@@ -63,11 +66,16 @@ export type Target =
   | { kind: 'board'; driveCode: string; boardCode: string }
   | { kind: 'venue'; driveCode: string; venueCode: string };
 
-// true when the active grant covers the target: the same drive, and the whole drive, or the same
-// board for a board target, or the same venue for a venue target. Each compare is exact.
+// true when the active grant covers the target. The target `all`: only a grant with no drive, no
+// board and no venue. Each other target: the same drive (a grant with no drive covers none), and
+// the whole drive, or the same board for a board target, or the same venue for a venue target.
+// Each compare is exact.
 function covers(grant: GrantView, target: Target): boolean {
-  if (target.kind === 'all' || grant.revokedAt !== null) return false;
-  if (grant.driveCode !== target.driveCode) return false;
+  if (grant.revokedAt !== null) return false;
+  if (target.kind === 'all') {
+    return grant.driveCode === null && grant.boardCode === null && grant.venueCode === null;
+  }
+  if (grant.driveCode === null || grant.driveCode !== target.driveCode) return false;
   if (grant.boardCode === null && grant.venueCode === null) return true;
   if (target.kind === 'board')
     return grant.venueCode === null && grant.boardCode === target.boardCode;
@@ -79,7 +87,7 @@ function covers(grant: GrantView, target: Target): boolean {
 // Deny by default. false for an unknown role, an unknown code, and a role that is not in the
 // roles of the code. super_admin: true. prb_admin: true only for PRB_ADMIN_PERMISSIONS (each
 // target). prb_user and vle_operator: true only when an active grant of the code covers the
-// target (never for the target `all`).
+// target (the target `all`: only a grant with no drive, R1-08).
 export function allows(
   role: string,
   grants: readonly GrantView[],
@@ -97,10 +105,14 @@ export function allows(
 export type GrantRefusal =
   'unknown_permission' | 'role_takes_no_grants' | 'permission_not_allowed' | 'scope_not_allowed';
 
-// The kind of the scope of a grant, or undefined when it is not a valid scope: a grant always
-// names 1 drive (planner decision P7), and never both a board and a venue.
+// The kind of the scope of a grant, or undefined when it is not a valid scope: a grant names 1
+// drive (planner decision P7 of R1-07), and never both a board and a venue. A grant with no drive
+// (null, R1-08) has the kind `all`, and no board and no venue.
 function grantScopeKind(scope: GrantScope): ScopeKind | undefined {
   if (scope.driveCode === '') return undefined;
+  if (scope.driveCode === null) {
+    return scope.boardCode === null && scope.venueCode === null ? 'all' : undefined;
+  }
   if (scope.boardCode !== null && scope.venueCode !== null) return undefined;
   if (scope.boardCode !== null) return 'board';
   if (scope.venueCode !== null) return 'venue';
@@ -109,7 +121,7 @@ function grantScopeKind(scope: GrantScope): ScopeKind | undefined {
 
 // The first refusal in this order, or null: the code is not in the catalogue; the role is not in
 // GRANT_ROLES; the role is not in the roles of the code; the scope is not valid, or its kind is
-// not in the scopes of the code.
+// not in the scopes of the code (a grant with no drive only for a code with the scope `all`).
 export function checkGrant(role: StaffRole, code: string, scope: GrantScope): GrantRefusal | null {
   if (!isPermissionCode(code)) return 'unknown_permission';
   if (!GRANT_ROLES.includes(role)) return 'role_takes_no_grants';

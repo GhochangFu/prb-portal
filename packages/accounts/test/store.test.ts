@@ -12,6 +12,8 @@ import {
   accountHasMobile,
   findAccountById,
   findAccountByLogin,
+  findAccountIdentities,
+  findAccountsBornOn,
   hashPassword,
   insertAccount,
   updateContact,
@@ -408,5 +410,41 @@ describe('the account store', () => {
       expect((error as Error).cause).toBeUndefined();
     }
     expect(await accountHasMobile(world.db, '9876500003')).toBe(false);
+  });
+
+  it('TC-R1-08-04 (accounts) the search by date of birth gives the other accounts of that date', async () => {
+    const born = (n: number, dateOfBirth: string) => ({
+      ...A1,
+      name: `ANANYA MONDAL ${'I'.repeat(n)}`,
+      dateOfBirth,
+      mobile: `987650010${String(n)}`,
+      email: `a${String(n)}@example.test`,
+    });
+    const a = await seedAccount(world, born(1, '2003-08-14'));
+    const b = await seedAccount(world, born(2, '2003-08-14'));
+    const c = await seedAccount(world, born(3, '2003-08-14'));
+    const d = await seedAccount(world, born(4, '2003-08-15'));
+
+    const found = await findAccountsBornOn(world.db, '2003-08-14', a.id);
+    expect(found.map((row) => row.id)).toEqual([b.id, c.id].sort());
+    for (const row of found) {
+      const account = row.id === b.id ? b : c;
+      expect(row).toStrictEqual({
+        id: account.id,
+        registrationNo: account.registrationNo,
+        name: account.name,
+        dateOfBirth: '2003-08-14',
+        registeredAt: expect.any(Date) as unknown,
+      });
+      expect(row.registeredAt).toBeInstanceOf(Date);
+    }
+    expect(await findAccountsBornOn(world.db, '2003-08-15', a.id)).toHaveLength(1);
+    expect(await findAccountsBornOn(world.db, '14-08-2003', a.id)).toEqual([]);
+    expect(await findAccountsBornOn(world.db, '2003-08-14', 'abc')).toEqual([]);
+
+    const identities = await findAccountIdentities(world.db, [a.id, 'abc', d.id]);
+    expect(identities.map((row) => row.id)).toEqual([a.id, d.id].sort());
+    expect(identities.find((row) => row.id === d.id)?.dateOfBirth).toBe('2003-08-15');
+    expect(await findAccountIdentities(world.db, [])).toEqual([]);
   });
 });

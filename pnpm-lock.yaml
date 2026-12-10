@@ -70,6 +70,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/duplicates':
+        specifier: workspace:*
+        version: link:../../packages/duplicates
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -402,6 +405,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/duplicates':
+        specifier: workspace:*
+        version: link:../../packages/duplicates
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -628,6 +634,37 @@ importers:
       playwright:
         specifier: 1.65.1
         version: 1.65.1
+
+  packages/duplicates:
+    dependencies:
+      '@prb/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@prb/profile':
+        specifier: workspace:*
+        version: link:../profile
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
+    devDependencies:
+      '@prb/db':
+        specifier: workspace:*
+        version: link:../db
+      '@prb/test-world':
+        specifier: workspace:*
+        version: link:../test-world
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/http:
     dependencies:

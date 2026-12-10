@@ -577,10 +577,16 @@ describe('R1-12 the central tables of the candidate profile', () => {
           [`public.${table}`],
         );
         const key = table === 'candidate_profile' ? 'account_id\\000' : 'code\\000';
+        // R1-08 (0010_duplicate_check): a new father's name makes a work item of the check.
+        const enqueue =
+          table === 'candidate_profile'
+            ? [{ name: 'duplicate_check_enqueue', enabled: 'O', args: '' }]
+            : [];
         expect(triggers.rows, table).toEqual([
           { name: 'audit_delete_guard', enabled: 'O', args: '' },
           { name: 'audit_row', enabled: 'O', args: key },
           { name: 'audit_truncate', enabled: 'O', args: '' },
+          ...enqueue,
         ]);
       }
 

@@ -4,6 +4,7 @@
 // clock. Each step checks the status of its test case. A recorder keeps each answer and the
 // secrets that the answers give (verification tokens, registration IDs, session tokens,
 // challenge signatures), so that a test can look for them in other texts.
+import { normalizeName } from '@prb/accounts';
 import { solveChallenge } from '@prb/bot-check';
 import { expect } from 'vitest';
 import {
@@ -251,14 +252,33 @@ export interface RegistrationResult {
   cookie: string; // the session of the login after the log out
 }
 
+// The values of a registration: B1 by default.
+export interface Person {
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  email: string;
+}
+
+const B1_PERSON: Person = { name: B1, dateOfBirth: B1_DOB, mobile: B1_MOBILE, email: B1_EMAIL };
+
 // TC-R1-06-88: the OTP of the mobile number; step 1 with B1; the OTP of the e-mail address; step
 // 2; step 3 with P1; GET /account; log out; log in with the registration number and P1;
-// GET /account.
-export async function registrationFlow(ctx: FlowContext): Promise<RegistrationResult> {
+// GET /account. person: another person than B1 (R1-08, TC-R1-08-74); the account shows its
+// stored name (normalizeName).
+export async function registrationFlow(
+  ctx: FlowContext,
+  person: Person = B1_PERSON,
+): Promise<RegistrationResult> {
   const { c } = ctx;
-  const mobileToken = await registrationToken(ctx, 'sms', B1_MOBILE);
+  const mobileToken = await registrationToken(ctx, 'sms', person.mobile);
   const start = await c('post', REG_START, {
-    body: { name: B1, dateOfBirth: B1_DOB, mobile: B1_MOBILE, verificationToken: mobileToken },
+    body: {
+      name: person.name,
+      dateOfBirth: person.dateOfBirth,
+      mobile: person.mobile,
+      verificationToken: mobileToken,
+    },
   });
   expect(start.status).toBe(201);
   const { registrationId, expiresInSeconds } = start.body as {
@@ -268,9 +288,9 @@ export async function registrationFlow(ctx: FlowContext): Promise<RegistrationRe
   expect(registrationId).toMatch(/^[A-Za-z0-9_-]{43}$/);
   expect(expiresInSeconds).toBe(1800);
 
-  const emailToken = await registrationToken(ctx, 'email', B1_EMAIL);
+  const emailToken = await registrationToken(ctx, 'email', person.email);
   const email = await c('post', REG_EMAIL, {
-    body: { registrationId, email: B1_EMAIL, verificationToken: emailToken },
+    body: { registrationId, email: person.email, verificationToken: emailToken },
   });
   expect(email.status).toBe(204);
 
@@ -280,10 +300,10 @@ export async function registrationFlow(ctx: FlowContext): Promise<RegistrationRe
   const first = sessionCookie(done);
   const view = {
     registrationNumber,
-    name: B1,
-    dateOfBirth: B1_DOB,
-    mobile: B1_MOBILE,
-    email: B1_EMAIL,
+    name: normalizeName(person.name),
+    dateOfBirth: person.dateOfBirth,
+    mobile: person.mobile,
+    email: person.email,
   };
   const account = await c('get', ACCOUNT, { cookie: first });
   expect(account.status).toBe(200);

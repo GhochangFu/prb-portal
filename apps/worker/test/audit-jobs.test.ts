@@ -446,6 +446,7 @@ describe('the audit queues of the worker', () => {
       driveStatistics: 'drive-statistics',
       summaryRebuild: 'summary-rebuild',
       notification: 'notification',
+      duplicateCheck: 'duplicate-check',
     });
     const schedulers = await linkQueue.getJobSchedulers();
     expect(schedulers).toHaveLength(1);

@@ -1,0 +1,278 @@
+// The store of the duplicate check (R1-08): the reads and the writes of duplicate_entry,
+// candidate_link and duplicate_check_work. Only this module has SQL for these 3 tables. Each
+// statement is a fixed text and each value is a parameter. Each write runs in the transaction of
+// withAudit of the caller. An error of a constraint or of a value can hold values of the row (the
+// detail of PostgreSQL), so a write gives DuplicateStoreError with no value.
+import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
+import type { MatchFields } from './match/match.js';
+
+// The objectType of the audit rows of an entry (the name of its table).
+export const DUPLICATE_ENTRY_OBJECT_TYPE = 'duplicate_entry';
+
+export type DuplicateStatus = 'open' | 'duplicate' | 'not_duplicate';
+export type DuplicateDecision = 'duplicate' | 'not_duplicate';
+
+export interface DuplicateEntry {
+  id: string;
+  accountA: string;
+  accountB: string;
+  score: number;
+  fields: MatchFields;
+  status: DuplicateStatus;
+  detectedAt: Date;
+  detectedAtText: string; // the database text with microseconds, for the cursor
+  decidedAt: Date | null;
+  decidedBy: string | null;
+  decisionReason: string | null;
+}
+
+export interface WorkItem {
+  id: string;
+  accountId: string;
+}
+
+// The database refused a value of a write (SQLSTATE class 22 or 23). The message is
+// 'duplicate_write_refused'. It holds only the SQLSTATE and the constraint name, never the message
+// or the detail of PostgreSQL.
+export class DuplicateStoreError extends Error {
+  readonly sqlState: string;
+  readonly constraint: string | undefined;
+
+  constructor(sqlState: string, constraint: string | undefined) {
+    super('duplicate_write_refused');
+    this.name = 'DuplicateStoreError';
+    this.sqlState = sqlState;
+    this.constraint = constraint;
+  }
+}
+
+type Db = Kysely<unknown> | Transaction<unknown>;
+
+interface EntryRow {
+  id: string;
+  account_a: string;
+  account_b: string;
+  score: number;
+  match_fields: MatchFields;
+  status: DuplicateStatus;
+  detected_at: Date;
+  detected_at_text: string;
+  decided_at: Date | null;
+  decided_by: string | null;
+  decision_reason: string | null;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ENTRY_COLUMNS = sql`id::text as id, account_a::text as account_a,
+  account_b::text as account_b, score, match_fields, status, detected_at,
+  pg_catalog.to_char(detected_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+    as detected_at_text,
+  decided_at, decided_by::text as decided_by, decision_reason`;
+
+function toEntry(row: EntryRow): DuplicateEntry {
+  return {
+    id: row.id,
+    accountA: row.account_a,
+    accountB: row.account_b,
+    score: row.score,
+    fields: {
+      name: row.match_fields.name,
+      dateOfBirth: row.match_fields.dateOfBirth,
+      fatherName: row.match_fields.fatherName,
+      motherName: row.match_fields.motherName,
+    },
+    status: row.status,
+    detectedAt: row.detected_at,
+    detectedAtText: row.detected_at_text,
+    decidedAt: row.decided_at,
+    decidedBy: row.decided_by,
+    decisionReason: row.decision_reason,
+  };
+}
+
+function textField(error: object, key: string): string | undefined {
+  const value: unknown = (error as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+// An error of class 22 (a bad value) or 23 (a constraint) gives DuplicateStoreError. Each other
+// error (for example no connection or no right) is given as it is: it holds no value of the row.
+function writeError(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error;
+  const code = textField(error, 'code');
+  if (code === undefined || !/^2[23][0-9A-Z]{3}$/.test(code)) return error;
+  return new DuplicateStoreError(code, textField(error, 'constraint'));
+}
+
+async function write<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw writeError(error);
+  }
+}
+
+// The canonical order of a pair (the order of the lower-case UUID texts, the same order as the
+// PostgreSQL type uuid). Throws Error('duplicate_pair_invalid') when the 2 IDs are equal or one is
+// not a UUID.
+export function pairOf(x: string, y: string): { accountA: string; accountB: string } {
+  if (!UUID_PATTERN.test(x) || !UUID_PATTERN.test(y)) throw new Error('duplicate_pair_invalid');
+  const a = x.toLowerCase();
+  const b = y.toLowerCase();
+  if (a === b) throw new Error('duplicate_pair_invalid');
+  return a < b ? { accountA: a, accountB: b } : { accountA: b, accountB: a };
+}
+
+// Call it inside withAudit. status open, detected_at now. A pair that has a row is not written
+// again. Returns the number of new rows.
+export async function insertEntries(
+  trx: Transaction<unknown>,
+  input: {
+    rows: readonly {
+      id: string;
+      accountA: string;
+      accountB: string;
+      score: number;
+      fields: MatchFields;
+    }[];
+    now: Date;
+  },
+): Promise<number> {
+  let count = 0;
+  for (const row of input.rows) {
+    const fields = JSON.stringify({
+      name: row.fields.name,
+      dateOfBirth: row.fields.dateOfBirth,
+      fatherName: row.fields.fatherName,
+      motherName: row.fields.motherName,
+    });
+    const result = await write(() =>
+      sql<{ id: string }>`insert into public.duplicate_entry (id, account_a, account_b, score,
+        match_fields, status, detected_at)
+      values (${row.id}::uuid, ${row.accountA}::uuid, ${row.accountB}::uuid, ${row.score},
+        ${fields}::jsonb, 'open', ${input.now})
+      on conflict (account_a, account_b) do nothing
+      returning id::text as id`.execute(trx),
+    );
+    count += result.rows.length;
+  }
+  return count;
+}
+
+export async function findEntry(db: Db, id: string): Promise<DuplicateEntry | undefined> {
+  if (!UUID_PATTERN.test(id)) return undefined;
+  const result = await sql<EntryRow>`select ${ENTRY_COLUMNS} from public.duplicate_entry
+    where id = ${id}::uuid`.execute(db);
+  const row = result.rows[0];
+  return row === undefined ? undefined : toEntry(row);
+}
+
+// The entries with the status, in the order of detected_at, then id, after the position `after`.
+export async function listEntries(
+  db: Db,
+  input: { status: DuplicateStatus; limit: number; after?: { detectedAtText: string; id: string } },
+): Promise<DuplicateEntry[]> {
+  const after: RawBuilder<unknown> =
+    input.after === undefined
+      ? sql`true`
+      : sql`(detected_at, id) > (${input.after.detectedAtText}::timestamptz,
+          ${input.after.id}::uuid)`;
+  const result = await sql<EntryRow>`select ${ENTRY_COLUMNS} from public.duplicate_entry
+    where status = ${input.status} and ${after}
+    order by detected_at, id limit ${input.limit}`.execute(db);
+  return result.rows.map(toEntry);
+}
+
+// Call it inside withAudit. Changes the row only when its status is open. 'not_found': no row
+// with the ID. 'already_decided': the status is not open. A second transaction waits for the row
+// lock of the first and then sees the new status (read committed).
+export async function decideEntry(
+  trx: Transaction<unknown>,
+  input: { id: string; decision: DuplicateDecision; decidedBy: string; reason: string; now: Date },
+): Promise<DuplicateEntry | 'not_found' | 'already_decided'> {
+  if (!UUID_PATTERN.test(input.id)) return 'not_found';
+  const result = await write(() =>
+    sql<EntryRow>`update public.duplicate_entry
+      set status = ${input.decision}, decided_at = ${input.now},
+        decided_by = ${input.decidedBy}::uuid, decision_reason = ${input.reason}
+      where id = ${input.id}::uuid and status = 'open'
+      returning ${ENTRY_COLUMNS}`.execute(trx),
+  );
+  const row = result.rows[0];
+  if (row !== undefined) return toEntry(row);
+  const found = await sql<{ found: number }>`select 1 as found from public.duplicate_entry
+    where id = ${input.id}::uuid`.execute(trx);
+  return found.rows.length === 0 ? 'not_found' : 'already_decided';
+}
+
+// Call it inside withAudit.
+export async function insertLink(
+  trx: Transaction<unknown>,
+  input: {
+    id: string;
+    accountA: string;
+    accountB: string;
+    entryId: string;
+    linkedBy: string;
+    now: Date;
+  },
+): Promise<void> {
+  await write(() =>
+    sql`insert into public.candidate_link (id, account_a, account_b, entry_id, linked_at,
+      linked_by)
+    values (${input.id}::uuid, ${input.accountA}::uuid, ${input.accountB}::uuid,
+      ${input.entryId}::uuid, ${input.now}, ${input.linkedBy}::uuid)`.execute(trx),
+  );
+}
+
+// The accounts that are linked to the account, directly or through other links, without the
+// account, in the order of id. Not a UUID: []. R1-16 calls this function.
+export async function linkedAccountsOf(db: Db, accountId: string): Promise<string[]> {
+  if (!UUID_PATTERN.test(accountId)) return [];
+  const result = await sql<{ id: string }>`with recursive linked (id) as (
+      select ${accountId}::uuid
+      union
+      select case when l.account_a = k.id then l.account_b else l.account_a end
+        from linked k
+        join public.candidate_link l on l.account_a = k.id or l.account_b = k.id
+    )
+    select id::text as id from linked where id <> ${accountId}::uuid order by id`.execute(db);
+  return result.rows.map((row) => row.id);
+}
+
+// The work items that are not processed, in the order of the number id, without the items of
+// `skip` (the items that failed or that another run had in this job run).
+export async function pendingWork(
+  db: Db,
+  limit: number,
+  skip: readonly string[] = [],
+): Promise<WorkItem[]> {
+  const result = await sql<{ id: string; account_id: string }>`select w.id::text as id,
+      w.account_id::text as account_id
+    from public.duplicate_check_work w
+    where w.processed_at is null and w.id <> all(${skip}::bigint[])
+    order by w.id
+    limit ${limit}`.execute(db);
+  return result.rows.map((row) => ({ id: row.id, accountId: row.account_id }));
+}
+
+// true when this transaction locked the unprocessed row (for update skip locked).
+export async function claimWork(trx: Transaction<unknown>, id: string): Promise<boolean> {
+  const result = await sql<{ id: string }>`select id::text as id
+    from public.duplicate_check_work
+    where id = ${id}::bigint and processed_at is null
+    for update skip locked`.execute(trx);
+  return result.rows.length === 1;
+}
+
+export async function markWorkProcessed(
+  trx: Transaction<unknown>,
+  id: string,
+  now: Date,
+): Promise<void> {
+  await write(() =>
+    sql`update public.duplicate_check_work set processed_at = ${now}
+      where id = ${id}::bigint`.execute(trx),
+  );
+}

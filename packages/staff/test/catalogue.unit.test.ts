@@ -181,4 +181,55 @@ describe('the decision function', () => {
     expect(allows('prb_admin', [], 'dashboard.read', DRIVE)).toBe(true);
     expect(allows('super_admin', [], 'dashboard.read', DRIVE)).toBe(true);
   });
+
+  it('TC-R1-08-39 duplicate.check is for super_admin and for a prb_user with a grant with no drive', () => {
+    expect(PERMISSIONS['duplicate.check']).toStrictEqual({
+      scopes: ['all'],
+      roles: ['super_admin', 'prb_user'],
+    });
+    const ALL: Target = { kind: 'all' };
+    const G: GrantView = {
+      code: 'duplicate.check',
+      driveCode: null,
+      boardCode: null,
+      venueCode: null,
+      revokedAt: null,
+    };
+    expect(allows('super_admin', [], 'duplicate.check', ALL), '(a)').toBe(true);
+    expect(allows('prb_user', [G], 'duplicate.check', ALL), '(b)').toBe(true);
+    expect(
+      allows('prb_user', [{ ...G, revokedAt: new Date() }], 'duplicate.check', ALL),
+      '(c)',
+    ).toBe(false);
+    expect(allows('prb_admin', [], 'duplicate.check', ALL), '(d)').toBe(false);
+    expect(allows('vle_operator', [G], 'duplicate.check', ALL), '(e)').toBe(false);
+    expect(
+      allows('prb_user', [grant('duplicate.review', 'kpsi26')], 'duplicate.check', ALL),
+      '(f)',
+    ).toBe(false);
+    expect(allows('prb_user', [], 'duplicate.check', ALL), '(g)').toBe(false);
+    expect(allows('prb_user', [G], 'helpdesk.search', ALL), '(h)').toBe(false);
+    // A grant with no drive covers only the target all.
+    expect(allows('prb_user', [G], 'duplicate.check', DRIVE)).toBe(false);
+    // A row with no drive of a code with the scope drive gives no access.
+    expect(allows('prb_user', [{ ...G, code: 'helpdesk.search' }], 'helpdesk.search', DRIVE)).toBe(
+      false,
+    );
+  });
+
+  it('TC-R1-08-40 a grant of duplicate.check has no drive', () => {
+    const none = { driveCode: null, boardCode: null, venueCode: null };
+    expect(checkGrant('prb_user', 'duplicate.check', none), '(a)').toBeNull();
+    expect(checkGrant('prb_user', 'duplicate.check', { ...none, driveCode: 'kpsi26' }), '(b)').toBe(
+      'scope_not_allowed',
+    );
+    expect(checkGrant('vle_operator', 'duplicate.check', none), '(c)').toBe(
+      'permission_not_allowed',
+    );
+    expect(checkGrant('prb_admin', 'duplicate.check', none), '(d)').toBe('role_takes_no_grants');
+    expect(checkGrant('prb_user', 'helpdesk.search', none), '(e)').toBe('scope_not_allowed');
+    expect(checkGrant('prb_user', 'duplicate.check', { ...none, boardCode: 'B1' }), '(f)').toBe(
+      'scope_not_allowed',
+    );
+  });
 });

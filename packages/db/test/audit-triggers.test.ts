@@ -192,6 +192,9 @@ const KEYS: Record<string, string[]> = {
   staff_account: ['id'],
   staff_permission_grant: ['id'],
   staff_recovery_code: ['id'],
+  duplicate_entry: ['id'],
+  candidate_link: ['id'],
+  duplicate_check_work: ['id'],
   summary_outbox: ['id'],
 };
 
@@ -243,6 +246,25 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       fn: 'summary_version_set',
       qual: false,
       columns: 0,
+      args: [],
+    },
+  ],
+  // R1-08 (0010_duplicate_check): a new father's name or mother's name makes a work item of the
+  // duplicate check (after insert or update of father_name, mother_name, for each row).
+  candidate_profile: [
+    {
+      name: 'duplicate_check_enqueue',
+      enabled: 'O',
+      type: 21,
+      row: true,
+      before: false,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'duplicate_check_enqueue',
+      qual: false,
+      columns: 2,
       args: [],
     },
   ],
@@ -533,6 +555,9 @@ describe('the data triggers', () => {
           'staff_account',
           'staff_permission_grant',
           'staff_recovery_code',
+          'duplicate_entry',
+          'candidate_link',
+          'duplicate_check_work',
         ],
         all: [
           'audit_chain_check',
@@ -540,6 +565,7 @@ describe('the data triggers', () => {
           'audit_copy',
           'audit_event',
           'candidate_account',
+          'candidate_link',
           'candidate_profile',
           'candidate_summary',
           'commissionerate',
@@ -548,6 +574,8 @@ describe('the data triggers', () => {
           'drive_database',
           'drive_statistic',
           'drive_statistic_run',
+          'duplicate_check_work',
+          'duplicate_entry',
           'notification_log',
           'police_station',
           'schema_migration',

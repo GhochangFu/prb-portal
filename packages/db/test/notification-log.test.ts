@@ -241,6 +241,7 @@ describe('the central table notification_log', () => {
         '0008_candidate_profile',
         '0008_drive_config_version',
         STAFF_ACCOUNT_MIGRATION,
+        '0010_duplicate_check',
       ],
     });
     await withClient(async (client) => {

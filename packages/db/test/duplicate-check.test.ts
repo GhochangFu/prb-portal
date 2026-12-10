@@ -1,0 +1,543 @@
+// R1-08 central migration 0010_duplicate_check: the tables duplicate_entry, candidate_link and
+// duplicate_check_work, their rights, the index on the date of birth, the trigger
+// duplicate_check_enqueue on candidate_profile, and the grant with no drive in
+// staff_permission_grant. @prb/db cannot use withAudit (plan change P2 of R1-06), and it cannot
+// import @prb/audit (that package has @prb/db as a dependency): the chain check of R1-03 is the
+// same SQL compare here (seq, prev_hash and hash of each linked row).
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { auditTriggerProblems } from '../src/audit-triggers.js';
+import { migrateCentral, runCli } from '../src/index.js';
+import { a1, insertWith, type Account } from './support/accounts.js';
+import { inTestActor, withTestActor } from './support/actor.js';
+import { historyOf, withAdmin, withLogin } from './support/clients.js';
+import { recordIo } from './support/cli-io.js';
+import { rejection } from './support/errors.js';
+import { testFolder } from './support/folders.js';
+import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
+
+const CENTRAL = 'prb_central';
+const MIGRATION = '0010_duplicate_check';
+const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
+const APP = { user: 'prb_app', password: APP_PASSWORD };
+const TABLES = ['duplicate_entry', 'candidate_link', 'duplicate_check_work'];
+const CENTRAL_DIR = fileURLToPath(new URL('../migrations/central/', import.meta.url));
+
+let world: World;
+
+beforeAll(async () => {
+  world = await startWorld();
+});
+
+afterAll(async () => {
+  await world.stop();
+});
+
+// column, type, null allowed (in the order of the table)
+const COLUMNS: Record<string, [string, string, boolean][]> = {
+  duplicate_entry: [
+    ['id', 'uuid', false],
+    ['account_a', 'uuid', false],
+    ['account_b', 'uuid', false],
+    ['score', 'smallint', false],
+    ['match_fields', 'jsonb', false],
+    ['status', 'text', false],
+    ['detected_at', 'timestamp with time zone', false],
+    ['decided_at', 'timestamp with time zone', true],
+    ['decided_by', 'uuid', true],
+    ['decision_reason', 'text', true],
+  ],
+  candidate_link: [
+    ['id', 'uuid', false],
+    ['account_a', 'uuid', false],
+    ['account_b', 'uuid', false],
+    ['entry_id', 'uuid', false],
+    ['linked_at', 'timestamp with time zone', false],
+    ['linked_by', 'uuid', false],
+  ],
+  duplicate_check_work: [
+    ['id', 'bigint', false],
+    ['account_id', 'uuid', false],
+    ['created_at', 'timestamp with time zone', false],
+    ['processed_at', 'timestamp with time zone', true],
+  ],
+};
+
+function open(url: string): Kysely<unknown> {
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  pool.on('error', () => undefined);
+  return new Kysely<unknown>({ dialect: new PostgresDialect({ pool }) });
+}
+
+function adminUrl(database: string): string {
+  const url = new URL(world.adminUrl);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+// The SQLSTATE and the constraint name of a rejected statement.
+async function refusal(promise: Promise<unknown>): Promise<{ code: unknown; constraint: unknown }> {
+  const error = await rejection(promise);
+  if (typeof error !== 'object' || error === null) {
+    return { code: undefined, constraint: undefined };
+  }
+  return {
+    code: 'code' in error ? error.code : undefined,
+    constraint: 'constraint' in error ? error.constraint : undefined,
+  };
+}
+
+// The real central files before the duplicate file (names without .sql).
+async function filesBefore(): Promise<string[]> {
+  return (await readdir(CENTRAL_DIR))
+    .filter((file) => file.endsWith('.sql'))
+    .map((file) => file.slice(0, -'.sql'.length))
+    .filter((name) => name < MIGRATION)
+    .sort();
+}
+
+// 2 synthetic accounts (C1 and C2 of the test-case file), inserted as prb_migrator with the test
+// actor. ua is the smaller and ub the larger ID (the order of the uuid type).
+async function seedPair(): Promise<{ ua: string; ub: string }> {
+  const c1 = a1();
+  const c2 = a1({
+    registration_no: 'WBPRB26R0000011',
+    name: 'ANANYA MANDAL',
+    mobile: '9876500011',
+    email: 'ananya.mandal@example.test',
+  });
+  await seedAccounts([c1, c2]);
+  const [ua, ub] = [c1.id, c2.id].sort();
+  return { ua: ua ?? '', ub: ub ?? '' };
+}
+
+async function seedAccounts(accounts: readonly Account[]): Promise<void> {
+  await withLogin(world, MIGRATOR, CENTRAL, (client) =>
+    withTestActor(client, async () => {
+      for (const account of accounts) await insertWith(client, account);
+    }),
+  );
+}
+
+// 1 active staff account (SA1), inserted as prb_migrator with the test actor.
+async function seedStaff(): Promise<string> {
+  const id = randomUUID();
+  const b64 = (n: number): string => randomBytes(n).toString('base64').replace(/=+$/, '');
+  await withLogin(world, MIGRATOR, CENTRAL, (client) =>
+    withTestActor(client, () =>
+      client.query(
+        "insert into staff_account (id, email, name, role, status, password_hash, password_must_change, created_at, updated_at) values ($1, 'sa1@prb.example.test', 'Staff One', 'super_admin', 'active', $2, false, now(), now())",
+        [id, `$argon2id$v=19$m=19456,t=2,p=1$${b64(16)}$${b64(32)}`],
+      ),
+    ),
+  );
+  return id;
+}
+
+// 1 statement as prb_migrator in its own transaction with the test actor.
+function asMigrator(run: (client: pg.Client) => Promise<unknown>): Promise<unknown> {
+  return withLogin(world, MIGRATOR, CENTRAL, (client) => withTestActor(client, () => run(client)));
+}
+
+interface ChangeRow {
+  table_name: string;
+  operation: string;
+  db_user: string;
+  old_row: Record<string, unknown> | null;
+  new_row: Record<string, unknown> | null;
+}
+
+async function changesOf(table: string): Promise<ChangeRow[]> {
+  return withAdmin(world, CENTRAL, async (client) => {
+    const result = await client.query<ChangeRow>(
+      'select table_name, operation, db_user, old_row, new_row from audit_change where table_name = $1 order by id',
+      [table],
+    );
+    return result.rows;
+  });
+}
+
+async function workRows(): Promise<{ account_id: string; processed_at: Date | null }[]> {
+  return withAdmin(world, CENTRAL, async (client) => {
+    const result = await client.query<{ account_id: string; processed_at: Date | null }>(
+      'select account_id::text as account_id, processed_at from duplicate_check_work order by id',
+    );
+    return result.rows;
+  });
+}
+
+// The chain check of R1-03 in SQL: after audit_link, each row has a seq, the seq numbers are 1 to
+// n with no gap, the prev_hash of each row is the hash of the row before (64 zeros for seq 1), and
+// the hash of each row is audit_row_hash of the row. The result is the number of bad rows.
+async function chainProblems(): Promise<Record<string, number>> {
+  await withLogin(world, APP, CENTRAL, async (client) => {
+    await client.query("select audit_link('audit_event'), audit_link('audit_change')");
+  });
+  return withAdmin(world, CENTRAL, async (client) => {
+    await client.query("set timezone = 'UTC'");
+    const result = await client.query<{ event: number; change: number }>(
+      "select (select count(*)::int from (select t.seq, t.hash, t.prev_hash, pg_catalog.lag(t.hash) over (order by t.seq) as before, pg_catalog.row_number() over (order by t.seq) as n, audit_row_hash('audit_event', pg_catalog.to_jsonb(t)) as expected from audit_event t) r where r.seq is null or r.seq <> r.n or r.hash <> r.expected or r.prev_hash <> coalesce(r.before, repeat('0', 64))) as event, (select count(*)::int from (select t.seq, t.hash, t.prev_hash, pg_catalog.lag(t.hash) over (order by t.seq) as before, pg_catalog.row_number() over (order by t.seq) as n, audit_row_hash('audit_change', pg_catalog.to_jsonb(t)) as expected from audit_change t) r where r.seq is null or r.seq <> r.n or r.hash <> r.expected or r.prev_hash <> coalesce(r.before, repeat('0', 64))) as change",
+    );
+    const row = result.rows[0];
+    return { audit_event: row?.event ?? -1, audit_change: row?.change ?? -1 };
+  });
+}
+
+function insertEntry(
+  ua: string,
+  ub: string,
+  status: string,
+  decision: { at: string | null; by: string | null; reason: string | null } = {
+    at: null,
+    by: null,
+    reason: null,
+  },
+  id: string = randomUUID(),
+): Promise<unknown> {
+  return asMigrator((client) =>
+    client.query(
+      'insert into duplicate_entry (id, account_a, account_b, score, match_fields, status, detected_at, decided_at, decided_by, decision_reason) values ($1, $2, $3, 95, \'{"name": true, "dateOfBirth": true, "fatherName": true}\', $4, now(), $5, $6, $7)',
+      [id, ua, ub, status, decision.at, decision.by, decision.reason],
+    ),
+  );
+}
+
+describe('R1-08 the central duplicate check tables', () => {
+  it('TC-R1-08-01 the migration makes the 3 tables with their audit triggers, and a second run applies nothing', async () => {
+    await world.stateR();
+    const before = await testFolder('central', {}, undefined, { only: await filesBefore() });
+    await migrateCentral({ url: world.migratorUrl, migrationsDir: before });
+
+    const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
+    const first = recordIo();
+    expect(await runCli(['migrate'], env, first)).toBe(0);
+    expect(first.lines).toContain('central: applied 1');
+    expect(first.lines).toContain(`  ${MIGRATION}`);
+
+    await withAdmin(world, CENTRAL, async (client) => {
+      expect((await historyOf(client)).map((r) => r.name)).toContain(MIGRATION);
+      for (const table of TABLES) {
+        const columns = await client.query<{
+          column_name: string;
+          type: string;
+          nullable: boolean;
+        }>(
+          "select column_name, data_type as type, is_nullable = 'YES' as nullable from information_schema.columns where table_schema = 'public' and table_name = $1 order by ordinal_position",
+          [table],
+        );
+        expect(
+          columns.rows.map((r) => [r.column_name, r.type, r.nullable]),
+          table,
+        ).toEqual(COLUMNS[table]);
+        const triggers = await client.query<{ name: string; enabled: string; args: string }>(
+          'select t.tgname as name, t.tgenabled::text as enabled, encode(t.tgargs, \'escape\') as args from pg_trigger t where t.tgrelid = $1::regclass and not t.tgisinternal order by t.tgname collate "C"',
+          [`public.${table}`],
+        );
+        expect(triggers.rows, table).toEqual([
+          { name: 'audit_delete_guard', enabled: 'O', args: '' },
+          { name: 'audit_row', enabled: 'O', args: 'id\\000' },
+          { name: 'audit_truncate', enabled: 'O', args: '' },
+        ]);
+      }
+      const index = await client.query(
+        "select 1 from pg_indexes where schemaname = 'public' and tablename = 'candidate_account' and indexname = 'candidate_account_date_of_birth_idx'",
+      );
+      expect(index.rows).toHaveLength(1);
+      const problems = await client.query(
+        'select table_name, problem from audit_trigger_problems()',
+      );
+      expect(problems.rows).toEqual([]);
+    });
+
+    const second = recordIo();
+    expect(await runCli(['migrate'], env, second)).toBe(0);
+    expect(second.lines).toContain('central: applied 0');
+
+    const admin = open(adminUrl(CENTRAL));
+    try {
+      expect(await auditTriggerProblems(admin)).toEqual([]);
+    } finally {
+      await admin.destroy();
+    }
+  });
+
+  it('TC-R1-08-02 prb_app has only the rights that it needs', async () => {
+    await world.stateC();
+    await withLogin(world, APP, CENTRAL, async (client) => {
+      const table = async (name: string, right: string): Promise<boolean> => {
+        const r = await client.query<{ ok: boolean }>('select has_table_privilege($1, $2) as ok', [
+          `public.${name}`,
+          right,
+        ]);
+        return r.rows[0]?.ok ?? false;
+      };
+      for (const name of ['duplicate_entry', 'candidate_link']) {
+        expect(await table(name, 'SELECT'), `${name} SELECT`).toBe(true);
+        expect(await table(name, 'INSERT'), `${name} INSERT`).toBe(true);
+      }
+      for (const name of TABLES) {
+        expect(await table(name, 'DELETE'), `${name} DELETE`).toBe(false);
+        expect(await table(name, 'TRUNCATE'), `${name} TRUNCATE`).toBe(false);
+      }
+      expect(await table('candidate_link', 'UPDATE'), 'candidate_link UPDATE').toBe(false);
+
+      const updatable: string[] = [];
+      for (const [column] of COLUMNS.duplicate_entry ?? []) {
+        const r = await client.query<{ ok: boolean }>(
+          "select has_column_privilege('public.duplicate_entry', $1, 'UPDATE') as ok",
+          [column],
+        );
+        if (r.rows[0]?.ok === true) updatable.push(column);
+      }
+      expect(updatable).toEqual(['status', 'decided_at', 'decided_by', 'decision_reason']);
+    });
+
+    const app = open(world.appUrl);
+    try {
+      const statements: [string, ReturnType<typeof sql>][] = [
+        ['delete', sql`delete from duplicate_entry`],
+        ['truncate', sql`truncate candidate_link`],
+        ['update link', sql`update candidate_link set linked_by = null`],
+        ['update pair', sql`update duplicate_entry set account_a = account_b`],
+      ];
+      for (const [label, statement] of statements) {
+        const result = await refusal(inTestActor(app, (trx) => statement.execute(trx)));
+        expect(result.code, label).toBe('42501');
+      }
+    } finally {
+      await app.destroy();
+    }
+
+    await withAdmin(world, CENTRAL, async (client) => {
+      const owners = await client.query<{ tablename: string; tableowner: string }>(
+        "select tablename, tableowner from pg_tables where schemaname = 'public' and tablename = any($1::text[]) order by tablename",
+        [TABLES],
+      );
+      expect(owners.rows).toHaveLength(3);
+      for (const row of owners.rows) expect(row.tableowner, row.tablename).not.toBe('prb_app');
+    });
+  });
+
+  it('TC-R1-08-03 the database refuses a pair of 1 account, a pair in the wrong order, a second row of a pair and a bad status', async () => {
+    await world.stateC();
+    const { ua, ub } = await seedPair();
+    const decided = { at: new Date().toISOString(), by: null, reason: 'sql' };
+
+    expect((await refusal(insertEntry(ua, ua, 'open'))).code, '(a)').toBe('23514');
+    expect((await refusal(insertEntry(ub, ua, 'open'))).code, '(b)').toBe('23514');
+    const entry = randomUUID();
+    await insertEntry(ua, ub, 'open', undefined, entry);
+    expect(await refusal(insertEntry(ua, ub, 'open')), '(d)').toEqual({
+      code: '23505',
+      constraint: 'duplicate_entry_pair_key',
+    });
+    expect((await refusal(insertEntry(ua, ub, 'merged'))).code, '(e)').toBe('23514');
+    expect((await refusal(insertEntry(ua, ub, 'duplicate', decided))).code, '(f)').toBe('23514');
+    const link = await refusal(
+      asMigrator((client) =>
+        client.query(
+          'insert into candidate_link (id, account_a, account_b, entry_id, linked_at, linked_by) values ($1, $2, $2, $3, now(), $4)',
+          [randomUUID(), ua, entry, randomUUID()],
+        ),
+      ),
+    );
+    expect(link.code, 'candidate_link (ua, ua)').toBe('23514');
+
+    const changes = await changesOf('duplicate_entry');
+    expect(changes.map((c) => [c.operation, c.db_user, c.new_row?.id])).toEqual([
+      ['INSERT', 'prb_migrator', entry],
+    ]);
+    expect(await changesOf('candidate_link')).toEqual([]);
+  });
+
+  it('TC-R1-08-05 a change with SQL is in the audit log with the database user, and the chain check passes', async () => {
+    await world.stateC();
+    const { ua, ub } = await seedPair();
+    const sa1 = await seedStaff();
+    const e12 = randomUUID();
+    await insertEntry(ua, ub, 'open', undefined, e12);
+
+    await asMigrator((client) =>
+      client.query(
+        "update duplicate_entry set status = 'not_duplicate', decided_at = now(), decided_by = $1, decision_reason = 'sql'",
+        [sa1],
+      ),
+    );
+    const updates = (await changesOf('duplicate_entry')).filter((c) => c.operation === 'UPDATE');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.db_user).toBe('prb_migrator');
+    expect(updates[0]?.old_row?.status).toBe('open');
+    expect(updates[0]?.new_row).toMatchObject({
+      id: e12,
+      status: 'not_duplicate',
+      decided_by: sa1,
+      decision_reason: 'sql',
+    });
+    expect(await chainProblems()).toEqual({ audit_event: 0, audit_change: 0 });
+  });
+
+  it('TC-R1-08-34 (trigger) only a new or different father name that is not null makes a work row', async () => {
+    await world.stateC();
+    const c1 = a1();
+    const c2 = a1({
+      registration_no: 'WBPRB26R0000011',
+      name: 'ANANYA MANDAL',
+      mobile: '9876500011',
+      email: 'ananya.mandal@example.test',
+    });
+    await seedAccounts([c1, c2]);
+
+    await asMigrator((client) =>
+      client.query(
+        'insert into candidate_profile (account_id, version, father_name) values ($1, 1, null)',
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'insert with null').toEqual([]);
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set father_name = 'SUBRATA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'new father').toEqual([{ account_id: c1.id, processed_at: null }]);
+    await asMigrator((client) =>
+      client.query("update candidate_profile set gender = 'female' where account_id = $1", [c1.id]),
+    );
+    expect(await workRows(), 'other column').toHaveLength(1);
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set father_name = 'SUBRATA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'the same value').toHaveLength(1);
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set father_name = 'SUBRATA MANDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'other value').toHaveLength(2);
+    await asMigrator((client) =>
+      client.query('update candidate_profile set father_name = null where account_id = $1', [
+        c1.id,
+      ]),
+    );
+    expect(await workRows(), 'null').toHaveLength(2);
+    await asMigrator((client) =>
+      client.query(
+        "insert into candidate_profile (account_id, version, father_name) values ($1, 1, 'TAPAS GHOSH')",
+        [c2.id],
+      ),
+    );
+    const rows = await workRows();
+    expect(rows.map((r) => r.account_id)).toEqual([c1.id, c1.id, c2.id]);
+    expect(rows.every((r) => r.processed_at === null)).toBe(true);
+  });
+
+  it('TC-R1-08-78 (trigger) a new or different mother name that is not null makes 1 work row', async () => {
+    await world.stateC();
+    const c1 = a1();
+    const c2 = a1({
+      registration_no: 'WBPRB26R0000011',
+      name: 'ANANYA MANDAL',
+      mobile: '9876500011',
+      email: 'ananya.mandal@example.test',
+    });
+    await seedAccounts([c1, c2]);
+    const workInserts = async (): Promise<number> =>
+      withAdmin(world, CENTRAL, async (client) => {
+        const result = await client.query<{ n: number }>(
+          "select count(*)::int as n from audit_change where table_name = 'duplicate_check_work' and operation = 'INSERT' and db_user = 'prb_migrator'",
+        );
+        return result.rows[0]?.n ?? -1;
+      });
+
+    await asMigrator((client) =>
+      client.query(
+        "insert into candidate_profile (account_id, version, father_name) values ($1, 1, 'SUBRATA MONDAL')",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'new father, no mother').toHaveLength(1);
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'new mother').toHaveLength(2);
+    expect(await workInserts(), 'the audit rows of the work rows').toBe(2);
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'the same mother').toHaveLength(2);
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set father_name = 'SUBRATA MANDAL', mother_name = 'MITA MANDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'both new in 1 statement').toHaveLength(3);
+    await asMigrator((client) =>
+      client.query('update candidate_profile set mother_name = null where account_id = $1', [
+        c1.id,
+      ]),
+    );
+    expect(await workRows(), 'mother null').toHaveLength(3);
+    await asMigrator((client) =>
+      client.query(
+        "update candidate_profile set mother_name = 'MITA MONDAL' where account_id = $1",
+        [c1.id],
+      ),
+    );
+    expect(await workRows(), 'a mother again').toHaveLength(4);
+    await asMigrator((client) =>
+      client.query(
+        "insert into candidate_profile (account_id, version, mother_name) values ($1, 1, 'RINA GHOSH')",
+        [c2.id],
+      ),
+    );
+    const rows = await workRows();
+    expect(rows.map((r) => r.account_id)).toEqual([c1.id, c1.id, c1.id, c1.id, c2.id]);
+    expect(await workInserts()).toBe(5);
+  });
+
+  it('TC-R1-08-41 (schema) a grant can have no drive, 1 time for each account and code', async () => {
+    await world.drives('drive_a');
+    const pu = await seedStaff();
+    const app = open(world.appUrl);
+    const grant = (drive: string | null, board: string | null): Promise<unknown> =>
+      inTestActor(app, (trx) =>
+        sql`insert into staff_permission_grant (id, account_id, code, drive_code, board_code, granted_at) values (${randomUUID()}, ${pu}, 'duplicate.check', ${drive}, ${board}, now())`.execute(
+          trx,
+        ),
+      );
+    try {
+      await grant(null, null);
+      expect(await refusal(grant(null, null)), 'second active').toEqual({
+        code: '23505',
+        constraint: 'staff_permission_grant_all_key',
+      });
+      expect((await refusal(grant(null, 'B1'))).code, 'no drive and a board').toBe('23514');
+      await grant('drive_a', null);
+    } finally {
+      await app.destroy();
+    }
+    const rows = await withAdmin(world, CENTRAL, async (client) => {
+      const r = await client.query<{ drive_code: string | null }>(
+        'select drive_code from staff_permission_grant order by drive_code nulls first',
+      );
+      return r.rows.map((row) => row.drive_code);
+    });
+    expect(rows).toEqual([null, 'drive_a']);
+  });
+});

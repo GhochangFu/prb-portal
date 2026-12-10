@@ -1,0 +1,338 @@
+// The duplicate queue of the admin group (R1-08, design §7, §10, §14): the list of the entries,
+// 1 entry and the decision of an entry. Each read is 1 withAudit with no data change (design §14 point 1, plan P13). An
+// answer has only the data of the task: no account UUID, no mobile number, no e-mail address and
+// no hash. A database error gives 1 log line and 500 with no detail.
+import { randomUUID } from 'node:crypto';
+import {
+  BadRequestException,
+  HttpException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
+import { findAccountIdentities, type AccountIdentity } from '@prb/accounts';
+import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import {
+  DUPLICATE_ENTRY_OBJECT_TYPE,
+  decideEntry,
+  findEntry,
+  insertLink,
+  listEntries,
+  type DuplicateDecision,
+  type DuplicateEntry,
+  type DuplicateStatus,
+  type MatchFields,
+} from '@prb/duplicates';
+import { CodedHttpException, LOGGER } from '@prb/http';
+import { readParentNames, type ParentNames } from '@prb/profile';
+import { findStaffById, type StaffAccount } from '@prb/staff';
+import type { Transaction } from 'kysely';
+import type { Logger } from 'pino';
+import type { AuditAction } from '../audit/request-audit.js';
+import type { StaffRuntime } from '../staff/staff.runtime.js';
+import { STAFF_RUNTIME } from '../staff/tokens.js';
+import { decodeCursor, encodeCursor } from './cursor.js';
+import type { ListQueryDto } from './duplicate.dto.js';
+
+export const DEFAULT_LIMIT = 50;
+
+export interface DuplicateCall {
+  actor: StaffAccount;
+  auditOf: (action: AuditAction) => AuditContext;
+  requestId: string | null;
+}
+
+export interface QueueAccount {
+  registrationNo: string;
+  name: string;
+  fatherName: string | null;
+  motherName: string | null;
+}
+
+export interface QueueItem {
+  id: string;
+  status: DuplicateStatus;
+  detectedAt: string; // ISO 8601
+  score: number;
+  accounts: [QueueAccount, QueueAccount]; // in the order of registrationNo
+}
+
+export interface QueuePage {
+  items: QueueItem[];
+  nextCursor: string | null;
+}
+
+export interface EntryAccount extends QueueAccount {
+  dateOfBirth: string;
+  registeredAt: string;
+}
+
+export interface EntryView {
+  id: string;
+  status: DuplicateStatus;
+  detectedAt: string;
+  score: number;
+  fields: MatchFields;
+  accounts: [EntryAccount, EntryAccount];
+  decision: {
+    decision: DuplicateDecision;
+    reason: string;
+    decidedAt: string;
+    decidedBy: { name: string };
+  } | null;
+}
+
+export interface DecisionResult {
+  id: string;
+  status: DuplicateDecision;
+  decidedAt: string; // ISO 8601
+}
+
+// The longest reason of a decision, in code points.
+export const MAX_REASON = 1000;
+
+export function duplicateNotFound(): CodedHttpException {
+  return new CodedHttpException(404, 'duplicate_not_found');
+}
+
+// The 2 accounts of an entry, in the order of the registration number.
+function accountsOf(
+  entry: DuplicateEntry,
+  identities: ReadonlyMap<string, AccountIdentity>,
+): [AccountIdentity, AccountIdentity] {
+  const a = identities.get(entry.accountA);
+  const b = identities.get(entry.accountB);
+  if (a === undefined || b === undefined) throw new Error('duplicate_account_missing');
+  return a.registrationNo <= b.registrationNo ? [a, b] : [b, a];
+}
+
+interface AccountsOf {
+  identities: Map<string, AccountIdentity>;
+  parents: Map<string, ParentNames>;
+}
+
+// The accounts of the entries and the names of their parents (the read functions of
+// @prb/accounts and @prb/profile: no SQL on their tables here).
+async function accountsOfEntries(
+  trx: Transaction<unknown>,
+  entries: readonly DuplicateEntry[],
+): Promise<AccountsOf> {
+  const ids = [...new Set(entries.flatMap((entry) => [entry.accountA, entry.accountB]))];
+  const found = await findAccountIdentities(trx, ids);
+  return {
+    identities: new Map(found.map((identity) => [identity.id, identity])),
+    parents: await readParentNames(trx, ids),
+  };
+}
+
+const queueAccount = (
+  identity: AccountIdentity,
+  parents: ReadonlyMap<string, ParentNames>,
+): QueueAccount => ({
+  registrationNo: identity.registrationNo,
+  name: identity.name,
+  fatherName: parents.get(identity.id)?.fatherName ?? null,
+  motherName: parents.get(identity.id)?.motherName ?? null,
+});
+
+// The entry ID as PostgreSQL stores it (lower case). ParseUUIDPipe of the controller also accepts
+// capital letters (planner decision P16); the audit event, the answer and the log line use the
+// stored form, so that a search of the audit log by the entry ID finds them.
+function storedIdOf(pathId: string): string {
+  return pathId.toLowerCase();
+}
+
+@Injectable()
+export class DuplicateService {
+  constructor(
+    @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
+  ) {}
+
+  // 400 for a cursor that is changed, broken or of another status. 1 audit event
+  // duplicate.list_read.
+  list(call: DuplicateCall, query: ListQueryDto): Promise<QueuePage> {
+    return this.guarded(call, async () => {
+      const status = (query.status ?? 'open') as DuplicateStatus;
+      const limit = query.limit === undefined ? DEFAULT_LIMIT : Number(query.limit);
+      const position = query.cursor === undefined ? null : decodeCursor(query.cursor, status);
+      if (position === undefined) throw new BadRequestException();
+      const context = call.auditOf({
+        action: 'duplicate.list_read',
+        objectType: DUPLICATE_ENTRY_OBJECT_TYPE,
+      });
+      return withAudit(this.runtime.db, context, async (trx) => {
+        const rows = await listEntries(trx, {
+          status,
+          limit: limit + 1,
+          ...(position === null
+            ? {}
+            : { after: { detectedAtText: position.detectedAtText, id: position.id } }),
+        });
+        const page = rows.slice(0, limit);
+        const { identities, parents } = await accountsOfEntries(trx, page);
+        const items = page.map((entry): QueueItem => {
+          const [a, b] = accountsOf(entry, identities);
+          return {
+            id: entry.id,
+            status: entry.status,
+            detectedAt: entry.detectedAt.toISOString(),
+            score: entry.score,
+            accounts: [queueAccount(a, parents), queueAccount(b, parents)],
+          };
+        });
+        const last = page.at(-1);
+        const nextCursor =
+          rows.length > limit && last !== undefined
+            ? encodeCursor({ status, detectedAtText: last.detectedAtText, id: last.id })
+            : null;
+        return { items, nextCursor };
+      });
+    });
+  }
+
+  // 404 duplicate_not_found (no audit row). 1 audit event duplicate.read. The accounts have their
+  // current values.
+  get(call: DuplicateCall, pathId: string): Promise<EntryView> {
+    const id = storedIdOf(pathId);
+    return this.guarded(call, async () => {
+      const context = call.auditOf({
+        action: 'duplicate.read',
+        objectType: DUPLICATE_ENTRY_OBJECT_TYPE,
+        objectId: id,
+      });
+      return withAudit(this.runtime.db, context, async (trx) => {
+        const entry = await findEntry(trx, id);
+        if (entry === undefined) throw duplicateNotFound();
+        const { identities, parents } = await accountsOfEntries(trx, [entry]);
+        const pair = accountsOf(entry, identities);
+        const [a, b] = pair.map((identity): EntryAccount => ({
+          ...queueAccount(identity, parents),
+          dateOfBirth: identity.dateOfBirth,
+          registeredAt: identity.registeredAt.toISOString(),
+        })) as [EntryAccount, EntryAccount];
+        return {
+          id: entry.id,
+          status: entry.status,
+          detectedAt: entry.detectedAt.toISOString(),
+          score: entry.score,
+          fields: entry.fields,
+          accounts: [a, b],
+          decision: await this.decisionOf(trx, entry),
+        };
+      });
+    });
+  }
+
+  // 422 reason_required, 422 reason_too_long, 404 duplicate_not_found, 409
+  // duplicate_already_decided. The decision, the link (for duplicate) and the audit event are 1
+  // transaction. The 2 accounts of the link come only from the stored entry. A match never blocks
+  // the candidate: no account, profile or session changes.
+  decide(
+    call: DuplicateCall,
+    pathId: string,
+    input: { decision: DuplicateDecision; reason?: string | null | undefined },
+  ): Promise<DecisionResult> {
+    const id = storedIdOf(pathId);
+    return this.guarded(call, async () => {
+      const { decision, reason } = input;
+      if (reason === undefined || reason === null || reason.trim() === '') {
+        throw new CodedHttpException(422, 'reason_required');
+      }
+      if (Array.from(reason).length > MAX_REASON) {
+        throw new CodedHttpException(422, 'reason_too_long');
+      }
+      const at = this.runtime.now();
+      const context = call.auditOf({
+        action: 'duplicate.decide',
+        objectType: DUPLICATE_ENTRY_OBJECT_TYPE,
+        objectId: id,
+        oldValue: { status: 'open' },
+        newValue: { status: decision },
+        reason,
+        reasonRequired: true,
+      });
+      await withAudit(
+        this.runtime.db,
+        context,
+        async (trx) => {
+          const entry = await decideEntry(trx, {
+            id,
+            decision,
+            decidedBy: call.actor.id,
+            reason,
+            now: at,
+          });
+          if (entry === 'not_found') throw duplicateNotFound();
+          if (entry === 'already_decided') {
+            throw new CodedHttpException(409, 'duplicate_already_decided');
+          }
+          if (decision === 'duplicate') {
+            await insertLink(trx, {
+              id: randomUUID(),
+              accountA: entry.accountA,
+              accountB: entry.accountB,
+              entryId: entry.id,
+              linkedBy: call.actor.id,
+              now: at,
+            });
+          }
+        },
+        { isolationLevel: 'read committed' },
+      );
+      this.logger.info(
+        {
+          event: 'duplicate_decided',
+          entryId: id,
+          decision,
+          actorId: call.actor.id,
+          requestId: call.requestId,
+        },
+        'duplicate decided',
+      );
+      return { id, status: decision, decidedAt: at.toISOString() };
+    });
+  }
+
+  private async decisionOf(
+    trx: Transaction<unknown>,
+    entry: DuplicateEntry,
+  ): Promise<EntryView['decision']> {
+    if (
+      entry.status === 'open' ||
+      entry.decidedAt === null ||
+      entry.decidedBy === null ||
+      entry.decisionReason === null
+    ) {
+      return null;
+    }
+    const staff = await findStaffById(trx, entry.decidedBy);
+    if (staff === undefined) throw new Error('duplicate_decider_missing');
+    return {
+      decision: entry.status,
+      reason: entry.decisionReason,
+      decidedAt: entry.decidedAt.toISOString(),
+      decidedBy: { name: staff.name },
+    };
+  }
+
+  // An HttpException goes to the caller. Each other error gives 1 log line (no value of a row)
+  // and 500.
+  private async guarded<T>(call: DuplicateCall, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(
+        {
+          event: 'duplicate_admin_error',
+          ...errorFields(error),
+          accountId: call.actor.id,
+          requestId: call.requestId,
+        },
+        'duplicate admin error',
+      );
+      throw new InternalServerErrorException();
+    }
+  }
+}

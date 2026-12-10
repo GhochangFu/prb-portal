@@ -1,0 +1,368 @@
+// The full API flows of the duplicate check over HTTP (R1-08, plan P21: e2e is an API flow with no
+// browser). C, O and M listen on free ports of 127.0.0.1, and each step is a fetch. The duplicate
+// check job runs as the worker runs it: a timer calls runDuplicateCheckJob each 200 ms. The apps
+// use the fake clock of the world, so that the TOTP code comes from the test.
+import type { AddressInfo, Server } from 'node:net';
+import { checkAuditChain, type AuditTable } from '@prb/audit';
+import { runDuplicateCheckJob } from '@prb/duplicates';
+import { describe, expect, it } from 'vitest';
+import {
+  fetchSender,
+  registrationFlow,
+  type Answer,
+  type FlowContext,
+  type Send,
+} from '../account-flows.js';
+import { P1, SESSION } from '../account-world.js';
+import {
+  DUPLICATES,
+  ORIGIN_M,
+  R1,
+  useDuplicateWorld,
+  type DuplicateWorld,
+  type Seeded,
+} from '../duplicate-world.js';
+import { PROFILE } from '../profile-world.js';
+import {
+  IPA,
+  PENDING_COOKIE,
+  PENDING_SET_COOKIE,
+  SECOND_FACTOR,
+  SESSION as STAFF_SESSION,
+  SESSION_SET_COOKIE,
+  STAFF_COOKIE,
+  UA,
+  code,
+  stepOf,
+} from '../staff-world.js';
+
+const world = useDuplicateWorld();
+
+const CENTRAL = 'prb_central';
+const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
+const JOB_EVERY_MS = 200;
+const WAIT_EVERY_MS = 100;
+const WAIT_MS = 10_000;
+const FLOW_TIMEOUT_MS = 120_000;
+
+// The 2 registrations of 1 person of the Review Focus line 4.
+const RAHAMAN = [
+  {
+    name: 'Sk. Rahaman',
+    dateOfBirth: '1999-01-31',
+    mobile: '9876500002',
+    email: 'rahaman@example.test',
+    father: 'Abdul Karim',
+    ip: '203.0.113.21',
+  },
+  {
+    name: 'Shaikh Rahman',
+    dateOfBirth: '1999-01-31',
+    mobile: '9876500003',
+    email: 'shaikh.rahman@example.test',
+    father: 'ABDUL KARIM',
+    ip: '203.0.113.22',
+  },
+] as const;
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// The address of an app that listens on a free port of 127.0.0.1.
+async function baseOf(
+  app: { listen(port: number, host: string): Promise<unknown> },
+  server: () => unknown,
+): Promise<string> {
+  await app.listen(0, '127.0.0.1');
+  const address = (server() as Server).address() as AddressInfo;
+  return `http://127.0.0.1:${String(address.port)}`;
+}
+
+// A send of the candidate group with its own IP address.
+function from(send: Send, ip: string): Send {
+  return (method, path, options = {}) => send(method, path, { ...options, ip: options.ip ?? ip });
+}
+
+// A send to M with fetch: the Origin of the console and X-Forwarded-For IPA. Gives the status, the
+// body and the Set-Cookie texts.
+interface MAnswer {
+  status: number;
+  body: unknown;
+  cookies: string[];
+}
+type MSend = (
+  method: 'get' | 'post',
+  path: string,
+  options?: { body?: unknown; cookie?: string },
+) => Promise<MAnswer>;
+
+function mSender(base: string): MSend {
+  return async (method, path, options = {}) => {
+    const headers: Record<string, string> = {
+      'X-Forwarded-For': IPA,
+      'User-Agent': UA,
+      Origin: ORIGIN_M,
+    };
+    if (options.cookie !== undefined) headers.Cookie = options.cookie;
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`${base}${path}`, {
+      method: method.toUpperCase(),
+      headers,
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    });
+    const text = await res.text();
+    const json = (res.headers.get('content-type') ?? '').includes('application/json');
+    return {
+      status: res.status,
+      body: json ? (JSON.parse(text) as unknown) : {},
+      cookies: res.headers.getSetCookie(),
+    };
+  };
+}
+
+// The token of the Set-Cookie text that matches the pattern.
+function tokenOf(res: MAnswer, pattern: RegExp): string {
+  const tokens = res.cookies.map((text) => pattern.exec(text)?.[1]).filter((t) => t !== undefined);
+  expect(tokens).toHaveLength(1);
+  return tokens[0] ?? '';
+}
+
+// The staff login over HTTP: the password, then the TOTP code of the clock. Gives the Cookie text.
+async function staffLogin(w: DuplicateWorld, m: MSend, seeded: Seeded): Promise<string> {
+  const first = await m('post', STAFF_SESSION, {
+    body: { email: seeded.account.email, password: seeded.password },
+  });
+  expect(first.status).toBe(200);
+  const pending = `${PENDING_COOKIE}=${tokenOf(first, PENDING_SET_COOKIE)}`;
+  const secret = seeded.totpSecret;
+  if (secret === null) throw new Error('the account has no 2FA');
+  const second = await m('post', SECOND_FACTOR, {
+    body: { code: code(secret, stepOf(w.now().getTime())) },
+    cookie: pending,
+  });
+  expect(second.status).toBe(204);
+  return `${STAFF_COOKIE}=${tokenOf(second, SESSION_SET_COOKIE)}`;
+}
+
+// The duplicate check job each 200 ms, as the worker runs it. stop() ends the timer and waits for
+// a running job.
+function startJob(w: DuplicateWorld): { stop(): Promise<void> } {
+  let running: Promise<unknown> = Promise.resolve();
+  let busy = false;
+  const timer = setInterval(() => {
+    if (busy) return;
+    busy = true;
+    running = runDuplicateCheckJob({
+      centralDatabaseUrl: w.pg.appUrl,
+      logger: w.workerLog,
+      now: () => w.now(),
+    }).finally(() => {
+      busy = false;
+    });
+  }, JOB_EVERY_MS);
+  return {
+    async stop() {
+      clearInterval(timer);
+      await running.catch(() => undefined);
+    },
+  };
+}
+
+// Waits until the worker has no work item: reads duplicate_check_work each 100 ms, at most 10 s.
+async function workerDone(w: DuplicateWorld): Promise<void> {
+  const deadline = Date.now() + WAIT_MS;
+  for (;;) {
+    const pending = await w.central(
+      async (c) =>
+        (
+          await c.query<{ n: number }>(
+            'select count(*)::int as n from public.duplicate_check_work where processed_at is null',
+          )
+        ).rows[0]?.n ?? 0,
+    );
+    if (pending === 0) return;
+    if (Date.now() > deadline) throw new Error('the worker did not process the work items');
+    await pause(WAIT_EVERY_MS);
+  }
+}
+
+// PUT /candidate/v1/profile/personal with the father, as the first save of the profile.
+async function saveFather(
+  c: Send,
+  cookie: string,
+  fatherName: string,
+  version = 0,
+): Promise<Answer> {
+  return c('put', `${PROFILE}/personal`, {
+    cookie,
+    body: { version, fatherName, motherName: 'MITA MONDAL', gender: 'female', category: 'UR' },
+  });
+}
+
+async function expectChainOk(w: DuplicateWorld): Promise<void> {
+  await w.pg.link();
+  for (const table of TABLES) {
+    const result = await checkAuditChain({ url: w.pg.appUrl, database: CENTRAL, table });
+    expect(result, table).toMatchObject({ status: 'ok', firstBrokenSeq: null, reason: null });
+  }
+}
+
+interface QueueItemBody {
+  id: string;
+  accounts: { registrationNo: string }[];
+}
+
+describe('the full API flows of the duplicate check', () => {
+  it(
+    'TC-R1-08-74 register 2 accounts of 1 person, see the entry in the queue, confirm the duplicate',
+    async () => {
+      const w = world();
+      w.at(0);
+      let clock = 0;
+      await w.startW();
+      const o = await w.o();
+      const cApp = await w.c();
+      const ctx: FlowContext = {
+        w,
+        c: fetchSender(await baseOf(cApp.app, () => cApp.app.getHttpServer())),
+        o: fetchSender(await baseOf(o.app, () => o.app.getHttpServer())),
+        pause: (seconds) => {
+          clock += seconds;
+          w.at(clock);
+          return Promise.resolve();
+        },
+      };
+      const job = startJob(w);
+      try {
+        const numbers: string[] = [];
+        for (const person of RAHAMAN) {
+          const c = from(ctx.c, person.ip);
+          const own: FlowContext = { ...ctx, c, o: from(ctx.o, person.ip) };
+          const { registrationNumber, cookie } = await registrationFlow(own, person);
+          numbers.push(registrationNumber);
+          const saved = await saveFather(c, cookie, person.father);
+          expect([200, 201]).toContain(saved.status);
+        }
+        await workerDone(w);
+
+        const staff = await w.staff('PU4');
+        clock += 30;
+        w.at(clock);
+        const admin = await w.admin();
+        const m = mSender(await baseOf(admin.app, () => admin.server));
+        const cookie = await staffLogin(w, m, staff);
+
+        const list = await m('get', DUPLICATES, { cookie });
+        expect(list.status).toBe(200);
+        const items = (list.body as { items: QueueItemBody[] }).items;
+        expect(items).toHaveLength(1);
+        const [item] = items;
+        if (item === undefined) throw new Error('no item');
+        expect(item.accounts.map((a) => a.registrationNo).sort()).toStrictEqual(
+          [...numbers].sort(),
+        );
+
+        const entry = await m('get', `${DUPLICATES}/${item.id}`, { cookie });
+        expect(entry.status).toBe(200);
+        expect((entry.body as { fields: unknown }).fields).toStrictEqual({
+          name: true,
+          dateOfBirth: true,
+          fatherName: true,
+          motherName: true,
+        });
+
+        const decided = await m('post', `${DUPLICATES}/${item.id}/decision`, {
+          cookie,
+          body: { decision: 'duplicate', reason: R1 },
+        });
+        expect(decided.status).toBe(200);
+        expect((decided.body as { status: string }).status).toBe('duplicate');
+
+        for (const [index, person] of RAHAMAN.entries()) {
+          const login = await ctx.c('post', SESSION, {
+            body: { login: numbers[index], password: P1 },
+            ip: person.ip,
+          });
+          expect(login.status).toBe(200);
+        }
+      } finally {
+        await job.stop();
+      }
+
+      await expectChainOk(w);
+      const events = await w.central(
+        async (c) =>
+          (
+            await c.query<{ action: string; new_value: unknown }>(
+              'select action, new_value from public.audit_event order by id',
+            )
+          ).rows,
+      );
+      const wanted: [string, ((value: unknown) => boolean) | null][] = [
+        ['account.register', null],
+        ['account.register', null],
+        ['duplicate.check', (value) => (value as { entries?: unknown } | null)?.entries === 1],
+        ['staff.login', null],
+        ['duplicate.decide', null],
+      ];
+      let next = 0;
+      for (const event of events) {
+        const want = wanted[next];
+        if (want === undefined) break;
+        if (event.action === want[0] && (want[1] === null || want[1](event.new_value))) next += 1;
+      }
+      expect(next, 'the sub-sequence of the audit actions').toBe(wanted.length);
+    },
+    FLOW_TIMEOUT_MS,
+  );
+
+  it(
+    'TC-R1-08-75 a pair that is not a duplicate does not come back to the queue',
+    async () => {
+      const w = world();
+      w.at(0);
+      const job = startJob(w);
+      try {
+        await w.candidate('C1');
+        const c2 = await w.candidate('C2');
+        await workerDone(w);
+        const cApp = await w.c();
+        const c = fetchSender(await baseOf(cApp.app, () => cApp.app.getHttpServer()));
+
+        const staff = await w.staff('PU4');
+        const admin = await w.admin();
+        const m = mSender(await baseOf(admin.app, () => admin.server));
+        const cookie = await staffLogin(w, m, staff);
+        const open = await m('get', `${DUPLICATES}?status=open`, { cookie });
+        expect(open.status).toBe(200);
+        const items = (open.body as { items: QueueItemBody[] }).items;
+        expect(items).toHaveLength(1);
+        const id = items[0]?.id ?? '';
+
+        const decided = await m('post', `${DUPLICATES}/${id}/decision`, {
+          cookie,
+          body: { decision: 'not_duplicate', reason: 'Different persons: different photos' },
+        });
+        expect(decided.status).toBe(200);
+
+        const row = await w.profileRow(c2.account.id);
+        const version = typeof row?.version === 'number' ? row.version : 0;
+        const saved = await saveFather(c, c2.cookie, 'SUBRATA MONDAL', version);
+        expect(saved.status).toBe(200);
+        await workerDone(w);
+
+        const after = await m('get', `${DUPLICATES}?status=open`, { cookie });
+        expect(after.status).toBe(200);
+        expect((after.body as { items: unknown[] }).items).toStrictEqual([]);
+        const notDuplicate = await m('get', `${DUPLICATES}?status=not_duplicate`, { cookie });
+        expect(notDuplicate.status).toBe(200);
+        expect((notDuplicate.body as { items: unknown[] }).items).toHaveLength(1);
+        expect(await w.links()).toHaveLength(0);
+      } finally {
+        await job.stop();
+      }
+    },
+    FLOW_TIMEOUT_MS,
+  );
+});

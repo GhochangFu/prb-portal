@@ -4,6 +4,7 @@ import { ContactChangeModule } from './account/contact-change/contact-change.mod
 import { PasswordResetModule } from './account/password-reset/password-reset.module.js';
 import { PasswordModule } from './account/password/password.module.js';
 import { RegistrationModule } from './account/registration/registration.module.js';
+import { DuplicateModule } from './duplicate/duplicate.module.js';
 import { MastersModule } from './masters/masters.module.js';
 import { AdminMetaModule, CandidateMetaModule } from './meta/meta.controller.js';
 import { ProfileModule } from './profile/profile.module.js';
@@ -21,5 +22,5 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     MastersModule,
     ProfileModule,
   ],
-  admin: [AdminMetaModule],
+  admin: [AdminMetaModule, DuplicateModule],
 };
