@@ -112,7 +112,9 @@ intent of each test case stays.
   `application_draft`, object ID the account ID of the candidate. A save audits only the stored
   values that it changes: the fields of the section, and a value that the save removes elsewhere
   (a field of another section that `showIf` now hides, or a field that the configuration no longer
-  has). `old_value` and `new_value` keep the key `section` of the saved section.
+  has). `old_value` and `new_value` keep the key `section` of the saved section. The start event
+  has `new_value` `{ driveCode, configVersion, values }` with the values that the draft starts
+  with.
 - **Profile values in the row (planner decision P1, TC-R1-14-48).** The plan changes the proposal
   of TC-R1-14-48: `field_values` holds the profile values of the form too, as the candidate
   confirmed them at the last save of their section. The read and the save still read the profile
@@ -127,7 +129,9 @@ intent of each test case stays.
   `complete`. Where a row says `complete` `true`, read `state` `complete`; `complete` `false` is one
   of the 2 other states. A section is `complete` when it was saved, it has no field error, and the
   profile values of the section are the values of its last save (TC-R1-14-14). A profile field
-  that `showIf` hides is not stored and is not compared.
+  that `showIf` hides is not stored and is not compared. A stored value that the profile no longer
+  allows (a stored `C` when the profile is now OBC on a drive with `A` and `B`) is not used: the
+  section is `incomplete` and asks the value again.
 - **Allowed options (Q9).** `allowedOptions` in the DV stays: for a past drive with `A` and `B`
   and no `O`, `allowedOptions.category` is `["A","B"]` for an OBC candidate; another code gives
   `not_in_list`.
