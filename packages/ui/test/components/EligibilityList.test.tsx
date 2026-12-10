@@ -58,6 +58,28 @@ describe('EligibilityList', () => {
     expect(textOf(host.querySelector('.rb-rule-no'))).toBe('শর্ত পূরণ হয়নি');
   });
 
+  it('TC-R1-38-73 (d) the unknown state: the info icon and the words of eligible.unknown', () => {
+    const unknownRow = {
+      rule: 'Age on 1 January 2024: 18 to 27 years',
+      result: 'unknown',
+      value: 'You are 28 years 6 months 17 days',
+    } as const;
+    const host = markup(<EligibilityList rows={[unknownRow]} />);
+    const group = host.querySelector('dl > div');
+    const unknown = group?.querySelector('dd > span.rb-rule-unknown');
+    expect(unknown).not.toBeNull();
+    expect(unknown?.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(unknown?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(textOf(unknown)).toBe('Checked in the application form');
+    expect(textOf(group?.querySelector('dd'))).toContain(unknownRow.value);
+    expect(group?.querySelector('.rb-badge')).toBeNull();
+    expect(group?.querySelector('.rb-rule-ok')).toBeNull();
+    expect(group?.querySelector('.rb-rule-no')).toBeNull();
+
+    const bn = markup(<EligibilityList rows={[unknownRow]} lang="bn" />);
+    expect(textOf(bn.querySelector('.rb-rule-unknown'))).toBe('আবেদনপত্রে যাচাই করা হবে');
+  });
+
   it('TC-R1-38-73 (fixture) the eligibility-list fixture', () => {
     const host = markup(contentFixtures['eligibility-list']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('dl .rb-rule-ok')).not.toBeNull();

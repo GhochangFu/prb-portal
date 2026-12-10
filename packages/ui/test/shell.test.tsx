@@ -221,7 +221,7 @@ describe('PortalHeader', () => {
     expect(texts(links)).toEqual(['Home', 'Advertisements', 'How to apply', 'FAQs']);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/',
-      '/advertisements',
+      '/drives',
       '/help#how',
       '/help#faq',
     ]);
@@ -287,7 +287,7 @@ describe('PortalHeader', () => {
     ]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/dashboard',
-      '/advertisements',
+      '/drives',
       '/applications',
       '/admit-cards',
       '/profile',
@@ -318,7 +318,7 @@ describe('PortalHeader', () => {
     expect(texts(links)).toEqual(['ড্যাশবোর্ড', 'বিজ্ঞপ্তি', 'আমার আবেদন', 'অ্যাডমিট কার্ড', 'প্রোফাইল']);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/bn/dashboard',
-      '/bn/advertisements',
+      '/bn/drives',
       '/bn/applications',
       '/bn/admit-cards',
       '/bn/profile',
