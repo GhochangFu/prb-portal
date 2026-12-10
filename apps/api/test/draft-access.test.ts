@@ -224,6 +224,7 @@ describe('the access checks of the application draft routes', () => {
         expect(lines).toHaveLength(1);
         expect(lines[0]).toMatchObject({ accountId: p1.id, driveCode: DBW });
         expect(typeof lines[0]?.errorName).toBe('string');
+        expect(lines[0]?.errorCode).toEqual(expect.any(String));
         const line = JSON.stringify(lines[0]);
         for (const part of forbidden) {
           expect(res.text).not.toContain(part);

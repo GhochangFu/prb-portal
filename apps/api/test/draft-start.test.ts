@@ -366,10 +366,28 @@ describe('the start of an application draft', () => {
     await refused(p2.cookie, DBW, 'not_eligible');
 
     const p5 = await cand(w, c, P5);
-    expect((await start(c, p5.cookie, DBW)).status).toBe(201);
+    const p5Start = await start(c, p5.cookie, DBW);
+    expect(p5Start.status).toBe(201);
+    // The advisory result: unknown, the age depends on the claim answers of the form.
+    const p5Rules = bodyOf(p5Start).eligibility as {
+      overall: string;
+      rules: { ruleId: string; outcome: string; reason: string | null }[];
+    };
+    expect(p5Rules.overall).toBe('unknown');
+    expect(p5Rules.rules.find((rule) => rule.ruleId === 'age')).toMatchObject({
+      outcome: 'unknown',
+      reason: 'depends_on_form',
+    });
 
     const p3 = await cand(w, c, P3);
-    expect((await start(c, p3.cookie, 'wbp_si_2024')).status).toBe(201);
+    const p3Start = await start(c, p3.cookie, 'wbp_si_2024');
+    expect(p3Start.status).toBe(201);
+    const p3Rules = bodyOf(p3Start).eligibility as {
+      overall: string;
+      rules: { ruleId: string; outcome: string }[];
+    };
+    expect(p3Rules.overall).toBe('unknown');
+    expect(p3Rules.rules.find((rule) => rule.ruleId === 'post_gender')?.outcome).toBe('unknown');
 
     // The account (b) of TC-R1-13-22: personal only.
     const b = await bare(w, c, '1995-06-15');
