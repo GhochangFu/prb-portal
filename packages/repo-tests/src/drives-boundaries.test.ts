@@ -1,6 +1,7 @@
 // R1-10 (design §16, C10): only the command `drive-config record` with the migration login creates
-// a drive or records a configuration version. The API, OTP and worker sources use at most the read
-// subpath `@prb/drive-config/read`. The rule package `@prb/drives` does not use the database.
+// a drive or records a configuration version. The API, OTP and worker sources use at most the
+// subpaths `@prb/drive-config/read` and `@prb/drive-config/publish` (R1-29). The rule package
+// `@prb/drives` does not use the database.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { loadConfig } from '@prb/config';
@@ -18,8 +19,8 @@ const FORBIDDEN_WORDS = [
   'MIGRATION_DATABASE_URL',
 ];
 
-// An import of @prb/drive-config without the subpath /read (also another subpath).
-const FULL_IMPORT = /@prb\/drive-config(?!\/read['"`])/;
+// An import of @prb/drive-config without the subpath /read or /publish (also another subpath).
+const FULL_IMPORT = /@prb\/drive-config(?!\/(?:read|publish)['"`])/;
 
 // The route decorators of NestJS and the text in their brackets.
 const ROUTE_DECORATOR = /@(?:Controller|Get|Post|Put|Patch|Delete|All|Options|Head)\(([^)]*)\)/g;
