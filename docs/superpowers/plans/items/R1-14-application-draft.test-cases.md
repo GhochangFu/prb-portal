@@ -109,8 +109,15 @@ intent of each test case stays.
   `version`). A draft writes no `application` row, no `summary_outbox` row and no
   `candidate_summary` row. R1-16 makes the application at the final submit.
 - **Audit.** The actions are `application.draft_started` and `application.draft_saved`, object type
-  `application_draft`, object ID the account ID of the candidate. A save audits only the changed
-  fields of the section.
+  `application_draft`, object ID the account ID of the candidate. A save audits only the stored
+  values that it changes: the fields of the section, and a value that the save removes elsewhere
+  (a field of another section that `showIf` now hides, or a field that the configuration no longer
+  has). `old_value` and `new_value` keep the key `section` of the saved section.
+- **Profile values in the row (planner decision P1, TC-R1-14-48).** The plan changes the proposal
+  of TC-R1-14-48: `field_values` holds the profile values of the form too, as the candidate
+  confirmed them at the last save of their section. The read and the save still read the profile
+  again (L4); a profile value that differs from the stored one makes its section `incomplete`
+  (TC-R1-14-14). See the owner question OQ6 of the plan.
 - **Error items (fact 3).** A `422` `draft_invalid` item is `{ "path", "fieldId", "code", "params" }`
   with no text. Where TC-R1-14-18 to -21 check `message.en` or `message.bn`, the check is on the
   text that the portal makes from `apply.error.<code>` of `packages/ui/i18n` and the field label of
@@ -119,7 +126,8 @@ intent of each test case stays.
 - **Section state.** In the DV, each section has `state`: `not_started`, `incomplete` or
   `complete`. Where a row says `complete` `true`, read `state` `complete`; `complete` `false` is one
   of the 2 other states. A section is `complete` when it was saved, it has no field error, and the
-  profile values of the section are the values of its last save (TC-R1-14-14).
+  profile values of the section are the values of its last save (TC-R1-14-14). A profile field
+  that `showIf` hides is not stored and is not compared.
 - **Allowed options (Q9).** `allowedOptions` in the DV stays: for a past drive with `A` and `B`
   and no `O`, `allowedOptions.category` is `["A","B"]` for an OBC candidate; another code gives
   `not_in_list`.

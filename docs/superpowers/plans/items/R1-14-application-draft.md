@@ -119,7 +119,14 @@ The lead agent can change one. Then the lead agent tells the test designer.
 
 Not changed: `.github/workflows/ci.yml`, `packages/config`, `apps/api/src/app.factory.ts`,
 `main.ts`, `apps/console`, the R1-06 account code, the publish code of `@prb/drive-config`,
-`apps/portal/i18n/account.*.json`, the components of `@prb/ui`.
+`apps/portal/i18n/account.*.json`.
+
+Change after the item gate (P12 is narrowed): the accessibility review of the gate found problems
+that only `@prb/ui` can fix, so `@prb/ui` gets small backward-compatible changes. `DateOfBirth`
+gets optional `hint` and `autoComplete` props (a service date is not a birth date, WCAG 1.3.5);
+`pageTitle` gets an optional `lang` (the Bengali error prefix); `.rb-choice` gets the 48 px
+minimum of the design system (this also applies to the radios of the profile forms);
+`.rb-declare-check` keeps its box at the top of a long label. `FormStepFrame` is not changed.
 
 ## Test case → task
 
