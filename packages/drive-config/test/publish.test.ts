@@ -33,6 +33,7 @@ import {
   storeRecheck,
 } from '../src/publish-entry.js';
 import type { ApplicationSource, RecheckMarker } from '../src/publish-entry.js';
+import { PublishNeedsReadCommitted } from '../src/publish/store.js';
 import { listReadyDrives } from '../src/read-entry.js';
 import type { CentralTables } from '../src/tables.js';
 import {
@@ -811,7 +812,7 @@ describe('2 requests at the same time on 1 drive', () => {
               now: NOW,
             }),
           ),
-      ).rejects.toThrow('publish_needs_read_committed');
+      ).rejects.toBeInstanceOf(PublishNeedsReadCommitted);
     }
     expect(await publishRow(CODE, 2)).toBeUndefined();
   });
