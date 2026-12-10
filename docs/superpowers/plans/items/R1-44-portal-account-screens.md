@@ -166,15 +166,16 @@ Task 3 (texts) ────────┼─> Task 5 (API) ────┼─> 
 
 ## Commands
 
-`E2E_ENV` in this session (no Docker; PostgreSQL 16 and Redis 7 run):
+`E2E_ENV` in this session (lead update: Docker runs, so the e2e services use Testcontainers as in R1-12; the opt-in switch for servers that run is NOT built):
 
 ```sh
 export PATH=/opt/node24/bin:$PATH
-export TEST_POSTGRES_URL=postgres://postgres:test@localhost:5432/postgres
+export TEST_POSTGRES_URL=postgres://postgres:test@localhost:5432/postgres   # unit and integration tests only
 export TEST_REDIS_URL=redis://localhost:6379
-export PRB_E2E_USE_TEST_SERVERS=1          # Task 1 adds this switch
-export PLAYWRIGHT_CHROMIUM_PATH=<the path of the Chromium in /opt/pw-browsers>
+export PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium
 ```
+
+- Only 1 process at a time can run `next build` of the portal or a Playwright run (fixed ports 3100 to 3105). Wrap each in `flock /tmp/prb-e2e.lock <command>`.
 
 - 1 unit test file: `pnpm --filter portal exec vitest run test/<file>.test.ts`
 - All unit tests of the portal with coverage: `pnpm --filter portal test`
