@@ -2,7 +2,7 @@
 // lib/candidate-api.client.ts are the only files of the portal that call C. Each call sends only
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
 import 'server-only';
-import type { DriveListResponse } from '@prb/eligibility';
+import { parseDriveListResponse, type DriveListResponse } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import { candidateApiUrl } from './portal-env';
 
@@ -49,7 +49,9 @@ export async function loadDrives(
   sessionToken: string | undefined,
 ): Promise<Loaded<DriveListResponse>> {
   const loaded = await load('/candidate/v1/drives', sessionToken);
-  return loaded.status === 'ok'
-    ? { status: 'ok', value: loaded.value as DriveListResponse }
-    : loaded;
+  if (loaded.status !== 'ok') return loaded;
+  // An answer of another shape is not cast: the portal shows its error page.
+  const value = parseDriveListResponse(loaded.value);
+  if (value === null) throw new Error('candidate_api_bad_answer');
+  return { status: 'ok', value };
 }

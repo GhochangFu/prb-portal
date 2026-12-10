@@ -233,8 +233,23 @@ function mergeRule(ruleId: string, runs: readonly RunResult[]): PrecheckRule {
   };
 }
 
-function overallOf(rules: readonly PrecheckRule[]): PrecheckResult['overall'] {
-  if (rules.some((rule) => rule.outcome === 'does_not_meet')) {
+/** True when a rule of the value set fails: this choice of the form cannot be eligible. */
+function runFails(run: RunResult): boolean {
+  return [...run.rules.values()].some((rule) => rule.outcome === 'does_not_meet');
+}
+
+/**
+ * The overall result. `not_eligible` also when each value set fails, with a different rule in
+ * each set: the merged rules can then all be `unknown`, but no choice of the form is eligible.
+ */
+function overallOf(
+  rules: readonly PrecheckRule[],
+  runs: readonly RunResult[],
+): PrecheckResult['overall'] {
+  if (
+    rules.some((rule) => rule.outcome === 'does_not_meet') ||
+    (runs.length > 0 && runs.every(runFails))
+  ) {
     return 'not_eligible';
   }
   return rules.some((rule) => rule.outcome === 'unknown') ? 'unknown' : 'eligible';
@@ -252,7 +267,7 @@ export function precheckDrive(rules: RuleConfig, profile: ProfileFacts): Prechec
   const fees = runs.map((run) => run.fee);
   const fee = fees[0] ?? null;
   return {
-    overall: overallOf(merged),
+    overall: overallOf(merged, runs),
     rules: merged,
     onlinePaise: fees.every((entry) => entry === fee) ? fee : null,
   };
