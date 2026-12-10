@@ -47,6 +47,11 @@ Then. This plan gives the task, the file, the test name and the minimum assertio
 
 ## Open questions (not decided by the owner)
 
+**Owner answers of 2026-12-10 (PR #50):** Q1, Q2, Q4, Q5, Q6, Q7 and Q8: option (a), as built. Q3:
+not as built: `OBC` maps to the single OBC option `O`; only a past drive with `A` and `B` and no
+`O` checks `OBC` as `A` and as `B`. The Bengali texts stay drafts for the Board's Bengali reader.
+The text below is the state before these answers.
+
 The questions Q1 to Q8 of the test-case file are open. The lead agent told the planner to build the
 proposal of the test designer for each question. These are working defaults, not owner decisions.
 The pull request lists them as open owner questions. Each default is in 1 place, so a change is
@@ -56,7 +61,7 @@ small.
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Q1       | Profile not complete: the drive shows, with `overall` `profile_incomplete`. Only `personal` and `address` decide it.                          | `REQUIRED_SECTIONS` in `packages/eligibility/src/item.ts` |
 | Q2       | Claim fields get the "no claim" value. An over-age result with a possible claim band is `unknown`. A choice field is checked for each option. | `NO_CLAIM_VALUES` in `mapping.ts`; `precheck.ts`          |
-| Q3       | `OBC` is checked as `A` and as `B`. Never `O`.                                                                                                | `CATEGORY_CODES` in `mapping.ts`                          |
+| Q3       | Owner decision 2026-12-10: `OBC` is the single OBC option `O`; only a past drive with `A` and `B` and no `O` checks `A` and `B`.              | `CATEGORY_CODES` in `mapping.ts`                          |
 | Q4       | The state of domicile is the state of the permanent address: `IN-WB` gives `"36"`, each other state gives `"10"`.                             | `DOMICILE_CODES` in `mapping.ts`                          |
 | Q5       | A drive is listed when `drive_database.state` is `ready` and it has 1 or more recorded versions. The highest version is used.                 | `listReadyDrives` in `packages/drive-config/src/read.ts`  |
 | Q6       | A drive before its window is in the list (`upcoming`, `canStart` `false`). A drive after its window is not.                                   | `windowOf` in `packages/eligibility/src/window.ts`        |
@@ -273,13 +278,13 @@ export const GENDER_CODES: Readonly<Record<Gender, string>> = {
 /**
  * The option codes of each profile category: a list of code sets in the order of preference. The
  * first set with 1 or more codes in the option list of the drive applies. Each of its codes that
- * the drive has gives 1 value set. OBC: A and B, never O (Q3). EWS: E, else G (with `ews` true).
+ * the drive has gives 1 value set. OBC: O, else A and B on a past drive (owner decision Q3). EWS: E, else G (with `ews` true).
  */
 export const CATEGORY_CODES: Readonly<Record<Category, readonly (readonly string[])[]>> = {
   UR: [['G']],
   SC: [['C']],
   ST: [['T']],
-  OBC: [['A', 'B']],
+  OBC: [['O'], ['A', 'B']],
   EWS: [['E'], ['G']],
 };
 

@@ -127,7 +127,10 @@ with the apps, and the admin console uses the same tokens.
 - R1-12 note for R1-13 and R1-14: the profile stores the category `OBC` and the state `IN-WB`. The
   drive files use the option codes `G`, `A`, `B`, `O`, `C`, `T` (and `E` in `wbp_si_2024` only)
   and the domicile codes `"36"` (West Bengal) and `"10"` (another state). R1-13 maps the profile
-  values to the drive values in `@prb/eligibility`; R1-14 uses the same mapping.
+  values to the drive values in `@prb/eligibility`; R1-14 uses the same mapping. Owner decision
+  (2026-12-10): from the current drive on, OBC is 1 category (code `O`, with the criteria and the
+  fee of OBC-A or OBC-B); `A` and `B` are only for past drives, and the profile has no OBC
+  sub-category.
 
 ## M4 Payment
 
