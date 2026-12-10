@@ -12,6 +12,12 @@
 // in 1 transaction with the audit event. Each data change writes the audit event in the drive
 // database (withAudit). A read writes nothing.
 //
+// The profile (item gate): only a start that makes a new draft needs the complete profile
+// sections (REQUIRED_SECTIONS). A draft that exists stays open when a section of the profile is no
+// longer complete (for example, a master row of the address became inactive): the read, the save
+// and a start that gives the draft that exists need only the 4 profile values of the eligibility.
+// Only a missing value gives 409 profile_incomplete there.
+//
 // The log lines (planner decision P15): application_draft_started, application_draft_saved (result
 // changed or unchanged), application_draft_conflict, drive_config_unreadable (a
 // version that is not readable: 404), drive_rule_text_missing, application_draft_failed (an error
@@ -145,20 +151,26 @@ function driveNotFound(): CodedHttpException {
   return new CodedHttpException(404, 'drive_not_found');
 }
 
-// The 4 profile values of the eligibility. A profile that is not complete gives 409
-// profile_incomplete with the missing sections (as R1-13).
+// The 4 profile values of the eligibility (the read, the save, and a start that gives the draft
+// that exists). Only a missing value gives 409 profile_incomplete with the missing sections.
 function profileFactsOf(input: ProfileInput): ProfileFacts {
-  const missingSections = missingSectionsOf(input.completeSections);
   const { gender, category, permanentStateCode } = input;
-  if (
-    REQUIRED_SECTIONS.some((section) => missingSections.includes(section)) ||
-    gender === null ||
-    category === null ||
-    permanentStateCode === null
-  ) {
-    throw new CodedHttpException(409, 'profile_incomplete', { missingSections });
+  if (gender === null || category === null || permanentStateCode === null) {
+    throw new CodedHttpException(409, 'profile_incomplete', {
+      missingSections: missingSectionsOf(input.completeSections),
+    });
   }
   return { dateOfBirth: input.dateOfBirth, gender, category, permanentStateCode };
+}
+
+// The profile values of a start that makes a new draft: the required sections of the profile are
+// complete (as R1-13), else 409 profile_incomplete with the missing sections.
+function newDraftFactsOf(input: ProfileInput): ProfileFacts {
+  const missingSections = missingSectionsOf(input.completeSections);
+  if (REQUIRED_SECTIONS.some((section) => missingSections.includes(section))) {
+    throw new CodedHttpException(409, 'profile_incomplete', { missingSections });
+  }
+  return profileFactsOf(input);
 }
 
 // The body of a start: no body, null or an object with no own key.
@@ -193,10 +205,11 @@ export class ApplicationDraftService {
       const { account } = await sessionAccountOf(this.runtime, req);
       const input = await profileInputOf(this.runtime.db, account);
       const existing = await readDraft(db, account.id);
-      const facts = profileFactsOf(input);
       if (existing !== undefined) {
-        return { created: false, view: this.viewOf(req, drive, 'open', existing, facts) };
+        const known = profileFactsOf(input);
+        return { created: false, view: this.viewOf(req, drive, 'open', existing, known) };
       }
+      const facts = newDraftFactsOf(input);
       if (!canStartOf('open', precheckDrive(drive.rules, facts).overall)) {
         throw new CodedHttpException(409, 'not_eligible');
       }
@@ -256,8 +269,8 @@ export class ApplicationDraftService {
 
   /**
    * PUT of a section. The order of the checks (planner decision P8): the body (400), the drive
-   * (404), the draft (404), the section (404), the window (409), the profile (409), the values
-   * (422), equal values (200, no write), the version (409 draft_changed), the update with the
+   * (404), the draft (404), the section (404), the window (409), the 4 profile values (409), the
+   * values (422), equal values (200, no write), the version (409 draft_changed), the update with the
    * audit event in 1 transaction.
    */
   save(req: Request, driveCode: string, sectionId: string, body: unknown): Promise<DraftView> {

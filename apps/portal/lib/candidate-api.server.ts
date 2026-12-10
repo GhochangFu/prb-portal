@@ -3,10 +3,15 @@
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
 import 'server-only';
 import { parseDraftView, type DraftView } from '@prb/application/form';
-import { parseDriveListResponse, type DriveListResponse } from '@prb/eligibility';
+import {
+  parseDriveListResponse,
+  type DriveListResponse,
+  type ProfileSection,
+} from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import { cache } from 'react';
 import { candidateApiUrl } from './portal-env';
+import { missingSectionsOf } from './profile-sections';
 
 export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' };
 
@@ -74,14 +79,16 @@ export type LoadedDraft =
   | { status: 'ok'; value: DraftView }
   | { status: 'unauthorized' }
   | { status: 'drive_not_found' }
-  | { status: 'draft_not_found' };
+  | { status: 'draft_not_found' }
+  // 409: a value of the profile that the draft needs is missing (item gate).
+  | { status: 'profile_incomplete'; missingSections: ProfileSection[] };
 
-// The error code of a JSON error body, or undefined.
-async function errorCodeOf(res: Response): Promise<unknown> {
+// The JSON error body, or undefined.
+async function errorBodyOf(res: Response): Promise<Record<string, unknown> | undefined> {
   try {
     const body = (await res.json()) as unknown;
     return typeof body === 'object' && body !== null
-      ? (body as { error?: unknown }).error
+      ? (body as Record<string, unknown>)
       : undefined;
   } catch {
     return undefined;
@@ -89,8 +96,9 @@ async function errorCodeOf(res: Response): Promise<unknown> {
 }
 
 /**
- * GET /candidate/v1/drives/<code>/application (R1-14). 404 gives the status of its `error` code.
- * Each other status, a timeout, and an answer that parseDraftView refuses, throws.
+ * GET /candidate/v1/drives/<code>/application (R1-14). 404 gives the status of its `error` code;
+ * 409 profile_incomplete gives its status with the missing sections. Each other status, a
+ * timeout, and an answer that parseDraftView refuses, throws.
  */
 export async function loadDraft(
   sessionToken: string | undefined,
@@ -102,9 +110,15 @@ export async function loadDraft(
     sessionToken,
   );
   if (res.status === 401) return { status: 'unauthorized' };
-  if (res.status === 404) {
-    const code = await errorCodeOf(res);
-    if (code === 'drive_not_found' || code === 'draft_not_found') return { status: code };
+  if (res.status === 404 || res.status === 409) {
+    const body = await errorBodyOf(res);
+    const code = body?.error;
+    if (res.status === 404 && (code === 'drive_not_found' || code === 'draft_not_found')) {
+      return { status: code };
+    }
+    if (res.status === 409 && body !== undefined && code === 'profile_incomplete') {
+      return { status: 'profile_incomplete', missingSections: missingSectionsOf(body) };
+    }
   }
   if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
   // An answer of another shape is not cast: the portal shows its error page.

@@ -1,7 +1,7 @@
 // The page of a drive with no draft (R1-14 lead decision L11): the drive, the fee, the result of
 // each eligibility rule against the profile, and the button that starts the draft. A drive that is
 // not open, a candidate who cannot apply and a profile that is not complete get no button.
-import type { DriveListItem } from '@prb/eligibility';
+import type { DriveListItem, ProfileSection } from '@prb/eligibility';
 import {
   Button,
   EligibilityList,
@@ -16,9 +16,9 @@ import {
   type Lang,
 } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { sectionNames } from '../drives/DriveCard';
 import { rowsOf } from '../drives/rows';
 import { DocumentTitle } from './DocumentTitle';
+import { ProfileIncompleteNotice } from './ProfileIncompleteNotice';
 import { StartButton } from './StartButton';
 
 export function StartPanel({
@@ -66,18 +66,7 @@ export function StartPanel({
             <p>{t(lang, 'drives.fee', { amount: formatPaise(item.fee.onlinePaise, lang) })}</p>
           )}
           {incomplete ? (
-            <Notice tone="warning">
-              <p>
-                {t(lang, 'drives.profileIncomplete', {
-                  sections: sectionNames(missingSections, lang),
-                })}
-              </p>
-              <p>
-                <Button variant="secondary" href={profileHref}>
-                  {t(lang, 'drives.completeProfile')}
-                </Button>
-              </p>
-            </Notice>
+            <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
           ) : (
             <EligibilityList lang={lang} rows={rowsOf(rules, lang)} />
           )}
@@ -94,6 +83,29 @@ export function StartPanel({
           {item.canStart ? <StartButton lang={lang} driveCode={item.driveCode} /> : null}
         </div>
       </section>
+    </>
+  );
+}
+
+/**
+ * A draft whose profile misses a value that the draft needs (item gate, 409 profile_incomplete of
+ * the read): the drive name, the sections to complete and the link to the profile. No form.
+ */
+export function ProfileNeededPanel({
+  lang,
+  item,
+  missingSections,
+}: {
+  lang: Lang;
+  item: DriveListItem | undefined;
+  missingSections: readonly ProfileSection[];
+}): ReactElement {
+  const title = item === undefined ? t(lang, 'apply.start.title') : item.names[lang];
+  return (
+    <>
+      <DocumentTitle parts={[title]} />
+      <PageHeader title={title} />
+      <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
     </>
   );
 }

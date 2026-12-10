@@ -3,6 +3,8 @@
 // file and lib/candidate-api.server.ts are the only files of the portal that call C. The browser
 // sends the session cookie itself (same origin), and nothing is kept in a cache.
 import { parseDraftView, type DraftView, type FieldIssue } from '@prb/application/form';
+import type { ProfileSection as MissingSection } from '@prb/eligibility';
+import { missingSectionsOf } from './profile-sections';
 
 export type SaveResult =
   | { status: 'saved' }
@@ -142,6 +144,7 @@ export type DraftSaveResult =
   | { status: 'invalid'; fields: FieldIssue[] } // 422 draft_invalid
   | { status: 'changed' } // 409 draft_changed
   | { status: 'closed' } // 409 drive_not_open
+  | { status: 'profile_incomplete'; missingSections: MissingSection[] } // 409 profile_incomplete
   | { status: 'unauthorized' }
   | { status: 'failed' };
 
@@ -198,6 +201,9 @@ export async function saveDraftSection(
     if (res.status === 409 && isObject(answer)) {
       if (answer.error === 'draft_changed') return { status: 'changed' };
       if (answer.error === 'drive_not_open') return { status: 'closed' };
+      if (answer.error === 'profile_incomplete') {
+        return { status: 'profile_incomplete', missingSections: missingSectionsOf(answer) };
+      }
     }
     return { status: 'failed' };
   } catch {

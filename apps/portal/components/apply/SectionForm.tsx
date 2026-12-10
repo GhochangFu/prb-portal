@@ -21,6 +21,7 @@ import { useDocumentTitle } from '../account/useDocumentTitle';
 import { savedTimeOf } from './display';
 import { FieldControl } from './FieldControl';
 import { readSectionValues } from './formValues';
+import { ProfileIncompleteNotice } from './ProfileIncompleteNotice';
 import { answerFields, profileOf, useDraftSave, type DraftSave } from './useDraftSave';
 
 type Rules = ReturnType<typeof formRulesOf>;
@@ -44,6 +45,9 @@ export function SectionForm({
         <Notice tone={save.notice === 'changed' ? 'warning' : 'danger'} announce>
           {t(lang, save.notice === 'changed' ? 'apply.changed' : 'apply.failed')}
         </Notice>
+      )}
+      {save.profileMissing === undefined ? null : (
+        <ProfileIncompleteNotice lang={lang} missingSections={save.profileMissing} announce />
       )}
       <SectionFields
         key={`${sectionId}:${String(view.version)}`}

@@ -16,7 +16,7 @@ import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
 import { ReadOnlyAnswers } from './ReadOnlyAnswers';
 import { SectionForm } from './SectionForm';
-import { StartPanel } from './StartPanel';
+import { ProfileNeededPanel, StartPanel } from './StartPanel';
 
 /** The page. No session: redirect(applyLogInHref). drive_not_found: notFound(). */
 export async function applyPage(
@@ -35,6 +35,15 @@ export async function applyPage(
     if (drives.status !== 'ok') redirect(applyLogInHref(driveCode, lang));
     const item = drives.value.drives.find((drive) => drive.driveCode === driveCode);
     return <StartPanel lang={lang} item={item} />;
+  }
+  if (loaded.status === 'profile_incomplete') {
+    // The draft needs a value of the profile: the page asks to complete the profile (item gate).
+    const drives = await loadDrives(token);
+    const item =
+      drives.status === 'ok'
+        ? drives.value.drives.find((drive) => drive.driveCode === driveCode)
+        : undefined;
+    return <ProfileNeededPanel lang={lang} item={item} missingSections={loaded.missingSections} />;
   }
   return <ApplyScreen lang={lang} view={loaded.value} sectionParam={sectionParam} />;
 }

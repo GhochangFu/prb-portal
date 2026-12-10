@@ -11,6 +11,7 @@ import {
   type formRulesOf,
   type ProfileFormValues,
 } from '@prb/application/form';
+import type { ProfileSection } from '@prb/eligibility';
 import type { Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -31,6 +32,8 @@ export interface ShownError {
 export interface DraftSave {
   errors: readonly ShownError[];
   notice: 'changed' | 'failed' | undefined;
+  /** The profile sections to complete after a save refused with 409 profile_incomplete. */
+  profileMissing: readonly ProfileSection[] | undefined;
   busy: boolean;
   /** The error text of the field with the ID, or undefined. */
   errorOf: (fieldId: string) => string | undefined;
@@ -73,6 +76,9 @@ export function useDraftSave(options: {
   const router = useRouter();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
   const [notice, setNotice] = useState<'changed' | 'failed' | undefined>(undefined);
+  const [profileMissing, setProfileMissing] = useState<readonly ProfileSection[] | undefined>(
+    undefined,
+  );
   const [busy, setBusy] = useState(false);
 
   const show = (issues: readonly FieldIssue[]): void => {
@@ -96,6 +102,7 @@ export function useDraftSave(options: {
     // takes the focus, also when the new errors have the same number.
     flushSync(() => {
       setNotice(undefined);
+      setProfileMissing(undefined);
       setErrors([]);
     });
     const values = readSectionValues(new FormData(form), answerFields(view, sectionId));
@@ -126,6 +133,10 @@ export function useDraftSave(options: {
       case 'closed':
         router.refresh();
         break;
+      case 'profile_incomplete':
+        // The profile misses a value that the draft needs: the link to the profile shows.
+        setProfileMissing(result.missingSections);
+        break;
       case 'unauthorized':
         window.location.assign(applyLogInHref(view.driveCode, lang));
         return;
@@ -139,6 +150,7 @@ export function useDraftSave(options: {
   return {
     errors,
     notice,
+    profileMissing,
     busy,
     errorOf: (fieldId) => errors.find((error) => error.fieldId === fieldId)?.message,
     submit: (form) => {
