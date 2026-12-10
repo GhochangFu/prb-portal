@@ -31,10 +31,9 @@ function pathOf(url: string): string {
 }
 
 // The input of a label. The text of the label of a required field ends with the mark *
-// (aria-hidden), so getByLabel with exact does not find it.
+// (aria-hidden): the exact label with or without that mark (no RegExp from a value: semgrep).
 function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return page.getByLabel(new RegExp(`^${escaped}\\*?$`));
+  return page.getByLabel(label, { exact: true }).or(page.getByLabel(`${label}*`, { exact: true }));
 }
 
 function mainButton(page: Page, name: string) {

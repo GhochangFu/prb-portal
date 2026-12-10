@@ -61,7 +61,15 @@ function isApi(url: string): boolean {
 // True when the text has the secret. An OTP code counts only when no digit is next to it.
 function contains(text: string, secret: Secret): boolean {
   if (secret.kind !== 'otp') return text.includes(secret.text);
-  return new RegExp(`(?<![0-9])${secret.text}(?![0-9])`).test(text);
+  // No RegExp from a value (semgrep): look at each place of the code and at its 2 neighbours.
+  for (let at = text.indexOf(secret.text); at !== -1; at = text.indexOf(secret.text, at + 1)) {
+    if (!isDigit(text[at - 1]) && !isDigit(text[at + secret.text.length])) return true;
+  }
+  return false;
+}
+
+function isDigit(char: string | undefined): boolean {
+  return char !== undefined && char >= '0' && char <= '9';
 }
 
 // The places where the secret can be: the request bodies and the answer bodies of some routes.
