@@ -214,6 +214,8 @@ async function pagesWithSession(page: Page, lang: Lang, check: Check): Promise<v
   await mainButton(page, lang, 'account.action.verify').click();
   await mainButton(page, lang, 'account.contact.changeMobile').click();
   await expect(page.getByRole('main')).toContainText(t(lang, 'account.contact.doneMobile'));
+  // The done step reads the account again (router.refresh()): the page keeps its title.
+  await expect(page).toHaveTitle(`${t(lang, 'account.contact.changeMobile')} – WBPRB`);
   await check(`${mobile} with the done text`);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
@@ -259,6 +261,7 @@ test.describe('the accessibility of the account pages', () => {
         async (state) => {
           await expectTheme(target, theme);
           await transitionsEnded(target);
+          await expect(target).toHaveTitle(/WBPRB$/);
           expect.soft(await axeViolations(target), `${theme} ${state}`).toEqual([]);
         };
       for (const lang of ['en', 'bn'] as const) {
