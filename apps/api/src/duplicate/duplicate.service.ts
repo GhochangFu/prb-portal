@@ -33,6 +33,9 @@ import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import type { ListQueryDto } from './duplicate.dto.js';
+import { MAX_REASON } from './reason.js';
+
+export { MAX_REASON } from './reason.js';
 
 export const DEFAULT_LIMIT = 50;
 
@@ -87,9 +90,6 @@ export interface DecisionResult {
   status: DuplicateDecision;
   decidedAt: string; // ISO 8601
 }
-
-// The longest reason of a decision, in code points.
-export const MAX_REASON = 1000;
 
 export function duplicateNotFound(): CodedHttpException {
   return new CodedHttpException(404, 'duplicate_not_found');
