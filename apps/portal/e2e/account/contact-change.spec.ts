@@ -429,6 +429,37 @@ test.describe('the change of the mobile number or the email ID', () => {
     expect(await changeEvents(accounts, a1.id)).toHaveLength(1);
   });
 
+  test('TC-R1-44-71 an expired token of step 1 at the step 2 send goes back to the first step', async ({
+    page,
+    world,
+    accounts,
+  }) => {
+    await world.seedAccount(A1);
+    await world.logIn(page, A1);
+    await page.goto('/account/change-mobile');
+    await newValueField(page).fill('9876500021');
+    await button(page, 'Continue').click();
+    await sendAndVerify(page, world, `+91${A1.mobile}`);
+    const step2 = main(page).getByRole('heading', {
+      name: 'Step 2 of 2: verify your new mobile number',
+    });
+    await expect(step2).toBeVisible();
+    // The token of step 1 lives 600 s: here it is gone before the send of step 2.
+    await accounts.expireVerificationTokens();
+    await button(page, 'Send OTP').click();
+    await expect(main(page).getByRole('alert')).toContainText(
+      'Your code check is no longer valid. Get a new code and try again.',
+    );
+    await expect(newValueField(page)).toHaveValue('');
+    await expect(step2).toHaveCount(0);
+
+    // A new start of the 2 steps changes the number.
+    await accounts.clearOtpCooldowns();
+    await toConfirm(page, world, { channel: 'sms', newValue: '9876500021' });
+    await button(page, 'Change mobile number').click();
+    await expect(main(page)).toContainText('Your mobile number is changed.');
+  });
+
   test('TC-R1-44-72 a double click changes 1 time', async ({ page, world, accounts }) => {
     const a1 = await world.seedAccount(A1);
     await world.logIn(page, A1);

@@ -274,6 +274,62 @@ describe('the contact change flow', () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('TC-R1-44-71 (flow) an expired token of step 1 at the step 2 send goes back to the first step', async () => {
+    const f = flow('sms', '9876500001');
+    await continueWith(f, '9876500021');
+    await click(f, 'Send OTP');
+    await typeCode(f, '111111');
+    expect(headings(f)).toContain('Step 2 of 2: verify your new mobile number');
+    api.requestContactOtp.mockResolvedValue(failure(422, 'verification_invalid'));
+    await click(f, 'Send OTP');
+    expect(f.container.textContent).toContain(
+      'Your code check is no longer valid. Get a new code and try again.',
+    );
+    expect(field(f).value).toBe('');
+    expect(headings(f)).not.toContain('Step 2 of 2: verify your new mobile number');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    // The old token is dropped: a new value starts a new step 1 and step 2 gets the new token.
+    api.requestContactOtp.mockResolvedValue(SENT);
+    api.verifyContactOtp.mockImplementation((input: { target: string }) =>
+      Promise.resolve(
+        input.target === 'old'
+          ? { ok: true, value: { verificationToken: 'old-token-2' } }
+          : VERIFIED_NEW,
+      ),
+    );
+    await continueWith(f, '9876500022');
+    await click(f, 'Send OTP');
+    expect(api.requestContactOtp).toHaveBeenLastCalledWith({
+      channel: 'sms',
+      target: 'old',
+      newValue: '9876500022',
+    });
+    await typeCode(f, '111111');
+    await click(f, 'Send OTP');
+    expect(api.requestContactOtp).toHaveBeenLastCalledWith({
+      channel: 'sms',
+      target: 'new',
+      newValue: '9876500022',
+      oldToken: 'old-token-2',
+    });
+  });
+
+  it('TC-R1-44-71 (flow) an invalid verification at the step 2 verify goes back to the first step', async () => {
+    const f = flow('email', 'ananya@example.test');
+    await continueWith(f, 'ananya.new@example.test');
+    await click(f, 'Send OTP');
+    await typeCode(f, '111111');
+    await click(f, 'Send OTP');
+    api.verifyContactOtp.mockResolvedValue(failure(422, 'verification_invalid'));
+    await typeCode(f, '222222');
+    expect(f.container.textContent).toContain(
+      'Your code check is no longer valid. Get a new code and try again.',
+    );
+    expect(field(f).value).toBe('');
+    expect(headings(f)).not.toContain('Step 2 of 2: verify your new email ID');
+  });
+
   it('TC-R1-44-70 (flow) the send limit shows with the wait', async () => {
     const f = flow('sms', '9876500001');
     await continueWith(f, '9876500024');
