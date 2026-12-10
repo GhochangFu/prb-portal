@@ -55,6 +55,7 @@
   "account.otp.resendWait": "You can get a new code in {time}.",
   "account.otp.incomplete": "Enter the 6-digit code",
   "account.action.sendOtp": "Send OTP",
+  "account.action.sendOtpIn": "Send OTP in {time}",
   "account.action.sendingOtp": "Sending OTP…",
   "account.action.verify": "Verify",
   "account.action.verifying": "Verifying…",

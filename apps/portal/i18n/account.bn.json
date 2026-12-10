@@ -55,6 +55,7 @@
   "account.otp.resendWait": "{time} পরে আপনি নতুন কোড নিতে পারবেন।",
   "account.otp.incomplete": "৬ অঙ্কের কোডটি লিখুন",
   "account.action.sendOtp": "ওটিপি পাঠান",
+  "account.action.sendOtpIn": "{time} পরে ওটিপি পাঠান",
   "account.action.sendingOtp": "ওটিপি পাঠানো হচ্ছে…",
   "account.action.verify": "যাচাই করুন",
   "account.action.verifying": "যাচাই করা হচ্ছে…",
