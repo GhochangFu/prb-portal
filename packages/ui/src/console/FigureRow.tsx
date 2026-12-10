@@ -1,5 +1,6 @@
-// One row of figures of the console dashboard (ux §6, c02): the count with Indian grouping and
-// the change of today. The class `rb-console-stats` sets `font-variant-numeric: tabular-nums`.
+// One row of figures of the console dashboard (ux §6, c02): the count with Indian grouping and,
+// when it is given, the change of today. The class `rb-console-stats` sets
+// `font-variant-numeric: tabular-nums`.
 // No client directive: a server page can render it.
 import type { ReactElement } from 'react';
 import { formatNumber } from '../text/format.js';
@@ -9,8 +10,8 @@ export interface Figure {
   label: string;
   /** An integer of 0 or more. */
   count: number;
-  /** The change of today: an integer of 0 or more. */
-  today: number;
+  /** The change of today: an integer of 0 or more. Not given: the figure shows no change. */
+  today?: number | undefined;
 }
 
 export interface FigureRowProps {
@@ -26,9 +27,11 @@ export function FigureRow({ items }: FigureRowProps): ReactElement {
           <dt>{item.label}</dt>
           <dd>
             {formatNumber(item.count)}
-            <small>
-              +{formatNumber(item.today)} {CONSOLE_TEXT.today}
-            </small>
+            {item.today === undefined ? null : (
+              <small>
+                +{formatNumber(item.today)} {CONSOLE_TEXT.today}
+              </small>
+            )}
           </dd>
         </div>
       ))}

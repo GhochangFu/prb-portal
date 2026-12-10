@@ -358,9 +358,8 @@ describe('R1-24 additions', () => {
 
     const bn = one(dom(shell('bn')), '.rb-header-user-name');
     expect(bn.getAttribute('lang')).toBe('bn');
-    expect([...bn.textContent].map((c) => c.codePointAt(0))).toEqual(
-      [...name].map((c) => c.codePointAt(0)),
-    );
+    // Same code units, so the same code points: no normalisation of the stored name.
+    expect(bn.textContent).toBe(name);
 
     const plain = one(dom(shell()), '.rb-header-user-name');
     expect(plain.hasAttribute('lang')).toBe(false);
