@@ -13,6 +13,8 @@ import {
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN } from './ports';
 
+const UPDATED = /^Figures updated at \d{2}:\d{2} IST\.$/;
+
 test('TC-R1-24-62 a double click on "Refresh" sends 1 request and shows the new figures', async ({
   page,
   world,
@@ -55,12 +57,16 @@ test('TC-R1-24-62 a double click on "Refresh" sends 1 request and shows the new 
   expect(requests).toHaveLength(1);
   expect(requests[0]?.headers()['x-prb-background']).toBeUndefined();
   await expect(page.locator('main')).toContainText(calculatedText(calculatedAt));
-  await expect(live).toHaveText(/^Figures updated at \d{2}:\d{2} IST\.$/);
+  await expect(live).toHaveText(UPDATED);
+  // The visible time text is outside the live region.
+  const time = page.locator('#figures-updated');
+  await expect(time).toHaveText(UPDATED);
+  expect(await time.evaluate((element) => element.closest('[aria-live]'))).toBeNull();
   await expect(refresh).toBeFocused();
   expect(navigations).toEqual([]);
 });
 
-test('TC-R1-24-64 the automatic refresh runs each 60 s, only while the page is visible', async ({
+test('TC-R1-24-64 the automatic refresh runs each 60 s, only while the page is visible, and is not announced', async ({
   page,
   world,
 }) => {
@@ -74,6 +80,9 @@ test('TC-R1-24-64 the automatic refresh runs each 60 s, only while the page is v
   await page.goto('/dashboard?drive=kpsi26');
   await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
   const requests = collectStatisticsRequests(page);
+  const live = page.locator('main [aria-live="polite"]');
+  const time = page.locator('#figures-updated');
+  await expect(time).toHaveCount(0);
 
   // (a) 0 requests after 59 s, 1 after 60 s, with the background header.
   await page.clock.runFor(59_000);
@@ -86,6 +95,11 @@ test('TC-R1-24-64 the automatic refresh runs each 60 s, only while the page is v
   expect(new URL(requests[0]?.url() ?? '').toString()).toBe(
     `${E2E_ORIGIN}/admin/v1/dashboard/drives/kpsi26/statistics`,
   );
+  // The automatic refresh changes the visible time text, and the live region says nothing: a
+  // screen reader does not hear the page each minute.
+  await expect(time).toHaveText(UPDATED);
+  expect(await time.evaluate((element) => element.closest('[aria-live]'))).toBeNull();
+  await expect(live).toHaveText('');
 
   // (b) No request while the page is hidden.
   await setVisibility(page, 'hidden');
@@ -98,6 +112,8 @@ test('TC-R1-24-64 the automatic refresh runs each 60 s, only while the page is v
   expect((await again).status()).toBe(200);
   expect(requests).toHaveLength(2);
   expect(requests[1]?.headers()['x-prb-background']).toBe('1');
+  await expect(time).toHaveText(UPDATED);
+  await expect(live).toHaveText('');
 });
 
 test('TC-R1-24-58 an error of the statistics shows the error notice, and "Refresh" repairs it', async ({
