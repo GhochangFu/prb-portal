@@ -1,5 +1,5 @@
 // The checks of the console forms in the browser. A form with an error sends no request.
-import { TEXT } from './messages.js';
+import { TEXT } from './messages';
 
 export interface FieldError {
   field: string;

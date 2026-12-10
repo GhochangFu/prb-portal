@@ -30,6 +30,12 @@ function stubFetch(answer: () => Response | Promise<Response>): Sent[] {
   return sent;
 }
 
+// The JSON text of the body of a call.
+function bodyText(call: Sent | undefined): string {
+  const body = call?.init.body;
+  return typeof body === 'string' ? body : '';
+}
+
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -61,7 +67,7 @@ describe('admin-api.client (sign-in calls)', () => {
     expect(sent[0]?.url).toBe('/admin/v1/session/second-factor');
     expect(sent[0]?.init.method).toBe('POST');
     expect(sent[0]?.init.body).toBe('{"recoveryCode":"abcdefghjkmn"}');
-    expect(JSON.parse(String(sent[0]?.init.body))).not.toHaveProperty('code');
+    expect(JSON.parse(bodyText(sent[0]))).not.toHaveProperty('code');
   });
 
   it('TC-R1-24-06 (client) the password goes as typed', async () => {
@@ -71,7 +77,7 @@ describe('admin-api.client (sign-in calls)', () => {
     const result = await signIn({ email: 'pa1@prb.example.test', password });
     expect(result).toEqual({ status: 'ok', value: { next: 'totp' } });
     expect(sent[0]?.url).toBe('/admin/v1/session');
-    const body = JSON.parse(String(sent[0]?.init.body)) as { email: string; password: string };
+    const body = JSON.parse(bodyText(sent[0])) as { email: string; password: string };
     expect(body).toEqual({ email: 'pa1@prb.example.test', password });
   });
 

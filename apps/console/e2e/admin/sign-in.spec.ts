@@ -28,7 +28,7 @@ async function expectRefused(page: Page, email: string, text: string): Promise<v
   await expect(summary).toBeFocused();
   expect(await page.title()).toMatch(/^Error: /);
   await expect(page.getByLabel('E-mail address')).toHaveValue(email);
-  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Password', exact: true })).toHaveValue('');
   await expect(page).toHaveURL(/\/sign-in(\?|$)/);
 }
 
@@ -52,7 +52,7 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
   await expect(page).toHaveURL(/\/sign-in\?returnTo=%2F$/);
   await stepOneInBrowser(page, world, 'PA1');
   expect(new URL(page.url()).pathname).toBe('/sign-in/code');
-  await page.getByLabel('Code', { exact: true }).fill(await world.code('PA1'));
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await world.code('PA1'));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/dashboard(\?|$)/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
@@ -88,7 +88,7 @@ test('TC-R1-24-04 the session cookie has the R1-07 flags and no token is in the 
   html.push(await page.content());
   const pending = (await context.cookies()).find((cookie) => cookie.name === PENDING_COOKIE);
   expect(pending?.value).toMatch(TOKEN);
-  await page.getByLabel('Code', { exact: true }).fill(await world.code('PA1'));
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await world.code('PA1'));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).not.toHaveURL(/\/sign-in/);
   html.push(await page.content());
@@ -131,7 +131,7 @@ test('TC-R1-24-05 a wrong password and an unknown e-mail give the same page', as
   for (const [email, password] of cases) {
     await page.goto('/sign-in');
     await page.getByLabel('E-mail address').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password);
     const status = sessionAnswer(page);
     await page.getByRole('button', { name: 'Sign in' }).click();
     expect(await status, email).toBe(401);
@@ -149,7 +149,7 @@ test('TC-R1-24-08 a stopped admin group gives the text with no technical detail'
   await control.mStop();
   await page.goto('/sign-in');
   await page.getByLabel('E-mail address').fill(pa1.email);
-  await page.getByLabel('Password', { exact: true }).fill(pa1.password);
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(pa1.password);
   const status = sessionAnswer(page);
   await page.getByRole('button', { name: 'Sign in' }).click();
   expect(await status).toBe(502);
@@ -164,7 +164,7 @@ test('TC-R1-24-09 a VLE operator cannot sign in to the console', async ({ page, 
   const vo1 = await world.seed('VO1');
   await page.goto('/sign-in');
   await page.getByLabel('E-mail address').fill(vo1.email);
-  await page.getByLabel('Password', { exact: true }).fill(vo1.password);
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(vo1.password);
   const status = sessionAnswer(page);
   await page.getByRole('button', { name: 'Sign in' }).click();
   expect(await status).toBe(401);
@@ -210,14 +210,14 @@ test('TC-R1-24-77 the fields have labels, autocomplete and the error links', asy
 
   await page.goto('/sign-in');
   const email = page.getByLabel('E-mail address');
-  const password = page.getByLabel('Password', { exact: true });
+  const password = page.getByRole('textbox', { name: 'Password', exact: true });
   await expect(email).toHaveAttribute('type', 'email');
   await expect(email).toHaveAttribute('autocomplete', 'username');
   await expect(password).toHaveAttribute('type', 'password');
   await expect(password).toHaveAttribute('autocomplete', 'current-password');
 
   await page.getByRole('button', { name: 'Sign in' }).click();
-  const summary = page.getByRole('alert').filter({ hasText: 'There is a problem' });
+  const summary = page.getByRole('alert').filter({ hasText: 'There are 2 problems' });
   await expect(summary).toBeFocused();
   expect(await page.title()).toMatch(/^Error: /);
   for (const field of [email, password]) {
@@ -235,13 +235,13 @@ test('TC-R1-24-77 the fields have labels, autocomplete and the error links', asy
 
   await world.stepOne(page, 'PA1');
   await page.goto('/sign-in/code');
-  const code = page.getByLabel('Code', { exact: true });
+  const code = page.getByRole('textbox', { name: 'Code', exact: true });
   await expect(code).toHaveAttribute('inputmode', 'numeric');
   await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
 
   await world.stepOne(page, 'PA2');
   await page.goto('/sign-in/set-up');
-  const setUpCode = page.getByLabel('Code', { exact: true });
+  const setUpCode = page.getByRole('textbox', { name: 'Code', exact: true });
   await expect(setUpCode).toHaveAttribute('inputmode', 'numeric');
   await expect(setUpCode).toHaveAttribute('autocomplete', 'one-time-code');
 
@@ -252,7 +252,7 @@ test('TC-R1-24-77 the fields have labels, autocomplete and the error links', asy
     'current-password',
   );
   for (const label of ['New password', 'Repeat the new password']) {
-    await expect(page.getByLabel(label, { exact: true })).toHaveAttribute(
+    await expect(page.getByRole('textbox', { name: label, exact: true })).toHaveAttribute(
       'autocomplete',
       'new-password',
     );

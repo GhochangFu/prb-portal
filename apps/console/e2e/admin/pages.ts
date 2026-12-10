@@ -16,7 +16,9 @@ export async function stepOneInBrowser(
     await page.goto('/sign-in');
   }
   await page.getByLabel('E-mail address').fill(account.email);
-  await page.getByLabel('Password', { exact: true }).fill(password ?? account.password);
+  await page
+    .getByRole('textbox', { name: 'Password', exact: true })
+    .fill(password ?? account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/sign-in\/(code|set-up)/);
 }
@@ -25,7 +27,7 @@ export async function stepOneInBrowser(
 // The page then shows the first page of the account.
 export async function signInInBrowser(page: Page, world: World, name: SeedName): Promise<void> {
   await stepOneInBrowser(page, world, name);
-  await page.getByLabel('Code', { exact: true }).fill(await world.code(name));
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await world.code(name));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).not.toHaveURL(/\/sign-in/);
 }

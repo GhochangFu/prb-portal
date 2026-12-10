@@ -38,7 +38,8 @@ test.describe('console shell, signed out', () => {
   }) => {
     const res = await page.goto('/sign-in');
     expect(res?.status()).toBe(200);
-    await expect(page).toHaveTitle('WBPRB Admin Console');
+    // The sign-in page has its own title (R1-24 Task 9).
+    await expect(page).toHaveTitle('Sign in – WBPRB Admin Console');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 

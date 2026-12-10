@@ -34,7 +34,7 @@ async function enrol(page: Page, world: World): Promise<{ secret: string; codes:
   await stepOneInBrowser(page, world, 'PA2');
   await expect(page).toHaveURL(/\/sign-in\/set-up(\?|$)/);
   const secret = await shownSecret(page);
-  await page.getByLabel('Code', { exact: true }).fill(await currentCode(secret));
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await currentCode(secret));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/sign-in\/recovery-codes$/);
   const codes = (await page.locator('#recovery-codes li').allTextContents()).map((c) => c.trim());
@@ -50,7 +50,7 @@ async function changePassword(
   repeat = next,
 ): Promise<void> {
   await page.getByLabel('Current password').fill(current);
-  await page.getByLabel('New password', { exact: true }).fill(next);
+  await page.getByRole('textbox', { name: 'New password', exact: true }).fill(next);
   await page.getByLabel('Repeat the new password').fill(repeat);
   await page.getByRole('button', { name: 'Change password' }).click();
 }
@@ -110,7 +110,7 @@ test('TC-R1-24-17 the secret and the codes stay in the page of the console origi
   const src = await page.getByRole('img', { name: QR_ALT }).getAttribute('src');
   expect(src?.startsWith('data:image/')).toBe(true);
   const secret = await shownSecret(page);
-  await page.getByLabel('Code', { exact: true }).fill(await currentCode(secret));
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await currentCode(secret));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/sign-in\/recovery-codes$/);
   visited.push(page.url());
@@ -178,7 +178,7 @@ test('TC-R1-24-19 a wrong code keeps the secret and the QR code', async ({ page,
   const verify = page.waitForResponse(
     (res) => new URL(res.url()).pathname === `${ENROL}/verify` && res.request().method() === 'POST',
   );
-  await page.getByLabel('Code', { exact: true }).fill('000000');
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill('000000');
   await page.getByRole('button', { name: 'Continue' }).click();
   expect((await verify).status()).toBe(401);
   await expect(page.getByRole('alert').filter({ hasText: 'There is a problem' })).toContainText(
@@ -188,7 +188,7 @@ test('TC-R1-24-19 a wrong code keeps the secret and the QR code', async ({ page,
   expect(await shownSecret(page)).toBe(secret);
   await expect(qr).toHaveAttribute('src', src ?? '');
 
-  await page.getByLabel('Code', { exact: true }).fill(await currentCode(secret));
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await currentCode(secret));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/sign-in\/recovery-codes$/);
 });
@@ -232,7 +232,7 @@ test('TC-R1-24-22 the password change: too short, not the same, then a good pass
   const puts = requestsOf(page, 'PUT', PASSWORD);
   const fields = [
     page.getByLabel('Current password'),
-    page.getByLabel('New password', { exact: true }),
+    page.getByRole('textbox', { name: 'New password', exact: true }),
     page.getByLabel('Repeat the new password'),
   ];
 
@@ -292,7 +292,7 @@ test('TC-R1-24-74 the logs have no password, code, secret or token of the first 
   const secret = await shownSecret(page);
   const code = await currentCode(secret);
   typed.push(code);
-  await page.getByLabel('Code', { exact: true }).fill(code);
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(code);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/sign-in\/recovery-codes$/);
   const codes = (await page.locator('#recovery-codes li').allTextContents()).map((c) => c.trim());

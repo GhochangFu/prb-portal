@@ -60,7 +60,7 @@ async function addRecoveryCodes(world: World, accountId: string): Promise<void> 
 }
 
 async function continueWith(page: Page, code: string): Promise<number> {
-  await page.getByLabel(/^(Code|Recovery code)$/).fill(code);
+  await page.getByRole('textbox', { name: /^(Code|Recovery code)$/ }).fill(code);
   const status = secondFactorAnswer(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   return status;
@@ -77,7 +77,7 @@ test('TC-R1-24-10 a wrong code gives the text and an empty field; the right code
     WRONG_CODE,
   );
   expect(new URL(page.url()).pathname).toBe('/sign-in/code');
-  const field = page.getByLabel('Code', { exact: true });
+  const field = page.getByRole('textbox', { name: 'Code', exact: true });
   await expect(field).toHaveValue('');
   await expect(field).toHaveAttribute('aria-invalid', 'true');
 
@@ -95,8 +95,8 @@ test('TC-R1-24-12 a recovery code goes as recoveryCode and works 1 time', async 
 
   await stepOneInBrowser(page, world, 'PA1');
   await page.getByRole('button', { name: 'Use a recovery code' }).click();
-  await expect(page.getByLabel('Recovery code', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Recovery code', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Code', exact: true })).toHaveCount(0);
   expect(await continueWith(page, 'abcdefghjkmn')).toBe(204);
   await expect(page).toHaveURL(/\/dashboard(\?|$)/);
   expect(bodies).toEqual([{ recoveryCode: 'abcdefghjkmn' }]);
@@ -110,7 +110,7 @@ test('TC-R1-24-12 a recovery code goes as recoveryCode and works 1 time', async 
   await expect(page.getByRole('alert').filter({ hasText: 'There is a problem' })).toContainText(
     WRONG_CODE,
   );
-  await expect(page.getByLabel('Recovery code', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Recovery code', exact: true })).toBeVisible();
 });
 
 test('TC-R1-24-13 a code after the end of the pending state goes back to /sign-in', async ({
@@ -146,7 +146,7 @@ test('TC-R1-24-15 a double click and 2 pages send the code 1 time each', async (
   // (a) A double click on "Continue".
   const bodies = secondFactorBodies(page);
   await stepOneInBrowser(page, world, 'PA1');
-  await page.getByLabel('Code', { exact: true }).fill(await world.code('PA1'));
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await world.code('PA1'));
   await page.getByRole('button', { name: 'Continue' }).dblclick();
   await expect(page).toHaveURL(/\/dashboard(\?|$)/);
   expect(bodies).toHaveLength(1);
@@ -157,7 +157,8 @@ test('TC-R1-24-15 a double click and 2 pages send the code 1 time each', async (
   const other = await context.newPage();
   await other.goto('/sign-in/code');
   const code = await world.code('PA1');
-  for (const p of [page, other]) await p.getByLabel('Code', { exact: true }).fill(code);
+  for (const p of [page, other])
+    await p.getByRole('textbox', { name: 'Code', exact: true }).fill(code);
   await Promise.all([page, other].map((p) => p.getByRole('button', { name: 'Continue' }).click()));
   const outcomes = await Promise.all(
     [page, other].map(async (p) => {
