@@ -13,6 +13,14 @@
     "./read": {
       "types": "./dist/read-entry.d.ts",
       "default": "./dist/read-entry.js"
+    },
+    "./publish": {
+      "types": "./dist/publish-entry.d.ts",
+      "default": "./dist/publish-entry.js"
+    },
+    "./test-support": {
+      "types": "./dist/test-support/index.d.ts",
+      "default": "./dist/test-support/index.js"
     }
   },
   "files": [
@@ -32,6 +40,7 @@
     "@prb/db": "workspace:*",
     "@prb/drives": "workspace:*",
     "@prb/rules": "workspace:*",
+    "@prb/staff": "workspace:*",
     "kysely": "^0.29.9"
   },
   "devDependencies": {

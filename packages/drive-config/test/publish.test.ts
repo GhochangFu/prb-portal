@@ -289,6 +289,17 @@ async function recordEdited(version: number): Promise<void> {
   expect(result).toMatchObject({ ok: true, recorded: true });
 }
 
+/** Deletes the rows of the publish and of the re-check as the superuser (the guard off). */
+async function clearPublish(): Promise<void> {
+  await superuser(async (client) => {
+    await client.query('set session_replication_role = replica');
+    await client.query('delete from drive_config_recheck_item');
+    await client.query('delete from drive_config_recheck');
+    await client.query('delete from drive_config_publish');
+    await client.query('set session_replication_role = origin');
+  });
+}
+
 beforeAll(async () => {
   world = await startConfigWorld();
   await world.stateC();
@@ -353,13 +364,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   fake = fakeApplicationSource({ [CODE]: recheckTestApplications() });
-  await superuser(async (client) => {
-    await client.query('set session_replication_role = replica');
-    await client.query('delete from drive_config_recheck_item');
-    await client.query('delete from drive_config_recheck');
-    await client.query('delete from drive_config_publish');
-    await client.query('set session_replication_role = origin');
-  });
+  await clearPublish();
 });
 
 describe('the drive list uses the published version', () => {
@@ -742,6 +747,37 @@ describe('publish and the re-check of a corrigendum', () => {
       code: 'version_not_newer',
     });
     expect(await versionOf(CODE)).toBe(3);
+  });
+});
+
+describe('2 requests at the same time on 1 drive', () => {
+  it('TC-R1-29-66 (store) 2 prepares of 2 versions give exactly 1 success', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      await clearPublish();
+      const results = await Promise.all([prepare(CODE, 2), prepare(CODE, 3)]);
+      const done = results.filter((result) => result.ok);
+      expect(done).toHaveLength(1);
+      const other = results.find((result) => !result.ok);
+      const winner = results[0].ok ? 2 : 3;
+      expect(other).toStrictEqual({ ok: false, code: 'version_in_progress', version: winner });
+    }
+  });
+
+  it('TC-R1-29-63 (store) 2 approvals give exactly 1 success', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      await clearPublish();
+      await prepare(CODE, 2);
+      const results = await Promise.all([
+        approve(CODE, 2, staff.approver),
+        approve(CODE, 2, staff.prbAdmin),
+      ]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.find((result) => !result.ok)).toStrictEqual({
+        ok: false,
+        code: 'invalid_state',
+        state: 'approved',
+      });
+    }
   });
 });
 

@@ -6,8 +6,17 @@ import { expect } from 'vitest';
 import { runDriveConfigCli } from '../../src/index.js';
 import { recordIo } from './cli.js';
 import type { RecordedIo } from './cli.js';
-import { CODE, configPath, makeTree, sample32 } from './trees.js';
-import type { JsonObject, TreeDrive } from './trees.js';
+import { CODE, configPath, makeTree } from './trees.js';
+import type { TreeDrive } from './trees.js';
+
+// The builders of the test versions moved to the subpath `@prb/drive-config/test-support` (R1-29).
+export {
+  FULL_FEE_16000,
+  corrigendum,
+  sampleWithFee,
+  setFullFee,
+  thirdVersion,
+} from '../../src/test-support/versions.js';
 
 export const ACTOR = 'staff-0001';
 export const REASON = 'R1-10 test';
@@ -95,57 +104,6 @@ export function expectSafeOutput(run: RecordedIo, secrets: readonly string[]): v
     expect(line.toLowerCase()).not.toContain('select ');
     expect(line.toLowerCase()).not.toContain('insert ');
   }
-}
-
-/** The fee of the row `fee_full` with an application fee of 16000 paise (TC-R1-10-21). */
-export const FULL_FEE_16000 = { rowId: 'fee_full', online: 18000, esahaj: 20300 };
-
-/** Sets the application fee of the row `fee_full` (rows[1]) of a configuration. */
-export function setFullFee(config: JsonObject, paise: number): void {
-  const fee = (config.rules as JsonObject).fee as JsonObject;
-  const row = (fee.rows as JsonObject[])[1];
-  if (row?.id !== 'fee_full') {
-    throw new Error('rows[1] is not fee_full');
-  }
-  row.applicationFee = paise;
-}
-
-/** The candidate `c32-sample` of a configuration whose row `fee_full` has another fee. */
-export function sampleWithFee(fee: Record<string, unknown>, id = 'c32-sample'): JsonObject {
-  return {
-    id,
-    values: sample32(),
-    expected: { overall: 'eligible', ageResult: 'meets', bandId: 'g_mf', fee },
-  };
-}
-
-/**
- * The corrigendum `v2` of TC-R1-10-21: `closesAt` 2024-03-31T23:59:59+05:30 and the application
- * fee 16000 of `fee_full`, with a candidate that matches it.
- */
-export function corrigendum(version = 2, code = CODE): TreeDrive {
-  return {
-    code,
-    version,
-    edit: (config) => {
-      config.closesAt = '2024-03-31T23:59:59+05:30';
-      setFullFee(config, 16000);
-    },
-    candidates: [sampleWithFee(FULL_FEE_16000)],
-  };
-}
-
-/** A version 3 of exam 32: the corrigendum and another advertisement number. */
-export function thirdVersion(): TreeDrive {
-  return {
-    version: 3,
-    edit: (config) => {
-      config.closesAt = '2024-03-31T23:59:59+05:30';
-      config.advertisementNo = 'KPCONSLADYCONS24/C2';
-      setFullFee(config, 16000);
-    },
-    candidates: [sampleWithFee(FULL_FEE_16000)],
-  };
 }
 
 /** The same JSON value with the keys of each object in the reverse order. */

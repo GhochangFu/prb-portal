@@ -31,8 +31,64 @@ export interface DriveConfigTestSetTable {
   recorded_at: ColumnType<Date, never, never>;
 }
 
+/** The publish state of each prepared version (`drive_config_publish`, R1-29). */
+export interface DriveConfigPublishTable {
+  drive_code: string;
+  version: number;
+  state: string;
+  content_hash: string;
+  prepared_by: string;
+  prepared_at: Date;
+  decided_by: string | null;
+  decided_at: Date | null;
+  refusal_reason: string | null;
+  published_by: string | null;
+  published_at: Date | null;
+  live_at: Date | null;
+  superseded_at: Date | null;
+}
+
+/** Each re-check list of a corrigendum (`drive_config_recheck`, R1-29). */
+export interface DriveConfigRecheckTable {
+  id: ColumnType<string, never, never>;
+  drive_code: string;
+  from_version: number;
+  to_version: number;
+  state: string;
+  made_at: Date;
+  checked: number;
+  not_eligible: number;
+  fee_changed: number;
+  other_version: number;
+  marker_count: number;
+  marker_last_id: string | null;
+  decided_by: string | null;
+  decided_at: Date | null;
+  reason: string | null;
+}
+
+/** The entries of a re-check list (`drive_config_recheck_item`, R1-29). */
+export interface DriveConfigRecheckItemTable {
+  recheck_id: string;
+  application_id: string;
+  kind: 'not_eligible' | 'fee_change';
+  status: 'draft' | 'submitted';
+  channel: 'online' | 'esahaj' | null;
+  age_result: string | null;
+  failed_rules: unknown;
+  /** bigint: pg gives a text. */
+  old_fee_paise: string | null;
+  old_fee_code: string | null;
+  new_fee_paise: string | null;
+  new_fee_code: string | null;
+  difference_paise: string | null;
+}
+
 export interface CentralTables {
   drive_database: DriveDatabaseTable;
   drive_config_version: DriveConfigVersionTable;
   drive_config_test_set: DriveConfigTestSetTable;
+  drive_config_publish: DriveConfigPublishTable;
+  drive_config_recheck: DriveConfigRecheckTable;
+  drive_config_recheck_item: DriveConfigRecheckItemTable;
 }
