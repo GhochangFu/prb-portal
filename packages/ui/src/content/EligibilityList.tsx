@@ -5,8 +5,11 @@ import { Icon } from '../primitives/Icon.js';
 import { t, type Lang } from '../text/i18n.js';
 
 export interface EligibilityRow {
+  /** A stable ID of the rule (for example its rule ID), used as the React key; else the index. */
+  id?: string;
   rule: string;
-  result: 'meets' | 'fails';
+  /** `unknown`: the profile cannot decide the rule; the application form checks it. */
+  result: 'meets' | 'fails' | 'unknown';
   /** The candidate's own value: "You are 23 years 4 months 18 days". */
   value: string;
 }
@@ -22,8 +25,8 @@ export function EligibilityList({
   if (rows.length === 0) return null;
   return (
     <dl className="rb-checks">
-      {rows.map((row) => (
-        <div key={row.rule}>
+      {rows.map((row, index) => (
+        <div key={row.id ?? `row-${String(index)}`}>
           <dt>{row.rule}</dt>
           <dd>
             {row.result === 'meets' ? (
@@ -31,10 +34,15 @@ export function EligibilityList({
                 <Icon name="check" />
                 {t(lang, 'eligible.meets')}
               </span>
-            ) : (
+            ) : row.result === 'fails' ? (
               <span className="rb-rule-no">
                 <Icon name="alert" />
                 {t(lang, 'eligible.fails')}
+              </span>
+            ) : (
+              <span className="rb-rule-unknown">
+                <Icon name="info" />
+                {t(lang, 'eligible.unknown')}
               </span>
             )}
             <span className="rb-small rb-muted">{row.value}</span>

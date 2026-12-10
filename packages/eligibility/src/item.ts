@@ -1,0 +1,113 @@
+import type { DriveFacts } from '@prb/drives';
+import type { LocalText, RuleConfig } from '@prb/rules';
+import { precheckDrive } from './precheck.js';
+import type { PrecheckRule } from './precheck.js';
+import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from './texts.js';
+import type { DriveListItem, DriveRuleItem, DriveWindow, ProfileSection } from './types.js';
+import { canStartOf } from './window.js';
+
+export interface ProfileInput {
+  dateOfBirth: string;
+  gender: string | null;
+  category: string | null;
+  permanentStateCode: string | null;
+  /** ProfileView.completeSections */
+  completeSections: readonly string[];
+}
+
+/** The sections of the answer, in their order. `contact` is not a section here. */
+const SECTIONS: readonly ProfileSection[] = ['personal', 'address', 'education', 'languages'];
+
+/** The sections that decide `profile_incomplete` (Q1). */
+export const REQUIRED_SECTIONS: readonly ProfileSection[] = ['personal', 'address'];
+
+const AGE_RULE = 'age';
+
+/** In the order personal, address, education, languages. `contact` is not a section here. */
+export function missingSectionsOf(completeSections: readonly string[]): ProfileSection[] {
+  return SECTIONS.filter((section) => !completeSections.includes(section));
+}
+
+/** The text of a rule; the generic text when the package cannot make it (P7). */
+function textOf(make: () => LocalText, ruleId: string, onTextError?: (id: string) => void) {
+  try {
+    return make();
+  } catch {
+    onTextError?.(ruleId);
+    return GENERIC_RULE_TEXT;
+  }
+}
+
+function ruleItem(
+  rules: RuleConfig,
+  rule: PrecheckRule,
+  dateOfBirth: string,
+  onTextError?: (ruleId: string) => void,
+): DriveRuleItem {
+  const base = { ruleId: rule.ruleId, outcome: rule.outcome, reason: rule.reason };
+  if (rule.ruleId === AGE_RULE) {
+    return {
+      ...base,
+      text: textOf(() => ageRuleText(rules, rule.bandId), rule.ruleId, onTextError),
+      value: ageValueText(rules, dateOfBirth),
+    };
+  }
+  if (rules.eligibility.rules.some((entry) => entry.id === rule.ruleId)) {
+    return {
+      ...base,
+      text: textOf(() => ruleText(rules, rule.ruleId), rule.ruleId, onTextError),
+      value: null,
+    };
+  }
+  return { ...base, text: GENERIC_RULE_TEXT, value: null };
+}
+
+/** 1 item of the answer. Never throws. onTextError: a rule got the generic text (P7). */
+export function buildDriveItem(
+  drive: { facts: DriveFacts; rules: RuleConfig },
+  profile: ProfileInput,
+  window: DriveWindow,
+  onTextError?: (ruleId: string) => void,
+): DriveListItem {
+  const { facts, rules } = drive;
+  const missingSections = missingSectionsOf(profile.completeSections);
+  const head = {
+    driveCode: facts.driveCode,
+    version: facts.version,
+    names: { en: facts.names.en, bn: facts.names.bn },
+    advertisementNo: facts.advertisementNo,
+    opensAt: facts.opensAt,
+    closesAt: facts.closesAt,
+    window,
+  };
+  const { gender, category, permanentStateCode } = profile;
+  if (
+    REQUIRED_SECTIONS.some((section) => missingSections.includes(section)) ||
+    gender === null ||
+    category === null ||
+    permanentStateCode === null
+  ) {
+    return {
+      ...head,
+      eligibility: { overall: 'profile_incomplete', missingSections, rules: [] },
+      fee: null,
+      canStart: false,
+    };
+  }
+  const result = precheckDrive(rules, {
+    dateOfBirth: profile.dateOfBirth,
+    gender,
+    category,
+    permanentStateCode,
+  });
+  return {
+    ...head,
+    eligibility: {
+      overall: result.overall,
+      missingSections,
+      rules: result.rules.map((rule) => ruleItem(rules, rule, profile.dateOfBirth, onTextError)),
+    },
+    fee: result.onlinePaise === null ? null : { onlinePaise: result.onlinePaise },
+    canStart: canStartOf(window, result.overall),
+  };
+}

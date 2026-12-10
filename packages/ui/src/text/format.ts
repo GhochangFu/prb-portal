@@ -36,6 +36,14 @@ export function formatMoney(n: number, lang: Lang = 'en'): string {
   return `₹${formatNumber(n, lang)}`;
 }
 
+/** Paise as rupees: 17000 gives ₹170; 17050 gives ₹170.50. Throws RangeError as formatNumber. */
+export function formatPaise(paise: number, lang: Lang = 'en'): string {
+  assertCount(paise, 'formatPaise');
+  const rupees = formatMoney(Math.floor(paise / 100), lang);
+  const rest = paise % 100;
+  return rest === 0 ? rupees : `${rupees}.${digits(String(rest).padStart(2, '0'), lang)}`;
+}
+
 const KB = 1024;
 const MB = 1024 * 1024;
 

@@ -6,6 +6,7 @@ import {
   formatFileSize,
   formatMoney,
   formatNumber,
+  formatPaise,
   toBengaliDigits,
 } from '../src/text/index.js';
 
@@ -59,6 +60,20 @@ describe('numbers, money and file sizes', () => {
     expect(formatFileSize(1572864, 'bn')).toBe('১.৫ MB');
     expect(() => formatFileSize(-1)).toThrow(RangeError);
     expect(() => formatFileSize(1.5)).toThrow(RangeError);
+  });
+});
+
+describe('fees in paise', () => {
+  it('TC-R1-13-32 (format) formatPaise gives rupees, never the paise number', () => {
+    expect(formatPaise(17000)).toBe('₹170');
+    expect(formatPaise(27000)).toBe('₹270');
+    expect(formatPaise(2000)).toBe('₹20');
+    expect(formatPaise(17050)).toBe('₹170.50');
+    expect(formatPaise(12000000)).toBe('₹1,20,000');
+    expect(formatPaise(17000, 'bn')).toBe('₹১৭০');
+    expect(formatPaise(17000)).not.toContain('17000');
+    expect(() => formatPaise(-1)).toThrow(RangeError);
+    expect(() => formatPaise(1.5)).toThrow(RangeError);
   });
 });
 
