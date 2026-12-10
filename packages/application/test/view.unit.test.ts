@@ -1,0 +1,387 @@
+import { evaluateCandidate } from '@prb/drives';
+import type { DriveFacts } from '@prb/drives';
+import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from '@prb/eligibility';
+import type { ProfileFacts } from '@prb/eligibility';
+import type { RuleConfig } from '@prb/rules';
+import { describe, expect, it, vi } from 'vitest';
+import * as formEntry from '../src/form.js';
+import * as mainEntry from '../src/index.js';
+import { effectiveValues } from '../src/merge.js';
+import { profileFormValues } from '../src/profile-values.js';
+import type { ProfileFormValues } from '../src/types.js';
+import { buildDraftView, sectionStates } from '../src/view.js';
+import type { DraftView } from '../src/view.js';
+import { parseDraftView } from '../src/view-schema.js';
+import {
+  DRIVE_CODES,
+  EDU_W,
+  editedDrive,
+  profileOf,
+  repoDrive,
+  rulesOf,
+  svcH,
+} from './support/drives.js';
+
+const CONS = repoDrive('wbp_cons_2024');
+const P1_FACTS: ProfileFacts = {
+  dateOfBirth: '1995-06-15',
+  gender: 'male',
+  category: 'UR',
+  permanentStateCode: 'IN-WB',
+};
+const UPDATED = new Date('2024-03-10T06:30:00.000Z');
+const FORBIDDEN_KEYS = [
+  'age',
+  'bands',
+  'rows',
+  'documents',
+  'content',
+  'contentHash',
+  'bandId',
+  'limits',
+  'valuesUsed',
+  'when',
+  'check',
+];
+const VIEW_KEYS = [
+  'driveCode',
+  'configVersion',
+  'version',
+  'state',
+  'names',
+  'advertisementNo',
+  'window',
+  'closesAt',
+  'savedAt',
+  'form',
+  'values',
+  'fromProfile',
+  'allowedOptions',
+  'visibleFields',
+  'sections',
+  'eligibility',
+  'fee',
+];
+
+interface ViewInput {
+  drive?: { facts: DriveFacts; rules: RuleConfig };
+  version?: number;
+  fieldValues?: Record<string, unknown>;
+  savedSections?: string[];
+  profile?: ProfileFormValues;
+  birthDate?: string;
+  window?: 'open' | 'upcoming' | 'closed';
+  onTextError?: (ruleId: string) => void;
+}
+
+function view(input: ViewInput = {}): DraftView {
+  const drive = input.drive ?? CONS;
+  const profile = input.profile ?? profileFormValues(P1_FACTS, drive.rules);
+  return buildDraftView({
+    facts: drive.facts,
+    rules: drive.rules,
+    window: input.window ?? 'open',
+    draft: {
+      version: input.version ?? 1,
+      fieldValues: input.fieldValues ?? profile.values,
+      savedSections: input.savedSections ?? [],
+      updatedAt: UPDATED,
+    },
+    profile,
+    birthDate: input.birthDate ?? '1995-06-15',
+    ...(input.onTextError === undefined ? {} : { onTextError: input.onTextError }),
+  });
+}
+
+/** Each key of an object tree. */
+function keysOf(value: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    value.forEach((entry) => keysOf(entry, out));
+  } else if (typeof value === 'object' && value !== null) {
+    for (const [key, entry] of Object.entries(value)) {
+      out.add(key);
+      keysOf(entry, out);
+    }
+  }
+  return out;
+}
+
+function ruleItem(draft: DraftView, ruleId: string) {
+  return draft.eligibility.rules.find((rule) => rule.ruleId === ruleId);
+}
+
+describe('buildDraftView', () => {
+  it.each(DRIVE_CODES)(
+    'TC-R1-14-12 (view) %s: the form deep-equals the form of the file',
+    (code) => {
+      const drive = repoDrive(code);
+      const draft = view({ drive });
+      expect(draft.form).toEqual(drive.rules.form);
+      expect(draft.form).not.toBe(drive.rules.form);
+      expect(Object.isFrozen(draft.form)).toBe(false);
+      const keys = keysOf(JSON.parse(JSON.stringify(draft)));
+      for (const key of FORBIDDEN_KEYS) {
+        expect(keys.has(key), `${code}: ${key}`).toBe(false);
+      }
+    },
+  );
+
+  it('TC-R1-14-12 (view) the keys and the values of a new draft', () => {
+    const profile = profileFormValues(P1_FACTS, CONS.rules);
+    const draft = view({ profile });
+    expect(Object.keys(draft)).toEqual(VIEW_KEYS);
+    const { result } = effectiveValues(CONS.rules, profile.values, profile);
+    expect(draft).toMatchObject({
+      driveCode: 'wbp_cons_2024',
+      configVersion: 1,
+      version: 1,
+      state: 'draft',
+      names: CONS.facts.names,
+      advertisementNo: 'CONLADYCON24',
+      window: 'open',
+      closesAt: '2024-04-05T23:59:59+05:30',
+      savedAt: null,
+      values: profile.values,
+      fromProfile: ['birth_date', 'gender', 'category', 'domicile_state', 'ews'],
+      allowedOptions: {},
+      visibleFields: result.visibleFields,
+      sections: [
+        { id: 'personal', state: 'not_started' },
+        { id: 'service', state: 'not_started' },
+        { id: 'education', state: 'not_started' },
+      ],
+      fee: { onlinePaise: 17000 },
+    });
+    expect(draft.eligibility.overall).toBe(result.overall);
+    expect(draft.eligibility.rules.map((rule) => rule.ruleId)).toEqual(
+      result.rules.map((rule) => rule.ruleId),
+    );
+    expect(draft.fromProfile).not.toBe(profile.fromProfile);
+  });
+
+  it('TC-R1-14-12 (view) savedAt is null at version 1, else updated_at', () => {
+    expect(view({ version: 1 }).savedAt).toBeNull();
+    expect(view({ version: 2 }).savedAt).toBe('2024-03-10T06:30:00.000Z');
+  });
+
+  it('TC-R1-14-12 (view) the values have the current profile values and no hidden field', () => {
+    const draft = view({
+      fieldValues: { ...profileOf().values, category: 'C', service_group: 'N', service_years: 3 },
+    });
+    expect(draft.values.category).toBe('G');
+    expect(draft.values).not.toHaveProperty('service_years');
+    expect(draft.values.service_group).toBe('N');
+  });
+
+  it('TC-R1-14-12 (view) the age rule: meets, over_age, under_age, no_band, unknown', () => {
+    const stored = { ...profileOf().values, service_group: 'N' };
+    const meets = ruleItem(view({ fieldValues: stored }), 'age');
+    expect(meets).toStrictEqual({
+      ruleId: 'age',
+      outcome: 'meets',
+      reason: null,
+      text: ageRuleText(CONS.rules, 'g_mf'),
+      value: ageValueText(CONS.rules, '1995-06-15'),
+      params: null,
+    });
+    const old = profileFormValues({ ...P1_FACTS, dateOfBirth: '1980-01-01' }, CONS.rules);
+    expect(
+      ruleItem(view({ profile: old, fieldValues: stored, birthDate: '1980-01-01' }), 'age'),
+    ).toMatchObject({ outcome: 'does_not_meet', reason: 'over_age' });
+    const young = profileFormValues({ ...P1_FACTS, dateOfBirth: '2010-01-01' }, CONS.rules);
+    expect(
+      ruleItem(view({ profile: young, fieldValues: stored, birthDate: '2010-01-01' }), 'age'),
+    ).toMatchObject({ outcome: 'does_not_meet', reason: 'under_age' });
+
+    const onlyGeneral = editedDrive('wbp_cons_2024', (config) => {
+      const age = rulesOf(config).age as { bands: { id: string }[] };
+      age.bands = age.bands.filter((band) => band.id === 'g_mf');
+    });
+    const sc = profileFormValues({ ...P1_FACTS, category: 'SC' }, onlyGeneral.rules);
+    const noBand = ruleItem(view({ drive: onlyGeneral, profile: sc, fieldValues: stored }), 'age');
+    expect(noBand).toMatchObject({ outcome: 'does_not_meet', reason: 'no_band' });
+    expect(noBand?.text).toStrictEqual(ageRuleText(onlyGeneral.rules, null));
+
+    const noBirthDate: ProfileFormValues = {
+      values: { gender: 'M', category: 'G', domicile_state: '36', ews: false },
+      fromProfile: ['gender', 'category', 'domicile_state', 'ews'],
+      allowedOptions: {},
+    };
+    const unknown = ruleItem(
+      view({ profile: noBirthDate, fieldValues: stored, birthDate: '' }),
+      'age',
+    );
+    expect(unknown).toMatchObject({ outcome: 'unknown', reason: 'depends_on_form', value: null });
+  });
+
+  it('TC-R1-14-12 (view) P10: the service rules have params.years and the generic text', () => {
+    const draft = view({ fieldValues: { ...profileOf().values, ...svcH(3, 0, 0) } });
+    expect(ruleItem(draft, 'min_service')).toMatchObject({
+      text: GENERIC_RULE_TEXT,
+      value: null,
+      params: { years: 3 },
+    });
+    expect(ruleItem(draft, 'min_age_after_service')).toMatchObject({
+      text: GENERIC_RULE_TEXT,
+      value: null,
+      params: { years: 18 },
+    });
+    const other = ruleItem(draft, 'service_group_wb');
+    expect(other).toStrictEqual({
+      ruleId: 'service_group_wb',
+      outcome: 'meets',
+      reason: null,
+      text: ruleText(CONS.rules, 'service_group_wb'),
+      value: null,
+      params: null,
+    });
+    expect(ruleItem(view(), 'min_service')).toBeUndefined();
+  });
+
+  it('TC-R1-14-12 (view) the fee is null when the engine gives no fee', () => {
+    const noCategory: ProfileFormValues = {
+      values: { birth_date: '1995-06-15', gender: 'M', domicile_state: '36', ews: false },
+      fromProfile: ['birth_date', 'gender', 'domicile_state', 'ews'],
+      allowedOptions: { category: ['A', 'B'] },
+    };
+    const draft = view({ profile: noCategory });
+    expect(draft.fee).toBeNull();
+    expect(draft.allowedOptions).toStrictEqual({ category: ['A', 'B'] });
+    expect(draft.values).not.toHaveProperty('category');
+  });
+
+  it('TC-R1-14-12 (view) a rule with no text gets the generic text and a call of onTextError', () => {
+    const extra = {
+      id: 't_no_text',
+      kind: 'condition' as const,
+      check: { op: 'eq' as const, field: 'gender', value: 'X' },
+    };
+    // A frozen object that inherits the parsed configuration: the engine reads it as parsed, but
+    // the text of the extra rule cannot be made (the option X does not exist).
+    const rules = Object.freeze(
+      Object.assign(Object.create(CONS.rules) as RuleConfig, {
+        eligibility: { rules: [...CONS.rules.eligibility.rules, extra] },
+      }),
+    );
+    expect(evaluateCandidate(rules, 'x', {}).rules.map((rule) => rule.ruleId)).toContain(
+      't_no_text',
+    );
+    const onTextError = vi.fn();
+    const draft = view({ drive: { facts: CONS.facts, rules }, onTextError });
+    expect(ruleItem(draft, 't_no_text')?.text).toStrictEqual(GENERIC_RULE_TEXT);
+    expect(onTextError).toHaveBeenCalledWith('t_no_text');
+    expect(() => view({ drive: { facts: CONS.facts, rules } })).not.toThrow();
+  });
+});
+
+describe('sectionStates', () => {
+  it('TC-R1-14-14 (states) not_started, incomplete and complete', () => {
+    const draft = view({
+      version: 3,
+      savedSections: ['personal', 'service'],
+      fieldValues: { ...profileOf().values, service_group: 'H' },
+    });
+    expect(draft.sections).toStrictEqual([
+      { id: 'personal', state: 'complete' },
+      { id: 'service', state: 'incomplete' },
+      { id: 'education', state: 'not_started' },
+    ]);
+  });
+
+  it('TC-R1-14-14 (states) a stored category G with a current C makes personal incomplete', () => {
+    const sc = profileFormValues({ ...P1_FACTS, category: 'SC' }, CONS.rules);
+    const draft = view({
+      version: 4,
+      profile: sc,
+      savedSections: ['personal', 'service', 'education'],
+      fieldValues: { ...profileOf().values, ...svcH(3, 0, 0), ...EDU_W },
+    });
+    expect(draft.values.category).toBe('C');
+    expect(draft.sections).toStrictEqual([
+      { id: 'personal', state: 'incomplete' },
+      { id: 'service', state: 'complete' },
+      { id: 'education', state: 'complete' },
+    ]);
+  });
+
+  it('TC-R1-14-14 (states) a saved section with no stored profile value is incomplete', () => {
+    const profile = profileOf();
+    const stored = { service_group: 'N' };
+    const { result } = effectiveValues(CONS.rules, stored, profile);
+    expect(sectionStates(CONS.rules, ['personal'], stored, profile, result)).toStrictEqual([
+      { id: 'personal', state: 'incomplete' },
+      { id: 'service', state: 'not_started' },
+      { id: 'education', state: 'not_started' },
+    ]);
+  });
+
+  it('TC-R1-14-14 (states) a cross-field error makes the section of its left field incomplete', () => {
+    const si = repoDrive('wbp_si_2024');
+    const profile = profileFormValues(P1_FACTS, si.rules);
+    const stored = { ...profile.values, class_x_year: 2010, hs_year: 2011, graduation_year: 2014 };
+    const { result } = effectiveValues(si.rules, stored, profile);
+    const states = sectionStates(si.rules, ['personal', 'education'], stored, profile, result);
+    expect(states).toContainEqual({ id: 'education', state: 'incomplete' });
+    expect(states).toContainEqual({ id: 'personal', state: 'complete' });
+  });
+});
+
+describe('parseDraftView', () => {
+  it('TC-R1-14-12 (view) the JSON of a view parses to the same view', () => {
+    for (const code of DRIVE_CODES) {
+      const draft = view({
+        drive: repoDrive(code),
+        version: 2,
+        savedSections: ['personal'],
+      });
+      expect(parseDraftView(JSON.parse(JSON.stringify(draft))), code).toEqual(draft);
+    }
+    const service = view({ version: 2, fieldValues: { ...profileOf().values, ...svcH(3, 0, 0) } });
+    expect(parseDraftView(JSON.parse(JSON.stringify(service)))).toEqual(service);
+  });
+
+  it('TC-R1-14-12 (view) an answer of another shape gives null', () => {
+    const json = JSON.parse(JSON.stringify(view())) as Record<string, unknown>;
+    expect(parseDraftView({})).toBeNull();
+    expect(parseDraftView(null)).toBeNull();
+    expect(parseDraftView({ ...json, window: 'later' })).toBeNull();
+    expect(parseDraftView({ ...json, state: 'submitted' })).toBeNull();
+    expect(parseDraftView({ ...json, closesAt: '5 April 2024' })).toBeNull();
+    expect(
+      parseDraftView({ ...json, form: { sections: [], fields: [], crossFieldRules: [] } }),
+    ).toBeNull();
+    expect(parseDraftView({ ...json, form: undefined })).toBeNull();
+    expect(parseDraftView({ ...json, values: { nco: [false] } })).toBeNull();
+  });
+
+  it('TC-R1-14-12 (view) a key that a newer API adds is dropped', () => {
+    const draft = view();
+    const parsed = parseDraftView({ ...JSON.parse(JSON.stringify(draft)), newKey: 1 });
+    expect(parsed).toEqual(draft);
+    expect(parsed).not.toHaveProperty('newKey');
+  });
+});
+
+describe('the entries', () => {
+  it('TC-R1-14-12 (view) ./form has the browser functions; . has all of ./form and the view', () => {
+    expect(Object.keys(formEntry).sort()).toEqual([
+      'checkSection',
+      'effectiveValues',
+      'formRulesOf',
+      'mergeSection',
+      'parseDraftView',
+      'parseSaveBody',
+    ]);
+    expect(Object.keys(mainEntry).sort()).toEqual([
+      'buildDraftView',
+      'checkSection',
+      'effectiveValues',
+      'formRulesOf',
+      'mergeSection',
+      'parseDraftView',
+      'parseSaveBody',
+      'profileFormValues',
+      'sectionStates',
+    ]);
+  });
+});
