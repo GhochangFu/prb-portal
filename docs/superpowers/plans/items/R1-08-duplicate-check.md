@@ -5,9 +5,10 @@
 This file is written in ASD-STE100 Simplified Technical English. Code, commands and names stay as
 they are.
 
-**Goal:** When a candidate saves the father's name, the system compares the account with the other
-accounts that have the same date of birth. The compare uses the name, the date of birth and the
-father's name, with tolerance for spelling in English and in Bengali script. A match never blocks
+**Goal:** When a candidate saves the father's name or the mother's name, the system compares the
+account with the other accounts that have the same date of birth. The compare uses the name, the
+date of birth, the father's name and the mother's name (owner answer Q1 of 2026-12-10), with
+tolerance for spelling in English and in Bengali script. A match never blocks
 the candidate. It makes 1 entry in a central queue. A staff member with the permission reads the
 queue and decides: `duplicate` (the system links the 2 accounts, and merges nothing) or
 `not_duplicate`. Each data change is in the audit log.
@@ -40,8 +41,8 @@ outside dependency. No phonetic library and no transliteration library.
 
 **Spec:** `docs/superpowers/specs/2026-12-05-prb-portal-design.md` §7, §10, §14, §16 (also §5.1,
 §6.1, §11.2 item 6, §15, §17.1). Test cases:
-`docs/superpowers/plans/items/R1-08-duplicate-check.test-cases.md` (75 cases, TC-R1-08-01 to
-TC-R1-08-75). The row of a test case in that file is the source of each test: its Given, When and
+`docs/superpowers/plans/items/R1-08-duplicate-check.test-cases.md` (85 cases, TC-R1-08-01 to
+TC-R1-08-85; the cases 76 to 85 come from the owner answers and the review of 2026-12-10). The row of a test case in that file is the source of each test: its Given, When and
 Then. This plan gives the task, the file, the test name and the minimum assertions.
 
 **Roadmap:** The lead agent changes the row R1-08 of `ROADMAP.md` (state, plan link, pull request
@@ -57,8 +58,47 @@ link, and the dependency R1-12). No task of this plan changes `ROADMAP.md`.
 - The migration file is `packages/db/migrations/central/0010_duplicate_check.sql`. No other number.
 - No task changes `.github/workflows/ci.yml`, `packages/config`, `apps/*/src/main.ts` or
   `apps/api/src/app.factory.ts`.
-- Nothing in this plan is an owner decision. Each product choice is a proposal. The section "Open
-  questions for the owner" lists them.
+- Nothing in this plan was an owner decision on 2026-12-09. Each product choice was a proposal.
+  The section "Open questions for the owner" lists them. The owner answered them on 2026-12-10: see
+  the next section.
+
+## Owner answers (2026-12-10)
+
+The project owner gave these answers to the open questions. They are decisions, not proposals.
+
+- **Q1:** the consonant-key rule, threshold 80, AND the mother's name is a 4th required field.
+  Match = equal date of birth + name, father's name and mother's name each at level >= 80. "Always
+  required": an account with no father's name OR no mother's name (or no token after cleaning) is
+  not compared until it has both. (Honorifics for the mother's name: treat like the father's name
+  — strip leading honorifics such as LATE/LT/SMT/SRIMATI/MRS/শ্রীমতী/স্বর্গীয়া/স্বর্গীয়/মৃত; add
+  the female forms you need.)
+- **Q2:** compare across scripts (already so).
+- **Q3:** option B — the 3 surname pairs AND Ganguly/Gangopadhyay (4 pairs; add the needed
+  SURNAME_KEYS entries, e.g. GANGULY/GANGULI/GANGOPADHYAY/গঙ্গোপাধ্যায়/গাঙ্গুলী → one key).
+- **Q4** A, **Q6** A, **Q7** A, **Q8** A, **Q9** A, **Q10** A, **Q11** A (update the test-case
+  file to match the plan: TC-57, TC-47, TC-65 differences and e2e level), **Q12** A.
+- **Q5:** option A extended: the trigger on candidate_profile writes 1 work row when a new or
+  different father's name OR mother's name is saved (and the new value is not null). Migration
+  0010 is not merged: change `0010_duplicate_check.sql` in place.
+- The queue entry list item and the detail route also show the mother's names of both accounts
+  (same pattern as the father's names; module boundaries stay: no SQL on candidate_profile outside
+  packages/profile/src).
+
+What the plan changes for these answers (the builder of 2026-12-10):
+
+- The match rule (the section "The match rule" below): the 4th field `motherName`, the female
+  honorifics, the 4th surname pair, and 2 fixes of the review (a side of only initials, and the
+  Bengali digits and dandas are separators).
+- P2: the trigger also reacts to the mother's name. `0010_duplicate_check.sql` changes in place
+  (it is not merged).
+- P4: a work item that failed in a job run is not taken again in the same run (review fix), so
+  100 or more items that fail each time do not block the newer items.
+- `readParentNames` of `@prb/profile` (new, Task 4) gives the father's and the mother's name.
+  The list item and the detail of the queue give `fatherName` and `motherName` of each account.
+  The list item had no father's name before; the builder adds both names to the list item, so
+  that the list shows the "same pattern" as the detail.
+- `fields` of an entry has the 4th key `motherName`. The score is the mean of the 3 levels.
+- The new test cases TC-R1-08-76 to TC-R1-08-85 (test-case file).
 
 ## Planner decisions (names and values that the design leaves to the builder)
 
@@ -68,13 +108,13 @@ the test designer.
 | No. | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P1  | The package is `@prb/duplicates` (`packages/duplicates`), with 1 entry `.`. Its `package.json`, `tsconfig*.json`, `turbo.json` and `vitest.config.ts` are copies of `packages/staff` (no script `cli`). Dependencies: `@prb/accounts`, `@prb/audit`, `@prb/profile`, `kysely`. Dev dependencies: `@prb/db`, `@prb/test-world`, `@prb/testing`, `@types/pg`, `pg`.                                                                                                                                                                                                                                                                            |
-| P2  | **What starts a check.** The trigger `duplicate_check_enqueue` on `candidate_profile` writes 1 row in `duplicate_check_work` in the transaction of the save, when the father's name is new or different and is not null. The worker processes the rows (design §15: "A business event does not depend on Redis. It is an outbox row in PostgreSQL"). The candidate request does no compare. No file under `apps/api/src/profile` or `packages/profile/src/rules` changes.                                                                                                                                                                    |
+| P2  | **What starts a check.** The trigger `duplicate_check_enqueue` on `candidate_profile` writes 1 row in `duplicate_check_work` in the transaction of the save, when the father's name or the mother's name is new or different and the new value is not null (owner answer Q5, 2026-12-10). A save that changes both names writes 1 row. The worker processes the rows (design §15: "A business event does not depend on Redis. It is an outbox row in PostgreSQL"). The candidate request does no compare. No file under `apps/api/src/profile` or `packages/profile/src/rules` changes.                                                      |
 | P3  | The name and the date of birth start no check: `prb_app` has no `UPDATE` right on `candidate_account.name` and `candidate_account.date_of_birth` (central `0007`), and no route changes them (R1-12 Q1). The item that adds such a route adds the trigger.                                                                                                                                                                                                                                                                                                                                                                                   |
-| P4  | The worker runs the job `duplicate-check` on the queue `duplicate-check` each 5 s (`DUPLICATE_CHECK_INTERVAL_MS = 5000`, a constant). 1 batch has 100 work items (`DUPLICATE_CHECK_BATCH = 100`). 1 job run does at most 50 batches. No new setting.                                                                                                                                                                                                                                                                                                                                                                                         |
+| P4  | The worker runs the job `duplicate-check` on the queue `duplicate-check` each 5 s (`DUPLICATE_CHECK_INTERVAL_MS = 5000`, a constant). 1 batch has 100 work items (`DUPLICATE_CHECK_BATCH = 100`). 1 job run does at most 50 batches. No new setting. A work item that failed (or that another run had) in a job run is not taken again in the same job run (`pendingWork` gets the IDs to skip), and the job stops when a batch finds no work item. The next job run tries the failed items again.                                                                                                                                           |
 | P5  | 1 work item is 1 `withAudit` transaction (`read committed`): lock the work row (`for update skip locked`), compare, insert the new entries (`on conflict (account_a, account_b) do nothing`), set `processed_at`. An error rolls back all of it, writes 1 log line `duplicate_check_failed`, and the next run tries the item again.                                                                                                                                                                                                                                                                                                          |
-| P6  | **Module boundary (§5.1).** `@prb/duplicates` has no SQL with the names `candidate_account` or `candidate_profile`. It calls `findAccountsBornOn` and `findAccountIdentities` of `@prb/accounts` and `readFatherNames` of `@prb/profile` (new, Task 4). The search is 2 statements, not 1 join. The foreign keys, the index on `candidate_account` and the trigger on `candidate_profile` are database objects of the file `0010` (as the foreign key of R1-07 to `drive_database`).                                                                                                                                                         |
-| P7  | **The match rule** is `matchIdentity(a, b)`. The date of birth must be equal. The name and the father's name each get a level `0`, `80`, `90` or `100`. `FIELD_THRESHOLD = 80`. `match` is true when the date is equal and the 2 levels are `80` or more. `score` is `Math.round((nameLevel + fatherLevel) / 2)` when the date is equal, else `0`. The section "The match rule" has the exact steps. No edit distance.                                                                                                                                                                                                                       |
-| P8  | V12, V13 and V14 give "match", through a fixed list of 3 surname pairs (test-case Q7, planner choice). V04, V19, V20, V21, V28 and V29 give "match" (the proposed values).                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| P6  | **Module boundary (§5.1).** `@prb/duplicates` has no SQL with the names `candidate_account` or `candidate_profile`. It calls `findAccountsBornOn` and `findAccountIdentities` of `@prb/accounts` and `readParentNames` of `@prb/profile` (new, Task 4; it replaces `readFatherNames` after the owner answers). The search is 2 statements, not 1 join. The foreign keys, the index on `candidate_account` and the trigger on `candidate_profile` are database objects of the file `0010` (as the foreign key of R1-07 to `drive_database`).                                                                                                  |
+| P7  | **The match rule** is `matchIdentity(a, b)`. The date of birth must be equal. The name, the father's name and the mother's name each get a level `0`, `80`, `90` or `100`. `FIELD_THRESHOLD = 80`. `match` is true when the date is equal and the 3 levels are `80` or more (owner answer Q1). `score` is `Math.round((nameLevel + fatherLevel + motherLevel) / 3)` when the date is equal, else `0`. The section "The match rule" has the exact steps. No edit distance.                                                                                                                                                                    |
+| P8  | V12, V13 and V14 give "match", through a fixed list of 4 surname pairs (test-case Q7; owner answer Q3 B: Chatterjee, Banerjee, Mukherjee and Ganguly). V04, V19, V20, V21, V28 and V29 give "match" (the proposed values).                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | P9  | The canonical order of a pair is the order of the lower-case UUID texts (the same order as the PostgreSQL type `uuid`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | P10 | **Permission.** The new code is `'duplicate.check': { scopes: ['all'], roles: ['super_admin', 'prb_user'] }`. A `prb_user` gets it through a grant with no drive (`drive_code` null). The existing code `duplicate.review` (scope `drive`) does not change: R1-16 uses it. See "Design conflicts" 1 and owner question 4.                                                                                                                                                                                                                                                                                                                    |
 | P11 | The unique rule of a grant with no drive is the new index `staff_permission_grant_all_key` on `(account_id, code)` where `revoked_at is null and drive_code is null`. The index of R1-07 does not change. `CONFLICT_KEYS` of `packages/staff/src/store.ts` gets the new name with the kind `grant`.                                                                                                                                                                                                                                                                                                                                          |
@@ -85,7 +125,7 @@ the test designer.
 | P16 | TC-R1-08-55 (d): an entry ID in capital letters gives `200` (`ParseUUIDPipe` accepts it, and the statement casts the parameter to `uuid`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | P17 | The cursor of the list is `<payload>.<check>`. `payload` is base64url of `<status>\|<detected_at text>\|<entry id>`. `check` is the first 16 hex digits of the SHA-256 of the payload text. The server refuses (`400`) a cursor whose check is wrong, whose payload is not the canonical base64url text of its bytes, or whose status is not the status of the request. The cursor is not a secret and gives no right: each request has the permission check.                                                                                                                                                                                |
 | P18 | The limits of the body of `DD`: `decision` matches `^(duplicate\|not_duplicate)$`; `reason` is an optional string of at most 4000 code points in the DTO (else `400`), and the service gives `422` `reason_required` for no content and `422` `reason_too_long` for more than 1000 code points.                                                                                                                                                                                                                                                                                                                                              |
-| P19 | Log events. Worker: `duplicate_check_failed` (`accountId`, `workId`, `errorName`, `errorCode`), `duplicate_check_run` (`processed`, `skipped`, `failed`, `entries`; only when `processed + failed > 0`). Admin group: `duplicate_decided` (`entryId`, `decision`, `actorId`, `requestId`), `duplicate_admin_error` (`accountId` of the staff member, `requestId`, `errorName`, `errorCode`). No line has a name, a date of birth, a father's name or a reason.                                                                                                                                                                               |
+| P19 | Log events. Worker: `duplicate_check_failed` (`accountId`, `workId`, `errorName`, `errorCode`; `errorFields` of `@prb/audit` gives only the name and the code of the error, never its message, its PostgreSQL `detail` or a parameter), `duplicate_check_run` (`processed`, `skipped`, `failed`, `entries`; only when `processed + failed > 0`). Admin group: `duplicate_decided` (`entryId`, `decision`, `actorId`, `requestId`), `duplicate_admin_error` (`accountId` of the staff member, `requestId`, `errorName`, `errorCode`). No line has a name, a date of birth, a father's name, a mother's name or a reason.                      |
 | P20 | The advisory lock keys `7262` to `7266` are in use. This item uses no advisory lock.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | P21 | The level `e2e` is an API flow over HTTP (`fetch`) against the candidate group and the admin group on real ports, with the job function `runDuplicateCheckJob` on a 200 ms timer in the test process. `apps/worker/test/duplicate-jobs.test.ts` shows that the real `startWorker` runs the same function (an app does not import another app). The lead agent must confirm this level.                                                                                                                                                                                                                                                       |
 
@@ -96,12 +136,17 @@ with `.normalize('NFC')`.
 
 **Step 1, `cleanText(text)`.** `text.normalize('NFC')`. Remove U+200C and U+200D. Remove `'`
 (U+0027) and U+2019. Make Latin letters upper case. Replace each code point that is not `A` to `Z`
-and not in U+0980 to U+09FF with a space. Make each run of spaces 1 space. Trim. (NFC makes U+09DF
-the pair U+09AF U+09BC, so V23 is equal.)
+and not in U+0980 to U+09FF with a space. The Bengali digits U+09E6 to U+09EF and the signs U+09F2
+to U+09FB (currency and fraction signs) are also replaced with a space; the dandas U+0964 and
+U+0965 are not in the Bengali block, so they are spaces too (review fix, 2026-12-10). Make each run
+of spaces 1 space. Trim. (NFC makes U+09DF the pair U+09AF U+09BC, so V23 is equal.)
 
-**Step 2, tokens.** Split at the space. For the father's name only: while the list has more than 1
-token and the first token is in `HONORIFICS`, remove the first token.
-`HONORIFICS` = `LATE`, `LT`, `SRI`, `SHRI`, `SREE`, `SHREE`, `MR`, `শ্রী`, `স্বর্গীয়`, `মৃত`.
+**Step 2, tokens.** Split at the space. For the father's name and the mother's name only (`kind`
+`'father'` or `'mother'`): while the list has more than 1 token and the first token is in
+`HONORIFICS`, remove the first token. `HONORIFICS` = `LATE`, `LT`, `SRI`, `SHRI`, `SREE`, `SHREE`,
+`MR`, `SMT`, `SRIMATI`, `SHRIMATI`, `SREEMATI`, `MRS`, `শ্রী`, `শ্রীমতী`, `শ্রীমতি`, `স্বর্গীয়`,
+`স্বর্গীয়া`, `মৃত` (owner answer Q1: the female forms for the mother's name; 1 list for both
+parents).
 
 **Step 3, the key of a token.**
 
@@ -122,34 +167,40 @@ token and the first token is in `HONORIFICS`, remove the first token.
    - When the token starts with a Latin vowel, or with a Bengali vowel letter U+0985 to U+0994
      that is not `ঋ`, the key starts with the marker `A`.
 3. Then `SURNAME_KEYS` changes the key: `CTPDYY`→`CTRJ`, `CYTRJ`→`CTRJ`, `BNDYPDYY`→`BNRJ`,
-   `BNDPDYY`→`BNRJ`, `BYNRJ`→`BNRJ`, `MKPDYY`→`MKRJ`.
+   `BNDPDYY`→`BNRJ`, `BYNRJ`→`BNRJ`, `MKPDYY`→`MKRJ`, `GNGLY`→`GNGL`, `GNGPDYY`→`GNGL` (owner
+   answer Q3 B: `GANGULY`, `GANGULI`, `GANGOPADHYAY`, `গঙ্গোপাধ্যায়`, `গাঙ্গুলী` have the key `GNGL`).
 4. A token with an empty key is removed. A Latin token of 1 letter is an initial
    (`initial: true`).
 
-**Step 4, the level of 2 texts** (`nameLevel(a, b, kind)`, `kind` is `'name'` or `'father'`):
+**Step 4, the level of 2 texts** (`nameLevel(a, b, kind)`, `kind` is `'name'`, `'father'` or
+`'mother'`):
 
 - `100`: the texts after steps 1 and 2 are equal (and have 1 token or more).
+- `0`: a side whose tokens are all initials (and the texts are not equal). An initial alone does
+  not identify a person: `A` and `ARUN` are not the same name (review fix, 2026-12-10).
 - `90`: the joined keys are equal. The joined key is the key of the first token, then the keys of
   the other tokens without their marker `A`; a code that is equal to the last code of the token
   before it is not written again.
 - `80`: the token sets match. `S` is the shorter list and `L` the longer list. Each token of `S`
   takes 1 different token of `L`: first the tokens that are not initials (equal keys), then the
   initials (an initial matches a token whose key starts with the key of the initial; 2 initials
-  match when their keys are equal). All tokens of `S` have a partner, and `L` has no more token, or
-  `L` has exactly 1 more token and `S` has 2 tokens or more.
+  match when their keys are equal). All tokens of `S` have a partner, at least 1 token of `S` that
+  is not an initial has a partner with an equal key, and `L` has no more token, or `L` has exactly 1
+  more token and `S` has 2 tokens or more.
 - `0`: all other cases, also when a side has no token.
 
-**Step 5, the result.** A side whose father's name is `null`, or has no token after step 1, gives
-`{ match: false, notCompared: true }`. Else
-`{ match, score, fields: { name, dateOfBirth, fatherName } }` with
+**Step 5, the result.** A side whose father's name or mother's name is `null`, or has no token
+after step 1, gives `{ match: false, notCompared: true }` (owner answer Q1: both names are always
+required). Else `{ match, score, fields: { name, dateOfBirth, fatherName, motherName } }` with
 `dateOfBirth = a.dateOfBirth === b.dateOfBirth`, `name = nameLevel >= 80`,
-`fatherName = fatherLevel >= 80`.
+`fatherName = fatherLevel >= 80`, `motherName = motherLevel >= 80`, and
+`match = dateOfBirth && name && fatherName && motherName`.
 
 Examples that the implementer must get: `SK. RAHAMAN` → `SK`, `RHMN`; `SHAIKH RAHMAN` → `SK`,
 `RHMN`; `MOHAMMED` → `MHMD`; `CHATTOPADHYAY` → `CTPDYY` → `CTRJ`; `ANANYA` → `ANNY`; `ANUPAM` →
 `ANPM`; `অনন্যা` → `ANNY`; `মণ্ডল` and `মন্ডল` → `MNDL`; `রহিম শেখ` → `RHM`, `SK`; `আব্দুল করিম` →
 `ABDL`, `KRM`; `ROY`, `RAY` and `রায়` → `RY`; `ABDUL RAHAMAN` and `ABDULRAHAMAN` → joined
-`ABDLRHMN`.
+`ABDLRHMN`; `GANGULY`, `গাঙ্গুলী` and `GANGOPADHYAY` → `GNGL`; `মিতা` and `MITA` → `MT`.
 
 Known limits (not in the test cases; the README lists them): `SINGH` and `সিংহ` do not match; a
 Latin name that starts with `Y` and its Bengali form with `ই` do not match; 2 persons with the same
@@ -176,6 +227,16 @@ text in brackets, for example `TC-R1-08-41 (schema) ...`.
 | TC-R1-08-73, -74, -75               | 11         | `packages/repo-tests/src/duplicate-docs.test.ts`, `packages/repo-tests/src/duplicate-boundaries.test.ts` (part of -35), `apps/api/test/e2e/duplicate-flows.e2e.test.ts` |
 
 Count: 4 + 15 + 2 + 0 + 1 + 16 + 1 + 9 + 24 + 0 + 3 = 75. Each test case has exactly 1 owner task.
+
+The test cases of the owner answers and of the review (2026-12-10):
+
+| Test cases                                          | Test files                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| TC-R1-08-79 to -83 (and the rule parts of -76, -77) | `packages/duplicates/test/match.unit.test.ts`, `packages/duplicates/test/key.unit.test.ts`             |
+| TC-R1-08-76, -77, -84, -85                          | `packages/duplicates/test/check.test.ts`                                                               |
+| TC-R1-08-78                                         | `apps/api/test/duplicate-check.test.ts`, `packages/db/test/duplicate-check.test.ts` (the trigger part) |
+
+Count with them: 75 + 10 = 85.
 No test case goes to "Design conflicts".
 
 ## Task order and parallel work
@@ -1612,7 +1673,7 @@ of `duplicate.check` has no drive." In `## Layout`: the line of `packages/duplic
 - [ ] **Step 4: Run** `pnpm lint && pnpm typecheck && pnpm format:check && pnpm test`. Expected:
       PASS. Line coverage of each changed package is 80 % or more. Search the test names:
       `grep -rhoE "TC-R1-08-[0-9]{2}" apps packages --include=*.test.ts | sort -u | wc -l`.
-      Expected: `75`.
+      Expected: `75` (`85` after the owner answers of 2026-12-10).
 - [ ] **Step 5: Commit.** `git commit -m "docs: duplicate check in the README"`
 
 ---
@@ -1648,8 +1709,10 @@ No other decision of the design is changed. No test case goes to this section.
 
 ## Open questions for the owner
 
-Nothing below is decided. The plan builds the recommendation of each question, so that the work
-can start. An owner answer can change the plan.
+**Answered by the owner on 2026-12-10** (see "Owner answers (2026-12-10)"): Q1 A with the mother's
+name as a 4th required field; Q2 A; Q3 B (4 surname pairs); Q4 A; Q5 A, extended to the mother's
+name; Q6 A; Q7 A; Q8 A; Q9 A; Q10 A; Q11 A; Q12 A. The table below is the text of the questions
+of 2026-12-09.
 
 | No. | Question                                                                                                          | Options                                                                                                                                                                                                                                                                                                                                                                                                                                | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
