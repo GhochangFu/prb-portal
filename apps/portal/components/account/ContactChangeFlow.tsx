@@ -181,6 +181,11 @@ export function ContactChangeFlow(props: {
       setStep('confirm');
     },
     onUnauthorized: toLogIn,
+    // The token of step 1 lives 600 s (or the current value changed): back to the first step.
+    onVerificationInvalid: (message) => {
+      restart(message);
+      router.refresh();
+    },
   });
 
   // After a step change the focus goes to the heading of the step (the field for the first step).

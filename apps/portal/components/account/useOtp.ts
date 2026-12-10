@@ -7,7 +7,7 @@ import type { OtpSent, Verified } from '../../lib/account-api.client';
 import type { ApiResult, ErrorContext } from '../../lib/account-api.types';
 import { formatWait } from '../../lib/account-format';
 import { initialOtpState, otpReducer, type OtpState, retryAfterSeconds } from '../../lib/otp-state';
-import { accountErrorKey, at } from './messages';
+import { accountErrorKey, at, type AccountErrorMessage } from './messages';
 
 const CODE = /^[0-9]{6}$/;
 
@@ -43,6 +43,8 @@ export function useOtp(options: {
   onVerified: (verificationToken: string) => void | Promise<void>;
   /** A 401 of a route with a session. */
   onUnauthorized?: () => void;
+  /** A 422 verification_invalid of the send or the verify (a token of an earlier step is gone). */
+  onVerificationInvalid?: (message: AccountErrorMessage) => void;
 }): OtpControl {
   const { lang, channel, maxTries } = options;
   const reducer = useMemo(() => otpReducer(maxTries, lang, channel), [maxTries, lang, channel]);
@@ -123,6 +125,14 @@ export function useOtp(options: {
         if (seconds !== null) setWaitSeconds(seconds);
         return false;
       }
+      if (
+        result.kind === 'code' &&
+        result.code === 'verification_invalid' &&
+        current.onVerificationInvalid
+      ) {
+        current.onVerificationInvalid(accountErrorKey(lang, current.sendContext, result));
+        return false;
+      }
       dispatch({ type: 'failed', key: accountErrorKey(lang, current.sendContext, result).key });
       return false;
     } finally {
@@ -157,6 +167,14 @@ export function useOtp(options: {
         }
         if (result.kind === 'code' && result.code === 'too_many_requests') {
           dispatch({ type: 'verifyLimited', retryAfter: result.retryAfter });
+          return;
+        }
+        if (
+          result.kind === 'code' &&
+          result.code === 'verification_invalid' &&
+          current.onVerificationInvalid
+        ) {
+          current.onVerificationInvalid(accountErrorKey(lang, current.verifyContext, result));
           return;
         }
         dispatch({ type: 'failed', key: accountErrorKey(lang, current.verifyContext, result).key });
