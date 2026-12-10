@@ -611,6 +611,8 @@ test('TC-R1-44-34 2 registrations of 1 mobile number at the same time make 1 acc
   accounts,
   browser,
 }) => {
+  // The audit table keeps the rows of the earlier tests: only the rows from here count.
+  const registersBefore = (await accounts.auditActions('account.register')).length;
   const other = await newPage(browser);
   await signUpToStep3(page, world, { ...N1, email: 'x@example.test' });
   await accounts.clearOtpCooldowns();
@@ -630,8 +632,9 @@ test('TC-R1-44-34 2 registrations of 1 mobile number at the same time make 1 acc
   const rows = await accounts.accountRows();
   expect(rows).toHaveLength(1);
   expect(rows[0]?.mobile).toBe(N1.mobile);
-  const audit = await accounts.auditActions('account.register');
-  expect(audit.filter((event) => event.object_id === rows[0]?.id)).toHaveLength(1);
+  const audit = (await accounts.auditActions('account.register')).slice(registersBefore);
+  expect(audit).toHaveLength(1);
+  expect(audit[0]?.object_id).toBe(rows[0]?.id);
   expect((await loser.context().cookies()).some((c) => c.name === SESSION_COOKIE)).toBe(false);
   await other.context().close();
 });
