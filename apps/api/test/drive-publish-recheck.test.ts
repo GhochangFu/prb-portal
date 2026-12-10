@@ -524,6 +524,23 @@ describe('the PRB admin decides the re-check list', () => {
     expect(await readyVersion(w, CODE)).toBe(2);
   });
 
+  it('TC-R1-29-44 (empty reason) an empty or white-space reason on the approval is no reason', async () => {
+    const w = world();
+    for (const reason of ['', '  ']) {
+      await w.reset();
+      await w.g3();
+      await w.cookie('PA1');
+      const res = await post(w, 'PA1', CODE, 2, 'recheck/approve', { reason });
+      expectState(res, CODE, 2, 'published', JSON.stringify(reason));
+      const rechecks = await recheckRows(w);
+      expect(rechecks).toHaveLength(1);
+      expect(rechecks[0]).toMatchObject({ state: 'approved', reason: null });
+      const events = await eventsFor(w, 'drive_config.recheck_approved', CODE, 2);
+      expect(events).toHaveLength(1);
+      expect((events[0] as Row).reason).toBeNull();
+    }
+  });
+
   it('TC-R1-29-45 the PRB admin refuses with a reason', async () => {
     const w = world();
     await w.g3();

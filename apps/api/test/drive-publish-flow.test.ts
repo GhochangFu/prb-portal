@@ -528,6 +528,37 @@ describe('approve and refuse', () => {
     expect((second[1] as Row).reason).toBe(long);
   });
 
+  it('TC-R1-29-18 (optional reason) an empty or white-space reason on prepare, approve and publish is no reason', async () => {
+    const w = world();
+    await w.g1();
+    await w.cookie('SA1');
+    await w.cookie('SA2');
+    expectState(
+      await post(w, 'SA1', WBP_SI, 1, 'prepare', { reason: '  ' }),
+      WBP_SI,
+      1,
+      'prepared',
+    );
+    const contentHash = await w.hashOf(WBP_SI, 1);
+    expectState(
+      await post(w, 'SA2', WBP_SI, 1, 'approve', { contentHash, reason: '' }),
+      WBP_SI,
+      1,
+      'approved',
+    );
+    expectState(
+      await post(w, 'SA1', WBP_SI, 1, 'publish', { reason: ' \n' }),
+      WBP_SI,
+      1,
+      'published',
+    );
+    for (const action of ['prepared', 'approved', 'published']) {
+      const events = await eventsFor(w, `drive_config.${action}`, WBP_SI, 1);
+      expect(events, action).toHaveLength(1);
+      expect((events[0] as Row).reason, action).toBeNull();
+    }
+  });
+
   it('TC-R1-29-20 the approval needs test candidates that pass', async () => {
     const w = world();
     await w.g1();
