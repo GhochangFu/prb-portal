@@ -267,7 +267,7 @@ export interface World {
   endSessions(email: string): Promise<number>;
   // TC-R1-29-79 (b), change C7: true revokes the UPDATE of prb_app on drive_config_publish as the
   // superuser (the next state change of M fails with an error of the database); false gives back
-  // the column grants of migration 0011. reset() also gives them back.
+  // the column grants of migration 0012. reset() also gives them back.
   breakApprove(on: boolean): Promise<void>;
 }
 
@@ -356,7 +356,7 @@ async function linesAfter(file: string, offset: number): Promise<string[]> {
     .filter((line) => line.trim() !== '');
 }
 
-// Gives back the UPDATE grant of prb_app on drive_config_publish: the columns of migration 0011. A
+// Gives back the UPDATE grant of prb_app on drive_config_publish: the columns of migration 0012. A
 // revoke of the table UPDATE also removes these column grants, so the grant names each column.
 async function grantPublishUpdate(c: pg.Client): Promise<void> {
   await c.query(

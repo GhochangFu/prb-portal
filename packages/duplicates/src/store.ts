@@ -2,12 +2,26 @@
 // candidate_link and duplicate_check_work. Only this module has SQL for these 3 tables. Each
 // statement is a fixed text and each value is a parameter. Each write runs in the transaction of
 // withAudit of the caller. An error of a constraint or of a value can hold values of the row (the
-// detail of PostgreSQL), so a write gives DuplicateStoreError with no value.
+// detail of PostgreSQL), so a write gives DuplicateStoreError with no value. After its insert, a
+// link row gets only the 4 unlink columns (R1-50): the row stays for the history.
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { MatchFields } from './match/match.js';
 
 // The objectType of the audit rows of an entry (the name of its table).
 export const DUPLICATE_ENTRY_OBJECT_TYPE = 'duplicate_entry';
+
+// The advisory lock of an unlink: all unlinks run one after the other. The keys 7262 to 7266 are
+// in use.
+export const UNLINK_LOCK = [7267, 1] as const;
+
+// The reason codes of an unlink (the values of candidate_link.unlink_reason_code).
+export const UNLINK_REASON_CODES = [
+  'different_person',
+  'wrong_decision',
+  'data_entry_error',
+  'other',
+] as const;
+export type UnlinkReasonCode = (typeof UNLINK_REASON_CODES)[number];
 
 export type DuplicateStatus = 'open' | 'duplicate' | 'not_duplicate';
 export type DuplicateDecision = 'duplicate' | 'not_duplicate';
@@ -24,6 +38,11 @@ export interface DuplicateEntry {
   decidedAt: Date | null;
   decidedBy: string | null;
   decisionReason: string | null;
+}
+
+export interface UnlinkResult {
+  entry: DuplicateEntry; // the entry after the change (status not_duplicate)
+  stillLinked: boolean; // the 2 accounts are linked through other active links
 }
 
 export interface WorkItem {
@@ -226,8 +245,55 @@ export async function insertLink(
   );
 }
 
-// The accounts that are linked to the account, directly or through other links, without the
-// account, in the order of id. Not a UUID: []. R1-16 calls this function.
+// Call it inside withAudit (read committed). Sets the 4 unlink columns of the active link of the
+// entry and the decision not_duplicate of the entry. 'not_found': no entry with the ID.
+// 'not_linked': the entry has no active link (status open or not_duplicate, or its link is
+// unlinked already). The advisory lock is first, so a second unlink waits for the commit of the
+// first and then sees its changes. The link is changed before the entry, so a refused link write
+// changes no entry row. Throws Error('duplicate_link_state_invalid') when the entry of an active
+// link does not have the status duplicate.
+export async function unlinkEntry(
+  trx: Transaction<unknown>,
+  input: {
+    id: string;
+    unlinkedBy: string;
+    reasonCode: UnlinkReasonCode;
+    reason: string;
+    now: Date;
+  },
+): Promise<UnlinkResult | 'not_found' | 'not_linked'> {
+  if (!UUID_PATTERN.test(input.id)) return 'not_found';
+  await sql`select pg_catalog.pg_advisory_xact_lock(${UNLINK_LOCK[0]}::int4,
+    ${UNLINK_LOCK[1]}::int4)`.execute(trx);
+  const link = await write(() =>
+    sql<{ account_a: string; account_b: string }>`update public.candidate_link
+      set unlinked_at = ${input.now}, unlinked_by = ${input.unlinkedBy}::uuid,
+        unlink_reason_code = ${input.reasonCode}, unlink_reason = ${input.reason}
+      where entry_id = ${input.id}::uuid and unlinked_at is null
+      returning account_a::text as account_a, account_b::text as account_b`.execute(trx),
+  );
+  const pair = link.rows[0];
+  if (pair === undefined) {
+    const found = await sql<{ found: number }>`select 1 as found from public.duplicate_entry
+      where id = ${input.id}::uuid`.execute(trx);
+    return found.rows.length === 0 ? 'not_found' : 'not_linked';
+  }
+  const result = await write(() =>
+    sql<EntryRow>`update public.duplicate_entry
+      set status = 'not_duplicate', decided_at = ${input.now},
+        decided_by = ${input.unlinkedBy}::uuid, decision_reason = ${input.reason}
+      where id = ${input.id}::uuid and status = 'duplicate'
+      returning ${ENTRY_COLUMNS}`.execute(trx),
+  );
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('duplicate_link_state_invalid');
+  const linked = await linkedAccountsOf(trx, pair.account_a);
+  return { entry: toEntry(row), stillLinked: linked.includes(pair.account_b) };
+}
+
+// The accounts that are linked to the account, directly or through other active links
+// (unlinked_at is null), without the account, in the order of id. Not a UUID: []. R1-16 calls
+// this function.
 export async function linkedAccountsOf(db: Db, accountId: string): Promise<string[]> {
   if (!UUID_PATTERN.test(accountId)) return [];
   const result = await sql<{ id: string }>`with recursive linked (id) as (
@@ -235,7 +301,8 @@ export async function linkedAccountsOf(db: Db, accountId: string): Promise<strin
       union
       select case when l.account_a = k.id then l.account_b else l.account_a end
         from linked k
-        join public.candidate_link l on l.account_a = k.id or l.account_b = k.id
+        join public.candidate_link l
+          on (l.account_a = k.id or l.account_b = k.id) and l.unlinked_at is null
     )
     select id::text as id from linked where id <> ${accountId}::uuid order by id`.execute(db);
   return result.rows.map((row) => row.id);

@@ -1940,7 +1940,7 @@ session. The browser never names the role, the permission or the scope.
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `super_admin`  | All permissions in all drives. Only this role has `staff.manage`.                                                                                                                                                                                |
-| `prb_admin`    | `dashboard.read`, `results.confirm` and `audit.read` in all drives. No grant.                                                                                                                                                                    |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read` and `duplicate.unlink` in all drives. No grant.                                                                                                                                                |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
@@ -1962,6 +1962,7 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | `caste_change.review` | drive                       | `super_admin`, `prb_user`     |
 | `duplicate.review`    | drive                       | `super_admin`, `prb_user`     |
 | `duplicate.check`     | all (a grant with no drive) | `super_admin`, `prb_user`     |
+| `duplicate.unlink`    | all (no grant)              | `super_admin`, `prb_admin`    |
 | `esahaj.kiosk`        | drive                       | `super_admin`, `vle_operator` |
 
 ### Routes of the staff management
@@ -2208,10 +2209,14 @@ compared with no tolerance.
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `duplicate_check_work` | 1 row for each save of a new father's name or mother's name: the account, the time, `processed_at` (null while pending).                                      |
 | `duplicate_entry`      | 1 row for each pair (`account_a` < `account_b`): score, the matched fields, status `open`, `duplicate` or `not_duplicate`, and the decision (by, at, reason). |
-| `candidate_link`       | 1 row for each confirmed pair: the 2 accounts, the entry, the staff member and the time. `prb_app` cannot change or remove a row.                             |
+| `candidate_link`       | 1 row for each confirmed pair: the 2 accounts, the entry, the staff member and the time. An unlink keeps the row and sets its 4 unlink columns (see below).   |
+
+`prb_app` cannot remove a `candidate_link` row. It can set only `unlinked_at`, `unlinked_by`,
+`unlink_reason_code` and `unlink_reason` (migration `0011_candidate_unlink`); the 4 columns are
+all null (an active link) or all set (an unlinked link).
 
 `linkedAccountsOf(db, accountId)` of `@prb/duplicates` gives the linked accounts of 1 account, also
-through other links. R1-16 uses it for the rule "only the first complete application stays valid";
+through other links. `linkedAccountsOf` follows only the active links (`unlinked_at` is null). R1-16 uses it for the rule "only the first complete application stays valid";
 that rule, the state "held" and the decision of the PRB admin are not built yet (R1-16).
 
 ### Routes of the duplicate queue
@@ -2235,14 +2240,57 @@ A decided entry takes no second decision. A new check does not open a decided pa
 | `reason_required`           | 422    | A decision with no reason or only white space                |
 | `reason_too_long`           | 422    | A reason with more than 1000 code points                     |
 
+### Unlink of a wrong link
+
+R1-50 (R1-08 owner answer Q7): a PRB admin or a super admin removes a wrong link of 2 accounts,
+with a reason. The route `POST /admin/v1/duplicates/:id/unlink` is in the admin group and needs the
+permission `duplicate.unlink` (scope all, built-in for `prb_admin` and `super_admin`; no grant, so
+a `prb_user` cannot get it). `:id` is the ID of the duplicate entry of the link.
+
+Body: `{ "reasonCode": "...", "reason": "..." }`. Both are required, and no other key is allowed.
+`reason` is a free text of 1 to 1000 code points, not only white space. The reason codes:
+
+| Code               | Meaning                                                      |
+| ------------------ | ------------------------------------------------------------ |
+| `different_person` | The 2 accounts belong to 2 different persons                 |
+| `wrong_decision`   | The confirm of the duplicate was a mistake of the staff user |
+| `data_entry_error` | A wrong value in an account made the 2 accounts look alike   |
+| `other`            | Another cause; the free text gives it                        |
+
+The answer is `200` `{ id, status, unlinkedAt, stillLinked }`, with `status` `not_duplicate`. In 1
+transaction, the link row gets its 4 unlink columns, and the entry gets the status
+`not_duplicate` with the time, the staff member and the free text of the unlink. No row is
+removed. Only the 1 link of the entry changes. `stillLinked` is `true` when the 2 accounts are
+still in 1 group through other active links (for example links A-C and B-C after the unlink of
+A-B); unlink those links too if they are wrong. The duplicate check does not link the pair again
+and does not open it again: the pair keeps its entry with the status `not_duplicate`.
+
+| Error code             | Status | Cause                                                                                   |
+| ---------------------- | ------ | --------------------------------------------------------------------------------------- |
+| `reason_code_invalid`  | 422    | `reasonCode` is missing or not in the list                                              |
+| `reason_required`      | 422    | No free text, or only white space                                                       |
+| `reason_too_long`      | 422    | A free text with more than 1000 code points                                             |
+| `duplicate_not_found`  | 404    | No entry with the ID of the path                                                        |
+| `duplicate_not_linked` | 409    | The entry is `open` or `not_duplicate`, or its link is unlinked already (also a repeat) |
+
+Runbook:
+
+- To find the entry ID of a link: read the `object_id` of the `duplicate.decide` event in the
+  audit log, or a super admin reads the queue with `status=duplicate`. The queue screen is R1-26.
+- A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`. The trigger
+  `candidate_link_unlink_once` refuses each change of a set unlink (`23514`), also with SQL.
+- All unlinks run one after the other (a transaction advisory lock with the key `7267, 1`), so
+  `stillLinked` is always correct, also for 2 unlinks at the same time.
+
 ### Audit actions and log events of the duplicate check
 
-| Action                | When                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| `duplicate.check`     | The worker step of 1 work item (actor `duplicate-check`), `new_value` `{ "entries": n }` |
-| `duplicate.decide`    | A decision, with the reason; `old_value` `{ "status": "open" }`                          |
-| `duplicate.list_read` | A read of the queue list (no data change)                                                |
-| `duplicate.read`      | A read of 1 entry (no data change)                                                       |
+| Action                | When                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `duplicate.check`     | The worker step of 1 work item (actor `duplicate-check`), `new_value` `{ "entries": n }`                           |
+| `duplicate.decide`    | A decision, with the reason; `old_value` `{ "status": "open" }`                                                    |
+| `duplicate.unlink`    | An unlink, with the reason; `old_value` `{ "status": "duplicate", "linked": true }`, `new_value` with `reasonCode` |
+| `duplicate.list_read` | A read of the queue list (no data change)                                                                          |
+| `duplicate.read`      | A read of 1 entry (no data change)                                                                                 |
 
 | Event                    | Level | Where  | Meaning                                                                                |
 | ------------------------ | ----- | ------ | -------------------------------------------------------------------------------------- |
@@ -2250,6 +2298,7 @@ A decided entry takes no second decision. A new check does not open a decided pa
 | `duplicate_check_failed` | error | Worker | 1 work item failed: `accountId`, `workId`, `errorName`, `errorCode`. It stays pending. |
 | `duplicate_job_failed`   | error | Worker | The job failed (for example the database is not reachable)                             |
 | `duplicate_decided`      | info  | API    | A decision: `entryId`, `decision`, `actorId`, `requestId`                              |
+| `duplicate_unlinked`     | info  | API    | An unlink: `entryId`, `reasonCode`, `actorId`, `requestId`                             |
 | `duplicate_admin_error`  | error | API    | A database error of a duplicate route; the answer is `500`                             |
 
 No log line has a name, a date of birth, a father's name, a mother's name, a mobile number, an

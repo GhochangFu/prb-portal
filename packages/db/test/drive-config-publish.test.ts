@@ -1,4 +1,4 @@
-// R1-29 central migration 0011_drive_config_publish: the stored test candidate set of a version
+// R1-29 central migration 0012_drive_config_publish: the stored test candidate set of a version
 // (insert-only), the publish state of each version, the re-check of the applications for a
 // corrigendum and its items. prb_app reads the 4 tables and writes only the publish and the
 // re-check tables (never a version or a test set); prb_read has no right. The migration runner adds

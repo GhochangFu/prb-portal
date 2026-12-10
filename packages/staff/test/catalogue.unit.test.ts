@@ -305,3 +305,46 @@ describe('the decision function', () => {
     },
   );
 });
+
+describe('the permission duplicate.unlink (R1-50)', () => {
+  const ALL: Target = { kind: 'all' };
+  const noDrive = (code: string): GrantView => ({
+    code,
+    driveCode: null,
+    boardCode: null,
+    venueCode: null,
+    revokedAt: null,
+  });
+
+  it('TC-R1-50-04 duplicate.unlink is for super_admin and built-in for prb_admin', () => {
+    expect(PERMISSIONS['duplicate.unlink']).toStrictEqual({
+      scopes: ['all'],
+      roles: ['super_admin', 'prb_admin'],
+    });
+    expect(PRB_ADMIN_PERMISSIONS).toStrictEqual([
+      'dashboard.read',
+      'results.confirm',
+      'audit.read',
+      'duplicate.unlink',
+    ]);
+    // (a) to (e)
+    expect(allows('super_admin', [], 'duplicate.unlink', ALL)).toBe(true);
+    expect(allows('prb_admin', [], 'duplicate.unlink', ALL)).toBe(true);
+    expect(allows('prb_user', [noDrive('duplicate.unlink')], 'duplicate.unlink', ALL)).toBe(false);
+    expect(allows('prb_user', [noDrive('duplicate.check')], 'duplicate.unlink', ALL)).toBe(false);
+    expect(allows('vle_operator', [], 'duplicate.unlink', ALL)).toBe(false);
+    // (f) no change of R1-08: prb_admin does not get the queue.
+    expect(allows('prb_admin', [], 'duplicate.check', ALL)).toBe(false);
+  });
+
+  it('TC-R1-50-05 no role can get a grant of duplicate.unlink', () => {
+    const none = { driveCode: null, boardCode: null, venueCode: null };
+    expect(checkGrant('prb_user', 'duplicate.unlink', none)).toBe('permission_not_allowed');
+    expect(checkGrant('prb_user', 'duplicate.unlink', { ...none, driveCode: 'kpsi26' })).toBe(
+      'permission_not_allowed',
+    );
+    expect(checkGrant('vle_operator', 'duplicate.unlink', none)).toBe('permission_not_allowed');
+    expect(checkGrant('prb_admin', 'duplicate.unlink', none)).toBe('role_takes_no_grants');
+    expect(checkGrant('super_admin', 'duplicate.unlink', none)).toBe('role_takes_no_grants');
+  });
+});
