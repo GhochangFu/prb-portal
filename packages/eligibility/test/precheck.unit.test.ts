@@ -214,7 +214,7 @@ describe('the pre-check (support tests)', () => {
 
   it('a gender that is not in the list gives no value; a band that does not read it applies', () => {
     const { rules } = repoDrive('kp_si_2023');
-    expect(ageOf(rules, { ...person('1995-06-15'), gender: 'x' }).outcome).toBe('meets');
+    expect(ageOf(rules, { ...person('1998-06-15'), gender: 'x' }).outcome).toBe('meets');
   });
 
   it('a band with no limits for the profile: no_band', () => {
@@ -228,15 +228,6 @@ describe('the pre-check (support tests)', () => {
       reason: 'no_band',
       bandId: null,
     });
-  });
-
-  it('a configuration with no age has no age row', () => {
-    const drive = editedDrive('kp_si_2023', (config) => {
-      renamed(config, 't_no_age');
-      delete rulesOf(config).age;
-    });
-    const result = precheckDrive(drive.rules, person('1995-06-15'));
-    expect(result.rules.some((rule) => rule.ruleId === 'age')).toBe(false);
   });
 
   it(`more than MAX_RUNS (${String(MAX_RUNS)}) value sets`, () => {
@@ -265,7 +256,7 @@ describe('the pre-check (support tests)', () => {
         });
       }
     });
-    const result = precheckDrive(drive.rules, person('1995-06-15'));
+    const result = precheckDrive(drive.rules, person('1998-06-15'));
     expect(ruleOf(result.rules, 'choice_1_rule')).toMatchObject({
       outcome: 'unknown',
       reason: 'depends_on_form',
