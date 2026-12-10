@@ -131,6 +131,8 @@ describe('the compare table of a section', () => {
   });
 });
 
+const NO_LABELS: VersionView['labels'] = { fields: {}, documents: {} };
+
 const PASSED: VersionView['testCandidates'] = {
   status: 'passed',
   total: 5,
@@ -160,7 +162,9 @@ const PASSED: VersionView['testCandidates'] = {
 
 describe('the table of the test candidates', () => {
   it('TC-R1-29-75 (cells) a result of an unknown form shows "Not shown", never raw JSON', () => {
-    expect(bodyRows(renderToStaticMarkup(<TestCandidateTable report={PASSED} />))).toEqual([
+    expect(
+      bodyRows(renderToStaticMarkup(<TestCandidateTable report={PASSED} labels={NO_LABELS} />)),
+    ).toEqual([
       ['Candidate 1', 'Not shown', 'Not shown', 'Not shown', 'Not shown'],
       ['C-02', 'Eligible', '₹170 online, ₹193 e-Sahaj', 'name_enbirth_datecategory', 'photo'],
       ['Candidate 3', 'Unknown', 'No fee rule applies', 'Not shown', 'Not shown'],
@@ -171,7 +175,7 @@ describe('the table of the test candidates', () => {
   });
 
   it('TC-R1-29-75 (cells) the fields shown and the documents required of each candidate (design §8.4 point 2)', () => {
-    const html = renderToStaticMarkup(<TestCandidateTable report={PASSED} />);
+    const html = renderToStaticMarkup(<TestCandidateTable report={PASSED} labels={NO_LABELS} />);
     // 1 list item for each field and each document; a Bengali value has lang="bn".
     expect(html).toContain('<ul><li>name_en</li><li>birth_date</li><li>category</li></ul>');
     expect(html).toContain('<ul><li>photo</li></ul>');
@@ -204,8 +208,114 @@ describe('the table of the test candidates', () => {
     expect(candidateSummary(report('failed', 195, 2))).toBe(
       'Test candidates that do not pass with this version: 2 of 195.',
     );
-    const html = renderToStaticMarkup(<TestCandidateTable report={report('missing', 0)} />);
+    const html = renderToStaticMarkup(
+      <TestCandidateTable report={report('missing', 0)} labels={NO_LABELS} />,
+    );
     expect(html).not.toContain('<table');
+  });
+});
+
+const LABELS: VersionView['labels'] = {
+  fields: {
+    birth_date: { en: 'Date of birth', bn: 'জন্ম তারিখ' },
+    gender: { en: 'Gender', bn: 'লিঙ্গ' },
+  },
+  documents: { photo: { en: 'Photograph', bn: 'ছবি' } },
+};
+
+// A passed report with `count` results C-1 to C-<count>.
+function manyResults(count: number): VersionView['testCandidates'] {
+  return {
+    status: 'passed',
+    total: count,
+    passed: count,
+    failed: 0,
+    results: Array.from({ length: count }, (_, index) => ({
+      id: `C-${String(index + 1)}`,
+      overall: 'eligible',
+      fee: { online: 17000 },
+      visibleFields: ['birth_date'],
+      requiredDocuments: [],
+    })),
+  };
+}
+
+// The texts of the captions of the HTML.
+function captionsOf(html: string): string[] {
+  return Array.from(html.matchAll(/<caption>(.*?)<\/caption>/g), (match) => textOf(match[1] ?? ''));
+}
+
+describe('the labels and the fold of the test candidates', () => {
+  it('TC-R1-29-94 (cells) a known ID shows its English and Bengali labels, an unknown ID shows the ID', () => {
+    const html = renderToStaticMarkup(
+      <TestCandidateTable
+        labels={LABELS}
+        report={{
+          status: 'passed',
+          total: 2,
+          passed: 2,
+          failed: 0,
+          results: [
+            {
+              id: 'C-1',
+              overall: 'eligible',
+              fee: { online: 17000 },
+              visibleFields: ['birth_date', 'gender', 'no_such_field', 'toString'],
+              requiredDocuments: ['photo', 'birth_date', 'no_such_document'],
+            },
+            {
+              id: 'C-2',
+              overall: 'eligible',
+              fee: { online: 17000 },
+              visibleFields: [],
+              requiredDocuments: [],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain(
+      '<ul><li>Date of birth (<span lang="bn">জন্ম তারিখ</span>)</li><li>Gender (<span lang="bn">লিঙ্গ</span>)</li><li>no_such_field</li><li>toString</li></ul>',
+    );
+    // A field label is not a document label.
+    expect(html).toContain(
+      '<ul><li>Photograph (<span lang="bn">ছবি</span>)</li><li>birth_date</li><li>no_such_document</li></ul>',
+    );
+    expect(bodyRows(html)[1]).toEqual(['C-2', 'Eligible', '₹170 online', 'None', 'None']);
+  });
+
+  it('TC-R1-29-95 (fold) the first 20 candidates in the table, the others in a details element', () => {
+    const html = renderToStaticMarkup(
+      <TestCandidateTable report={manyResults(27)} labels={LABELS} />,
+    );
+    // No row is lost, in the order of the report.
+    expect(bodyRows(html).map((row) => row[0])).toEqual(
+      Array.from({ length: 27 }, (_, index) => `C-${String(index + 1)}`),
+    );
+    const [first, rest] = html.split('<details');
+    expect(bodyRows(first ?? '')).toHaveLength(20);
+    expect(bodyRows(rest ?? '')).toHaveLength(7);
+    expect(rest).toMatch(/^><summary>Show the other 7 test candidates<\/summary>/);
+    // Each table has its own caption (and the label of its region).
+    expect(captionsOf(html)).toEqual([
+      'Results of the test candidates',
+      'Test candidates 21 to 27',
+    ]);
+    expect(html).toContain('aria-label="Test candidates 21 to 27"');
+    expect(html.match(/<details>/g)).toHaveLength(1);
+  });
+
+  it('TC-R1-29-95 (fold) 20 candidates or fewer have no details element', () => {
+    const html = renderToStaticMarkup(
+      <TestCandidateTable report={manyResults(20)} labels={LABELS} />,
+    );
+    expect(bodyRows(html)).toHaveLength(20);
+    expect(html).not.toContain('<details');
+    const one = renderToStaticMarkup(
+      <TestCandidateTable report={manyResults(21)} labels={LABELS} />,
+    );
+    expect(textOf(one)).toContain('Show the other test candidate');
+    expect(captionsOf(one)).toEqual(['Results of the test candidates', 'Test candidate 21']);
   });
 });
 

@@ -266,6 +266,54 @@ describe('the read routes of the configuration publish', () => {
     expect(await w.auditEvents('drive_config.version_read')).toHaveLength(1);
   });
 
+  it('TC-R1-29-93 the version view has the labels of the fields and the documents of its configuration', async () => {
+    const w = world();
+    const PHOTO = { en: 'Photograph', bn: 'ছবি' };
+    await w.recordEdited('kp_si_2023', 2, (config) => {
+      (config.rules as Record<string, unknown>).documents = [{ id: 'photo', label: PHOTO }];
+    });
+    const config = JSON.parse(
+      await readFile(join(DEFAULT_DRIVES_ROOT, 'kp_si_2023', 'v1.json'), 'utf8'),
+    ) as { rules: { form: { fields: { id: string; label: { en: string; bn: string } }[] } } };
+    const res = await w.send('SA1', 'get', versionOf('kp_si_2023', 2));
+    expect(res.status).toBe(200);
+    type Labels = Record<string, { en: string; bn: string }>;
+    const body = res.body as {
+      labels: { fields: Labels; documents: Labels };
+      testCandidates: { results: { visibleFields: string[]; requiredDocuments: string[] }[] };
+    };
+    expect(Object.keys(body.labels).sort()).toEqual(['documents', 'fields']);
+    // Each field of the configuration of the version, in English and Bengali.
+    expect(body.labels.fields).toStrictEqual(
+      Object.fromEntries(config.rules.form.fields.map((field) => [field.id, field.label])),
+    );
+    expect(body.labels.fields.birth_date).toStrictEqual({
+      en: 'Date of birth',
+      bn: 'জন্ম তারিখ',
+    });
+    expect(body.labels.fields.gender).toStrictEqual({ en: 'Gender', bn: 'লিঙ্গ' });
+    expect(body.labels.documents).toStrictEqual({ photo: PHOTO });
+    // The test candidates show these IDs.
+    const [first] = body.testCandidates.results;
+    expect(first?.visibleFields).toEqual(expect.arrayContaining(['birth_date', 'gender']));
+    expect(first?.requiredDocuments).toEqual(['photo']);
+    // An ID that is not in the configuration has no entry.
+    expect(body.labels.fields).not.toHaveProperty('no_such_field');
+    expect(body.labels.documents).not.toHaveProperty('birth_date');
+
+    // Version 1 has no document: an empty map.
+    const first1 = await w.send('SA1', 'get', versionOf('kp_si_2023', 1));
+    expect((first1.body as typeof body).labels.documents).toStrictEqual({});
+  });
+
+  it('TC-R1-29-93 (unreadable) a version whose content cannot be loaded has empty label maps', async () => {
+    const w = world();
+    await w.changeContent('wbp_si_2024', 1);
+    const res = await w.send('SA1', 'get', versionOf('wbp_si_2024', 1));
+    expect(res.status, res.text).toBe(200);
+    expect((res.body as { labels: unknown }).labels).toStrictEqual({ fields: {}, documents: {} });
+  });
+
   it('TC-R1-29-19 (errors) a bad version text gives 400, an unknown version 404', async () => {
     const w = world();
     await w.g1();

@@ -118,9 +118,50 @@ test('TC-R1-29-73 the version list of a drive (Review Focus line 4)', async ({ p
   expect(result.head).toEqual(['Candidate', 'Result', 'Fee', 'Fields shown', 'Documents required']);
   expect(result.rows[0]?.slice(0, 2)).toEqual(['c32-61-01-a-minus', 'Not eligible']);
   expect(result.rows[0]?.[4]).toBe('None');
+  // The fields show their labels in English and Bengali (owner answer Q8), not their IDs.
   const fields = candidates.locator('tbody tr').first().locator('td').nth(3).locator('ul > li');
-  expect(await fields.allInnerTexts()).toContain('birth_date');
+  expect(await fields.allInnerTexts()).toContain('Date of birth (জন্ম তারিখ)');
+  await expect(fields.first().locator('span[lang="bn"]')).toHaveText('জন্ম তারিখ');
+  // The first 20 test candidates are in the table, the others in a details element.
+  await expect(candidates.locator('tbody tr')).toHaveCount(20);
   await expectNoAxeViolations(page);
+});
+
+test('TC-R1-29-95 the long list of test candidates folds, also with JavaScript off', async ({
+  browser,
+  world,
+}) => {
+  await world.drivesWorld();
+  const context = await browser.newContext({
+    baseURL: E2E_ORIGIN,
+    userAgent: UA,
+    javaScriptEnabled: false,
+  });
+  try {
+    const page = await context.newPage();
+    await world.logIn(page, 'SA2');
+    await page.goto(`/drives/${CODE}/versions/1`);
+    const total = Number(
+      /The ([0-9,]+) test candidates pass/
+        .exec(await page.locator('main').innerText())?.[1]
+        ?.replace(/,/g, ''),
+    );
+    expect(total).toBeGreaterThan(20);
+    const first = tableOf(page, 'Results of the test candidates');
+    await expect(first.locator('tbody tr')).toHaveCount(20);
+    const details = page.locator('main details');
+    await expect(details).toHaveCount(1);
+    const summary = details.locator('summary');
+    await expect(summary).toHaveText(`Show the other ${String(total - 20)} test candidates`);
+    const rest = tableOf(page, `Test candidates 21 to ${String(total)}`);
+    await expect(rest).toBeHidden();
+    // The native details element opens with no script.
+    await summary.click();
+    await expect(rest).toBeVisible();
+    await expect(rest.locator('tbody tr')).toHaveCount(total - 20);
+  } finally {
+    await context.close();
+  }
 });
 
 test('TC-R1-29-78 the compare view (Review Focus line 4)', async ({ page, world }) => {

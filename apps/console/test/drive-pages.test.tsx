@@ -80,6 +80,7 @@ const VIEW: VersionView = {
   liveAt: null,
   testCandidates: { status: 'passed', total: 1, passed: 1, failed: 0, results: [] },
   recheck: null,
+  labels: { fields: {}, documents: {} },
 };
 
 const RECHECK: RecheckView = {
