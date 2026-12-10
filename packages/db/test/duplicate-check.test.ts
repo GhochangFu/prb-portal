@@ -801,4 +801,54 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     expect(updates[0]?.new_row?.unlinked_at).not.toBeNull();
     expect(await chainProblems()).toEqual({ audit_event: 0, audit_change: 0 });
   });
+  it('TC-R1-50-41 an unlink is set 1 time: no login can clear or change it', async () => {
+    await world.stateC();
+    const { ua, ub } = await seedPair();
+    const sa1 = await seedStaff();
+    const lid = (await linkPair(ua, ub, sa1)).link;
+
+    const app = open(world.appUrl);
+    try {
+      const run = (statement: ReturnType<typeof sql>): Promise<unknown> =>
+        inTestActor(app, (trx) => statement.execute(trx));
+      await run(sql`update candidate_link set unlinked_at = now(), unlinked_by = ${sa1}::uuid,
+        unlink_reason_code = 'other', unlink_reason = 'first' where id = ${lid}::uuid`);
+      const first = await linkRow(lid);
+      expect(first).toMatchObject({ unlink_reason_code: 'other', unlink_reason: 'first' });
+
+      const statements: [string, ReturnType<typeof sql>][] = [
+        [
+          '(a) clear',
+          sql`update candidate_link set unlinked_at = null, unlinked_by = null,
+            unlink_reason_code = null, unlink_reason = null where id = ${lid}::uuid`,
+        ],
+        [
+          '(b) reason',
+          sql`update candidate_link set unlink_reason = 'second' where id = ${lid}::uuid`,
+        ],
+        [
+          '(c) code',
+          sql`update candidate_link set unlink_reason_code = 'wrong_decision' where id = ${lid}::uuid`,
+        ],
+        [
+          '(d) by',
+          sql`update candidate_link set unlinked_by = ${randomUUID()}::uuid where id = ${lid}::uuid`,
+        ],
+        ['(e) at', sql`update candidate_link set unlinked_at = now() where id = ${lid}::uuid`],
+      ];
+      for (const [label, statement] of statements) {
+        expect((await refusal(run(statement))).code, label).toBe('23514');
+      }
+      const f = asMigrator((client) =>
+        client.query(
+          'update candidate_link set unlinked_at = null, unlinked_by = null, unlink_reason_code = null, unlink_reason = null where id = $1',
+          [lid],
+        ),
+      );
+      expect((await refusal(f)).code, '(f) migrator').toBe('23514');
+      expect(await linkRow(lid)).toEqual(first);
+    } finally {
+      await app.destroy();
+    }
+  });
 });
