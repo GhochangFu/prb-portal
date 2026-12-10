@@ -396,3 +396,193 @@ describe('the registration flow', () => {
     expect(api.startRegistration).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('the answers of C in the registration flow', () => {
+  function links(): { text: string; href: string | null }[] {
+    return [...container.querySelectorAll('[role="alert"] a, .rb-alert a')]
+      .filter((a) => !(a.getAttribute('href') ?? '').startsWith('#'))
+      .map((a) => ({ text: a.textContent, href: a.getAttribute('href') }));
+  }
+
+  it('TC-R1-44-29 (flow) a taken mobile number at the start shows the log-in and reset links', async () => {
+    api.startRegistration.mockResolvedValueOnce(failure(409, 'account_exists'));
+    fillDetails();
+    await click('Send OTP');
+    await enterCode();
+    expect(heading()).toBe('Your details and mobile number');
+    expect(container.textContent).toContain(
+      'An account with this mobile number already exists. Log in, or reset your password.',
+    );
+    expect(links()).toEqual(
+      expect.arrayContaining([
+        { text: 'Log in', href: '/log-in' },
+        { text: 'reset your password', href: '/reset-password' },
+      ]),
+    );
+    expect(otpBoxes()).toHaveLength(0);
+    expect(byId('mobile').readOnly).toBe(false);
+  });
+
+  it('TC-R1-44-28 (flow) a bad email ID shows the field error and sends no request', async () => {
+    await toStep2();
+    api.requestRegistrationOtp.mockClear();
+    fill('email', 'riya.das');
+    await click('Send OTP');
+    expect(api.requestRegistrationOtp).not.toHaveBeenCalled();
+    expect(byId('email').getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(byId('email'))).toContain('Enter your email ID, like name@example.com');
+  });
+
+  it('TC-R1-44-28 (flow) a taken email ID shows the text and the log-in link, and the email field gets the focus', async () => {
+    api.setRegistrationEmail.mockResolvedValueOnce(failure(409, 'account_exists'));
+    await toStep2();
+    fill('email', 'riya.das@example.test');
+    await click('Send OTP');
+    await enterCode();
+    expect(heading()).toBe('Your email ID');
+    expect(container.textContent).toContain(
+      'An account with this email ID already exists. Enter another email ID, or log in.',
+    );
+    expect(links()).toContainEqual({ text: 'Log in', href: '/log-in' });
+    expect(document.activeElement).toBe(byId('email'));
+    expect(byId('email').readOnly).toBe(false);
+    expect(otpBoxes()).toHaveLength(0);
+  });
+
+  it('TC-R1-44-30 (flow) an ended draft at the email step offers Start again', async () => {
+    api.setRegistrationEmail.mockResolvedValueOnce(EXPIRED);
+    await toStep2();
+    fill('email', 'riya.das@example.test');
+    await click('Send OTP');
+    await enterCode();
+    expect(container.textContent).toContain(
+      'The time to finish the registration ended. Start again.',
+    );
+    expect(buttonNamed('Start again')).toBeDefined();
+  });
+
+  it('TC-R1-44-01 (flow) another error of the email step shows the server text', async () => {
+    api.setRegistrationEmail.mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    await toStep2();
+    fill('email', 'riya.das@example.test');
+    await click('Send OTP');
+    await enterCode();
+    expect(container.textContent).toContain(
+      'We could not complete this now. Try again in a few minutes.',
+    );
+  });
+
+  it('TC-R1-44-20 (flow) an accepted password goes to the done page with a full page load', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { assign });
+    try {
+      await toStep3();
+      fillPasswords();
+      await click('Create account');
+      expect(api.completeRegistration).toHaveBeenCalledWith({
+        registrationId: 'reg-1',
+        password: 'Kantha-Stitch-2027',
+      });
+      expect(assign).toHaveBeenCalledWith('/sign-up/done');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('TC-R1-44-31 (flow) the password rules show at the field, from the browser and from C', async () => {
+    await toStep3();
+    fillPasswords('Kantha-Stitch-2027', 'Kantha-Stitch-2028');
+    await click('Create account');
+    expect(api.completeRegistration).not.toHaveBeenCalled();
+    expect(byId('confirm').getAttribute('aria-invalid')).toBe('true');
+    expect(container.textContent).toContain('Type the same password in both fields.');
+
+    api.completeRegistration.mockResolvedValueOnce(failure(422, 'password_personal_data'));
+    fillPasswords();
+    await click('Create account');
+    expect(api.completeRegistration).toHaveBeenCalledTimes(1);
+    expect(byId('password').getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(byId('password'))).toContain(
+      'Do not use your name, mobile number or date of birth in the password.',
+    );
+    expect(byId('password').value).toBe('');
+  });
+
+  it('TC-R1-44-34 (flow) an account made a short time ago offers the log-in and Start again', async () => {
+    api.completeRegistration.mockResolvedValueOnce(failure(409, 'account_exists'));
+    await toStep3();
+    fillPasswords();
+    await click('Create account');
+    expect(container.textContent).toContain(
+      'An account with this mobile number or email ID was made a short time ago. Log in, or start again.',
+    );
+    expect(links()).toContainEqual({ text: 'Log in', href: '/log-in' });
+    expect(buttonNamed('Start again')).toBeDefined();
+  });
+
+  it('TC-R1-44-28 (flow) a password before the email check goes back to the email step', async () => {
+    api.completeRegistration.mockResolvedValueOnce(failure(409, 'registration_incomplete'));
+    await toStep3();
+    fillPasswords();
+    await click('Create account');
+    expect(heading()).toBe('Your email ID');
+    expect(container.textContent).toContain('Verify your email ID before you set a password.');
+    expect(byId('email').readOnly).toBe(false);
+    expect(otpBoxes()).toHaveLength(0);
+  });
+
+  it('TC-R1-44-26 (flow) a limited first send shows the wait on the button and counts down', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      api.requestRegistrationOtp.mockResolvedValueOnce({
+        ok: false,
+        kind: 'code',
+        status: 429,
+        code: 'too_many_requests',
+        retryAfter: '60',
+      });
+      fillDetails();
+      await click('Send OTP');
+      expect(otpBoxes()).toHaveLength(0);
+      const waiting = [...container.querySelectorAll('button')].find((b) =>
+        b.textContent.startsWith('Send OTP in'),
+      );
+      expect(waiting?.textContent).toMatch(/^Send OTP in (1:00|0:59)$/);
+      await act(async () => {
+        vi.advanceTimersByTime(2_000);
+        await Promise.resolve();
+      });
+      const later = [...container.querySelectorAll('button')].find((b) =>
+        b.textContent.startsWith('Send OTP in'),
+      );
+      expect(later?.textContent).toMatch(/^Send OTP in 0:5[78]$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('TC-R1-44-22 (flow) Change these details unlocks the fields and drops the code', async () => {
+    fillDetails();
+    await click('Send OTP');
+    expect(byId('mobile').readOnly).toBe(true);
+    expect(otpBoxes()).toHaveLength(6);
+    await click('Change these details');
+    expect(byId('mobile').readOnly).toBe(false);
+    expect(byId('dob-day').readOnly).toBe(false);
+    expect(otpBoxes()).toHaveLength(0);
+
+    await toStep2Again();
+    fill('email', 'riya.das@example.test');
+    await click('Send OTP');
+    expect(byId('email').readOnly).toBe(true);
+    await click('Change these details');
+    expect(byId('email').readOnly).toBe(false);
+    expect(otpBoxes()).toHaveLength(0);
+  });
+
+  async function toStep2Again(): Promise<void> {
+    await click('Send OTP');
+    await enterCode();
+    expect(heading()).toBe('Your email ID');
+  }
+});

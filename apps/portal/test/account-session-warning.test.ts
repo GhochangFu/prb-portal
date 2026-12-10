@@ -4,7 +4,7 @@
 // steps the page reads the times of the session again, because each other call of the page with
 // the session moves the idle end. The calls to C are mocks of a server whose idle end is
 // `idleEnd` on the fake clock; jsdom has no showModal and no close, so they are spies.
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -215,5 +215,88 @@ describe('the session warning', () => {
     expect(assign).toHaveBeenCalledWith(
       '/bn/log-in?returnTo=%2Fbn%2Faccount%2Fchange-email&notice=session-ended',
     );
+  });
+});
+
+describe('the session warning: the other paths', () => {
+  function controls(container: HTMLElement): HTMLElement[] {
+    return [...container.querySelectorAll<HTMLElement>('dialog a[href], dialog button')];
+  }
+
+  it('TC-R1-44-80 (component) Tab and Shift+Tab keep the focus in the open warning', async () => {
+    const container = await mount('/account/change-email');
+    const dialog = container.querySelector('dialog') as HTMLDialogElement;
+    // Closed: Tab does nothing.
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    await advance(1_680_000);
+    const all = controls(container);
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    const first = all[0] as HTMLElement;
+    const last = all.at(-1) as HTMLElement;
+
+    last.focus();
+    const tab = fireEvent.keyDown(last, { key: 'Tab' });
+    expect(tab).toBe(false);
+    expect(document.activeElement).toBe(first);
+
+    const back = fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(back).toBe(false);
+    expect(document.activeElement).toBe(last);
+
+    // Tab inside the dialog, and other keys, keep the browser behaviour.
+    first.focus();
+    expect(fireEvent.keyDown(first, { key: 'Tab' })).toBe(true);
+    expect(fireEvent.keyDown(first, { key: 'Enter' })).toBe(true);
+    expect(document.activeElement).toBe(first);
+  });
+
+  it('TC-R1-44-48 (component) the Close button closes the warning and the log-out stays at the idle end', async () => {
+    const container = await mount('/account/change-email');
+    await advance(1_680_000);
+    const closeButton = container.querySelector<HTMLButtonElement>('.rb-modal-close');
+    expect(closeButton).not.toBeNull();
+    await act(async () => {
+      closeButton?.click();
+      await Promise.resolve();
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+    await advance(120_000);
+    expect(api.logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-44-48 (component) a session with no time left logs out at once', async () => {
+    api.readSessionTimes.mockResolvedValue({
+      ok: true,
+      value: { idleExpiresInSeconds: 0, absoluteExpiresInSeconds: 43_200 },
+    });
+    await mount('/account/change-mobile');
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(api.logOut).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(
+      '/log-in?returnTo=%2Faccount%2Fchange-mobile&notice=session-ended',
+    );
+  });
+
+  it('TC-R1-44-47 (component) a 401 of Stay logged in goes to the log-in page', async () => {
+    api.extendSession.mockResolvedValue(UNAUTHORIZED);
+    const container = await mount('/account/change-email');
+    await advance(1_680_000);
+    const stay = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Stay logged in',
+    );
+    await act(async () => {
+      stay?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(assign).toHaveBeenCalledWith(
+      '/log-in?returnTo=%2Faccount%2Fchange-email&notice=session-ended',
+    );
+    expect(api.readSessionTimes).toHaveBeenCalledTimes(2);
+    // The timers are gone: no log-out later.
+    await advance(300_000);
+    expect(api.logOut).not.toHaveBeenCalled();
   });
 });

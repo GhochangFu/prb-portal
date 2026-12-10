@@ -272,3 +272,60 @@ describe('the password reset screen', () => {
     expect(api.completeReset).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the password reset screen: the other paths', () => {
+  it('TC-R1-44-56 (flow) an empty log-in shows the field error and sends no request', async () => {
+    const container = open();
+    await act(async () => {
+      fireEvent.submit(formOf(input(container, 'login')));
+      await Promise.resolve();
+    });
+    expect(api.requestResetOtp).not.toHaveBeenCalled();
+    const login = input(container, 'login');
+    expect(login.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(login)).toContain('Enter your mobile number or registration number');
+  });
+
+  it('TC-R1-44-56 (flow) Change these details unlocks the log-in field and drops the code', async () => {
+    const container = open();
+    await sendCode(container);
+    expect(input(container, 'login').readOnly).toBe(true);
+    await act(async () => {
+      buttonNamed(container, 'Change these details').click();
+      await Promise.resolve();
+    });
+    expect(boxes(container)).toHaveLength(0);
+    const login = input(container, 'login');
+    expect(login.readOnly).toBe(false);
+    expect(login.value).toBe('9876500001');
+  });
+
+  it('TC-R1-44-59 (flow) a local password check sends no complete', async () => {
+    const container = open();
+    await sendCode(container);
+    await verifyCode(container);
+    fireEvent.change(input(container, 'password'), { target: { value: 'Monsoon-Window-88' } });
+    fireEvent.change(input(container, 'confirm'), { target: { value: 'Monsoon-Window-89' } });
+    await act(async () => {
+      fireEvent.submit(formOf(input(container, 'password')));
+      await Promise.resolve();
+    });
+    expect(api.completeReset).not.toHaveBeenCalled();
+    expect(input(container, 'confirm').getAttribute('aria-invalid')).toBe('true');
+    expect(container.textContent).toContain('Type the same password in both fields.');
+  });
+
+  it('TC-R1-44-01 (flow) another error of the complete shows the server text and keeps the step', async () => {
+    api.completeReset.mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    const container = open();
+    await sendCode(container);
+    await verifyCode(container);
+    await submitPassword(container, 'Monsoon-Window-88');
+    await waitFor(() => {
+      expect(container.textContent).toContain(
+        'We could not complete this now. Try again in a few minutes.',
+      );
+    });
+    expect(container.querySelector('#password')).not.toBeNull();
+  });
+});
