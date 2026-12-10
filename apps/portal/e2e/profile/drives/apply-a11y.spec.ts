@@ -1,7 +1,8 @@
 // The accessibility of the application form (R1-14, TC-R1-14-64): axe (WCAG 2.1 AA) with the
 // errors of TC-R1-14-57 in English Light, Bengali, High contrast and Dark; the fieldsets, labels,
 // required marks and number inputs; the reflow at 320 px; and the text size A+ with the zoom of
-// 200 % (a viewport of half the width), with no text cut and the size of the targets.
+// 200 % (a viewport of half the width), with no text cut and the size of the targets; and the
+// date fields of "Military service" = Yes (item gate).
 import { findReflowProblems } from '@prb/ui/testing';
 import type { Page } from '@playwright/test';
 import { axeViolations, setDisplayCookies, V320, type ThemeName } from '../../helpers';
@@ -140,10 +141,8 @@ test.describe('the accessibility of the application form', () => {
           .map((node) => node.textContent),
       );
     expect.soft(cut, 'text cut').toStrictEqual([]);
-    // The target of a text input is the input: 48 x 48 CSS px or more. The target of a radio is
-    // its label: the label of ChoiceGroup of @prb/ui (.rb-choice) is 29 px high, a fault of the
-    // design system that this item cannot change (no change to @prb/ui). Until it is repaired,
-    // the radios are checked against the WCAG 2.2 minimum of 24 x 24 px and the gap is noted.
+    // The target of a text input is the input, the target of a radio is its label (.rb-choice):
+    // each is 48 x 48 CSS px or more.
     const targets = await main.locator('form').evaluate((form) =>
       Array.from(form.querySelectorAll('input')).map((input) => {
         const target = input.type === 'radio' ? (input.closest('label') ?? input) : input;
@@ -154,26 +153,52 @@ test.describe('the accessibility of the application form', () => {
     const text = (item: { id: string; w: number; h: number }): string =>
       `${item.id}: ${String(Math.round(item.w))} x ${String(Math.round(item.h))}`;
     expect(targets.filter((item) => !item.radio).length).toBeGreaterThan(0);
+    expect(targets.filter((item) => item.radio).length).toBeGreaterThan(0);
     expect
-      .soft(
-        targets.filter((item) => !item.radio && (item.w < 48 || item.h < 48)).map(text),
-        'inputs of 48 x 48',
-      )
+      .soft(targets.filter((item) => item.w < 48 || item.h < 48).map(text), 'targets of 48 x 48')
       .toStrictEqual([]);
-    expect
-      .soft(
-        targets.filter((item) => item.radio && (item.w < 24 || item.h < 24)).map(text),
-        'radios of 24 x 24',
-      )
-      .toStrictEqual([]);
-    const smallRadios = targets.filter((item) => item.radio && (item.w < 48 || item.h < 48));
-    if (smallRadios.length > 0) {
-      test.info().annotations.push({
-        type: 'design-system',
-        description: `radio labels under 48 x 48 px: ${smallRadios.map(text).join(', ')}`,
-      });
-    }
     const [row] = await apply.draftRows(DBW);
     expect(row?.version).toBe(2);
+  });
+
+  test('TC-R1-14-64 (gate) the date fields of "Military service" = Yes: axe, no birth-date autocomplete, the form takes the focus', async ({
+    page,
+    context,
+    drives,
+    apply,
+  }) => {
+    await drives.cand(page, P1);
+    expect((await apply.draft(page)).status()).toBe(201);
+    expect((await apply.save(page, 'personal', 1, {})).status()).toBe(200);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const main = page.getByRole('main');
+    const runs: [string, ThemeName, string][] = [
+      ['English, Light', 'light', PAGE],
+      ['Bengali', 'light', `/bn${PAGE}`],
+      ['High contrast', 'contrast', PAGE],
+      ['Dark', 'dark', PAGE],
+    ];
+    for (const [name, theme, path] of runs) {
+      await setDisplayCookies(context, { theme }, ORIGIN);
+      await page.goto(path);
+      await main.locator('input[name="msp"][value="true"]').check();
+      await expect(main.locator('[id="msp_from-day"]')).toBeVisible();
+      await expect(main.locator('[id="msp_to-day"]')).toBeVisible();
+      // The errors of the 2 dates.
+      await main.locator('form button[type="submit"]').click();
+      await expect(main.locator('.rb-errsum')).toBeFocused();
+      expect.soft(await axeViolations(page), name).toStrictEqual([]);
+    }
+    // A date of the form is not a birth date: no bday token (WCAG 1.3.5).
+    for (const id of ['msp_from', 'msp_to']) {
+      for (const part of ['day', 'month', 'year']) {
+        await expect(main.locator(`[id="${id}-${part}"]`), `${id}-${part}`).toHaveAttribute(
+          'autocomplete',
+          'off',
+        );
+      }
+    }
+    // An error of the whole section links to the form: the form can take the focus.
+    await expect(main.locator('form#rb-apply-form')).toHaveAttribute('tabindex', '-1');
   });
 });

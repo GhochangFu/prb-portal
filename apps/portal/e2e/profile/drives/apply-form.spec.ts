@@ -9,6 +9,7 @@ import type { Drives } from './drives-world';
 const PAGE = '/drives/wbp_cons_2024/apply';
 const SAVED = 'Draft saved at 12:00 pm';
 const CHANGED = 'Your application changed in another window. We loaded the latest answers.';
+const ALL_SAVED = 'You saved each step. You can change your answers until the last date.';
 
 function main(page: Page): Locator {
   return page.getByRole('main');
@@ -24,6 +25,11 @@ function textbox(page: Page, name: string): Locator {
 
 function heading(page: Page, name: string): Locator {
   return main(page).getByRole('heading', { level: 2, name, exact: true });
+}
+
+// The live region of the page: 1 element that stays across the sections (item gate).
+function live(page: Page): Locator {
+  return main(page).locator('#rb-apply-live');
 }
 
 function steps(page: Page): Locator {
@@ -110,6 +116,9 @@ test.describe('the form of a section', () => {
 
     await expect(heading(page, 'Service')).toBeVisible();
     await expect(page).toHaveURL(`${ORIGIN}${PAGE}?section=service`);
+    // The focus is on the heading of the new section, and the live region says the save.
+    await expect(heading(page, 'Service')).toBeFocused();
+    await expect(live(page)).toHaveText(SAVED);
     // No radio is selected: the first arrow selects "Ex-serviceman", the second "Home Guard".
     await tabTo('#service_group');
     await keyboard.press('ArrowDown');
@@ -136,12 +145,50 @@ test.describe('the form of a section', () => {
     await keyboard.press('Enter');
 
     await expect(heading(page, 'Education')).toBeVisible();
+    await expect(heading(page, 'Education')).toBeFocused();
     await expect(main(page).locator('.rb-saved')).toHaveText(SAVED);
     await expect(steps(page).locator('.rb-vstep-state').nth(0)).toHaveText('Completed');
     await expect(steps(page).locator('.rb-vstep-state').nth(1)).toHaveText('Completed');
     const [row] = await apply.draftRows(DBW);
     expect(row?.version).toBe(3);
     expect((row?.field_values as Record<string, unknown>).service_group).toBe('H');
+  });
+
+  test('TC-R1-14-56 (gate) 1 live region across the sections; the focus goes to the heading after each save', async ({
+    page,
+    drives,
+    apply,
+  }) => {
+    await onService(page, drives, apply);
+    const region = live(page);
+    await expect(region).toHaveCount(1);
+    await expect(region).toHaveAttribute('role', 'status');
+    await expect(region).toHaveAttribute('aria-live', 'polite');
+    await expect(region).toHaveText('');
+    // A mark on the element: the same element after each save (it is not made again).
+    await region.evaluate((node) => {
+      node.setAttribute('data-test-mark', 'kept');
+    });
+
+    // A save that goes to the next section.
+    await fillHomeGuard(page);
+    await main(page).getByRole('button', { name: 'Save and continue' }).click();
+    await expect(heading(page, 'Education')).toBeFocused();
+    await expect(region).toHaveText(SAVED);
+    await expect(region).toHaveAttribute('data-test-mark', 'kept');
+
+    // The save of the last section: the page stays on it.
+    await textbox(page, 'Class X: year of pass').fill('2011');
+    await group(page, 'Higher Secondary passed').getByRole('radio', { name: 'Yes' }).check();
+    await textbox(page, 'Higher Secondary: year of pass').fill('2013');
+    await main(page).locator('[id="graduation_year"]').fill('2016');
+    await main(page).getByRole('button', { name: 'Save and continue' }).click();
+    await expect(steps(page).locator('.rb-vstep-state').nth(2)).toHaveText('Completed');
+    await expect(heading(page, 'Education')).toBeFocused();
+    await expect(region).toHaveText(ALL_SAVED);
+    await expect(region).toHaveAttribute('data-test-mark', 'kept');
+    const [row] = await apply.draftRows(DBW);
+    expect(row?.version).toBe(4);
   });
 
   test('TC-R1-14-57 the errors of the check in the browser, with no request', async ({
@@ -307,8 +354,10 @@ test.describe('the form of a section', () => {
     await group(tabB, 'Non-commissioned officer').getByRole('radio', { name: 'Yes' }).check();
     await group(tabB, 'Military service').getByRole('radio', { name: 'No' }).check();
     await main(tabB).getByRole('button', { name: 'Save and continue' }).click();
-    await expect(main(tabB).getByText(CHANGED)).toBeVisible();
+    await expect(main(tabB).locator('.rb-notice').getByText(CHANGED)).toBeVisible();
     await expect(heading(tabB, 'Service')).toBeVisible();
+    await expect(heading(tabB, 'Service')).toBeFocused();
+    await expect(live(tabB)).toHaveText(CHANGED);
     await expect(
       group(tabB, 'Service group').getByRole('radio', { name: 'Home Guard' }),
     ).toBeChecked();

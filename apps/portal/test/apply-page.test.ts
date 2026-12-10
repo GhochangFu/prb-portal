@@ -3,7 +3,7 @@
 // the states with no form, and the frame with the sections and the summary. The 2 API files are
 // mocks.
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draftView, driveItem } from './apply-fixtures.js';
 
@@ -43,6 +43,7 @@ vi.mock('../lib/candidate-api.client.js', async (importOriginal) => ({
 const server = await import('../lib/candidate-api.server.js');
 const client = await import('../lib/candidate-api.client.js');
 const { applyPage } = await import('../components/apply/ApplyScreen.js');
+const { FieldControl } = await import('../components/apply/FieldControl.js');
 const { applyLogInHref, sectionHref, startHref } = await import('../lib/drive-paths.js');
 
 const loadDraft = vi.mocked(server.loadDraft);
@@ -368,3 +369,47 @@ describe('the frame of the application page', () => {
     expect(view.getByRole('complementary').textContent).toContain('₹১৭০');
   });
 });
+
+describe('the controls of the application form', () => {
+  it('TC-R1-14-64 (page) (gate) a date field has the help text of the configuration and no bday token', () => {
+    const field = {
+      id: 'msp_from',
+      section: 'service',
+      type: 'date' as const,
+      required: true,
+      label: { en: 'Military service from', bn: 'সামরিক পরিষেবা শুরু' },
+      help: { en: 'The first day of the service.', bn: 'পরিষেবার প্রথম দিন।' },
+    };
+    const view = show(
+      createElement(FieldControl, { lang: 'en', field, view: draftView(), error: undefined }),
+    );
+    const fieldset = view.getByRole('group', { name: /Military service from/ });
+    expect(fieldset.getAttribute('aria-describedby')).toBe('msp_from-hint');
+    expect(view.container.querySelector('#msp_from-hint')?.textContent).toBe(
+      'The first day of the service.',
+    );
+    const inputs = Array.from(view.container.querySelectorAll('input'));
+    expect(inputs.map((input) => input.getAttribute('autocomplete'))).toEqual([
+      'off',
+      'off',
+      'off',
+    ]);
+  });
+
+  it('TC-R1-14-64 (page) (gate) a value of the profile is read-only, not required and has no mark', async () => {
+    const view = show(await applyPageFor());
+    const input = view.container.querySelector<HTMLInputElement>('input[id="gender"]');
+    expect(input?.readOnly).toBe(true);
+    expect(input?.hasAttribute('required')).toBe(false);
+    expect(input?.hasAttribute('name')).toBe(false);
+    const label = view.container.querySelector('label[for="gender"]');
+    expect(label?.querySelector('.rb-req')).toBeNull();
+    expect(label?.querySelector('.rb-optional')).toBeNull();
+  });
+});
+
+// The page of a draft of P1 on its first section.
+async function applyPageFor(): Promise<ReactElement> {
+  loadDraft.mockResolvedValue({ status: 'ok', value: draftView() });
+  return applyPage('en', CODE, undefined);
+}

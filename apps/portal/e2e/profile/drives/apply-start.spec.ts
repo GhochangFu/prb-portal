@@ -48,6 +48,8 @@ test.describe('the start of an application', () => {
 
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 2, name: 'Personal details' })).toBeVisible();
+    // The focus is on the heading of the section (the button of the start is gone).
+    await expect(main.getByRole('heading', { level: 2, name: 'Personal details' })).toBeFocused();
     for (const [label, value] of PROFILE_VALUES) {
       const input = main.getByRole('textbox', { name: label, exact: true });
       await expect(input, label).toHaveValue(value);

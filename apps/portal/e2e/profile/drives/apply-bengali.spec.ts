@@ -58,6 +58,8 @@ test.describe('the application form in Bengali', () => {
     expect(error).toContain('পরিষেবা: বছর');
     expect(error).not.toMatch(/[0-9]/);
     await expect(main.locator('[id="service_years-error"]')).toHaveText(error);
+    // The title of a page with an error has the Bengali prefix (item gate).
+    await expect(page).toHaveTitle(/^ত্রুটি: পরিষেবা – /);
 
     // The Bengali font of the portal.
     const label = main.locator('label[for="service_years"]');
