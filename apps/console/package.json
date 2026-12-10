@@ -11,7 +11,8 @@
     "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
     "test": "vitest run --coverage",
     "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dev:origin": "node e2e/admin/console-server.ts --dev"
   },
   "dependencies": {
     "@prb/config": "workspace:*",
@@ -24,7 +25,17 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "^1.65.1",
+    "@prb/audit": "workspace:*",
+    "@prb/summary": "workspace:*",
+    "@prb/test-world": "workspace:*",
+    "@prb/testing": "workspace:*",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "api": "workspace:*",
+    "ioredis": "^6.1.0",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
   }
 }
