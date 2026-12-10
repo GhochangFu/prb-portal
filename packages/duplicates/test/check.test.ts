@@ -16,6 +16,7 @@ import {
   CENTRAL,
   adminRows,
   changesAfter,
+  fakeHash,
   maxChangeId,
   resetDuplicatesWorld,
   seedCandidate,
@@ -100,6 +101,41 @@ async function asMigrator(fn: (client: pg.Client) => Promise<unknown>): Promise<
     );
     await fn(client);
     await client.query('commit');
+  });
+}
+
+// A test trigger on duplicate_check_work: the UPDATE of the work item of an account whose name
+// starts with FAILING fails each time, with a PostgreSQL error whose message and detail hold the
+// name and the father's name (values that must not go to a log line).
+async function setFailingWork(on: boolean): Promise<void> {
+  await withAdmin(world.pg, CENTRAL, async (admin) => {
+    if (!on) {
+      await admin.query('drop trigger if exists test_fail_work on public.duplicate_check_work');
+      await admin.query('drop function if exists public.test_fail_work()');
+      return;
+    }
+    await admin.query(
+      "create function public.test_fail_work() returns trigger language plpgsql security definer set search_path = pg_catalog, public as $$ declare v_name text; v_father text; begin select a.name, p.father_name into v_name, v_father from public.candidate_account a left join public.candidate_profile p on p.account_id = a.id where a.id = new.account_id; if v_name like 'FAILING%' then raise exception 'test failure for %', v_name using detail = 'father ' || coalesce(v_father, ''), errcode = 'P0001'; end if; return new; end $$",
+    );
+    await admin.query(
+      'create trigger test_fail_work before update on public.duplicate_check_work for each row execute function public.test_fail_work()',
+    );
+  });
+}
+
+// n accounts named FAILING PERSON (dates of birth from 1980-01-01), each with a profile with a
+// father and a mother: the trigger writes n work items, older than the items of later seeds.
+async function seedFailing(n: number): Promise<void> {
+  await withAdmin(world.pg, CENTRAL, async (admin) => {
+    await admin.query('begin');
+    await admin.query(
+      "select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'test setup', true)",
+    );
+    await admin.query(
+      "with n as (select g as n from pg_catalog.generate_series(1, $1::int) g), a as (insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad((200000 + n.n)::text, 7, '0'), 'FAILING PERSON', date '1980-01-01' + n.n, (7100000000 + n.n)::text, 'f' || n.n || '@example.test', $2, now(), now(), now() from n returning id) insert into candidate_profile (account_id, version, father_name, mother_name) select a.id, 1, 'FAILING FATHER', 'FAILING MOTHER' from a",
+      [n, fakeHash()],
+    );
+    await admin.query('commit');
   });
 }
 
@@ -327,5 +363,57 @@ describe('the check step', () => {
     );
     await settle();
     expect(await entryPairs(), 'with the mother').toStrictEqual([pair(u1, u2)]);
+  });
+
+  it('TC-R1-08-84 a work item that fails each time does not block the newer items', async () => {
+    await seedFailing(101);
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    // The pending items come in the order of their number (not of the text of the number).
+    const ids = (await pendingWork(world.db, 200)).map((item) => Number(item.id));
+    expect(ids).toHaveLength(103);
+    expect(ids).toStrictEqual([...ids].sort((x, y) => x - y));
+    await setFailingWork(true);
+    try {
+      const sums = await runDuplicateCheckJob({
+        centralDatabaseUrl: world.pg.appUrl,
+        logger: log,
+        now: () => T0,
+      });
+      expect(sums).toStrictEqual({ processed: 2, skipped: 0, failed: 101, entries: 1 });
+    } finally {
+      await setFailingWork(false);
+    }
+
+    expect(await entryPairs()).toStrictEqual([pair(u1, u2)]);
+    const pending = await pendingWork(world.db, 200);
+    expect(pending).toHaveLength(101);
+    expect(pending.map((item) => item.accountId)).not.toContain(u1);
+    expect(pending.map((item) => item.accountId)).not.toContain(u2);
+    expect(failedLines(log.lines)).toHaveLength(101);
+  });
+
+  it('TC-R1-08-85 the log line of a failed work item has no message, no detail and no value', async () => {
+    const values = { name: 'FAILING ANANYA MANDAL', father: 'SUBRATA MANDAL' };
+    const u2 = await seedCandidate(world, 'C2', { values });
+    const work = await workOf(u2);
+    await setFailingWork(true);
+    try {
+      expect(await checkWorkItem(deps(), work)).toStrictEqual({ result: 'failed', entries: 0 });
+    } finally {
+      await setFailingWork(false);
+    }
+
+    const failed = failedLines(log.lines);
+    expect(failed).toHaveLength(1);
+    const fields = failed[0]?.fields ?? {};
+    expect(Object.keys(fields).sort()).toStrictEqual(
+      ['accountId', 'errorCode', 'errorName', 'event', 'workId'].sort(),
+    );
+    expect(fields).toMatchObject({ accountId: u2, workId: work.id, errorCode: 'P0001' });
+    const text = JSON.stringify(failed);
+    for (const value of [values.name, values.father, 'ANANYA', 'test failure', 'father ']) {
+      expect(text, value).not.toContain(value);
+    }
   });
 });
