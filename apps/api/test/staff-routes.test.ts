@@ -3,6 +3,7 @@
 // password) is in exactly 1 answer and in no log line.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
+import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -37,6 +38,8 @@ const world = useStaffWorld();
 const ADMIN_ROUTES = [
   'DELETE /admin/v1/session',
   'DELETE /admin/v1/staff/:id/permissions/:grantId',
+  'GET /admin/v1/dashboard/drives',
+  'GET /admin/v1/dashboard/drives/:driveCode/statistics',
   'GET /admin/v1/duplicates',
   'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/me',
@@ -83,6 +86,13 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'delete',
       `${STAFF}/${id}/permissions/${randomUUID()}`,
       { reason },
+    ],
+    ['GET /admin/v1/dashboard/drives', 'get', '/admin/v1/dashboard/drives', undefined],
+    [
+      'GET /admin/v1/dashboard/drives/:driveCode/statistics',
+      'get',
+      `/admin/v1/dashboard/drives/${D1}/statistics`,
+      undefined,
     ],
     ['GET /admin/v1/duplicates', 'get', '/admin/v1/duplicates', undefined],
     ['GET /admin/v1/duplicates/:id', 'get', `/admin/v1/duplicates/${id}`, undefined],
@@ -153,6 +163,7 @@ describe('the routes of the admin group', () => {
     ).toEqual(PUBLIC_ROUTES);
 
     const spies = [
+      ...spyAll(m.app.get(DashboardService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),
