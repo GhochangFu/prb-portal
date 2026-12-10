@@ -20,8 +20,9 @@ import { eventsOf, type Row } from './staff-world.js';
 const world = usePublishWorld();
 
 const ROUNDS = 20;
-// The key of the advisory lock of the publish store (packages/drive-config/src/publish).
-const LOCK_KEY = 7267;
+// The first key of the advisory lock of the publish store (packages/drive-config/src/publish). It
+// is not 7267: the unlink of R1-50 holds (7267, 1).
+const LOCK_KEY = 7268;
 const APPROVE_REASON = 'Checked with the corrigendum order';
 const REFUSE_REASON = 'The fee row does not match the order';
 
