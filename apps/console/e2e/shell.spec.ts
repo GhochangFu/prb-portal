@@ -171,7 +171,7 @@ test.describe('console shell, signed out', () => {
       );
       expect(normalized, theme).toEqual(expected);
       expect(normalized['--primary']).toBe(
-        canonicalCss({ light: '#23407a', dark: '#8fb0ec', contrast: '#ffd23f' }[theme]),
+        canonicalCss({ light: '#3f6c8c', dark: '#9db7c4', contrast: '#ffd23f' }[theme]),
       );
 
       const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);

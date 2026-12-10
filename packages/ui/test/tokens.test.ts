@@ -71,8 +71,8 @@ describe('tokens.css', () => {
       expect(valueOf(block('light'), `--${token.name}`), token.name).toBe(token.value);
     }
 
-    expect(valueOf(block('light'), '--primary')).toBe('#23407a');
-    expect(valueOf(block('dark'), '--primary')).toBe('#8fb0ec');
+    expect(valueOf(block('light'), '--primary')).toBe('#3f6c8c');
+    expect(valueOf(block('dark'), '--primary')).toBe('#9db7c4');
     expect(valueOf(block('contrast'), '--primary')).toBe('#ffd23f');
     expect(valueOf(block('light'), '--stitch')).toBe('var(--primary)');
     expect(valueOf(block('light'), '--required-mark')).toBe('var(--danger-text)');
@@ -93,10 +93,10 @@ describe('tokens.css', () => {
     const json2 = loadTokens();
     const primary = json2.color.tokens.find((token) => token.name === 'primary');
     if (primary === undefined) throw new Error('tokens.json has no primary token');
-    primary.value.light = '#23407b';
+    primary.value.light = '#3f6c8d';
 
     expect(compareTokensCss(json2, committedCss)).toEqual([
-      '--primary (light): CSS #23407a, tokens.json #23407b',
+      '--primary (light): CSS #3f6c8c, tokens.json #3f6c8d',
     ]);
   });
 
