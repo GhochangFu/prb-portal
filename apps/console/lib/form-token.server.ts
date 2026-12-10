@@ -3,7 +3,8 @@
 // session, drive or version does not have this token. packages/config is closed, so the console
 // has no secret of its own; the main CSRF defence stays the Origin check of the admin group.
 // No 'server-only': the e2e tests make the token of a forged form with formTokenOf. node:crypto
-// cannot go into a browser bundle.
+// cannot go into a browser bundle, and test/boundaries.test.ts checks that no browser code loads a
+// .server module.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /** base64url(HMAC-SHA256(key = session token, 'drive-act:<code>:<version>')). */

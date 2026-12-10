@@ -177,7 +177,10 @@ export function formatFee(fee: number | { code: string }): string {
   return TEXT.noFee;
 }
 
-/** The difference of 2 fees: "10 rupees higher", "No change"; null: a fee is a code. */
+/**
+ * The difference of 2 fees: the amount of formatPaise and "higher" or "lower" (for 1000 paise the
+ * text is the rupee sign, 10 and " higher"), or "No change". null (a fee is a code): "Not shown".
+ */
 export function formatFeeDifference(paise: number | null): string {
   if (paise === null) return TEXT.notShown;
   if (paise === 0) return TEXT.noChange;

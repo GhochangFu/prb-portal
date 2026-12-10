@@ -1,0 +1,333 @@
+// The display logic of the tables of the drive configuration pages (components/drives/*), rendered
+// on the server with no browser: the cell of each value, the word of each state and each result,
+// and the text of a value of an unknown form.
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { ChangeTable } from '../components/drives/ChangeTable.js';
+import { RecheckTables, recheckStateWord } from '../components/drives/RecheckTables.js';
+import { candidateSummary, TestCandidateTable } from '../components/drives/TestCandidateTable.js';
+import { VersionTable } from '../components/drives/VersionTable.js';
+import type {
+  CompareChange,
+  RecheckView,
+  VersionEntry,
+  VersionView,
+} from '../lib/admin-api.server.js';
+
+const ENTITY: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"' };
+
+// The text of an HTML part: a line break is " / ", no tags.
+function textOf(html: string): string {
+  return html
+    .replace(/<br\/>/g, ' / ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(amp|lt|gt|quot);/g, (_, name: string) => ENTITY[name] ?? '')
+    .replace(/&#x27;/g, "'");
+}
+
+// The texts of the cells of each body row of each table of the HTML.
+function bodyRows(html: string): string[][] {
+  const bodies = Array.from(html.matchAll(/<tbody>(.*?)<\/tbody>/g), (match) => match[1] ?? '');
+  return bodies.flatMap((body) =>
+    Array.from(body.matchAll(/<tr>(.*?)<\/tr>/g), (row) =>
+      Array.from((row[1] ?? '').matchAll(/<td[^>]*>(.*?)<\/td>/g), (cell) => textOf(cell[1] ?? '')),
+    ),
+  );
+}
+
+function changeRows(
+  section: Parameters<typeof ChangeTable>[0]['section'],
+  changes: CompareChange[],
+) {
+  return bodyRows(
+    renderToStaticMarkup(<ChangeTable section={section} changes={changes} from={1} to={4} />),
+  );
+}
+
+describe('the compare table of a section', () => {
+  it('TC-R1-29-78 (cells) the item has no list index, and the value form follows the path', () => {
+    expect(
+      changeRows('fees', [
+        {
+          path: 'rules.fee.rows[2].amountPaise',
+          item: 'fee row[2]',
+          change: 'changed',
+          old: 17000,
+          new: 18000,
+        },
+        { path: 'esahaj.chargePaise', item: 'e-Sahaj', change: 'added', new: 2500 },
+        { path: 'esahaj.enabled', item: 'e-Sahaj', change: 'changed', old: true, new: false },
+        { path: 'rules.fee.rows[0].amountPaise', item: 'fee row[0]', change: 'removed', old: -5 },
+      ]),
+    ).toEqual([
+      ['fee row 2 / amountPaise', 'Changed', '₹170', '₹180'],
+      ['e-Sahaj / chargePaise', 'Added', 'Not set', '₹25'],
+      ['e-Sahaj / enabled', 'Changed', 'Yes', 'No'],
+      ['fee row 0 / amountPaise', 'Removed', '-5', 'Not set'],
+    ]);
+  });
+
+  it('TC-R1-29-71 (cells) a date-time is in IST only in the section of the dates', () => {
+    const change: CompareChange = {
+      path: 'closesAt',
+      item: 'closesAt',
+      change: 'changed',
+      old: '2024-03-31T23:59:59+05:30',
+      new: '2024-04-15T23:59:59+05:30',
+    };
+    expect(changeRows('dates', [change])).toEqual([
+      ['closesAt', 'Changed', '31 March 2024, 11:59:59 pm IST', '15 April 2024, 11:59:59 pm IST'],
+    ]);
+    expect(changeRows('other', [change])).toEqual([
+      ['closesAt', 'Changed', '2024-03-31T23:59:59+05:30', '2024-04-15T23:59:59+05:30'],
+    ]);
+    // A fee amount out of the section of the fees is a plain number.
+    expect(
+      changeRows('eligibility', [
+        { path: 'rules.fee.base', item: 'rules', change: 'changed', old: 17000, new: 18000 },
+      ]),
+    ).toEqual([['rules / fee.base', 'Changed', '17000', '18000']]);
+  });
+
+  it('TC-R1-29-78 (cells) a list, an object and a Bengali text are not raw JSON', () => {
+    const html = renderToStaticMarkup(
+      <ChangeTable
+        section="form"
+        from={1}
+        to={4}
+        changes={[
+          {
+            path: 'rules.form.fields[3].options[1].label.bn',
+            item: 'field category',
+            change: 'changed',
+            old: 'শ্রেণি',
+            new: 'সামাজিক শ্রেণি',
+          },
+          {
+            path: 'rules.form.fields[4]',
+            item: 'field[4]',
+            change: 'moved',
+            old: { a: 1 },
+            new: [1],
+          },
+        ]}
+      />,
+    );
+    expect(bodyRows(html)).toEqual([
+      ['field category / options 1.label.bn', 'Changed', 'শ্রেণি', 'সামাজিক শ্রেণি'],
+      [
+        'field 4',
+        'Changed',
+        'Changed (see the configuration file)',
+        'Changed (see the configuration file)',
+      ],
+    ]);
+    expect(html).toContain('<span lang="bn">সামাজিক শ্রেণি</span>');
+    expect(html).toContain('Form fields: the changes from version 1 to version 4');
+  });
+});
+
+const PASSED: VersionView['testCandidates'] = {
+  status: 'passed',
+  total: 5,
+  passed: 5,
+  failed: 0,
+  results: [
+    'not a result',
+    {
+      id: 'C-02',
+      overall: 'eligible',
+      fee: { online: 17000, esahaj: 19300 },
+      visibleFields: [1, 2, 3],
+      requiredDocuments: [1],
+    },
+    { overall: 'unknown', fee: { code: 'no_fee_rule' } },
+    { id: 'C-04', overall: 'weird', fee: { online: -1 }, visibleFields: 'x' },
+    { id: 'C-05', overall: 'not_eligible', fee: { online: 17000, esahaj: 'x' } },
+    { id: 7, overall: 'eligible', fee: null },
+  ],
+};
+
+describe('the table of the test candidates', () => {
+  it('TC-R1-29-75 (cells) a result of an unknown form shows "Not shown", never raw JSON', () => {
+    expect(bodyRows(renderToStaticMarkup(<TestCandidateTable report={PASSED} />))).toEqual([
+      ['Candidate 1', 'Not shown', 'Not shown', 'Not shown', 'Not shown'],
+      ['C-02', 'Eligible', '₹170 online, ₹193 e-Sahaj', '3', '1'],
+      ['Candidate 3', 'Not known', 'No fee rule applies', 'Not shown', 'Not shown'],
+      ['C-04', 'Not shown', 'Not shown', 'Not shown', 'Not shown'],
+      ['C-05', 'Not eligible', '₹170 online', 'Not shown', 'Not shown'],
+      ['Candidate 6', 'Eligible', 'Not shown', 'Not shown', 'Not shown'],
+    ]);
+  });
+
+  it('TC-R1-29-75 (summary) the summary line of each status', () => {
+    const report = (
+      status: VersionView['testCandidates']['status'],
+      total: number,
+      failed = 0,
+    ): VersionView['testCandidates'] => ({
+      status,
+      total,
+      passed: total - failed,
+      failed,
+      results: [],
+    });
+    expect(candidateSummary(report('missing', 0))).toBe('This version has no test candidates.');
+    expect(candidateSummary(report('passed', 1))).toBe(
+      'The test candidate passes with this version.',
+    );
+    expect(candidateSummary(report('passed', 1950))).toBe(
+      'The 1,950 test candidates pass with this version.',
+    );
+    expect(candidateSummary(report('failed', 195, 2))).toBe(
+      'Test candidates that do not pass with this version: 2 of 195.',
+    );
+    const html = renderToStaticMarkup(<TestCandidateTable report={report('missing', 0)} />);
+    expect(html).not.toContain('<table');
+  });
+});
+
+const RECHECK: RecheckView = {
+  driveCode: 'kp_cons_2024',
+  fromVersion: 1,
+  toVersion: 2,
+  state: 'awaiting_approval',
+  madeAt: '2026-12-08T10:00:00.000Z',
+  checked: 9,
+  notEligibleCount: 1001,
+  feeChangedCount: 3,
+  otherVersionCount: 1234567,
+  notEligible: [
+    {
+      applicationId: 'A-0001',
+      status: 'draft',
+      ageResult: 'over_age',
+      failedRules: ['R1', 2, 'R3'],
+    },
+    { applicationId: 'A-0002', status: 'submitted', ageResult: 'unknown', failedRules: [] },
+    { applicationId: 'A-0003', status: 'weird', ageResult: 5, failedRules: [] },
+  ],
+  feeChanges: [
+    {
+      applicationId: 'A-0004',
+      status: 'submitted',
+      channel: 'esahaj',
+      oldFee: 19300,
+      newFee: 20300,
+      differencePaise: 1000,
+    },
+    {
+      applicationId: 'A-0005',
+      status: 'draft',
+      channel: 'online',
+      oldFee: 18000,
+      newFee: 17000,
+      differencePaise: -1000,
+    },
+    {
+      applicationId: 'A-0006',
+      status: 'draft',
+      channel: 'kiosk',
+      oldFee: 17000,
+      newFee: { code: 'no_esahaj_fee' },
+      differencePaise: null,
+    },
+  ],
+};
+
+describe('the tables of a re-check', () => {
+  it('TC-R1-29-77 (cells) each word of the 2 lists, and "Not shown" for an unknown value', () => {
+    const html = renderToStaticMarkup(<RecheckTables recheck={RECHECK} />);
+    expect(bodyRows(html)).toEqual([
+      ['A-0001', 'Draft', 'Over the age limit', 'R1, R3'],
+      ['A-0002', 'Submitted', 'Not known', 'Not shown'],
+      ['A-0003', 'Not shown', 'Not shown', 'Not shown'],
+      ['A-0004', 'Submitted', 'e-Sahaj', '₹193', '₹203', '₹10 higher'],
+      ['A-0005', 'Draft', 'Online', '₹180', '₹170', '₹10 lower'],
+      ['A-0006', 'Draft', 'Not shown', '₹170', 'No e-Sahaj fee applies', 'Not shown'],
+    ]);
+    const text = textOf(html);
+    expect(text).toContain('Applications that are not eligible now (1,001)');
+    // The answer has 3 of the 1001 entries: the list is cut.
+    expect(text.match(/The first 1000 are shown\./g)).toHaveLength(1);
+    expect(text).toContain(
+      'Applications of another configuration version (not checked): 12,34,567',
+    );
+  });
+
+  it('TC-R1-29-77 (cells) a list with no entry shows "None" and no table', () => {
+    const html = renderToStaticMarkup(
+      <RecheckTables
+        recheck={{
+          ...RECHECK,
+          notEligibleCount: 0,
+          notEligible: [],
+          feeChangedCount: 0,
+          feeChanges: [],
+        }}
+      />,
+    );
+    expect(html).not.toContain('<table');
+    expect(textOf(html).match(/None/g)).toHaveLength(2);
+    expect(html).not.toContain('The first 1000 are shown.');
+  });
+
+  it('TC-R1-29-77 (states) the word of each state of a re-check', () => {
+    expect(
+      ['awaiting_approval', 'approved', 'refused', 'stale', 'toString'].map(recheckStateWord),
+    ).toEqual([
+      'Waiting for the approval of a PRB admin',
+      'Approved',
+      'Refused',
+      'Replaced by a new list',
+      'Unknown',
+    ]);
+  });
+});
+
+const ENTRY: VersionEntry = {
+  version: 2,
+  state: 'prepared',
+  contentHash: 'a'.repeat(64),
+  recordedAt: '2026-12-08T09:00:00.000Z',
+  preparedBy: { id: 'p1', name: 'সৌরভ পাল' },
+  preparedAt: '2026-12-08T09:10:00.000Z',
+  decidedBy: null,
+  decidedAt: null,
+  refusalReason: null,
+  publishedBy: null,
+  publishedAt: null,
+};
+
+describe('the version table of a drive', () => {
+  it('TC-R1-29-73 (cells) the state word, the persons and the publish time', () => {
+    const html = renderToStaticMarkup(
+      <VersionTable
+        code="kp_cons_2024"
+        versions={[
+          ENTRY,
+          {
+            ...ENTRY,
+            version: 1,
+            state: 'published',
+            preparedBy: { id: 'p2', name: 'RINA DAS' },
+            decidedBy: { id: 'p3', name: 'TAPAS GHOSH' },
+            publishedAt: '2026-12-08T04:30:00.000Z',
+          },
+        ]}
+      />,
+    );
+    expect(bodyRows(html)).toEqual([
+      ['View version 2', 'Prepared', 'সৌরভ পাল', 'None', 'Not published'],
+      [
+        'View version 1',
+        'Published',
+        'RINA DAS',
+        'TAPAS GHOSH',
+        '8 December 2026, 10:00:00 am IST',
+      ],
+    ]);
+    expect(html).toContain('<span lang="bn">সৌরভ পাল</span>');
+    expect(html).toContain('<a href="/drives/kp_cons_2024/versions/2">View version 2</a>');
+  });
+});

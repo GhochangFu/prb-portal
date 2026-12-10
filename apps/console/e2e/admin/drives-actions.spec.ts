@@ -29,9 +29,21 @@ const DETAILS = [
   'select',
   'ECONNREFUSED',
   `127.0.0.1:${String(TAP_PORT)}`,
+  '127.0.0.1',
   'internal_error',
 ];
 const STACK_LINE = /\n\s+at /;
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+// The port of the forwarder to M alone, as a number: the random request ID of the body is removed
+// first, because its hex digits can contain the 4 digits of the port.
+const PORT_ALONE = new RegExp(`(?<![0-9A-Za-z])${String(TAP_PORT)}(?![0-9A-Za-z])`);
+
+// The body has no technical detail: no text of DETAILS, no stack line and not the port of M.
+function expectNoDetail(body: string): void {
+  for (const text of DETAILS) expect(body.includes(text), text).toBe(false);
+  expect(body).not.toMatch(STACK_LINE);
+  expect(body.replace(UUID, ''), 'the port of M').not.toMatch(PORT_ALONE);
+}
 
 // A new page in a new browser context with the account signed in (the 2 POST calls of R1-07).
 async function signedIn(
@@ -212,6 +224,17 @@ test('TC-R1-29-74 the console shows no publish control to a PRB admin, and M ref
   });
   expect(forged.status()).toBe(403);
   expect(await forged.text()).toContain(NO_ACCESS);
+  // The form token of the console is valid, so the 403 is the answer of M (the console makes no
+  // call when its own check fails): M got exactly 1 approve call and refused it.
+  const approveCalls = async () =>
+    (await world.mRequests()).filter(
+      (req) => req.method === 'POST' && req.path === `/admin/v1/drives/${CODE}/versions/2/approve`,
+    );
+  await expect
+    .poll(approveCalls)
+    .toEqual([
+      { method: 'POST', path: `/admin/v1/drives/${CODE}/versions/2/approve`, status: 403 },
+    ]);
   expect((await world.publishRow(CODE, 2))?.state).toBe('prepared');
   expect(await world.auditCount('drive_config.approved')).toBe(approved);
   await page.context().close();
@@ -306,8 +329,7 @@ test('TC-R1-29-79 (b) errors show no technical detail: an error of the database'
     expect(response.status()).toBe(500);
     const body = await response.text();
     expect(body).toContain(TEXT.actionFailed);
-    for (const text of DETAILS) expect(body.includes(text), text).toBe(false);
-    expect(body).not.toMatch(STACK_LINE);
+    expectNoDetail(body);
     await expect(page.locator('body')).toContainText(TEXT.actionFailed);
   } finally {
     await world.breakApprove(false);
@@ -328,8 +350,7 @@ test('TC-R1-29-79 (c) errors show no technical detail: M does not answer', async
   expect(answer?.status()).toBe(503);
   const body = (await answer?.text()) ?? '';
   expect(body).toContain(TEXT.unavailable);
-  for (const text of DETAILS) expect(body.includes(text), text).toBe(false);
-  expect(body).not.toMatch(STACK_LINE);
+  expectNoDetail(body);
   await page.context().close();
 });
 

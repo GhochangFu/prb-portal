@@ -1,7 +1,7 @@
 // The console has no database and no Redis (planner decision P16 of R1-12, R1-24 Architecture):
 // it reads the admin group only. This test guards the later tasks of R1-24.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -70,5 +70,45 @@ describe('boundaries of the console', () => {
         expect(file.text.includes('process.env'), `${file.name} reads process.env`).toBe(false);
       }
     }
+  });
+});
+
+// The relative imports of a source text that bring a value: `import type` and `export type` are
+// removed by the build, so they are not in the list.
+const IMPORT =
+  /(?:^|[\s;])(?:import|export)\s+(type\s+)?(?:[^'";]*?\s+from\s+)?'(\.{1,2}\/[^']+)'/g;
+
+function resolveImport(from: string, specifier: string): string | undefined {
+  const base = resolve(dirname(from), specifier.replace(/\.js$/, ''));
+  return ['.ts', '.tsx', '/index.ts', '/index.tsx']
+    .map((extension) => base + extension)
+    .find((path) => existsSync(path));
+}
+
+// Each source file that the files of `roots` load in the browser bundle, with the roots.
+function browserFiles(roots: readonly string[]): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...roots];
+  for (let path = queue.pop(); path !== undefined; path = queue.pop()) {
+    if (seen.has(path)) continue;
+    seen.add(path);
+    for (const match of readFileSync(path, 'utf8').matchAll(IMPORT)) {
+      if (match[1] !== undefined) continue;
+      const target = resolveImport(path, match[2] ?? '');
+      if (target !== undefined) queue.push(target);
+    }
+  }
+  return seen;
+}
+
+describe('the server modules of the console', () => {
+  it('TC-R1-29-74 (boundary) no browser code loads a .server module, also not through a lib file', () => {
+    const roots = sourceFiles()
+      .filter((file) => file.name.startsWith('components/') || /^'use client';/.test(file.text))
+      .map((file) => join(appRoot, file.name));
+    expect(roots).toContain(join(appRoot, 'components/drives/ActionForm.tsx'));
+    const loaded = Array.from(browserFiles(roots), (path) => relative(appRoot, path));
+    expect(loaded).toContain('lib/drive-view.ts');
+    expect(loaded.filter((name) => /\.server\.tsx?$/.test(name))).toEqual([]);
   });
 });

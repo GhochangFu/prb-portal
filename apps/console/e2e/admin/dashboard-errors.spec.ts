@@ -1,6 +1,7 @@
 // An error of the dashboard page shows no technical detail (R1-24 Task 10, design §16). The
 // forwarder gives an answer of the wrong form, so the page throws: no test hook in the product.
 import { TEXT } from '../../lib/messages';
+import { hasFigure } from './dashboard-pages';
 import { expect, test } from './fixtures';
 import { T0, TAP_PORT } from './ports';
 
@@ -34,10 +35,11 @@ test('TC-R1-24-71 an error of the page gives 500 with the request ID and no deta
     '   at ',
     '.tsx',
     `127.0.0.1:${String(TAP_PORT)}`,
-    '165',
   ]) {
     expect(body.includes(detail), detail).toBe(false);
   }
+  // No figure of kpsi26 (165 applications). The body has the random request ID.
+  expect(hasFigure(body, '165')).toBe(false);
 
   await control.clock(T0 + 30_000);
   await world.logIn(page, 'PA1');

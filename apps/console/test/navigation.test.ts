@@ -4,6 +4,7 @@ import { allows } from '@prb/staff/catalogue';
 import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  allowsInDrive,
   BUILT_FUNCTIONS,
   consoleNavigation,
   firstPath,
@@ -121,5 +122,33 @@ describe('console navigation', () => {
       const page = fileURLToPath(new URL(`../app${String(href)}/page.tsx`, import.meta.url));
       expect(existsSync(page), page).toBe(true);
     }
+  });
+  it('TC-R1-29-74 (controls) a drive permission follows the role and the grants of the drive', () => {
+    vi.mocked(allows).mockClear();
+    // config.publish: super admins only, in each drive. corrigendum.approve: PRB admins only.
+    expect(allowsInDrive(SA1, 'config.publish', 'kp_cons_2024')).toBe(true);
+    expect(allowsInDrive(SA1, 'config.publish', 'wbp_si_2024')).toBe(true);
+    expect(allowsInDrive(SA1, 'corrigendum.approve', 'kp_cons_2024')).toBe(false);
+    expect(allowsInDrive(PA1, 'config.publish', 'kp_cons_2024')).toBe(false);
+    expect(allowsInDrive(PA1, 'corrigendum.approve', 'kp_cons_2024')).toBe(true);
+    expect(allowsInDrive(PA1, 'config.read', 'kp_cons_2024')).toBe(true);
+    // A PRB user: a grant counts only in its drive, and never when it is revoked.
+    expect(allowsInDrive(PU1, 'helpdesk.search', 'kpsi26')).toBe(true);
+    expect(allowsInDrive(PU1, 'helpdesk.search', 'wbpc26')).toBe(false);
+    expect(allowsInDrive(REVOKED, 'helpdesk.search', 'kpsi26')).toBe(false);
+    // A permission that the role cannot have: a grant does not give it.
+    const forged: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('config.publish', 'kp_cons_2024'), grant('config.read', 'kp_cons_2024')],
+    };
+    expect(allowsInDrive(forged, 'config.publish', 'kp_cons_2024')).toBe(false);
+    expect(allowsInDrive(forged, 'config.read', 'kp_cons_2024')).toBe(false);
+    // A role or a code that is not known.
+    expect(allowsInDrive(BOSS, 'helpdesk.search', 'kpsi26')).toBe(false);
+    expect(allowsInDrive(SA1, 'config.delete', 'kp_cons_2024')).toBe(false);
+    expect(vi.mocked(allows)).toHaveBeenCalledWith('super_admin', [], 'config.publish', {
+      kind: 'drive',
+      driveCode: 'kp_cons_2024',
+    });
   });
 });
