@@ -18,7 +18,7 @@ The visual language is **Swiss Design** (Design Style Atlas #13) for structure â
 ## Colour
 
 - The page ground is `canvas`; every card, form panel, table and modal sits on `surface` with a `border-card` `line` border. Borders separate; shadows only lift (`shadow-sm` on cards, `shadow-lg` on modals and the language menu).
-- The palette is **Harbor Fog**: Ink `#1f2d3a`, Primary `#3f6c8c`, Secondary `#9db7c4`, Accent `#e0a458`, Paper `#f3f1ec`. Light uses Paper for `canvas`, Ink for `ink` and `brand-deep`, Primary for `primary`; Dark uses Secondary for `primary` and the Accent itself for `marigold`. The High contrast theme does not use the palette.
+- The palette is **Harbor Fog**: Ink `#1f2d3a`, Primary `#3f6c8c`, Secondary `#9db7c4`, Accent `#e0a458`, Paper `#f3f1ec`. Light uses Paper for `canvas`, Ink for `ink` and `brand-deep`, Primary for `primary`; Dark uses a slightly livelier Secondary (`#8fbcd8`) for `primary` and the Accent itself for `marigold`. `info` is a harbor teal, so it is kin to the palette but not the same hue as `primary`. The High contrast theme does not use the palette.
 - `primary` (harbor blue, #3f6c8c) is the one brand colour: the primary button, links (`primary-text`), the active nav underline, checked controls and the sewn stitch. White on `primary` is `on-primary` (5.6:1).
 - `brand-deep` is the government band: the utility bar and the footer only, with `on-brand-deep` and `on-brand-deep-muted` text.
 - `marigold` is the highlight thread. It appears in three places only: the ring around the current step, the inner ring of the seal, and the deadline strip (`marigold-soft` with `marigold-text`). It never carries text itself.
