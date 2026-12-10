@@ -27,6 +27,7 @@
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "^1.65.1",
     "@prb/audit": "workspace:*",
+    "@prb/drive-config": "workspace:*",
     "@prb/summary": "workspace:*",
     "@prb/test-world": "workspace:*",
     "@prb/testing": "workspace:*",

@@ -29,6 +29,11 @@ export const PERMISSIONS = {
   // get it (R1-08 owner answer Q7: only a PRB admin or a super admin).
   'duplicate.unlink': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
   'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
+  // R1-29: the publish of the drive configuration, the read of it, and the approval of a
+  // corrigendum. No grant can give them: only the built-in rules of the roles apply.
+  'config.publish': { scopes: ['drive'], roles: ['super_admin'] },
+  'config.read': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
+  'corrigendum.approve': { scopes: ['drive'], roles: ['prb_admin'] },
 } as const satisfies Record<string, PermissionRule>;
 
 export type PermissionCode = keyof typeof PERMISSIONS;
@@ -39,6 +44,8 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'results.confirm',
   'audit.read',
   'duplicate.unlink',
+  'config.read',
+  'corrigendum.approve',
 ];
 
 // The roles that get their permissions only from grants.

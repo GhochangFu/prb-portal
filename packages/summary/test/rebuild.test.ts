@@ -1395,6 +1395,7 @@ describe('runSummaryRebuild', () => {
         STAFF_ACCOUNT_MIGRATION,
         '0010_duplicate_check',
         '0011_candidate_unlink',
+        '0012_drive_config_publish',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

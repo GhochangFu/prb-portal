@@ -1,5 +1,6 @@
 // The client of the control server of services.ts. Each call gives the time of the clock of M.
-import type { ControlOp, Fault } from './services';
+import type { ActorRole } from '@prb/audit';
+import type { ControlOp, EditName, Fault } from './services';
 import { readState } from './state';
 
 function controlUrl(): string {
@@ -20,6 +21,12 @@ export async function send(op: ControlOp): Promise<number> {
   return ((await res.json()) as { nowMs: number }).nowMs;
 }
 
+// The actor of a store step of the publish (R1-29).
+export interface StepActor {
+  id: string;
+  role: ActorRole;
+}
+
 export interface Control {
   send(op: ControlOp): Promise<number>;
   now(): Promise<number>; // the time of the clock of M (ms)
@@ -31,6 +38,24 @@ export interface Control {
   fault(fault: Fault): Promise<void>; // the next matching request to the forwarder
   faultClear(): Promise<void>;
   reset(): Promise<void>;
+  // R1-29: the store steps of the publish with the actor, in the services process (the publish of
+  // a corrigendum reads the fake port of M there). A refusal of the store fails the call.
+  drivePrepare(code: string, version: number, by: StepActor): Promise<void>;
+  driveApprove(code: string, version: number, by: StepActor): Promise<void>;
+  drivePublish(code: string, version: number, by: StepActor): Promise<void>;
+  // Records the next version of a drive with the edit of the name (the drive must be ready).
+  recordEdited(code: string, version: number, edit: EditName): Promise<void>;
+  // The fake port of M gives 1 more application of the drive (a copy of A-0001 with the ID).
+  addApplication(code: string, applicationId: string): Promise<void>;
+}
+
+function driveStep(
+  step: 'prepare' | 'approve' | 'publish',
+  driveCode: string,
+  version: number,
+  by: StepActor,
+): Promise<number> {
+  return send({ op: 'drive-step', step, driveCode, version, actorId: by.id, actorRole: by.role });
 }
 
 export const control: Control = {
@@ -59,5 +84,20 @@ export const control: Control = {
   },
   reset: async () => {
     await send({ op: 'reset' });
+  },
+  drivePrepare: async (code, version, by) => {
+    await driveStep('prepare', code, version, by);
+  },
+  driveApprove: async (code, version, by) => {
+    await driveStep('approve', code, version, by);
+  },
+  drivePublish: async (code, version, by) => {
+    await driveStep('publish', code, version, by);
+  },
+  recordEdited: async (code, version, edit) => {
+    await send({ op: 'drive-record', driveCode: code, version, edit });
+  },
+  addApplication: async (code, applicationId) => {
+    await send({ op: 'app-add', driveCode: code, applicationId });
   },
 };

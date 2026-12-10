@@ -194,9 +194,15 @@ describe('R1-07 the central staff tables', () => {
     await world.stateR();
     const before = await testFolder('central', {}, undefined, { only: await filesBeforeStaff() });
     await migrateCentral({ url: world.migratorUrl, migrationsDir: before });
-    // R1-08: the duplicate file sorts after the staff file. R1-50: the unlink file sorts after it.
+    // R1-08: the duplicate file sorts after the staff file. R1-50 and R1-29: the unlink file and the
+    // publish file sort after it.
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
-      applied: [STAFF_ACCOUNT_MIGRATION, '0010_duplicate_check', '0011_candidate_unlink'],
+      applied: [
+        STAFF_ACCOUNT_MIGRATION,
+        '0010_duplicate_check',
+        '0011_candidate_unlink',
+        '0012_drive_config_publish',
+      ],
     });
 
     await withAdmin(world, CENTRAL, async (client) => {

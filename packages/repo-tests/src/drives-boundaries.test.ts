@@ -1,6 +1,7 @@
 // R1-10 (design §16, C10): only the command `drive-config record` with the migration login creates
-// a drive or records a configuration version. The API, OTP and worker sources use at most the read
-// subpath `@prb/drive-config/read`. The rule package `@prb/drives` does not use the database.
+// a drive or records a configuration version. The API, OTP and worker sources use at most the
+// subpaths `@prb/drive-config/read` and `@prb/drive-config/publish` (R1-29). The rule package
+// `@prb/drives` does not use the database.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { loadConfig } from '@prb/config';
@@ -18,8 +19,8 @@ const FORBIDDEN_WORDS = [
   'MIGRATION_DATABASE_URL',
 ];
 
-// An import of @prb/drive-config without the subpath /read (also another subpath).
-const FULL_IMPORT = /@prb\/drive-config(?!\/read['"`])/;
+// An import of @prb/drive-config without the subpath /read or /publish (also another subpath).
+const FULL_IMPORT = /@prb\/drive-config(?!\/(?:read|publish)['"`])/;
 
 // The route decorators of NestJS and the text in their brackets.
 const ROUTE_DECORATOR = /@(?:Controller|Get|Post|Put|Patch|Delete|All|Options|Head)\(([^)]*)\)/g;
@@ -102,6 +103,80 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     expect(typeof read.readConfigVersion).toBe('function');
     expect(typeof read.latestConfigVersion).toBe('function');
     expect(typeof read.listReadyDrives).toBe('function');
+  });
+
+  it('TC-R1-29-59 (a, self-check) the import rule allows /read and /publish and refuses the other entries', () => {
+    for (const name of ['@prb/drive-config/read', '@prb/drive-config/publish']) {
+      for (const quote of ["'", '"', '`']) {
+        expect(`import { x } from ${quote}${name}${quote};`, name).not.toMatch(FULL_IMPORT);
+      }
+    }
+    const refused = [
+      '@prb/drive-config',
+      '@prb/drive-config/test-support',
+      '@prb/drive-config/publisher',
+      '@prb/drive-config/reader',
+      '@prb/drive-config/publish/store',
+    ];
+    for (const name of refused) {
+      expect(`import { x } from '${name}';`, name).toMatch(FULL_IMPORT);
+    }
+  });
+
+  it('TC-R1-29-59 (a) the entries of @prb/drive-config have exact export lists', async () => {
+    const read: Record<string, unknown> = await import('@prb/drive-config/read');
+    expect(Object.keys(read).sort()).toEqual([
+      'latestConfigVersion',
+      'listReadyDrives',
+      'readConfigVersion',
+    ]);
+    const publish: Record<string, unknown> = await import('@prb/drive-config/publish');
+    const names = Object.keys(publish).sort();
+    expect(names).toEqual([
+      'RECHECK_PAGE_SIZE',
+      'RecheckPairRefused',
+      'RecheckPortInvalid',
+      'RecheckSourceUnavailable',
+      'approveRecheck',
+      'approveVersion',
+      'collectRecheck',
+      'compareVersions',
+      'labelsOf',
+      'listDriveStates',
+      'listVersions',
+      'planPublish',
+      'prepareVersion',
+      'publishFirst',
+      'readRecheck',
+      'readRecheckMarker',
+      'readVersionConfig',
+      'refuseRecheck',
+      'refuseVersion',
+      'runTestCandidates',
+      'storeRecheck',
+    ]);
+    expect(names.filter((name) => /record|insert|create/i.test(name))).toEqual([]);
+  });
+
+  it('TC-R1-29-59 (a, sources) only packages/drive-config/src names the publish tables in SQL', () => {
+    // The test files are out: they name a table in a migration name or in a check.
+    const folders = ['apps', 'packages'].flatMap((group) =>
+      readdirSync(join(repoRoot, group)).map((name) => `${group}/${name}/src`),
+    );
+    const files = folders
+      .flatMap(sourceFiles)
+      .filter(
+        (file) =>
+          !file.startsWith('packages/drive-config/src/') &&
+          !file.startsWith('packages/db/') &&
+          !/\.test\.tsx?$/.test(file),
+      );
+    expect(files.length).toBeGreaterThan(50);
+    for (const file of files) {
+      expect(textOf(file), file).not.toMatch(
+        /drive_config_publish|drive_config_recheck|drive_config_test_set/,
+      );
+    }
   });
 
   it('TC-R1-10-07 (repo) @prb/drives does not use the database', () => {

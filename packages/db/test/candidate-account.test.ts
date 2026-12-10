@@ -133,6 +133,7 @@ describe('R1-06 the central table candidate_account', () => {
         STAFF_ACCOUNT_MIGRATION,
         '0010_duplicate_check',
         '0011_candidate_unlink',
+        '0012_drive_config_publish',
       ],
     });
 

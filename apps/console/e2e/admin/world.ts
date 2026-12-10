@@ -2,7 +2,9 @@
 // services of services.ts (the values PRB_E2E_* of the state file). Before each test, reset()
 // makes the state E: no staff row, no statistics row, the SELECT of prb_app on drive_statistic,
 // an empty Redis, the real clock of M, no fault, M and Redis running with the default settings,
-// and new marks of the log files.
+// and new marks of the log files. R1-29: no publish row and no re-check row, no version above the
+// versions of the start (kp_cons_2024 3, each other drive 1), and the 4 drives of drives/ failed,
+// so that the drive lists of the R1-24 tests do not change. drivesWorld() makes `G1`.
 import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { openDatabase, parseConnectionUrl, withAudit, type AuditContext } from '@prb/audit';
@@ -26,8 +28,9 @@ import type { APIResponse, Page } from '@playwright/test';
 import { Redis } from 'ioredis';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import pg from 'pg';
-import { control } from './control';
-import { E2E_ORIGIN } from './ports';
+import { control, type StepActor } from './control';
+import { BASE_HIGHEST, CONFIG_DRIVES, E2E_ORIGIN } from './ports';
+import type { EditName } from './services';
 import { readState } from './state';
 
 export const ORIGIN = E2E_ORIGIN;
@@ -47,7 +50,7 @@ const OTHER_DRIVES = ['drive_a', 'drive_b'];
 // The default of STAFF_FIRST_PASSWORD_TTL_SECONDS (72 h), in milliseconds.
 const FIRST_PASSWORD_TTL_MS = 259_200_000;
 
-export type SeedName = 'SA1' | 'PA1' | 'PA2' | 'PU1' | 'PU4' | 'SB' | 'VO1';
+export type SeedName = 'SA1' | 'SA2' | 'SA3' | 'PA1' | 'PA2' | 'PA3' | 'PU1' | 'PU4' | 'SB' | 'VO1';
 export type Row = Record<string, unknown>;
 // A page, or a request context of its own ({ request }): its cookies are those of its context.
 export type Requester = Pick<Page, 'request'>;
@@ -76,11 +79,27 @@ export interface Seeded {
   totpSecret: string | null; // K_<name> (base32), null when the 2FA is not enrolled
 }
 
-// The accounts of the test-case file (R1-07 and R1-24).
+// The accounts of the test-case file (R1-07, R1-24 and R1-29).
 export const SEEDS: Record<SeedName, AccountSeed> = {
   SA1: {
     email: 'sa1@prb.example.test',
     name: 'RINA DAS',
+    role: 'super_admin',
+    enrolled: true,
+    mustChange: false,
+    grants: [],
+  },
+  SA2: {
+    email: 'sa2@prb.example.test',
+    name: 'TAPAS GHOSH',
+    role: 'super_admin',
+    enrolled: true,
+    mustChange: false,
+    grants: [],
+  },
+  SA3: {
+    email: 'sa3@prb.example.test',
+    name: 'সৌরভ পাল',
     role: 'super_admin',
     enrolled: true,
     mustChange: false,
@@ -100,6 +119,14 @@ export const SEEDS: Record<SeedName, AccountSeed> = {
     role: 'prb_admin',
     enrolled: false,
     mustChange: true,
+    grants: [],
+  },
+  PA3: {
+    email: 'pa3@prb.example.test',
+    name: 'MOUSUMI SEN',
+    role: 'prb_admin',
+    enrolled: true,
+    mustChange: false,
     grants: [],
   },
   PU1: {
@@ -137,6 +164,13 @@ export const SEEDS: Record<SeedName, AccountSeed> = {
     mustChange: false,
     grants: [{ code: 'esahaj.kiosk', driveCode: 'kpsi26' }],
   },
+};
+
+// The accounts that drivesWorld() makes (the section "Shared values" of the R1-29 test-case file).
+// PU1 has the grant of R1-29: helpdesk.search in kp_cons_2024.
+export const DRIVE_SEED_NAMES: readonly SeedName[] = ['SA1', 'SA2', 'SA3', 'PA1', 'PA3', 'PU1'];
+const DRIVE_SEEDS: Partial<Record<SeedName, AccountSeed>> = {
+  PU1: { ...SEEDS.PU1, grants: [{ code: 'helpdesk.search', driveCode: 'kp_cons_2024' }] },
 };
 
 export interface StatisticRow {
@@ -215,6 +249,26 @@ export interface World {
   mRequests(): Promise<MRequest[]>;
   redisKeys(pattern?: string): Promise<string[]>;
   central<T>(fn: (client: pg.Client) => Promise<T>): Promise<T>; // the superuser on prb_central
+  // R1-29. `G1` of the test-case file: the 4 drives of drives/ ready, the accounts of
+  // DRIVE_SEED_NAMES, and version 1 of kp_si_2023, kp_cons_2024 and wbp_cons_2024 published (SA1
+  // prepares and publishes, SA2 approves) with the store steps of the control server.
+  drivesWorld(): Promise<void>;
+  // The store steps of the publish with the seeded account as the actor.
+  drivePrepare(code: string, version: number, by: SeedName): Promise<void>;
+  driveApprove(code: string, version: number, by: SeedName): Promise<void>;
+  drivePublish(code: string, version: number, by: SeedName): Promise<void>;
+  // Records the version (the next version of the drive) with the edit of the name.
+  recordEdited(code: string, version: number, edit: EditName): Promise<void>;
+  // The publish row of the version, read as the superuser (undefined: no row).
+  publishRow(code: string, version: number): Promise<Row | undefined>;
+  // The count of the audit events of the action in the running test.
+  auditCount(action: string): Promise<number>;
+  // Ends each session of the account of the e-mail address in Redis. Gives the count.
+  endSessions(email: string): Promise<number>;
+  // TC-R1-29-79 (b), change C7: true revokes the UPDATE of prb_app on drive_config_publish as the
+  // superuser (the next state change of M fails with an error of the database); false gives back
+  // the column grants of migration 0012. reset() also gives them back.
+  breakApprove(on: boolean): Promise<void>;
 }
 
 // The connections of 1 test worker.
@@ -302,6 +356,17 @@ async function linesAfter(file: string, offset: number): Promise<string[]> {
     .filter((line) => line.trim() !== '');
 }
 
+// Gives back the UPDATE grant of prb_app on drive_config_publish: the columns of migration 0012. A
+// revoke of the table UPDATE also removes these column grants, so the grant names each column.
+async function grantPublishUpdate(c: pg.Client): Promise<void> {
+  await c.query(
+    'grant update (state, content_hash, prepared_by, prepared_at, decided_by, decided_at, refusal_reason, published_by, published_at, live_at, superseded_at) on public.drive_config_publish to prb_app',
+  );
+}
+
+// The key of 1 staff session in Redis (R1-07): staff:sess:<h>.
+const SESSION_KEY = /(^|:)staff:sess:[0-9a-f]+$/;
+
 async function insertStatistics(
   trx: Transaction<unknown>,
   drive: string,
@@ -329,6 +394,65 @@ export function createWorld(connections: Connections): World {
   let watermark = { event: '0', change: '0' };
   let marks = { api: 0, console: 0 };
 
+  // The account with the store functions of @prb/staff in withAudit (a system context
+  // 'test.seed'), at the time of the clock of M.
+  const seedAccount = async (name: SeedName, input: AccountSeed): Promise<Seeded> => {
+    const hasher = await connections.hasher();
+    const at = new Date(await control.now());
+    const password = testPassword('staff');
+    const passwordHash = await hasher.hash(password);
+    const totpSecret = input.enrolled ? newTotpSecret() : null;
+    const totpKey = Buffer.from(setting('PRB_E2E_TOTP_KEY'), 'base64');
+    const id = randomUUID();
+    await withAudit(appDb, { ...SEED_CONTEXT, objectId: id }, async (trx) => {
+      const firstPasswordExpiresAt = new Date(at.getTime() + FIRST_PASSWORD_TTL_MS);
+      const made = await insertStaffAccount(trx, {
+        id,
+        email: input.email,
+        name: input.name,
+        role: input.role,
+        passwordHash,
+        firstPasswordExpiresAt,
+        now: at,
+      });
+      await updateStaffPassword(trx, {
+        id,
+        passwordHash,
+        expectedHash: made.passwordHash,
+        ...(input.mustChange
+          ? { mustChange: true, firstPasswordExpiresAt }
+          : { mustChange: false }),
+        now: at,
+      });
+      if (totpSecret !== null) {
+        const totpSecretEnc = encryptTotpSecret(totpKey, totpSecret, id);
+        await setTotpSecret(trx, { id, totpSecretEnc, now: at });
+        await enableTotp(trx, { id, expectedSecretEnc: totpSecretEnc, now: at });
+      }
+      for (const grant of input.grants) {
+        await insertGrant(trx, {
+          id: randomUUID(),
+          accountId: id,
+          code: grant.code,
+          driveCode: grant.driveCode,
+          boardCode: grant.boardCode ?? null,
+          venueCode: null,
+          now: at,
+        });
+      }
+    });
+    const made: Seeded = {
+      id,
+      email: input.email,
+      name: input.name,
+      role: input.role,
+      password,
+      totpSecret,
+    };
+    seeded.set(name, made);
+    return made;
+  };
+
   const world: World = {
     async reset() {
       await control.reset();
@@ -341,7 +465,25 @@ export function createWorld(connections: Connections): World {
         await c.query('delete from public.staff_account');
         await c.query('delete from public.drive_statistic');
         await c.query('delete from public.drive_statistic_run');
+        // R1-29: the publish and re-check rows, and the versions above the versions of the start.
+        await c.query('delete from public.drive_config_recheck_item');
+        await c.query('delete from public.drive_config_recheck');
+        await c.query('delete from public.drive_config_publish');
+        const above = ['kp_cons_2024', BASE_HIGHEST];
+        await c.query(
+          'delete from public.drive_config_test_set where version > (case when drive_code = $1 then $2::int else 1 end)',
+          above,
+        );
+        await c.query(
+          'delete from public.drive_config_version where version > (case when drive_code = $1 then $2::int else 1 end)',
+          above,
+        );
+        await c.query(
+          "update public.drive_database set state = 'failed' where drive_code = any($1::text[])",
+          [CONFIG_DRIVES],
+        );
         await c.query('grant select on public.drive_statistic to prb_app');
+        await grantPublishUpdate(c);
         await c.query(
           "update public.drive_database set state = 'ready' where drive_code = any($1::text[])",
           [READY_DRIVES],
@@ -369,63 +511,7 @@ export function createWorld(connections: Connections): World {
         console: await sizeOf(setting('PRB_E2E_CONSOLE_LOG')),
       };
     },
-    async seed(name) {
-      const input = SEEDS[name];
-      const hasher = await connections.hasher();
-      const at = new Date(await control.now());
-      const password = testPassword('staff');
-      const passwordHash = await hasher.hash(password);
-      const totpSecret = input.enrolled ? newTotpSecret() : null;
-      const totpKey = Buffer.from(setting('PRB_E2E_TOTP_KEY'), 'base64');
-      const id = randomUUID();
-      await withAudit(appDb, { ...SEED_CONTEXT, objectId: id }, async (trx) => {
-        const firstPasswordExpiresAt = new Date(at.getTime() + FIRST_PASSWORD_TTL_MS);
-        const made = await insertStaffAccount(trx, {
-          id,
-          email: input.email,
-          name: input.name,
-          role: input.role,
-          passwordHash,
-          firstPasswordExpiresAt,
-          now: at,
-        });
-        await updateStaffPassword(trx, {
-          id,
-          passwordHash,
-          expectedHash: made.passwordHash,
-          ...(input.mustChange
-            ? { mustChange: true, firstPasswordExpiresAt }
-            : { mustChange: false }),
-          now: at,
-        });
-        if (totpSecret !== null) {
-          const totpSecretEnc = encryptTotpSecret(totpKey, totpSecret, id);
-          await setTotpSecret(trx, { id, totpSecretEnc, now: at });
-          await enableTotp(trx, { id, expectedSecretEnc: totpSecretEnc, now: at });
-        }
-        for (const grant of input.grants) {
-          await insertGrant(trx, {
-            id: randomUUID(),
-            accountId: id,
-            code: grant.code,
-            driveCode: grant.driveCode,
-            boardCode: grant.boardCode ?? null,
-            venueCode: null,
-            now: at,
-          });
-        }
-      });
-      const made: Seeded = {
-        id,
-        email: input.email,
-        name: input.name,
-        role: input.role,
-        password,
-        totpSecret,
-      };
-      seeded.set(name, made);
-      return made;
-    },
+    seed: (name) => seedAccount(name, SEEDS[name]),
     seeded(name) {
       const made = seeded.get(name);
       if (made === undefined) throw new Error(`${name} is not seeded in this test`);
@@ -519,6 +605,69 @@ export function createWorld(connections: Connections): World {
       return (await redis.keys(pattern)).sort();
     },
     central: (fn) => asAdmin(fn),
+    async drivesWorld() {
+      await asAdmin(async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query(
+          "update public.drive_database set state = 'ready' where drive_code = any($1::text[])",
+          [CONFIG_DRIVES],
+        );
+      });
+      for (const name of DRIVE_SEED_NAMES)
+        await seedAccount(name, DRIVE_SEEDS[name] ?? SEEDS[name]);
+      for (const code of ['kp_si_2023', 'kp_cons_2024', 'wbp_cons_2024']) {
+        await world.drivePrepare(code, 1, 'SA1');
+        await world.driveApprove(code, 1, 'SA2');
+        await world.drivePublish(code, 1, 'SA1');
+      }
+    },
+    drivePrepare: (code, version, by) => control.drivePrepare(code, version, actorOf(by)),
+    driveApprove: (code, version, by) => control.driveApprove(code, version, actorOf(by)),
+    drivePublish: (code, version, by) => control.drivePublish(code, version, actorOf(by)),
+    recordEdited: (code, version, edit) => control.recordEdited(code, version, edit),
+    publishRow: (code, version) =>
+      asAdmin(async (c) => {
+        const result = await c.query<Row>(
+          'select * from public.drive_config_publish where drive_code = $1 and version = $2',
+          [code, version],
+        );
+        return result.rows[0];
+      }),
+    auditCount: (action) =>
+      asAdmin(async (c) => {
+        const result = await c.query<{ count: number }>(
+          'select count(*)::int as count from audit_event where id > $1::bigint and action = $2',
+          [watermark.event, action],
+        );
+        return result.rows[0]?.count ?? 0;
+      }),
+    async endSessions(email) {
+      const id = await asAdmin(async (c) => {
+        const result = await c.query<{ id: string }>(
+          'select id::text as id from public.staff_account where email = $1',
+          [email],
+        );
+        return result.rows[0]?.id;
+      });
+      if (id === undefined) throw new Error(`no account ${email}`);
+      let ended = 0;
+      for (const key of await redis.keys('*staff:sess:*')) {
+        if (!SESSION_KEY.test(key)) continue;
+        if ((await redis.hget(key, 'accountId')) !== id) continue;
+        ended += await redis.del(key);
+      }
+      return ended;
+    },
+    breakApprove: (on) =>
+      asAdmin(async (c) => {
+        if (on) await c.query('revoke update on public.drive_config_publish from prb_app');
+        else await grantPublishUpdate(c);
+      }),
+  };
+  // The actor of a store step: a seeded account of the running test.
+  const actorOf = (name: SeedName): StepActor => {
+    const account = world.seeded(name);
+    return { id: account.id, role: account.role };
   };
   return world;
 }

@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
+import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -40,6 +41,11 @@ const ADMIN_ROUTES = [
   'DELETE /admin/v1/staff/:id/permissions/:grantId',
   'GET /admin/v1/dashboard/drives',
   'GET /admin/v1/dashboard/drives/:driveCode/statistics',
+  'GET /admin/v1/drives',
+  'GET /admin/v1/drives/:driveCode/compare',
+  'GET /admin/v1/drives/:driveCode/versions',
+  'GET /admin/v1/drives/:driveCode/versions/:version',
+  'GET /admin/v1/drives/:driveCode/versions/:version/recheck',
   'GET /admin/v1/duplicates',
   'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/me',
@@ -51,6 +57,12 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/staff',
   'GET /admin/v1/staff/:id',
   'GET /health',
+  'POST /admin/v1/drives/:driveCode/versions/:version/approve',
+  'POST /admin/v1/drives/:driveCode/versions/:version/prepare',
+  'POST /admin/v1/drives/:driveCode/versions/:version/publish',
+  'POST /admin/v1/drives/:driveCode/versions/:version/recheck/approve',
+  'POST /admin/v1/drives/:driveCode/versions/:version/recheck/refuse',
+  'POST /admin/v1/drives/:driveCode/versions/:version/refuse',
   'POST /admin/v1/duplicates/:id/decision',
   'POST /admin/v1/duplicates/:id/unlink',
   'POST /admin/v1/probe/write',
@@ -95,6 +107,31 @@ function protectedCalls(): [string, Method, string, unknown][] {
       `/admin/v1/dashboard/drives/${D1}/statistics`,
       undefined,
     ],
+    ['GET /admin/v1/drives', 'get', '/admin/v1/drives', undefined],
+    [
+      'GET /admin/v1/drives/:driveCode/compare',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/compare?from=1&to=2',
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/versions',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/versions',
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/versions/:version',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/versions/1',
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/versions/:version/recheck',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/versions/2/recheck',
+      undefined,
+    ],
     ['GET /admin/v1/duplicates', 'get', '/admin/v1/duplicates', undefined],
     ['GET /admin/v1/duplicates/:id', 'get', `/admin/v1/duplicates/${id}`, undefined],
     ['GET /admin/v1/me', 'get', ME, undefined],
@@ -104,6 +141,42 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['GET /admin/v1/probe/drives/:d/verification', 'get', PVD(D1), undefined],
     ['GET /admin/v1/staff', 'get', STAFF, undefined],
     ['GET /admin/v1/staff/:id', 'get', `${STAFF}/${id}`, undefined],
+    [
+      'POST /admin/v1/drives/:driveCode/versions/:version/approve',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/versions/2/approve',
+      { contentHash: '0'.repeat(64) },
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/versions/:version/prepare',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/versions/2/prepare',
+      {},
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/versions/:version/publish',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/versions/2/publish',
+      {},
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/versions/:version/recheck/approve',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/versions/2/recheck/approve',
+      { reason },
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/versions/:version/recheck/refuse',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/versions/2/recheck/refuse',
+      { reason },
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/versions/:version/refuse',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/versions/2/refuse',
+      { reason },
+    ],
     [
       'POST /admin/v1/duplicates/:id/decision',
       'post',
@@ -171,6 +244,7 @@ describe('the routes of the admin group', () => {
 
     const spies = [
       ...spyAll(m.app.get(DashboardService)),
+      ...spyAll(m.app.get(DrivePublishService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),

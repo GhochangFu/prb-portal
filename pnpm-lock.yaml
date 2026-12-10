@@ -225,6 +225,9 @@ importers:
       '@prb/audit':
         specifier: workspace:*
         version: link:../../packages/audit
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../../packages/drive-config
       '@prb/summary':
         specifier: workspace:*
         version: link:../../packages/summary
@@ -695,6 +698,9 @@ importers:
       '@prb/rules':
         specifier: workspace:*
         version: link:../rules
+      '@prb/staff':
+        specifier: workspace:*
+        version: link:../staff
       kysely:
         specifier: ^0.29.9
         version: 0.29.9

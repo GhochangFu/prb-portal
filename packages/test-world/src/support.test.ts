@@ -95,6 +95,7 @@ describe('the support of the test world', () => {
       STAFF_ACCOUNT_MIGRATION,
       '0010_duplicate_check',
       '0011_candidate_unlink',
+      '0012_drive_config_publish',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -304,5 +305,32 @@ describe('the support of the test world', () => {
     } finally {
       await second.remove();
     }
+  });
+
+  it('TC-R1-29-06 (world support) serverLog has the lines that the server wrote before the call', async () => {
+    // A LOG message goes to the server log with the default log_min_messages.
+    await withAdmin(world, 'postgres', (admin) =>
+      admin.query("do $$ begin raise log 'prb-world-support-log-line'; end $$"),
+    );
+    const log = await world.serverLog();
+    expect(log).toContain('prb-world-support-log-line');
+    expect(log).toContain('database system is ready to accept connections');
+  });
+
+  it('TC-R1-29-06 (world support) serverLog keeps each multibyte character whole', async () => {
+    // 20 lines of Bengali text (3 bytes for each letter), about 230 kB in all: the log stream gives
+    // them in more than 1 chunk. Each line is shorter than 16 KiB: Docker cuts a longer line into
+    // parts, and its log driver puts U+FFFD in place of a letter at a cut.
+    const bengali = 'সৌরভ পাল '.repeat(500);
+    await withAdmin(world, 'postgres', async (admin) => {
+      await admin.query("select pg_catalog.set_config('test_world.text', $1, false)", [bengali]);
+      await admin.query(
+        "do $$ begin for i in 1..20 loop raise log 'prb-bn %', pg_catalog.current_setting('test_world.text'); end loop; end $$",
+      );
+    });
+    const log = await world.serverLog();
+    const lines = log.split('\n').filter((line) => line.includes('LOG:  prb-bn '));
+    expect(lines).toHaveLength(20);
+    for (const line of lines) expect(line.endsWith(`prb-bn ${bengali}`)).toBe(true);
   });
 });

@@ -484,4 +484,83 @@ describe('@prb/http', () => {
       expect(originAllowed(method, 'null', portal), method).toBe(false);
     }
   });
+
+  it('TC-R1-29-10 (filter) invalid_state and version_in_progress show 1 detail key', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const bodyOf = (exception: CodedHttpException): unknown => {
+      const { host, sent } = hostOf('req-10');
+      filter.catch(exception, host);
+      return sent.body;
+    };
+    expect(
+      bodyOf(new CodedHttpException(409, 'invalid_state', { details: { state: 'published' } })),
+    ).toStrictEqual({ error: 'invalid_state', state: 'published', requestId: 'req-10' });
+    expect(
+      bodyOf(new CodedHttpException(409, 'version_in_progress', { details: { version: 2 } })),
+    ).toStrictEqual({ error: 'version_in_progress', version: 2, requestId: 'req-10' });
+    // Details with another code are not written.
+    expect(
+      bodyOf(new CodedHttpException(409, 'version_not_newer', { details: { state: 'x' } })),
+    ).toStrictEqual({ error: 'version_not_newer', requestId: 'req-10' });
+    // A state that does not match ^[a-z_]{1,32}$ is not written.
+    for (const state of ['a b', "x'--", '', 'A', 'a'.repeat(33)]) {
+      expect(
+        bodyOf(new CodedHttpException(409, 'invalid_state', { details: { state } })),
+        state,
+      ).toStrictEqual({ error: 'invalid_state', requestId: 'req-10' });
+    }
+    expect(
+      bodyOf(new CodedHttpException(409, 'invalid_state', { details: { state: 'a'.repeat(32) } })),
+    ).toStrictEqual({ error: 'invalid_state', state: 'a'.repeat(32), requestId: 'req-10' });
+    // A version that is not an integer from 1 to 999999 is not written.
+    for (const version of [0, -1, 1.5, 1000000, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(
+        bodyOf(new CodedHttpException(409, 'version_in_progress', { details: { version } })),
+        String(version),
+      ).toStrictEqual({ error: 'version_in_progress', requestId: 'req-10' });
+    }
+    for (const version of [1, 999999]) {
+      expect(
+        bodyOf(new CodedHttpException(409, 'version_in_progress', { details: { version } })),
+      ).toStrictEqual({ error: 'version_in_progress', version, requestId: 'req-10' });
+    }
+    // The other detail key of the same code is not written.
+    expect(
+      bodyOf(
+        new CodedHttpException(409, 'invalid_state', {
+          details: { state: 'published', version: 2 },
+        }),
+      ),
+    ).toStrictEqual({ error: 'invalid_state', state: 'published', requestId: 'req-10' });
+    expect(logs.lines).toEqual([]);
+  });
+
+  it('TC-R1-29-24 (filter) a coded 503 keeps its code', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const coded = hostOf('req-24');
+    filter.catch(new CodedHttpException(503, 'recheck_unavailable'), coded.host);
+    expect(coded.sent).toEqual({
+      status: 503,
+      headers: {},
+      body: { error: 'recheck_unavailable', requestId: 'req-24' },
+    });
+    expect(logs.lines).toEqual([]);
+
+    const port = hostOf('req-25');
+    filter.catch(new Error('port down'), port.host);
+    expect(port.sent).toEqual({
+      status: 500,
+      headers: {},
+      body: { error: 'internal_error', requestId: 'req-25' },
+    });
+    expect(logs.records().filter((line) => line.msg === 'unhandled error')).toHaveLength(1);
+
+    // Another code with status 500 and a 503 with another code give internal_error.
+    const forbidden = hostOf('req-26');
+    filter.catch(new CodedHttpException(500, 'forbidden' as HttpErrorCode), forbidden.host);
+    expect(forbidden.sent.status).toBe(500);
+    expect(forbidden.sent.body).toStrictEqual({ error: 'internal_error', requestId: 'req-26' });
+  });
 });

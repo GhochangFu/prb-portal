@@ -60,10 +60,12 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
   await expect(header).toContainText('ANITA ROY');
   await expect(header).toContainText('PRB admin');
   await expect(header.getByRole('link', { name: 'Sign out' })).toBeVisible();
+  // R1-29: PA1 has config.read, so the side navigation also has "Drive configuration".
   const links = page.getByRole('navigation', { name: 'Console' }).getByRole('link');
-  await expect(links).toHaveCount(1);
-  await expect(links).toHaveText('Dashboard');
-  await expect(links).toHaveAttribute('aria-current', 'page');
+  await expect(links).toHaveCount(2);
+  await expect(links).toHaveText(['Dashboard', 'Drive configuration']);
+  await expect(links.first()).toHaveAttribute('aria-current', 'page');
+  await expect(links.nth(1)).not.toHaveAttribute('aria-current', 'page');
 });
 
 test('TC-R1-24-04 the session cookie has the R1-07 flags and no token is in the page', async ({

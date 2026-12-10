@@ -491,8 +491,19 @@ describe('R1-42 each audited table records the person', () => {
     const rows = await changesAfter(CENTRAL, before);
     // R1-07: the foreign key of staff_permission_grant to drive_database: the CASCADE also
     // truncates the grants (no row here), and the trigger records it.
+    // R1-29: the 4 publish tables refer to drive_config_version (through each other). The CASCADE
+    // also truncates them (no row here; the insert-only trigger of the test set lets the cascade
+    // truncate an empty table), and the trigger records each.
     expect(rows.map((r) => r.table_name).sort()).toEqual(
-      [...tables, 'drive_config_version', 'staff_permission_grant'].sort(),
+      [
+        ...tables,
+        'drive_config_publish',
+        'drive_config_recheck',
+        'drive_config_recheck_item',
+        'drive_config_test_set',
+        'drive_config_version',
+        'staff_permission_grant',
+      ].sort(),
     );
     for (const row of rows) {
       expect(row).toMatchObject({

@@ -67,8 +67,15 @@ export interface AuditWorld {
   // Runs a psql script inside the PostgreSQL container as the login, with ON_ERROR_STOP. A
   // `copy ... from stdin` of the script reads its lines from the script.
   psql(login: Login, database: string, script: string): Promise<PsqlResult>;
+  // The server log (the standard error of PostgreSQL in the container) from the start of the
+  // container. It has each line that the server wrote before the call. Read only. Docker cuts a
+  // line of more than 16 KiB into parts; a multibyte character at a cut becomes U+FFFD.
+  serverLog(): Promise<string>;
   stop(): Promise<void>;
 }
+
+// The longest time that serverLog waits for its mark in the log.
+const SERVER_LOG_WAIT_MS = 30_000;
 
 // A Kysely of the superuser URL for the time of fn.
 async function withAdminDb<T>(
@@ -274,6 +281,44 @@ export async function startAuditWorld(): Promise<AuditWorld> {
       command.push('-U', login.user, '-d', database, '-f', target);
       const result = await container.exec(command, { env: { PGPASSWORD: login.password } });
       return { exitCode: result.exitCode, output: result.output };
+    },
+    async serverLog() {
+      // A mark that the server writes after the lines that it wrote before the call. It goes to
+      // the server as a parameter.
+      const mark = `prb-test-world-log-mark-${randomBytes(8).toString('hex')}`;
+      await asAdmin('postgres', async (client) => {
+        await client.query("select pg_catalog.set_config('test_world.log_mark', $1, false)", [
+          mark,
+        ]);
+        await client.query(
+          "do $$ begin raise log '%', pg_catalog.current_setting('test_world.log_mark'); end $$",
+        );
+      });
+      const stream = await container.logs();
+      // The stream decodes the bytes with 1 UTF-8 decoder (a character that 2 chunks split stays
+      // whole), so each chunk is text.
+      stream.setEncoding('utf8');
+      return new Promise<string>((resolve, reject) => {
+        let text = '';
+        const timer = setTimeout(() => {
+          stream.destroy();
+          reject(new Error('server_log_mark_not_found'));
+        }, SERVER_LOG_WAIT_MS);
+        stream.on('data', (chunk: string) => {
+          // Only the new text, and the end of the old text that can hold the start of the mark.
+          const from = Math.max(0, text.length - mark.length + 1);
+          text += chunk;
+          if (text.includes(mark, from)) {
+            clearTimeout(timer);
+            stream.destroy();
+            resolve(text);
+          }
+        });
+        stream.on('error', (error: unknown) => {
+          clearTimeout(timer);
+          reject(error instanceof Error ? error : new Error('server_log_failed'));
+        });
+      });
     },
     async stop() {
       await closeAppDbs();

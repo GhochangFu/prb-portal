@@ -1,10 +1,12 @@
-// Each error response is { error, requestId } and shows no technical detail (design §16).
+// Each error response is { error, requestId } and shows no technical detail (design §16). Only
 // profile_invalid (R1-12) also has fields: the path and the code of each field that fails.
 // draft_invalid (R1-14) also has fields: the path, the field ID, the code and the params of each
 // field that fails. profile_incomplete (R1-14) also has missingSections.
-// A status of 500 or more gives 500 internal_error and an error log line, with 1 exception: a
-// CodedHttpException with status 503 (drive_unavailable, R1-14 review) keeps its status and code
-// and writes no log line. The service that throws it writes its own line.
+// invalid_state and version_in_progress (R1-29) also have 1 checked detail key.
+// A status of 500 or more gives 500 internal_error and an error log line, except a
+// CodedHttpException with status 503 and the code recheck_unavailable (R1-29) or
+// drive_unavailable (R1-14 review): it keeps its status and code and writes no log line. The
+// service that throws it writes its own line.
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
@@ -78,7 +80,26 @@ export type HttpErrorCode =
   | 'not_eligible' // 409
   | 'draft_changed' // 409
   | 'draft_invalid' // 422: the body also has fields with fieldId and params
-  | 'drive_unavailable'; // 503: the database of the drive does not answer; try again later
+  | 'drive_unavailable' // 503: the database of the drive does not answer; try again later
+  // The codes of the configuration publish (R1-29).
+  | 'approver_is_preparer' // 403
+  | 'version_not_found' // 404
+  | 'recheck_not_found' // 404
+  | 'invalid_state' // 409: the body also has the state
+  | 'version_in_progress' // 409: the body also has the version
+  | 'version_not_newer' // 409
+  | 'drive_not_ready' // 409
+  | 'version_unreadable' // 409
+  | 'content_changed' // 409
+  | 'recheck_stale' // 409
+  | 'same_version' // 422
+  | 'test_candidates_missing' // 422
+  | 'test_candidates_failed' // 422
+  | 'recheck_unavailable'; // 503: the re-check port is not available
+
+// The detail keys of a coded error. The filter writes state only for invalid_state and version
+// only for version_in_progress, and only a value that passes its check.
+export type HttpErrorDetails = { state?: string; version?: number };
 
 // A field that fails: the path in the body and a fixed code. Never the value. draft_invalid
 // (R1-14) also gives the field ID and the params of the code (for example the limit).
@@ -90,14 +111,16 @@ export interface HttpFieldError {
 }
 
 // An HttpException with a fixed code. The filter writes this code for a status below
-// 500 and for 503, and the header Retry-After (whole seconds) when retryAfterSeconds is given. The code is
-// never a text of a caller. The filter writes fields only for profile_invalid and draft_invalid,
-// and missingSections only for profile_incomplete.
+// 500 and for the 2 kept 503 codes, and the header Retry-After (whole seconds) when
+// retryAfterSeconds is given. The code is never a text of a caller. The filter writes fields only
+// for profile_invalid and draft_invalid, missingSections only for profile_incomplete, and details
+// only for invalid_state and version_in_progress.
 export class CodedHttpException extends HttpException {
   readonly code: HttpErrorCode;
   readonly retryAfterSeconds: number | undefined;
   readonly fields: readonly HttpFieldError[] | undefined;
   readonly missingSections: readonly string[] | undefined;
+  readonly details: HttpErrorDetails | undefined;
 
   constructor(
     status: number,
@@ -106,6 +129,7 @@ export class CodedHttpException extends HttpException {
       retryAfterSeconds?: number;
       fields?: readonly HttpFieldError[];
       missingSections?: readonly string[];
+      details?: HttpErrorDetails;
     } = {},
   ) {
     super(code, status);
@@ -113,6 +137,7 @@ export class CodedHttpException extends HttpException {
     this.retryAfterSeconds = options.retryAfterSeconds;
     this.fields = options.fields;
     this.missingSections = options.missingSections;
+    this.details = options.details;
   }
 }
 
@@ -120,7 +145,23 @@ interface ErrorBody {
   error: string;
   fields?: HttpFieldError[];
   missingSections?: string[];
+  state?: string;
+  version?: number;
   requestId: string;
+}
+
+const STATE_FORM = /^[a-z_]{1,32}$/;
+
+// The coded errors with a status of 500 or more: a service that is down for a short time. The
+// caller can try again. recheck_unavailable (R1-29): the re-check port. drive_unavailable (R1-14
+// review): the database of the drive.
+const KEPT_503: readonly HttpErrorCode[] = ['recheck_unavailable', 'drive_unavailable'];
+
+function keepsCode(status: number, exception: unknown): boolean {
+  if (status < 500) return true;
+  return (
+    status === 503 && exception instanceof CodedHttpException && KEPT_503.includes(exception.code)
+  );
 }
 
 // Only the keys of the code: an item can have more keys (a value).
@@ -144,11 +185,6 @@ function statusOf(exception: unknown): number {
   return exception instanceof HttpException ? exception.getStatus() : 500;
 }
 
-// A coded 503: a known service that is down for a short time. The caller can try again.
-function isCodedUnavailable(exception: unknown, status: number): boolean {
-  return status === 503 && exception instanceof CodedHttpException;
-}
-
 @Catch()
 export class SafeErrorFilter implements ExceptionFilter {
   constructor(private readonly logger: Logger) {}
@@ -159,15 +195,15 @@ export class SafeErrorFilter implements ExceptionFilter {
     const res = http.getResponse<Response>();
     const requestId = typeof req.id === 'string' ? req.id : '';
     let status = statusOf(exception);
-    const coded = status < 500 || isCodedUnavailable(exception, status);
-    if (!coded) {
+    if (status >= 500 && !keepsCode(status, exception)) {
       this.logger.error({ err: exception, requestId }, 'unhandled error');
       status = 500;
     }
     let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
     let fields: HttpFieldError[] | undefined;
     let missingSections: string[] | undefined;
-    if (coded && exception instanceof CodedHttpException) {
+    let detail: Pick<ErrorBody, 'state' | 'version'> = {};
+    if (keepsCode(status, exception) && exception instanceof CodedHttpException) {
       error = exception.code;
       const seconds = exception.retryAfterSeconds;
       if (seconds !== undefined) res.setHeader('Retry-After', String(Math.ceil(seconds)));
@@ -175,9 +211,23 @@ export class SafeErrorFilter implements ExceptionFilter {
       if (error === 'profile_incomplete' && exception.missingSections !== undefined) {
         missingSections = [...exception.missingSections];
       }
+      const state = exception.details?.state;
+      const version = exception.details?.version;
+      if (error === 'invalid_state' && state !== undefined && STATE_FORM.test(state)) {
+        detail = { state };
+      }
+      if (
+        error === 'version_in_progress' &&
+        version !== undefined &&
+        Number.isInteger(version) &&
+        version >= 1 &&
+        version <= 999999
+      ) {
+        detail = { version };
+      }
     }
-    let body: ErrorBody = { error, requestId };
-    if (fields !== undefined) body = { error, fields, requestId };
+    let body: ErrorBody = { error, ...detail, requestId };
+    if (fields !== undefined) body = { error, fields, ...detail, requestId };
     else if (missingSections !== undefined) body = { error, missingSections, requestId };
     res.status(status).json(body);
   }

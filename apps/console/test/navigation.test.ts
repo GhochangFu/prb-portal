@@ -4,6 +4,7 @@ import { allows } from '@prb/staff/catalogue';
 import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  allowsInDrive,
   BUILT_FUNCTIONS,
   consoleNavigation,
   firstPath,
@@ -54,7 +55,7 @@ const BOSS: MeLike = { role: 'boss', permissions: [grant('helpdesk.search', 'kps
 describe('console navigation', () => {
   it('TC-R1-24-32 with all 9 keys built, shows only the functions of the role and the grants', () => {
     expect(consoleNavigation(SA1, ALL_KEYS)).toEqual(ALL_KEYS);
-    expect(consoleNavigation(PA1, ALL_KEYS)).toEqual(['dashboard', 'audit']);
+    expect(consoleNavigation(PA1, ALL_KEYS)).toEqual(['dashboard', 'drives', 'audit']);
     expect(consoleNavigation(PU1, ALL_KEYS)).toEqual(['helpdesk']);
     expect(consoleNavigation(PU4, ALL_KEYS)).toEqual(['helpdesk', 'duplicates']);
     expect(consoleNavigation(PU2, ALL_KEYS)).toEqual([]);
@@ -65,12 +66,28 @@ describe('console navigation', () => {
     expect(vi.mocked(allows)).toHaveBeenCalled();
   });
 
-  it('TC-R1-24-33 with the built set of R1-24, shows only the dashboard', () => {
-    expect(BUILT_FUNCTIONS).toEqual(['dashboard']);
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard']);
-    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard']);
+  it('TC-R1-24-33 with the built set, shows only the dashboard and the drive configuration', () => {
+    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
     expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual([]);
+  });
+
+  it('TC-R1-29-69 the navigation entry of the drive configuration follows config.read', () => {
+    const forged: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('config.read', 'kp_cons_2024')],
+    };
+    expect(BUILT_FUNCTIONS).toContain('dashboard');
+    expect(BUILT_FUNCTIONS).toContain('drives');
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation({ role: 'vle_operator', permissions: [] }, BUILT_FUNCTIONS)).toEqual(
+      [],
+    );
+    expect(consoleNavigation(forged, BUILT_FUNCTIONS)).toEqual([]);
   });
 
   it('TC-R1-24-03 (first path) after the sign-in goes to the first function or the returnTo', () => {
@@ -105,5 +122,33 @@ describe('console navigation', () => {
       const page = fileURLToPath(new URL(`../app${String(href)}/page.tsx`, import.meta.url));
       expect(existsSync(page), page).toBe(true);
     }
+  });
+  it('TC-R1-29-74 (controls) a drive permission follows the role and the grants of the drive', () => {
+    vi.mocked(allows).mockClear();
+    // config.publish: super admins only, in each drive. corrigendum.approve: PRB admins only.
+    expect(allowsInDrive(SA1, 'config.publish', 'kp_cons_2024')).toBe(true);
+    expect(allowsInDrive(SA1, 'config.publish', 'wbp_si_2024')).toBe(true);
+    expect(allowsInDrive(SA1, 'corrigendum.approve', 'kp_cons_2024')).toBe(false);
+    expect(allowsInDrive(PA1, 'config.publish', 'kp_cons_2024')).toBe(false);
+    expect(allowsInDrive(PA1, 'corrigendum.approve', 'kp_cons_2024')).toBe(true);
+    expect(allowsInDrive(PA1, 'config.read', 'kp_cons_2024')).toBe(true);
+    // A PRB user: a grant counts only in its drive, and never when it is revoked.
+    expect(allowsInDrive(PU1, 'helpdesk.search', 'kpsi26')).toBe(true);
+    expect(allowsInDrive(PU1, 'helpdesk.search', 'wbpc26')).toBe(false);
+    expect(allowsInDrive(REVOKED, 'helpdesk.search', 'kpsi26')).toBe(false);
+    // A permission that the role cannot have: a grant does not give it.
+    const forged: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('config.publish', 'kp_cons_2024'), grant('config.read', 'kp_cons_2024')],
+    };
+    expect(allowsInDrive(forged, 'config.publish', 'kp_cons_2024')).toBe(false);
+    expect(allowsInDrive(forged, 'config.read', 'kp_cons_2024')).toBe(false);
+    // A role or a code that is not known.
+    expect(allowsInDrive(BOSS, 'helpdesk.search', 'kpsi26')).toBe(false);
+    expect(allowsInDrive(SA1, 'config.delete', 'kp_cons_2024')).toBe(false);
+    expect(vi.mocked(allows)).toHaveBeenCalledWith('super_admin', [], 'config.publish', {
+      kind: 'drive',
+      driveCode: 'kp_cons_2024',
+    });
   });
 });

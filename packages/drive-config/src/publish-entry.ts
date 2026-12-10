@@ -1,0 +1,49 @@
+// The subpath `@prb/drive-config/publish`: the publish store of the configuration versions for the
+// prb_app login (R1-29). The API imports this subpath and `/read` only, so it does not get the code
+// of `record` (design §16).
+export {
+  approveRecheck,
+  approveVersion,
+  compareVersions,
+  listDriveStates,
+  listVersions,
+  planPublish,
+  prepareVersion,
+  publishFirst,
+  readRecheck,
+  readVersionConfig,
+  refuseRecheck,
+  refuseVersion,
+  runTestCandidates,
+  storeRecheck,
+} from './publish/store.js';
+export { labelsOf } from './publish/labels.js';
+export type { ConfigLabels, LabelText } from './publish/labels.js';
+export {
+  RECHECK_PAGE_SIZE,
+  RecheckPairRefused,
+  RecheckPortInvalid,
+  RecheckSourceUnavailable,
+  collectRecheck,
+  readRecheckMarker,
+} from './publish/recheck-run.js';
+export type {
+  ApplicationSource,
+  CompareSections,
+  Db,
+  DriveStateEntry,
+  LoadedDriveConfig,
+  Outcome,
+  PublishPlan,
+  PublishState,
+  RecheckExpectation,
+  RecheckMarker,
+  RecheckRun,
+  RecheckState,
+  RecheckView,
+  Refusal,
+  TestCandidateReport,
+  Trx,
+  VersionEntry,
+} from './publish/types.js';
+export type { CentralTables } from './tables.js';

@@ -2,7 +2,7 @@
 // earlier version", §8.4 point 4, §8.6). The stored content is checked against its hash and loaded
 // again: a changed or a wrong content gives no rules. Each query is a fixed `sql` template (with
 // parameters, never sql.raw); a bad drive code or version makes no query. R1-13: the list of the
-// ready drives.
+// ready drives (R1-29: with their published version).
 import { DRIVE_CODE_PATTERN, encodeUtf8, loadDriveConfigText, sha256Hex } from '@prb/drives';
 import type { DriveFacts } from '@prb/drives';
 import type { RuleConfig } from '@prb/rules';
@@ -118,24 +118,24 @@ export async function latestConfigVersion(
 
 export interface ReadyDrive {
   driveCode: string;
-  /** The highest recorded version. */
+  /** The published version (R1-29). */
   version: number;
 }
 
 /**
- * The drives with the state `ready` and 1 or more recorded versions, ordered by drive code. `db`:
- * a Kysely or a transaction of the prb_app login on prb_central.
+ * The drives with the state `ready` and a published version, with that version, ordered by drive
+ * code (R1-29: a recorded version is not live before its publish). `db`: a Kysely or a transaction
+ * of the prb_app login on prb_central.
  */
 export async function listReadyDrives(db: QueryExecutorProvider): Promise<ReadyDrive[]> {
-  // A fixed text with no parameter (R1-13 Q5).
+  // A fixed text with no parameter (R1-13 Q5). A drive has at most 1 published row (unique index).
   const result = await sql<{
     drive_code: string;
     version: number;
-  }>`select d.drive_code, max(v.version) as version
+  }>`select d.drive_code, p.version
     from drive_database d
-    join drive_config_version v on v.drive_code = d.drive_code
+    join drive_config_publish p on p.drive_code = d.drive_code and p.state = 'published'
     where d.state = 'ready'
-    group by d.drive_code
     order by d.drive_code`.execute(db);
   return result.rows.map((row) => ({ driveCode: row.drive_code, version: row.version }));
 }
