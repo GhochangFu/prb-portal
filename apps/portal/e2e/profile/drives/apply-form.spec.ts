@@ -178,7 +178,7 @@ test.describe('the form of a section', () => {
       // A number field has the id of its message; a yes/no field is a fieldset that has it.
       const describer =
         (await control.getAttribute('type')) === 'radio'
-          ? main(page).locator('fieldset', { has: control })
+          ? main(page).locator('fieldset', { has: page.locator(`[id="${id}"]`) })
           : control;
       await expect(describer, id).toHaveAttribute(
         'aria-describedby',

@@ -2,6 +2,7 @@
 // The calls of the edit forms in the browser to the candidate group C (planner decision P16). This
 // file and lib/candidate-api.server.ts are the only files of the portal that call C. The browser
 // sends the session cookie itself (same origin), and nothing is kept in a cache.
+import { parseDraftView, type DraftView, type FieldIssue } from '@prb/application/form';
 
 export type SaveResult =
   | { status: 'saved' }
@@ -129,6 +130,74 @@ export async function startDraft(driveCode: string): Promise<DraftStartResult> {
       const error = await errorOf(res);
       const code = START_REFUSALS.find((item) => isObject(error) && error.error === item);
       if (code !== undefined) return { status: 'refused', code };
+    }
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
+export type DraftSaveResult =
+  | { status: 'saved'; view: DraftView }
+  | { status: 'invalid'; fields: FieldIssue[] } // 422 draft_invalid
+  | { status: 'changed' } // 409 draft_changed
+  | { status: 'closed' } // 409 drive_not_open
+  | { status: 'unauthorized' }
+  | { status: 'failed' };
+
+const PARAM_KEYS = ['min', 'max', 'decimals', 'ruleId'];
+
+function isIssue(item: unknown): item is FieldIssue {
+  if (!isObject(item) || !isObject(item.params)) return false;
+  const params = item.params;
+  return (
+    typeof item.path === 'string' &&
+    typeof item.fieldId === 'string' &&
+    typeof item.code === 'string' &&
+    Object.keys(params).every(
+      (key) =>
+        PARAM_KEYS.includes(key) &&
+        (typeof params[key] === 'number' || typeof params[key] === 'string'),
+    )
+  );
+}
+
+// The items of a draft_invalid body, or undefined when the body does not have this form.
+function issuesOf(body: unknown): FieldIssue[] | undefined {
+  if (!isObject(body) || body.error !== 'draft_invalid' || !Array.isArray(body.fields)) {
+    return undefined;
+  }
+  const fields: unknown[] = body.fields;
+  return fields.length > 0 && fields.every(isIssue) ? fields : undefined;
+}
+
+/** PUT /candidate/v1/drives/<code>/application/sections/<sectionId>. */
+export async function saveDraftSection(
+  driveCode: string,
+  sectionId: string,
+  body: { version: number; values: Record<string, unknown> },
+): Promise<DraftSaveResult> {
+  try {
+    const res = await fetch(`${draftPath(driveCode)}/sections/${encodeURIComponent(sectionId)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version: body.version, values: body.values }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 200) {
+      const view = parseDraftView(answer);
+      return view === null ? { status: 'failed' } : { status: 'saved', view };
+    }
+    if (res.status === 422) {
+      const fields = issuesOf(answer);
+      return fields === undefined ? { status: 'failed' } : { status: 'invalid', fields };
+    }
+    if (res.status === 409 && isObject(answer)) {
+      if (answer.error === 'draft_changed') return { status: 'changed' };
+      if (answer.error === 'drive_not_open') return { status: 'closed' };
     }
     return { status: 'failed' };
   } catch {

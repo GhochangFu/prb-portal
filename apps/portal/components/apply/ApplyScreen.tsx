@@ -1,19 +1,21 @@
 // The application page /drives/<code>/apply (R1-14, ux §5.2). The page only reads (lead decision
 // L11): it reads the draft, and with no draft the drive list item. A draft of an open drive shows
-// its current section; after the last date the stored answers show as text.
+// the form of its current section and the eligibility check; after the last date the stored
+// answers show as text.
 import type { DraftView } from '@prb/application/form';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import { Button, Notice, PORTAL_ROUTES, formatDateTime, languageHref, t, type Lang } from '@prb/ui';
+import { EligibilityList, Notice, formatDateTime, t, type Lang } from '@prb/ui';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDraft, loadDrives } from '../../lib/candidate-api.server';
 import { applyLogInHref } from '../../lib/drive-paths';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
-import { displayValue } from './display';
 import { DocumentTitle } from './DocumentTitle';
-import { ProfileValue } from './ProfileValue';
+import { rowsOf } from '../drives/rows';
+import { ruleRowText } from './messages';
 import { ReadOnlyAnswers } from './ReadOnlyAnswers';
+import { SectionForm } from './SectionForm';
 import { StartPanel } from './StartPanel';
 
 /** The page. No session: redirect(applyLogInHref). drive_not_found: notFound(). */
@@ -64,41 +66,26 @@ export function ApplyScreen({
       </ApplyFrame>
     );
   }
-  const fromProfile = new Set(view.fromProfile);
-  const visible = new Set(view.visibleFields);
-  const fields = view.form.fields.filter(
-    (field) => field.section === current && visible.has(field.id),
-  );
-  const profileFields = fields.filter((field) => fromProfile.has(field.id));
-  const answers = fields.filter((field) => !fromProfile.has(field.id));
+  const allSaved = view.sections.every((item) => item.state === 'complete');
+  const rules = view.eligibility.rules;
+  const rows = rowsOf(rules, lang).map((row, index) => {
+    const rule = rules[index];
+    return rule === undefined ? row : { ...row, rule: ruleRowText(lang, rule) };
+  });
   return (
     <ApplyFrame lang={lang} view={view} current={current}>
-      <DocumentTitle parts={[title, view.names[lang]]} />
-      <section className="rb-panel" aria-labelledby="rb-apply-section">
-        <div className="rb-panel-head">
-          <h2 id="rb-apply-section">{title}</h2>
-        </div>
-        <div className="rb-panel-body">
-          {profileFields.map((field) => (
-            <ProfileValue key={field.id} lang={lang} field={field} view={view} />
-          ))}
-          {profileFields.length === 0 ? null : (
-            <p>
-              <Button variant="tertiary" href={languageHref(PORTAL_ROUTES.profile, lang)}>
-                {t(lang, 'apply.editProfile')}
-              </Button>
-            </p>
-          )}
-          <dl className="rb-kv">
-            {answers.map((field) => (
-              <div key={field.id}>
-                <dt>{field.label[lang]}</dt>
-                <dd>{displayValue(field, view.values[field.id], lang)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
+      {allSaved ? <Notice tone="success">{t(lang, 'apply.allSaved')}</Notice> : null}
+      <SectionForm key={current} lang={lang} view={view} sectionId={current} />
+      {rows.length === 0 ? null : (
+        <section className="rb-panel" aria-labelledby="rb-apply-eligibility">
+          <div className="rb-panel-head">
+            <h2 id="rb-apply-eligibility">{t(lang, 'apply.eligibility.title')}</h2>
+          </div>
+          <div className="rb-panel-body">
+            <EligibilityList lang={lang} rows={rows} />
+          </div>
+        </section>
+      )}
     </ApplyFrame>
   );
 }

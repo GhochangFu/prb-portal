@@ -145,7 +145,7 @@ describe('the save of a section in the browser', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(`/candidate/v1/drives/${CODE}/application/sections/service`);
     expect(calls[0]?.init?.method).toBe('PUT');
-    expect(JSON.parse(String(calls[0]?.init?.body))).toStrictEqual(BODY);
+    expect(JSON.parse(calls[0]?.init?.body as string)).toStrictEqual(BODY);
     expect(new Headers(calls[0]?.init?.headers).get('content-type')).toBe('application/json');
     expect(calls[0]?.init?.credentials).toBe('same-origin');
     expect(calls[0]?.init?.cache).toBe('no-store');

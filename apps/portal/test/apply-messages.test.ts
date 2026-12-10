@@ -72,8 +72,10 @@ function expectGoodText(text: string, other: string, form: FormModel, field: Fie
   expect(text).not.toBe(other);
   expect(text).not.toMatch(/[{}]/);
   expect(text).not.toMatch(/invalid input|invalid|sorry/i);
+  // The labels are in double quotes; a label can have a word that is also a field ID.
+  const unquoted = text.replace(/"[^"]*"/g, '""');
   for (const item of form.fields) {
-    expect(text, item.id).not.toMatch(new RegExp(`\\b${item.id}\\b`));
+    expect(unquoted, item.id).not.toMatch(new RegExp(`\\b${item.id}\\b`));
   }
   if (field?.type === 'pick_list') {
     for (const option of field.options) expect(text).not.toContain(`"${option.code}"`);

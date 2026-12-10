@@ -335,6 +335,7 @@
   "apply.error.invalid_date": "\"{label}\"-এর জন্য একটি সঠিক তারিখ লিখুন।",
   "apply.error.from_profile": "\"{label}\" আপনার প্রোফাইল থেকে আসে। এটি বদলাতে প্রোফাইল সম্পাদনা করুন।",
   "apply.error.unknown_field": "\"{label}\" এই ধাপের কোনো ঘর নয়। পাতাটি আবার লোড করুন।",
+  "apply.error.unknown_field.long": "এই ধাপে এমন একটি উত্তর আছে যা এই ধাপের কোনো ঘর নয়। পাতাটি আবার লোড করুন।",
   "apply.error.too_large": "এই ধাপে উত্তরের সংখ্যা খুব বেশি। পাতাটি আবার লোড করুন।",
   "apply.error.cross_field.gt.date": "\"{left}\" অবশ্যই \"{right}\"-এর পরে হবে।",
   "apply.error.cross_field.gte.date": "\"{left}\" অবশ্যই \"{right}\"-এর দিনে বা তার পরে হবে।",

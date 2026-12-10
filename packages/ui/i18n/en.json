@@ -335,6 +335,7 @@
   "apply.error.invalid_date": "Enter a real date for \"{label}\".",
   "apply.error.from_profile": "\"{label}\" comes from your profile. To change it, edit your profile.",
   "apply.error.unknown_field": "\"{label}\" is not a field of this step. Load the page again.",
+  "apply.error.unknown_field.long": "This step has an answer that is not a field of this step. Load the page again.",
   "apply.error.too_large": "This step has too many answers. Load the page again.",
   "apply.error.cross_field.gt.date": "\"{left}\" must be after \"{right}\".",
   "apply.error.cross_field.gte.date": "\"{left}\" must be on or after \"{right}\".",
