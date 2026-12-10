@@ -230,12 +230,16 @@ describe('recheckApplications', () => {
     expect(first).toStrictEqual(second);
     expect(first).toStrictEqual(recheckApplications(K1, K2, apps()));
     expect(okResult(first).feeChanges).toStrictEqual(HIGHER_FEES);
-    expect(K1).toStrictEqual(copies.old);
-    expect(K2).toStrictEqual(copies.new);
+    // The copies are plain objects; a new copy of each input compares only the data.
+    expect(structuredClone(K1)).toStrictEqual(copies.old);
+    expect(structuredClone(K2)).toStrictEqual(copies.new);
     expect(reversed).toStrictEqual(copies.apps);
 
     const text = JSON.stringify(first);
-    for (const value of ['Sk. Rahaman', 'শেখ রহমান', '1999-06-15', 'name_en', 'birth_date']) {
+    const values = ['Sk. Rahaman', 'শেখ রহমান', '1999-06-15', 'name_en', 'birth_date'];
+    // The birth dates of A-0003, A-0004 and A-0005.
+    values.push('1994-06-15', '1995-01-01', '1994-01-01');
+    for (const value of values) {
       expect(text).not.toContain(value);
     }
   });
@@ -259,7 +263,8 @@ describe('recheckApplications', () => {
 
   it('TC-R1-29-41 (code to amount) a fee code before and an amount after', () => {
     const k1AsV3 = copyOf(3, () => undefined);
-    const result = okResult(recheckApplications(withoutScSt(2), k1AsV3, apps()));
+    const list = apps().map((entry) => ({ ...entry, configVersion: 2 }));
+    const result = okResult(recheckApplications(withoutScSt(2), k1AsV3, list));
     expect(result.feeChanges).toStrictEqual([
       {
         applicationId: 'A-0002',
