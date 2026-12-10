@@ -73,7 +73,7 @@ export function normalizeCss(value: string): string {
 /**
  * One text for a colour in any of the forms `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`:
  * `rgba(r,g,b,a)` with the alpha rounded to 2 decimals. The CSS minifier of `next build` writes
- * `#ffffff` as `#fff` and `rgba(14, 20, 30, 0.56)` as `#0e141e8f`: the same colours. Another value
+ * `#ffffff` as `#fff` and `rgba(31, 45, 58, 0.56)` as `#1f2d3a8f`: the same colours. Another value
  * gives normalizeCss(value).
  */
 export function canonicalCss(value: string): string {
