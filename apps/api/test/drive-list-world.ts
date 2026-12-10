@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { DEFAULT_DRIVES_ROOT, readDriveFiles, recordDriveConfig } from '@prb/drive-config';
 import { loadDriveConfigText } from '@prb/drives';
 import type { DriveListItem, DriveListResponse, DriveRuleItem } from '@prb/eligibility';
+import type { AuditWorld } from '@prb/test-world';
 import type pg from 'pg';
 import type request from 'supertest';
 import { expect } from 'vitest';
@@ -37,8 +38,11 @@ export async function driveJson(code: string): Promise<Record<string, unknown>> 
   return JSON.parse(await readFile(driveFile(code), 'utf8')) as Record<string, unknown>;
 }
 
-// Registers the hooks of the test file (see useProfileWorld).
-export function useDriveListWorld(): () => ProfileWorld {
+// Registers the hooks of the test file (see useProfileWorld). beforeTest (R1-14) runs after the
+// reset of the drive list world, before the watermark of the audit helpers.
+export function useDriveListWorld(
+  options: { beforeTest?: (pg: AuditWorld) => Promise<void> } = {},
+): () => ProfileWorld {
   let recorded = false;
   return useProfileWorld({
     async beforeTest(pg) {
@@ -49,21 +53,26 @@ export function useDriveListWorld(): () => ProfileWorld {
         );
         await c.query("delete from public.drive_database where drive_code like 't\\_%'");
       });
-      if (recorded) return;
-      for (const code of DRIVE_CODES) {
-        const files = await readDriveFiles(driveFile(code), DEFAULT_DRIVES_ROOT);
-        if (!files.ok) throw new Error(`no files for ${code}: ${files.code}`);
-        const result = await recordDriveConfig({
-          files: files.files,
-          actor: 'staff-0001',
-          reason: 'R1-13 test seed',
-          url: pg.migratorUrl,
-        });
-        if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
-      }
+      if (!recorded) await record(pg);
       recorded = true;
+      if (options.beforeTest !== undefined) await options.beforeTest(pg);
     },
   });
+}
+
+// Records version 1 of each drive of D4 as `drive-config record` does.
+async function record(pg: AuditWorld): Promise<void> {
+  for (const code of DRIVE_CODES) {
+    const files = await readDriveFiles(driveFile(code), DEFAULT_DRIVES_ROOT);
+    if (!files.ok) throw new Error(`no files for ${code}: ${files.code}`);
+    const result = await recordDriveConfig({
+      files: files.files,
+      actor: 'staff-0001',
+      reason: 'R1-13 test seed',
+      url: pg.migratorUrl,
+    });
+    if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
+  }
 }
 
 // Sets the service clock to the time of the ISO text. After each change, log in again.

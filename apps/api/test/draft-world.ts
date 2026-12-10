@@ -1,0 +1,429 @@
+// The world of the application draft tests of the candidate group (R1-14): the drive list world of
+// R1-13 (D4 with the 4 drives of drives/). Before each test the world removes each
+// application_draft row of each drive database (as the superuser with no trigger, a test reset),
+// so each test starts with no draft, and it records the highest id of audit_event and
+// audit_change of each drive database (the watermark of driveEvents and driveChanges). The drive
+// connections of the API read CENTRAL_DATABASE_URL from process.env (planner decision P2): the
+// world sets it to the prb_app URL of prb_central and restores the old value after the file.
+// It also has the values of the conventions of the test-case file and the helpers of the draft
+// routes. After each change of the clock, log in again.
+import { createDriveDatabase } from '@prb/db';
+import { driveDb, withAdmin, withLogin, MIGRATOR } from '@prb/test-world';
+import type pg from 'pg';
+import request from 'supertest';
+import { afterAll, beforeEach, expect } from 'vitest';
+import { IPA, ORIGIN, UA, type ApiApp, type Row } from './account-world.js';
+import { cand, seedVersion, useDriveListWorld, type Cand } from './drive-list-world.js';
+import type { ProfileWorld } from './profile-world.js';
+
+export {
+  T1,
+  T2,
+  bare,
+  cand,
+  driveJson,
+  expectNothingWritten,
+  personal,
+  seedVersion,
+  setClock,
+} from './drive-list-world.js';
+export type { Cand } from './drive-list-world.js';
+
+const CENTRAL = 'prb_central';
+
+// The route of the draft of a drive (L5).
+export function APP(code: string): string {
+  return `/candidate/v1/drives/${code}/application`;
+}
+
+// The route of a section of the draft of a drive.
+export function SECTION(code: string, section: string): string {
+  return `${APP(code)}/sections/${section}`;
+}
+
+// The accounts of the test-case file (the values of CAND).
+export type CandValues = Parameters<typeof cand>[2];
+export const P1: CandValues = { dob: '1995-06-15', gender: 'male', category: 'UR', state: 'IN-WB' };
+export const P2: CandValues = {
+  dob: '1995-06-15',
+  gender: 'male',
+  category: 'OBC',
+  state: 'IN-AS',
+};
+export const P3: CandValues = {
+  dob: '1998-06-15',
+  gender: 'female',
+  category: 'UR',
+  state: 'IN-WB',
+};
+export const P4: CandValues = { dob: '1998-06-15', gender: 'male', category: 'UR', state: 'IN-WB' };
+export const P5: CandValues = { dob: '1990-06-15', gender: 'male', category: 'UR', state: 'IN-WB' };
+export const P6: CandValues = {
+  dob: '1991-01-01',
+  gender: 'transgender',
+  category: 'UR',
+  state: 'IN-WB',
+};
+export const P7: CandValues = {
+  dob: '1995-06-15',
+  gender: 'male',
+  category: 'OBC',
+  state: 'IN-WB',
+};
+export const P8: CandValues = {
+  dob: '1995-06-15',
+  gender: 'male',
+  category: 'EWS',
+  state: 'IN-WB',
+};
+export const P9: CandValues = { dob: '1995-06-15', gender: 'male', category: 'UR', state: 'IN-AS' };
+
+// The 5 profile values of P1 in wbp_cons_2024 (TC-R1-14-01).
+export const P1_FORM = {
+  birth_date: '1995-06-15',
+  gender: 'M',
+  category: 'G',
+  domicile_state: '36',
+  ews: false,
+};
+export const PROFILE_KEYS = ['birth_date', 'gender', 'category', 'domicile_state', 'ews'];
+
+// The bodies of the test-case file for wbp_cons_2024.
+export const SVC_N = { service_group: 'N', nco: false, msp: false };
+export function SVC_H(y: unknown, m: unknown, d: unknown): Record<string, unknown> {
+  return {
+    service_group: 'H',
+    service_years: y,
+    service_months: m,
+    service_days: d,
+    nco: false,
+    msp: false,
+  };
+}
+export const EDU_W = { class_x_year: 2011, hs_passed: true, hs_year: 2013, graduation_year: 2016 };
+
+export interface CallOptions {
+  cookie?: string;
+  body?: unknown;
+  // Each request has X-Forwarded-For IPA, User-Agent prb-test/1.0 and the Origin of the portal;
+  // a header here replaces the default. origin null sends no Origin.
+  headers?: Record<string, string>;
+  origin?: string | null;
+  // A raw body text with the type application/json (a body that is not JSON, a padded body).
+  raw?: string;
+}
+
+// A request to an app with the headers of the world. PATCH too (ApiApp.send has no PATCH).
+export function call(
+  c: ApiApp,
+  method: 'get' | 'post' | 'put' | 'patch' | 'delete',
+  path: string,
+  options: CallOptions = {},
+): Promise<request.Response> {
+  let req = request(c.server)[method](path).set('X-Forwarded-For', IPA).set('User-Agent', UA);
+  const origin = options.origin === undefined ? ORIGIN : options.origin;
+  if (origin !== null) req = req.set('Origin', origin);
+  if (options.cookie !== undefined) req = req.set('Cookie', options.cookie);
+  for (const [name, value] of Object.entries(options.headers ?? {})) req = req.set(name, value);
+  if (options.raw !== undefined) {
+    return req.set('Content-Type', 'application/json').send(options.raw);
+  }
+  return options.body === undefined ? req : req.send(options.body as object);
+}
+
+// POST APP(code) with the body {}.
+export function start(
+  c: ApiApp,
+  cookie: string | undefined,
+  code: string,
+  headers?: Record<string, string>,
+): Promise<request.Response> {
+  return call(c, 'post', APP(code), {
+    ...(cookie === undefined ? {} : { cookie }),
+    body: {},
+    ...(headers === undefined ? {} : { headers }),
+  });
+}
+
+// GET APP(code).
+export function readDraft(
+  c: ApiApp,
+  cookie: string | undefined,
+  code: string,
+): Promise<request.Response> {
+  return call(c, 'get', APP(code), cookie === undefined ? {} : { cookie });
+}
+
+// PUT SECTION(code, section) with { version, values }.
+export function saveSection(
+  c: ApiApp,
+  cookie: string | undefined,
+  code: string,
+  section: string,
+  version: unknown,
+  values: unknown,
+  headers?: Record<string, string>,
+): Promise<request.Response> {
+  return call(c, 'put', SECTION(code, section), {
+    ...(cookie === undefined ? {} : { cookie }),
+    body: { version, values },
+    ...(headers === undefined ? {} : { headers }),
+  });
+}
+
+// The application_draft row of an account in the drive database, as prb_migrator.
+export async function draftRow(
+  w: ProfileWorld,
+  code: string,
+  accountId: string,
+): Promise<Row | undefined> {
+  return withLogin(w.pg, MIGRATOR, driveDb(code), async (c) => {
+    const result = await c.query<Row>('select * from application_draft where candidate_id = $1', [
+      accountId,
+    ]);
+    return result.rows[0];
+  });
+}
+
+// The rows of a table of a drive database, as the superuser.
+export async function driveRows(w: ProfileWorld, code: string, table: string): Promise<Row[]> {
+  // Only the fixed table names of the tests.
+  if (!['application_draft', 'application', 'summary_outbox'].includes(table)) {
+    throw new Error(`no table ${table}`);
+  }
+  return withAdmin(w.pg, driveDb(code), async (c) => {
+    const result = await c.query<Row>(`select * from public.${table} order by id`);
+    return result.rows;
+  });
+}
+
+// The names of the drive databases of the server.
+async function driveDatabases(w: ProfileWorld | { pg: ProfileWorld['pg'] }): Promise<string[]> {
+  return withAdmin(w.pg, 'postgres', async (c) => {
+    const result = await c.query<{ datname: string }>(
+      "select datname from pg_database where datname like 'prb\\_drive\\_%' order by datname",
+    );
+    return result.rows.map((row) => row.datname);
+  });
+}
+
+interface Watermark {
+  event: string;
+  change: string;
+}
+
+// The watermark of each drive database of the running test.
+const watermarks = new Map<string, Watermark>();
+
+async function watermarkOf(client: pg.Client): Promise<Watermark> {
+  const result = await client.query<Watermark>(
+    'select (select coalesce(max(id), 0) from audit_event)::text as event, (select coalesce(max(id), 0) from audit_change)::text as change',
+  );
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('no watermark');
+  return row;
+}
+
+// The audit_event rows of a drive database after the watermark of the test, ordered by id.
+export async function driveEvents(w: ProfileWorld, code: string, action?: string): Promise<Row[]> {
+  const database = driveDb(code);
+  const mark = watermarks.get(database)?.event ?? '0';
+  return withAdmin(w.pg, database, async (c) => {
+    const result =
+      action === undefined
+        ? await c.query<Row>('select * from audit_event where id > $1::bigint order by id', [mark])
+        : await c.query<Row>(
+            'select * from audit_event where id > $1::bigint and action = $2 order by id',
+            [mark, action],
+          );
+    return result.rows;
+  });
+}
+
+// The audit_change rows of a drive database after the watermark of the test, ordered by id.
+export async function driveChanges(w: ProfileWorld, code: string, table?: string): Promise<Row[]> {
+  const database = driveDb(code);
+  const mark = watermarks.get(database)?.change ?? '0';
+  return withAdmin(w.pg, database, async (c) => {
+    const result =
+      table === undefined
+        ? await c.query<Row>('select * from audit_change where id > $1::bigint order by id', [mark])
+        : await c.query<Row>(
+            'select * from audit_change where id > $1::bigint and table_name = $2 order by id',
+            [mark, table],
+          );
+    return result.rows;
+  });
+}
+
+type JsonObject = Record<string, unknown>;
+
+interface FormJson {
+  sections: JsonObject[];
+  fields: JsonObject[];
+}
+
+function formOf(config: JsonObject): FormJson {
+  return (config.rules as JsonObject).form as FormJson;
+}
+
+// t_text_2024 of the test-case file: a 4th section `other` with 2 text fields.
+export function textEdit(config: JsonObject): void {
+  const form = formOf(config);
+  form.sections.push({ id: 'other', title: { en: 'Other details', bn: 'অন্যান্য তথ্য' } });
+  form.fields.push(
+    {
+      id: 'identification_mark',
+      section: 'other',
+      type: 'text',
+      maxLength: 100,
+      required: true,
+      label: { en: 'Identification mark', bn: 'সনাক্তকরণ চিহ্ন' },
+    },
+    {
+      id: 'name_in_bengali',
+      section: 'other',
+      type: 'text',
+      maxLength: 50,
+      format: 'name_bn',
+      required: false,
+      label: { en: 'Name in Bengali', bn: 'বাংলায় নাম' },
+    },
+  );
+}
+
+// Takes the code out of the values of each condition on the field.
+function dropValue(node: unknown, field: string, code: string): void {
+  if (Array.isArray(node)) {
+    for (const part of node) dropValue(part, field, code);
+    return;
+  }
+  if (typeof node !== 'object' || node === null) return;
+  const entry = node as { field?: unknown; values?: unknown };
+  if (entry.field === field && Array.isArray(entry.values)) {
+    entry.values = (entry.values as unknown[]).filter((value) => value !== code);
+  }
+  for (const value of Object.values(node)) dropValue(value, field, code);
+}
+
+// t_obc_split_2024 of the test-case file: no option O, the band abo_mf for A only (18 to 33) and
+// a new band b_mf for B (18 to 31) after it.
+export function obcSplitEdit(config: JsonObject): void {
+  const rules = config.rules as JsonObject;
+  const category = formOf(config).fields.find((field) => field.id === 'category') as {
+    options: { code: string }[];
+  };
+  category.options = category.options.filter((option) => option.code !== 'O');
+  dropValue([rules.eligibility, rules.age, rules.fee, rules.documents], 'category', 'O');
+  const bands = (rules.age as { bands: { id: string }[] }).bands;
+  const index = bands.findIndex((band) => band.id === 'abo_mf');
+  const mf = { op: 'in', field: 'gender', values: ['M', 'F'] };
+  bands[index] = {
+    id: 'abo_mf',
+    when: { op: 'all', of: [{ op: 'in', field: 'category', values: ['A'] }, mf] },
+    minYears: 18,
+    maxYears: 33,
+  } as { id: string };
+  bands.splice(index + 1, 0, {
+    id: 'b_mf',
+    when: { op: 'all', of: [{ op: 'in', field: 'category', values: ['B'] }, mf] },
+    minYears: 18,
+    maxYears: 31,
+  } as { id: string });
+}
+
+// A synthetic drive of the test-case file with a real drive database (planner decision P17): the
+// database is made 1 time for each test file with createDriveDatabase; the registry row (which
+// the drive list world removes before each test) and the version row are put in again for each
+// test, with the content of wbp_cons_2024 v1 changed by edit.
+export async function testDrive(
+  w: ProfileWorld,
+  code: string,
+  edit?: (config: JsonObject) => void,
+): Promise<void> {
+  const known = (await driveDatabases(w)).includes(driveDb(code));
+  if (known) {
+    await w.pg.guardOff(CENTRAL, async (c) => {
+      await c.query(
+        "insert into public.drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, 'ready') on conflict (drive_code) do nothing",
+        [code, w.pg.host, w.pg.port, driveDb(code)],
+      );
+    });
+  } else {
+    await createDriveDatabase({ code }, { url: w.pg.migratorUrl });
+  }
+  await seedVersion(w, { code, version: 1, ...(edit === undefined ? {} : { edit }) });
+}
+
+// The body of an answer as an object.
+export function bodyOf(res: request.Response): Record<string, unknown> {
+  return res.body as Record<string, unknown>;
+}
+
+// The state of each section of a view, in order.
+export function statesOf(res: request.Response): string[] {
+  return (bodyOf(res).sections as { state: string }[]).map((section) => section.state);
+}
+
+// A draft_invalid answer: 422, and the items { path, fieldId, code, params } in order.
+export function expectInvalid(
+  res: request.Response,
+  items: { fieldId: string; code: string; params?: Record<string, unknown>; path?: string }[],
+): void {
+  expect(res.status, res.text).toBe(422);
+  expect(res.body).toStrictEqual({
+    error: 'draft_invalid',
+    fields: items.map((item) => ({
+      path: item.path ?? `values.${item.fieldId}`,
+      fieldId: item.fieldId,
+      code: item.code,
+      params: item.params ?? {},
+    })),
+    requestId: res.headers['x-request-id'],
+  });
+}
+
+// A new account with a complete profile and its draft in a drive (201).
+export async function withDraft(
+  w: ProfileWorld,
+  c: ApiApp,
+  values: CandValues,
+  code = 'wbp_cons_2024',
+): Promise<Cand> {
+  const made = await cand(w, c, values);
+  const res = await start(c, made.cookie, code);
+  expect(res.status, res.text).toBe(201);
+  return made;
+}
+
+// Registers the hooks of the test file (see useDriveListWorld). Before each test: no draft in a
+// drive database, and the watermark of the audit tables of each drive database.
+export function useDraftWorld(): () => ProfileWorld {
+  const saved = process.env.CENTRAL_DATABASE_URL;
+  let pgWorld: ProfileWorld['pg'] | undefined;
+  const world = useDriveListWorld({
+    async beforeTest(pg) {
+      pgWorld = pg;
+      process.env.CENTRAL_DATABASE_URL = pg.appUrl;
+    },
+  });
+
+  beforeEach(async () => {
+    if (pgWorld === undefined) throw new Error('the draft world did not start');
+    const pg = pgWorld;
+    watermarks.clear();
+    for (const database of await driveDatabases({ pg })) {
+      await pg.guardOff(database, async (c) => {
+        await c.query('delete from public.application_draft');
+        watermarks.set(database, await watermarkOf(c));
+      });
+    }
+  });
+
+  afterAll(() => {
+    if (saved === undefined) delete process.env.CENTRAL_DATABASE_URL;
+    else process.env.CENTRAL_DATABASE_URL = saved;
+  });
+
+  return world;
+}
