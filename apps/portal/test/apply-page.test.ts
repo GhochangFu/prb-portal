@@ -197,6 +197,41 @@ describe('the states of the application page with no form', () => {
     expect(client.startDraft).not.toHaveBeenCalled();
   });
 
+  it('R1-14 review: a drive database that is down gives the try-again text on load, start and save', async () => {
+    const TEXT =
+      'The applications of this drive are not available just now. Try again in a few minutes.';
+    loadDraft.mockResolvedValue({ status: 'unavailable' });
+    const loaded = show(await applyPage('en', CODE, undefined));
+    expect(loaded.container.textContent).toContain(TEXT);
+    expect(loaded.container.querySelector('form')).toBeNull();
+    const bn = show(await applyPage('bn', CODE, undefined));
+    expect(bn.container.textContent).toContain(
+      'এই নিয়োগের আবেদন এখন পাওয়া যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।',
+    );
+    cleanup();
+
+    loadDraft.mockResolvedValue({ status: 'ok', value: draftView() });
+    vi.mocked(client.saveDraftSection).mockResolvedValue({ status: 'unavailable' });
+    const view = show(await applyPage('en', CODE, undefined));
+    const form = view.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(view.container.textContent).toContain(TEXT);
+    });
+    expect(view.container.textContent).not.toContain('We could not save this step.');
+    cleanup();
+
+    loadDraft.mockResolvedValue({ status: 'draft_not_found' });
+    loadDrives.mockResolvedValue({ status: 'ok', value: { drives: [driveItem()] } });
+    vi.mocked(client.startDraft).mockResolvedValue({ status: 'unavailable' });
+    const start = show(await applyPage('en', CODE, undefined));
+    fireEvent.click(start.getByRole('button', { name: 'Start application' }));
+    await waitFor(() => {
+      expect(start.container.textContent).toContain(TEXT);
+    });
+  });
+
   it('TC-R1-14-62 (page) (gate) a save refused with profile_incomplete: the sections and the link to the profile', async () => {
     loadDraft.mockResolvedValue({ status: 'ok', value: draftView() });
     vi.mocked(client.saveDraftSection).mockResolvedValue({

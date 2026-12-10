@@ -202,7 +202,7 @@ describe('the access checks of the application draft routes', () => {
     expect(await driveRows(w, DBW, 'application_draft')).toHaveLength(2);
   });
 
-  it('TC-R1-14-46 an error of a database or of Redis gives 500 with no detail', async () => {
+  it('TC-R1-14-46 a drive database that is down gives 503; another error of a database or of Redis gives 500 with no detail', async () => {
     const w = world();
     setClock(w, T1);
     const c = await w.c();
@@ -234,6 +234,23 @@ describe('the access checks of the application draft routes', () => {
     };
 
     // (a) The drive database is not reachable: its registry row has a closed port (a new app).
+    // Review nit 1: a coded 503 drive_unavailable, and 1 log line with no address.
+    const unavailable = async (app: ApiApp): Promise<void> => {
+      for (const res of await Promise.all(both(app))) {
+        expectError(res, 503, 'drive_unavailable');
+        const lines = eventsOf(app, 'application_draft_unavailable').filter(
+          (line) => line.requestId === res.headers['x-request-id'],
+        );
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatchObject({ accountId: p1.id, driveCode: DBW });
+        const line = JSON.stringify(lines[0]);
+        for (const part of [...forbidden, '127.0.0.1', 'localhost', 'password', 'port']) {
+          expect(res.text).not.toContain(part);
+          expect(line).not.toContain(part);
+        }
+        expect(eventsOf(app, 'application_draft_failed')).toHaveLength(0);
+      }
+    };
     const port = await w.central(
       async (client) =>
         (
@@ -247,7 +264,7 @@ describe('the access checks of the application draft routes', () => {
     );
     try {
       const fresh = await w.c();
-      await failed(fresh);
+      await unavailable(fresh);
     } finally {
       await w.pg.guardOff('prb_central', (client) =>
         client.query(

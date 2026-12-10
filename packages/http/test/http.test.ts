@@ -129,6 +129,24 @@ describe('@prb/http', () => {
     expect(logs.lines).toEqual([]);
   });
 
+  it('R1-14 review: a coded 503 drive_unavailable keeps its status and code, with no error log', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const { host, sent } = hostOf('req-9');
+    filter.catch(new CodedHttpException(503, 'drive_unavailable', { retryAfterSeconds: 30 }), host);
+    expect(sent).toEqual({
+      status: 503,
+      headers: { 'Retry-After': '30' },
+      body: { error: 'drive_unavailable', requestId: 'req-9' },
+    });
+    expect(logs.lines).toEqual([]);
+    // Another 5xx stays 500 internal_error with an error log.
+    const other = hostOf('req-10');
+    filter.catch(new Error('boom'), other.host);
+    expect(other.sent.status).toBe(500);
+    expect(other.sent.body).toEqual({ error: 'internal_error', requestId: 'req-10' });
+  });
+
   it('R1-12 base: profile_invalid has fields, each other error has only error and requestId', () => {
     const logs = new LogCapture();
     const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));

@@ -58,6 +58,13 @@ describe('the server read of the draft', () => {
     expect(await loadDraft(TOKEN, CODE)).toStrictEqual({ status: 'draft_not_found' });
   });
 
+  it('R1-14 review: 503 drive_unavailable gives unavailable; another 503 throws', async () => {
+    fetchMock.mockResolvedValueOnce(answer(503, { error: 'drive_unavailable', requestId: 'r' }));
+    expect(await loadDraft(TOKEN, CODE)).toStrictEqual({ status: 'unavailable' });
+    fetchMock.mockResolvedValueOnce(answer(503, { error: 'internal_error', requestId: 'r' }));
+    await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_503');
+  });
+
   it('TC-R1-14-61 (api) each other status, another 404 body and an answer of another shape throw', async () => {
     fetchMock.mockResolvedValueOnce(answer(500, { error: 'internal_error', requestId: 'r' }));
     await expect(loadDraft(TOKEN, CODE)).rejects.toThrow('candidate_api_500');
@@ -140,6 +147,8 @@ describe('the start of a draft in the browser', () => {
     }
     answerAll(401, { error: 'unauthorized', requestId: 'r' });
     await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'unauthorized' });
+    answerAll(503, { error: 'drive_unavailable', requestId: 'r' });
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'unavailable' });
     for (const [status, error] of [
       [409, 'draft_changed'],
       [400, 'bad_request'],
@@ -203,6 +212,10 @@ describe('the save of a section in the browser', () => {
     answerAll(401, { error: 'unauthorized', requestId: 'r' });
     await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
       status: 'unauthorized',
+    });
+    answerAll(503, { error: 'drive_unavailable', requestId: 'r' });
+    await expect(saveDraftSection(CODE, 'service', BODY)).resolves.toStrictEqual({
+      status: 'unavailable',
     });
     for (const [status, body] of [
       [200, { ...draftView(), version: 0 }],
