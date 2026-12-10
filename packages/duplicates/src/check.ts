@@ -109,14 +109,21 @@ export async function checkWorkItem(
   }
 }
 
-// 1 batch: the pending work items, in the order of id, each in its own transaction.
-export async function runDuplicateCheck(deps: DuplicateCheckDeps): Promise<DuplicateCheckRun> {
-  const work = await pendingWork(deps.db, deps.batchSize ?? DUPLICATE_CHECK_BATCH);
+// 1 batch: the pending work items, in the order of id, each in its own transaction. `passed`
+// holds the IDs of the items that failed or that another run had in this job run: the batch does
+// not take them again, and it adds its own such items to the set. So items that fail each time do
+// not block the newer items; the next job run (a new set) tries them again.
+export async function runDuplicateCheck(
+  deps: DuplicateCheckDeps,
+  passed: Set<string> = new Set(),
+): Promise<DuplicateCheckRun> {
+  const work = await pendingWork(deps.db, deps.batchSize ?? DUPLICATE_CHECK_BATCH, [...passed]);
   const run: DuplicateCheckRun = { processed: 0, skipped: 0, failed: 0, entries: 0 };
   for (const item of work) {
     const { result, entries } = await checkWorkItem(deps, item);
     run[result] += 1;
     run.entries += entries;
+    if (result !== 'processed') passed.add(item.id);
   }
   if (run.processed + run.failed > 0) {
     deps.logger.info({ event: 'duplicate_check_run', ...run }, 'duplicate check run');

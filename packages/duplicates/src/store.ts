@@ -241,11 +241,18 @@ export async function linkedAccountsOf(db: Db, accountId: string): Promise<strin
   return result.rows.map((row) => row.id);
 }
 
-// The work items that are not processed, in the order of id.
-export async function pendingWork(db: Db, limit: number): Promise<WorkItem[]> {
-  const result = await sql<{ id: string; account_id: string }>`select id::text as id,
-      account_id::text as account_id
-    from public.duplicate_check_work where processed_at is null order by id
+// The work items that are not processed, in the order of the number id, without the items of
+// `skip` (the items that failed or that another run had in this job run).
+export async function pendingWork(
+  db: Db,
+  limit: number,
+  skip: readonly string[] = [],
+): Promise<WorkItem[]> {
+  const result = await sql<{ id: string; account_id: string }>`select w.id::text as id,
+      w.account_id::text as account_id
+    from public.duplicate_check_work w
+    where w.processed_at is null and w.id <> all(${skip}::bigint[])
+    order by w.id
     limit ${limit}`.execute(db);
   return result.rows.map((row) => ({ id: row.id, accountId: row.account_id }));
 }
