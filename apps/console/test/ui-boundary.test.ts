@@ -33,6 +33,9 @@ function tokenNames(): string[] {
   return names;
 }
 
+// The only files that call the admin group (R1-24): the console server and the browser code.
+const ADMIN_API_FILES = ['lib/admin-api.server.ts', 'lib/admin-api.client.ts'];
+
 describe('UI boundary of the console', () => {
   it('TC-R1-38-89 (console) uses @prb/ui for the tokens and the rb- styles, and fetches nothing', () => {
     const pkg = JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8')) as {
@@ -60,7 +63,8 @@ describe('UI boundary of the console', () => {
       const text = readFileSync(file, 'utf8');
       const name = relative(appRoot, file);
       expect(text, name).not.toContain('@prb/ui/fixtures');
-      expect(text, name).not.toContain('fetch(');
+      // R1-24: only the 2 files of the calls to the admin group fetch (planner decision D1).
+      if (!ADMIN_API_FILES.includes(name)) expect(text, name).not.toContain('fetch(');
       expect(text, name).not.toContain('XMLHttpRequest');
       expect(text, name).not.toMatch(/ExamID|examId/);
     }

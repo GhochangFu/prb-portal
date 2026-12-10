@@ -18,10 +18,12 @@ describe('security headers', () => {
     expect(headers['Referrer-Policy']).toBe('same-origin');
     expect(headers['Strict-Transport-Security']).toMatch(/max-age=\d{8,}/);
 
-    const policies = [1, 2].map(() => {
-      const res = proxy(new NextRequest('http://localhost/'));
-      return res.headers.get('Content-Security-Policy') ?? '';
-    });
+    const policies = await Promise.all(
+      [1, 2].map(async () => {
+        const res = await proxy(new NextRequest('http://localhost/'));
+        return res.headers.get('Content-Security-Policy') ?? '';
+      }),
+    );
     const nonces = policies.map((csp) => /'nonce-([^']+)'/.exec(csp)?.[1]);
     for (const csp of policies) {
       expect(csp).toContain("default-src 'self'");

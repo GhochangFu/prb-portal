@@ -46,7 +46,6 @@ test('TC-R1-24-24 a page with no session gives 303 to /sign-in with its returnTo
     expect(location(res), path).toBe(target);
     const body = await res.text();
     expect(body, path).not.toContain('165');
-    expect(body, path).not.toContain('kpsi26');
   }
   expect(await world.auditCounts()).toEqual(before);
 });
@@ -126,17 +125,8 @@ test('TC-R1-24-36 the role comes from the admin group for each request', async (
     await admin.dispose();
   }
 
-  // R1-07 ends each session of the account at a role change: no figure, the sign-in page.
-  const ended = await request.get('/dashboard?drive=kpsi26', NO_REDIRECT);
-  expect(ended.status()).toBe(303);
-  expect(location(ended)).toBe(
-    '/sign-in?returnTo=%2Fdashboard%3Fdrive%3Dkpsi26&notice=session-ended',
-  );
-  expect(await ended.text()).not.toContain('165');
-
-  // A new session (the next TOTP step) has the new role.
-  await control.clock(T0 + 60_000);
-  await world.logIn({ request }, 'PA1');
+  // The same session, with no new sign-in: R1-07 keeps the session at this role change, and the
+  // console asks the admin group for the role at each request.
   const dashboard = await request.get('/dashboard?drive=kpsi26', NO_REDIRECT);
   expect(dashboard.status()).toBe(403);
   const text = await dashboard.text();

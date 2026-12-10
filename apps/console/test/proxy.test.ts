@@ -128,6 +128,8 @@ describe('proxy.ts: the session check', () => {
     for (const path of [
       '/fonts/public-sans-latin-400-normal.woff2',
       '/logo/wbprb-logo.png',
+      '/fonts',
+      '/logo',
       '/api/health',
       '/display',
     ]) {
@@ -207,6 +209,27 @@ describe('proxy.ts: the session check', () => {
       expect(new URL(getRewrittenUrl(res) ?? '').pathname, path).not.toMatch(/^\/view\/./);
     }
     expect(getMeMock).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-24-34 (proxy) the second run for the target of a rewrite keeps the headers of the first run', async () => {
+    getMeMock.mockResolvedValue(me(PU1));
+    const first = await proxy(request('/dashboard', { cookies: session }));
+    const mark = pageHeader(first, 'x-prb-rewrite');
+    expect(mark).toMatch(UUID);
+    expect(decodeStaff(pageHeader(first, 'x-prb-staff'))).toEqual(PU1);
+    const second = await proxy(
+      request('/view/no-access', { cookies: session, headers: { 'x-prb-rewrite': mark ?? '' } }),
+    );
+    expect(isNext(second)).toBe(true);
+    expect(isRewrite(second)).toBe(false);
+    expect(getMeMock).toHaveBeenCalledTimes(1);
+    // A browser cannot send the mark: a wrong value is removed and the request is checked.
+    const spoofed = await proxy(
+      request('/dashboard', { cookies: session, headers: { 'x-prb-rewrite': 'x' } }),
+    );
+    expect(spoofed.status).toBe(403);
+    expect(pageHeader(spoofed, 'x-prb-rewrite')).toBe(mark);
+    expect(getMeMock).toHaveBeenCalledTimes(2);
   });
 
   it('TC-R1-24-36 (proxy) the role comes from the admin group for each request', async () => {

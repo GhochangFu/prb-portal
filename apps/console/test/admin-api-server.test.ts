@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { Forward } from '../lib/request-info.js';
 
 const ADMIN_API_URL = 'http://api-internal.test:3101';
@@ -15,13 +15,15 @@ async function load(): Promise<typeof import('../lib/admin-api.server.js')> {
   return import('../lib/admin-api.server.js');
 }
 
+type StdoutSpy = MockInstance<typeof process.stdout.write>;
+
 // The log lines that the module wrote to standard output in the test.
-function logLines(spy: ReturnType<typeof vi.spyOn>): Record<string, unknown>[] {
+function logLines(spy: StdoutSpy): Record<string, unknown>[] {
   return spy.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>);
 }
 
 describe('calls of the console server to the admin group', () => {
-  let stdout: ReturnType<typeof vi.spyOn>;
+  let stdout: StdoutSpy;
 
   beforeEach(() => {
     vi.stubEnv('ADMIN_API_URL', ADMIN_API_URL);

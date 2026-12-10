@@ -27,8 +27,16 @@ test('TC-R1-38-09 (console) serves the 8 font files and 3 licenses of the packag
     '/fonts/noto-sans-devanagari-devanagari-400-normal.woff2',
     '/fonts/',
   ]) {
-    const res = await request.get(path);
-    expect(res.status(), path).toBe(404);
+    // The URL parser makes /fonts/%2e%2e/package.json the path /package.json: a session page,
+    // so the console sends the browser to the sign-in page (R1-24).
+    const up = path.includes('%2e%2e');
+    const res = await request.get(path, up ? { maxRedirects: 0 } : {});
+    if (up) {
+      expect(res.status(), path).toBe(303);
+      expect(res.headers()['location'], path).toBe('/sign-in?returnTo=%2Fpackage.json');
+    } else {
+      expect(res.status(), path).toBe(404);
+    }
     // The 404 page names the requested path, but no file of the folder and no file content.
     const body = await res.text();
     for (const name of [...FONT_FILES, ...LICENSE_FILES]) expect(body, path).not.toContain(name);

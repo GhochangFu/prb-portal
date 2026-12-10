@@ -35,7 +35,6 @@ function sourceFiles(): { name: string; text: string }[] {
 const FORBIDDEN = [
   'DATABASE_URL',
   'REDIS_URL',
-  'STAFF_',
   "from 'pg'",
   "from 'kysely'",
   "from 'ioredis'",
@@ -43,6 +42,9 @@ const FORBIDDEN = [
   // The root entry of @prb/staff has the store and the password hasher (D12).
   "from '@prb/staff'",
 ];
+// The settings STAFF_* of the admin group (R1-07). The console has the names STAFF_COOKIE and
+// STAFF_HEADER of its own: they are not settings.
+const STAFF_SETTING = /\bSTAFF_(SESSION|TOTP|PENDING|LOGIN|FIRST)_[A-Z_]+/;
 // The only files that read process.env.
 const ENV_FILES = ['lib/console-env.ts', 'app/display/route.ts'];
 
@@ -62,6 +64,7 @@ describe('boundaries of the console', () => {
       for (const text of FORBIDDEN) {
         expect(file.text.includes(text), `${file.name} contains ${text}`).toBe(false);
       }
+      expect(STAFF_SETTING.test(file.text), `${file.name} names a STAFF_ setting`).toBe(false);
       expect(file.text.includes('NEXT_PUBLIC_'), `${file.name} contains NEXT_PUBLIC_`).toBe(false);
       if (!ENV_FILES.includes(file.name)) {
         expect(file.text.includes('process.env'), `${file.name} reads process.env`).toBe(false);

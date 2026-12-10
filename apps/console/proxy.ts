@@ -1,4 +1,21 @@
+// The proxy of the console (Next.js 16.4, Node.js runtime): the security headers of each answer
+// and the session check of each page request (R1-24 planner decisions D1 and D4). The console
+// decides no permission alone: for each page request it asks the admin group (GET /admin/v1/me),
+// and the admin group checks each call of the page again.
+import { CONSOLE_FUNCTIONS } from '@prb/ui';
 import { type NextRequest, NextResponse } from 'next/server';
+import { getMe, type MeView } from './lib/admin-api.server';
+import { BUILT_FUNCTIONS, consoleNavigation } from './lib/navigation';
+import {
+  clientIpOf,
+  PENDING_COOKIE,
+  STAFF_COOKIE,
+  TOKEN_PATTERN,
+  type Forward,
+} from './lib/request-info';
+import { readReturnTo } from './lib/return-to';
+import { encodeStaff, REQUEST_ID_HEADER, STAFF_HEADER } from './lib/staff-context';
+import { unavailablePage } from './lib/status-page';
 
 // Content-Security-Policy with a new nonce for each request (design §16). Next.js reads the
 // policy from the request header and puts the nonce on its own scripts.
@@ -17,18 +34,176 @@ function buildCsp(nonce: string): string {
   ].join('; ');
 }
 
-export function proxy(request: NextRequest): NextResponse {
+// The paths that need no session: the health route, the display settings (R1-38), the public
+// files (fonts and logo, and their folders: a 404) and the internal paths of Next.js that the
+// matcher does not exclude.
+const OPEN_PATHS = new Set(['/api/health', '/display', '/fonts', '/logo']);
+const OPEN_PREFIXES = ['/fonts/', '/logo/', '/_next/', '/__nextjs'];
+// The cleared session cookie (the attributes of R1-07).
+const CLEARED_STAFF_COOKIE = `${STAFF_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+// A rewrite target with no page: the 404 page (a browser cannot open a status page).
+const NO_PAGE = '/view';
+// Next.js 16.4 runs the proxy again for the target of a rewrite, with the request headers of
+// the rewrite. This header marks that second run: its value is new in each process, so a browser
+// cannot send it, and the proxy removes any other value.
+const REWRITE_HEADER = 'x-prb-rewrite';
+const REWRITE_MARK = crypto.randomUUID();
+
+interface Context {
+  request: NextRequest;
+  requestId: string;
+  csp: string;
+  headers: Headers; // the request headers for the page
+}
+
+// The headers of each answer of the proxy.
+function finish(response: NextResponse, context: Context): NextResponse {
+  response.headers.set('Content-Security-Policy', context.csp);
+  response.headers.set('X-Request-Id', context.requestId);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
+function next(context: Context): NextResponse {
+  return finish(NextResponse.next({ request: { headers: context.headers } }), context);
+}
+
+function seeOther(context: Context, target: string, clearCookie = false): NextResponse {
+  const response = NextResponse.redirect(new URL(target, context.request.url), 303);
+  if (clearCookie) response.headers.append('Set-Cookie', CLEARED_STAFF_COOKIE);
+  return finish(response, context);
+}
+
+// The page of a path with no page for the browser, or the 403 page. The status of a rewrite is
+// not kept by Next.js 16.4 for an App Router page: /view/no-access calls forbidden() (status 403).
+function rewrite(context: Context, path: string, status?: number): NextResponse {
+  return finish(
+    NextResponse.rewrite(new URL(path, context.request.url), {
+      ...(status === undefined ? {} : { status }),
+      request: { headers: withMark(context.headers) },
+    }),
+    context,
+  );
+}
+
+function withMark(headers: Headers): Headers {
+  const marked = new Headers(headers);
+  marked.set(REWRITE_HEADER, REWRITE_MARK);
+  return marked;
+}
+
+// The second run for the target of a rewrite: the first run checked the request and set the
+// headers of the page, so the page gets them as they are.
+function rewritten(request: NextRequest): NextResponse {
+  const response = NextResponse.next();
+  response.headers.set(
+    'Content-Security-Policy',
+    request.headers.get('content-security-policy') ?? '',
+  );
+  response.headers.set('X-Request-Id', request.headers.get(REQUEST_ID_HEADER) ?? '');
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
+function unavailable(context: Context): NextResponse {
+  return finish(
+    new NextResponse(unavailablePage(context.requestId), {
+      status: 503,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    }),
+    context,
+  );
+}
+
+function cookieToken(request: NextRequest, name: string): string | undefined {
+  const value = request.cookies.get(name)?.value;
+  return value !== undefined && TOKEN_PATTERN.test(value) ? value : undefined;
+}
+
+// The key of a built function whose page holds the path, or undefined.
+function functionOf(pathname: string): string | undefined {
+  return CONSOLE_FUNCTIONS.find(
+    (f) =>
+      BUILT_FUNCTIONS.includes(f.key) && (pathname === f.href || pathname.startsWith(`${f.href}/`)),
+  )?.key;
+}
+
+// A session page: the session cookie, then the staff member from the admin group.
+async function sessionPage(context: Context, forward: Forward): Promise<NextResponse> {
+  const { request } = context;
+  const { pathname, search } = request.nextUrl;
+  const target = `/sign-in?returnTo=${encodeURIComponent(readReturnTo(pathname + search))}`;
+  const raw = request.cookies.get(STAFF_COOKIE)?.value;
+  if (raw === undefined) return seeOther(context, target);
+  const token = cookieToken(request, STAFF_COOKIE);
+  if (token === undefined) return seeOther(context, `${target}&notice=session-ended`, true);
+
+  const loaded = await getMe(token, forward);
+  if (loaded.status === 'unauthorized') {
+    return seeOther(context, `${target}&notice=session-ended`, true);
+  }
+  if (loaded.status !== 'ok') return unavailable(context);
+  const me: MeView = loaded.value;
+  if (me.passwordMustChange && pathname !== '/account/password' && pathname !== '/sign-out') {
+    return seeOther(context, '/account/password');
+  }
+  const key = functionOf(pathname);
+  if (key !== undefined && !consoleNavigation(me, BUILT_FUNCTIONS).some((item) => item === key)) {
+    context.headers.set(STAFF_HEADER, encodeStaff(me));
+    return rewrite(context, '/view/no-access', 403);
+  }
+  context.headers.set(STAFF_HEADER, encodeStaff(me));
+  return next(context);
+}
+
+export async function proxy(request: NextRequest): Promise<NextResponse> {
+  if (request.headers.get(REWRITE_HEADER) === REWRITE_MARK) return rewritten(request);
+  const requestId = crypto.randomUUID();
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const csp = buildCsp(nonce);
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-nonce', nonce);
-  requestHeaders.set('Content-Security-Policy', csp);
+  const headers = new Headers(request.headers);
+  // Only the proxy sets these 2 headers: a value of the browser never reaches a page.
+  headers.delete(STAFF_HEADER);
+  headers.delete(REQUEST_ID_HEADER);
+  headers.delete(REWRITE_HEADER);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  headers.set('x-nonce', nonce);
+  headers.set('Content-Security-Policy', csp);
   // The path and query of the page, for the root layout (the returnTo of the display settings).
-  // `set` replaces a value that the browser sent.
-  requestHeaders.set('x-prb-path', request.nextUrl.pathname + request.nextUrl.search);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
-  response.headers.set('Content-Security-Policy', csp);
-  return response;
+  headers.set('x-prb-path', request.nextUrl.pathname + request.nextUrl.search);
+  const context: Context = { request, requestId, csp, headers };
+
+  const client = clientIpOf(request.headers.get('x-forwarded-for'));
+  if (!client.ok) return finish(new NextResponse(null, { status: 400 }), context);
+
+  const { pathname } = request.nextUrl;
+  if (
+    (request.method !== 'GET' && request.method !== 'HEAD') ||
+    OPEN_PATHS.has(pathname) ||
+    OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  ) {
+    return next(context);
+  }
+  if (pathname.startsWith('/view/')) return rewrite(context, NO_PAGE);
+  if (pathname === '/sign-in') return next(context);
+  if (pathname === '/sign-in/code' || pathname === '/sign-in/set-up') {
+    if (cookieToken(request, PENDING_COOKIE) === undefined) return seeOther(context, '/sign-in');
+    return next(context);
+  }
+  if (pathname === '/sign-in/recovery-codes') {
+    if (
+      cookieToken(request, PENDING_COOKIE) === undefined &&
+      cookieToken(request, STAFF_COOKIE) === undefined
+    ) {
+      return seeOther(context, '/sign-in');
+    }
+    return next(context);
+  }
+  return sessionPage(context, {
+    ip: client.ip,
+    userAgent: request.headers.get('user-agent') ?? undefined,
+    requestId,
+  });
 }
 
 export const config = {
