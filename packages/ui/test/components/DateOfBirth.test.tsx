@@ -79,6 +79,45 @@ describe('DateOfBirth', () => {
     expect(all(root, '.rb-age')).toHaveLength(0);
   });
 
+  it('TC-R1-14-64 (gate) a hint shows under the legend and the fieldset is described by it, hint first', () => {
+    const { root } = renderDom(
+      <DateOfBirth
+        id="msp_from"
+        legend="Military service from"
+        hint="The first day of the service."
+        error="Enter a real date"
+      />,
+    );
+    const hint = one(root, '.rb-hint');
+    expect(text(hint)).toBe('The first day of the service.');
+    expect(hint.id).toBe('msp_from-hint');
+    expect(isAfter(one(root, 'legend'), hint)).toBe(true);
+    expect(isAfter(hint, one(root, '.rb-dob'))).toBe(true);
+    expect(one(root, 'fieldset').getAttribute('aria-describedby')).toBe(
+      'msp_from-hint msp_from-error',
+    );
+    const plain = renderDom(<DateOfBirth id="d" legend="Date" hint="A hint" />).root;
+    expect(one(plain, 'fieldset').getAttribute('aria-describedby')).toBe('d-hint');
+    const none = renderDom(<DateOfBirth id="d" legend="Date" />).root;
+    expect(all(none, '.rb-hint')).toHaveLength(0);
+    expect(one(none, 'fieldset').hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('TC-R1-14-64 (gate) autoComplete off: a date that is not a birth date has no bday token', () => {
+    const off = renderDom(<DateOfBirth id="d" legend="Date" autoComplete="off" />).root;
+    expect(all(off, '.rb-dob input').map((input) => input.getAttribute('autocomplete'))).toEqual([
+      'off',
+      'off',
+      'off',
+    ]);
+    const birth = renderDom(<DateOfBirth id="d" legend="Date" autoComplete="bday" />).root;
+    expect(all(birth, '.rb-dob input').map((input) => input.getAttribute('autocomplete'))).toEqual([
+      'bday-day',
+      'bday-month',
+      'bday-year',
+    ]);
+  });
+
   it('TC-R1-38-48 (fixture) date-of-birth has no date input', () => {
     for (const lang of ['en', 'bn'] as const) {
       const fixture = formFixtures['date-of-birth'];

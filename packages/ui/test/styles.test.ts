@@ -170,6 +170,14 @@ describe('styles.css', () => {
     expect(rulesWith(rules, '.rb-notice-info')).toEqual([]);
   });
 
+  it('TC-R1-14-64 (gate) a choice label is a target of 48 x 48 px or more, its content centred', () => {
+    const choice = rulesWith(rules, '.rb-choice').filter((rule) => rule.media.length === 0);
+    expect(valueOf(choice, 'min-height')).toBe('var(--control-h)');
+    expect(valueOf(choice, 'min-width')).toBe('var(--control-h)');
+    expect(valueOf(choice, 'align-items')).toBe('center');
+    expect(declaration(':root', '--control-h')).toBe('48px');
+  });
+
   // Owner answer Q2, 2026-12-08: under 60rem the step list is visually hidden, not display:none,
   // so a screen reader still reads it. With the focus inside (a done step link), it shows.
   const phone = (rule: CssRule): boolean => rule.media.some((media) => media.includes('60rem'));

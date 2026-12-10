@@ -31,6 +31,15 @@ describe('paths and page titles', () => {
     expect(pageTitle([], { app: 'portal' })).toBe('WBPRB');
   });
 
+  it('TC-R1-14-59 (gate) pageTitle has the error prefix of the language of the page', () => {
+    expect(pageTitle(['Service', 'Constable'], { error: true, lang: 'en' })).toBe(
+      'Error: Service – Constable – WBPRB',
+    );
+    expect(pageTitle(['পরিষেবা'], { error: true, lang: 'bn' })).toBe('ত্রুটি: পরিষেবা – WBPRB');
+    expect(pageTitle(['পরিষেবা'], { lang: 'bn' })).toBe('পরিষেবা – WBPRB');
+    expect(pageTitle(['Page not found'], { error: true })).toBe('Error: Page not found – WBPRB');
+  });
+
   it('TC-R1-38-16 (safePath) only a path of this site is kept', () => {
     expect(safePath('/bn/profile?tab=2')).toBe('/bn/profile?tab=2');
     // A Location header holds only ASCII: a raw non-ASCII path made `POST /display` give 500. A
