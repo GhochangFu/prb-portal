@@ -21,7 +21,7 @@ import {
   SAFE_METHODS,
   SafeErrorFilter,
 } from '../src/index.js';
-import type { HttpErrorCode } from '../src/index.js';
+import type { HttpErrorCode, HttpFieldError } from '../src/index.js';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -165,6 +165,108 @@ describe('@prb/http', () => {
     filter.catch(new CodedHttpException(422, 'profile_invalid'), bare.host);
     expect(bare.sent.body).toStrictEqual({ error: 'profile_invalid', requestId: 'req-2' });
     expect(logs.lines).toEqual([]);
+  });
+
+  it('TC-R1-14-30 (filter) draft_invalid has fields with path, fieldId, code and params only', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const { host, sent } = hostOf('req-1');
+    filter.catch(
+      new CodedHttpException(422, 'draft_invalid', {
+        fields: [
+          {
+            path: 'values.a',
+            fieldId: 'a',
+            code: 'above_max',
+            params: { max: 40 },
+            value: 'secret',
+          } as HttpFieldError,
+        ],
+      }),
+      host,
+    );
+    expect(sent.status).toBe(422);
+    expect(sent.body).toStrictEqual({
+      error: 'draft_invalid',
+      fields: [{ path: 'values.a', fieldId: 'a', code: 'above_max', params: { max: 40 } }],
+      requestId: 'req-1',
+    });
+    // An item with no fieldId and no params gets '' and {}.
+    const bare = hostOf('req-2');
+    filter.catch(
+      new CodedHttpException(422, 'draft_invalid', {
+        fields: [{ path: 'values', code: 'too_large' }],
+      }),
+      bare.host,
+    );
+    expect(bare.sent.body).toStrictEqual({
+      error: 'draft_invalid',
+      fields: [{ path: 'values', fieldId: '', code: 'too_large', params: {} }],
+      requestId: 'req-2',
+    });
+    expect(logs.lines).toEqual([]);
+  });
+
+  it('TC-R1-14-30 (filter) profile_incomplete has missingSections', () => {
+    const filter = new SafeErrorFilter(
+      createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
+    );
+    const { host, sent } = hostOf('req-1');
+    filter.catch(
+      new CodedHttpException(409, 'profile_incomplete', { missingSections: ['address'] }),
+      host,
+    );
+    expect(sent.status).toBe(409);
+    expect(sent.body).toStrictEqual({
+      error: 'profile_incomplete',
+      missingSections: ['address'],
+      requestId: 'req-1',
+    });
+    // Another code has no missingSections, also when the exception has them.
+    const other = hostOf('req-2');
+    filter.catch(
+      new CodedHttpException(409, 'not_eligible', { missingSections: ['address'] }),
+      other.host,
+    );
+    expect(other.sent.body).toStrictEqual({ error: 'not_eligible', requestId: 'req-2' });
+  });
+
+  it('TC-R1-14-30 (filter) the other new codes give only error and requestId with their status', () => {
+    const filter = new SafeErrorFilter(
+      createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
+    );
+    const fields = [{ path: 'values.a', fieldId: 'a', code: 'required' }];
+    const codes: [number, HttpErrorCode][] = [
+      [404, 'section_not_found'],
+      [404, 'draft_not_found'],
+      [409, 'drive_not_open'],
+      [409, 'not_eligible'],
+      [409, 'draft_changed'],
+    ];
+    for (const [status, code] of codes) {
+      const { host, sent } = hostOf(`req-${code}`);
+      filter.catch(new CodedHttpException(status, code, { fields }), host);
+      expect(sent.status, code).toBe(status);
+      expect(sent.body, code).toStrictEqual({ error: code, requestId: `req-${code}` });
+    }
+  });
+
+  it('TC-R1-14-30 (filter) profile_invalid with fieldId and params in an item still gives only path and code', () => {
+    const filter = new SafeErrorFilter(
+      createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
+    );
+    const { host, sent } = hostOf('req-1');
+    filter.catch(
+      new CodedHttpException(422, 'profile_invalid', {
+        fields: [{ path: 'a.b', fieldId: 'b', code: 'required', params: { max: 1 } }],
+      }),
+      host,
+    );
+    expect(sent.body).toStrictEqual({
+      error: 'profile_invalid',
+      fields: [{ path: 'a.b', code: 'required' }],
+      requestId: 'req-1',
+    });
   });
 
   it('TC-R1-05-79 the filter gives an Error 500 with no message or stack', () => {
