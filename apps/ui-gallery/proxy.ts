@@ -52,13 +52,7 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  // No `missing` on the prefetch headers: a client sets them as it likes, and a page that
+  // skips the proxy loses the CSP and no-store (TC-R1-44-77, as R1-24 did for the console).
+  matcher: [{ source: '/((?!_next/static|_next/image|favicon.ico).*)' }],
 };
