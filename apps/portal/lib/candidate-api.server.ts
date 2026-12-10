@@ -2,6 +2,7 @@
 // lib/candidate-api.client.ts are the only files of the portal that call C. Each call sends only
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
 import 'server-only';
+import type { DriveListResponse } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import { candidateApiUrl } from './portal-env';
 
@@ -41,4 +42,14 @@ export async function loadAccount(
   if (loaded.status !== 'ok') return loaded;
   const { registrationNumber } = loaded.value as { registrationNumber: string };
   return { status: 'ok', value: { registrationNumber } };
+}
+
+/** GET /candidate/v1/drives (R1-13): the drives with the eligibility of the profile. */
+export async function loadDrives(
+  sessionToken: string | undefined,
+): Promise<Loaded<DriveListResponse>> {
+  const loaded = await load('/candidate/v1/drives', sessionToken);
+  return loaded.status === 'ok'
+    ? { status: 'ok', value: loaded.value as DriveListResponse }
+    : loaded;
 }

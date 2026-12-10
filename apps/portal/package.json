@@ -14,6 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@prb/eligibility": "workspace:*",
     "@prb/profile": "workspace:*",
     "@prb/ui": "workspace:*",
     "next": "^16.4.6",
@@ -27,6 +28,7 @@
     "@prb/audit": "workspace:*",
     "@prb/bot-check": "workspace:*",
     "@prb/db": "workspace:*",
+    "@prb/drive-config": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/test-world": "workspace:*",
     "@prb/testing": "workspace:*",

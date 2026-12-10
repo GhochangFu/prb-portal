@@ -301,6 +301,9 @@ importers:
 
   apps/portal:
     dependencies:
+      '@prb/eligibility':
+        specifier: workspace:*
+        version: link:../../packages/eligibility
       '@prb/profile':
         specifier: workspace:*
         version: link:../../packages/profile
@@ -335,6 +338,9 @@ importers:
       '@prb/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../../packages/drive-config
       '@prb/notify':
         specifier: workspace:*
         version: link:../../packages/notify
