@@ -421,6 +421,29 @@ export async function fullDraft(c: ApiApp, cookie: string): Promise<request.Resp
   return last;
 }
 
+// The draft of an account in a drive, with the current version: each save sends it, and a 200
+// takes the new version of the answer.
+export interface DraftSaver {
+  version: number;
+  start(): Promise<request.Response>;
+  read(): Promise<request.Response>;
+  save(section: string, values: unknown): Promise<request.Response>;
+}
+
+export function saverOf(c: ApiApp, cookie: string, code: string): DraftSaver {
+  const saver: DraftSaver = {
+    version: 1,
+    start: () => start(c, cookie, code),
+    read: () => readDraft(c, cookie, code),
+    async save(section, values) {
+      const res = await saveSection(c, cookie, code, section, saver.version, values);
+      if (res.status === 200) saver.version = (res.body as { version: number }).version;
+      return res;
+    },
+  };
+  return saver;
+}
+
 // Registers the hooks of the test file (see useDriveListWorld). Before each test: no draft in a
 // drive database, and the watermark of the audit tables of each drive database.
 export function useDraftWorld(): () => ProfileWorld {
