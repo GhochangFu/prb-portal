@@ -61,7 +61,15 @@ afterAll(async () => {
 
 describe('list of the ready drives (prb_app)', () => {
   it('TC-R1-13-06 (store) lists only a ready drive with a recorded version', async () => {
-    expect(await listReadyDrives(app)).toStrictEqual([{ driveCode: CODE, version: 1 }]);
+    // The highest version of CODE now (1, or 2 when TC-R1-13-07 ran first): no order of the tests.
+    const highest = await withClient(world.admin('prb_central'), async (client) => {
+      const result = await client.query<{ version: number }>(
+        'select max(version) as version from drive_config_version where drive_code = $1',
+        [CODE],
+      );
+      return result.rows[0]?.version;
+    });
+    expect(await listReadyDrives(app)).toStrictEqual([{ driveCode: CODE, version: highest }]);
   });
 
   it('TC-R1-13-07 (store) gives the highest recorded version', async () => {
