@@ -8,20 +8,14 @@
 // and the admin group M with the fake port.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
+import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import {
   DEFAULT_DRIVES_ROOT,
   readDriveFiles,
   recordDriveConfig,
   type DriveFileSet,
 } from '@prb/drive-config';
-import {
-  collectRecheck,
-  planPublish,
-  storeRecheck,
-  type CentralTables,
-  type Trx,
-} from '@prb/drive-config/publish';
+import type { CentralTables } from '@prb/drive-config/publish';
 import {
   CODE,
   corrigendum,
@@ -40,7 +34,6 @@ import type request from 'supertest';
 import { afterAll, beforeEach, expect } from 'vitest';
 import { applicationSourceModule } from '../src/drive-publish/application-source.js';
 import {
-  IPA,
   SEEDS,
   useStaffWorld,
   type ApiApp,
@@ -156,9 +149,8 @@ export interface PublishWorld extends StaffWorld {
   ): Promise<request.Response>;
   // The steps of `P(code, n)` through the routes 5 to 8 with the session of the account (the
   // approval with the stored hash of the version). An answer other than 200 fails the test. The
-  // publish of a corrigendum (a version after a published version) uses the store functions of
-  // @prb/drive-config/publish in withAudit with the account as the actor, until route 8 makes the
-  // re-check list.
+  // publish of a corrigendum (a version after a published version) makes the re-check list with
+  // the fake port (state awaiting_recheck).
   prepareAs(name: PublishName, code: string, version: number): Promise<void>;
   approveAs(name: PublishName, code: string, version: number): Promise<void>;
   publishAs(name: PublishName, code: string, version: number): Promise<void>;
@@ -411,33 +403,6 @@ export function usePublishWorld(): () => PublishWorld {
       return seeded;
     };
 
-    // 1 store step in withAudit with the account as the actor. A refusal fails the test.
-    const step = async (
-      name: PublishName,
-      action: string,
-      code: string,
-      version: number,
-      fn: (trx: Trx) => Promise<{ ok: boolean }>,
-    ): Promise<void> => {
-      const actor = account(name).account;
-      await withAudit(
-        db,
-        {
-          actorId: actor.id,
-          actorRole: actor.role,
-          action,
-          objectType: 'drive_config',
-          objectId: `${code}/${String(version)}`,
-          ip: IPA,
-        },
-        async (trx) => {
-          const result = await fn(trx);
-          if (!result.ok) throw new Error(`${action} refused: ${JSON.stringify(result)}`);
-        },
-        { isolationLevel: 'read committed' },
-      );
-    };
-
     const hashOf = (code: string, version: number): Promise<string> =>
       base.central(async (c) => {
         const result = await c.query<{ content_hash: string }>(
@@ -493,34 +458,7 @@ export function usePublishWorld(): () => PublishWorld {
       async approveAs(name, code, version) {
         await act(name, code, version, 'approve', { contentHash: await hashOf(code, version) });
       },
-      async publishAs(name, code, version) {
-        const actorId = account(name).account.id;
-        const plan = await planPublish(db, { driveCode: code, version });
-        if (!plan.ok) throw new Error(`publish plan refused: ${JSON.stringify(plan)}`);
-        if (plan.kind === 'first') {
-          await act(name, code, version, 'publish', {});
-          return;
-        }
-        const run = await collectRecheck(fake, {
-          driveCode: code,
-          oldConfig: plan.oldConfig,
-          newConfig: plan.newConfig,
-        });
-        const expected =
-          plan.kind === 'renew'
-            ? { kind: 'renew' as const, stored: plan.stored }
-            : { kind: 'corrigendum' as const };
-        await step(name, 'drive_config.published', code, version, (trx) =>
-          storeRecheck(trx, {
-            driveCode: code,
-            version,
-            actorId,
-            now: base.now(),
-            run,
-            expect: expected,
-          }),
-        );
-      },
+      publishAs: (name, code, version) => act(name, code, version, 'publish', {}),
       async P(code, version) {
         await w.prepareAs('SA1', code, version);
         await w.approveAs('SA2', code, version);
