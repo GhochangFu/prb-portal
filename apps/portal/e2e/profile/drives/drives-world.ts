@@ -1,0 +1,138 @@
+// The world of the drive list tests in the browser (R1-13): the fixture `drives` on the `world`
+// fixture of ../fixtures. The 4 drives of drives/ are recorded with recordDriveConfig of
+// @prb/drive-config (D4; a second call records nothing). The test clock is the file `clock` in the
+// temporary directory of the services process (planner decision P13): services.ts gives the
+// candidate group the time of the file, else the real time. The fixture removes the file after each
+// test, so the other profile tests use the real time.
+import { rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { DEFAULT_DRIVES_ROOT, readDriveFiles, recordDriveConfig } from '@prb/drive-config';
+import { testPassword } from '@prb/testing';
+import type { Page } from '@playwright/test';
+import { test as base } from '../fixtures';
+import { readState } from '../state';
+import { ADDR1, ADDR3, EDU1, LANG1, type AccountInput, type ProfileSection } from '../world';
+
+// The clock values of the test-case file.
+export const T1 = '2024-03-10T06:30:00.000Z';
+export const T2 = '2023-09-10T06:30:00.000Z';
+
+// The 4 drives of drives/ (D4).
+export const DRIVE_CODES = ['kp_si_2023', 'kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'] as const;
+
+/** The file of version 1 of a drive of drives/. */
+export function driveFile(code: string): string {
+  return join(DEFAULT_DRIVES_ROOT, code, 'v1.json');
+}
+
+export interface CandValues {
+  dob: string;
+  gender: string;
+  category: string;
+  state: 'IN-WB' | 'IN-AS';
+  /** The sections that the candidate saves, in this order. Default: the 4 sections. */
+  sections?: readonly Exclude<ProfileSection, 'aadhaar'>[];
+}
+
+// P1 to P4 of the test-case file.
+export const P1: CandValues = { dob: '1995-06-15', gender: 'male', category: 'UR', state: 'IN-WB' };
+export const P2: CandValues = {
+  dob: '1995-06-15',
+  gender: 'male',
+  category: 'OBC',
+  state: 'IN-AS',
+};
+export const P3: CandValues = {
+  dob: '1998-06-15',
+  gender: 'female',
+  category: 'UR',
+  state: 'IN-WB',
+};
+
+export interface Drives {
+  /** Writes the clock file: the candidate group then gives this time. */
+  setClock(iso: string): Promise<void>;
+  /** Records the 4 drives of drives/ (a second call records nothing). */
+  seedD4(): Promise<void>;
+  /** A new account with the values, logged in through page.request, with its sections saved. */
+  cand(page: Page, values: CandValues): Promise<AccountInput>;
+}
+
+function stateDir(): string {
+  const dir = readState()?.dir;
+  if (dir === undefined) throw new Error('the setup project of the profile tests did not run');
+  return dir;
+}
+
+function setting(name: string): string {
+  const value = readState()?.env[name];
+  if (value === undefined || value === '') throw new Error(`${name} is not set`);
+  return value;
+}
+
+let candidates = 0;
+
+export const test = base.extend<{ drives: Drives }>({
+  drives: async ({ world }, use) => {
+    const clock = join(stateDir(), 'clock');
+    const drives: Drives = {
+      async setClock(iso) {
+        await writeFile(clock, iso);
+      },
+      async seedD4() {
+        for (const code of DRIVE_CODES) {
+          const files = await readDriveFiles(driveFile(code), DEFAULT_DRIVES_ROOT);
+          if (!files.ok) throw new Error(`no files for ${code}: ${files.code}`);
+          const result = await recordDriveConfig({
+            files: files.files,
+            actor: 'staff-0001',
+            reason: 'R1-13 e2e seed',
+            url: setting('PRB_E2E_MIGRATOR_URL'),
+          });
+          if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
+        }
+      },
+      async cand(page, values) {
+        candidates += 1;
+        const n = String(candidates).padStart(4, '0');
+        const input: AccountInput = {
+          name: 'ANANYA MONDAL',
+          dateOfBirth: values.dob,
+          mobile: `987661${n}`,
+          email: `drive${n}@example.test`,
+          password: testPassword('candidate'),
+        };
+        await world.seedAccount(input);
+        await world.logIn(page, input);
+        const bodies: Record<Exclude<ProfileSection, 'aadhaar'>, Record<string, unknown>> = {
+          personal: {
+            fatherName: 'SUBRATA MONDAL',
+            motherName: 'MITA MONDAL',
+            gender: values.gender,
+            category: values.category,
+          },
+          address: {
+            permanent: values.state === 'IN-WB' ? ADDR1 : ADDR3,
+            communicationSameAsPermanent: true,
+            communication: null,
+          },
+          education: { items: EDU1 },
+          languages: { items: LANG1 },
+        };
+        const sections = values.sections ?? ['personal', 'address', 'education', 'languages'];
+        const api = world.api(page);
+        for (const [version, section] of sections.entries()) {
+          const res = await api.put(section, { version, ...bodies[section] });
+          if (res.status() !== 200) {
+            throw new Error(`cand: ${section} gives ${String(res.status())}`);
+          }
+        }
+        return input;
+      },
+    };
+    await use(drives);
+    await rm(clock, { force: true });
+  },
+});
+
+export { expect } from '@playwright/test';
