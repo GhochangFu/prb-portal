@@ -332,6 +332,7 @@ const ENTRY: VersionEntry = {
   refusalReason: null,
   publishedBy: null,
   publishedAt: null,
+  liveAt: null,
 };
 
 describe('the version table of a drive', () => {
@@ -348,21 +349,63 @@ describe('the version table of a drive', () => {
             preparedBy: { id: 'p2', name: 'RINA DAS' },
             decidedBy: { id: 'p3', name: 'TAPAS GHOSH' },
             publishedAt: '2026-12-08T04:30:00.000Z',
+            liveAt: '2026-12-08T04:30:00.000Z',
           },
         ]}
       />,
     );
     expect(bodyRows(html)).toEqual([
-      ['View version 2', 'Prepared', 'সৌরভ পাল', 'None', 'Not published'],
+      ['View version 2', 'Prepared', 'সৌরভ পাল', 'None', 'None', 'None'],
       [
         'View version 1',
         'Published',
         'RINA DAS',
         'TAPAS GHOSH',
         '8 December 2026, 10:00:00 am IST',
+        '8 December 2026, 10:00:00 am IST',
       ],
     ]);
     expect(html).toContain('<span lang="bn">সৌরভ পাল</span>');
     expect(html).toContain('<a href="/drives/kp_cons_2024/versions/2">View version 2</a>');
+  });
+
+  it('TC-R1-29-89 (cells) the time of the publish request and the live time are 2 facts', () => {
+    const html = renderToStaticMarkup(
+      <VersionTable
+        code="kp_cons_2024"
+        versions={[
+          {
+            ...ENTRY,
+            version: 2,
+            state: 'awaiting_recheck',
+            publishedBy: { id: 'p2', name: 'TAPAS GHOSH' },
+            publishedAt: '2026-12-08T05:30:00.000Z',
+            liveAt: null,
+          },
+          {
+            ...ENTRY,
+            version: 1,
+            state: 'superseded',
+            publishedBy: { id: 'p1', name: 'RINA DAS' },
+            publishedAt: '2026-12-08T04:30:00.000Z',
+            liveAt: '2026-12-08T04:40:00.000Z',
+          },
+        ]}
+      />,
+    );
+    const heads = Array.from(html.matchAll(/<th[^>]*>(.*?)<\/th>/g), (match) => match[1]);
+    expect(heads).toEqual([
+      'Version',
+      'State',
+      'Prepared by',
+      'Approved or refused by',
+      'Publish requested',
+      'Live since',
+    ]);
+    expect(bodyRows(html).map((row) => row.slice(4))).toEqual([
+      // Not live: no live time.
+      ['8 December 2026, 11:00:00 am IST', 'None'],
+      ['8 December 2026, 10:00:00 am IST', '8 December 2026, 10:10:00 am IST'],
+    ]);
   });
 });

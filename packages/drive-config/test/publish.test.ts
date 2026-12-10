@@ -924,6 +924,7 @@ describe('the read functions of the publish', () => {
       preparedBy: staff.preparer,
       decidedBy: staff.approver,
       publishedBy: null,
+      liveAt: null,
     });
     expect(list.versions[2]).toMatchObject({ preparedBy: null, decidedBy: null });
     expect(await listVersions(app, 'zz99')).toStrictEqual({ ok: false, code: 'drive_not_found' });
@@ -931,6 +932,89 @@ describe('the read functions of the publish', () => {
       ok: true,
       publishedVersion: null,
       versions: [{ version: 1, state: 'recorded' }],
+    });
+  });
+
+  it('TC-R1-29-88 (store) the time of the publish request and the live time', async () => {
+    const t0 = new Date('2026-12-10T08:00:00.000Z');
+    const t1 = new Date('2026-12-10T09:00:00.000Z');
+    const t2 = new Date('2026-12-10T10:00:00.000Z');
+    const entryOf = async (version: number) => {
+      const list = await listVersions(app, CODE);
+      if (!list.ok) {
+        throw new Error('no list');
+      }
+      return list.versions.find((entry) => entry.version === version);
+    };
+    expect(await prepare(CODE, 1)).toMatchObject({ ok: true });
+    expect(await approve(CODE, 1)).toMatchObject({ ok: true });
+    expect(
+      await step((trx) =>
+        publishFirst(trx, { driveCode: CODE, version: 1, actorId: staff.preparer, now: t0 }),
+      ),
+    ).toMatchObject({ ok: true });
+    // A first publish is live at once.
+    expect(await entryOf(1)).toMatchObject({ publishedAt: t0, liveAt: t0 });
+
+    await prepare(CODE, 2);
+    await approve(CODE, 2);
+    const run = await collectRecheck(fake, await configs());
+    expect(
+      await step((trx) =>
+        storeRecheck(trx, {
+          driveCode: CODE,
+          version: 2,
+          actorId: staff.approver,
+          now: t1,
+          run,
+          expect: { kind: 'corrigendum' },
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    // The publish request of version 2: it is not live.
+    expect(await entryOf(2)).toMatchObject({
+      state: 'awaiting_recheck',
+      publishedBy: staff.approver,
+      publishedAt: t1,
+      liveAt: null,
+    });
+    expect(await entryOf(3)).toMatchObject({ publishedAt: null, liveAt: null });
+
+    const marker = await storedMarker(2);
+    expect(
+      await step((trx) =>
+        approveRecheck(trx, {
+          driveCode: CODE,
+          version: 2,
+          actorId: staff.prbAdmin,
+          reason: null,
+          now: t2,
+          marker,
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    expect(await entryOf(2)).toMatchObject({
+      state: 'published',
+      publishedBy: staff.approver,
+      publishedAt: t1,
+      liveAt: t2,
+    });
+    expect(await entryOf(1)).toMatchObject({ state: 'superseded', liveAt: t0 });
+  });
+
+  it('TC-R1-29-88 (store) a prepare after a refused re-check has no publish time and no live time', async () => {
+    await publishAll(CODE, 1);
+    await prepare(CODE, 2);
+    await approve(CODE, 2);
+    expect(await publish(CODE, 2)).toMatchObject({ ok: true, state: 'awaiting_recheck' });
+    expect(await refuseList(2)).toMatchObject({ ok: true });
+    expect(await prepare(CODE, 2)).toMatchObject({ ok: true, from: 'recheck_refused' });
+    const list = await listVersions(app, CODE);
+    expect(list.ok && list.versions.find((entry) => entry.version === 2)).toMatchObject({
+      state: 'prepared',
+      publishedBy: null,
+      publishedAt: null,
+      liveAt: null,
     });
   });
 

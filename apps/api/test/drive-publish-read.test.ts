@@ -25,6 +25,7 @@ const ENTRY_KEYS = [
   'contentHash',
   'decidedAt',
   'decidedBy',
+  'liveAt',
   'preparedAt',
   'preparedBy',
   'publishedAt',

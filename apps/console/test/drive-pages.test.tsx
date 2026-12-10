@@ -74,6 +74,7 @@ const VIEW: VersionView = {
   refusalReason: null,
   publishedBy: null,
   publishedAt: null,
+  liveAt: null,
   testCandidates: { status: 'passed', total: 1, passed: 1, failed: 0, results: [] },
   recheck: null,
 };
@@ -179,6 +180,56 @@ describe('the title of the not-found pages', () => {
     ).rejects.toThrow('notFound');
     expect(getVersion).not.toHaveBeenCalled();
     expect(getRecheck).not.toHaveBeenCalled();
+  });
+});
+
+// The label and the text of each row of the details of the version page.
+function detailsOf(html: string): Record<string, string> {
+  return Object.fromEntries(
+    Array.from(html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g), (match) => [
+      match[1] ?? '',
+      (match[2] ?? '').replace(/<[^>]*>/g, ''),
+    ]),
+  );
+}
+
+describe('the details of the version page', () => {
+  async function versionHtml(view: VersionView): Promise<string> {
+    signedIn(PA1);
+    vi.mocked(getVersion).mockResolvedValue({ status: 'ok', value: view });
+    return renderToStaticMarkup(await versionPage.default({ params, searchParams: searchOf() }));
+  }
+
+  it('TC-R1-29-89 (page) the publish request and the live time are 2 rows', async () => {
+    const requested = detailsOf(
+      await versionHtml({
+        ...VIEW,
+        state: 'awaiting_recheck',
+        publishedBy: { id: 'sa2', name: 'TAPAS GHOSH' },
+        publishedAt: '2026-12-08T05:30:00.000Z',
+        liveAt: null,
+      }),
+    );
+    expect(requested['Publish requested by']).toBe('TAPAS GHOSH, 8 December 2026, 11:00:00 am IST');
+    // Not live: no live time.
+    expect(requested['Live since']).toBe('None');
+    expect(requested).not.toHaveProperty('Published by');
+
+    const live = detailsOf(
+      await versionHtml({
+        ...VIEW,
+        state: 'published',
+        publishedBy: { id: 'sa2', name: 'TAPAS GHOSH' },
+        publishedAt: '2026-12-08T05:30:00.000Z',
+        liveAt: '2026-12-08T06:30:00.000Z',
+      }),
+    );
+    expect(live['Publish requested by']).toBe('TAPAS GHOSH, 8 December 2026, 11:00:00 am IST');
+    expect(live['Live since']).toBe('8 December 2026, 12:00:00 pm IST');
+
+    const prepared = detailsOf(await versionHtml(VIEW));
+    expect(prepared['Publish requested by']).toBe('None');
+    expect(prepared['Live since']).toBe('None');
   });
 });
 

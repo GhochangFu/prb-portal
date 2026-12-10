@@ -524,6 +524,51 @@ describe('the PRB admin decides the re-check list', () => {
     expect(await readyVersion(w, CODE)).toBe(2);
   });
 
+  it('TC-R1-29-88 the publish request time and the live time of a version', async () => {
+    const w = world();
+    // G2 at T0: the first publish of version 1 is live at once.
+    await w.g2();
+    const t0 = w.now().toISOString();
+    w.at(60);
+    const t1 = w.now().toISOString();
+    expectRecheck(await post(w, 'SA2', CODE, 2, 'publish'), CODE, 2, {
+      checked: 6,
+      notEligible: 0,
+      feeChanged: 4,
+    });
+    const sa2 = w.account('SA2').account.id;
+    type Entry = { version: number; publishedBy: { id: string } | null } & Record<string, unknown>;
+    const entryOf = async (version: number): Promise<Entry | undefined> => {
+      const list = await w.send('PA1', 'get', versionsOf(CODE));
+      expect(list.status).toBe(200);
+      return (list.body as { versions: Entry[] }).versions.find(
+        (entry) => entry.version === version,
+      );
+    };
+    const viewOf = async (version: number): Promise<Entry> => {
+      const res = await w.send('PA1', 'get', versionOf(CODE, version));
+      expect(res.status).toBe(200);
+      return res.body as Entry;
+    };
+    expect(await entryOf(1)).toMatchObject({ state: 'published', publishedAt: t0, liveAt: t0 });
+    const requested = {
+      state: 'awaiting_recheck',
+      publishedBy: { id: sa2 },
+      publishedAt: t1,
+      liveAt: null,
+    };
+    expect(await entryOf(2)).toMatchObject(requested);
+    expect(await viewOf(2)).toMatchObject(requested);
+
+    w.at(120);
+    const t2 = w.now().toISOString();
+    await approveRecheck(w, CODE, 2);
+    const live = { state: 'published', publishedBy: { id: sa2 }, publishedAt: t1, liveAt: t2 };
+    expect(await entryOf(2)).toMatchObject(live);
+    expect(await viewOf(2)).toMatchObject(live);
+    expect(await entryOf(1)).toMatchObject({ state: 'superseded', publishedAt: t0, liveAt: t0 });
+  });
+
   it('TC-R1-29-44 (empty reason) an empty or white-space reason on the approval is no reason', async () => {
     const w = world();
     for (const reason of ['', '  ']) {

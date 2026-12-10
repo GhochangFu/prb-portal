@@ -88,7 +88,14 @@ test('TC-R1-29-73 the version list of a drive (Review Focus line 4)', async ({ p
   const table = tableOf(page, 'Versions');
   await expect(table.locator('caption')).toHaveCount(1);
   const { head, rows } = await tableTexts(table);
-  expect(head).toEqual(['Version', 'State', 'Prepared by', 'Approved or refused by', 'Published']);
+  expect(head).toEqual([
+    'Version',
+    'State',
+    'Prepared by',
+    'Approved or refused by',
+    'Publish requested',
+    'Live since',
+  ]);
   expect(rows.map((row) => row.slice(0, 3))).toEqual([
     ['View version 3', 'Recorded', 'None'],
     ['View version 2', 'Prepared', 'RINA DAS'],
