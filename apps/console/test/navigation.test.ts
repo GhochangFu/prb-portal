@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { allows } from '@prb/staff/catalogue';
 import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 import { describe, expect, it, vi } from 'vitest';
@@ -94,5 +96,14 @@ describe('console navigation', () => {
     expect(langOf('ঀ')).toBe('bn');
     expect(langOf('৿')).toBe('bn');
     expect(langOf('਀')).toBeUndefined();
+  });
+
+  it('TC-R1-24-33 (page) each built function has a page', () => {
+    for (const key of BUILT_FUNCTIONS) {
+      const href = CONSOLE_FUNCTIONS.find((f) => f.key === key)?.href;
+      expect(href, key).toBeDefined();
+      const page = fileURLToPath(new URL(`../app${String(href)}/page.tsx`, import.meta.url));
+      expect(existsSync(page), page).toBe(true);
+    }
   });
 });
