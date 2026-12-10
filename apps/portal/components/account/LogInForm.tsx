@@ -9,6 +9,7 @@ import { logIn } from '../../lib/account-api.client';
 import { ACCOUNT_ROUTES, type LogInNotice } from '../../lib/account-paths';
 import { checkLogin, loginPasswordTooLong } from '../../lib/account-rules';
 import { withBotCheck } from '../../lib/bot-check.client';
+import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
 import { FormAlert, HelpLine, NoScriptNotice, StatusLine } from './FormParts';
@@ -61,6 +62,8 @@ export function LogInForm(props: {
   const { lang, target, notice, helpline } = props;
   const hydrated = useHydrated();
   const busyState = useBusy();
+  // Aborted when the page goes away: the bot check solver stops (TC-R1-44-35).
+  const unmountSignal = useUnmountSignal();
   const { busy } = busyState;
   const [solving, setSolving] = useState(false);
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
@@ -96,6 +99,7 @@ export function LogInForm(props: {
         'login',
         (botCheck) => logIn({ login, password: secret, ...(botCheck ? { botCheck } : {}) }),
         setSolving,
+        unmountSignal(),
       );
       if (result.ok) {
         window.location.assign(target);

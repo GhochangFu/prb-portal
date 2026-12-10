@@ -38,7 +38,7 @@ describe('the proxy and the account pages', () => {
     for (const headers of prefetch) {
       for (const path of [...pages, ...pages.map((page) => `/bn${page}`)]) {
         const url = `http://localhost${path}`;
-        expect(unstable_doesMiddlewareMatch({ config, url, headers }), `${path}`).toBe(true);
+        expect(unstable_doesMiddlewareMatch({ config, url, headers }), path).toBe(true);
         const res = proxy(new NextRequest(url, { headers }));
         expect(res.headers.get('Cache-Control'), path).toBe('no-store');
         expect(res.headers.get('Content-Security-Policy'), path).toMatch(/'nonce-[^']+'/);

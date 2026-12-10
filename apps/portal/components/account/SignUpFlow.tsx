@@ -38,6 +38,7 @@ import {
   checkNewPassword,
 } from '../../lib/account-rules';
 import { withBotCheck } from '../../lib/bot-check.client';
+import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
 import { FormAlert, NoScriptNotice, StatusLine, StepHeading } from './FormParts';
@@ -122,6 +123,8 @@ export function SignUpFlow({
 }): ReactElement {
   const hydrated = useHydrated();
   const sendBusy = useBusy();
+  // Aborted when the page goes away: the bot check solver stops (TC-R1-44-35).
+  const unmountSignal = useUnmountSignal();
   const completeBusy = useBusy();
   const [step, setStep] = useState<Step>(1);
   const [details, setDetails] = useState<Details>(EMPTY);
@@ -192,6 +195,7 @@ export function SignUpFlow({
           ...(botCheck === undefined ? {} : { botCheck }),
         }),
       setStartSolving,
+      unmountSignal(),
     );
     if (result.ok) {
       registrationId.current = result.value.registrationId;
@@ -264,6 +268,7 @@ export function SignUpFlow({
             ...(botCheck === undefined ? {} : { botCheck }),
           }),
         onSolving,
+        unmountSignal(),
       ),
     verify: (code) =>
       verifyRegistrationOtp({ channel: 'sms', recipient: person.current?.mobile ?? '', code }),
@@ -286,6 +291,7 @@ export function SignUpFlow({
             ...(botCheck === undefined ? {} : { botCheck }),
           }),
         onSolving,
+        unmountSignal(),
       ),
     verify: (code) => verifyRegistrationOtp({ channel: 'email', recipient: email.current, code }),
     sendContext: 'otpRequest',

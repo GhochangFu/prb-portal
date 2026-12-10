@@ -9,6 +9,7 @@ import { completeReset, requestResetOtp, verifyResetOtp } from '../../lib/accoun
 import { checkLogin, checkNewPassword } from '../../lib/account-rules';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
 import { withBotCheck } from '../../lib/bot-check.client';
+import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
 import { FormAlert, HelpLine, NoScriptNotice, StatusLine, StepHeading } from './FormParts';
@@ -52,6 +53,8 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
   // +1 after a refused password: the 2 password fields mount again and are empty.
   const [passwordMount, setPasswordMount] = useState(0);
   const submit = useBusy();
+  // Aborted when the page goes away: the bot check solver stops (TC-R1-44-35).
+  const unmountSignal = useUnmountSignal();
 
   const control = useOtp({
     lang,
@@ -63,6 +66,7 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
         (botCheck) =>
           requestResetOtp({ login: loginRef.current, ...(botCheck ? { botCheck } : {}) }),
         onSolving,
+        unmountSignal(),
       ),
     verify: (code) => verifyResetOtp({ login: loginRef.current, code }),
     sendContext: 'resetOtp',
