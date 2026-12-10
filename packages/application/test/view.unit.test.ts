@@ -17,6 +17,7 @@ import {
   DRIVE_CODES,
   EDU_W,
   editedDrive,
+  obcSplitDrive,
   profileOf,
   repoDrive,
   rulesOf,
@@ -352,6 +353,28 @@ describe('sectionStates', () => {
       id: 'personal',
       state: 'complete',
     });
+  });
+  it('TC-R1-14-14 (states) a stored category that the profile no longer allows is not used', () => {
+    // The candidate saved personal as SC (C); the profile is now OBC, which this drive splits
+    // into A and B. The stored C is not used: the section is incomplete and asks the category.
+    const rules = obcSplitDrive().rules;
+    const profile: ProfileFormValues = {
+      values: { birth_date: '1995-06-15', gender: 'M', domicile_state: '36', ews: false },
+      fromProfile: ['birth_date', 'gender', 'domicile_state', 'ews'],
+      allowedOptions: { category: ['A', 'B'] },
+    };
+    const stored = { ...profileOf({ category: 'C' }).values };
+    const { effective, result } = effectiveValues(rules, stored, profile);
+    expect(effective).not.toHaveProperty('category');
+    expect(result.fieldErrors).toContainEqual(
+      expect.objectContaining({ path: 'values.category', code: 'required' }),
+    );
+    expect(sectionStates(rules, ['personal'], stored, profile, result)).toContainEqual({
+      id: 'personal',
+      state: 'incomplete',
+    });
+    const allowed = effectiveValues(rules, { ...stored, category: 'B' }, profile);
+    expect(allowed.effective.category).toBe('B');
   });
 });
 

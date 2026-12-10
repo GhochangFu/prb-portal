@@ -122,10 +122,15 @@ describe('the start of an application draft', () => {
       actor_id: p1.id,
       object_type: 'application_draft',
       object_id: p1.id,
-      new_value: { driveCode: DBW, configVersion: 1 },
       device: 'tc-r1-14-01',
       request_id: res.headers['x-request-id'],
       ip: IPA,
+    });
+    // The event holds the values that the draft starts with (design §14.1).
+    expect(events[0]?.new_value).toStrictEqual({
+      driveCode: DBW,
+      configVersion: 1,
+      values: P1_FORM,
     });
     const changes = await driveChanges(w, DBW);
     expect(changes).toHaveLength(1);

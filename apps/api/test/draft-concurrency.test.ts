@@ -7,6 +7,7 @@ import { IPA, expectError, records, type ApiApp } from './account-world.js';
 import {
   EDU_W,
   P1,
+  P1_FORM,
   SVC_E,
   SVC_N,
   T1,
@@ -92,7 +93,11 @@ describe('requests at the same time on 1 draft', () => {
       expect(bodyOf(won).version).toBe(3);
       expectError(lost, 409, 'draft_changed');
       const values = index === 0 ? SVC_E : b;
-      expect((await draftRow(w, DBW, made.id))?.field_values).toMatchObject(values);
+      // Never a mix: the row has the profile values and exactly the values of the 200 request.
+      expect((await draftRow(w, DBW, made.id))?.field_values).toStrictEqual({
+        ...P1_FORM,
+        ...values,
+      });
       expect(await auditOf(w, made.id)).toStrictEqual({
         events: ['application.draft_started', 'application.draft_saved', 'application.draft_saved'],
         changes: ['INSERT', 'UPDATE', 'UPDATE'],
