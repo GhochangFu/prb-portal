@@ -224,7 +224,7 @@ describe('the drive list page', () => {
 });
 
 describe('the rows and the paths of the drive list', () => {
-  it('R1-13 (support) rowsOf gives the text, the result and the value with the reason text', () => {
+  it('R1-13 (support) rowsOf gives the rule ID, the text, the result and the value with the reason text', () => {
     const rules: DriveRuleItem[] = [
       AGE,
       { ...AGE, ruleId: 'a2', outcome: 'does_not_meet', reason: 'over_age' },
@@ -232,22 +232,29 @@ describe('the rows and the paths of the drive list', () => {
       { ...AGE, ruleId: 'a4', outcome: 'unknown', reason: null, value: null },
     ];
     expect(rowsOf(rules, 'en')).toStrictEqual([
-      { rule: AGE.text.en, result: 'meets', value: 'You are 28 years 6 months 17 days' },
       {
+        id: AGE.ruleId,
+        rule: AGE.text.en,
+        result: 'meets',
+        value: 'You are 28 years 6 months 17 days',
+      },
+      {
+        id: 'a2',
         rule: AGE.text.en,
         result: 'fails',
         value: 'You are 28 years 6 months 17 days Your age is above the upper limit.',
       },
       {
+        id: 'a3',
         rule: AGE.text.en,
         result: 'unknown',
         value:
           'A service group or a departmental claim can give a higher age limit. The application form checks it.',
       },
-      { rule: AGE.text.en, result: 'unknown', value: '' },
+      { id: 'a4', rule: AGE.text.en, result: 'unknown', value: '' },
     ]);
     expect(rowsOf([AGE], 'bn')).toStrictEqual([
-      { rule: AGE.text.bn, result: 'meets', value: 'আপনার বয়স ২৮ বছর' },
+      { id: AGE.ruleId, rule: AGE.text.bn, result: 'meets', value: 'আপনার বয়স ২৮ বছর' },
     ]);
   });
 
