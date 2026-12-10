@@ -1,7 +1,7 @@
 // The components of @prb/ui in a real Chromium (Task 9 of R1-38): fonts, phone header, modal,
 // console shell, reduced motion, target sizes and the recipe corrections.
 import { expect, type Page, test } from '@playwright/test';
-import { open, V1280, V320, V390 } from './helpers.js';
+import { open, THEMES, V1280, V320, V390 } from './helpers.js';
 
 /** The font files of the package, by the start of the family name in the file. */
 const FAMILIES = ['Public Sans', 'Noto Sans Bengali', 'JetBrains Mono'] as const;
@@ -325,4 +325,42 @@ test('TC-R1-38-81 the recipe corrections hold in the browser', async ({ page }) 
   expect(await cell.evaluate((element) => getComputedStyle(element, '::before').content)).toBe(
     '"Venue: "',
   );
+});
+
+/** The marigold token of each theme as the browser reports it (tokens.json). */
+const MARIGOLD = {
+  light: 'rgb(168, 112, 31)',
+  dark: 'rgb(224, 164, 88)',
+  contrast: 'rgb(255, 210, 63)',
+} as const;
+
+test('Harbor Fog header: the wave band in light and dark, a plain header in high contrast', async ({
+  page,
+}) => {
+  for (const viewport of [V1280, V390]) {
+    await page.setViewportSize(viewport);
+    for (const theme of THEMES) {
+      await open(page, 'portal-shell', { theme, params: { signedIn: '1' } });
+      const header = await page.locator('.rb-header').evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          image: style.backgroundImage,
+          paddingBottom: style.paddingBottom,
+          border: style.borderBottomWidth,
+        };
+      });
+      const label = `${theme} at ${String(viewport.width)} px`;
+      if (theme === 'contrast') {
+        expect(header, label).toEqual({ image: 'none', paddingBottom: '0px', border: '1px' });
+      } else {
+        expect(header.image, label).toContain('data:image/svg+xml');
+        expect(header.paddingBottom, label).toBe('46px');
+        expect(header.border, label).toBe('0px');
+      }
+      if (viewport === V1280) {
+        const current = page.locator(".rb-nav a[aria-current='page']");
+        await expect(current, label).toHaveCSS('border-bottom-color', MARIGOLD[theme]);
+      }
+    }
+  }
 });
