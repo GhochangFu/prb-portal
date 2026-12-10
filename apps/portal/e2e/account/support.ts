@@ -4,7 +4,7 @@
 // makes the state E before each test.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { request as newRequest, type Page } from '@playwright/test';
+import { request as newRequest, type Page, type Request } from '@playwright/test';
 import pg from 'pg';
 import { test as base } from '../profile/fixtures';
 import { readState } from '../profile/state';
@@ -41,6 +41,19 @@ const REG_START = '/candidate/v1/registration/start';
 const DEVICE_FREE = 5;
 // The key of 1 session in Redis (session.store.ts of apps/api).
 const SESSION_KEY = /^sess:[0-9a-f]+$/;
+
+// A GET of a font file of @prb/ui (/fonts/<name>.woff2 on the origin of the page), with no query.
+export function isFontFile(req: Request): boolean {
+  const url = new URL(req.url());
+  return (
+    req.method() === 'GET' &&
+    req.resourceType() === 'font' &&
+    url.origin === ORIGIN &&
+    url.pathname.startsWith('/fonts/') &&
+    url.pathname.endsWith('.woff2') &&
+    url.search === ''
+  );
+}
 
 /** WRONG(c): c with its last digit changed by 1, modulo 10. */
 export function wrongCode(code: string): string {

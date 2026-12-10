@@ -8,7 +8,7 @@ import { formatCountdown, formatWait } from '../../lib/account-format';
 import { A1, ORIGIN, type AccountInput, type World } from '../profile/world';
 import { otpBoxes, signUpToStep2, signUpToStep3, typeOtp } from './flows';
 import { record } from './recorder';
-import { codeFor, expect, N1, test, wrongCode } from './support';
+import { codeFor, expect, isFontFile, N1, test, wrongCode } from './support';
 
 type Key = keyof typeof en;
 
@@ -760,13 +760,19 @@ test('TC-R1-44-38 (b) with no JavaScript the sign-up form sends nothing', async 
   const context = await browser.newContext({ baseURL: ORIGIN, javaScriptEnabled: false });
   const rec = record(context);
   const page = await context.newPage();
-  // The fonts load after the load event.
-  await page.goto('/sign-up', { waitUntil: 'networkidle' });
-  const loaded = rec.requests.length;
+  // The browser loads a font file when a text first needs it, also after the load event and
+  // after a key press: a font file is not a send of the form. Each other request counts.
+  const sends: string[] = [];
+  page.on('request', (req) => {
+    if (isFontFile(req)) return;
+    sends.push(`${req.method()} ${req.resourceType()} ${req.url()}`);
+  });
+  await page.goto('/sign-up');
+  const loaded = sends.length;
   await fillDetails(page, N1);
   await field(page, en['account.field.mobile']).press('Enter');
   await pause(1_000);
-  expect(rec.requests.slice(loaded)).toEqual([]);
+  expect(sends.slice(loaded)).toEqual([]);
   await expect(mainButton(page, en['account.action.sendOtp'])).toBeDisabled();
   // getByText skips the text of a noscript element.
   await expect(page.locator('main .rb-notice-warning')).toHaveText(en['account.noscript']);

@@ -6,7 +6,7 @@ import { V390 } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
 import { logInOnPage } from './flows';
 import { record } from './recorder';
-import { expect, test } from './support';
+import { expect, isFontFile, test } from './support';
 
 const SESSION = '/candidate/v1/session';
 const CHALLENGE = '/candidate/v1/bot-check/challenge';
@@ -361,7 +361,8 @@ test.describe('the log-in page', () => {
     const methods: string[] = [];
     page.on('request', (req) => {
       urls.push(req.url());
-      methods.push(`${req.method()} ${pathOf(req.url())}`);
+      // A font file loads when a text first needs it: it is not a send of the form.
+      if (!isFontFile(req)) methods.push(`${req.method()} ${pathOf(req.url())}`);
     });
     await page.goto('/log-in');
     await expect(page.locator('main button[type="submit"]')).toBeDisabled();
