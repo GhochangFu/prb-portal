@@ -24,6 +24,11 @@
 // file of the slot and records the row in 1 transaction with the audit event. After the commit, a
 // photo or a signature gets the print job (a failed add does not change the answer).
 //
+// The read link. The order of the checks: the session (401), the drive and the draft (contextOf),
+// the slot (404 slot_not_found), a slot that the saved answers require (else 404 file_not_found),
+// a checked file of the account for the slot (else 404 file_not_found), the signed GET link (a
+// document is a download). No window check; no write, no audit event and no log line.
+//
 // The log lines (planner decision P18): file_link_issued, file_checked (result added or
 // unchanged), file_refused (code), print_job_not_queued, file_storage_unavailable (a store or
 // settings error: 503 storage_unavailable), application_file_unavailable (the drive database does
@@ -88,6 +93,13 @@ const LINK_WINDOW_MS = 3_600_000;
 // The Retry-After of a store or a drive database that does not answer.
 const RETRY_SECONDS = 30;
 
+/** The answer of a read link request. */
+export interface ReadLink {
+  slot: string;
+  url: string;
+  expiresAt: string;
+}
+
 /** The answer of a link request (UL). */
 export interface UploadLink {
   uploadId: string;
@@ -99,9 +111,9 @@ export interface UploadLink {
 }
 
 // The slot of a draft: 404 slot_not_found when it is not the form of a slot or its document is
-// not in the configuration of the draft; 409 document_not_needed when the saved answers do not
-// require the document.
-function slotOf(context: DraftContext, slot: string): UploadSlot {
+// not in the configuration of the draft. undefined when the saved answers do not require the
+// document.
+function requiredSlotOf(context: DraftContext, slot: string): UploadSlot | undefined {
   const parsed = parseSlot(slot);
   const { rules, facts } = context.drive;
   if (parsed === null) throw new CodedHttpException(404, 'slot_not_found');
@@ -111,7 +123,13 @@ function slotOf(context: DraftContext, slot: string): UploadSlot {
     }
   }
   const { effective } = effectiveValues(rules, context.row.fieldValues, context.profile);
-  const found = uploadSlotsOf(facts, rules, effective).find((entry) => entry.slot === slot);
+  return uploadSlotsOf(facts, rules, effective).find((entry) => entry.slot === slot);
+}
+
+// The slot of a link or a confirm: 409 document_not_needed when the saved answers do not require
+// the document.
+function slotOf(context: DraftContext, slot: string): UploadSlot {
+  const found = requiredSlotOf(context, slot);
   if (found === undefined) throw new CodedHttpException(409, 'document_not_needed');
   return found;
 }
@@ -295,6 +313,28 @@ export class ApplicationFilesService {
       if (check === undefined) throw fileInvalid('file_missing');
       if (!check.ok) return this.refuse(req, context, row, check.code, check.params);
       return this.accept(req, context, row, parsed.version);
+    });
+  }
+
+  /**
+   * GET files/:slot/link: a signed GET link for the checked file of the slot, after the permission
+   * check. No window check: the read works after the close. The read writes nothing and has no
+   * audit event.
+   */
+  readLink(req: Request, driveCode: string, slot: string): Promise<ReadLink> {
+    return this.guarded(req, driveCode, async () => {
+      const context = await this.drafts.contextOf(req, driveCode);
+      const found = requiredSlotOf(context, slot);
+      if (found === undefined) throw new CodedHttpException(404, 'file_not_found');
+      const { account, db } = context;
+      const file = (await readCheckedFiles(db, account.id)).find((entry) => entry.slot === slot);
+      if (file === undefined) throw new CodedHttpException(404, 'file_not_found');
+      const { store } = this.files.get();
+      // A document is a download (planner decision P15); a photo and a signature show inline.
+      const signed = await store.presignGet(file.objectKey, {
+        attachment: found.kind === 'document',
+      });
+      return { slot: found.slot, url: signed.url, expiresAt: signed.expiresAt.toISOString() };
     });
   }
 

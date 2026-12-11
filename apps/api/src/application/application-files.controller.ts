@@ -4,6 +4,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Inject,
   Param,
@@ -13,7 +14,11 @@ import {
 } from '@nestjs/common';
 import type { DraftView } from '@prb/application';
 import type { Request } from 'express';
-import { ApplicationFilesService, type UploadLink } from './application-files.service.js';
+import {
+  ApplicationFilesService,
+  type ReadLink,
+  type UploadLink,
+} from './application-files.service.js';
 
 // The largest body of a link request or a confirm, in bytes (TC-R1-15-11).
 const BODY_LIMIT_BYTES = 1024;
@@ -54,5 +59,15 @@ export class ApplicationFilesController {
   ): Promise<DraftView> {
     if (bodyLengthOf(req, body) > BODY_LIMIT_BYTES) throw new PayloadTooLargeException();
     return this.files.confirm(req, driveCode, uploadId, body);
+  }
+
+  // The read link of the checked file of a slot: 200 with the link.
+  @Get('files/:slot/link')
+  readLink(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Param('slot') slot: string,
+  ): Promise<ReadLink> {
+    return this.files.readLink(req, driveCode, slot);
   }
 }
