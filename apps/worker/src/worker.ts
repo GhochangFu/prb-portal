@@ -17,6 +17,7 @@ import {
   type TemplateRegistry,
 } from '@prb/notify';
 import { createFileStore, type FileStore } from '@prb/files';
+import { printJobOptions } from '@prb/files/jobs';
 import type { SummaryHooks } from '@prb/summary';
 import type { BullmqTelemetry, Telemetry } from '@prb/telemetry';
 import { Queue, Worker, type JobSchedulerTemplateOptions } from 'bullmq';
@@ -232,16 +233,6 @@ async function startNotification(
   }
 }
 
-// The jobs of the print copy: 5 attempts, the first retry after 5 seconds, then 10, 20 and 40
-// seconds (the options of the API). The ID of the job has the drive code and the row ID, so the
-// queue adds 1 job for each row, also when the API and the sweep both add it.
-const PRINT_JOB_OPTIONS = {
-  attempts: 5,
-  backoff: { type: 'exponential', delay: 5000 },
-  removeOnComplete: { count: 1000 },
-  removeOnFail: { count: 5000 },
-} as const;
-
 interface FilePrint {
   workers: Worker[];
   queues: Queue[];
@@ -278,11 +269,12 @@ function startFilePrint(
   // The row has print_state none. A failed job of its ID failed before it could mark the row (for
   // example the drive database did not answer): retry it with all its attempts. BullMQ does not
   // add a job with an ID that it keeps, so a plain add would do nothing.
+  // The options and the job ID are the ones of the API (printJobOptions of @prb/files/jobs).
   const add = async (data: { driveCode: string; fileId: string }): Promise<boolean> => {
-    const jobId = `print-${data.driveCode}-${data.fileId}`;
-    const job = await printQueue.getJob(jobId);
+    const options = printJobOptions(data);
+    const job = await printQueue.getJob(options.jobId);
     if (job === undefined) {
-      await printQueue.add(FILE_JOBS.printCopy, data, { ...PRINT_JOB_OPTIONS, jobId });
+      await printQueue.add(FILE_JOBS.printCopy, data, options);
       return true;
     }
     if (await job.isFailed()) {

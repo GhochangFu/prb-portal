@@ -5,19 +5,12 @@
 // add, so an app that adds no job opens nothing. The job ID has the drive code and the row ID: the
 // queue adds 1 job for each row, also when the sweep of the worker adds it too.
 import type { OnModuleDestroy } from '@nestjs/common';
+import { printJobOptions } from '@prb/files/jobs';
 import { Queue } from 'bullmq';
 import type { AccountRuntime } from '../account/account.runtime.js';
 
 export const FILE_PRINT_QUEUE = 'file-print';
 export const PRINT_COPY_JOB = 'print-copy';
-
-// The options of a print job: the same as the options of the sweep of the worker.
-const JOB_OPTIONS = {
-  attempts: 5,
-  backoff: { type: 'exponential', delay: 5000 },
-  removeOnComplete: { count: 1000 },
-  removeOnFail: { count: 5000 },
-} as const;
 
 // BullMQ waits with no time limit for a Redis that is not ready: the add fails after 2 seconds.
 const ADD_TIMEOUT_MS = 2000;
@@ -50,12 +43,9 @@ export class PrintQueueHolder implements OnModuleDestroy {
   async add(data: { driveCode: string; fileId: string }): Promise<void> {
     const queue = (this.#queue ??= this.#open());
     const { driveCode, fileId } = data;
+    // The options and the job ID are the ones of the sweep of the worker.
     await withTimeout(
-      queue.add(
-        PRINT_COPY_JOB,
-        { driveCode, fileId },
-        { ...JOB_OPTIONS, jobId: `print-${driveCode}-${fileId}` },
-      ),
+      queue.add(PRINT_COPY_JOB, { driveCode, fileId }, printJobOptions({ driveCode, fileId })),
       ADD_TIMEOUT_MS,
     );
   }
