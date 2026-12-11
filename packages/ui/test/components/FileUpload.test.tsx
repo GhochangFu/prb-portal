@@ -195,12 +195,8 @@ describe('FileUpload', () => {
     expect(text(none.root)).not.toContain('Try again');
     cleanup();
     const onRetry = vi.fn();
-    const { root } = renderDom(
-      <FileUpload {...BASE} state="error" error={ERROR} onRetry={onRetry} />,
-    );
-    const button = screen.getByRole('button', { name: 'Try again' });
-    expect(root.contains(button)).toBe(true);
-    fireEvent.click(button);
+    render(<FileUpload {...BASE} state="error" error={ERROR} onRetry={onRetry} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 

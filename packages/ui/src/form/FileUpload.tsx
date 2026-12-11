@@ -3,7 +3,7 @@
 // The upload zone for the photograph, the signature and the certificates (design system
 // FileUpload). The host owns the state and the upload. The progress is a native `progress`
 // element: a bar with an inline width breaks the Content-Security-Policy (ux §12).
-import { useId, type ChangeEvent, type ReactElement } from 'react';
+import { useId, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
 import { Icon, type IconName } from '../primitives/Icon.js';
 import { formatFileSize, formatNumber } from '../text/format.js';
 import { t, type Lang, type MessageKey } from '../text/i18n.js';
@@ -29,6 +29,12 @@ export interface FileUploadProps {
   error?: string | undefined;
   onChoose?: ((file: File) => void) | undefined;
   onRemove?: (() => void) | undefined;
+  /** `false` shows no Remove button in the state done. The default is `true`. */
+  removable?: boolean | undefined;
+  /** Shows the button Try again in the state error. */
+  onRetry?: (() => void) | undefined;
+  /** A picture or other node in place of the icon of the kind. */
+  preview?: ReactNode;
 }
 
 const CHOOSE: Readonly<Record<FileUploadKind, MessageKey>> = {
@@ -45,7 +51,7 @@ const THUMB: Readonly<Record<FileUploadKind, IconName>> = {
 
 export function FileUpload(props: FileUploadProps): ReactElement {
   const { kind, title, lang = 'en', spec, accept, required = false, name, state, file } = props;
-  const { progress, error, onChoose, onRemove } = props;
+  const { progress, error, onChoose, onRemove, removable = true, onRetry, preview } = props;
   const id = useId();
   if (progress !== undefined && !(progress >= 0 && progress <= 100)) {
     throw new RangeError('progress must be 0 to 100');
@@ -112,13 +118,24 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     actions = (
       <div className="rb-actions">
         {chooser(t(lang, 'upload.replace'), false)}
-        <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRemove}>
-          {t(lang, 'upload.remove')}
-        </button>
+        {removable ? (
+          <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRemove}>
+            {t(lang, 'upload.remove')}
+          </button>
+        ) : null}
       </div>
     );
   } else {
-    actions = <div className="rb-actions">{chooser(t(lang, CHOOSE[kind]), required)}</div>;
+    actions = (
+      <div className="rb-actions">
+        {chooser(t(lang, CHOOSE[kind]), required)}
+        {state === 'error' && onRetry !== undefined ? (
+          <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRetry}>
+            {t(lang, 'upload.tryAgain')}
+          </button>
+        ) : null}
+      </div>
+    );
   }
 
   return (
@@ -129,7 +146,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         }
         aria-hidden="true"
       >
-        <Icon name={THUMB[kind]} />
+        {preview ?? <Icon name={THUMB[kind]} />}
       </div>
       <div className="rb-upload-body">
         <p className="rb-upload-title" id={titleId}>

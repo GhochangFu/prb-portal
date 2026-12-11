@@ -1,7 +1,7 @@
 // The texts of the upload step (R1-15 Task 6): the keys in en.json and bn.json.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { t, type MessageKey } from '../src/text/index.js';
+import { t } from '../src/text/index.js';
 
 type Messages = Record<string, string>;
 
@@ -99,7 +99,7 @@ describe('upload texts', () => {
       }
     }
     expect(
-      t('en', 'upload.error.too_small' as MessageKey, {
+      t('en', 'upload.error.too_small', {
         title: 'photo',
         min: '10',
         max: '50',
