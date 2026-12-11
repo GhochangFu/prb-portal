@@ -69,6 +69,8 @@ export function useDriveListWorld(
     beforeTest?: (pg: AuditWorld) => Promise<void>;
     // R1-15: the memory of the spans of the apps (see useAccountWorld).
     telemetry?: { memory: TelemetryMemory };
+    // R1-15: a second Redis for the queues (see useAccountWorld).
+    queueRedis?: 'own' | 'same';
   } = {},
 ): () => ProfileWorld {
   let recorded = false;
@@ -80,6 +82,7 @@ export function useDriveListWorld(
   });
   return useProfileWorld({
     ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
+    ...(options.queueRedis === undefined ? {} : { queueRedis: options.queueRedis }),
     async beforeTest(pg) {
       publishConnection ??= openDatabase<unknown>(parseConnectionUrl(pg.appUrl), 2);
       storeConnection ??= openDatabase<CentralTables>(parseConnectionUrl(pg.appUrl), 2);

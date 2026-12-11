@@ -471,7 +471,7 @@ export function saverOf(c: ApiApp, cookie: string, code: string): DraftSaver {
 // drive database, and the watermark of the audit tables of each drive database.
 // telemetry (R1-15): the memory of the spans of the apps (see useAccountWorld).
 export function useDraftWorld(
-  options: { telemetry?: { memory: TelemetryMemory } } = {},
+  options: { telemetry?: { memory: TelemetryMemory }; queueRedis?: 'own' | 'same' } = {},
 ): () => ProfileWorld {
   const saved = process.env.CENTRAL_DATABASE_URL;
   let pgWorld: ProfileWorld['pg'] | undefined;

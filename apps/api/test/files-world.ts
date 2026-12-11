@@ -194,6 +194,11 @@ function filesEnv(s: StartedObjectStore): Record<string, string> {
   };
 }
 
+// The settings FILES_S3_* of the store of the world (for the environment of a worker).
+export function filesSettings(): Record<string, string> {
+  return filesEnv(store());
+}
+
 // The settings of the world as a FilesConfig.
 export function filesConfig(): FilesConfig {
   return loadFilesConfig(filesEnv(store()));
@@ -420,9 +425,9 @@ export function logTexts(): { lines: string[]; spans: string[] } {
 }
 
 // Registers the hooks of the test file (see useDraftWorld).
-export function useFilesWorld(): () => ProfileWorld {
+export function useFilesWorld(options: { queueRedis?: 'own' | 'same' } = {}): () => ProfileWorld {
   const saved: Record<string, string | undefined> = {};
-  const world = useDraftWorld({ telemetry: { memory } });
+  const world = useDraftWorld({ telemetry: { memory }, ...options });
 
   beforeAll(async () => {
     objects = await startObjectStore();
