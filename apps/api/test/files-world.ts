@@ -359,6 +359,14 @@ export function setSigningClock(c: ApiApp, now: Date): void {
   holder.use({ store: createFileStore(config, { now: () => now }), config });
 }
 
+// Gives the app the file store of the settings of the world, changed by wrap (for example, a
+// store that counts or holds the calls of a confirm).
+export function wrapStore(c: ApiApp, wrap: (store: FileStore) => FileStore): void {
+  const holder = c.app.get<StoreHolder>(FILE_STORE, { strict: false });
+  const config = filesConfig();
+  holder.use({ store: wrap(createFileStore(config)), config });
+}
+
 // docker stop of the store (the data stays). The world starts it again after the test.
 export async function stopStore(): Promise<void> {
   stopped = true;
@@ -405,6 +413,11 @@ export function expectNoFileSecret(lines: readonly string[], spans: readonly str
 
 // The memory of the spans of the apps of the test file.
 const memory = createTelemetryMemory();
+
+// The log lines of the apps of the running test, and the text of each span of the test file.
+export function logTexts(): { lines: string[]; spans: string[] } {
+  return { lines: apps.flatMap((app) => app.logs.lines), spans: memory.spans.map(spanText) };
+}
 
 // Registers the hooks of the test file (see useDraftWorld).
 export function useFilesWorld(): () => ProfileWorld {
@@ -461,8 +474,8 @@ export function useFilesWorld(): () => ProfileWorld {
 
   afterEach(async () => {
     if (stopped) await startStore();
-    const lines = apps.flatMap((app) => app.logs.lines);
-    expectNoFileSecret(lines, memory.spans.map(spanText));
+    const { lines, spans } = logTexts();
+    expectNoFileSecret(lines, spans);
     running = undefined;
   });
 

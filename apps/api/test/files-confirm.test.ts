@@ -2,7 +2,9 @@
 // the draft version in the same transaction, and adds the print job of a photo or a signature.
 import { F1, F2, PDF, sha } from '@prb/files/test-support';
 import type request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { PrintQueueHolder } from '../src/application/print-queue.provider.js';
+import { PRINT_QUEUE } from '../src/application/tokens.js';
 import type { ApiApp } from './account-world.js';
 import { eventsOf, expectError } from './account-world.js';
 import { call } from './draft-world.js';
@@ -383,6 +385,41 @@ describe('the confirm of an upload', () => {
       ['document.madhyamik_admit', 'checked', 'none'],
     ]);
     expect(await printJobs()).toEqual([]);
+  });
+
+  it('TC-R1-15-20 (L5) a print job that is not queued does not change the answer', async () => {
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    const p1 = await withDraft(w, c, P1);
+    const L = await linkAndPut(c, p1.cookie, DBW, 'photo', F1);
+    const prints = c.app.get<PrintQueueHolder>(PRINT_QUEUE, { strict: false });
+    const add = vi.spyOn(prints, 'add').mockRejectedValue(new Error('queue down'));
+
+    const res = await confirm(c, p1.cookie, DBW, L.uploadId, 1);
+    expect(res.status, res.text).toBe(200);
+    expect(versionOf(res)).toBe(2);
+    expect(add).toHaveBeenCalledTimes(1);
+    const rows = await fileRows(DBW, p1.id);
+    expect(rows.map((row) => row.state)).toEqual(['checked']);
+    const fileId = String(rows[0]?.id);
+    expect(add).toHaveBeenCalledWith({ driveCode: DBW, fileId });
+    expect(await printJobs()).toEqual([]);
+    expect(await driveEvents(w, DBW, 'application.file_added')).toHaveLength(1);
+
+    const lines = eventsOf(c, 'print_job_not_queued');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      level: 40,
+      accountId: p1.id,
+      driveCode: DBW,
+      slot: 'photo',
+      uploadId: L.uploadId,
+      fileId,
+      errorName: 'Error',
+    });
+    expect(JSON.stringify(lines[0])).not.toContain('queue down');
+    expect(eventsOf(c, 'file_checked')).toHaveLength(1);
   });
 
   it('TC-R1-15-29 a storage that does not answer gives 503', async () => {
