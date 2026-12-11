@@ -791,12 +791,18 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1179.0
         version: 3.1179.0
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../audit
       '@prb/config':
         specifier: workspace:*
         version: link:../config
       jpeg-js:
         specifier: 0.4.4
         version: 0.4.4
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
       zod:
         specifier: ^4.6.7
         version: 4.6.7

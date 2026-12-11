@@ -16,6 +16,7 @@ import {
 } from '@prb/testing';
 import { startTelemetry, type TelemetryMemory } from '@prb/telemetry';
 import { Queue } from 'bullmq';
+import type pg from 'pg';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { loadWorkerConfig, type WorkerConfig } from '../src/config.js';
@@ -221,8 +222,9 @@ export function useFilePrintWorld(): () => FilePrintWorld {
       () => sweepQueue.close(),
       () => connection.quit(),
     );
-    const sql = async <R extends object>(text: string, values: unknown[] = []): Promise<R[]> =>
-      withAdmin(audit, DATABASE, async (c) => (await c.query<R>(text, values)).rows);
+    const sql = async <R extends object>(
+      run: (client: pg.Client) => Promise<{ rows: R[] }>,
+    ): Promise<R[]> => withAdmin(audit, DATABASE, async (c) => (await run(c)).rows);
 
     world = {
       config: settings,
@@ -242,11 +244,7 @@ export function useFilePrintWorld(): () => FilePrintWorld {
         const printKey = printState === 'made' ? `print/${DRIVE}/${uploadId}` : null;
         const rows = await audit.guardOff(DATABASE, (client) =>
           client.query<{ id: string }>(
-            `insert into application_file (candidate_id, upload_id, slot, object_key, content_type,
-               size_bytes, sha256, config_version, state, issued_at, checked_at, print_key,
-               print_size_bytes, print_sha256, print_state)
-             values ($1, $2, $3, $4, 'image/jpeg', $5, $6, 1, $7, now(), now(), $8, $9, $10, $11)
-             returning id::text as id`,
+            "insert into application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, issued_at, checked_at, print_key, print_size_bytes, print_sha256, print_state) values ($1, $2, $3, $4, 'image/jpeg', $5, $6, 1, $7, now(), now(), $8, $9, $10, $11) returning id::text as id",
             [
               candidateId,
               uploadId,
@@ -306,30 +304,30 @@ export function useFilePrintWorld(): () => FilePrintWorld {
       },
       objectAt: (key) => root.read(key, 10_000_000),
       async fileRow(id) {
-        const rows = await sql<FileRow>(
-          `select id::text as id, candidate_id, slot, object_key, sha256, state, print_key,
-             print_size_bytes, print_sha256, print_state
-           from application_file where id = $1::bigint`,
-          [id],
+        const rows = await sql<FileRow>((c) =>
+          c.query(
+            'select id::text as id, candidate_id, slot, object_key, sha256, state, print_key, print_size_bytes, print_sha256, print_state from application_file where id = $1::bigint',
+            [id],
+          ),
         );
         const row = rows[0];
         if (row === undefined) throw new Error('no row');
         return row;
       },
       events: () =>
-        sql<EventRow>(
-          `select action, actor_id, actor_role, host(ip) as ip, object_type, object_id, new_value,
-             request_id
-           from audit_event where id > $1::bigint and action like 'application.file_print%'
-           order by id`,
-          [baseline],
+        sql<EventRow>((c) =>
+          c.query(
+            "select action, actor_id, actor_role, host(ip) as ip, object_type, object_id, new_value, request_id from audit_event where id > $1::bigint and action like 'application.file_print%' order by id",
+            [baseline],
+          ),
         ),
       lines: () => log.parsed(),
       until,
       async expectNoFileSecret() {
-        const rows = await sql<FileRow>(
-          `select id::text as id, candidate_id, slot, object_key, sha256, state, print_key,
-             print_size_bytes, print_sha256, print_state from application_file`,
+        const rows = await sql<FileRow>((c) =>
+          c.query(
+            'select id::text as id, candidate_id, slot, object_key, sha256, state, print_key, print_size_bytes, print_sha256, print_state from application_file',
+          ),
         );
         const secrets = rows.flatMap((r) =>
           [r.object_key, r.sha256, r.print_key, r.print_sha256].filter(

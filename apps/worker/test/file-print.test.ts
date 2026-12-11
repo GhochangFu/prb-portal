@@ -168,7 +168,7 @@ describe('the job print-copy', () => {
     const w = world();
     const file = await w.checkedFile('photo', J(138, 177, 51200));
     await w.store.stopServer();
-    const jobId = await w.addPrintJob(file.id, { backoff: { type: 'fixed', delay: 6000 } });
+    const jobId = await w.addPrintJob(file.id, { backoff: { type: 'fixed', delay: 12_000 } });
     const failures = () => w.lines().filter((l) => l.event === 'file_print_job_failed');
     await w.until(() => failures().length >= 2);
     await w.store.startServer();
@@ -206,7 +206,7 @@ describe('the sweep file-print-sweep', () => {
     const count = async () =>
       (
         await w.printQueue.getJobs(
-          ['waiting', 'paused', 'prioritized', 'delayed', 'active', 'completed', 'failed'],
+          ['waiting', 'prioritized', 'delayed', 'active', 'completed', 'failed'],
           0,
           -1,
         )

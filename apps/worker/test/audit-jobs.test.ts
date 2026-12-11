@@ -447,6 +447,8 @@ describe('the audit queues of the worker', () => {
       summaryRebuild: 'summary-rebuild',
       notification: 'notification',
       duplicateCheck: 'duplicate-check',
+      filePrint: 'file-print',
+      filePrintSweep: 'file-print-sweep',
     });
     const schedulers = await linkQueue.getJobSchedulers();
     expect(schedulers).toHaveLength(1);
