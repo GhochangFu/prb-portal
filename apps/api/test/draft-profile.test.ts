@@ -15,6 +15,7 @@ import {
   useDraftWorld,
   withDraft,
 } from './draft-world.js';
+import { withoutUuids } from './helpers.js';
 
 const world = useDraftWorld();
 
@@ -69,7 +70,7 @@ describe('the profile of a draft that exists', () => {
         missingSections: ['personal', 'address', 'education', 'languages'],
         requestId: res.headers['x-request-id'],
       });
-      expect(res.text).not.toContain('1995');
+      expect(withoutUuids(res.text)).not.toContain('1995');
     };
     await expectNothingWritten(w, async () => {
       expectIncomplete(await readDraft(c, p1.cookie, DBW));

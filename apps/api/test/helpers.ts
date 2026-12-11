@@ -8,6 +8,13 @@ import { loadApiConfig, type ApiConfig } from '../src/config.js';
 
 export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+// The text of a response with each UUID replaced by "<uuid>". A random UUID (the request ID, a row
+// ID) can contain any short run of digits, so a check "the response has no digits X" must look at
+// the text without its UUIDs. Else the check fails by chance.
+export function withoutUuids(text: string): string {
+  return text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>');
+}
+
 // The settings of an app of the group. The candidate group gets the settings of the candidate
 // accounts (S1: accountTestEnv and notifyTestEnv, with new keys at each call). The admin group gets
 // the settings of the staff accounts (staffTestEnv, with new keys at each call).

@@ -22,6 +22,7 @@ import {
   type ProfileWorld,
 } from './profile-world.js';
 import { withMigrator } from './profile-locks.js';
+import { withoutUuids } from './helpers.js';
 
 const world = useProfileWorld();
 
@@ -252,7 +253,7 @@ describe('the Aadhaar keys of the profile', () => {
 
     expect(eventsOf(c, EVENT)).toHaveLength(3);
     for (const res of answers) {
-      expect(res.text).not.toContain('2346');
+      expect(withoutUuids(res.text)).not.toContain('2346');
       expectNoSecret(res.text, secrets);
     }
 
