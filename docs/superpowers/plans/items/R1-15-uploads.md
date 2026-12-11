@@ -466,7 +466,7 @@ export function parseSlot(slot: string): 'photo' | 'signature' | { documentId: s
 - [ ] **Step 2.** Run `pnpm --filter @prb/application exec vitest run test/uploads.unit.test.ts`.
       Expected: FAIL (`uploadSlotsOf` is not exported). Commit: `test(red): TC-R1-15-05`.
 - [ ] **Step 3 (green).** `uploadSlotsOf`: `evaluateCandidate(rules, 'draft', values)
-    .requiredDocuments` gives the IDs; `documentUploadRule` gives the limits. `buildDraftView`
+.requiredDocuments` gives the IDs; `documentUploadRule` gives the limits. `buildDraftView`
       calls it with the `effective` values and joins the files by `slot`. `parseSlot` uses the
       pattern of P3. The entry `./form` exports only types and `parseSlot`.
 - [ ] **Step 4.** Run `pnpm --filter @prb/application test` (coverage 95 %). Expected: PASS.
@@ -1015,15 +1015,15 @@ draft` (`maxBytes` 51200 in the error and in `DV.uploads`).
   - The R1-14 tests that compare the whole view: add `uploads` and `files` (photo and signature
     `missing`).
 - [ ] **Step 2.** Run `pnpm --filter api exec vitest run test/files-link.test.ts
-    test/files-link-limits.test.ts`. Expected: FAIL (`404` for the route). Commit:
+test/files-link-limits.test.ts`. Expected: FAIL (`404` for the route). Commit:
       `test(red): TC-R1-15-07, TC-R1-15-08, TC-R1-15-09, TC-R1-15-10, TC-R1-15-12, TC-R1-15-13,
-    TC-R1-15-15, TC-R1-15-18, TC-R1-15-19, TC-R1-15-36`.
+TC-R1-15-15, TC-R1-15-18, TC-R1-15-19, TC-R1-15-36`.
 - [ ] **Step 3 (green).** Write the module (imports `ApplicationDraftModule`; providers: the
       service, `{ provide: FILE_STORE, useFactory: () => new FileStoreHolder() }`). Move the steps
       of `read` into `contextOf`; `read` and `save` call it; each view of the draft service gets
       `files` from `readCheckedFiles`. A storage or settings error in the service: log
       `file_storage_unavailable` and `CodedHttpException(503, 'storage_unavailable',
-    { retryAfterSeconds: 30 })`. Each other error that is not an `HttpException`: the `guarded`
+{ retryAfterSeconds: 30 })`. Each other error that is not an `HttpException`: the `guarded`
       pattern of the draft service (1 log line with `errorFields(error)`, then `500`).
 - [ ] **Step 4.** Run `pnpm --filter api test`. Expected: PASS. Commit:
       `feat(api): signed upload link for the files of a draft (R1-15)`.
@@ -1136,7 +1136,7 @@ A `FileStorageError` at step 3: log `file_storage_unavailable`, `503` `storage_u
     `audit_event` row of the test file has no `files/`, no `X-Amz-` and no host of the store).
   - `account-routes.test.ts`: the confirm route in `ALL_ROUTES`.
 - [ ] **Step 2.** Run `pnpm --filter api exec vitest run test/files-confirm.test.ts
-    test/files-confirm-checks.test.ts`. Expected: FAIL (`404` for the route). Commit:
+test/files-confirm-checks.test.ts`. Expected: FAIL (`404` for the route). Commit:
       `test(red): TC-R1-15-11, TC-R1-15-14, TC-R1-15-20 to TC-R1-15-30, TC-R1-15-42, TC-R1-15-47`.
 - [ ] **Step 3 (green).** Write the confirm as above. `PrintQueueHolder` opens
       `new Queue(FILE_PRINT_QUEUE, { connection: runtime.queueRedis, ...runtime.queue })` at the
@@ -1198,7 +1198,7 @@ no-store`; exactly `slot`, `url`, `expiresAt`; `X-Amz-Expires=60`; the bytes of 
     TC-R1-15-07 to -42).
   - `account-routes.test.ts`: the read link route in `ALL_ROUTES`.
 - [ ] **Step 2.** Run `pnpm --filter api exec vitest run test/files-read.test.ts
-    test/files-replace.test.ts test/files-access.test.ts`. Expected: FAIL (`404` for the read
+test/files-replace.test.ts test/files-access.test.ts`. Expected: FAIL (`404` for the read
       route; the other files can pass: record which). Commit:
       `test(red): TC-R1-15-16, TC-R1-15-17, TC-R1-15-31 to TC-R1-15-35, TC-R1-15-37 to TC-R1-15-40`.
 - [ ] **Step 3 (green).** Write `readLink`. Repair each failure of the guard tests in the code of
@@ -1384,9 +1384,9 @@ attempts.
     `ConfigError` names `READ_LINK_TTL_SECONDS`; the worker with `files` `null` starts and writes
     `file_print_worker_disabled`.
 - [ ] **Step 2.** Run `pnpm --filter worker exec vitest run test/file-print.test.ts
-    test/file-print-config.test.ts`. Expected: FAIL (`QUEUES.filePrint` is `undefined`; no
+test/file-print-config.test.ts`. Expected: FAIL (`QUEUES.filePrint` is `undefined`; no
       processor). Commit: `test(red): TC-R1-15-45, TC-R1-15-46, TC-R1-15-48, TC-R1-15-49,
-    TC-R1-15-50, TC-R1-15-52, TC-R1-15-53`.
+TC-R1-15-50, TC-R1-15-52, TC-R1-15-53`.
 - [ ] **Step 3 (green).** Write the 2 job functions, the processor and the worker changes.
 - [ ] **Step 4.** Run `pnpm --filter @prb/files test`, `pnpm --filter worker test`. Expected:
       PASS. Commit: `feat(worker): print copy of the photo and the signature (R1-15)`.
@@ -1531,7 +1531,7 @@ export function loadFileLink(driveCode: string, slot: string): Promise<string | 
     9.9 KB."; `wrong_type` with `expected` `application/pdf` is "This file is not a PDF."; an
     unknown code gives `upload.error.failed`; each code in `bn` has Bengali letters.
 - [ ] **Step 2.** Run `pnpm --filter portal exec vitest run test/upload-encode.test.ts
-    test/upload-source.test.ts test/upload-api.test.ts test/upload-messages.test.ts`. Expected:
+test/upload-source.test.ts test/upload-api.test.ts test/upload-messages.test.ts`. Expected:
       FAIL (the modules do not exist). Commit: `test(red): TC-R1-15-57, TC-R1-15-58`.
 - [ ] **Step 3 (green).** Write the 4 modules and the 3 calls. They import only `@prb/files/pure`
       from `@prb/files`.
@@ -1648,9 +1648,9 @@ http://127.0.0.1:9000` and `connect-src` is `'self' http://127.0.0.1:9000`; each
     `TC-R1-15-65 the server check shows in the field` (`P7` in `t_docs_2024`; `a.pdf` of 204800
     bytes that is not a PDF; "This file is not a PDF."; the state "error" with "Try again").
 - [ ] **Step 2.** Run `pnpm --filter portal exec vitest run test/proxy-csp.test.ts
-    test/upload-crop-math.test.ts`, then `pnpm turbo run build --filter=portal` and
+test/upload-crop-math.test.ts`, then `pnpm turbo run build --filter=portal` and
       `pnpm --filter portal exec playwright test e2e/profile/drives/upload-crop.spec.ts
-    e2e/profile/drives/upload-flow.spec.ts e2e/profile/drives/upload-errors.spec.ts`. Expected:
+e2e/profile/drives/upload-flow.spec.ts e2e/profile/drives/upload-errors.spec.ts`. Expected:
       FAIL (no storage origin in the CSP; no upload step). Commit:
       `test(red): TC-R1-15-60 to TC-R1-15-65, TC-R1-15-68, TC-R1-15-69, TC-R1-15-70`.
 - [ ] **Step 3 (green).** Write the components, the CSP change in both `proxy.ts` files and the
@@ -1710,7 +1710,7 @@ FileStoreHolder.use` (P8); `packages/files/src/pure.ts and its imports have no n
       `print_state` to `none` with a named SQL login; the sweep queues it" (the old job ID must be
       removed from the failed set of the queue first).
 - [ ] **Step 4.** Run `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm test:ci
-    --filter=@prb/files --filter=api --filter=worker --filter=portal --filter=@prb/repo-tests`,
+--filter=@prb/files --filter=api --filter=worker --filter=portal --filter=@prb/repo-tests`,
       `pnpm --filter @prb/repo-tests test:dev-stack`, `pnpm --filter portal test:e2e`. Expected:
       PASS; line coverage as P19. Commit:
       `feat: upload step in Bengali, accessibility checks and docs (R1-15)`.
