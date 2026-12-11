@@ -111,6 +111,20 @@ describe('dev stack', () => {
 
     const bucket = await fetch(local(9000, '/prb-dev'), { method: 'HEAD' });
     expect(bucket.status).toBe(200);
+    // R1-15 (L8): the browser of the portal can put a file in prb-dev; another origin cannot.
+    const preflight = (origin: string) =>
+      fetch(local(9000, '/prb-dev/files/dev-check'), {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'PUT',
+          'access-control-request-headers': 'content-type,x-amz-checksum-sha256',
+        },
+      });
+    const portal = await preflight('http://localhost:3101');
+    expect(portal.headers.get('access-control-allow-origin')).toBe('http://localhost:3101');
+    const other = await preflight('http://other.example.test');
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
     const mail = await fetch(local(8025, '/api/v1/messages'));
     expect(mail.status).toBe(200);
 
