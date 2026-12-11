@@ -1,7 +1,10 @@
 'use client';
 // The notice of a drive configuration page after an action (R1-29): the text in an element with
-// role="status" and tabindex="-1", which takes the focus after the load. The text comes only from
-// the closed list of the notices (DriveNotice), never from the query text.
+// role="status" and tabindex="-1", which takes the focus. The server HTML has the attribute
+// autofocus, so the browser moves the focus when it reads the page: with no JavaScript, and before
+// the hydration of a long page (195 test candidates) on a slow device. The effect moves the focus
+// again when the notice changes in the browser. The text comes only from the closed list of the
+// notices (DriveNotice), never from the query text.
 import { Notice } from '@prb/ui';
 import { useEffect, useRef, type ReactElement } from 'react';
 import { actionMessage, type DriveNotice } from '../../lib/drive-view';
@@ -58,7 +61,7 @@ export function StatusMessage({
     box.current?.focus();
   }, [notice]);
   return (
-    <div role="status" tabIndex={-1} ref={box}>
+    <div role="status" tabIndex={-1} ref={box} autoFocus>
       <Notice tone={DONE.includes(notice) ? 'success' : 'warning'}>
         {textOf(notice, version)}
       </Notice>

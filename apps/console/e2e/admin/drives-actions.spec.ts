@@ -522,4 +522,22 @@ test.describe('with no JavaScript', () => {
   }) => {
     await publishAndRecheck(browser, world, javaScriptEnabled);
   });
+
+  // The notice takes the focus when the browser reads the page, not after the page script runs:
+  // a slow device (or no JavaScript) still moves the focus to the result of the action.
+  test('TC-R1-29-96 (no JavaScript) the notice of an action takes the focus', async ({
+    browser,
+    world,
+  }) => {
+    await world.drivesWorld();
+    await world.drivePrepare(CODE, 2, 'SA1');
+    const page = await signedIn(browser, world, 'SA2', false);
+    await page.goto(PAGE);
+    await page.getByLabel('Reason for the refusal').fill(BN_REASON);
+    await select(page, 'Refuse', 'refused');
+    const status = page.getByRole('status').filter({ hasText: TEXT.noticeRefused });
+    await expect(status).toHaveCount(1);
+    await expect(status).toBeFocused();
+    await page.context().close();
+  });
 });
