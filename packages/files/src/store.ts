@@ -39,9 +39,14 @@ export interface FileStore {
 
 /** The error of a store call. Its message is the fixed text 'file_storage_error'; `cause` keeps the SDK error. */
 export class FileStorageError extends Error {
+  /** The name of the SDK error (it holds no key), for errorFields. */
+  readonly code?: string;
+
   constructor(cause: unknown) {
     super('file_storage_error', { cause });
     this.name = 'FileStorageError';
+    const name: unknown = cause instanceof Error ? cause.name : undefined;
+    if (typeof name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(name)) this.code = name;
   }
 }
 
@@ -55,6 +60,11 @@ function isMissing(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const { name, $metadata } = error as Failure;
   return name === 'NoSuchKey' || name === 'NotFound' || $metadata?.httpStatusCode === 404;
+}
+
+// The store has a bucket but no such key. A missing bucket is an error.
+function isNoSuchKey(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as Failure).name === 'NoSuchKey';
 }
 
 // The only answer with no body: a range of an empty object.
@@ -105,48 +115,61 @@ export function createFileStore(
     return { signingDate, expiresAt: new Date(signingDate.getTime() + ttlSeconds * 1000) };
   };
 
+  // A failure of the signing is a store error too.
+  const signed = async <T>(sign: () => Promise<T>): Promise<T> => {
+    try {
+      return await sign();
+    } catch (error) {
+      throw new FileStorageError(error);
+    }
+  };
+
   return {
     async presignPut({ key, contentType, sizeBytes, sha256 }) {
-      const { signingDate, expiresAt } = signing(config.uploadLinkTtlSeconds);
-      const url = await getSignedUrl(
-        linkClient,
-        new PutObjectCommand({
-          Bucket: s3.bucket,
-          Key: key,
-          ContentType: contentType,
-          ContentLength: sizeBytes,
-          ChecksumSHA256: sha256,
-        }),
-        {
-          expiresIn: config.uploadLinkTtlSeconds,
-          signingDate,
-          signableHeaders: new Set(['content-type', 'content-length']),
-          unhoistableHeaders: new Set(['x-amz-checksum-sha256']),
-        },
-      );
-      return {
-        url,
-        headers: {
-          'Content-Type': contentType,
-          'Content-Length': String(sizeBytes),
-          'x-amz-checksum-sha256': sha256,
-        },
-        expiresAt,
-      };
+      return signed(async () => {
+        const { signingDate, expiresAt } = signing(config.uploadLinkTtlSeconds);
+        const url = await getSignedUrl(
+          linkClient,
+          new PutObjectCommand({
+            Bucket: s3.bucket,
+            Key: key,
+            ContentType: contentType,
+            ContentLength: sizeBytes,
+            ChecksumSHA256: sha256,
+          }),
+          {
+            expiresIn: config.uploadLinkTtlSeconds,
+            signingDate,
+            signableHeaders: new Set(['content-type', 'content-length']),
+            unhoistableHeaders: new Set(['x-amz-checksum-sha256']),
+          },
+        );
+        return {
+          url,
+          headers: {
+            'Content-Type': contentType,
+            'Content-Length': String(sizeBytes),
+            'x-amz-checksum-sha256': sha256,
+          },
+          expiresAt,
+        };
+      });
     },
 
     async presignGet(key, getOptions = {}) {
-      const { signingDate, expiresAt } = signing(config.readLinkTtlSeconds);
-      const url = await getSignedUrl(
-        linkClient,
-        new GetObjectCommand({
-          Bucket: s3.bucket,
-          Key: key,
-          ...(getOptions.attachment === true ? { ResponseContentDisposition: 'attachment' } : {}),
-        }),
-        { expiresIn: config.readLinkTtlSeconds, signingDate },
-      );
-      return { url, expiresAt };
+      return signed(async () => {
+        const { signingDate, expiresAt } = signing(config.readLinkTtlSeconds);
+        const url = await getSignedUrl(
+          linkClient,
+          new GetObjectCommand({
+            Bucket: s3.bucket,
+            Key: key,
+            ...(getOptions.attachment === true ? { ResponseContentDisposition: 'attachment' } : {}),
+          }),
+          { expiresIn: config.readLinkTtlSeconds, signingDate },
+        );
+        return { url, expiresAt };
+      });
     },
 
     async sizeOf(key) {
@@ -186,7 +209,7 @@ export function createFileStore(
         }
         return out;
       } catch (error) {
-        if (isMissing(error)) return undefined;
+        if (isNoSuchKey(error)) return undefined;
         if (isEmptyRange(error)) return new Uint8Array();
         throw new FileStorageError(error);
       }

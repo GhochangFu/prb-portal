@@ -114,6 +114,20 @@ describe('file store', () => {
     late.close();
     expect((await put(old.url, F1, old.headers)).status).toBe(403);
 
+    // (g) the signed checksum of A with a body B of the same length: the store refuses the body
+    const keyG = newObjectKey('t_drive');
+    const LG = await link(keyG);
+    const B = new Uint8Array(F1);
+    B[B.length - 1] = (B[B.length - 1] ?? 0) ^ 0xff;
+    expect((await put(LG.url, B, LG.headers)).status).toBe(400);
+    expect(await store.sizeOf(keyG)).toBeUndefined();
+    // (h) a checksum header other than the signed one
+    const keyH = newObjectKey('t_drive');
+    const LH = await link(keyH);
+    const wrongSum = await put(LH.url, B, { ...LH.headers, 'x-amz-checksum-sha256': sha(B) });
+    expect(wrongSum.status).toBe(403);
+    expect(await store.sizeOf(keyH)).toBeUndefined();
+
     // (a) at last the right request
     const ok = await put(L.url, F1, L.headers);
     expect(ok.status).toBe(200);
@@ -223,6 +237,7 @@ describe('file store', () => {
         expect(error).toBeInstanceOf(FileStorageError);
         expect((error as FileStorageError).message).toBe('file_storage_error');
         expect((error as FileStorageError).cause).toBeDefined();
+        expect((error as FileStorageError).code).toMatch(/^[A-Za-z][A-Za-z0-9]{0,63}$/);
         expect(String(error)).not.toContain(objects.endpoint);
         expect(String(error)).not.toContain(key);
       }
@@ -230,6 +245,23 @@ describe('file store', () => {
       quick.close();
       await objects.startServer();
     }
+  });
+
+  it('a missing bucket gives FileStorageError, and a bad signing gives it too', async () => {
+    const other = createFileStore({
+      ...config,
+      s3: { ...config.s3, bucket: 'prb-no-such-bucket' },
+    });
+    await expect(other.read('k', 10)).rejects.toBeInstanceOf(FileStorageError);
+    other.close();
+    const broken = createFileStore(config, {
+      now: () => {
+        throw new Error('clock');
+      },
+    });
+    await expect(broken.presignGet('k')).rejects.toBeInstanceOf(FileStorageError);
+    await expect(link('k', F1, broken)).rejects.toBeInstanceOf(FileStorageError);
+    broken.close();
   });
 
   it('the browser preflight is allowed for the portal origin only', async () => {

@@ -110,7 +110,6 @@ export async function startObjectStore(
     .start();
   const endpoint = `http://${container.getHost()}:${String(port)}`;
   const id = container.getId();
-  await waitUntilReady(endpoint);
   const root = new S3Client({
     endpoint,
     region: REGION,
@@ -119,7 +118,15 @@ export async function startObjectStore(
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
   });
-  await root.send(new CreateBucketCommand({ Bucket: FILES_BUCKET }));
+  try {
+    await waitUntilReady(endpoint);
+    await root.send(new CreateBucketCommand({ Bucket: FILES_BUCKET }));
+  } catch (error) {
+    // A failed set-up must not leave a container.
+    root.destroy();
+    await container.stop().catch(() => undefined);
+    throw error;
+  }
   return {
     endpoint,
     region: REGION,
