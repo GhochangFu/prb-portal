@@ -1,11 +1,12 @@
-import type { CandidateResult, DriveFacts } from '@prb/drives';
+import type { CandidateResult, DriveFacts, UploadFacts } from '@prb/drives';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from '@prb/eligibility';
 import type { DriveRuleItem } from '@prb/eligibility';
 import type { LocalText, RuleConfig } from '@prb/rules';
 import { effectiveValues } from './merge.js';
 import { ownValue } from './own.js';
 import type { FormModel, ProfileFormValues, SectionState } from './types.js';
-import type { DraftRuleItem, DraftView } from './view-types.js';
+import { uploadSlotsOf } from './uploads.js';
+import type { DraftFile, DraftRuleItem, DraftView } from './view-types.js';
 
 export type { DraftRuleItem, DraftView } from './view-types.js';
 
@@ -120,6 +121,36 @@ function ruleItem(
   return { ...item, params: null };
 }
 
+/** A file of the draft that the store has checked. */
+interface CheckedFile {
+  slot: string;
+  sizeBytes: number;
+  contentType: string;
+  checkedAt: Date;
+}
+
+/** 1 item for each required slot; a file of another slot is not in the list. */
+function filesOf(
+  facts: DriveFacts,
+  rules: RuleConfig,
+  values: Readonly<Record<string, unknown>>,
+  files: readonly CheckedFile[],
+): DraftFile[] {
+  return uploadSlotsOf(facts, rules, values).map((slot) => {
+    const file = files.find((entry) => entry.slot === slot.slot);
+    return {
+      slot: slot.slot,
+      label: slot.label,
+      required: true,
+      state: file === undefined ? 'missing' : 'checked',
+      sizeBytes: file?.sizeBytes ?? null,
+      contentType: file?.contentType ?? null,
+      checkedAt: file?.checkedAt.toISOString() ?? null,
+      limits: slot.limits,
+    };
+  });
+}
+
 export function buildDraftView(input: {
   facts: DriveFacts;
   rules: RuleConfig;
@@ -132,9 +163,10 @@ export function buildDraftView(input: {
   };
   profile: ProfileFormValues;
   birthDate: string;
+  files: readonly CheckedFile[];
   onTextError?: (ruleId: string) => void;
 }): DraftView {
-  const { facts, rules, draft, profile, birthDate, onTextError } = input;
+  const { facts, rules, draft, profile, birthDate, onTextError, files } = input;
   const { effective, result } = effectiveValues(rules, draft.fieldValues, profile);
   return {
     driveCode: facts.driveCode,
@@ -159,5 +191,7 @@ export function buildDraftView(input: {
       rules: result.rules.map((rule) => ruleItem(rules, rule, result, birthDate, onTextError)),
     },
     fee: 'rowId' in result.fee ? { onlinePaise: result.fee.online } : null,
+    uploads: JSON.parse(JSON.stringify(facts.uploads)) as UploadFacts,
+    files: filesOf(facts, rules, effective, files),
   };
 }

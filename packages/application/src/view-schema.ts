@@ -8,6 +8,33 @@ import type { DraftView } from './view-types.js';
 
 const localText = z.object({ en: z.string(), bn: z.string() });
 
+const limits = z.object({
+  contentTypes: z.array(z.string()),
+  minBytes: z.number().int().nonnegative(),
+  maxBytes: z.number().int().nonnegative(),
+  widthPx: z.number().int().positive().nullable(),
+  heightPx: z.number().int().positive().nullable(),
+});
+
+const imageRule = z.object({
+  contentTypes: z.array(z.string()),
+  minBytes: z.number().int().nonnegative(),
+  maxBytes: z.number().int().nonnegative(),
+  widthPx: z.number().int().positive(),
+  heightPx: z.number().int().positive(),
+});
+
+const draftFile = z.object({
+  slot: z.string(),
+  label: localText,
+  required: z.literal(true),
+  state: z.enum(['missing', 'checked']),
+  sizeBytes: z.number().int().nonnegative().nullable(),
+  contentType: z.string().nullable(),
+  checkedAt: z.iso.datetime({ offset: true }).nullable(),
+  limits,
+});
+
 const ruleItem = z.object({
   ruleId: z.string(),
   outcome: z.enum(['meets', 'does_not_meet', 'unknown']),
@@ -42,6 +69,16 @@ const draftView = z.object({
     rules: z.array(ruleItem),
   }),
   fee: z.object({ onlinePaise: z.number().int().nonnegative() }).nullable(),
+  uploads: z.object({
+    photo: imageRule,
+    signature: imageRule,
+    documents: z.object({
+      contentTypes: z.array(z.string()),
+      minBytes: z.number().int().nonnegative(),
+      maxBytes: z.number().int().nonnegative(),
+    }),
+  }),
+  files: z.array(draftFile),
 });
 
 /** The form, when the rule engine accepts it; else null. */
