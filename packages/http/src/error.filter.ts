@@ -1,7 +1,8 @@
 // Each error response is { error, requestId } and shows no technical detail (design §16). Only
 // profile_invalid (R1-12) also has fields: the path and the code of each field that fails.
 // draft_invalid (R1-14) also has fields: the path, the field ID, the code and the params of each
-// field that fails. file_invalid (R1-15) also has code and params. profile_incomplete (R1-14) also has missingSections.
+// field that fails. file_invalid (R1-15) also has code and params. profile_incomplete (R1-14)
+// also has missingSections.
 // invalid_state and version_in_progress (R1-29) also have 1 checked detail key.
 // A status of 500 or more gives 500 internal_error and an error log line, except a
 // CodedHttpException with status 503 and the code recheck_unavailable (R1-29) or
@@ -127,10 +128,11 @@ export interface HttpFieldError {
 }
 
 // An HttpException with a fixed code. The filter writes this code for a status below
-// 500 and for the 2 kept 503 codes, and the header Retry-After (whole seconds) when
+// 500 and for the 3 kept 503 codes, and the header Retry-After (whole seconds) when
 // retryAfterSeconds is given. The code is never a text of a caller. The filter writes fields only
-// for profile_invalid and draft_invalid, missingSections only for profile_incomplete, and details
-// only for invalid_state and version_in_progress.
+// for profile_invalid and draft_invalid, missingSections only for profile_incomplete, details
+// only for invalid_state and version_in_progress, and file (code and params) only for
+// file_invalid.
 export class CodedHttpException extends HttpException {
   readonly code: HttpErrorCode;
   readonly retryAfterSeconds: number | undefined;
@@ -196,13 +198,34 @@ const FILE_PARAM_KEYS: readonly string[] = [
   'allowed',
 ];
 
+const PARAM_TEXT = /^[a-z0-9/_.+-]{1,32}$/;
+const MAX_PARAM_NUMBER = 2 ** 31;
+const MAX_ALLOWED = 10;
+
+// The value of a param, or undefined when it is not safe: a whole number of 0 to 2^31, or for
+// expected and allowed a short text of a fixed form (allowed: at most 10 of them).
+function safeParam(key: string, value: unknown): string | number | string[] | undefined {
+  if (key === 'expected') {
+    return typeof value === 'string' && PARAM_TEXT.test(value) ? value : undefined;
+  }
+  if (key === 'allowed') {
+    const ok =
+      Array.isArray(value) &&
+      value.length <= MAX_ALLOWED &&
+      value.every((v) => typeof v === 'string' && PARAM_TEXT.test(v));
+    return ok ? [...(value as string[])] : undefined;
+  }
+  const ok =
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_PARAM_NUMBER;
+  return ok ? value : undefined;
+}
+
 function fileBodyOf(file: HttpFileError): Pick<ErrorBody, 'code' | 'params'> | undefined {
   if (!STATE_FORM.test(file.code)) return undefined;
   const params: Record<string, string | number | string[]> = {};
   for (const key of FILE_PARAM_KEYS) {
-    const value = file.params[key];
-    if (value === undefined) continue;
-    params[key] = typeof value === 'object' ? [...value] : value;
+    const value = safeParam(key, file.params[key]);
+    if (value !== undefined) params[key] = value;
   }
   return { code: file.code, params };
 }

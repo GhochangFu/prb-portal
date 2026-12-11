@@ -619,4 +619,56 @@ describe('@prb/http', () => {
     });
     expect(logs.lines).toEqual([]);
   });
+
+  it('TC-R1-15-59 (filter) file_invalid params keep only safe values', () => {
+    const filter = new SafeErrorFilter(
+      createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
+    );
+    const a = hostOf('req-40');
+    const params = {
+      minBytes: Number.NaN,
+      maxBytes: Number.POSITIVE_INFINITY,
+      sizeBytes: -1,
+      expectedBytes: 1.5,
+      widthPx: 2 ** 31 + 1,
+      heightPx: 138,
+      expected: '<script>alert(1)</script>'.repeat(5),
+      allowed: Array.from({ length: 11 }, () => 'pdf'),
+    };
+    filter.catch(
+      new CodedHttpException(422, 'file_invalid', { file: { code: 'too_large', params } }),
+      a.host,
+    );
+    expect(a.sent.body).toStrictEqual({
+      error: 'file_invalid',
+      code: 'too_large',
+      params: { heightPx: 138 },
+      requestId: 'req-40',
+    });
+    const b = hostOf('req-41');
+    const good = { expected: 'image/jpeg', allowed: ['pdf', 'image/png'] };
+    filter.catch(
+      new CodedHttpException(422, 'file_invalid', { file: { code: 'x', params: good } }),
+      b.host,
+    );
+    expect(b.sent.body).toStrictEqual({
+      error: 'file_invalid',
+      code: 'x',
+      params: good,
+      requestId: 'req-41',
+    });
+    const c = hostOf('req-42');
+    filter.catch(
+      new CodedHttpException(422, 'file_invalid', {
+        file: { code: 'x', params: { allowed: ['ok', 'Bad Value!'] } },
+      }),
+      c.host,
+    );
+    expect(c.sent.body).toStrictEqual({
+      error: 'file_invalid',
+      code: 'x',
+      params: {},
+      requestId: 'req-42',
+    });
+  });
 });

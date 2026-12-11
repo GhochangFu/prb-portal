@@ -33,7 +33,10 @@ export interface FileUploadProps {
   removable?: boolean | undefined;
   /** Shows the button Try again in the state error. */
   onRetry?: (() => void) | undefined;
-  /** A picture or other node in place of the icon of the kind. */
+  /**
+   * A picture or other node in place of the icon of the kind. The thumb is aria-hidden: the host
+   * announces the file (the text of the state done does).
+   */
   preview?: ReactNode;
 }
 
