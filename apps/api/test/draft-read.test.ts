@@ -26,6 +26,7 @@ import {
   useDraftWorld,
   withDraft,
 } from './draft-world.js';
+import { withoutUuids } from './helpers.js';
 
 const world = useDraftWorld();
 
@@ -69,7 +70,7 @@ describe('the read of an application draft', () => {
       const res = await readDraft(c, p1.cookie, 'wbp_si_2024');
       expectError(res, 404, 'draft_not_found');
       expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.text).not.toContain('1995');
+      expect(withoutUuids(res.text)).not.toContain('1995');
     });
   });
 

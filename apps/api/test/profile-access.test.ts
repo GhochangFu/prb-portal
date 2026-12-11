@@ -15,7 +15,7 @@ import {
   randomToken,
   type ApiApp,
 } from './account-world.js';
-import { routesOf } from './helpers.js';
+import { routesOf, withoutUuids } from './helpers.js';
 import {
   AA1,
   AA2,
@@ -185,7 +185,7 @@ describe('the access checks of the profile routes', () => {
     expect(a.status).toBe(200);
     expect((a.body as { aadhaar: { last4: string } }).aadhaar.last4).toBe('2346');
     expect((a.body as { personal: { name: string } }).personal.name).toBe('ANANYA MONDAL');
-    expect(a.text).not.toContain('1012');
+    expect(withoutUuids(a.text)).not.toContain('1012');
 
     // (b) A path parameter.
     const b = await send(c, { method: 'get', path: `${PROFILE}/${u2}` }, { cookie });

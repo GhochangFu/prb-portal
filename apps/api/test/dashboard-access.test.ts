@@ -10,6 +10,7 @@ import {
   expectError,
   tokenIn,
 } from './staff-world.js';
+import { withoutUuids } from './helpers.js';
 
 const world = useDashboardWorld();
 
@@ -23,7 +24,7 @@ describe('the access to the dashboard routes', () => {
     const { m, cookie } = await w.signedIn('PA2');
     const res = await m.send('get', stats('kpsi26'), { cookie });
     expectError(res, 403, 'password_change_required');
-    expect(res.text).not.toContain('165');
+    expect(withoutUuids(res.text)).not.toContain('165');
     expectError(await m.send('get', DRIVES, { cookie }), 403, 'password_change_required');
   });
 
@@ -65,7 +66,7 @@ describe('the access to the dashboard routes', () => {
       for (const path of [DRIVES, stats('kpsi26')]) {
         const res = await m.send('get', path, variant);
         expectError(res, 401, 'unauthorized');
-        expect(res.text).not.toContain('165');
+        expect(withoutUuids(res.text)).not.toContain('165');
       }
     }
     const actions = (await w.auditEvents()).map((event) => String(event.action));
