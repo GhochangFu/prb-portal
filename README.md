@@ -184,9 +184,12 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    bucket, default encryption and CORS for the portal origin only (R1-32).
 
    A row of `application_file` with `print_state` `failed`: repair the cause, then set `print_state`
-   to `none` with a named SQL login; the sweep queues it. First remove the old job
-   `print-<drive code>-<file id>` from the failed set of the queue `file-print`: BullMQ keeps 1 job
-   for each job ID, so the sweep cannot add it again while the old job is there.
+   to `none` with a named SQL login; the sweep queues it. When the old job
+   `print-<drive code>-<file id>` is in the failed set of the queue `file-print`, the sweep retries
+   that job with all its attempts (BullMQ keeps 1 job for each job ID, so an add does nothing). A
+   job that fails on its last attempt sets `print_state` `failed` (code `internal_error` for an
+   error that is not a print error); when the row cannot be changed then, the worker logs
+   `print_copy_not_marked` and the row stays `none` for the sweep.
 
    The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
    pages need `CANDIDATE_API_URL`, the origin of the candidate group (see

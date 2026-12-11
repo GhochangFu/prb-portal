@@ -3,7 +3,13 @@
 // It is safe to run again: a row with a copy changes nothing. A log line and an audit row have
 // no key, no checksum and no message of an error (L10).
 import { createHash } from 'node:crypto';
-import { openAuditDatabases, withAudit, type AuditContext, type AuditLogger } from '@prb/audit';
+import {
+  errorFields,
+  openAuditDatabases,
+  withAudit,
+  type AuditContext,
+  type AuditLogger,
+} from '@prb/audit';
 import type { Kysely } from 'kysely';
 import { newPrintKey } from '../keys.js';
 import { FileStorageError, type FileStore } from '../store.js';
@@ -23,7 +29,9 @@ export type PrintJobErrorCode =
   | 'checksum_mismatch'
   | 'unreadable'
   | 'print_too_large'
-  | 'storage_unavailable';
+  | 'storage_unavailable'
+  // Each other error (for example of the database): a fixed code, never its message.
+  | 'internal_error';
 
 /** The error of a print job. The message is the code: it never holds a value. */
 export class PrintJobError extends Error {
@@ -198,33 +206,62 @@ async function makeCopy(
 }
 
 // The last attempt failed: the row gets `failed`, with its audit row, then the error goes on.
+// A row that cannot be read or changed now stays `none`: the sweep adds its job again.
 async function markFailed(
   db: Kysely<unknown>,
   deps: PrintJobDeps,
   target: Target,
   code: PrintJobErrorCode,
 ): Promise<void> {
-  const row = await readPrintRow(db, target.fileId);
-  if (row === undefined) return;
-  await audited(
-    db,
-    auditContext(target, row, 'application.file_print_copy_failed', { code }),
-    (trx) => setPrintState(trx, target.fileId, 'failed'),
-  );
-  deps.logger.error(
-    { event: 'print_copy_failed', ...fieldsOf(target, row), code },
-    'print copy failed',
-  );
+  try {
+    const row = await readPrintRow(db, target.fileId);
+    if (row === undefined) return;
+    await audited(
+      db,
+      auditContext(target, row, 'application.file_print_copy_failed', { code }),
+      (trx) => setPrintState(trx, target.fileId, 'failed'),
+    );
+    deps.logger.error(
+      { event: 'print_copy_failed', ...fieldsOf(target, row), code },
+      'print copy failed',
+    );
+  } catch (error) {
+    deps.logger.error(
+      {
+        event: 'print_copy_not_marked',
+        driveCode: target.driveCode,
+        fileId: target.fileId,
+        jobId: target.jobId,
+        ...errorFields(error),
+      },
+      'print copy not marked',
+    );
+  }
 }
-
-// The codes that need no row: nothing to mark.
-const NO_ROW_CODES: readonly PrintJobErrorCode[] = ['bad_job_data', 'drive_not_ready'];
 
 async function runOnDrive(
   db: Kysely<unknown>,
   deps: PrintJobDeps,
   target: Target,
   lastAttempt: boolean,
+): Promise<PrintJobResult> {
+  try {
+    return await runSteps(db, deps, target);
+  } catch (raw) {
+    const error = jobError(raw);
+    // Each error of the last attempt marks the row, so no row stays `none` with no job.
+    if (lastAttempt) {
+      const code = error instanceof PrintJobError ? error.code : 'internal_error';
+      await markFailed(db, deps, target, code);
+    }
+    throw error;
+  }
+}
+
+async function runSteps(
+  db: Kysely<unknown>,
+  deps: PrintJobDeps,
+  target: Target,
 ): Promise<PrintJobResult> {
   const row = await readPrintRow(db, target.fileId);
   if (row === undefined) {
@@ -260,15 +297,7 @@ async function runOnDrive(
     return 'skipped';
   }
   if (row.state !== 'checked') return skip(db, deps, target, row, row.state);
-  try {
-    return await makeCopy(db, deps, target, row);
-  } catch (raw) {
-    const error = jobError(raw);
-    if (lastAttempt && error instanceof PrintJobError && !NO_ROW_CODES.includes(error.code)) {
-      await markFailed(db, deps, target, error.code);
-    }
-    throw error;
-  }
+  return makeCopy(db, deps, target, row);
 }
 
 /** lastAttempt: the processor gives job.attemptsMade + 1 >= (job.opts.attempts ?? 1). */

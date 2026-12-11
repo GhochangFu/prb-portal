@@ -14,8 +14,9 @@ export interface FilePrintProcessorDeps {
   config: WorkerConfig;
   logger: AuditLogger;
   store: FileStore;
-  // Adds 1 job print-copy (the ID of the job comes from the data, so a job is added once).
-  add: (data: { driveCode: string; fileId: string }) => Promise<void>;
+  // Adds 1 job print-copy (the ID of the job comes from the data, so a job is added once), or
+  // retries the failed job of that ID. False: the queue has the job already.
+  add: (data: { driveCode: string; fileId: string }) => Promise<boolean>;
 }
 
 // `jobs`: the names of the jobs of the queue of this processor.

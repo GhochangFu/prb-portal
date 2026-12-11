@@ -275,11 +275,21 @@ function startFilePrint(
     createFileStore(config.files, { requestTimeoutMs: 30_000, maxAttempts: 3 });
   const printQueue = new Queue(QUEUES.filePrint, { connection, ...common });
   const sweepQueue = new Queue(QUEUES.filePrintSweep, { connection, ...common });
-  const add = async (data: { driveCode: string; fileId: string }): Promise<void> => {
-    await printQueue.add(FILE_JOBS.printCopy, data, {
-      ...PRINT_JOB_OPTIONS,
-      jobId: `print-${data.driveCode}-${data.fileId}`,
-    });
+  // The row has print_state none. A failed job of its ID failed before it could mark the row (for
+  // example the drive database did not answer): retry it with all its attempts. BullMQ does not
+  // add a job with an ID that it keeps, so a plain add would do nothing.
+  const add = async (data: { driveCode: string; fileId: string }): Promise<boolean> => {
+    const jobId = `print-${data.driveCode}-${data.fileId}`;
+    const job = await printQueue.getJob(jobId);
+    if (job === undefined) {
+      await printQueue.add(FILE_JOBS.printCopy, data, { ...PRINT_JOB_OPTIONS, jobId });
+      return true;
+    }
+    if (await job.isFailed()) {
+      await job.retry('failed', { resetAttemptsMade: true, resetAttemptsStarted: true });
+      return true;
+    }
+    return false;
   };
   const deps = { config, logger, store, add };
   const print = new Worker(
