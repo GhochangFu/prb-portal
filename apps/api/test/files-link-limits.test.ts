@@ -229,6 +229,8 @@ describe('the limits of a link request', () => {
       res = await requestLink(c, cookie, DBW, photo);
     });
     expect(res?.status, res?.text).toBe(201);
+    // The spies see the commands of the session.
+    expect(read.length).toBeGreaterThan(0);
     expect(linked).toEqual(read);
     expect(await fileRows(DBW, p1.id)).toHaveLength(21);
   });

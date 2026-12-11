@@ -1,0 +1,44 @@
+// The routes of the files of the draft (R1-15 lead decision L4). They need a session: LoginGuard
+// checks the session cookie, and the Origin for each change. The account ID comes only from the
+// session; no route has an account ID or an object key.
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Inject,
+  Param,
+  PayloadTooLargeException,
+  Post,
+  Req,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { ApplicationFilesService, type UploadLink } from './application-files.service.js';
+
+// The largest body of a link request, in bytes (TC-R1-15-11).
+const LINK_BODY_LIMIT_BYTES = 1024;
+
+// The length of the body: the header Content-Length, or with no header the length of the JSON
+// text of the parsed body.
+function bodyLengthOf(req: Request, body: unknown): number {
+  const header = req.get('content-length');
+  if (header !== undefined && /^[0-9]{1,10}$/.test(header)) return Number(header);
+  const text = JSON.stringify(body) as string | undefined;
+  return text === undefined ? 0 : Buffer.byteLength(text);
+}
+
+@Controller('candidate/v1/drives/:driveCode/application')
+export class ApplicationFilesController {
+  constructor(@Inject(ApplicationFilesService) private readonly files: ApplicationFilesService) {}
+
+  // The upload link: 201 with the link.
+  @Post('files')
+  @HttpCode(201)
+  issue(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Body() body: unknown,
+  ): Promise<UploadLink> {
+    if (bodyLengthOf(req, body) > LINK_BODY_LIMIT_BYTES) throw new PayloadTooLargeException();
+    return this.files.issueLink(req, driveCode, body);
+  }
+}
