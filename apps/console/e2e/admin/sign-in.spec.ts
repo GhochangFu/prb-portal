@@ -156,8 +156,11 @@ test('TC-R1-24-08 a stopped admin group gives the text with no technical detail'
   await page.getByRole('button', { name: 'Sign in' }).click();
   expect(await status).toBe(502);
   await expectRefused(page, pa1.email, UNAVAILABLE);
-  const text = await page.content();
-  for (const detail of ['ECONNREFUSED', '3107', '3108']) {
+  expect(await page.content()).not.toContain('ECONNREFUSED');
+  // The HTML has random names (chunk files, nonces) that can contain the digits of a port:
+  // the check of the ports reads only the visible text.
+  const text = await page.locator('body').innerText();
+  for (const detail of ['3107', '3108']) {
     expect(text.includes(detail), detail).toBe(false);
   }
 });
@@ -195,9 +198,11 @@ test('TC-R1-24-34 a PRB user with no function sees the notice and gets 403 on th
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'You do not have access to this page',
   );
-  const body = await page.content();
-  expect(body).not.toContain('165');
+  // The HTML has random names (chunk files, nonces) that can contain "165": the check of the
+  // count reads only the visible text.
+  expect(await page.locator('body').innerText()).not.toContain('165');
   // No drive list: the other ready drives are not in the page.
+  const body = await page.content();
   expect(body).not.toContain('wbpc26');
   expect(body).not.toContain('kpc26');
   await expectNoAxeViolations(page);
