@@ -144,9 +144,15 @@ test.describe('the upload step', () => {
       photo.getByText('The upload stopped. Check your connection and try again.', { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(photo).toHaveAttribute('data-state', 'error');
-    await photo.getByRole('button', { name: 'Try again', exact: true }).click();
+    // Gate D3: the error is announced in the live region of the page.
+    const live = page.locator('#rb-apply-live');
+    await expect(live).toHaveText('The upload stopped. Check your connection and try again.');
+    await photo.getByRole('button', { name: 'Try again: Photograph', exact: true }).click();
     await expect(photo).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
     expect(cut).toBe(true);
+    // Gate D2: after the retry the focus is on the chooser of the field again.
+    await expect(photo.locator('input[type="file"]')).toBeFocused();
+    await expect(live).toHaveText(/^Photograph is saved, /);
     const checked = (await upload.fileRows()).filter((row) => row.state === 'checked');
     expect(checked.map((row) => row.slot)).toEqual(['photo']);
   });
@@ -166,6 +172,15 @@ test.describe('the upload step', () => {
     const summary = main(page).locator('.rb-errsum');
     await expect(summary).toBeFocused();
     await expect(summary.locator('li')).toHaveText(['Add: Photograph', 'Add: Signature']);
+    // Gate D1: each field shows its error too, tied to its chooser.
+    for (const title of ['Photograph', 'Signature']) {
+      const message = field(page, title).locator('.rb-error-msg');
+      await expect(message).toHaveText(`Add: ${title}`);
+      const chooser = field(page, title).locator('input[type="file"]');
+      await expect(chooser).toHaveAttribute('aria-invalid', 'true');
+      const id = await message.getAttribute('id');
+      expect((await chooser.getAttribute('aria-describedby'))?.split(' ')).toContain(id);
+    }
     // A link of the summary puts the focus on the chooser of its field.
     await summary.getByRole('link', { name: 'Add: Signature', exact: true }).click();
     await expect(field(page, 'Signature').locator('input[type="file"]')).toBeFocused();

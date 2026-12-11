@@ -65,12 +65,19 @@ test.describe('the checks of a chosen file', () => {
     expect((await apply.draft(page, DOCS)).status()).toBe(201);
     await upload.uploadStep(page, DOCS);
     const admit = field(page, 'Madhyamik admit card');
-    await admit.locator('input[type="file"]').setInputFiles(notPdfFile(204800, 'a.pdf'));
+    const chooser = admit.locator('input[type="file"]');
+    await chooser.focus();
+    await chooser.setInputFiles(notPdfFile(204800, 'a.pdf'));
     await expect(admit.getByText('This file is not a PDF.', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
     await expect(admit).toHaveAttribute('data-state', 'error');
-    await expect(admit.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+    await expect(
+      admit.getByRole('button', { name: 'Try again: Madhyamik admit card', exact: true }),
+    ).toBeVisible();
+    // Gate D2 and D3: the focus comes back to the chooser, and the error is announced.
+    await expect(chooser).toBeFocused();
+    await expect(page.locator('#rb-apply-live')).toHaveText('This file is not a PDF.');
     const rows = await upload.fileRows(DOCS);
     expect(rows.map((row) => [row.slot, row.state, row.refusal_code])).toEqual([
       ['document.madhyamik_admit', 'refused', 'wrong_type'],

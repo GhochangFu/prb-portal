@@ -5,11 +5,25 @@
 // zoom of 200 % (a viewport of half the width). In each state: no horizontal scroll and each
 // button is 48 x 48 CSS px or more.
 import { GIF } from '@prb/files/test-support';
+import { t } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
 import type { Locator, Page } from '@playwright/test';
 import { axeViolations, setDisplayCookies, V320 } from '../../helpers';
 import { ORIGIN } from '../world';
-import { FILES_ORIGIN, P1, T1, expect, pngFile, test } from './upload-world';
+import {
+  DBW,
+  DOCS,
+  FILES_ORIGIN,
+  P1,
+  P7,
+  T1,
+  T_DOCS,
+  expect,
+  notPdfFile,
+  pdfFile,
+  pngFile,
+  test,
+} from './upload-world';
 
 const STEP = '/drives/wbp_cons_2024/apply?section=uploads';
 /** 1 second after closesAt of wbp_cons_2024 (2024-04-05T23:59:59+05:30). */
@@ -115,6 +129,12 @@ test.describe('the accessibility of the upload step', () => {
       await expect(photo).toHaveAttribute('data-state', 'empty');
       await checkState(page, size, 'empty');
 
+      // The missing files: the error summary and the error at each field.
+      await main(page).getByRole('button', { name: 'Save and continue', exact: true }).click();
+      await expect(main(page).locator('.rb-errsum')).toBeFocused();
+      await expect(photo).toHaveAttribute('data-state', 'error');
+      await checkState(page, size, 'missing files');
+
       // The crop dialog of the photo and of the signature; Cancel closes each.
       for (const [title, file] of [
         ['Photograph', pngFile(1000, 1000)],
@@ -175,7 +195,7 @@ test.describe('the accessibility of the upload step', () => {
       await cropDialog(page, 'Signature')
         .getByRole('button', { name: 'Use this signature' })
         .click();
-      const retry = signature.getByRole('button', { name: 'Try again', exact: true });
+      const retry = signature.getByRole('button', { name: 'Try again: Signature', exact: true });
       await expect(retry).toBeVisible({ timeout: 30_000 });
       await expect(signature).toHaveAttribute('data-state', 'error');
       await checkState(page, size, 'error with Try again');
@@ -202,4 +222,124 @@ test.describe('the accessibility of the upload step', () => {
       await checkState(page, size, 'files of a closed drive');
     });
   }
+});
+
+// The dark theme with the Bengali texts (a11y gate N8): the states that have their own colours or
+// texts, at 320 px with A+.
+test.describe('the accessibility of the upload step in the dark theme and in Bengali', () => {
+  test.beforeEach(async ({ drives }) => {
+    await drives.setClock(T1);
+  });
+
+  test('TC-R1-15-67 the upload step in the dark theme and in Bengali has no axe violation', async ({
+    page,
+    context,
+    drives,
+    upload,
+  }) => {
+    test.setTimeout(180_000);
+    const size: Size = { name: 'dark, Bengali, 320 px with A+', viewport: V320, textSize: '120' };
+    await setDisplayCookies(context, { theme: 'dark', size: '120' }, ORIGIN);
+    await page.setViewportSize(size.viewport);
+    await drives.cand(page, P1);
+    await upload.fullDraft(page);
+    await upload.uploadStep(page, DBW, 'bn');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const photo = field(page, 'ছবি');
+    const signature = field(page, 'স্বাক্ষর');
+    await expect(photo).toHaveAttribute('data-state', 'empty');
+    await checkState(page, size, 'empty');
+
+    await main(page)
+      .getByRole('button', { name: t('bn', 'apply.saveContinue'), exact: true })
+      .click();
+    await expect(main(page).locator('.rb-errsum')).toBeFocused();
+    await checkState(page, size, 'missing files');
+
+    await photo.locator('input[type="file"]').setInputFiles(pngFile(1000, 1000));
+    const dialog = page.getByRole('dialog', { name: t('bn', 'upload.crop.title'), exact: true });
+    await expect(dialog).toBeVisible();
+    await checkState(page, size, 'crop dialog');
+    await dialog
+      .getByRole('button', { name: t('bn', 'upload.crop.usePhoto'), exact: true })
+      .click();
+    await expect(photo).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
+    await checkState(page, size, 'done');
+
+    await signature.locator('input[type="file"]').setInputFiles({
+      name: 'signature.gif',
+      mimeType: 'image/gif',
+      buffer: Buffer.from(GIF(350, 90, 20480)),
+    });
+    await expect(signature.locator('.rb-error-msg')).toHaveText(
+      t('bn', 'upload.error.source_type'),
+    );
+    await checkState(page, size, 'error of the browser check');
+  });
+});
+
+// The document fields of t_docs_2024 (a11y gate N8): axe in the states missing, uploading, done
+// and error, and the focus during and after the upload of a document (gate D2).
+test.describe('the accessibility of the document fields', () => {
+  test.beforeEach(async ({ drives, upload }) => {
+    await upload.docsDrive();
+    await drives.setClock(T_DOCS);
+  });
+
+  test('TC-R1-15-67 the document fields have no axe violation and keep the focus', async ({
+    page,
+    context,
+    drives,
+    apply,
+    upload,
+  }) => {
+    test.setTimeout(180_000);
+    const size: Size = { name: '320 px', viewport: V320 };
+    await setDisplayCookies(context, { theme: 'light' }, ORIGIN);
+    await page.setViewportSize(size.viewport);
+    await drives.cand(page, P7);
+    expect((await apply.draft(page, DOCS)).status()).toBe(201);
+    await upload.uploadStep(page, DOCS);
+    const admit = field(page, 'Madhyamik admit card');
+    const chooser = admit.locator('input[type="file"]');
+    await checkState(page, size, 'empty');
+
+    await main(page).getByRole('button', { name: 'Save and continue', exact: true }).click();
+    await expect(admit.locator('.rb-error-msg')).toHaveText('Add: Madhyamik admit card');
+    await checkState(page, size, 'missing files');
+
+    // Uploading: the PUT waits until the checks are done.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let puts = 0;
+    await page.route(`${FILES_ORIGIN}/**`, async (route) => {
+      if (route.request().method() === 'PUT') {
+        puts += 1;
+        if (puts === 1) await held;
+      }
+      await route.continue();
+    });
+    await chooser.focus();
+    await chooser.setInputFiles(pdfFile(204800));
+    await expect(admit).toHaveAttribute('data-state', 'uploading');
+    await expect.poll(() => puts).toBe(1);
+    // No chooser while the file goes up: the field keeps the focus.
+    await expect(page.locator('[id="rb-upload-document.madhyamik_admit"]')).toBeFocused();
+    await checkState(page, size, 'uploading');
+    release();
+    await expect(admit).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
+    await expect(chooser).toBeFocused();
+    await expect(page.locator('#rb-apply-live')).toHaveText(/^Madhyamik admit card is saved, /);
+    await checkState(page, size, 'done');
+
+    // The check of the server refuses a file: the error, "Try again" and the focus.
+    await chooser.setInputFiles(notPdfFile(204800, 'b.pdf'));
+    await expect(admit.locator('.rb-error-msg')).toHaveText('This file is not a PDF.', {
+      timeout: 30_000,
+    });
+    await expect(chooser).toBeFocused();
+    await checkState(page, size, 'error of the server check');
+  });
 });
