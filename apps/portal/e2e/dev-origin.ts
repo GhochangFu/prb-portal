@@ -13,7 +13,8 @@ import { startProxy } from './profile/proxy.ts';
 
 // PORTAL_ORIGIN of .env.example (the candidate group and the OTP service check it).
 const DEV_ORIGIN_PORT = 3101;
-// Not a port of the e2e tests of apps/portal (3100 to 3105) or apps/console (3102, 3106 to 3109).
+// Not a port of the e2e tests of apps/portal (3100 to 3105, 3111) or apps/console (3102, 3106 to
+// 3109).
 const DEV_NEXT_PORT = 3110;
 
 const appDir = fileURLToPath(new URL('../', import.meta.url));
