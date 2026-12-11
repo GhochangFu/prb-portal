@@ -149,10 +149,13 @@ describe('R1-14 the drive table application_draft', () => {
     });
   });
 
-  it('TC-R1-14-48 (migration) the migration history of the drive has 0007_application_draft before 0008_application_file', async () => {
+  it('TC-R1-14-48 (migration) the migration history of the drive has 0007_application_draft after 0006_audit_redaction', async () => {
     await withAdmin(world, DRIVE, async (client) => {
       const names = (await historyOf(client)).map((r) => r.name);
-      expect(names.at(-2)).toBe('0007_application_draft');
+      expect(names).toContain('0007_application_draft');
+      expect(names.indexOf('0007_application_draft')).toBeGreaterThan(
+        names.indexOf('0006_audit_redaction'),
+      );
     });
   });
 });

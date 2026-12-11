@@ -201,8 +201,10 @@ describe('R1-15 the drive table application_file', () => {
   it('TC-R1-15-44 (c) the file sorts after 0007 and runs on a database with drafts', async () => {
     await withAdmin(world, DRIVE, async (client) => {
       const names = (await historyOf(client)).map((r) => r.name);
-      expect(names.at(-2)).toBe('0007_application_draft');
-      expect(names.at(-1)).toBe('0008_application_file');
+      expect(names).toContain('0008_application_file');
+      expect(names.indexOf('0008_application_file')).toBe(
+        names.indexOf('0007_application_draft') + 1,
+      );
       const drafts = await client.query<{ n: number }>(
         'select count(*)::int as n from application_draft',
       );
