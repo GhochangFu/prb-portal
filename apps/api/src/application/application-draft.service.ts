@@ -442,6 +442,7 @@ export class ApplicationDraftService {
       draft: row,
       profile: profileFormValues(facts, drive.rules),
       birthDate: facts.dateOfBirth,
+      files: [],
       onTextError: (ruleId) => {
         this.logger.warn(
           {
