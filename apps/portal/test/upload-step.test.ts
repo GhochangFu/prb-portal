@@ -120,6 +120,16 @@ function png(): File {
   return new File([new Uint8Array(2048)], 'me.png', { type: 'image/png' });
 }
 
+function live(): string {
+  return document.getElementById('rb-apply-live')?.textContent ?? '';
+}
+
+function chooserOf(container: HTMLElement, slot: string): HTMLInputElement {
+  const input = box(container, slot).querySelector<HTMLInputElement>('input[type="file"]');
+  if (input === null) throw new Error(`no input ${slot}`);
+  return input;
+}
+
 beforeEach(() => {
   router.refresh.mockReset();
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -257,7 +267,7 @@ describe('the upload step', () => {
       );
     });
     // No "Try again" for a check of the browser, and no request.
-    expect(view.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(view.queryByRole('button', { name: /^Try again/ })).toBeNull();
     expect(requestUploadLink).not.toHaveBeenCalled();
     expect(putFile).not.toHaveBeenCalled();
   });
@@ -284,7 +294,7 @@ describe('the upload step', () => {
     expect(confirmUpload).toHaveBeenCalledWith(CODE, LINK.uploadId, 4);
     expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('error');
     // "Try again" sends the file again with a new link; then the field is done.
-    fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(view.getByRole('button', { name: 'Try again: Madhyamik admit card' }));
     await waitFor(() => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
     });
@@ -373,7 +383,7 @@ describe('the upload step', () => {
       await waitFor(() => {
         expect(text()).toContain(message);
       });
-      expect(view.queryByRole('button', { name: 'Try again' }) !== null, message).toBe(retry);
+      expect(view.queryByRole('button', { name: /^Try again/ }) !== null, message).toBe(retry);
     }
     // draft_changed and drive_not_open read the page again.
     expect(router.refresh).toHaveBeenCalledTimes(2);
@@ -492,6 +502,114 @@ describe('the upload step', () => {
       DOCUMENT.slot,
       'photo',
     ]);
+  });
+
+  it('TC-R1-15-68 (step) gate D1: a missing file shows its error at the field too', async () => {
+    const view = show(withDocument());
+    const form = view.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    for (const [slot, title] of [
+      ['photo', 'Photograph'],
+      ['signature', 'Signature'],
+      [DOCUMENT.slot, 'Madhyamik admit card'],
+    ] as const) {
+      const field = upload(view.container, slot);
+      expect(field.getAttribute('data-state')).toBe('error');
+      const message = field.querySelector('.rb-error-msg');
+      expect(message?.textContent).toBe(`Add: ${title}`);
+      const input = chooserOf(view.container, slot);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(message?.id);
+    }
+    // The document is uploaded: its error goes, at the field and in the summary.
+    choose(view.container, DOCUMENT.slot, pdf(204800));
+    await waitFor(() => {
+      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+    });
+    expect(upload(view.container, DOCUMENT.slot).querySelector('.rb-error-msg')).toBeNull();
+    expect(chooserOf(view.container, DOCUMENT.slot).hasAttribute('aria-invalid')).toBe(false);
+    expect(
+      Array.from(view.container.querySelectorAll('.rb-errsum a')).map((a) => a.textContent),
+    ).toEqual(['Add: Photograph', 'Add: Signature']);
+    expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('error');
+  });
+
+  it('TC-R1-15-65 (step) gate D2: the focus stays in the field during a document upload and comes back to the chooser', async () => {
+    let finish: (value: 'ok') => void = () => undefined;
+    putFile.mockImplementation((_link, _blob, onProgress) => {
+      onProgress(10);
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+    const view = show(withDocument({ version: 4 }));
+    const field = box(view.container, DOCUMENT.slot);
+    chooserOf(view.container, DOCUMENT.slot).focus();
+    choose(view.container, DOCUMENT.slot, pdf(204800));
+    await waitFor(() => {
+      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('uploading');
+    });
+    // No chooser while the file goes up: the field box has the focus, not the body.
+    expect(document.activeElement).toBe(field);
+    finish('ok');
+    await waitFor(() => {
+      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+    });
+    expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+  });
+
+  it('TC-R1-15-63 (step) gate D2: after Try again the focus stays in the field and comes back to the chooser', async () => {
+    confirmUpload.mockResolvedValueOnce({ status: 'network' });
+    const view = show(withDocument({ version: 4 }));
+    const field = box(view.container, DOCUMENT.slot);
+    choose(view.container, DOCUMENT.slot, pdf(204800));
+    const retry = await waitFor(() =>
+      view.getByRole('button', { name: 'Try again: Madhyamik admit card' }),
+    );
+    let finish: (value: 'ok') => void = () => undefined;
+    putFile.mockImplementation((_link, _blob, onProgress) => {
+      onProgress(10);
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => {
+      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('uploading');
+    });
+    expect(document.activeElement).toBe(field);
+    finish('ok');
+    await waitFor(() => {
+      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+    });
+    expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+  });
+
+  it('TC-R1-15-63 (step) gate D3: each upload error is announced, as a success is', async () => {
+    const view = show(withDocument({ version: 4 }));
+    // A check of the browser.
+    choose(view.container, DOCUMENT.slot, pdf(99 * 1024));
+    await waitFor(() => {
+      expect(live()).toBe('The Madhyamik admit card must be 100 KB to 300 KB. Your file is 99 KB.');
+    });
+    // A failure of the server.
+    confirmUpload.mockResolvedValueOnce({ status: 'network' });
+    choose(view.container, DOCUMENT.slot, pdf(204800));
+    await waitFor(() => {
+      expect(live()).toBe('The upload stopped. Check your connection and try again.');
+    });
+    // A source that the browser refuses (photo).
+    choose(view.container, 'photo', new File([new Uint8Array(10)], 'a.gif', { type: 'image/gif' }));
+    await waitFor(() => {
+      expect(live()).toBe('Choose a JPEG or PNG image.');
+    });
+    // The success.
+    fireEvent.click(view.getByRole('button', { name: 'Try again: Madhyamik admit card' }));
+    await waitFor(() => {
+      expect(live()).toBe('Madhyamik admit card is saved, 200 KB');
+    });
   });
 });
 
