@@ -3,7 +3,7 @@
 // database (as the superuser with no trigger, a test reset). It makes the test files at run time
 // (no file in git, no photo of a real person), reads the rows of application_file and the stored
 // objects (the root keys of the file store), and records the synthetic drive t_docs_2024.
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
@@ -214,6 +214,8 @@ async function docsFiles(): Promise<ReturnType<typeof editedVersionFiles>> {
     candidates.driveCode = DOCS;
     await writeFile(join(folder, 'v1.json'), JSON.stringify(config));
     await writeFile(join(folder, 'v1.candidates.json'), JSON.stringify(candidates));
+    // The candidates name open points: the list goes in the root too.
+    await copyFile(join(DEFAULT_DRIVES_ROOT, 'open-points.json'), join(root, 'open-points.json'));
     return editedVersionFiles({
       root,
       driveCode: DOCS,
@@ -298,12 +300,15 @@ export const test = base.extend<{ upload: Upload }>({
         });
         if (link.status() !== 201) throw new Error(`link: ${String(link.status())}`);
         const L = (await link.json()) as { uploadId: string; url: string; headers: object };
-        const put = await fetch(L.url, {
-          method: 'PUT',
-          body: Buffer.from(bytes),
-          headers: L.headers as Record<string, string>,
+        // Playwright sets Content-Length itself; the other signed headers go as they are.
+        const signed = Object.entries(L.headers as Record<string, string>).filter(
+          ([name]) => name.toLowerCase() !== 'content-length',
+        );
+        const put = await page.request.put(L.url, {
+          headers: Object.fromEntries(signed),
+          data: Buffer.from(bytes),
         });
-        if (put.status !== 200) throw new Error(`put: ${String(put.status)}`);
+        if (put.status() !== 200) throw new Error(`put: ${String(put.status())}`);
         const draft = await page.request.get(APP(code));
         const { version } = (await draft.json()) as { version: number };
         return page.request.post(`${files}/${L.uploadId}/confirm`, {

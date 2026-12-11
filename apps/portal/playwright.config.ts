@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_PORT, E2E_ORIGIN, PORTAL_PORT } from './e2e/profile/proxy';
+import { API_PORT, E2E_ORIGIN, FILES_ORIGIN, PORTAL_PORT } from './e2e/profile/proxy';
 
 const port = PORTAL_PORT;
 // A Chromium that is already installed can be used (PLAYWRIGHT_CHROMIUM_PATH).
@@ -65,7 +65,11 @@ export default defineConfig({
     url: `http://127.0.0.1:${String(port)}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
-    // The server pages of the portal call C at this origin (planner decision P16).
-    env: { CANDIDATE_API_URL: `http://127.0.0.1:${String(API_PORT)}` },
+    // The server pages of the portal call C at this origin (planner decision P16). The CSP of the
+    // portal adds the origin of the file store S (R1-15).
+    env: {
+      CANDIDATE_API_URL: `http://127.0.0.1:${String(API_PORT)}`,
+      FILES_S3_PUBLIC_ENDPOINT: FILES_ORIGIN,
+    },
   },
 });

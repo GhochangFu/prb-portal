@@ -1,15 +1,27 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
+/** The origin of FILES_S3_PUBLIC_ENDPOINT when it is an http or https URL, else undefined. */
+function storageOrigin(): string | undefined {
+  const value = process.env.FILES_S3_PUBLIC_ENDPOINT;
+  if (value === undefined || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : undefined;
+}
+
 // Content-Security-Policy with a new nonce for each request (design §16). Next.js reads the
-// policy from the request header and puts the nonce on its own scripts.
+// policy from the request header and puts the nonce on its own scripts. The browser puts an
+// uploaded file to the file store and shows its preview from there (R1-15): img-src and
+// connect-src add only the origin of the store.
 function buildCsp(nonce: string): string {
+  const origin = storageOrigin();
+  const store = origin === undefined ? '' : ` ${origin}`;
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     `style-src 'self' 'nonce-${nonce}'`,
-    "img-src 'self' blob: data:",
+    `img-src 'self' blob: data:${store}`,
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${store}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

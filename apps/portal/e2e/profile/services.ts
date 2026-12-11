@@ -1,12 +1,13 @@
 // The services of the profile tests (planner decisions P16, P17), in a process of their own: the
 // setup project (services.setup.ts) starts this file with Node.js, and the teardown project
 // (services.teardown.ts) stops it with SIGTERM. The process starts PostgreSQL of @prb/test-world
-// with all central migrations (state A), a Redis of its own, the candidate group C (api/app) with
-// the settings S2, the OTP service O (otp/app), the notification worker W with the fake SMS
-// adapter and the memory e-mail adapter, and the proxy of the 1 origin. Each message of W is 1
-// JSON line in a file of the temporary directory (argument 1). When all services are ready, the
-// process writes the state file (state.ts) with the URLs, the 2 Aadhaar key texts and the path of
-// the message file (the values PRB_E2E_*). No value goes to a file of the repository.
+// with all central migrations (state A), a Redis of its own, the file store S (SeaweedFS, R1-15)
+// on FILES_PORT, the candidate group C (api/app) with the settings S2 and FILES_S3_*, the OTP
+// service O (otp/app), the notification worker W with the fake SMS adapter and the memory e-mail
+// adapter, and the proxy of the 1 origin. Each message of W is 1 JSON line in a file of the
+// temporary directory (argument 1). When all services are ready, the process writes the state file
+// (state.ts) with the URLs, the 2 Aadhaar key texts, the path of the message file and the file
+// store with its root keys (the values PRB_E2E_*). No value goes to a file of the repository.
 import { appendFileSync, createWriteStream, readFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -22,11 +23,20 @@ import {
   type SmsAdapter,
 } from '@prb/notify';
 import { startAuditWorld } from '@prb/test-world';
-import { accountTestEnv, notifyTestEnv, startOwnRedis } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, startObjectStore, startOwnRedis } from '@prb/testing';
 import { createApp, loadApiConfig } from 'api/app';
 import { Redis } from 'ioredis';
 import { createApp as createOtpApp } from 'otp/app';
-import { API_PORT, E2E_ORIGIN, OTP_PORT, PORTAL_PORT, PROXY_PORT, startProxy } from './proxy.ts';
+import {
+  API_PORT,
+  E2E_ORIGIN,
+  FILES_ORIGIN,
+  FILES_PORT,
+  OTP_PORT,
+  PORTAL_PORT,
+  PROXY_PORT,
+  startProxy,
+} from './proxy.ts';
 import { STATE_FILE, type ServicesState } from './state.ts';
 
 // The BullMQ prefix of C, O and W.
@@ -96,16 +106,26 @@ async function start(
   const messages = join(dir, 'messages.jsonl');
   await writeFile(messages, '');
 
-  // allSettled: a container that started is stopped also when the other did not start.
-  const [auditStart, redisStart] = await Promise.allSettled([startAuditWorld(), startOwnRedis()]);
+  // allSettled: a container that started is stopped also when the other did not start. The file
+  // store S has the fixed port FILES_PORT: the portal reads its origin at its start (R1-15 P16).
+  const [auditStart, redisStart, filesStart] = await Promise.allSettled([
+    startAuditWorld(),
+    startOwnRedis(),
+    startObjectStore({ hostPort: FILES_PORT }),
+  ]);
   // The containers stop last.
+  if (filesStart.status === 'fulfilled') stops.unshift(() => filesStart.value.stop());
   if (redisStart.status === 'fulfilled') stops.unshift(() => redisStart.value.stop());
   if (auditStart.status === 'fulfilled') stops.unshift(() => auditStart.value.stop());
   if (auditStart.status === 'rejected') throw auditStart.reason;
   if (redisStart.status === 'rejected') throw redisStart.reason;
+  if (filesStart.status === 'rejected') throw filesStart.reason;
   const audit = auditStart.value;
   const redis = redisStart.value;
+  const files = filesStart.value;
   await audit.stateA();
+  // The browser puts the files to S and reads the previews from it.
+  await files.allowOrigin(E2E_ORIGIN);
 
   // S2: the settings S1 of R1-06 and the Aadhaar key ring, with new keys at each run.
   const env: NodeJS.ProcessEnv = {
@@ -136,8 +156,17 @@ async function start(
     () => workerConnection.quit(),
   );
 
-  // C: the candidate group. Its drive connections read CENTRAL_DATABASE_URL (R1-14 P2).
+  // C: the candidate group. Its drive connections read CENTRAL_DATABASE_URL (R1-14 P2); its file
+  // store reads the settings FILES_S3_* at the first use (R1-15 P8). No print worker runs here.
   process.env.CENTRAL_DATABASE_URL = audit.appUrl;
+  Object.assign(process.env, {
+    FILES_S3_BUCKET: files.filesBucket,
+    FILES_S3_ENDPOINT: files.endpoint,
+    FILES_S3_PUBLIC_ENDPOINT: FILES_ORIGIN,
+    FILES_S3_REGION: files.region,
+    FILES_S3_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
+    FILES_S3_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
+  });
   const api = await createApp(
     loadApiConfig({
       ...env,
@@ -195,6 +224,12 @@ async function start(
     PRB_E2E_KEY2: keys[1] ?? '',
     PRB_E2E_MESSAGES: messages,
     PRB_E2E_OTP_URL: `http://127.0.0.1:${String(OTP_PORT)}`,
+    // The file store for the helpers of upload-world.ts: the root keys read each stored object.
+    PRB_E2E_FILES_ENDPOINT: files.endpoint,
+    PRB_E2E_FILES_BUCKET: files.filesBucket,
+    PRB_E2E_FILES_REGION: files.region,
+    PRB_E2E_FILES_ROOT_ID: files.rootKeys.accessKeyId,
+    PRB_E2E_FILES_ROOT_SECRET: files.rootKeys.secretAccessKey,
   };
 }
 

@@ -1,7 +1,7 @@
 // The application page /drives/<code>/apply (R1-14, ux §5.2). The page only reads (lead decision
 // L11): it reads the draft, and with no draft the drive list item. A draft of an open drive shows
-// the form of its current section and the eligibility check; after the last date the stored
-// answers show as text.
+// the form of its current section, or the upload step (R1-15), and the eligibility check; after
+// the last date the stored answers and the checked files show with no control.
 import type { DraftView } from '@prb/application/form';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { EligibilityList, Notice, formatDateTime, t, type Lang } from '@prb/ui';
@@ -9,7 +9,7 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDraft, loadDrives } from '../../lib/candidate-api.server';
-import { applyLogInHref } from '../../lib/drive-paths';
+import { UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
 import { ApplyLive } from './ApplyLive';
 import { DocumentTitle } from './DocumentTitle';
@@ -18,6 +18,8 @@ import { ruleRowText } from './messages';
 import { ReadOnlyAnswers } from './ReadOnlyAnswers';
 import { SectionForm } from './SectionForm';
 import { ProfileNeededPanel, StartPanel, UnavailablePanel } from './StartPanel';
+import { ReadOnlyFiles } from './upload/ReadOnlyFiles';
+import { UploadStep } from './upload/UploadStep';
 
 /** The page. No session: redirect(applyLogInHref). drive_not_found: notFound(). */
 export async function applyPage(
@@ -61,7 +63,8 @@ export function ApplyScreen({
 }): ReactElement {
   const current = currentSectionOf(view, sectionParam);
   const section = view.form.sections.find((item) => item.id === current);
-  const title = section?.title[lang] ?? '';
+  const title =
+    current === UPLOADS_STEP ? t(lang, 'upload.stepTitle') : (section?.title[lang] ?? '');
   if (view.window !== 'open') {
     return (
       <ApplyFrame lang={lang} view={view} current={current}>
@@ -76,6 +79,7 @@ export function ApplyScreen({
           view={view}
           sections={view.form.sections.map((item) => item.id)}
         />
+        <ReadOnlyFiles lang={lang} view={view} />
       </ApplyFrame>
     );
   }
@@ -89,7 +93,11 @@ export function ApplyScreen({
     <ApplyFrame lang={lang} view={view} current={current}>
       <ApplyLive>
         {allSaved ? <Notice tone="success">{t(lang, 'apply.allSaved')}</Notice> : null}
-        <SectionForm key={current} lang={lang} view={view} sectionId={current} />
+        {current === UPLOADS_STEP ? (
+          <UploadStep key={current} lang={lang} view={view} />
+        ) : (
+          <SectionForm key={current} lang={lang} view={view} sectionId={current} />
+        )}
       </ApplyLive>
       {rows.length === 0 ? null : (
         <section className="rb-panel" aria-labelledby="rb-apply-eligibility">

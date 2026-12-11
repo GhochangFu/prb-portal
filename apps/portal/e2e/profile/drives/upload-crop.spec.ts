@@ -107,6 +107,9 @@ test.describe('the crop of the photo', () => {
       await (await chooser).setFiles(pngFile(1000, 1000));
     }
 
+    // A listener from the start: the browser gives each file chooser to the test, also one that
+    // opens before the wait below starts.
+    page.on('filechooser', () => undefined);
     await drives.cand(page, P1);
     await upload.fullDraft(page);
     await upload.uploadStep(page);

@@ -1,6 +1,9 @@
 // The paths of the drive list page (R1-13) and of the application page (R1-14).
 import { languageHref, PORTAL_ROUTES, type Lang } from '@prb/ui';
 
+/** The step after the last section: the photo, the signature and the documents (R1-15). */
+export const UPLOADS_STEP = 'uploads';
+
 /** `/log-in?returnTo=%2Fdrives`, `/bn/log-in?returnTo=%2Fbn%2Fdrives`. */
 export function drivesLogInHref(lang: Lang): string {
   const back = languageHref(PORTAL_ROUTES.adverts, lang);

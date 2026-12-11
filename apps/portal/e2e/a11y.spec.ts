@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { contrastRatio, findReflowProblems, parseCssColor } from '@prb/ui/testing';
+import { FILES_ORIGIN } from './profile/proxy';
 import {
   axeViolations,
   backgroundOf,
@@ -245,7 +246,8 @@ test('TC-R1-38-83 (portal) the clicks on the shell give no CSP error and no inli
   expect(csp).toContain("font-src 'self'");
   expect(csp).toContain("default-src 'self'");
   expect(csp).not.toContain("'unsafe-inline'");
-  expect(csp).not.toMatch(/https?:|\*/);
+  // The only other origin is the file store of R1-15 (img-src and connect-src).
+  expect(csp.replaceAll(` ${FILES_ORIGIN}`, '')).not.toMatch(/https?:|\*/);
 
   await openMenu(page);
   await openDisplay(page);

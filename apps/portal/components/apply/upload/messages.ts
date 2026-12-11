@@ -28,12 +28,13 @@ const WRONG_TYPE_KEYS: Readonly<Record<string, MessageKey>> = {
   'image/jpeg': 'upload.error.wrong_type.jpeg',
 };
 
-function digits(text: string, lang: Lang): string {
+/** The text with Bengali digits on a Bengali page. */
+export function digits(text: string, lang: Lang): string {
   return lang === 'bn' ? toBengaliDigits(text) : text;
 }
 
 /** KB (1 KB is 1024 bytes) with 1 decimal when the value is not whole. */
-function kbText(bytes: number, lang: Lang): string {
+export function kbText(bytes: number, lang: Lang): string {
   const kb = Math.round((bytes / 1024) * 10) / 10;
   return digits(String(kb), lang);
 }
