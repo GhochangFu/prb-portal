@@ -25,13 +25,32 @@ describe('the browser JPEG encoder', () => {
     expect(fake.calls).toStrictEqual([0.92, 0.85]);
   });
 
-  it('TC-R1-15-57 a size below the minimum stops with too_small and no padding (b)', async () => {
+  it('TC-R1-15-57 a size below the minimum at 0.92 and at 1.0 stops with too_small and no padding (b)', async () => {
     const fake = fakeEncoder(() => 9000);
     expect(await encodeWithinLimits(fake.encode, LIMITS)).toStrictEqual({
       ok: false,
       code: 'too_small',
     });
-    expect(fake.calls).toStrictEqual([0.92]);
+    expect(fake.calls).toStrictEqual([0.92, 1]);
+  });
+
+  it('TC-R1-15-57 a size below the minimum at 0.92 tries quality 1.0 before too_small (d)', async () => {
+    const fake = fakeEncoder((q) => (q === 1 ? 12000 : 9000));
+    const result = await encodeWithinLimits(fake.encode, LIMITS);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.quality).toBe(1);
+    expect(result.blob.size).toBe(12000);
+    expect(fake.calls).toStrictEqual([0.92, 1]);
+  });
+
+  it('TC-R1-15-57 a size below the minimum at 0.92 and above the maximum at 1.0 gives too_small (e)', async () => {
+    const fake = fakeEncoder((q) => (q === 1 ? 60000 : 9000));
+    expect(await encodeWithinLimits(fake.encode, LIMITS)).toStrictEqual({
+      ok: false,
+      code: 'too_small',
+    });
+    expect(fake.calls).toStrictEqual([0.92, 1]);
   });
 
   it('TC-R1-15-57 a size above the maximum at each quality gives too_large (c)', async () => {
