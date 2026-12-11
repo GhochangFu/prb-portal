@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node ../../packages/ui/scripts/copy-assets.mjs public && next build",
     "dev": "node ../../packages/ui/scripts/copy-assets.mjs public && next dev",
+    "dev:origin": "node --env-file-if-exists=.env.local e2e/dev-origin.ts",
     "start": "next start",
     "lint": "next typegen && eslint .",
     "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
