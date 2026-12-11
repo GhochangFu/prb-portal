@@ -48,7 +48,7 @@ type Row = {
 
 // A good row; each test changes the parts it checks.
 function row(n: number, change: Partial<Row> = {}): Row {
-  const id = `${'abcdefgh'.charAt(n % 8)}`.repeat(26);
+  const id = 'abcdefgh'.charAt(n % 8).repeat(26);
   return {
     candidate: 'cand-44',
     uploadId: id,
@@ -67,12 +67,7 @@ function row(n: number, change: Partial<Row> = {}): Row {
 
 function insertFile(client: pg.Client, r: Row): Promise<unknown> {
   return client.query(
-    `insert into application_file
-       (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version,
-        state, refusal_code, issued_at, checked_at, print_key, print_size_bytes, print_sha256, print_state)
-     values ($1, $2, $3, $4, 'image/jpeg', $5, $6, 1, $7, $8, now(),
-        case when $9::boolean then now() end, $10, case when $10::text is null then null else 100 end,
-        case when $10::text is null then null else $6 end, $11)`,
+    "insert into application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, refusal_code, issued_at, checked_at, print_key, print_size_bytes, print_sha256, print_state) values ($1, $2, $3, $4, 'image/jpeg', $5, $6, 1, $7, $8, now(), case when $9::boolean then now() end, $10, case when $10::text is null then null else 100 end, case when $10::text is null then null else $6 end, $11)",
     [
       r.candidate,
       r.uploadId,
