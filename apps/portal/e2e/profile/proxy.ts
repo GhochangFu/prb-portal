@@ -16,6 +16,9 @@ export const PROXY_PORT = 3100;
 export const PORTAL_PORT = 3101;
 export const API_PORT = 3104; // the candidate group C
 export const OTP_PORT = 3105; // the OTP service O
+export const FILES_PORT = 3106; // the file store S (R1-15): the portal reads its origin at its start
+// The origin of S for the browser: FILES_S3_PUBLIC_ENDPOINT of C and of the portal.
+export const FILES_ORIGIN = `http://127.0.0.1:${String(FILES_PORT)}`;
 // The origin of the browser: PORTAL_ORIGIN of C and O (NODE_ENV=test allows http:, R1-06 P7).
 export const E2E_ORIGIN = `http://localhost:${String(PROXY_PORT)}`;
 

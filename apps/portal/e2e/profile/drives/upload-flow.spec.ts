@@ -1,0 +1,282 @@
+// The upload step in the browser (R1-15): the progress on a slow line and 1 upload for 2 presses,
+// "Try again" after a cut upload, the check of "Save and continue", the files after a new log-in,
+// no key and no link in the HTML, the CSP, and the files of a closed drive.
+import { J } from '@prb/files/test-support';
+import type { Locator, Page, Request } from '@playwright/test';
+import { ORIGIN } from '../world';
+import { FILES_ORIGIN, P1, T1, expect, pngFile, test, type Upload } from './upload-world';
+
+const STEP = '/drives/wbp_cons_2024/apply?section=uploads';
+
+function main(page: Page): Locator {
+  return page.getByRole('main');
+}
+
+/** The FileUpload of a slot, by its title. */
+function field(page: Page, title: string): Locator {
+  return main(page)
+    .locator('.rb-upload')
+    .filter({ has: page.locator('.rb-upload-title', { hasText: title }) });
+}
+
+// Chooses a picture for the field and presses the confirm button of the crop dialog.
+async function cropAndUse(page: Page, title: string, file: ReturnType<typeof pngFile>) {
+  await field(page, title).locator('input[type="file"]').setInputFiles(file);
+  const dialog = page.getByRole('dialog', { name: 'Crop the photo' });
+  await expect(dialog).toBeVisible();
+  const use = title === 'Photograph' ? 'Use this photo' : 'Use this signature';
+  await dialog.getByRole('button', { name: use }).click();
+  await expect(dialog).toBeHidden();
+}
+
+// The requests of the page to the files routes of the API and to the file store.
+function fileRequests(page: Page): Request[] {
+  const list: Request[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/application/files') || request.url().startsWith(FILES_ORIGIN)) {
+      list.push(request);
+    }
+  });
+  return list;
+}
+
+// The photo and the signature through the API (no browser step).
+async function bothFiles(page: Page, upload: Upload): Promise<void> {
+  expect((await upload.apiUpload(page, 'photo', J(138, 177, 20480))).status()).toBe(200);
+  expect((await upload.apiUpload(page, 'signature', J(350, 90, 15360))).status()).toBe(200);
+}
+
+// The natural size of each preview of the main part.
+function previewSizes(page: Page): Promise<number[][]> {
+  return main(page)
+    .locator('.rb-upload-thumb img, .rb-files img')
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const img = image as HTMLImageElement;
+        return [img.naturalWidth, img.naturalHeight];
+      }),
+    );
+}
+
+test.describe('the upload step', () => {
+  test.beforeEach(async ({ drives }) => {
+    await drives.setClock(T1);
+  });
+
+  test('TC-R1-15-62 shows the progress and sends 1 upload for 2 presses', async ({
+    page,
+    drives,
+    upload,
+  }) => {
+    test.setTimeout(120_000);
+    await drives.cand(page, P1);
+    await upload.fullDraft(page);
+    await upload.uploadStep(page);
+    const requests = fileRequests(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 100,
+      downloadThroughput: (400 * 1024) / 8,
+      uploadThroughput: (400 * 1024) / 8,
+    });
+    // Each value of each progress element, in order (a read at each frame).
+    await page.evaluate(() => {
+      const seen: number[] = [];
+      (window as unknown as { progressValues: number[] }).progressValues = seen;
+      const read = (): void => {
+        const bar = document.querySelector('progress.rb-upload-progress');
+        if (bar instanceof HTMLProgressElement && seen[seen.length - 1] !== bar.value) {
+          seen.push(bar.value);
+        }
+        requestAnimationFrame(read);
+      };
+      read();
+    });
+
+    const signature = field(page, 'Signature');
+    await signature.locator('input[type="file"]').setInputFiles(pngFile(1400, 400));
+    const dialog = page.getByRole('dialog', { name: 'Crop the photo' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Use this signature' }).dblclick();
+    await expect(
+      signature.getByRole('progressbar', { name: 'Uploading Signature', exact: true }),
+    ).toBeVisible();
+    await expect(signature).toHaveAttribute('data-state', 'done', { timeout: 60_000 });
+
+    const values = await page.evaluate(
+      () => (window as unknown as { progressValues: number[] }).progressValues,
+    );
+    expect(values.length, values.join(' ')).toBeGreaterThanOrEqual(2);
+    for (let index = 1; index < values.length; index += 1) {
+      expect(values[index], values.join(' ')).toBeGreaterThan(values[index - 1] ?? 0);
+    }
+    const posts = requests.filter(
+      (request) => request.method() === 'POST' && /\/application\/files$/.test(request.url()),
+    );
+    const puts = requests.filter((request) => request.method() === 'PUT');
+    expect(posts).toHaveLength(1);
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.url().startsWith(`${FILES_ORIGIN}/`)).toBe(true);
+  });
+
+  test('TC-R1-15-63 a cut upload can be tried again', async ({ page, drives, upload }) => {
+    test.setTimeout(90_000);
+    await drives.cand(page, P1);
+    await upload.fullDraft(page);
+    await upload.uploadStep(page);
+    let cut = false;
+    await page.route(`${FILES_ORIGIN}/**`, async (route) => {
+      if (route.request().method() === 'PUT' && !cut) {
+        cut = true;
+        await route.abort('connectionreset');
+        return;
+      }
+      await route.continue();
+    });
+    const photo = field(page, 'Photograph');
+    await cropAndUse(page, 'Photograph', pngFile(1000, 1000));
+    await expect(
+      photo.getByText('The upload stopped. Check your connection and try again.', { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(photo).toHaveAttribute('data-state', 'error');
+    await photo.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(photo).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
+    expect(cut).toBe(true);
+    const checked = (await upload.fileRows()).filter((row) => row.state === 'checked');
+    expect(checked.map((row) => row.slot)).toEqual(['photo']);
+  });
+
+  test('TC-R1-15-68 the step needs each required file and keeps the files', async ({
+    page,
+    world,
+    drives,
+    upload,
+  }) => {
+    test.setTimeout(120_000);
+    const input = await drives.cand(page, P1);
+    await upload.fullDraft(page);
+    await upload.uploadStep(page);
+    const save = main(page).getByRole('button', { name: 'Save and continue', exact: true });
+    await save.click();
+    const summary = main(page).locator('.rb-errsum');
+    await expect(summary).toBeFocused();
+    await expect(summary.locator('li')).toHaveText(['Add: Photograph', 'Add: Signature']);
+    // A link of the summary puts the focus on the chooser of its field.
+    await summary.getByRole('link', { name: 'Add: Signature', exact: true }).click();
+    await expect(field(page, 'Signature').locator('input[type="file"]')).toBeFocused();
+
+    await cropAndUse(page, 'Photograph', pngFile(1000, 1000));
+    await expect(field(page, 'Photograph')).toHaveAttribute('data-state', 'done', {
+      timeout: 30_000,
+    });
+    await cropAndUse(page, 'Signature', pngFile(1400, 400));
+    await expect(field(page, 'Signature')).toHaveAttribute('data-state', 'done', {
+      timeout: 30_000,
+    });
+    await save.click();
+    await expect(
+      main(page).getByText('All photo, signature and document uploads are saved.', {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(summary).toHaveCount(0);
+
+    // Log out and log in: both files are there.
+    await page.request.delete('/candidate/v1/session', { headers: { origin: ORIGIN } });
+    await page.context().clearCookies();
+    await world.logIn(page, input);
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().startsWith(FILES_ORIGIN)) reads.push(request.url());
+    });
+    await upload.uploadStep(page);
+    for (const title of ['Photograph', 'Signature']) {
+      const box = field(page, title);
+      await expect(box).toHaveAttribute('data-state', 'done');
+      await expect(box.getByText('Replace', { exact: true })).toBeVisible();
+      await expect(box.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+    }
+    await expect
+      .poll(() => previewSizes(page))
+      .toEqual([
+        [138, 177],
+        [350, 90],
+      ]);
+    expect(reads).toHaveLength(2);
+    for (const url of reads) {
+      expect(url.startsWith(`${FILES_ORIGIN}/`)).toBe(true);
+      expect(new URL(url).searchParams.has('X-Amz-Signature')).toBe(true);
+    }
+  });
+
+  test('TC-R1-15-69 the page has no key and no link, and the CSP allows only the storage', async ({
+    page,
+    drives,
+    upload,
+  }) => {
+    test.setTimeout(90_000);
+    const messages: string[] = [];
+    page.on('console', (message) => messages.push(message.text()));
+    await drives.cand(page, P1);
+    await upload.fullDraft(page);
+    await bothFiles(page, upload);
+
+    const res = await page.goto(STEP);
+    if (res === null) throw new Error('no answer');
+    const html = await res.text();
+    expect(html).not.toContain('files/');
+    expect(html).not.toContain('X-Amz-');
+    const csp = res.headers()['content-security-policy'] ?? '';
+    const directive = (name: string) =>
+      csp
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(`${name} `));
+    expect(directive('img-src')).toBe(`img-src 'self' blob: data: ${FILES_ORIGIN}`);
+    expect(directive('connect-src')).toBe(`connect-src 'self' ${FILES_ORIGIN}`);
+    expect(directive('default-src')).toBe("default-src 'self'");
+    await expect
+      .poll(() => previewSizes(page))
+      .toEqual([
+        [138, 177],
+        [350, 90],
+      ]);
+    // A new photo through the browser: the PUT to the store is allowed.
+    await cropAndUse(page, 'Photograph', pngFile(1000, 1000));
+    await expect(field(page, 'Photograph')).toHaveAttribute('data-state', 'done', {
+      timeout: 30_000,
+    });
+    expect(messages.filter((text) => text.includes('Content Security Policy'))).toEqual([]);
+  });
+
+  test('TC-R1-15-70 a closed drive shows the files read-only', async ({
+    page,
+    world,
+    drives,
+    upload,
+  }) => {
+    test.setTimeout(90_000);
+    const input = await drives.cand(page, P1);
+    await upload.fullDraft(page);
+    await bothFiles(page, upload);
+    // 1 second after closesAt (2024-04-05T23:59:59+05:30); a new session at the new time.
+    await drives.setClock('2024-04-05T18:30:00.000Z');
+    await world.logIn(page, input);
+    await page.goto(STEP);
+    await expect(
+      main(page).getByText('Applications for this drive closed on 5 April 2024, 11:59 pm.'),
+    ).toBeVisible();
+    await expect
+      .poll(() => previewSizes(page))
+      .toEqual([
+        [138, 177],
+        [350, 90],
+      ]);
+    await expect(main(page).locator('input[type="file"]')).toHaveCount(0);
+    await expect(main(page).getByText('Choose', { exact: false })).toHaveCount(0);
+    await expect(main(page).getByText('Replace', { exact: false })).toHaveCount(0);
+    await expect(main(page).getByRole('button')).toHaveCount(0);
+  });
+});
