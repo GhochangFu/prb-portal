@@ -35,6 +35,8 @@ export interface CandValues {
   state: 'IN-WB' | 'IN-AS';
   /** The sections that the candidate saves, in this order. Default: the 4 sections. */
   sections?: readonly Exclude<ProfileSection, 'aadhaar'>[];
+  /** The name of the account. Default: ANANYA MONDAL. */
+  name?: string;
 }
 
 // P1 to P4 of the test-case file.
@@ -106,7 +108,7 @@ export const test = base.extend<{ drives: Drives }>({
         candidates += 1;
         const n = String(candidates).padStart(4, '0');
         const input: AccountInput = {
-          name: 'ANANYA MONDAL',
+          name: values.name ?? 'ANANYA MONDAL',
           dateOfBirth: values.dob,
           mobile: `987661${n}`,
           email: `drive${n}@example.test`,

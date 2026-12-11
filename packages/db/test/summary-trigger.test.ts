@@ -928,6 +928,12 @@ describe('the version trigger and the outbox trigger', () => {
         'summary_outbox_delete',
         'summary_version',
       ]);
+      // R1-14: the table application_draft has only the audit triggers.
+      expect(namesOn(triggers, 'application_draft'), code).toEqual([
+        'audit_delete_guard',
+        'audit_row',
+        'audit_truncate',
+      ]);
       expect(namesOn(triggers, 'summary_outbox'), code).toEqual([
         'audit_delete_guard',
         'audit_row',
@@ -944,6 +950,7 @@ describe('the version trigger and the outbox trigger', () => {
         code,
       ).toEqual([
         'application',
+        'application_draft',
         'audit_change',
         'audit_copy',
         'audit_event',

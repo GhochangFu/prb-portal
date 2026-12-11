@@ -399,6 +399,7 @@ describe('R1-42 all audited tables (the guard)', () => {
       ],
       [DRIVE_A]: [
         'application',
+        'application_draft',
         'audit_copy',
         'drive_column',
         'schema_migration',
@@ -406,6 +407,7 @@ describe('R1-42 all audited tables (the guard)', () => {
       ],
       [driveDb('drive_n')]: [
         'application',
+        'application_draft',
         'audit_copy',
         'drive_column',
         'schema_migration',

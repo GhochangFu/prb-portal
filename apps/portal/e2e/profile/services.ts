@@ -136,7 +136,8 @@ async function start(
     () => workerConnection.quit(),
   );
 
-  // C: the candidate group.
+  // C: the candidate group. Its drive connections read CENTRAL_DATABASE_URL (R1-14 P2).
+  process.env.CENTRAL_DATABASE_URL = audit.appUrl;
   const api = await createApp(
     loadApiConfig({
       ...env,

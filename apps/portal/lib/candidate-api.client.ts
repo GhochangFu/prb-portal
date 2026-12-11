@@ -2,6 +2,9 @@
 // The calls of the edit forms in the browser to the candidate group C (planner decision P16). This
 // file and lib/candidate-api.server.ts are the only files of the portal that call C. The browser
 // sends the session cookie itself (same origin), and nothing is kept in a cache.
+import { parseDraftView, type DraftView, type FieldIssue } from '@prb/application/form';
+import type { ProfileSection as MissingSection } from '@prb/eligibility';
+import { missingSectionsOf } from './profile-sections';
 
 export type SaveResult =
   | { status: 'saved' }
@@ -97,5 +100,126 @@ export async function loadMasters(path: MastersPath): Promise<MasterOption[] | u
     return items.map(({ code, nameEn, nameBn }) => ({ code, nameEn, nameBn }));
   } catch {
     return undefined;
+  }
+}
+
+export type DraftStartResult =
+  | { status: 'started' }
+  | { status: 'refused'; code: 'drive_not_open' | 'profile_incomplete' | 'not_eligible' }
+  | { status: 'unauthorized' }
+  | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
+  | { status: 'failed' };
+
+// 503 drive_unavailable: the database of the drive does not answer; try again later.
+function isDriveUnavailable(status: number, body: unknown): boolean {
+  return status === 503 && isObject(body) && body.error === 'drive_unavailable';
+}
+
+const START_REFUSALS = ['drive_not_open', 'profile_incomplete', 'not_eligible'] as const;
+
+/** The path of the draft of a drive (R1-14). */
+function draftPath(driveCode: string): string {
+  return `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application`;
+}
+
+/** POST /candidate/v1/drives/<code>/application with the body {}. 200 and 201 give `started`. */
+export async function startDraft(driveCode: string): Promise<DraftStartResult> {
+  try {
+    const res = await fetch(draftPath(driveCode), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 200 || res.status === 201) return { status: 'started' };
+    if (res.status === 401) return { status: 'unauthorized' };
+    if (res.status === 409) {
+      const error = await errorOf(res);
+      const code = START_REFUSALS.find((item) => isObject(error) && error.error === item);
+      if (code !== undefined) return { status: 'refused', code };
+    }
+    if (res.status === 503 && isDriveUnavailable(503, await errorOf(res))) {
+      return { status: 'unavailable' };
+    }
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
+export type DraftSaveResult =
+  | { status: 'saved'; view: DraftView }
+  | { status: 'invalid'; fields: FieldIssue[] } // 422 draft_invalid
+  | { status: 'too_large' } // 422 draft_too_large (R1-14 review)
+  | { status: 'changed' } // 409 draft_changed
+  | { status: 'closed' } // 409 drive_not_open
+  | { status: 'profile_incomplete'; missingSections: MissingSection[] } // 409 profile_incomplete
+  | { status: 'unauthorized' }
+  | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
+  | { status: 'failed' };
+
+const PARAM_KEYS = ['min', 'max', 'decimals', 'ruleId'];
+
+function isIssue(item: unknown): item is FieldIssue {
+  if (!isObject(item) || !isObject(item.params)) return false;
+  const params = item.params;
+  return (
+    typeof item.path === 'string' &&
+    typeof item.fieldId === 'string' &&
+    typeof item.code === 'string' &&
+    Object.keys(params).every(
+      (key) =>
+        PARAM_KEYS.includes(key) &&
+        (typeof params[key] === 'number' || typeof params[key] === 'string'),
+    )
+  );
+}
+
+// The items of a draft_invalid body, or undefined when the body does not have this form.
+function issuesOf(body: unknown): FieldIssue[] | undefined {
+  if (!isObject(body) || body.error !== 'draft_invalid' || !Array.isArray(body.fields)) {
+    return undefined;
+  }
+  const fields: unknown[] = body.fields;
+  return fields.length > 0 && fields.every(isIssue) ? fields : undefined;
+}
+
+/** PUT /candidate/v1/drives/<code>/application/sections/<sectionId>. */
+export async function saveDraftSection(
+  driveCode: string,
+  sectionId: string,
+  body: { version: number; values: Record<string, unknown> },
+): Promise<DraftSaveResult> {
+  try {
+    const res = await fetch(`${draftPath(driveCode)}/sections/${encodeURIComponent(sectionId)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version: body.version, values: body.values }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 200) {
+      const view = parseDraftView(answer);
+      return view === null ? { status: 'failed' } : { status: 'saved', view };
+    }
+    if (res.status === 422) {
+      if (isObject(answer) && answer.error === 'draft_too_large') return { status: 'too_large' };
+      const fields = issuesOf(answer);
+      return fields === undefined ? { status: 'failed' } : { status: 'invalid', fields };
+    }
+    if (res.status === 409 && isObject(answer)) {
+      if (answer.error === 'draft_changed') return { status: 'changed' };
+      if (answer.error === 'drive_not_open') return { status: 'closed' };
+      if (answer.error === 'profile_incomplete') {
+        return { status: 'profile_incomplete', missingSections: missingSectionsOf(answer) };
+      }
+    }
+    if (isDriveUnavailable(res.status, answer)) return { status: 'unavailable' };
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
   }
 }

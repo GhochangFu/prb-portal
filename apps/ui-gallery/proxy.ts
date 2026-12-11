@@ -32,6 +32,8 @@ const NO_STORE_PAGES = [
   '/account/change-email',
 ];
 const NO_STORE_PATHS = new Set(NO_STORE_PAGES.flatMap((page) => [page, `/bn${page}`]));
+// The application page of a drive (R1-14) shows profile values: /drives/<code>/apply.
+const NO_STORE_PATTERNS = [/^(?:\/bn)?\/drives\/[^/]+\/apply$/];
 
 export function proxy(request: NextRequest): NextResponse {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
@@ -45,7 +47,7 @@ export function proxy(request: NextRequest): NextResponse {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
   const { pathname } = request.nextUrl;
-  if (NO_STORE_PATHS.has(pathname)) {
+  if (NO_STORE_PATHS.has(pathname) || NO_STORE_PATTERNS.some((pattern) => pattern.test(pathname))) {
     response.headers.set('Cache-Control', 'no-store');
   }
   return response;

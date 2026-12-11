@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { loadConfig } from '@prb/config';
 import { testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
@@ -25,6 +25,11 @@ const FORBIDDEN_WORDS = [
   'runCli',
   '@prb/db',
 ];
+
+// R1-14 (planner decision P3): the entry of the drive connections has no migration code. Its
+// import specifier is allowed in 1 file of the API; each forbidden word stays forbidden.
+const CONNECTIONS_ENTRY = "'@prb/db/connections'";
+const CONNECTIONS_FILE = 'apps/api/src/application/drive-connections.provider.ts';
 
 describe('database boundaries', () => {
   it('TC-R1-02-04 the API and the worker do not get the migration login', () => {
@@ -74,10 +79,15 @@ describe('database boundaries', () => {
       ...botCheckFiles,
       ...accountFiles,
     ]) {
-      const text = readFileSync(file, 'utf8');
+      const text = readFileSync(file, 'utf8').split(CONNECTIONS_ENTRY).join('');
       for (const word of FORBIDDEN_WORDS) {
         expect(text, `${file}: ${word}`).not.toContain(word);
       }
     }
+    // Only the provider of the drive connections imports the entry.
+    const importers = [...files, ...auditFiles, ...summaryFiles, ...notifyFiles]
+      .filter((file) => readFileSync(file, 'utf8').includes(CONNECTIONS_ENTRY))
+      .map((file) => relative(repoRoot, file).split('\\').join('/'));
+    expect(importers).toEqual([CONNECTIONS_FILE]);
   });
 });

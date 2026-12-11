@@ -1,4 +1,4 @@
-// The paths of the drive list page (R1-13).
+// The paths of the drive list page (R1-13) and of the application page (R1-14).
 import { languageHref, PORTAL_ROUTES, type Lang } from '@prb/ui';
 
 /** `/log-in?returnTo=%2Fdrives`, `/bn/log-in?returnTo=%2Fbn%2Fdrives`. */
@@ -10,4 +10,15 @@ export function drivesLogInHref(lang: Lang): string {
 /** `/drives/<driveCode>/apply` in the language (planner decision P12: R1-14 makes the page). */
 export function startHref(driveCode: string, lang: Lang): string {
   return languageHref(`${PORTAL_ROUTES.adverts}/${encodeURIComponent(driveCode)}/apply`, lang);
+}
+
+/** `/log-in?returnTo=%2Fdrives%2F<code>%2Fapply`, `/bn/log-in?returnTo=%2Fbn%2Fdrives%2F<code>%2Fapply`. */
+export function applyLogInHref(driveCode: string, lang: Lang): string {
+  const back = startHref(driveCode, lang);
+  return `${languageHref(PORTAL_ROUTES.logIn, lang)}?returnTo=${encodeURIComponent(back)}`;
+}
+
+/** startHref(driveCode, lang) + `?section=<id>`. */
+export function sectionHref(driveCode: string, sectionId: string, lang: Lang): string {
+  return `${startHref(driveCode, lang)}?section=${encodeURIComponent(sectionId)}`;
 }

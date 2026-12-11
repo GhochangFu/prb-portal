@@ -138,8 +138,23 @@ export interface DriveColumnTable {
   added_at: ColumnType<Date, never, never>;
 }
 
+// R1-14 (lead decision L1, drive file 0007): the draft of an application. 1 row for each
+// candidate.
+export interface ApplicationDraftTable {
+  id: GeneratedAlways<string>;
+  candidate_id: string;
+  config_version: number;
+  rules_version: string;
+  field_values: ColumnType<Record<string, unknown>, string, string>; // JSON text in, object out
+  saved_sections: ColumnType<string[], string[] | undefined, string[]>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date, never>;
+  updated_at: ColumnType<Date, Date, Date>;
+}
+
 export interface DriveDatabase {
   application: ApplicationTable;
+  application_draft: ApplicationDraftTable;
   drive_column: DriveColumnTable;
   schema_migration: SchemaMigrationTable;
   audit_event: AuditEventTable;

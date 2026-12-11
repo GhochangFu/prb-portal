@@ -1,5 +1,5 @@
 // Paths of the portal: the language is in the path (owner answer 14: Bengali pages at /bn/...).
-import type { Lang } from './i18n.js';
+import { t, type Lang } from './i18n.js';
 
 /** A character that is not printable ASCII: a control character or U+007F and above. */
 function hasNonPrintable(value: string): boolean {
@@ -45,12 +45,15 @@ export function languageHref(path: string, target: Lang): string {
   return safePath(bnPath);
 }
 
-/** `<part> – <part> – WBPRB` (en dash, owner answer 11). */
+/**
+ * `<part> – <part> – WBPRB` (en dash, owner answer 11). With an error the title starts with the
+ * error word of the language of the page (English when no language is given).
+ */
 export function pageTitle(
   parts: readonly string[],
-  options: { app?: 'portal' | 'console'; error?: boolean } = {},
+  options: { app?: 'portal' | 'console'; error?: boolean; lang?: Lang } = {},
 ): string {
   const end = options.app === 'console' ? 'WBPRB admin console' : 'WBPRB';
   const title = [...parts, end].join(' – ');
-  return options.error === true ? `Error: ${title}` : title;
+  return options.error === true ? t(options.lang ?? 'en', 'title.error', { title }) : title;
 }

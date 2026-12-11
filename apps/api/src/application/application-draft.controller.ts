@@ -1,0 +1,92 @@
+// The routes of the application draft (R1-14 lead decision L5). They need a session: LoginGuard
+// checks the session cookie, and the Origin for each change. The account ID comes only from the
+// session; no route has a draft ID or an account ID.
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { DraftView } from '@prb/application';
+import type { Request, Response } from 'express';
+import { ApplicationDraftService } from './application-draft.service.js';
+
+@Controller('candidate/v1/drives/:driveCode/application')
+export class ApplicationDraftController {
+  constructor(@Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService) {}
+
+  // 201 for a new draft, 200 when the draft exists.
+  @Post()
+  async start(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Param('driveCode') driveCode: string,
+    @Body() body: unknown,
+  ): Promise<DraftView> {
+    const { created, view } = await this.drafts.start(req, driveCode, body);
+    res.status(created ? 201 : 200);
+    return view;
+  }
+
+  @Get()
+  read(@Req() req: Request, @Param('driveCode') driveCode: string): Promise<DraftView> {
+    return this.drafts.read(req, driveCode);
+  }
+
+  // The save of a section: 200 with the view.
+  @Put('sections/:sectionId')
+  save(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Param('sectionId') sectionId: string,
+    @Body() body: unknown,
+  ): Promise<DraftView> {
+    return this.drafts.save(req, driveCode, sectionId, body);
+  }
+
+  @Get('sections/:sectionId')
+  readSection(): never {
+    throw new NotFoundException();
+  }
+
+  @Post('sections/:sectionId')
+  postSection(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch('sections/:sectionId')
+  patchSection(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete('sections/:sectionId')
+  deleteSection(): never {
+    throw new NotFoundException();
+  }
+
+  // The other methods (R1-13 P9): NestJS runs no guard for a path with no route, so these
+  // handlers let LoginGuard check the Origin and the session first. Then 404. No draft is ever
+  // removed (owner decision: no withdraw).
+  @Put()
+  put(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch()
+  patch(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete()
+  delete(): never {
+    throw new NotFoundException();
+  }
+}

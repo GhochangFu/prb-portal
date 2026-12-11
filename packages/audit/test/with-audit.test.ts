@@ -245,6 +245,8 @@ describe('withAudit', () => {
     expect(await rights(DRIVE)).toEqual({
       prb_app: {
         application: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-14: the draft of an application; no delete.
+        application_draft: ['SELECT', 'INSERT', 'UPDATE'],
         audit_change: both,
         audit_copy: both,
         audit_event: both,
@@ -255,6 +257,7 @@ describe('withAudit', () => {
       },
       prb_read: {
         application: [],
+        application_draft: [],
         audit_change: [],
         audit_copy: [],
         audit_event: [],

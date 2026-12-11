@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./connections": {
+      "types": "./dist/connections-entry.d.ts",
+      "default": "./dist/connections-entry.js"
     }
   },
   "files": [

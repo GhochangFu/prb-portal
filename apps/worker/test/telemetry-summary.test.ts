@@ -270,7 +270,8 @@ describe('the spans of the summary jobs', () => {
         ['ls-tree', '-r', '--name-only', 'origin/main', '--', 'packages/db/migrations'],
         { cwd: ROOT },
       );
-      expect(stdout.split('\n').filter(Boolean).sort()).toEqual(files);
+      // Each migration of main stays, with its name. A later item may add a migration (R1-14).
+      expect(files).toEqual(expect.arrayContaining(stdout.split('\n').filter(Boolean)));
     }
     for (const file of files) {
       for (const text of [file, readFileSync(join(ROOT, file), 'utf8')]) {

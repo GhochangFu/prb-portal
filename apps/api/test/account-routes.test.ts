@@ -79,6 +79,18 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/drives',
   'PATCH /candidate/v1/drives',
   'DELETE /candidate/v1/drives',
+  // R1-14: the application draft; PUT, PATCH and DELETE of the draft give 404 after the guard.
+  'POST /candidate/v1/drives/:driveCode/application',
+  'GET /candidate/v1/drives/:driveCode/application',
+  'PUT /candidate/v1/drives/:driveCode/application',
+  'PATCH /candidate/v1/drives/:driveCode/application',
+  'DELETE /candidate/v1/drives/:driveCode/application',
+  // R1-14: the save of a section; the other methods of a section give 404 after the guard.
+  'GET /candidate/v1/drives/:driveCode/application/sections/:sectionId',
+  'POST /candidate/v1/drives/:driveCode/application/sections/:sectionId',
+  'PUT /candidate/v1/drives/:driveCode/application/sections/:sectionId',
+  'PATCH /candidate/v1/drives/:driveCode/application/sections/:sectionId',
+  'DELETE /candidate/v1/drives/:driveCode/application/sections/:sectionId',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -168,7 +180,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(32);
+    expect(routes).toHaveLength(42);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',

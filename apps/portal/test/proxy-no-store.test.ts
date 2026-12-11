@@ -27,6 +27,20 @@ describe('the proxy and the account pages', () => {
     expect(cacheOf('/account')).toBeNull();
   });
 
+  it('TC-R1-14-63 (proxy) the application pages show profile values: no-store in each language', () => {
+    for (const path of [
+      '/drives/wbp_cons_2024/apply',
+      '/bn/drives/wbp_cons_2024/apply',
+      '/drives/kp_si_2023/apply',
+    ]) {
+      expect(cacheOf(path), path).toBe('no-store');
+    }
+    // The drive list and other drive paths keep their own headers.
+    for (const path of ['/drives', '/bn/drives', '/drives/wbp_cons_2024', '/drives/a/b/apply']) {
+      expect(cacheOf(path), path).toBeNull();
+    }
+  });
+
   // A client sets these headers as it likes: they must not skip the proxy (the CSP and no-store).
   it('TC-R1-44-77 (prefetch) a prefetch request of an account page runs the proxy', () => {
     const prefetch: Record<string, string>[] = [
