@@ -112,8 +112,10 @@ export function useUpload(options: UploadOptions): FieldUpload & {
     });
   };
 
+  // An error is announced once, as a success is (WCAG 4.1.3): the focus can be away from it.
   const fail = (error: string, canRetry: boolean): void => {
     setField((before) => ({ ...before, state: 'error', error, file: undefined, canRetry }));
+    announce(error);
   };
 
   const run = async (blob: Blob, contentType: string): Promise<void> => {

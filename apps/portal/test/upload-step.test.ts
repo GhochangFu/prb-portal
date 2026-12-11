@@ -552,6 +552,9 @@ describe('the upload step', () => {
     });
     // No chooser while the file goes up: the field box has the focus, not the body.
     expect(document.activeElement).toBe(field);
+    await waitFor(() => {
+      expect(putFile).toHaveBeenCalledTimes(1);
+    });
     finish('ok');
     await waitFor(() => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
@@ -580,6 +583,10 @@ describe('the upload step', () => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('uploading');
     });
     expect(document.activeElement).toBe(field);
+    // The PUT of the retry has started.
+    await waitFor(() => {
+      expect(putFile).toHaveBeenCalledTimes(2);
+    });
     finish('ok');
     await waitFor(() => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');

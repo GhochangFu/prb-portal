@@ -1,7 +1,8 @@
 'use client';
 // The upload step of the application page (R1-15, ux §5.2, Application-form.md step 4): 1 field
 // for each required file of the draft, in the order of the view. "Save and continue" checks that
-// each file is there: a missing file gives the error summary with a link to its field. With each
+// each file is there: a missing file gives the error summary with a link to its field, and the
+// field shows the error too (Application-form.md). With each
 // file there, the step shows the notice upload.stepDone and stays (planner decision P17: R1-16
 // adds the next step). The uploads of the page run one after the other (useUploadQueue).
 import type { DraftView } from '@prb/application/form';
@@ -71,6 +72,7 @@ export function UploadStep({ lang, view }: { lang: Lang; view: DraftView }): Rea
               lang={lang}
               driveCode={view.driveCode}
               file={file}
+              missing={errors.find((error) => error.field === fieldIdOf(file.slot))?.message}
               queue={queue}
               versionOf={versionOf}
               setVersion={setVersion}

@@ -59,6 +59,8 @@ export interface UploadFieldProps {
   lang: Lang;
   driveCode: string;
   file: DraftFile;
+  /** The error of "Save and continue" for a missing file: the field shows it too. */
+  missing?: string | undefined;
   queue: UploadQueue;
   versionOf: () => number;
   setVersion: (next: number) => void;
@@ -66,7 +68,7 @@ export interface UploadFieldProps {
 }
 
 export function UploadField(props: UploadFieldProps): ReactElement {
-  const { lang, driveCode, file, queue, versionOf, setVersion, onChecked } = props;
+  const { lang, driveCode, file, missing, queue, versionOf, setVersion, onChecked } = props;
   const kind = kindOf(file.slot);
   const title = file.label[lang];
   const upload = useUpload({
@@ -85,8 +87,8 @@ export function UploadField(props: UploadFieldProps): ReactElement {
   const [cropped, setCropped] = useState<string | undefined>(undefined);
   // The focus goes to the chooser after the dialog closes.
   const focusAfter = useRef(false);
-  // After a confirmed crop: the chooser takes the focus again when the upload ends (FileUpload
-  // has no chooser in the state uploading).
+  // FileUpload has no chooser and no "Try again" in the state uploading. The field box keeps the
+  // focus during the upload, and the chooser takes it again when the upload ends.
   const refocus = useRef(false);
 
   useEffect(
@@ -106,13 +108,19 @@ export function UploadField(props: UploadFieldProps): ReactElement {
   }, [source]);
 
   useEffect(() => {
-    if (!refocus.current || upload.state === 'uploading') return;
-    refocus.current = false;
     // Only a focus that was lost (on the body) or that is in this field moves.
     const focused = document.activeElement;
-    if (focused === null || focused === document.body || box.current?.contains(focused) === true) {
-      chooser()?.focus();
+    const here =
+      focused === null || focused === document.body || box.current?.contains(focused) === true;
+    if (upload.state === 'uploading') {
+      if (!here) return;
+      refocus.current = true;
+      if (focused !== box.current) box.current?.focus();
+      return;
     }
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (here) chooser()?.focus();
   }, [upload.state]);
 
   const openCrop = async (chosen: File): Promise<void> => {
@@ -170,7 +178,6 @@ export function UploadField(props: UploadFieldProps): ReactElement {
   const onConfirm = (crop: CropState): void => {
     if (source === undefined) return;
     focusAfter.current = true;
-    refocus.current = true;
     setSource(undefined);
     void encodeCrop(source, crop, file.limits)
       .then((encoded) => {
@@ -202,8 +209,17 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     kind !== 'document' &&
     (cropped !== undefined || file.state === 'checked' || upload.state === 'done');
   const { widthPx, heightPx } = file.limits;
+  // A missing file shows its error at the field until an upload of the field starts.
+  const missingNow = missing !== undefined && upload.state === 'empty';
   return (
-    <div id={fieldIdOf(file.slot)} ref={box} tabIndex={-1} onFocus={onFocus}>
+    <div
+      id={fieldIdOf(file.slot)}
+      ref={box}
+      tabIndex={-1}
+      role="group"
+      aria-label={title}
+      onFocus={onFocus}
+    >
       <FileUpload
         kind={kind}
         title={title}
@@ -212,10 +228,10 @@ export function UploadField(props: UploadFieldProps): ReactElement {
         accept={kind === 'document' ? file.limits.contentTypes.join(',') : IMAGE_ACCEPT}
         required={file.required}
         name={file.slot}
-        state={upload.state}
+        state={missingNow ? 'error' : upload.state}
         file={upload.file}
         progress={upload.state === 'uploading' ? upload.progress : undefined}
-        error={upload.error}
+        error={missingNow ? missing : upload.error}
         onChoose={onChoose}
         removable={false}
         onRetry={upload.canRetry ? upload.retry : undefined}
