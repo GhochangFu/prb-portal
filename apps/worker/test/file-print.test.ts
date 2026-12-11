@@ -168,10 +168,13 @@ describe('the job print-copy', () => {
     const w = world();
     const file = await w.checkedFile('photo', J(138, 177, 51200));
     await w.store.stopServer();
-    const jobId = await w.addPrintJob(file.id, { backoff: { type: 'fixed', delay: 12_000 } });
+    const jobId = await w.addPrintJob(file.id, { backoff: { type: 'fixed', delay: 1000 } });
     const failures = () => w.lines().filter((l) => l.event === 'file_print_job_failed');
     await w.until(() => failures().length >= 2);
+    // The queue waits, so attempt 3 cannot start before the store answers.
+    await w.printQueue.pause();
     await w.store.startServer();
+    await w.printQueue.resume();
     const done = await w.waitForJob(w.printQueue, jobId);
     expect(done).toEqual({ state: 'completed', attemptsMade: 3 });
     expect(failures()).toHaveLength(2);
@@ -201,7 +204,7 @@ describe('the sweep file-print-sweep', () => {
     const photo = await w.checkedFile('photo', J(138, 177, 51200));
     const signature = await w.checkedFile('signature', J(350, 90, 30720));
     await w.checkedFile('document.msp_cert', J(138, 177, 51200));
-    await w.checkedFile('photo', J(138, 177, 51200), { state: 'replaced', printState: 'made' });
+    await w.checkedFile('photo', J(138, 177, 51200), { printState: 'made' });
     await w.printQueue.pause();
     const count = async () =>
       (

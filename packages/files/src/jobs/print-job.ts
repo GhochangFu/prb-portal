@@ -175,8 +175,24 @@ async function makeCopy(
         sha256: createHash('sha256').update(copy.bytes).digest('base64'),
       }),
   );
-  // The row changed while the copy was made (the candidate replaced the file).
-  if (!done) return skip(db, deps, target, row, 'replaced');
+  // The row changed while the copy was made: read it again to say why.
+  if (!done) {
+    const now = await readPrintRow(db, target.fileId);
+    if (now?.printState === 'made') {
+      deps.logger.info(
+        { event: 'print_copy_exists', ...fieldsOf(target, row) },
+        'print copy exists',
+      );
+      return 'exists';
+    }
+    return skip(
+      db,
+      deps,
+      target,
+      row,
+      now === undefined || now.state !== 'checked' ? (now?.state ?? 'not_found') : now.printState,
+    );
+  }
   deps.logger.info({ event: 'print_copy_made', ...fieldsOf(target, row) }, 'print copy made');
   return 'made';
 }
