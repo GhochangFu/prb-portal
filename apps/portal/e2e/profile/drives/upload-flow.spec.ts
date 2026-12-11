@@ -22,9 +22,12 @@ function field(page: Page, title: string): Locator {
 // Chooses a picture for the field and presses the confirm button of the crop dialog.
 async function cropAndUse(page: Page, title: string, file: ReturnType<typeof pngFile>) {
   await field(page, title).locator('input[type="file"]').setInputFiles(file);
-  const dialog = page.getByRole('dialog', { name: 'Crop the photo' });
+  const photo = title === 'Photograph';
+  const dialog = page.getByRole('dialog', {
+    name: photo ? 'Crop the photo' : 'Crop the signature',
+  });
   await expect(dialog).toBeVisible();
-  const use = title === 'Photograph' ? 'Use this photo' : 'Use this signature';
+  const use = photo ? 'Use this photo' : 'Use this signature';
   await dialog.getByRole('button', { name: use }).click();
   await expect(dialog).toBeHidden();
 }
@@ -97,7 +100,7 @@ test.describe('the upload step', () => {
 
     const signature = field(page, 'Signature');
     await signature.locator('input[type="file"]').setInputFiles(pngFile(1400, 400));
-    const dialog = page.getByRole('dialog', { name: 'Crop the photo' });
+    const dialog = page.getByRole('dialog', { name: 'Crop the signature' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Use this signature' }).dblclick();
     await expect(

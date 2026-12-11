@@ -75,7 +75,7 @@ describe('requestUploadLink', () => {
     expect(await call(409, { error: 'other' })).toStrictEqual({ status: 'failed' });
   });
 
-  it('TC-R1-15-58 (api) a body of another shape, and a network error, give failed', async () => {
+  it('TC-R1-15-58 (api) a body of another shape gives failed; a network error gives network', async () => {
     fetchMock.mockResolvedValueOnce(answer(201, { uploadId: 1 }));
     expect(await requestUploadLink(CODE, BODY)).toStrictEqual({ status: 'failed' });
     fetchMock.mockResolvedValueOnce(answer(201, { ...LINK, method: 'POST' }));
@@ -85,7 +85,7 @@ describe('requestUploadLink', () => {
     fetchMock.mockResolvedValueOnce(new Response('not json', { status: 201 }));
     expect(await requestUploadLink(CODE, BODY)).toStrictEqual({ status: 'failed' });
     fetchMock.mockRejectedValueOnce(new TypeError('network'));
-    expect(await requestUploadLink(CODE, BODY)).toStrictEqual({ status: 'failed' });
+    expect(await requestUploadLink(CODE, BODY)).toStrictEqual({ status: 'network' });
   });
 });
 
@@ -124,8 +124,10 @@ describe('confirmUpload', () => {
     expect(await call(200, { version: 0 })).toStrictEqual({ status: 'failed' });
   });
 
-  it('TC-R1-15-58 (api) a network error gives failed', async () => {
+  it('TC-R1-15-58 (api) a network error gives network; a body that is not JSON gives failed', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('network'));
+    expect(await confirmUpload(CODE, 'u1', 1)).toStrictEqual({ status: 'network' });
+    fetchMock.mockResolvedValueOnce(new Response('not json', { status: 200 }));
     expect(await confirmUpload(CODE, 'u1', 1)).toStrictEqual({ status: 'failed' });
   });
 });

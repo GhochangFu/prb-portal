@@ -127,9 +127,10 @@ test.describe('the crop of the photo', () => {
     await keyboard.press('Enter');
     await expect(dialog).toBeHidden();
     await expect(photo).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
+    // After the confirm, the focus is on the choose button ("Replace" now).
+    await expect.poll(() => focusOnChooser(page, PHOTO_TITLE)).toBe(true);
 
     // Open the crop again with "Replace" and close it with Escape.
-    await tabToChooser();
     await chooseWithEnter();
     await expect(dialog).toBeVisible();
     expect(await focusInDialog(page)).toBe(true);

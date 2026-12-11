@@ -71,6 +71,7 @@ const DOCUMENT: DraftFile = {
 // The size of each JPEG of the fake canvas, by quality.
 let jpegSize: (quality: number) => number = () => 20000;
 let assign: ReturnType<typeof vi.fn>;
+let createUrl: ReturnType<typeof vi.spyOn>;
 
 function withDocument(changes: Partial<DraftView> = {}): DraftView {
   const view = draftView(CODE, changes);
@@ -152,10 +153,9 @@ beforeEach(() => {
     'createImageBitmap',
     vi.fn(() => Promise.resolve({ width: 1000, height: 1000, close: vi.fn() })),
   );
-  vi.stubGlobal(
-    'URL',
-    Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: vi.fn() }),
-  );
+  // Only the 2 static functions of URL; afterEach gives back the real ones.
+  createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+  vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
   assign = vi.fn();
   vi.stubGlobal('location', { assign });
   loadFileLink.mockResolvedValue('http://127.0.0.1:9000/b/k?X-Amz-Signature=x');
@@ -173,6 +173,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -193,7 +194,9 @@ describe('the upload step', () => {
     expect(document.activeElement).toBe(
       box(view.container, 'signature').querySelector('input[type="file"]'),
     );
-    expect(view.getByRole('heading', { level: 2, name: 'Photo, signature and documents' }));
+    expect(
+      view.getByRole('heading', { level: 2, name: 'Photo, signature and documents' }),
+    ).toBeTruthy();
     // Each file checked: the notice of P17, no error.
     cleanup();
     const done = show(checkedView(4, ['photo', 'signature', DOCUMENT.slot]));
@@ -334,6 +337,11 @@ describe('the upload step', () => {
         true,
       ],
       [
+        () => requestUploadLink.mockResolvedValueOnce({ status: 'network' }),
+        'The upload stopped. Check your connection and try again.',
+        true,
+      ],
+      [
         () => confirmUpload.mockResolvedValueOnce({ status: 'refused', code: 'draft_changed' }),
         'Your application changed in another window. Open it again.',
         false,
@@ -351,6 +359,11 @@ describe('the upload step', () => {
       [
         () => confirmUpload.mockResolvedValueOnce({ status: 'failed' }),
         'The upload failed. Try again.',
+        true,
+      ],
+      [
+        () => confirmUpload.mockResolvedValueOnce({ status: 'network' }),
+        'The upload stopped. Check your connection and try again.',
         true,
       ],
     ];
@@ -425,6 +438,10 @@ describe('the upload step', () => {
     expect(view.container.querySelector('img.rb-file-preview')?.getAttribute('src')).toBe(
       'blob:test',
     );
+    // After the confirmed crop, the focus goes back to the choose button ("Replace" now).
+    expect(document.activeElement).toBe(
+      box(view.container, 'photo').querySelector('input[type="file"]'),
+    );
     // A JPEG that does not fit the limits: the text, no request.
     requestUploadLink.mockClear();
     jpegSize = () => 9000;
@@ -437,6 +454,44 @@ describe('the upload step', () => {
       );
     });
     expect(requestUploadLink).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-15-62 (step) a field that waits in the queue shows the upload state at once and has no chooser', async () => {
+    const answers: ((value: 'ok') => void)[] = [];
+    putFile.mockImplementation((_link, _blob, onProgress) => {
+      onProgress(10);
+      return new Promise((resolve) => answers.push(resolve));
+    });
+    const view = show(withDocument({ version: 4 }));
+    // The document goes first and waits in its PUT.
+    choose(view.container, DOCUMENT.slot, pdf(204800));
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    // The photo waits in the queue: it shows the state uploading and no chooser at once.
+    choose(view.container, 'photo', png());
+    await waitFor(() => view.getByRole('button', { name: 'Use this photo' }));
+    fireEvent.click(view.getByRole('button', { name: 'Use this photo' }));
+    await waitFor(() => {
+      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('uploading');
+    });
+    expect(box(view.container, 'photo').querySelector('input[type="file"]')).toBeNull();
+    expect(requestUploadLink).toHaveBeenCalledTimes(1);
+    // The preview shows the crop that was accepted for the upload: 1 blob URL.
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    answers[0]?.('ok');
+    await waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    answers[1]?.('ok');
+    await waitFor(() => {
+      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('done');
+    });
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    expect(requestUploadLink.mock.calls.map((call) => call[1].slot)).toEqual([
+      DOCUMENT.slot,
+      'photo',
+    ]);
   });
 });
 
@@ -467,8 +522,13 @@ describe('the crop dialog', () => {
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(document.activeElement).toBe(canvas);
     expect([canvas.getAttribute('width'), canvas.getAttribute('height')]).toEqual(['276', '354']);
-    expect(canvas.getAttribute('aria-label')).toBe(
-      'Move the picture and zoom until your face or signature fills the frame.',
+    // The canvas is the keyboard crop control: a name, and the keys in its description.
+    expect(view.getByRole('dialog', { name: 'Crop the photo' })).toBe(dialog);
+    expect(canvas.getAttribute('role')).toBe('application');
+    expect(canvas.getAttribute('aria-label')).toBe('Crop area');
+    const keys = document.getElementById(canvas.getAttribute('aria-describedby') ?? '');
+    expect(keys?.textContent).toBe(
+      'Use the arrow keys to move the picture, + and - to zoom, and Enter to use it.',
     );
     expect(view.container.querySelector('[style]')).toBeNull();
     fireEvent.keyDown(dialog, { key: '+' });
@@ -501,6 +561,7 @@ describe('the crop dialog', () => {
     expect(first.dialog.hasAttribute('open')).toBe(false);
     cleanup();
     const second = dialogWith(vi.fn(), vi.fn(), 'signature');
+    expect(second.view.getByRole('dialog', { name: 'Crop the signature' })).toBe(second.dialog);
     expect(second.view.getByRole('button', { name: 'Use this signature' })).toBeTruthy();
     second.canvas.getBoundingClientRect = () =>
       ({ width: 276, height: 354, top: 0, left: 0, right: 276, bottom: 354 }) as DOMRect;
