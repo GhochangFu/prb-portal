@@ -325,8 +325,23 @@ function sofOf(bytes: Uint8Array): [number, number, number] {
 
 const BASE = J(138, 177, 20480);
 
-/** The first 10240 bytes of J(138,177,20480). */
-export const TRUNC: Uint8Array = BASE.slice(0, 10240);
+// The shared files below are made once. A test must not change them: f1() and the other
+// functions give a copy for a test that changes the bytes.
+/**
+ * 10240 bytes of J(138,177,20480), cut inside the SOF segment (6 bytes of it are there): a cut
+ * header. The comment fill is before the headers, so the cut comes after the fill.
+ */
+export const TRUNC: Uint8Array = (() => {
+  const [, sofStart] = sofOf(BASE);
+  const first = segments(BASE).find(([marker]) => marker !== 0xfe);
+  if (first === undefined) throw new Error('The test JPEG has no header segment.');
+  const head = BASE.subarray(first[1], sofStart + 6);
+  const out = new Uint8Array(10240);
+  out.set(BASE.subarray(0, 2));
+  out.set(comments(10240 - 2 - head.length), 2);
+  out.set(head, 10240 - head.length);
+  return out;
+})();
 
 /** A JPEG of 20480 bytes whose SOF0 says 65000 x 65000 px. */
 export const BOMB: Uint8Array = (() => {
@@ -347,3 +362,10 @@ export const NOSOF: Uint8Array = (() => {
 /** J(138,177,38211), and the same size with other noise (another checksum). */
 export const F1: Uint8Array = J(138, 177, 38211);
 export const F2: Uint8Array = J(138, 177, 38211, 2);
+
+// Copies of the shared files, for a test that changes the bytes.
+export const trunc = (): Uint8Array => TRUNC.slice();
+export const bomb = (): Uint8Array => BOMB.slice();
+export const nosof = (): Uint8Array => NOSOF.slice();
+export const f1 = (): Uint8Array => F1.slice();
+export const f2 = (): Uint8Array => F2.slice();

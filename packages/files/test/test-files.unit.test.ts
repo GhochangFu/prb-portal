@@ -17,6 +17,11 @@ import {
   PNG,
   SVG,
   TRUNC,
+  bomb,
+  f1,
+  f2,
+  nosof,
+  trunc,
   WEBP,
   ZIP,
   sha,
@@ -108,7 +113,16 @@ describe('the test files', () => {
   });
 
   it('TRUNC, BOMB and NOSOF are broken as the test case says', () => {
-    expect(TRUNC).toEqual(J(138, 177, 20480).slice(0, 10240));
+    expect(TRUNC.length).toBe(10240);
+    // The cut is inside the SOF segment: its marker is the last marker that is there.
+    expect(TRUNC[10240 - 6]).toBe(0xff);
+    expect(TRUNC[10240 - 5]).toBe(0xc0);
+    expect(trunc()).toEqual(TRUNC);
+    expect(trunc()).not.toBe(TRUNC);
+    expect(bomb()).toEqual(BOMB);
+    expect(nosof()).toEqual(NOSOF);
+    expect(f1()).toEqual(F1);
+    expect(f2()).toEqual(F2);
     expect(markers(NOSOF).some((m) => m >= 0xc0 && m <= 0xc2)).toBe(false);
     expect(readJpegSize(BOMB)).toEqual({ ok: true, widthPx: 65000, heightPx: 65000 });
   });
