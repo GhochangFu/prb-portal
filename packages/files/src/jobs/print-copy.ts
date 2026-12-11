@@ -1,13 +1,21 @@
-// The print copy of an upload (R1-15 Task 10): the JPEG is decoded and encoded again at the same
-// pixel size. The new file has only the pixels: no EXIF, no ICC profile, no comment. jpeg-js is
-// pure JavaScript, so the worker needs no native code.
+// The print copy of an upload (R1-15 Task 10, design 12.1): a fixed pixel size and a fixed quality
+// for print. The JPEG is decoded, the centre is cut to the aspect ratio of the print size, and the
+// pixels are scaled with an area average. The new file has only the pixels: no EXIF, no ICC
+// profile, no comment. jpeg-js is pure JavaScript, so the worker needs no native code.
 import jpeg from 'jpeg-js';
 import { MAX_JPEG_SIDE_PX, readJpegSize } from '../jpeg-size.js';
 
-/** The size limit of a print copy, in bytes. */
+/** The pixel size of a print copy (the pixel sizes of the legacy system). The owner confirms them (OQ9). */
+export const PRINT_SIZES = {
+  photo: { widthPx: 138, heightPx: 177 },
+  signature: { widthPx: 350, heightPx: 90 },
+} as const;
+/** The JPEG quality of a print copy. */
+export const PRINT_QUALITY = 85;
+/** The size limit of a print copy, in bytes: a safety cap. */
 export const PRINT_LIMITS = { photo: 25600, signature: 10240 } as const;
-/** The JPEG qualities to try, from the best one. */
-export const PRINT_QUALITIES = [85, 80, 75, 70, 65, 60, 55, 50] as const;
+/** The JPEG qualities to try when a copy is over the cap, from the fixed one. */
+export const PRINT_QUALITIES = [PRINT_QUALITY, 80, 75, 70, 65, 60, 55, 50] as const;
 
 export type PrintCopy =
   | { ok: true; bytes: Uint8Array; quality: number; widthPx: number; heightPx: number }
@@ -17,25 +25,101 @@ const UNREADABLE: PrintCopy = { ok: false, code: 'unreadable' };
 // Limits of the decoder: it throws above them, before it allocates the pixels.
 const DECODE_LIMITS = { maxResolutionInMP: 4, maxMemoryUsageInMB: 64 } as const;
 
-/** Decodes the JPEG and encodes it again at the same pixel size. Never throws. */
+interface Span {
+  first: number;
+  weights: number[];
+}
+
+// For each of `count` new pixels: the old pixels in [start, start + length) that it covers, and
+// the part of the new pixel that each one gives (the sum is 1).
+function spans(start: number, length: number, count: number, limit: number): Span[] {
+  const step = length / count;
+  const result: Span[] = [];
+  for (let n = 0; n < count; n += 1) {
+    const from = start + n * step;
+    const to = from + step;
+    const first = Math.max(0, Math.floor(from));
+    const last = Math.min(limit - 1, Math.ceil(to) - 1);
+    const weights: number[] = [];
+    for (let i = first; i <= last; i += 1) {
+      weights.push(Math.max(0, Math.min(to, i + 1) - Math.max(from, i)) / step);
+    }
+    result.push({ first, weights });
+  }
+  return result;
+}
+
+// Cuts the centre at the aspect ratio of the print size and scales it to that size (RGBA).
+function resize(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  target: { widthPx: number; heightPx: number },
+): Uint8Array {
+  const { widthPx, heightPx } = target;
+  // The part of the source to keep, in source pixels (it can start at a part of a pixel).
+  let cutWidth = width;
+  let cutHeight = height;
+  if (width * heightPx > height * widthPx) cutWidth = (height * widthPx) / heightPx;
+  else cutHeight = (width * heightPx) / widthPx;
+  const columns = spans((width - cutWidth) / 2, cutWidth, widthPx, width);
+  const rows = spans((height - cutHeight) / 2, cutHeight, heightPx, height);
+  // The rows first: each new row from the old rows that it covers, then the columns.
+  const rowPass = new Float32Array(width * heightPx * 3);
+  rows.forEach(({ first, weights }, y) => {
+    weights.forEach((weight, k) => {
+      const from = (first + k) * width * 4;
+      const to = y * width * 3;
+      for (let x = 0; x < width; x += 1) {
+        for (let c = 0; c < 3; c += 1) {
+          rowPass[to + x * 3 + c] =
+            (rowPass[to + x * 3 + c] ?? 0) + (data[from + x * 4 + c] ?? 0) * weight;
+        }
+      }
+    });
+  });
+  const out = new Uint8Array(widthPx * heightPx * 4);
+  for (let y = 0; y < heightPx; y += 1) {
+    columns.forEach(({ first, weights }, x) => {
+      const sum = [0, 0, 0];
+      weights.forEach((weight, k) => {
+        const from = (y * width + first + k) * 3;
+        for (let c = 0; c < 3; c += 1) sum[c] = (sum[c] ?? 0) + (rowPass[from + c] ?? 0) * weight;
+      });
+      const to = (y * widthPx + x) * 4;
+      for (let c = 0; c < 3; c += 1) {
+        out[to + c] = Math.max(0, Math.min(255, Math.round(sum[c] ?? 0)));
+      }
+      out[to + 3] = 255;
+    });
+  }
+  return out;
+}
+
+/** Decodes the JPEG and makes the copy at the print size and quality. Never throws. */
 export function makePrintCopy(source: Uint8Array, kind: 'photo' | 'signature'): PrintCopy {
   const size = readJpegSize(source);
   if (!size.ok || size.widthPx > MAX_JPEG_SIDE_PX || size.heightPx > MAX_JPEG_SIDE_PX) {
     return UNREADABLE;
   }
   try {
-    const { width, height, data } = jpeg.decode(source, {
+    const decoded = jpeg.decode(source, {
       useTArray: true,
       formatAsRGBA: true,
       tolerantDecoding: false,
       ...DECODE_LIMITS,
     });
+    const target = PRINT_SIZES[kind];
+    // Only the pixels go to the encoder, so no EXIF or comment goes to the copy.
+    const data = resize(decoded.data, decoded.width, decoded.height, target);
     const limit = PRINT_LIMITS[kind];
     for (const quality of PRINT_QUALITIES) {
-      // Only the pixels go to the encoder, so no EXIF or comment goes to the copy.
-      const bytes = jpeg.encode({ data, width, height }, quality).data;
+      const bytes = jpeg.encode(
+        { data, width: target.widthPx, height: target.heightPx },
+        quality,
+      ).data;
       if (bytes.length <= limit) {
-        return { ok: true, bytes, quality, widthPx: width, heightPx: height };
+        return { ok: true, bytes, quality, widthPx: target.widthPx, heightPx: target.heightPx };
       }
     }
     return { ok: false, code: 'print_too_large' };
