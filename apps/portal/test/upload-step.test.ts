@@ -504,7 +504,7 @@ describe('the upload step', () => {
     ]);
   });
 
-  it('TC-R1-15-68 (step) gate D1: a missing file shows its error at the field too', async () => {
+  it('TC-R1-15-68 (step) gate D1: a missing file shows its error at the field too; an upload keeps the focus', async () => {
     const view = show(withDocument());
     const form = view.container.querySelector('form');
     if (form === null) throw new Error('no form');
@@ -522,17 +522,26 @@ describe('the upload step', () => {
       expect(input.getAttribute('aria-invalid')).toBe('true');
       expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(message?.id);
     }
-    // The document is uploaded: its error goes, at the field and in the summary.
+    // The document is uploaded: its error at the field goes. The summary is the result of the
+    // last "Save and continue": it does not change, so it does not take the focus again.
+    const chooser = chooserOf(view.container, DOCUMENT.slot);
+    chooser.focus();
     choose(view.container, DOCUMENT.slot, pdf(204800));
     await waitFor(() => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
     });
     expect(upload(view.container, DOCUMENT.slot).querySelector('.rb-error-msg')).toBeNull();
     expect(chooserOf(view.container, DOCUMENT.slot).hasAttribute('aria-invalid')).toBe(false);
+    expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+    expect(
+      Array.from(view.container.querySelectorAll('.rb-errsum a')).map((a) => a.textContent),
+    ).toEqual(['Add: Photograph', 'Add: Signature', 'Add: Madhyamik admit card']);
+    expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('error');
+    // The next "Save and continue" shows the files that are still missing.
+    fireEvent.submit(form);
     expect(
       Array.from(view.container.querySelectorAll('.rb-errsum a')).map((a) => a.textContent),
     ).toEqual(['Add: Photograph', 'Add: Signature']);
-    expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('error');
   });
 
   it('TC-R1-15-65 (step) gate D2: the focus stays in the field during a document upload and comes back to the chooser', async () => {
