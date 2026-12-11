@@ -43,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@prb/test-world": "workspace:*",
     "@prb/testing": "workspace:*",
     "sharp": "0.35.5"
   }
