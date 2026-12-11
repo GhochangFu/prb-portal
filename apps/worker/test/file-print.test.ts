@@ -152,7 +152,10 @@ describe('the job print-copy', () => {
     const failed = w.lines().filter((l) => l.event === 'print_copy_failed');
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({ code: 'checksum_mismatch', fileId: file.id });
-    expect(w.lines().filter((l) => l.event === 'file_print_job_failed')).toHaveLength(5);
+    // The worker writes the line of a failed attempt after the job state is in Redis: wait for it.
+    const attempts = () => w.lines().filter((l) => l.event === 'file_print_job_failed');
+    await w.until(() => attempts().length >= 5);
+    expect(attempts()).toHaveLength(5);
   });
 
   it('TC-R1-15-52 an EXIF, a CMYK and a P3 photo give a plain copy', async () => {
@@ -182,6 +185,8 @@ describe('the job print-copy', () => {
     // The queue waits, so attempt 3 cannot start before the store answers.
     await w.printQueue.pause();
     await w.store.startServer();
+    // The S3 port answers before the store can read an object: wait for a real read, not a time.
+    await w.until(async () => (await w.objectAt(file.key).catch(() => undefined)) !== undefined);
     await w.printQueue.resume();
     const done = await w.waitForJob(w.printQueue, jobId);
     expect(done).toEqual({ state: 'completed', attemptsMade: 3 });
