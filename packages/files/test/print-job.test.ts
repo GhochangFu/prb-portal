@@ -145,6 +145,11 @@ function deps(l: Lines, s: FileStore = store) {
 
 const RUN = { jobId: 'job-1', lastAttempt: false };
 
+// A store whose read fails with an error that is not a store error.
+function odd(): FileStore {
+  return { ...store, read: () => Promise.reject(new Error('odd failure')) };
+}
+
 describe('parsePrintJobData', () => {
   it('accepts exactly a drive code and a text of digits', () => {
     expect(parsePrintJobData({ driveCode: DRIVE, fileId: '12' })).toEqual({
@@ -244,6 +249,56 @@ describe('runPrintCopy', () => {
     expect(await actions()).toEqual([]);
   });
 
+  it('gate A2: an unexpected error on the last attempt marks the row failed', async () => {
+    const l = lines();
+    const id = await insertRow('photo', J(138, 177, 51200));
+    const error = await lastCode(
+      runPrintCopy(
+        deps(l, odd()),
+        { driveCode: DRIVE, fileId: id },
+        { jobId: 'j', lastAttempt: true },
+      ),
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((await stateOf(id)).print_state).toBe('failed');
+    expect(await actions()).toEqual(['application.file_print_copy_failed']);
+    expect(l.error).toEqual([
+      expect.objectContaining({ event: 'print_copy_failed', code: 'internal_error' }),
+    ]);
+    expect(JSON.stringify(l.error)).not.toContain('odd failure');
+  });
+
+  it('gate A2: a database error on the last attempt marks the row failed', async () => {
+    const l = lines();
+    const id = await insertRow('photo', J(138, 177, 51200));
+    const other = await insertRow('photo', J(138, 177, 51200), { printState: 'made' });
+    // The other row takes the new print key first: the update of the row breaks the unique key.
+    const taken: FileStore = {
+      ...store,
+      put: async (key, body, type) => {
+        await store.put(key, body, type);
+        await world.guardOff(DATABASE, (c) =>
+          c.query('update application_file set print_key = $2 where id = $1::bigint', [other, key]),
+        );
+      },
+    };
+    const error = await lastCode(
+      runPrintCopy(
+        deps(l, taken),
+        { driveCode: DRIVE, fileId: id },
+        { jobId: 'j', lastAttempt: true },
+      ),
+    );
+    expect(error).not.toBeInstanceOf(PrintJobError);
+    expect((await stateOf(id)).print_state).toBe('failed');
+    expect(await actions()).toEqual(['application.file_print_copy_failed']);
+    expect(l.error.map((x) => x.code)).toEqual(['internal_error']);
+    // Not the last attempt: the row stays.
+    const again = await insertRow('photo', J(138, 177, 51200));
+    await lastCode(runPrintCopy(deps(l, odd()), { driveCode: DRIVE, fileId: again }, RUN));
+    expect((await stateOf(again)).print_state).toBe('none');
+  });
+
   it('gives storage_unavailable for a store error', async () => {
     const id = await insertRow('photo', J(138, 177, 51200));
     const broken = createFileStore(
@@ -312,7 +367,7 @@ describe('runPrintSweep', () => {
       { centralDatabaseUrl: world.appUrl, logger: l.logger },
       (data) => {
         added.push(data);
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
     );
     expect(result).toEqual({ queued: 2 });
@@ -320,6 +375,19 @@ describe('runPrintSweep', () => {
       { driveCode: DRIVE, fileId: photo },
       { driveCode: DRIVE, fileId: signature },
     ]);
+  });
+
+  it('gate A2: the sweep counts only the jobs that the add puts in the queue', async () => {
+    const photo = await insertRow('photo', J(138, 177, 51200));
+    await insertRow('signature', J(350, 90, 30720));
+    const l = lines();
+    // The queue has the job of the photo already (waiting or active): the add does not add it.
+    const result = await runPrintSweep(
+      { centralDatabaseUrl: world.appUrl, logger: l.logger },
+      (data) => Promise.resolve(data.fileId !== photo),
+    );
+    expect(result).toEqual({ queued: 1 });
+    expect(l.info).toEqual([{ event: 'print_sweep_run', queued: 1 }]);
   });
 
   it('goes on with the next drive when a drive does not answer', async () => {
@@ -333,7 +401,7 @@ describe('runPrintSweep', () => {
       ),
     );
     const result = await runPrintSweep({ centralDatabaseUrl: world.appUrl, logger: l.logger }, () =>
-      Promise.resolve(),
+      Promise.resolve(true),
     );
     expect(result).toEqual({ queued: 0 });
     expect(l.error[0]).toMatchObject({

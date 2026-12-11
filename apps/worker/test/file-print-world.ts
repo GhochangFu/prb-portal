@@ -87,6 +87,8 @@ export interface FilePrintWorld {
   ): Promise<CheckedFile>;
   /** Sets the state of a row (a test setup). */
   setState(id: string, state: string): Promise<void>;
+  /** Sets the state of the drive database of drive_a in the central database (a test setup). */
+  setDriveState(state: 'creating' | 'ready'): Promise<void>;
   /** Puts other bytes at a key, with the root keys (ROOTPUT). */
   rootPut(key: string, bytes: Uint8Array): Promise<void>;
   addPrintJob(fileId: string, options?: JobOptions): Promise<string>;
@@ -265,6 +267,14 @@ export function useFilePrintWorld(): () => FilePrintWorld {
       async setState(id, state) {
         await audit.guardOff(DATABASE, (client) =>
           client.query('update application_file set state = $2 where id = $1::bigint', [id, state]),
+        );
+      },
+      async setDriveState(state) {
+        await audit.guardOff('prb_central', (client) =>
+          client.query('update drive_database set state = $2 where drive_code = $1', [
+            DRIVE,
+            state,
+          ]),
         );
       },
       rootPut: (key, bytes) => root.put(key, bytes, 'image/jpeg'),

@@ -230,4 +230,53 @@ describe('the sweep file-print-sweep', () => {
       return rows.every((r) => r.print_state === 'made');
     });
   });
+
+  it('gate A2: the sweep retries a job of a none row that is in the failed set', async () => {
+    const w = world();
+    const file = await w.checkedFile('photo', J(138, 177, 51200));
+    const jobId = `print-${DRIVE}-${file.id}`;
+    // The drive is not ready for the only attempt: the job fails and the row stays none.
+    await w.setDriveState('creating');
+    try {
+      await w.addPrintJob(file.id, { jobId, attempts: 1 });
+      expect((await w.waitForJob(w.printQueue, jobId)).state).toBe('failed');
+    } finally {
+      await w.setDriveState('ready');
+    }
+    expect((await w.fileRow(file.id)).print_state).toBe('none');
+    const sweep = await w.addSweepJob();
+    expect((await w.waitForJob(w.sweepQueue, sweep)).state).toBe('completed');
+    // The sweep moved the job out of the failed set before it ended.
+    expect(await (await w.printQueue.getJob(jobId))?.getState()).not.toBe('failed');
+    await w.until(async () => (await w.fileRow(file.id)).print_state === 'made');
+    expect((await w.waitForJob(w.printQueue, jobId)).state).toBe('completed');
+    const runs = w.lines().filter((l) => l.event === 'print_sweep_run');
+    expect(runs.map((l) => l.queued)).toEqual([1]);
+    // The job of the row is completed: a second run adds nothing and counts nothing.
+    const again = await w.addSweepJob();
+    expect((await w.waitForJob(w.sweepQueue, again)).state).toBe('completed');
+    expect(
+      w
+        .lines()
+        .filter((l) => l.event === 'print_sweep_run')
+        .map((l) => l.queued),
+    ).toEqual([1, 0]);
+  });
+
+  it('gate A2: the sweep does not count a job that the queue has already', async () => {
+    const w = world();
+    const file = await w.checkedFile('photo', J(138, 177, 51200));
+    await w.printQueue.pause();
+    const jobId = await w.addPrintJob(file.id, { jobId: `print-${DRIVE}-${file.id}` });
+    const sweep = await w.addSweepJob();
+    expect((await w.waitForJob(w.sweepQueue, sweep)).state).toBe('completed');
+    expect(
+      w
+        .lines()
+        .filter((l) => l.event === 'print_sweep_run')
+        .map((l) => l.queued),
+    ).toEqual([0]);
+    await w.printQueue.resume();
+    expect((await w.waitForJob(w.printQueue, jobId)).state).toBe('completed');
+  });
 });
