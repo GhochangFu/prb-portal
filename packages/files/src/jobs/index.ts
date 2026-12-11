@@ -1,2 +1,2 @@
-// The print-copy job of the worker (R1-15 Task 10) comes here.
-export {};
+// The entry ./jobs: the code of the worker jobs. It uses node: and native-free libraries only.
+export * from './print-copy.js';
