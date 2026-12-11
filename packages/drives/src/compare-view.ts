@@ -48,7 +48,7 @@ function sectionOf(path: string): ChangeSection {
   if (isUnder(path, 'rules.age') || isUnder(path, 'rules.eligibility')) {
     return 'eligibility';
   }
-  if (isUnder(path, 'rules.form') || isUnder(path, 'rules.documents')) {
+  if (isUnder(path, 'rules.form') || isUnder(path, 'rules.documents') || isUnder(path, 'uploads')) {
     return 'form';
   }
   if (isUnder(path, 'rules.fee') || isUnder(path, 'esahaj')) {

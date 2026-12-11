@@ -9,7 +9,7 @@ import {
   documentUploadRule,
   loadDriveConfig,
 } from '../src/index.js';
-import type { DriveConfigResult } from '../src/index.js';
+import type { DriveConfigResult, Json } from '../src/index.js';
 import { getAt, removeAt, setAt } from './support/edit.js';
 import type { JsonObject } from './support/edit.js';
 import { driveBytes, drivePath, driveText } from './support/files.js';
@@ -87,7 +87,7 @@ describe('uploads of the published files', () => {
         return;
       }
       expect(result.contentHash).toBe(HASHES[code]);
-      expect(result.canonicalText).toBe(canonicalText(JSON.parse(driveText(code))));
+      expect(result.canonicalText).toBe(canonicalText(JSON.parse(driveText(code)) as Json));
       expect(result.canonicalText).not.toContain('"uploads"');
       expect(result.facts.uploads).toStrictEqual(LEGACY);
       expect(result.facts.uploads).toBe(LEGACY_UPLOADS);
@@ -142,7 +142,9 @@ describe('a bad uploads key', () => {
   const cases: [string, (config: JsonObject) => void, string, string, unknown?][] = [
     [
       '(a)',
-      (c) => setAt(c, 'uploads.photo.minKb', 0),
+      (c) => {
+        setAt(c, 'uploads.photo.minKb', 0);
+      },
       'uploads.photo.minKb',
       'below_min',
       { min: 1 },
@@ -158,58 +160,106 @@ describe('a bad uploads key', () => {
     ],
     [
       '(c)',
-      (c) => setAt(c, 'uploads.photo.maxKb', 2049),
+      (c) => {
+        setAt(c, 'uploads.photo.maxKb', 2049);
+      },
       'uploads.photo.maxKb',
       'above_max',
       { max: 2048 },
     ],
     [
       '(d)',
-      (c) => setAt(c, 'uploads.photo.widthPx', 31),
+      (c) => {
+        setAt(c, 'uploads.photo.widthPx', 31);
+      },
       'uploads.photo.widthPx',
       'below_min',
       { min: 32 },
     ],
     [
       '(e)',
-      (c) => setAt(c, 'uploads.photo.heightPx', 2001),
+      (c) => {
+        setAt(c, 'uploads.photo.heightPx', 2001);
+      },
       'uploads.photo.heightPx',
       'above_max',
       { max: 2000 },
     ],
-    ['(f)', (c) => setAt(c, 'uploads.photo.minKb', 10.5), 'uploads.photo.minKb', 'invalid_value'],
-    ['(g)', (c) => setAt(c, 'uploads.photo.minKb', '10'), 'uploads.photo.minKb', 'invalid_value'],
+    [
+      '(f)',
+      (c) => {
+        setAt(c, 'uploads.photo.minKb', 10.5);
+      },
+      'uploads.photo.minKb',
+      'invalid_value',
+    ],
+    [
+      '(g)',
+      (c) => {
+        setAt(c, 'uploads.photo.minKb', '10');
+      },
+      'uploads.photo.minKb',
+      'invalid_value',
+    ],
     [
       '(h)',
-      (c) => setAt(c, 'uploads.photo.contentTypes', ['image/png']),
+      (c) => {
+        setAt(c, 'uploads.photo.contentTypes', ['image/png']);
+      },
       'uploads.photo.contentTypes[0]',
       'not_in_list',
       { allowed: ['image/jpeg'] },
     ],
     [
       '(i)',
-      (c) => setAt(c, 'uploads.documents.contentTypes', []),
+      (c) => {
+        setAt(c, 'uploads.documents.contentTypes', []);
+      },
       'uploads.documents.contentTypes',
       'below_min',
       { min: 1 },
     ],
     [
       '(j)',
-      (c) => setAt(c, 'uploads.documents.contentTypes', ['application/pdf', 'text/html']),
+      (c) => {
+        setAt(c, 'uploads.documents.contentTypes', ['application/pdf', 'text/html']);
+      },
       'uploads.documents.contentTypes[1]',
       'not_in_list',
       { allowed: allowedDocuments },
     ],
-    ['(k)', (c) => setAt(c, 'uploads.photo.dpi', 300), 'uploads.photo.dpi', 'unknown_key'],
-    ['(l)', (c) => removeAt(c, 'uploads.signature'), 'uploads.signature', 'missing'],
-    ['(m)', (c) => setAt(c, 'uploads', null), 'uploads', 'invalid_value'],
+    [
+      '(k)',
+      (c) => {
+        setAt(c, 'uploads.photo.dpi', 300);
+      },
+      'uploads.photo.dpi',
+      'unknown_key',
+    ],
+    [
+      '(l)',
+      (c) => {
+        removeAt(c, 'uploads.signature');
+      },
+      'uploads.signature',
+      'missing',
+    ],
+    [
+      '(m)',
+      (c) => {
+        setAt(c, 'uploads', null);
+      },
+      'uploads',
+      'invalid_value',
+    ],
     [
       '(n)',
-      (c) =>
+      (c) => {
         setAt(c, 'rules.form.sections[3]', {
           id: 'uploads',
           title: { en: 'Uploads', bn: 'আপলোড' },
-        }),
+        });
+      },
       'rules.form.sections[3].id',
       'reserved_id',
       { id: 'uploads' },
@@ -228,36 +278,54 @@ describe('a bad uploads key', () => {
 
   it('TC-R1-15-03 more keys: a repeat, a non-list and a key that is not an object', () => {
     one(
-      withChange((c) => setAt(c, 'uploads.documents.contentTypes', ['image/jpeg', 'image/jpeg'])),
+      withChange((c) => {
+        setAt(c, 'uploads.documents.contentTypes', ['image/jpeg', 'image/jpeg']);
+      }),
       'uploads.documents.contentTypes[1]',
       'duplicate',
     );
     one(
-      withChange((c) => setAt(c, 'uploads.photo.contentTypes', 'image/jpeg')),
+      withChange((c) => {
+        setAt(c, 'uploads.photo.contentTypes', 'image/jpeg');
+      }),
       'uploads.photo.contentTypes',
       'invalid_value',
     );
     one(
-      withChange((c) => setAt(c, 'uploads.photo', 5)),
+      withChange((c) => {
+        setAt(c, 'uploads.photo', 5);
+      }),
       'uploads.photo',
       'invalid_value',
     );
     one(
-      withChange((c) => setAt(c, 'uploads.extra', 1)),
+      withChange((c) => {
+        setAt(c, 'uploads.extra', 1);
+      }),
       'uploads.extra',
       'unknown_key',
     );
     one(
-      withChange((c) => removeAt(c, 'uploads.photo.widthPx')),
+      withChange((c) => {
+        removeAt(c, 'uploads.photo.widthPx');
+      }),
       'uploads.photo.widthPx',
       'missing',
     );
   });
 
   it('TC-R1-15-03 accepts the limits of the format', () => {
-    const minimum = loaded(withChange((c) => setAt(c, 'uploads.photo.minKb', 1)));
+    const minimum = loaded(
+      withChange((c) => {
+        setAt(c, 'uploads.photo.minKb', 1);
+      }),
+    );
     expect(minimum.facts.uploads.photo.minBytes).toBe(1024);
-    const maximum = loaded(withChange((c) => setAt(c, 'uploads.photo.maxKb', 2048)));
+    const maximum = loaded(
+      withChange((c) => {
+        setAt(c, 'uploads.photo.maxKb', 2048);
+      }),
+    );
     expect(maximum.facts.uploads.photo.maxBytes).toBe(2_097_152);
     const pixels = loaded(
       withChange((c) => {

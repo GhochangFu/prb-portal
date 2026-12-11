@@ -3,7 +3,8 @@ import { childPath, echo, keyPath } from './errors.js';
 import type { ErrorList } from './errors.js';
 import { isIsoDate, parseIstDateTime } from './datetime.js';
 import type { Json } from './json.js';
-import type { DriveFacts, EditWindowFacts } from './types.js';
+import { checkUploads } from './uploads.js';
+import type { DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
 
 export type JsonObject = { [key: string]: Json };
 
@@ -18,6 +19,8 @@ export interface CheckedFacts {
   driveCode: string | null;
   version: number | null;
   esahaj: { enabled: boolean | null; chargePaise: number | null } | null;
+  /** The upload limits, or `null` when the key `uploads` has an error. */
+  uploads: UploadFacts | null;
   facts: DriveFacts | null;
 }
 
@@ -32,6 +35,7 @@ const ROOT_KEYS = [
   'editWindow',
   'ageReferenceDate',
   'esahaj',
+  'uploads',
   'rules',
 ];
 const NAME_KEYS = ['en', 'bn'];
@@ -363,6 +367,7 @@ export function checkFacts(
   const editWindow = checkEditWindow(root, closesAt, errors);
   const ageReferenceDate = checkAgeReferenceDate(root, errors);
   const esahaj = checkEsahaj(root, errors);
+  const uploads = checkUploads(root, errors);
   if (root.rules === undefined) {
     errors.add('rules', 'missing');
   }
@@ -379,9 +384,10 @@ export function checkFacts(
     editWindow === undefined ||
     ageReferenceDate === null ||
     enabled === null ||
-    chargePaise === null
+    chargePaise === null ||
+    uploads === null
   ) {
-    return { driveCode, version, esahaj, facts: null };
+    return { driveCode, version, esahaj, uploads, facts: null };
   }
   const facts: DriveFacts = {
     formatVersion: 1,
@@ -396,6 +402,7 @@ export function checkFacts(
     editWindow,
     ageReferenceDate,
     esahaj: { enabled, chargePaise },
+    uploads,
   };
-  return { driveCode, version, esahaj, facts };
+  return { driveCode, version, esahaj, uploads, facts };
 }

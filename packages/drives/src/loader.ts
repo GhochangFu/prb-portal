@@ -10,7 +10,8 @@ import type { Json } from './json.js';
 import { DRIVE_LIMITS } from './limits.js';
 import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
-import type { DriveConfigResult, DriveFacts } from './types.js';
+import type { DriveConfigResult, DriveFacts, UploadFacts } from './types.js';
+import { documentUploadRule } from './uploads.js';
 
 const FILE_NAME = /^v([1-9][0-9]{0,5})\.json$/;
 const CHANNEL_KEYS = ['online', 'esahaj'];
@@ -98,6 +99,48 @@ function checkChannels(rules: JsonObject, checked: CheckedFacts, errors: ErrorLi
   });
 }
 
+/** The section ID that the portal uses for the page of the uploads (`?section=uploads`). */
+const RESERVED_SECTION_ID = 'uploads';
+
+/** A form section cannot have the ID `uploads`. */
+function checkSectionIds(rules: JsonObject, errors: ErrorList): void {
+  const form = rules.form;
+  const sections = isObject(form) ? form.sections : undefined;
+  if (!Array.isArray(sections)) {
+    return;
+  }
+  sections.forEach((section, index) => {
+    if (isObject(section) && section.id === RESERVED_SECTION_ID) {
+      errors.add(`rules.form.sections[${String(index)}].id`, 'reserved_id', {
+        id: RESERVED_SECTION_ID,
+      });
+    }
+  });
+}
+
+/**
+ * A document with only 1 of `minKb` and `maxKb` is checked against the default of the file. The
+ * rules package checks a document with both keys.
+ */
+function checkDocumentRanges(
+  rules: RuleConfig | null,
+  uploads: UploadFacts | null,
+  errors: ErrorList,
+): void {
+  if (rules === null || uploads === null) {
+    return;
+  }
+  rules.documents.forEach((document, index) => {
+    if ((document.minKb === undefined) === (document.maxKb === undefined)) {
+      return;
+    }
+    const rule = documentUploadRule(uploads, document);
+    if (rule.minBytes > rule.maxBytes) {
+      errors.add(`rules.documents[${String(index)}]`, 'min_above_max');
+    }
+  });
+}
+
 /** Checks the rules with `@prb/rules` and with the rules of a drive. */
 function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList): RuleConfig | null {
   const rules = root.rules;
@@ -131,7 +174,10 @@ function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList):
     }
   }
   checkChannels(rules, checked, errors);
-  return parsed.ok ? parsed.config : null;
+  checkSectionIds(rules, errors);
+  const config = parsed.ok ? parsed.config : null;
+  checkDocumentRanges(config, checked.uploads, errors);
+  return config;
 }
 
 /** Loads a JSON text after the checks of size, encoding and file name. */
