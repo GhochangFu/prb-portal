@@ -32,6 +32,35 @@ export const P1_FORM = {
 };
 export const PROFILE_KEYS = ['birth_date', 'gender', 'category', 'domicile_state', 'ews'];
 
+const PHOTO_LIMITS = {
+  contentTypes: ['image/jpeg'],
+  minBytes: 10240,
+  maxBytes: 51200,
+  widthPx: 138,
+  heightPx: 177,
+};
+const SIGNATURE_LIMITS = {
+  contentTypes: ['image/jpeg'],
+  minBytes: 10240,
+  maxBytes: 30720,
+  widthPx: 350,
+  heightPx: 90,
+};
+
+/** A file of the draft with no upload yet. */
+function missingFile(slot: string, label: { en: string; bn: string }, limits: typeof PHOTO_LIMITS) {
+  return {
+    slot,
+    label,
+    required: true as const,
+    state: 'missing' as const,
+    sizeBytes: null,
+    contentType: null,
+    checkedAt: null,
+    limits: { ...limits, contentTypes: [...limits.contentTypes] },
+  };
+}
+
 /** A new draft of P1 in a drive of drives/ (version 1), with the changes. */
 export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = {}): DraftView {
   const file = driveFile(code);
@@ -76,6 +105,16 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
       ],
     },
     fee: { onlinePaise: 17000 },
+    // The legacy limits of a drive file with no `uploads` key.
+    uploads: {
+      photo: { ...PHOTO_LIMITS, contentTypes: [...PHOTO_LIMITS.contentTypes] },
+      signature: { ...SIGNATURE_LIMITS, contentTypes: [...SIGNATURE_LIMITS.contentTypes] },
+      documents: { contentTypes: ['application/pdf'], minBytes: 102400, maxBytes: 307200 },
+    },
+    files: [
+      missingFile('photo', { en: 'Photograph', bn: 'ছবি' }, PHOTO_LIMITS),
+      missingFile('signature', { en: 'Signature', bn: 'স্বাক্ষর' }, SIGNATURE_LIMITS),
+    ],
     ...changes,
   };
 }
