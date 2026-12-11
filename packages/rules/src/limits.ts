@@ -65,3 +65,13 @@ export const MAX_LIST = 200;
 
 /** The keys of a service length. */
 export const SERVICE_KEYS: readonly string[] = ['years', 'months', 'days'];
+
+/** The limits of the files that a candidate uploads (R1-15). The sizes are in KB. */
+export const UPLOAD_LIMITS = {
+  minKb: 1,
+  maxKb: 2048,
+  minPx: 32,
+  maxPx: 2000,
+  imageTypes: ['image/jpeg'],
+  documentTypes: ['application/pdf', 'image/jpeg'],
+} as const;

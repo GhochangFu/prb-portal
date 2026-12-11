@@ -1,4 +1,4 @@
-export { LIMITS, FIELD_TYPES, FORMAT_NAMES, CONDITION_OPS } from './limits.js';
+export { LIMITS, UPLOAD_LIMITS, FIELD_TYPES, FORMAT_NAMES, CONDITION_OPS } from './limits.js';
 export { parseRuleConfig } from './schema.js';
 export { evaluateApplication } from './evaluate.js';
 export { ageOn } from './age-value.js';
@@ -7,6 +7,7 @@ export type {
   AgeBand,
   ApplicationResult,
   Condition,
+  DocumentConfig,
   EligibilityResult,
   FeeResult,
   FeeRow,

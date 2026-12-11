@@ -105,6 +105,12 @@ export interface DocumentConfig {
   id: string;
   label: LocalText;
   requiredIf?: Condition;
+  /** 1 to 2 entries of `UPLOAD_LIMITS.documentTypes`, no repeat. */
+  contentTypes?: string[];
+  /** An integer from 1 to 2048. */
+  minKb?: number;
+  /** An integer from 1 to 2048, not below `minKb`. */
+  maxKb?: number;
 }
 
 export interface RuleConfig {

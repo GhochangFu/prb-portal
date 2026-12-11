@@ -12,6 +12,7 @@ import {
   MAX_SECTIONS,
   RESERVED_NAMES,
   SERVICE_KEYS,
+  UPLOAD_LIMITS,
 } from './limits.js';
 import { INVALID, TOO_LARGE, isSnapObject, snapshot } from './snapshot.js';
 import type { Snap, SnapObject } from './snapshot.js';
@@ -40,7 +41,7 @@ const BAND_KEYS = [
 ];
 const FEE_KEYS = ['rows'];
 const ROW_KEYS = ['id', 'when', 'applicationFee', 'processingCharge', 'channels'];
-const DOCUMENT_KEYS = ['id', 'label', 'requiredIf'];
+const DOCUMENT_KEYS = ['id', 'label', 'requiredIf', 'contentTypes', 'minKb', 'maxKb'];
 /** The ids that the engine uses for its own rules. */
 const ENGINE_RULE_IDS = ['age', 'min_service', 'min_age_after_service'];
 
@@ -541,6 +542,73 @@ function checkFee(root: SnapObject, state: SchemaState): void {
   });
 }
 
+/** Checks the content types of a document: 1 to 2 entries of the allowed list, no repeat. */
+function checkDocumentTypes(document: SnapObject, at: string, errors: ErrorList): void {
+  const node = document.contentTypes;
+  const path = childPath(at, 'contentTypes');
+  if (node === undefined || isInvalid(node)) {
+    return;
+  }
+  if (!Array.isArray(node)) {
+    errors.add(path, node === TOO_LARGE ? 'too_large' : 'invalid_value');
+    return;
+  }
+  if (node.length === 0) {
+    errors.add(path, 'below_min', { min: 1 });
+    return;
+  }
+  const allowed: readonly string[] = UPLOAD_LIMITS.documentTypes;
+  node.forEach((entry, index) => {
+    const entryAt = indexPath(path, index);
+    if (typeof entry !== 'string') {
+      if (!isInvalid(entry)) {
+        errors.add(entryAt, 'invalid_value');
+      }
+    } else if (!allowed.includes(entry)) {
+      errors.add(entryAt, 'not_in_list', { allowed: [...allowed] });
+    } else if (node.indexOf(entry) !== index) {
+      errors.add(entryAt, 'duplicate');
+    }
+  });
+}
+
+/** The size limit in KB at `key` of a document, or `null` with an error (or when it is absent). */
+function checkDocumentKb(
+  document: SnapObject,
+  key: 'minKb' | 'maxKb',
+  at: string,
+  errors: ErrorList,
+): number | null {
+  const value = document[key];
+  const path = childPath(at, key);
+  if (value === undefined || isInvalid(value)) {
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    errors.add(path, 'invalid_value');
+    return null;
+  }
+  if (value < UPLOAD_LIMITS.minKb) {
+    errors.add(path, 'below_min', { min: UPLOAD_LIMITS.minKb });
+    return null;
+  }
+  if (value > UPLOAD_LIMITS.maxKb) {
+    errors.add(path, 'above_max', { max: UPLOAD_LIMITS.maxKb });
+    return null;
+  }
+  return value;
+}
+
+/** Checks the file limits of a document: types, minimum and maximum size in KB. */
+function checkDocumentLimits(document: SnapObject, at: string, errors: ErrorList): void {
+  checkDocumentTypes(document, at, errors);
+  const min = checkDocumentKb(document, 'minKb', at, errors);
+  const max = checkDocumentKb(document, 'maxKb', at, errors);
+  if (min !== null && max !== null && min > max) {
+    errors.add(at, 'min_above_max');
+  }
+}
+
 function checkDocuments(root: SnapObject, state: SchemaState): void {
   const list = asList(root.documents, 'documents', state.errors, 0, MAX_LIST);
   list?.forEach((entry, index) => {
@@ -553,6 +621,7 @@ function checkDocuments(root: SnapObject, state: SchemaState): void {
     checkId(document, leaf.otherId, at, state.errors);
     checkLocalText(document.label, childPath(at, 'label'), LIMITS.labelLength, state.errors);
     checkOptionalCondition(document, 'requiredIf', at, state);
+    checkDocumentLimits(document, at, state.errors);
   });
 }
 
