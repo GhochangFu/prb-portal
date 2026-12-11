@@ -4,6 +4,7 @@
 // memory handle of the telemetry. The helpers put a file object with the root keys and insert a
 // `checked` row as the superuser with the triggers off (a test setup, no audit row).
 import { randomUUID } from 'node:crypto';
+import { ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createFileStore, newObjectKey, type FileStore, type FilesConfig } from '@prb/files';
 import { sha } from '@prb/files/test-support';
 import { startAuditWorld, withAdmin, driveDb, type AuditWorld } from '@prb/test-world';
@@ -96,6 +97,8 @@ export interface FilePrintWorld {
   addSweepJob(): Promise<string>;
   waitForJob(queue: Queue, jobId: string): Promise<{ state: string; attemptsMade: number }>;
   objectAt(key: string): Promise<Uint8Array | undefined>;
+  /** The count of the objects under print/ in the files bucket (all tests of the file). */
+  printObjectCount(): Promise<number>;
   fileRow(id: string): Promise<FileRow>;
   /** The audit events of the print jobs that the test made. */
   events(): Promise<EventRow[]>;
@@ -313,6 +316,32 @@ export function useFilePrintWorld(): () => FilePrintWorld {
         return found ?? { state: 'unknown', attemptsMade: 0 };
       },
       objectAt: (key) => root.read(key, 10_000_000),
+      async printObjectCount() {
+        const client = new S3Client({
+          endpoint: store.endpoint,
+          region: store.region,
+          credentials: store.rootKeys,
+          forcePathStyle: true,
+        });
+        try {
+          let count = 0;
+          let token: string | undefined;
+          do {
+            const page = await client.send(
+              new ListObjectsV2Command({
+                Bucket: store.filesBucket,
+                Prefix: 'print/',
+                ContinuationToken: token,
+              }),
+            );
+            count += page.KeyCount ?? 0;
+            token = page.NextContinuationToken;
+          } while (token !== undefined);
+          return count;
+        } finally {
+          client.destroy();
+        }
+      },
       async fileRow(id) {
         const rows = await sql<FileRow>((c) =>
           c.query(

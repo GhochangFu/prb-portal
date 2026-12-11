@@ -101,9 +101,13 @@ describe('the job print-copy', () => {
     const first = await w.addPrintJob(file.id);
     await w.waitForJob(w.printQueue, first);
     const before = await w.fileRow(file.id);
+    const objects = await w.printObjectCount();
+    expect(objects).toBeGreaterThan(0);
     const second = await w.addPrintJob(file.id);
     expect((await w.waitForJob(w.printQueue, second)).state).toBe('completed');
     expect(await w.fileRow(file.id)).toEqual(before);
+    // No new print object.
+    expect(await w.printObjectCount()).toBe(objects);
     expect(await w.events()).toHaveLength(1);
     const exists = w.lines().filter((l) => l.event === 'print_copy_exists');
     expect(exists).toHaveLength(1);
