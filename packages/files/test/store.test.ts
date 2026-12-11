@@ -95,7 +95,10 @@ describe('file store', () => {
     expect(wrongType.status).toBe(403);
     // (c) another length
     const other = J(138, 177, 20480);
-    const wrongLength = await put(L.url, other, L.headers);
+    const wrongLength = await put(L.url, other, {
+      ...L.headers,
+      'Content-Length': String(other.length),
+    });
     expect(wrongLength.status).toBe(403);
     // (d) GET of the PUT url
     expect((await fetch(L.url)).status).toBe(403);

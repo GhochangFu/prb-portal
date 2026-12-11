@@ -1,0 +1,216 @@
+// The S3 store of the uploaded files: signed PUT and GET links, a bounded read and the put of the
+// print copy. The interface has no delete (R1-15, L11). A link needs no call to the store. No
+// message of an error shows a key, a link or an address (L10).
+import {
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+  type S3ClientConfig,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { FilesConfig } from './config.js';
+
+export interface FileStore {
+  /** A PUT link for 1 key. It signs content-type, content-length and x-amz-checksum-sha256. No call to the store. */
+  presignPut(input: {
+    key: string;
+    contentType: string;
+    sizeBytes: number;
+    sha256: string;
+  }): Promise<{
+    url: string;
+    headers: { 'Content-Type': string; 'Content-Length': string; 'x-amz-checksum-sha256': string };
+    expiresAt: Date;
+  }>;
+  /** A GET link for 1 key. attachment: P15. No call to the store. */
+  presignGet(
+    key: string,
+    options?: { attachment?: boolean },
+  ): Promise<{ url: string; expiresAt: Date }>;
+  /** The size of the object, or undefined when the key has no object (HeadObject). */
+  sizeOf(key: string): Promise<number | undefined>;
+  /** At most maxBytes + 1 bytes of the object (the stream stops there), or undefined when it is missing. */
+  read(key: string, maxBytes: number): Promise<Uint8Array | undefined>;
+  /** Puts the print copy (Content-Type image/jpeg, ChecksumAlgorithm SHA256). */
+  put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+  close(): void;
+}
+
+/** The error of a store call. Its message is the fixed text 'file_storage_error'; `cause` keeps the SDK error. */
+export class FileStorageError extends Error {
+  constructor(cause: unknown) {
+    super('file_storage_error', { cause });
+    this.name = 'FileStorageError';
+  }
+}
+
+interface Failure {
+  name?: unknown;
+  $metadata?: { httpStatusCode?: number };
+}
+
+// The store says that the key has no object.
+function isMissing(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { name, $metadata } = error as Failure;
+  return name === 'NoSuchKey' || name === 'NotFound' || $metadata?.httpStatusCode === 404;
+}
+
+// The only answer with no body: a range of an empty object.
+function isEmptyRange(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { name, $metadata } = error as Failure;
+  return name === 'InvalidRange' || $metadata?.httpStatusCode === 416;
+}
+
+export function createFileStore(
+  config: FilesConfig,
+  options: {
+    now?: () => Date;
+    connectionTimeoutMs?: number;
+    requestTimeoutMs?: number;
+    maxAttempts?: number;
+  } = {},
+): FileStore {
+  const now = options.now ?? (() => new Date());
+  const { s3 } = config;
+  const base = (endpoint: string | undefined): S3ClientConfig => ({
+    region: s3.region,
+    ...(endpoint === undefined ? {} : { endpoint }),
+    // A store with an own address needs the bucket in the path.
+    forcePathStyle: s3.endpoint !== undefined,
+    ...(s3.accessKeyId !== undefined && s3.secretAccessKey !== undefined
+      ? { credentials: { accessKeyId: s3.accessKeyId, secretAccessKey: s3.secretAccessKey } }
+      : {}),
+    // No CRC32 that the SDK adds by itself: the link has the checksum of the candidate only.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+  // The client of the calls. The links come from a second client: the host is a part of the
+  // signature, and the browser uses the public address.
+  const client = new S3Client({
+    ...base(s3.endpoint),
+    maxAttempts: options.maxAttempts ?? 2,
+    requestHandler: {
+      connectionTimeout: options.connectionTimeoutMs ?? 2000,
+      requestTimeout: options.requestTimeoutMs ?? 5000,
+    },
+  });
+  const linkClient = new S3Client(base(s3.publicEndpoint));
+
+  // The signing date has whole seconds, so expiresAt is the same as X-Amz-Date + the time.
+  const signing = (ttlSeconds: number) => {
+    const signingDate = new Date(Math.floor(now().getTime() / 1000) * 1000);
+    return { signingDate, expiresAt: new Date(signingDate.getTime() + ttlSeconds * 1000) };
+  };
+
+  return {
+    async presignPut({ key, contentType, sizeBytes, sha256 }) {
+      const { signingDate, expiresAt } = signing(config.uploadLinkTtlSeconds);
+      const url = await getSignedUrl(
+        linkClient,
+        new PutObjectCommand({
+          Bucket: s3.bucket,
+          Key: key,
+          ContentType: contentType,
+          ContentLength: sizeBytes,
+          ChecksumSHA256: sha256,
+        }),
+        {
+          expiresIn: config.uploadLinkTtlSeconds,
+          signingDate,
+          signableHeaders: new Set(['content-type', 'content-length']),
+          unhoistableHeaders: new Set(['x-amz-checksum-sha256']),
+        },
+      );
+      return {
+        url,
+        headers: {
+          'Content-Type': contentType,
+          'Content-Length': String(sizeBytes),
+          'x-amz-checksum-sha256': sha256,
+        },
+        expiresAt,
+      };
+    },
+
+    async presignGet(key, getOptions = {}) {
+      const { signingDate, expiresAt } = signing(config.readLinkTtlSeconds);
+      const url = await getSignedUrl(
+        linkClient,
+        new GetObjectCommand({
+          Bucket: s3.bucket,
+          Key: key,
+          ...(getOptions.attachment === true ? { ResponseContentDisposition: 'attachment' } : {}),
+        }),
+        { expiresIn: config.readLinkTtlSeconds, signingDate },
+      );
+      return { url, expiresAt };
+    },
+
+    async sizeOf(key) {
+      try {
+        const head = await client.send(new HeadObjectCommand({ Bucket: s3.bucket, Key: key }));
+        return head.ContentLength;
+      } catch (error) {
+        if (isMissing(error)) return undefined;
+        throw new FileStorageError(error);
+      }
+    },
+
+    async read(key, maxBytes) {
+      try {
+        const got = await client.send(
+          new GetObjectCommand({
+            Bucket: s3.bucket,
+            Key: key,
+            Range: `bytes=0-${String(maxBytes)}`,
+          }),
+        );
+        if (got.Body === undefined) return new Uint8Array();
+        // The range limits the answer; the loop is a second limit.
+        const chunks: Uint8Array[] = [];
+        let length = 0;
+        for await (const chunk of got.Body as AsyncIterable<Uint8Array>) {
+          chunks.push(chunk);
+          length += chunk.length;
+          if (length > maxBytes) break;
+        }
+        const out = new Uint8Array(Math.min(length, maxBytes + 1));
+        let at = 0;
+        for (const chunk of chunks) {
+          const part = chunk.subarray(0, Math.max(0, out.length - at));
+          out.set(part, at);
+          at += part.length;
+        }
+        return out;
+      } catch (error) {
+        if (isMissing(error)) return undefined;
+        if (isEmptyRange(error)) return new Uint8Array();
+        throw new FileStorageError(error);
+      }
+    },
+
+    async put(key, body, contentType) {
+      try {
+        await client.send(
+          new PutObjectCommand({
+            Bucket: s3.bucket,
+            Key: key,
+            Body: body,
+            ContentType: contentType,
+            ChecksumAlgorithm: 'SHA256',
+          }),
+        );
+      } catch (error) {
+        throw new FileStorageError(error);
+      }
+    },
+
+    close() {
+      client.destroy();
+      linkClient.destroy();
+    },
+  };
+}

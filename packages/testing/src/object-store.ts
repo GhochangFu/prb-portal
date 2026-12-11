@@ -1,10 +1,12 @@
 // A real S3 store with Object Lock for integration tests (SeaweedFS, the image of
 // infra/dev/docker-compose.yml). The host port is fixed, so the endpoint is the same after
-// stopServer() and startServer() (as startSecondServer of @prb/db). The keys are made at run time.
+// stopServer() and startServer() (as startSecondServer of @prb/db); a caller can give the port.
+// The files bucket and its identity are for @prb/files (R1-15). The keys are made at run time.
 // The store has SSE-S3 (server-side encryption with the keys of the store).
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
+import { CreateBucketCommand, PutBucketCorsCommand, S3Client } from '@aws-sdk/client-s3';
 import { GenericContainer, Wait } from 'testcontainers';
 import { freePort } from './free-port.js';
 import { testPassword } from './secrets.js';
@@ -22,6 +24,10 @@ export interface StartedObjectStore {
   region: string; // 'us-east-1'
   rootKeys: { accessKeyId: string; secretAccessKey: string };
   workerKeys: { accessKeyId: string; secretAccessKey: string }; // read, write, list; not admin
+  filesBucket: string; // 'prb-files-test': no Object Lock
+  filesKeys: { accessKeyId: string; secretAccessKey: string }; // read and write of filesBucket only
+  /** Sets the CORS of the files bucket: PUT and GET from this origin (the portal). */
+  allowOrigin(origin: string): Promise<void>;
   stopServer(): Promise<void>; // docker stop: the data stays
   startServer(): Promise<void>; // docker start, then wait until the store answers
   stop(): Promise<void>; // remove the container
@@ -30,6 +36,8 @@ export interface StartedObjectStore {
 // Made at run time for each test process; the store and the tests read them from here.
 const ROOT_KEYS = { accessKeyId: 's3-test-root', secretAccessKey: testPassword('s3-root') };
 const WORKER_KEYS = { accessKeyId: 's3-test-worker', secretAccessKey: testPassword('s3-worker') };
+const FILES_KEYS = { accessKeyId: 's3-test-files', secretAccessKey: testPassword('s3-files') };
+const FILES_BUCKET = 'prb-files-test';
 
 // SeaweedFS names the fields accessKey and secretKey in its identity file.
 function credential(keys: { accessKeyId: string; secretAccessKey: string }) {
@@ -55,6 +63,12 @@ const IDENTITIES = JSON.stringify({
         'GetBucketObjectLockConfiguration',
       ],
     },
+    {
+      // The actions are for 1 bucket only (the form Action:bucket of SeaweedFS).
+      name: 'files',
+      credentials: [credential(FILES_KEYS)],
+      actions: [`Read:${FILES_BUCKET}`, `Write:${FILES_BUCKET}`],
+    },
   ],
 });
 
@@ -72,8 +86,10 @@ async function waitUntilReady(endpoint: string): Promise<void> {
   }
 }
 
-export async function startObjectStore(): Promise<StartedObjectStore> {
-  const port = await freePort();
+export async function startObjectStore(
+  options: { hostPort?: number } = {},
+): Promise<StartedObjectStore> {
+  const port = options.hostPort ?? (await freePort());
   const container = await new GenericContainer(IMAGE)
     .withCommand([
       'server',
@@ -95,11 +111,39 @@ export async function startObjectStore(): Promise<StartedObjectStore> {
   const endpoint = `http://${container.getHost()}:${String(port)}`;
   const id = container.getId();
   await waitUntilReady(endpoint);
+  const root = new S3Client({
+    endpoint,
+    region: REGION,
+    credentials: ROOT_KEYS,
+    forcePathStyle: true,
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+  await root.send(new CreateBucketCommand({ Bucket: FILES_BUCKET }));
   return {
     endpoint,
     region: REGION,
     rootKeys: ROOT_KEYS,
     workerKeys: WORKER_KEYS,
+    filesBucket: FILES_BUCKET,
+    filesKeys: FILES_KEYS,
+    async allowOrigin(origin) {
+      await root.send(
+        new PutBucketCorsCommand({
+          Bucket: FILES_BUCKET,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedOrigins: [origin],
+                AllowedMethods: ['PUT', 'GET'],
+                AllowedHeaders: ['content-type', 'x-amz-checksum-sha256'],
+                MaxAgeSeconds: 600,
+              },
+            ],
+          },
+        }),
+      );
+    },
     async stopServer() {
       await run('docker', ['stop', '-t', '0', id]);
     },
@@ -108,6 +152,7 @@ export async function startObjectStore(): Promise<StartedObjectStore> {
       await waitUntilReady(endpoint);
     },
     async stop() {
+      root.destroy();
       await container.stop();
     },
   };
