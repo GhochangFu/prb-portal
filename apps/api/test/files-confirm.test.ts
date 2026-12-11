@@ -369,6 +369,22 @@ describe('the confirm of an upload', () => {
     expect(await driveEvents(w, DBW, 'application.file_added')).toHaveLength(1);
   });
 
+  it('TC-R1-15-47 a document gets no print job', async () => {
+    const w = world();
+    setClock(w, T1);
+    await fileDrive(w, DOCS);
+    const c = await w.c();
+    const p7 = await withDraft(w, c, P7, DOCS);
+
+    const res = await up(c, p7.cookie, DOCS, 'document.madhyamik_admit', PDF(204800));
+    expect(res.status, res.text).toBe(200);
+    const rows = await fileRows(DOCS, p7.id);
+    expect(rows.map((row) => [row.slot, row.state, row.print_state])).toEqual([
+      ['document.madhyamik_admit', 'checked', 'none'],
+    ]);
+    expect(await printJobs()).toEqual([]);
+  });
+
   it('TC-R1-15-29 a storage that does not answer gives 503', async () => {
     const w = world();
     setClock(w, T1);
@@ -396,21 +412,5 @@ describe('the confirm of an upload', () => {
     const again = await confirm(c, p1.cookie, DBW, L.uploadId, 1);
     expect(again.status, again.text).toBe(200);
     expect((await fileRows(DBW, p1.id)).map((row) => row.state)).toEqual(['checked']);
-  });
-
-  it('TC-R1-15-47 a document gets no print job', async () => {
-    const w = world();
-    setClock(w, T1);
-    await fileDrive(w, DOCS);
-    const c = await w.c();
-    const p7 = await withDraft(w, c, P7, DOCS);
-
-    const res = await up(c, p7.cookie, DOCS, 'document.madhyamik_admit', PDF(204800));
-    expect(res.status, res.text).toBe(200);
-    const rows = await fileRows(DOCS, p7.id);
-    expect(rows.map((row) => [row.slot, row.state, row.print_state])).toEqual([
-      ['document.madhyamik_admit', 'checked', 'none'],
-    ]);
-    expect(await printJobs()).toEqual([]);
   });
 });

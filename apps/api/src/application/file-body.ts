@@ -50,3 +50,18 @@ export function parseLinkBody(body: unknown): LinkBody | null {
   if (!isSha256(sha256)) return null;
   return { slot, contentType, sizeBytes, sha256 };
 }
+
+/** The form of an upload ID (newUploadId of @prb/files: 26 characters of base32). */
+export const UPLOAD_ID_PATTERN = /^[a-z2-7]{26}$/;
+
+// The largest version of a draft (integer of PostgreSQL).
+const MAX_VERSION = 2147483647;
+
+/** Exactly { version: integer >= 1 }, else null. */
+export function parseConfirmBody(body: unknown): { version: number } | null {
+  if (!isRecord(body) || !hasExactKeys(body, ['version'])) return null;
+  const { version } = body;
+  if (typeof version !== 'number' || !Number.isInteger(version)) return null;
+  if (version < 1 || version > MAX_VERSION) return null;
+  return { version };
+}

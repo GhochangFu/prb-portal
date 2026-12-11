@@ -104,6 +104,8 @@ export interface DraftContext {
   window: 'open' | 'upcoming' | 'closed';
   facts: ProfileFacts;
   profile: ProfileFormValues;
+  // The time of the request: 1 read of the service clock (the window uses it too).
+  now: Date;
 }
 
 // Another request made the draft between the read and the insert: the insert made no row. The
@@ -292,8 +294,9 @@ export class ApplicationDraftService {
     const drive = await this.draftDrive(req, current, row.configVersion);
     const facts = profileFactsOf(await profileInputOf(this.runtime.db, account));
     const profile = profileFormValues(facts, drive.rules);
-    const window = windowOf(drive.facts, this.runtime.now());
-    return { account, db, drive, row, window, facts, profile };
+    const now = this.runtime.now();
+    const window = windowOf(drive.facts, now);
+    return { account, db, drive, row, window, facts, profile, now };
   }
 
   /** The view of a context (or of a newer row of the draft), with the checked files of the account. */

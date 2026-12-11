@@ -11,11 +11,12 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import type { DraftView } from '@prb/application';
 import type { Request } from 'express';
 import { ApplicationFilesService, type UploadLink } from './application-files.service.js';
 
-// The largest body of a link request, in bytes (TC-R1-15-11).
-const LINK_BODY_LIMIT_BYTES = 1024;
+// The largest body of a link request or a confirm, in bytes (TC-R1-15-11).
+const BODY_LIMIT_BYTES = 1024;
 
 // The length of the body: the header Content-Length, or with no header the length of the JSON
 // text of the parsed body.
@@ -38,7 +39,20 @@ export class ApplicationFilesController {
     @Param('driveCode') driveCode: string,
     @Body() body: unknown,
   ): Promise<UploadLink> {
-    if (bodyLengthOf(req, body) > LINK_BODY_LIMIT_BYTES) throw new PayloadTooLargeException();
+    if (bodyLengthOf(req, body) > BODY_LIMIT_BYTES) throw new PayloadTooLargeException();
     return this.files.issueLink(req, driveCode, body);
+  }
+
+  // The confirm after the upload: 200 with the view of the draft.
+  @Post('files/:uploadId/confirm')
+  @HttpCode(200)
+  confirm(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Param('uploadId') uploadId: string,
+    @Body() body: unknown,
+  ): Promise<DraftView> {
+    if (bodyLengthOf(req, body) > BODY_LIMIT_BYTES) throw new PayloadTooLargeException();
+    return this.files.confirm(req, driveCode, uploadId, body);
   }
 }

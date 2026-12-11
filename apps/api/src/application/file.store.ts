@@ -143,11 +143,67 @@ export async function insertPendingFile(
 
 /**
  * pg_advisory_xact_lock on the candidate (fixed sql template, 1 parameter). The class key 7269 is
- * the key of the files; the keys 7262 to 7268 are in use (see the publish store of
- * @prb/drive-config).
+ * the key of the files; the keys 7262 to 7268 are in use (see the publish store of the drive
+ * config package).
  */
 export async function lockCandidateFiles(trx: DriveTrx, candidateId: string): Promise<void> {
   await sql`select pg_catalog.pg_advisory_xact_lock(7269, pg_catalog.hashtext(${candidateId}))`.execute(
     trx,
   );
+}
+
+/** The row of an upload ID of a candidate, or undefined. */
+export async function readFileByUploadId(
+  db: DriveDb | DriveTrx,
+  candidateId: string,
+  uploadId: string,
+): Promise<FileRow | undefined> {
+  const row = await db
+    .selectFrom('application_file')
+    .select(COLUMNS)
+    .where('candidate_id', '=', candidateId)
+    .where('upload_id', '=', uploadId)
+    .executeTakeFirst();
+  return row === undefined ? undefined : fileRowOf(row);
+}
+
+/** state pending -> refused with the code. false when the row is not pending. */
+export async function refuseFile(trx: DriveTrx, id: string, code: string): Promise<boolean> {
+  const rows = await trx
+    .updateTable('application_file')
+    .set({ state: 'refused', refusal_code: code })
+    .where('id', '=', id)
+    .where('state', '=', 'pending')
+    .returning('id')
+    .execute();
+  return rows.length === 1;
+}
+
+/** The checked row of the slot -> replaced. The upload ID of that row, or undefined. */
+export async function replaceCheckedFile(
+  trx: DriveTrx,
+  candidateId: string,
+  slot: string,
+): Promise<string | undefined> {
+  const row = await trx
+    .updateTable('application_file')
+    .set({ state: 'replaced' })
+    .where('candidate_id', '=', candidateId)
+    .where('slot', '=', slot)
+    .where('state', '=', 'checked')
+    .returning('upload_id')
+    .executeTakeFirst();
+  return row?.upload_id;
+}
+
+/** state pending -> checked, checked_at = now. false when the row is not pending. */
+export async function markFileChecked(trx: DriveTrx, id: string, now: Date): Promise<boolean> {
+  const rows = await trx
+    .updateTable('application_file')
+    .set({ state: 'checked', checked_at: now })
+    .where('id', '=', id)
+    .where('state', '=', 'pending')
+    .returning('id')
+    .execute();
+  return rows.length === 1;
 }

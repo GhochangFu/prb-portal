@@ -103,3 +103,19 @@ export async function updateDraft(
     .executeTakeFirst();
   return row?.version;
 }
+
+/** version + 1 and updated_at = now where version = expectedVersion (the confirm of a file,
+ * R1-15). The new version, or undefined when the stored version is not expectedVersion. */
+export async function bumpDraftVersion(
+  trx: DriveTrx,
+  change: { candidateId: string; expectedVersion: number; now: Date },
+): Promise<number | undefined> {
+  const row = await trx
+    .updateTable('application_draft')
+    .set((eb) => ({ version: eb('version', '+', 1), updated_at: change.now }))
+    .where('candidate_id', '=', change.candidateId)
+    .where('version', '=', change.expectedVersion)
+    .returning('version')
+    .executeTakeFirst();
+  return row?.version;
+}

@@ -13,7 +13,19 @@
 // the links of the last hour (429 too_many_uploads; the count uses the rows of application_file,
 // not Redis), the pending row.
 //
-// The log lines (planner decision P18): file_link_issued, file_storage_unavailable (a store or
+// The confirm. The order of the checks: the body (400), the drive and the draft (contextOf), the
+// upload ID (404 upload_not_found: not the form of an ID, or no row of the account in the drive
+// database), the window (409 drive_not_open), the time limit after the link (409 upload_expired).
+// Then the state of the row: checked or replaced gives the current view (no write); refused gives
+// 422 with the stored code (no write); pending checks the draft version (409 draft_changed) and
+// then the stored object (planner decision P6). A missing object gives 422 file_missing and the
+// row stays pending (the candidate can upload again). A refusal writes the state refused and the
+// audit event in 1 transaction. An accepted file adds 1 to the draft version, replaces the checked
+// file of the slot and records the row in 1 transaction with the audit event. After the commit, a
+// photo or a signature gets the print job (a failed add does not change the answer).
+//
+// The log lines (planner decision P18): file_link_issued, file_checked (result added or
+// unchanged), file_refused (code), print_job_not_queued, file_storage_unavailable (a store or
 // settings error: 503 storage_unavailable), application_file_unavailable (the drive database does
 // not answer: 503 drive_unavailable), application_file_failed (another error that is not an
 // HttpException: 500). No line has a key, a link, a checksum or the message of an error.
@@ -24,24 +36,49 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { effectiveValues, parseSlot, uploadSlotsOf, type UploadSlot } from '@prb/application';
+import { createHash } from 'node:crypto';
+import {
+  effectiveValues,
+  parseSlot,
+  uploadSlotsOf,
+  type DraftView,
+  type UploadSlot,
+} from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
 import { ConfigError } from '@prb/config';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import { FileStorageError, checkDeclared, newObjectKey, newUploadId } from '@prb/files';
+import {
+  FileStorageError,
+  checkDeclared,
+  checkStoredBytes,
+  newObjectKey,
+  newUploadId,
+  type FileCheck,
+  type FileStore,
+} from '@prb/files';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
-import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionOf } from '../account/request.js';
-import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { ApplicationDraftService, type DraftContext } from './application-draft.service.js';
 import { DriveUnavailableError } from './drive-connections.provider.js';
-import { parseLinkBody } from './file-body.js';
+import { bumpDraftVersion, readDraft } from './draft.store.js';
+import { UPLOAD_ID_PATTERN, parseConfirmBody, parseLinkBody } from './file-body.js';
 import { FileStoreHolder } from './file-store.provider.js';
-import { countLinksSince, insertPendingFile, lockCandidateFiles } from './file.store.js';
-import { FILE_STORE } from './tokens.js';
+import {
+  countLinksSince,
+  insertPendingFile,
+  lockCandidateFiles,
+  markFileChecked,
+  readCheckedFiles,
+  readFileByUploadId,
+  refuseFile,
+  replaceCheckedFile,
+  type FileRow,
+} from './file.store.js';
+import { PrintQueueHolder } from './print-queue.provider.js';
+import { FILE_STORE, PRINT_QUEUE } from './tokens.js';
 
 const OBJECT_TYPE = 'application_file';
 
@@ -79,6 +116,60 @@ function slotOf(context: DraftContext, slot: string): UploadSlot {
   return found;
 }
 
+// The slots that get a print copy (design §12.1): not the documents.
+const PRINT_SLOTS: readonly string[] = ['photo', 'signature'];
+
+// The partial unique index of the checked file of a slot (migration 0008).
+const CHECKED_SLOT_INDEX = 'application_file_checked_slot_key';
+
+// Another request changed the row or the draft in the transaction: no row changed. The error rolls
+// back the audit event too.
+class RowMoved extends Error {
+  override readonly name = 'RowMoved';
+}
+
+// A second checked row of the slot: the unique index refused it (23505).
+function isCheckedSlotConflict(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
+  return code === '23505' && constraint === CHECKED_SLOT_INDEX;
+}
+
+function fileInvalid(
+  code: string,
+  params: Readonly<Record<string, string | number | readonly string[]>> = {},
+): CodedHttpException {
+  return new CodedHttpException(422, 'file_invalid', { file: { code, params } });
+}
+
+// The check of the stored object (planner decision P6): the object, its size, then its bytes.
+// undefined: the key has no object (the row stays pending).
+async function checkObject(
+  store: FileStore,
+  row: FileRow,
+  slot: UploadSlot,
+): Promise<FileCheck | undefined> {
+  const size = await store.sizeOf(row.objectKey);
+  if (size === undefined) return undefined;
+  if (size !== row.sizeBytes) {
+    return {
+      ok: false,
+      code: 'size_mismatch',
+      params: { sizeBytes: size, expectedBytes: row.sizeBytes },
+    };
+  }
+  // At most sizeBytes + 1 bytes: a larger object fails the checksum.
+  const bytes = await store.read(row.objectKey, row.sizeBytes);
+  if (bytes === undefined) return undefined;
+  const sha256 = createHash('sha256').update(bytes).digest('base64');
+  return checkStoredBytes(
+    slot.limits,
+    { contentType: row.contentType, sha256: row.sha256 },
+    bytes,
+    sha256,
+  );
+}
+
 // The seconds until the oldest link of the hour is 1 hour old (at least 1).
 function retryAfterOf(oldest: Date | null, now: Date): number {
   if (oldest === null) return LINK_WINDOW_MS / 1000;
@@ -88,9 +179,9 @@ function retryAfterOf(oldest: Date | null, now: Date): number {
 @Injectable()
 export class ApplicationFilesService {
   constructor(
-    @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService,
     @Inject(FILE_STORE) private readonly files: FileStoreHolder,
+    @Inject(PRINT_QUEUE) private readonly prints: PrintQueueHolder,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -115,7 +206,7 @@ export class ApplicationFilesService {
       const { contentType, sizeBytes, sha256 } = parsed;
       // No call to the store: the link is signed here.
       const signed = await store.presignPut({ key: objectKey, contentType, sizeBytes, sha256 });
-      const now = this.runtime.now();
+      const { now } = context;
       const audit = auditContextOf(req, {
         action: 'application.file_link_issued',
         objectType: OBJECT_TYPE,
@@ -170,6 +261,183 @@ export class ApplicationFilesService {
         expiresAt: signed.expiresAt.toISOString(),
       };
     });
+  }
+
+  /** POST files/:uploadId/confirm: the check of the stored object, then the record of the file. */
+  confirm(req: Request, driveCode: string, uploadId: string, body: unknown): Promise<DraftView> {
+    const parsed = parseConfirmBody(body);
+    if (parsed === null) throw new BadRequestException();
+    return this.guarded(req, driveCode, async () => {
+      const context = await this.drafts.contextOf(req, driveCode);
+      const { account, db } = context;
+      const row = UPLOAD_ID_PATTERN.test(uploadId)
+        ? await readFileByUploadId(db, account.id, uploadId)
+        : undefined;
+      if (row === undefined) throw new CodedHttpException(404, 'upload_not_found');
+      if (context.window !== 'open') throw new CodedHttpException(409, 'drive_not_open');
+      const { store, config } = this.files.get();
+      const deadline = row.issuedAt.getTime() + config.uploadConfirmTtlSeconds * 1000;
+      if (context.now.getTime() > deadline) throw new CodedHttpException(409, 'upload_expired');
+      switch (row.state) {
+        case 'checked':
+        case 'replaced':
+          // A confirm that came first: the draft is read again (it can be newer than the context).
+          return this.settled(req, context, row);
+        case 'refused':
+          throw fileInvalid(row.refusalCode ?? 'unreadable');
+        case 'pending':
+          break;
+      }
+      if (parsed.version !== context.row.version) {
+        throw new CodedHttpException(409, 'draft_changed');
+      }
+      const check = await checkObject(store, row, slotOf(context, row.slot));
+      if (check === undefined) throw fileInvalid('file_missing');
+      if (!check.ok) return this.refuse(req, context, row, check.code, check.params);
+      return this.accept(req, context, row, parsed.version);
+    });
+  }
+
+  // A refused file: the state refused with the code and the audit event in 1 transaction, then
+  // 422 file_invalid with the code and the params.
+  private async refuse(
+    req: Request,
+    context: DraftContext,
+    row: FileRow,
+    code: string,
+    params: Readonly<Record<string, string | number | readonly string[]>>,
+  ): Promise<DraftView> {
+    const audit = auditContextOf(req, {
+      action: 'application.file_refused',
+      objectType: OBJECT_TYPE,
+      objectId: context.account.id,
+      newValue: { slot: row.slot, uploadId: row.uploadId, code },
+    });
+    const done = await withAudit(context.db, audit, async (trx) => {
+      if (!(await refuseFile(trx, row.id, code))) throw new RowMoved();
+    }).then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof RowMoved) return false;
+        throw error;
+      },
+    );
+    if (!done) {
+      // Another confirm of the same upload came first.
+      const current = await readFileByUploadId(context.db, context.account.id, row.uploadId);
+      if (current?.state === 'refused') throw fileInvalid(current.refusalCode ?? code);
+      return this.settled(req, context, current);
+    }
+    this.logFile(req, context, row, 'file_refused', { code });
+    throw fileInvalid(code, params);
+  }
+
+  // An accepted file: 1 transaction with the audit event (the version of the draft + 1, the old
+  // checked file of the slot replaced, the row checked). Then the print job of a photo or a
+  // signature, and the view with the new version.
+  private async accept(
+    req: Request,
+    context: DraftContext,
+    row: FileRow,
+    expectedVersion: number,
+  ): Promise<DraftView> {
+    const { account, db, now } = context;
+    // The checked file of the slot now. A confirm that changes it also changes the draft version,
+    // so the transaction below rolls back when this value is old.
+    const old = (await readCheckedFiles(db, account.id)).find((file) => file.slot === row.slot);
+    const audit = auditContextOf(req, {
+      action: 'application.file_added',
+      objectType: OBJECT_TYPE,
+      objectId: account.id,
+      ...(old === undefined ? {} : { oldValue: { uploadId: old.uploadId } }),
+      newValue: {
+        slot: row.slot,
+        uploadId: row.uploadId,
+        contentType: row.contentType,
+        sizeBytes: row.sizeBytes,
+        sha256: row.sha256,
+      },
+    });
+    const version = await withAudit(
+      db,
+      audit,
+      async (trx) => {
+        const bumped = await bumpDraftVersion(trx, {
+          candidateId: account.id,
+          expectedVersion,
+          now,
+        });
+        if (bumped === undefined) throw new RowMoved();
+        const replaced = await replaceCheckedFile(trx, account.id, row.slot);
+        if (replaced !== old?.uploadId) throw new RowMoved();
+        if (!(await markFileChecked(trx, row.id, now))) throw new RowMoved();
+        return bumped;
+      },
+      { isolationLevel: 'read committed' },
+    ).catch((error: unknown) => {
+      if (error instanceof RowMoved || isCheckedSlotConflict(error)) return undefined;
+      throw error;
+    });
+    if (version === undefined) {
+      return this.settled(req, context, await readFileByUploadId(db, account.id, row.uploadId));
+    }
+    if (PRINT_SLOTS.includes(row.slot)) {
+      try {
+        await this.prints.add({ driveCode: context.drive.code, fileId: row.id });
+      } catch (error) {
+        // The sweep of the worker adds the job later (design §15).
+        this.logger.warn(
+          {
+            event: 'print_job_not_queued',
+            ...this.fileFields(req, context, row),
+            fileId: row.id,
+            ...errorFields(error),
+          },
+          'print job not queued',
+        );
+      }
+    }
+    this.logFile(req, context, row, 'file_checked', { result: 'added' });
+    return this.drafts.viewOfContext(req, context, { ...context.row, version, updatedAt: now });
+  }
+
+  // The answer of a repeated confirm, and after a transaction that changed no row: a checked (or
+  // replaced) file gives the current view with the stored draft; else 409 draft_changed.
+  private async settled(
+    req: Request,
+    context: DraftContext,
+    row: FileRow | undefined,
+  ): Promise<DraftView> {
+    if (row?.state !== 'checked' && row?.state !== 'replaced') {
+      throw new CodedHttpException(409, 'draft_changed');
+    }
+    this.logFile(req, context, row, 'file_checked', { result: 'unchanged' });
+    const draft = await readDraft(context.db, context.account.id);
+    return this.drafts.viewOfContext(req, context, draft ?? context.row);
+  }
+
+  // The fields of each log line of a file (planner decision P18).
+  private fileFields(req: Request, context: DraftContext, row: FileRow): Record<string, unknown> {
+    return {
+      accountId: context.account.id,
+      driveCode: context.drive.code,
+      slot: row.slot,
+      uploadId: row.uploadId,
+      requestId: requestIdOf(req),
+    };
+  }
+
+  private logFile(
+    req: Request,
+    context: DraftContext,
+    row: FileRow,
+    event: 'file_checked' | 'file_refused',
+    fields: Record<string, string>,
+  ): void {
+    this.logger.info(
+      { event, ...this.fileFields(req, context, row), ...fields },
+      event.replaceAll('_', ' '),
+    );
   }
 
   // The common error path: an HttpException goes to the caller. A store or settings error gives
