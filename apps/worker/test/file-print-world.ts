@@ -306,10 +306,12 @@ export function useFilePrintWorld(): () => FilePrintWorld {
       async waitForJob(queue, jobId) {
         let found: { state: string; attemptsMade: number } | undefined;
         await until(async () => {
+          const state = await queue.getJobState(jobId);
+          if (state !== 'completed' && state !== 'failed') return false;
+          // Fetch the job only after the terminal state is seen: a Job object
+          // fetched earlier keeps the attemptsMade it had at that moment.
           const job = await queue.getJob(jobId);
           if (job === undefined) return false;
-          const state = await job.getState();
-          if (state !== 'completed' && state !== 'failed') return false;
           found = { state, attemptsMade: job.attemptsMade };
           return true;
         });
