@@ -180,4 +180,36 @@ describe('FileUpload', () => {
       expect(all(uploading.root, '[style]')).toHaveLength(0);
     }
   });
+
+  it('TC-R1-15-68 (component) FileUpload shows no Remove when removable is false', () => {
+    const shown = renderDom(<FileUpload {...BASE} state="done" file={FILE} />);
+    expect(text(shown.root)).toContain('Remove');
+    cleanup();
+    const hidden = renderDom(<FileUpload {...BASE} state="done" file={FILE} removable={false} />);
+    expect(text(hidden.root)).not.toContain('Remove');
+    expect(text(hidden.root)).toContain('Replace');
+  });
+
+  it('TC-R1-15-63 (component) FileUpload shows Try again in the error state with onRetry', () => {
+    const none = renderDom(<FileUpload {...BASE} state="error" error={ERROR} />);
+    expect(text(none.root)).not.toContain('Try again');
+    cleanup();
+    const onRetry = vi.fn();
+    const { root } = renderDom(
+      <FileUpload {...BASE} state="error" error={ERROR} onRetry={onRetry} />,
+    );
+    const button = screen.getByRole('button', { name: 'Try again' });
+    expect(root.contains(button)).toBe(true);
+    fireEvent.click(button);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-15-60 (component) FileUpload shows the preview in place of the icon', () => {
+    const { root } = renderDom(
+      <FileUpload {...BASE} state="done" file={FILE} preview={<img alt="Preview" src="x.png" />} />,
+    );
+    const thumb = one(root, '.rb-upload-thumb');
+    expect(thumb.querySelector('img')).not.toBeNull();
+    expect(thumb.querySelector('svg')).toBeNull();
+  });
 });

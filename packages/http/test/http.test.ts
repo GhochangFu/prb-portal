@@ -563,4 +563,60 @@ describe('@prb/http', () => {
     expect(forbidden.sent.status).toBe(500);
     expect(forbidden.sent.body).toStrictEqual({ error: 'internal_error', requestId: 'req-26' });
   });
+  it('TC-R1-15-59 (filter) file_invalid has code and params', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const a = hostOf('req-30');
+    filter.catch(
+      new CodedHttpException(422, 'file_invalid', {
+        file: {
+          code: 'too_small',
+          params: { minBytes: 10240, sizeBytes: 9000, secret: 'x', allowed: ['pdf', 'jpeg'] },
+        },
+      }),
+      a.host,
+    );
+    expect(a.sent.status).toBe(422);
+    expect(a.sent.body).toStrictEqual({
+      error: 'file_invalid',
+      code: 'too_small',
+      params: { minBytes: 10240, sizeBytes: 9000, allowed: ['pdf', 'jpeg'] },
+      requestId: 'req-30',
+    });
+    // A code that does not match the form is not written.
+    const b = hostOf('req-31');
+    filter.catch(
+      new CodedHttpException(422, 'file_invalid', { file: { code: 'Bad Code!', params: {} } }),
+      b.host,
+    );
+    expect(b.sent.body).toStrictEqual({ error: 'file_invalid', requestId: 'req-31' });
+    // Another code has no code and params.
+    const c = hostOf('req-32');
+    filter.catch(
+      new CodedHttpException(409, 'upload_expired', { file: { code: 'x', params: {} } }),
+      c.host,
+    );
+    expect(c.sent.body).toStrictEqual({ error: 'upload_expired', requestId: 'req-32' });
+    const d = hostOf('req-33');
+    filter.catch(
+      new CodedHttpException(429, 'too_many_uploads', { retryAfterSeconds: 20 }),
+      d.host,
+    );
+    expect(d.sent).toStrictEqual({
+      status: 429,
+      headers: { 'Retry-After': '20' },
+      body: { error: 'too_many_uploads', requestId: 'req-33' },
+    });
+    const e = hostOf('req-34');
+    filter.catch(
+      new CodedHttpException(503, 'storage_unavailable', { retryAfterSeconds: 30 }),
+      e.host,
+    );
+    expect(e.sent).toStrictEqual({
+      status: 503,
+      headers: { 'Retry-After': '30' },
+      body: { error: 'storage_unavailable', requestId: 'req-34' },
+    });
+    expect(logs.lines).toEqual([]);
+  });
 });
