@@ -1149,6 +1149,11 @@ dialog.rb-modal::backdrop {
 }
 
 /* ---------- Upload step (R1-15) ---------- */
+/* Each button of the upload step is 48 x 48 CSS px or more (Accessibility.md), also the small
+ * buttons of FileUpload (choose, replace, try again). */
+.rb-uploads .rb-btn {
+  min-height: var(--control-h);
+}
 /* The preview of a photo or a signature fits its thumb or its row; the width and height
  * attributes keep the shape before the picture loads. */
 img.rb-file-preview {

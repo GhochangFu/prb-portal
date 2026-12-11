@@ -154,6 +154,40 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    pnpm --filter worker dev:sms-log
    ```
 
+   **File uploads (R1-15).** The candidate group and the worker read 10 settings. `.env.example`
+   has the values of the dev stack; the 2 keys there are fake.
+
+   | Variable                     | Default                                     | Values                                                                                          |
+   | ---------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+   | `FILES_S3_BUCKET`            | none (required)                             | The bucket of the files. Dev stack: `prb-dev`.                                                  |
+   | `FILES_S3_ENDPOINT`          | not set: AWS S3                             | The origin of the store for the API and the worker (no path). Dev: `http://localhost:9000`.     |
+   | `FILES_S3_PUBLIC_ENDPOINT`   | none (required)                             | The origin of the store that the browser uses (the signed links). Dev: `http://localhost:9000`. |
+   | `FILES_S3_REGION`            | none (required)                             | The region of the bucket.                                                                       |
+   | `FILES_S3_ACCESS_KEY_ID`     | not set: the default credentials of the SDK | Set it with `FILES_S3_SECRET_ACCESS_KEY` (both or none).                                        |
+   | `FILES_S3_SECRET_ACCESS_KEY` | not set: the default credentials of the SDK | Set it with `FILES_S3_ACCESS_KEY_ID` (both or none).                                            |
+   | `UPLOAD_LINK_TTL_SECONDS`    | `300`                                       | 1 to 900. Seconds that an upload link works.                                                    |
+   | `READ_LINK_TTL_SECONDS`      | `60`                                        | 1 to 300. Seconds that a read link (the preview of a file) works.                               |
+   | `UPLOAD_CONFIRM_TTL_SECONDS` | `1800`                                      | 60 to 86400. Seconds after the link in which the browser can confirm the upload.                |
+   | `UPLOAD_LINKS_PER_HOUR`      | `20`                                        | 1 to 1000. Upload links for 1 candidate and 1 drive in 1 hour.                                  |
+
+   The candidate group reads the settings at the first file request. A missing or bad setting
+   gives `503` `storage_unavailable` and 1 log line with the names of the settings, never a value.
+   The worker makes the print copies of the photo and the signature (queue `file-print`; the sweep
+   `file-print-sweep` adds a job for each checked file with no copy every 60 s). Without
+   `FILES_S3_BUCKET` the worker logs `file_print_worker_disabled` and makes no copy. The portal
+   needs `FILES_S3_PUBLIC_ENDPOINT` too (its Content-Security-Policy allows that origin); see the
+   `apps/portal/.env.local` lines below.
+
+   The development store has no login: it accepts each key, and an object can be read with no
+   signature. This is for development only. `s3-init` sets the CORS of `prb-dev` at each start: PUT
+   and GET from `http://localhost:3101` only. The store of production needs its own keys, a private
+   bucket, default encryption and CORS for the portal origin only (R1-32).
+
+   A row of `application_file` with `print_state` `failed`: repair the cause, then set `print_state`
+   to `none` with a named SQL login; the sweep queues it. First remove the old job
+   `print-<drive code>-<file id>` from the failed set of the queue `file-print`: BullMQ keeps 1 job
+   for each job ID, so the sweep cannot add it again while the old job is there.
+
    The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
    pages need `CANDIDATE_API_URL`, the origin of the candidate group (see
    [The profile screens of the portal](#the-profile-screens-of-the-portal)). `dev:origin` also
@@ -162,6 +196,7 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    ```sh
    echo "CANDIDATE_API_URL=http://localhost:3000" > apps/portal/.env.local
    echo "OTP_URL=http://localhost:3100" >> apps/portal/.env.local
+   echo "FILES_S3_PUBLIC_ENDPOINT=http://localhost:9000" >> apps/portal/.env.local
    pnpm --filter portal dev:origin
    ```
 
@@ -574,7 +609,8 @@ a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; 
 
 ### Dev stack
 
-The dev stack makes the bucket `prb-audit-dev` with Object Lock. The dev store has no login: it
+The dev stack makes the bucket `prb-audit-dev` with Object Lock, and the bucket `prb-dev` of the
+file uploads with CORS for `http://localhost:3101` only. The dev store has no login: it
 accepts any keys. The keys of `.env.example` are fake. `pgaudit` (the SQL logs of design section
 14.2) comes with R1-33.
 
