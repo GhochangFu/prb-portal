@@ -75,7 +75,7 @@ describe('the job print-copy', () => {
       object_id: file.candidateId,
       request_id: jobId,
     });
-    expect(events[0]?.new_value).toMatchObject({ slot: 'photo', sizeBytes: bytes.length });
+    expect(events[0]?.new_value).toEqual({ slot: 'photo', sizeBytes: bytes.length, quality: 85 });
     const made = w.lines().filter((l) => l.event === 'print_copy_made');
     expect(made).toHaveLength(1);
     expect(made[0]).toMatchObject({ driveCode: DRIVE, slot: 'photo', fileId: file.id, jobId });
@@ -84,12 +84,15 @@ describe('the job print-copy', () => {
 
   it('TC-R1-15-46 makes the print copy of a signature', async () => {
     const w = world();
-    const file = await w.checkedFile('signature', J(350, 90, 30720));
-    const jobId = await w.addPrintJob(file.id);
-    expect((await w.waitForJob(w.printQueue, jobId)).state).toBe('completed');
-    const bytes = await madeCopy(w, file.id);
-    expectPlain(bytes, 350, 90);
-    expect(bytes.length).toBeLessThanOrEqual(10240);
+    // The print copy has a fixed size: also a source of another size gives 350 x 90.
+    for (const source of [J(350, 90, 30720), J(700, 180, 60000)]) {
+      const file = await w.checkedFile('signature', source);
+      const jobId = await w.addPrintJob(file.id);
+      expect((await w.waitForJob(w.printQueue, jobId)).state).toBe('completed');
+      const bytes = await madeCopy(w, file.id);
+      expectPlain(bytes, 350, 90);
+      expect(bytes.length).toBeLessThanOrEqual(10240);
+    }
   });
 
   it('TC-R1-15-48 the same job again changes nothing', async () => {
@@ -154,7 +157,12 @@ describe('the job print-copy', () => {
 
   it('TC-R1-15-52 an EXIF, a CMYK and a P3 photo give a plain copy', async () => {
     const w = world();
-    for (const source of [JX(138, 177, 40000), JC(138, 177, 40000), JI(138, 177, 40000)]) {
+    for (const source of [
+      JX(138, 177, 40000),
+      JC(138, 177, 40000),
+      JI(138, 177, 40000),
+      JX(276, 354, 90000),
+    ]) {
       const file = await w.checkedFile('photo', source);
       const jobId = await w.addPrintJob(file.id);
       expect((await w.waitForJob(w.printQueue, jobId)).state).toBe('completed');

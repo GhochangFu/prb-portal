@@ -6,6 +6,7 @@ import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
 import { startObjectStore, type StartedObjectStore } from '@prb/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadFilesConfig, type FilesConfig } from '../src/config.js';
+import { readJpegSize } from '../src/jpeg-size.js';
 import { newObjectKey } from '../src/keys.js';
 import { createFileStore, type FileStore } from '../src/store.js';
 import {
@@ -204,7 +205,7 @@ describe('runPrintCopy', () => {
     );
   });
 
-  it('fails with file_missing, unreadable and print_too_large on the last attempt', async () => {
+  it('fails with file_missing and unreadable on the last attempt', async () => {
     const l = lines();
     const last = { jobId: 'job-2', lastAttempt: true };
     const missing = await insertRow('photo', J(138, 177, 51200), { put: false });
@@ -215,17 +216,27 @@ describe('runPrintCopy', () => {
     expect(await lastCode(runPrintCopy(deps(l), { driveCode: DRIVE, fileId: png }, last))).toBe(
       'unreadable',
     );
-    // A 1 MP photo does not fit in 25600 bytes at any quality.
-    const large = await insertRow('photo', J(1500, 1500, 200000));
-    expect(await lastCode(runPrintCopy(deps(l), { driveCode: DRIVE, fileId: large }, last))).toBe(
-      'print_too_large',
-    );
-    for (const id of [missing, png, large]) expect((await stateOf(id)).print_state).toBe('failed');
-    expect(l.error.map((x) => x.code)).toEqual(['file_missing', 'unreadable', 'print_too_large']);
+    for (const id of [missing, png]) expect((await stateOf(id)).print_state).toBe('failed');
+    expect(l.error.map((x) => x.code)).toEqual(['file_missing', 'unreadable']);
     // Not the last attempt: the row stays.
     const again = await insertRow('photo', J(138, 177, 51200), { put: false });
     await lastCode(runPrintCopy(deps(l), { driveCode: DRIVE, fileId: again }, RUN));
     expect((await stateOf(again)).print_state).toBe('none');
+  });
+
+  it('gate B: a 1500 px photo gets a copy of the print size, not print_too_large', async () => {
+    const l = lines();
+    const large = await insertRow('photo', J(1500, 1500, 200000));
+    const last = { jobId: 'job-3', lastAttempt: true };
+    expect(await runPrintCopy(deps(l), { driveCode: DRIVE, fileId: large }, last)).toBe('made');
+    const row = await stateOf(large);
+    expect(row.print_state).toBe('made');
+    const copy = await root.read(row.print_key ?? '', 25600);
+    expect(copy === undefined ? undefined : readJpegSize(copy)).toEqual({
+      ok: true,
+      widthPx: 138,
+      heightPx: 177,
+    });
   });
 
   it('writes no failed row when the row is gone before the mark', async () => {
