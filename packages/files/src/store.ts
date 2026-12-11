@@ -88,8 +88,9 @@ export function createFileStore(
   const base = (endpoint: string | undefined): S3ClientConfig => ({
     region: s3.region,
     ...(endpoint === undefined ? {} : { endpoint }),
-    // A store with an own address needs the bucket in the path.
-    forcePathStyle: s3.endpoint !== undefined,
+    // A client with an own address puts the bucket in the path. The link client always has one
+    // (the public address), so its links stay on the origin that the portal CSP allows.
+    forcePathStyle: endpoint !== undefined,
     ...(s3.accessKeyId !== undefined && s3.secretAccessKey !== undefined
       ? { credentials: { accessKeyId: s3.accessKeyId, secretAccessKey: s3.secretAccessKey } }
       : {}),
