@@ -27,9 +27,11 @@ export function UploadStep({ lang, view }: { lang: Lang; view: DraftView }): Rea
   // A save of the last section comes here: the focus goes to the heading.
   useSettleOnMount();
 
+  // The error summary is the result of the last "Save and continue": an upload does not change
+  // it, because a change of its count gives it the focus (the user is in a field). The field of
+  // a checked slot shows no error.
   const onChecked = useCallback((slot: string) => {
     setChecked((before) => (before.includes(slot) ? before : [...before, slot]));
-    setErrors((before) => before.filter((error) => error.field !== fieldIdOf(slot)));
   }, []);
 
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
@@ -72,7 +74,11 @@ export function UploadStep({ lang, view }: { lang: Lang; view: DraftView }): Rea
               lang={lang}
               driveCode={view.driveCode}
               file={file}
-              missing={errors.find((error) => error.field === fieldIdOf(file.slot))?.message}
+              missing={
+                checked.includes(file.slot)
+                  ? undefined
+                  : errors.find((error) => error.field === fieldIdOf(file.slot))?.message
+              }
               queue={queue}
               versionOf={versionOf}
               setVersion={setVersion}
