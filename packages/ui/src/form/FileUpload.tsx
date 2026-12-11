@@ -60,6 +60,8 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     throw new RangeError('progress must be 0 to 100');
   }
   const titleId = `${id}-title`;
+  // The rules of the slot are a part of the description of the chooser (Accessibility.md).
+  const specId = spec === undefined || spec.length === 0 ? undefined : `${id}-spec`;
   const errorId = state === 'error' && error !== undefined ? `${id}-error` : undefined;
   const size = file === undefined ? '' : formatFileSize(file.size, lang);
 
@@ -79,7 +81,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         name={name}
         required={needed}
         aria-invalid={errorId === undefined ? undefined : 'true'}
-        aria-describedby={describedBy(titleId, errorId)}
+        aria-describedby={describedBy(titleId, specId, errorId)}
         onChange={choose}
       />
     </label>
@@ -133,7 +135,13 @@ export function FileUpload(props: FileUploadProps): ReactElement {
       <div className="rb-actions">
         {chooser(t(lang, CHOOSE[kind]), required)}
         {state === 'error' && onRetry !== undefined ? (
-          <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRetry}>
+          // The name has the title: a page with 2 fields in error has 2 different buttons.
+          <button
+            type="button"
+            className="rb-btn rb-btn-tertiary rb-btn-sm"
+            aria-label={t(lang, 'upload.tryAgainNamed', { title })}
+            onClick={onRetry}
+          >
             {t(lang, 'upload.tryAgain')}
           </button>
         ) : null}
@@ -162,8 +170,8 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         </p>
         {errorId === undefined ? null : <ErrorMessage id={errorId}>{error ?? ''}</ErrorMessage>}
         {status}
-        {spec === undefined || spec.length === 0 ? null : (
-          <ul className="rb-upload-spec">
+        {specId === undefined || spec === undefined ? null : (
+          <ul className="rb-upload-spec" id={specId}>
             {spec.map((line) => (
               <li key={line}>{line}</li>
             ))}

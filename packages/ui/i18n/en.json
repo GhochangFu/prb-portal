@@ -96,6 +96,7 @@
   "upload.specSize": "{min} KB to {max} KB",
   "upload.specPixels": "{width} × {height} pixels",
   "upload.tryAgain": "Try again",
+  "upload.tryAgainNamed": "Try again: {title}",
   "upload.done": "{title} is saved, {size}",
   "upload.stepDone": "All photo, signature and document uploads are saved.",
   "upload.missing": "Add: {title}",

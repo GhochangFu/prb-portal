@@ -96,6 +96,7 @@
   "upload.specSize": "{min} কেবি থেকে {max} কেবি",
   "upload.specPixels": "{width} × {height} পিক্সেল",
   "upload.tryAgain": "আবার চেষ্টা করুন",
+  "upload.tryAgainNamed": "আবার চেষ্টা করুন: {title}",
   "upload.done": "{title} সংরক্ষিত হয়েছে, {size}",
   "upload.stepDone": "ছবি, স্বাক্ষর ও নথির সব আপলোড সংরক্ষিত হয়েছে।",
   "upload.missing": "যোগ করুন: {title}",

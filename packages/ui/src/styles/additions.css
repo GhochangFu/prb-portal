@@ -1178,7 +1178,8 @@ dialog.rb-crop .rb-modal-body {
   width: 100%;
   max-width: 276px;
   height: auto;
-  border: var(--border-card) solid var(--line);
+  /* --line-strong: 3:1 or more on the white canvas or on the surface (WCAG 1.4.11). */
+  border: var(--border-card) solid var(--line-strong);
   cursor: move;
   touch-action: none;
 }
