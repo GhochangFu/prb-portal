@@ -196,8 +196,50 @@ describe('FileUpload', () => {
     cleanup();
     const onRetry = vi.fn();
     render(<FileUpload {...BASE} state="error" error={ERROR} onRetry={onRetry} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again: OBC-A certificate' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-15-63 (component) gate N3: each Try again button has the title in its name', () => {
+    render(
+      <>
+        <FileUpload {...BASE} state="error" error={ERROR} onRetry={vi.fn()} />
+        <FileUpload {...BASE} title="Photograph" state="error" error={ERROR} onRetry={vi.fn()} />
+        <FileUpload
+          {...BASE}
+          title="স্বাক্ষর"
+          lang="bn"
+          state="error"
+          error={ERROR}
+          onRetry={vi.fn()}
+        />
+      </>,
+    );
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => [button.textContent, button.getAttribute('aria-label')]);
+    expect(names).toEqual([
+      ['Try again', 'Try again: OBC-A certificate'],
+      ['Try again', 'Try again: Photograph'],
+      ['আবার চেষ্টা করুন', 'আবার চেষ্টা করুন: স্বাক্ষর'],
+    ]);
+  });
+
+  it('TC-R1-15-67 (component) gate D5: the rules of the slot are in the description of the chooser', () => {
+    const { root } = renderDom(
+      <FileUpload {...BASE} spec={['PDF file', '100 KB to 300 KB']} state="error" error={ERROR} />,
+    );
+    const input = one(root, 'input[type="file"]');
+    const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
+    const spec = one(root, '.rb-upload-spec');
+    expect(spec.id).not.toBe('');
+    expect(ids).toEqual([one(root, '.rb-upload-title').id, spec.id, one(root, '.rb-error-msg').id]);
+    cleanup();
+    // No rules: no id of a list.
+    const plain = renderDom(<FileUpload {...BASE} state="empty" />).root;
+    expect(one(plain, 'input[type="file"]').getAttribute('aria-describedby')?.split(' ')).toEqual([
+      one(plain, '.rb-upload-title').id,
+    ]);
   });
 
   it('TC-R1-15-60 (component) FileUpload shows the preview in place of the icon', () => {
