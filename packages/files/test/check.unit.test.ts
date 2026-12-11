@@ -67,7 +67,12 @@ describe('checkFileFacts', () => {
   it('TC-R1-15-56 a document has no pixel rule, and the type must be the expected one', () => {
     const jpeg = { sizeBytes: 204800, type: 'image/jpeg', widthPx: 800, heightPx: 1000 } as const;
     expect(checkFileFacts(DOCUMENT, 'image/jpeg', jpeg)).toEqual({ ok: true });
-    const pdf = { sizeBytes: 204800, type: 'application/pdf', widthPx: null, heightPx: null };
+    const pdf = {
+      sizeBytes: 204800,
+      type: 'application/pdf',
+      widthPx: null,
+      heightPx: null,
+    } as const;
     expect(checkFileFacts(DOCUMENT, 'application/pdf', pdf)).toEqual({ ok: true });
     expect(checkFileFacts(DOCUMENT, 'application/pdf', { ...pdf, type: 'unknown' })).toEqual({
       ok: false,

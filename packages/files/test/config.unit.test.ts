@@ -24,9 +24,7 @@ function failure(env: NodeJS.ProcessEnv): ConfigError {
 }
 
 function without(name: string): NodeJS.ProcessEnv {
-  const env = { ...BASE };
-  delete env[name];
-  return env;
+  return Object.fromEntries(Object.entries(BASE).filter(([key]) => key !== name));
 }
 
 describe('loadFilesConfig', () => {
@@ -119,8 +117,8 @@ describe('loadFilesConfig', () => {
     expect(failure(without('FILES_S3_ACCESS_KEY_ID')).variables).toEqual([
       'FILES_S3_ACCESS_KEY_ID',
     ]);
-    const none = loadFilesConfig(without('FILES_S3_ACCESS_KEY_ID'));
-    expect(none).toBeDefined();
+    const env = { ...without('FILES_S3_ACCESS_KEY_ID'), FILES_S3_SECRET_ACCESS_KEY: undefined };
+    expect(loadFilesConfig(env).s3.secretAccessKey).toBeUndefined();
   });
 
   it('TC-R1-15-43 the error shows no value of the environment', () => {

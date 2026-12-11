@@ -1,0 +1,4 @@
+// The test files of R1-15 (test-case file, "Files"). They are made at test time: no file is in
+// git and no file is a photo of a real person. Test code only: no product file imports this.
+export { F1, F2, GIF, J, JC, JI, JP, JX, PNG, WEBP, BOMB, NOSOF, TRUNC } from './jpeg.js';
+export { HTML, PDF, SVG, ZIP, sha } from './other.js';

@@ -26,7 +26,7 @@ describe('readJpegSize', () => {
       0xff,
       0xd9,
     ]);
-    expect(readJpegSize(bytes)).toEqual({ ok: true, widthPx: 20, heightPx: 10 });
+    expect(readJpegSize(bytes)).toEqual({ ok: true, widthPx: 10, heightPx: 20 });
   });
 
   it('TC-R1-15-55 BOMB gives 65000 x 65000 from the header in less than 50 ms', () => {

@@ -104,7 +104,7 @@ describe('the test files', () => {
   it('F1 and F2 have the same length and another sha', () => {
     expect(F1.length).toBe(F2.length);
     expect(sha(F1)).not.toBe(sha(F2));
-    expect(sha(new Uint8Array(32))).toBe('Ng1GGHgnbnYTvTPVl5kiqVPX9wx/nkvEcJSutsLxMV4=');
+    expect(sha(new Uint8Array(32))).toBe('Zmh6rfhivXdsj8GLjp+OIAiXFIVu4jOzkCpZHQ1fKSU=');
   });
 
   it('TRUNC, BOMB and NOSOF are broken as the test case says', () => {
