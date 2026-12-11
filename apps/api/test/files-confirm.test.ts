@@ -387,7 +387,7 @@ describe('the confirm of an upload', () => {
     expect(await printJobs()).toEqual([]);
   });
 
-  it('TC-R1-15-20 (L5) a print job that is not queued does not change the answer', async () => {
+  it('L5 print_job_not_queued: a print job that is not queued does not change the answer', async () => {
     const w = world();
     setClock(w, T1);
     const c = await w.c();
