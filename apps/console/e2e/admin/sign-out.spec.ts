@@ -40,7 +40,8 @@ test('TC-R1-24-28 "Sign out" ends the session and the back button shows no figur
   await page.goBack();
   await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
-  expect(await page.content()).not.toContain('165');
+  // The visible text only: the random names in the HTML (chunk files, nonces) can contain "165".
+  expect(await page.locator('body').innerText()).not.toContain('165');
 
   const old = await playwright.request.newContext({ baseURL: E2E_ORIGIN, userAgent: UA });
   try {
