@@ -24,6 +24,7 @@
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/duplicates": "workspace:*",
+    "@prb/files": "workspace:*",
     "@prb/http": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/summary": "workspace:*",

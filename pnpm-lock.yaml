@@ -88,6 +88,9 @@ importers:
       '@prb/eligibility':
         specifier: workspace:*
         version: link:../../packages/eligibility
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -364,6 +367,9 @@ importers:
       '@prb/eligibility':
         specifier: workspace:*
         version: link:../../packages/eligibility
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@prb/profile':
         specifier: workspace:*
         version: link:../../packages/profile
@@ -483,6 +489,9 @@ importers:
       '@prb/duplicates':
         specifier: workspace:*
         version: link:../../packages/duplicates
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
