@@ -12,9 +12,11 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { freePort } from './free-port.js';
 import { startObjectStore, type StartedObjectStore } from './object-store.js';
 
 let store: StartedObjectStore;
+let hostPort = 0;
 
 function client(keys: { accessKeyId: string; secretAccessKey: string }): S3Client {
   return new S3Client({
@@ -36,7 +38,8 @@ function errorName(error: unknown): string {
 }
 
 beforeAll(async () => {
-  store = await startObjectStore();
+  hostPort = await freePort();
+  store = await startObjectStore({ hostPort });
 }, 180_000);
 
 afterAll(async () => {
@@ -192,5 +195,27 @@ describe('test S3 store', () => {
       new GetObjectCommand({ Bucket: 'prb-restart-probe', Key: 'k.txt' }),
     );
     expect(await body(got)).toBe('kept');
+  });
+
+  it('TC-R1-15-19 (store) the test S3 store has the files bucket with no Object Lock and a files identity', async () => {
+    expect(store.endpoint).toContain(`:${String(hostPort)}`);
+    const root = client(store.rootKeys);
+    const lock = await root
+      .send(new GetObjectLockConfigurationCommand({ Bucket: store.filesBucket }))
+      .then(
+        (r) => r.ObjectLockConfiguration?.ObjectLockEnabled,
+        (error: unknown) => errorName(error),
+      );
+    expect([undefined, 'ObjectLockConfigurationNotFoundError']).toContain(lock);
+    const files = client(store.filesKeys);
+    await files.send(
+      new PutObjectCommand({ Bucket: store.filesBucket, Key: 'k.txt', Body: 'files' }),
+    );
+    const got = await files.send(new GetObjectCommand({ Bucket: store.filesBucket, Key: 'k.txt' }));
+    expect(await body(got)).toBe('files');
+    await root.send(new CreateBucketCommand({ Bucket: 'prb-other-probe' }));
+    await expect(
+      files.send(new PutObjectCommand({ Bucket: 'prb-other-probe', Key: 'k.txt', Body: 'no' })),
+    ).rejects.toMatchObject({ name: 'AccessDenied' });
   });
 });
