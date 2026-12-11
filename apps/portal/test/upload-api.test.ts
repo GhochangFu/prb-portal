@@ -160,6 +160,7 @@ class FakeXhr {
   sent: unknown = undefined;
   headers: Record<string, string> = {};
   aborted = false;
+  timeout = 0;
   listeners: Record<string, Listener> = {};
   upload = {
     listeners: {} as Record<string, Listener>,
@@ -204,13 +205,37 @@ describe('putFile', () => {
     expect(xhr.method).toBe('PUT');
     expect(xhr.url).toBe(LINK.url);
     expect(xhr.headers).toStrictEqual({ 'content-type': 'image/jpeg' });
+    expect(xhr.timeout).toBe(120000);
     expect(xhr.sent).toBe(blob);
     xhr.upload.listeners.progress?.({ lengthComputable: true, loaded: 5, total: 10 });
     xhr.upload.listeners.progress?.({ lengthComputable: false });
     xhr.status = 200;
     xhr.listeners.load?.({});
     expect(await promise).toBe('ok');
-    expect(progress).toStrictEqual([50]);
+    expect(progress).toStrictEqual([50, 100]);
+  });
+
+  it('TC-R1-15-58 (put) Content-Length is not set; Content-Type and the checksum are', () => {
+    const full = {
+      ...LINK,
+      headers: {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': '10',
+        'content-length': '10',
+        'x-amz-checksum-sha256': 'abc=',
+      },
+    } as unknown as Parameters<typeof putFile>[0];
+    void putFile(full, blob, () => undefined, new AbortController().signal);
+    expect(FakeXhr.last?.headers).toStrictEqual({
+      'Content-Type': 'image/jpeg',
+      'x-amz-checksum-sha256': 'abc=',
+    });
+  });
+
+  it('TC-R1-15-58 (put) a timeout gives failed', async () => {
+    const promise = putFile(link, blob, () => undefined, new AbortController().signal);
+    FakeXhr.last?.listeners.timeout?.({});
+    expect(await promise).toBe('failed');
   });
 
   it('TC-R1-15-58 (put) another status, an error and an abort give failed', async () => {

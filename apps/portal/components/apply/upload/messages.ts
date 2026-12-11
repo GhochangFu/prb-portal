@@ -38,6 +38,19 @@ function kbText(bytes: number, lang: Lang): string {
   return digits(String(kb), lang);
 }
 
+/** The size of the file: it never shows the limit that it breaks (up above the maximum, down below the minimum). */
+function sizeText(bytes: number, limits: SlotLimits, lang: Lang): string {
+  const nearest = Math.round((bytes / 1024) * 10) / 10;
+  const tenths = (bytes / 1024) * 10;
+  if (bytes > limits.maxBytes && nearest <= limits.maxBytes / 1024) {
+    return digits(String(Math.ceil(tenths) / 10), lang);
+  }
+  if (bytes < limits.minBytes && nearest >= limits.minBytes / 1024) {
+    return digits(String(Math.floor(tenths) / 10), lang);
+  }
+  return kbText(bytes, lang);
+}
+
 /** The text of a code with the limits in KB (1 decimal for the file size). */
 export function uploadErrorText(
   lang: Lang,
@@ -50,7 +63,7 @@ export function uploadErrorText(
       title,
       min: kbText(limits.minBytes, lang),
       max: kbText(limits.maxBytes, lang),
-      size: kbText(context.sizeBytes ?? 0, lang),
+      size: sizeText(context.sizeBytes ?? 0, limits, lang),
     });
   }
   if (code === 'wrong_dimensions' && limits.widthPx !== null && limits.heightPx !== null) {

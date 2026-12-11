@@ -53,6 +53,17 @@ describe('the upload error texts', () => {
     );
   });
 
+  it('TC-R1-15-59 (portal) the size never shows the limit that it breaks', () => {
+    const big = { title: 'photo', limits: PHOTO, sizeBytes: 51201 };
+    expect(uploadErrorText('en', 'too_large', big)).toBe(
+      'The photo must be 10 KB to 50 KB. Your file is 50.1 KB.',
+    );
+    const small = { title: 'photo', limits: PHOTO, sizeBytes: 10 * KB - 1 };
+    expect(uploadErrorText('en', 'too_small', small)).toBe(
+      'The photo must be 10 KB to 50 KB. Your file is 9.9 KB.',
+    );
+  });
+
   it('TC-R1-15-59 (portal) an unknown code gives the text of failed', () => {
     const context = { title: 'photo', limits: PHOTO };
     const failed = uploadErrorText('en', 'failed', context);

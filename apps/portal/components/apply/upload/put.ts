@@ -2,6 +2,9 @@
 // progress. It does not set Content-Length: the browser sets it. No link or header is logged.
 import type { UploadLink } from '../../../lib/candidate-api.client';
 
+/** The longest time of 1 PUT: 2 minutes (a slow line, a file of 300 KB). */
+export const PUT_TIMEOUT_MS = 120000;
+
 export function putFile(
   link: UploadLink,
   blob: Blob,
@@ -19,14 +22,23 @@ export function putFile(
       resolve(result);
     };
     xhr.open('PUT', link.url);
-    for (const [name, value] of Object.entries(link.headers)) xhr.setRequestHeader(name, value);
+    xhr.timeout = PUT_TIMEOUT_MS;
+    for (const [name, value] of Object.entries(link.headers)) {
+      // Content-Length is a forbidden header: the browser sends the length of the body itself.
+      if (name.toLowerCase() !== 'content-length') xhr.setRequestHeader(name, value);
+    }
     xhr.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     });
     xhr.addEventListener('load', () => {
-      done(xhr.status >= 200 && xhr.status < 300 ? 'ok' : 'failed');
+      const ok = xhr.status >= 200 && xhr.status < 300;
+      if (ok) onProgress(100);
+      done(ok ? 'ok' : 'failed');
     });
     xhr.addEventListener('error', () => {
+      done('failed');
+    });
+    xhr.addEventListener('timeout', () => {
       done('failed');
     });
     xhr.addEventListener('abort', () => {
