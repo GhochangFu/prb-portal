@@ -2,7 +2,8 @@
 // The upload of 1 file of the upload step (R1-15, design §12.1): the SHA-256 of the file, the link
 // of the API, the PUT to the file store with the progress, and the confirm with the version of the
 // draft. A failed PUT or a network error gives "Try again"; the retry asks for a new link. The
-// runs of the page wait in 1 queue, so the confirms go one after the other (Q15). No link, key or
+// runs of the page wait in 1 queue, so the confirms go one after the other (Q15). A field that waits
+// in the queue shows the state uploading. No link, key or
 // checksum goes to a log.
 import type { DraftFile } from '@prb/application/form';
 import { formatFileSize, t, type FileUploadState, type Lang } from '@prb/ui';
@@ -10,7 +11,6 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmUpload, requestUploadLink } from '../../../lib/candidate-api.client';
 import { applyLogInHref } from '../../../lib/drive-paths';
-import { useBusy } from '../../../lib/use-busy';
 import { useUnmountSignal } from '../../../lib/use-unmount-signal';
 import { useAnnounce } from '../ApplyLive';
 import { uploadErrorText } from './messages';
@@ -79,8 +79,8 @@ function numberOf(value: unknown): number | undefined {
 }
 
 export function useUpload(options: UploadOptions): FieldUpload & {
-  /** Sends the file: the content type of the API and the blob. */
-  send: (blob: Blob, contentType: string) => void;
+  /** Sends the file: the content type of the API and the blob. False: an upload of the field runs. */
+  send: (blob: Blob, contentType: string) => boolean;
   /** Shows the text of a code with no request (a check of the browser). */
   refuse: (code: string, sizeBytes?: number) => void;
   retry: () => void;
@@ -88,7 +88,8 @@ export function useUpload(options: UploadOptions): FieldUpload & {
   const { lang, driveCode, file, title, queue, versionOf, setVersion, onChecked } = options;
   const router = useRouter();
   const announce = useAnnounce();
-  const busy = useBusy();
+  // True from the send until the end of the run: 1 upload of the field at a time.
+  const active = useRef(false);
   const signalOf = useUnmountSignal();
   const checked = file.state === 'checked' && file.sizeBytes !== null;
   const [field, setField] = useState<FieldUpload>({
@@ -148,6 +149,9 @@ export function useUpload(options: UploadOptions): FieldUpload & {
       case 'unavailable':
         fail(textOf('storage_unavailable'), true);
         return;
+      case 'network':
+        fail(textOf('network'), true);
+        return;
       case 'failed':
         fail(textOf('failed'), true);
         return;
@@ -197,36 +201,53 @@ export function useUpload(options: UploadOptions): FieldUpload & {
       case 'unavailable':
         fail(textOf('storage_unavailable'), true);
         return;
+      case 'network':
+        fail(textOf('network'), true);
+        return;
       case 'failed':
         fail(textOf('failed'), true);
         return;
     }
   };
 
-  const start = (): void => {
+  // The field shows the state uploading at once, also while it waits in the queue: FileUpload
+  // then has no chooser, so no second file can come in.
+  const start = (): boolean => {
     const sent = pending.current;
-    if (sent === undefined) return;
-    busy.run(() =>
-      queue(() =>
-        run(sent.blob, sent.contentType).catch(() => {
-          // An error of the browser (for example no crypto.subtle): the upload failed.
-          fail(textOf('failed'), true);
-        }),
-      ),
-    );
+    if (sent === undefined || active.current) return false;
+    active.current = true;
+    setField({
+      state: 'uploading',
+      progress: 0,
+      error: undefined,
+      file: { name: title, size: sent.blob.size },
+      canRetry: false,
+    });
+    void queue(() =>
+      run(sent.blob, sent.contentType).catch(() => {
+        // An error of the browser (for example no crypto.subtle): the upload failed.
+        fail(textOf('failed'), true);
+      }),
+    ).finally(() => {
+      active.current = false;
+    });
+    return true;
   };
 
   return {
     ...field,
     send(blob, contentType) {
-      if (busy.busy) return;
+      if (active.current) return false;
       pending.current = { blob, contentType };
-      start();
+      return start();
     },
     refuse(code, sizeBytes) {
+      if (active.current) return;
       pending.current = undefined;
       fail(textOf(code, {}, sizeBytes), false);
     },
-    retry: start,
+    retry() {
+      start();
+    },
   };
 }

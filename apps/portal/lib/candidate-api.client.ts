@@ -242,6 +242,7 @@ export type UploadLinkResult =
     }
   | { status: 'unauthorized' }
   | { status: 'unavailable' } // 503 storage_unavailable or drive_unavailable
+  | { status: 'network' } // the request did not get an answer
   | { status: 'failed' };
 
 export type UploadConfirmResult =
@@ -250,6 +251,7 @@ export type UploadConfirmResult =
   | { status: 'refused'; code: 'draft_changed' | 'drive_not_open' | 'upload_expired' }
   | { status: 'unauthorized' }
   | { status: 'unavailable' }
+  | { status: 'network' } // the request did not get an answer
   | { status: 'failed' };
 
 const LINK_REFUSALS = [
@@ -298,8 +300,9 @@ export async function requestUploadLink(
   driveCode: string,
   body: { slot: string; contentType: string; sizeBytes: number; sha256: string },
 ): Promise<UploadLinkResult> {
+  let res: Response;
   try {
-    const res = await fetch(`${draftPath(driveCode)}/files`, {
+    res = await fetch(`${draftPath(driveCode)}/files`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -311,6 +314,10 @@ export async function requestUploadLink(
       credentials: 'same-origin',
       cache: 'no-store',
     });
+  } catch {
+    return { status: 'network' };
+  }
+  try {
     if (res.status === 401) return { status: 'unauthorized' };
     const answer = await errorOf(res);
     if (res.status === 201) {
@@ -339,17 +346,19 @@ export async function confirmUpload(
   uploadId: string,
   version: number,
 ): Promise<UploadConfirmResult> {
+  let res: Response;
   try {
-    const res = await fetch(
-      `${draftPath(driveCode)}/files/${encodeURIComponent(uploadId)}/confirm`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ version }),
-        credentials: 'same-origin',
-        cache: 'no-store',
-      },
-    );
+    res = await fetch(`${draftPath(driveCode)}/files/${encodeURIComponent(uploadId)}/confirm`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch {
+    return { status: 'network' };
+  }
+  try {
     if (res.status === 401) return { status: 'unauthorized' };
     const answer = await errorOf(res);
     if (res.status === 200) {

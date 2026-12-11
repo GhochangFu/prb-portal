@@ -2,9 +2,9 @@
 // The crop dialog of the photo and the signature (R1-15, design §12.1, Accessibility.md). A native
 // dialog opened with showModal(): the browser keeps the focus in it, and Escape closes it. The
 // pointer moves the picture; the arrow keys move it by 1 % of the source (10 % with Shift); + and
-// - zoom; Enter and the confirm button use the crop area. The canvas has the text of
-// upload.crop.help as its text alternative. No inline style: the canvas size is in its attributes,
-// the display size in CSS classes.
+// - zoom; Enter and the confirm button use the crop area. The canvas is the keyboard crop control
+// (role application): its name is upload.crop.area, and the visible text upload.crop.keys tells the
+// keys. No inline style: the canvas size is in its attributes, the display size in CSS classes.
 import { t, type Lang } from '@prb/ui';
 import {
   useEffect,
@@ -62,6 +62,7 @@ export function CropDialog(props: CropDialogProps): ReactElement {
   const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined);
   const titleId = useId();
   const helpId = useId();
+  const keysId = useId();
   const size = { widthPx: source.width, heightPx: source.height };
   const [crop, setCrop] = useState<CropState>(() => initialCrop(size, target));
   const help = t(lang, 'upload.crop.help');
@@ -159,25 +160,27 @@ export function CropDialog(props: CropDialogProps): ReactElement {
       }}
     >
       <div className="rb-modal-head">
-        <h2 id={titleId}>{t(lang, 'upload.crop.title')}</h2>
+        <h2 id={titleId}>
+          {t(lang, kind === 'signature' ? 'upload.crop.titleSignature' : 'upload.crop.title')}
+        </h2>
       </div>
       <div className="rb-modal-body">
         <p id={helpId}>{help}</p>
+        <p id={keysId}>{t(lang, 'upload.crop.keys')}</p>
         <canvas
           ref={canvasRef}
           className={kind === 'signature' ? 'rb-crop-canvas rb-crop-canvas-sign' : 'rb-crop-canvas'}
           width={target.widthPx * VIEW_SCALE}
           height={target.heightPx * VIEW_SCALE}
           tabIndex={0}
-          role="img"
-          aria-label={help}
+          role="application"
+          aria-label={t(lang, 'upload.crop.area')}
+          aria-describedby={keysId}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
-        >
-          {help}
-        </canvas>
+        />
       </div>
       <div className="rb-modal-foot rb-crop-foot">
         <button

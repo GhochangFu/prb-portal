@@ -83,8 +83,11 @@ export function UploadField(props: UploadFieldProps): ReactElement {
   const [source, setSource] = useState<ImageBitmap | undefined>(undefined);
   // The blob: URL of the last crop of this page.
   const [cropped, setCropped] = useState<string | undefined>(undefined);
-  // Where the focus goes after the dialog closes.
-  const focusAfter = useRef<'chooser' | 'field' | undefined>(undefined);
+  // The focus goes to the chooser after the dialog closes.
+  const focusAfter = useRef(false);
+  // After a confirmed crop: the chooser takes the focus again when the upload ends (FileUpload
+  // has no chooser in the state uploading).
+  const refocus = useRef(false);
 
   useEffect(
     () => () => {
@@ -97,11 +100,20 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     box.current?.querySelector<HTMLInputElement>('input[type="file"]') ?? null;
 
   useEffect(() => {
-    if (source !== undefined || focusAfter.current === undefined) return;
-    if (focusAfter.current === 'chooser') chooser()?.focus();
-    else box.current?.focus();
-    focusAfter.current = undefined;
+    if (source !== undefined || !focusAfter.current) return;
+    chooser()?.focus();
+    focusAfter.current = false;
   }, [source]);
+
+  useEffect(() => {
+    if (!refocus.current || upload.state === 'uploading') return;
+    refocus.current = false;
+    // Only a focus that was lost (on the body) or that is in this field moves.
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body || box.current?.contains(focused) === true) {
+      chooser()?.focus();
+    }
+  }, [upload.state]);
 
   const openCrop = async (chosen: File): Promise<void> => {
     const limits = file.limits;
@@ -151,13 +163,14 @@ export function UploadField(props: UploadFieldProps): ReactElement {
 
   const onCancel = (): void => {
     source?.close();
-    focusAfter.current = 'chooser';
+    focusAfter.current = true;
     setSource(undefined);
   };
 
   const onConfirm = (crop: CropState): void => {
     if (source === undefined) return;
-    focusAfter.current = 'field';
+    focusAfter.current = true;
+    refocus.current = true;
     setSource(undefined);
     void encodeCrop(source, crop, file.limits)
       .then((encoded) => {
@@ -165,8 +178,10 @@ export function UploadField(props: UploadFieldProps): ReactElement {
           upload.refuse(encoded.code, encoded.sizeBytes);
           return;
         }
-        setCropped(URL.createObjectURL(encoded.blob));
-        upload.send(encoded.blob, 'image/jpeg');
+        // The preview shows the crop only when the field takes it for the upload.
+        if (upload.send(encoded.blob, 'image/jpeg')) {
+          setCropped(URL.createObjectURL(encoded.blob));
+        }
       })
       .catch(() => {
         upload.refuse('failed');
@@ -178,7 +193,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
 
   // A link of the error summary puts the focus on the field: the chooser takes it.
   const onFocus = (event: FocusEvent<HTMLDivElement>): void => {
-    if (event.target === event.currentTarget && focusAfter.current === undefined) {
+    if (event.target === event.currentTarget && !focusAfter.current) {
       chooser()?.focus();
     }
   };
