@@ -11,8 +11,9 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // main.ts runs as a child process in its test (TC-R1-01-48); V8 coverage does
-      // not measure child processes.
-      exclude: ['src/**/*.test.ts', 'src/main.ts'],
+      // not measure child processes. dev-sms-log.ts is the entry of the script dev:sms-log
+      // (local development only); test/sms-log-adapter.test.ts tests its adapter.
+      exclude: ['src/**/*.test.ts', 'src/main.ts', 'src/dev-sms-log.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
       thresholds: { lines: 80 },
     },

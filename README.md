@@ -143,13 +143,35 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    Expected: `{"status":"ok","service":"otp","checks":{"redis":"up","queueRedis":"up"}}`. The status
    is `503` when one of the 2 checks is `down`.
 
+   Start the worker. It sends the OTP of each SMS and each email. `dev:sms-log` is the worker with
+   1 change: each SMS goes to a file, so you can read the OTP of a mobile number (the fake adapter
+   keeps an SMS in memory only). The worker prints the name of the file at start (default
+   `prb-dev-sms.log` in the temporary folder of the system; set `SMS_LOG_FILE` for another file).
+   The script refuses a `NODE_ENV` that is not `development` and an `SMS_ADAPTER` that is not
+   `fake`. The emails go to Mailpit: open `http://127.0.0.1:8025`.
+
+   ```sh
+   pnpm --filter worker dev:sms-log
+   ```
+
    The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile
    pages need `CANDIDATE_API_URL`, the origin of the candidate group (see
-   [The profile screens of the portal](#the-profile-screens-of-the-portal)):
+   [The profile screens of the portal](#the-profile-screens-of-the-portal)). `dev:origin` also
+   needs `OTP_URL`, the origin of the OTP service:
 
    ```sh
    echo "CANDIDATE_API_URL=http://localhost:3000" > apps/portal/.env.local
+   echo "OTP_URL=http://localhost:3100" >> apps/portal/.env.local
+   pnpm --filter portal dev:origin
    ```
+
+   Then open `http://localhost:3101`. The pages call `/candidate/v1/` on their own origin, so
+   `pnpm --filter portal dev` alone cannot sign up or log in. `dev:origin` starts a proxy of 1 origin
+   on port 3101 and `next dev` on port 3110: the proxy sends each path that starts with
+   `/candidate/v1/otp/` to `OTP_URL`, each other path that starts with `/candidate/v1/` to
+   `CANDIDATE_API_URL`, and each other path to `next dev`. `PORTAL_ORIGIN` of the candidate group
+   and of the OTP service must be `http://localhost:3101` (the value of `.env.example`). The proxy
+   also forwards the web socket of `next dev`.
 
    The admin console needs the admin group of the API and `ADMIN_API_URL`, the origin of the
    admin group (see [The admin console](#the-admin-console)). Start the admin group on a second

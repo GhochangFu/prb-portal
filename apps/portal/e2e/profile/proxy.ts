@@ -3,8 +3,12 @@
 // /candidate/v1/otp/ goes to the OTP service O, each other path that starts with /candidate/v1/
 // (also /candidate/v1/bot-check/challenge) to the candidate group C, and each other path to
 // `next start`. The proxy adds the remote address at the end of X-Forwarded-For and copies each
-// other header, the method, the body and the answer as they are. It has no other logic.
+// other header, the method, the body and the answer as they are. It also forwards a web socket (an
+// HTTP upgrade) by the same rule: `next dev` of the script dev:origin needs its web socket. It has
+// no other logic.
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
+import { connect } from 'node:net';
+import type { Duplex } from 'node:stream';
 
 // The ports of the profile tests. The portal (next start) has 3101 (playwright.config.ts), the
 // e2e tests of apps/console 3102 and of apps/ui-gallery 3103.
@@ -78,9 +82,33 @@ function forward(upstreams: Upstreams, req: IncomingMessage, res: ServerResponse
   req.pipe(upstream);
 }
 
+// A web socket: the request line and the raw headers go to the upstream as they are, then the 2
+// sockets are joined.
+function forwardUpgrade(upstreams: Upstreams, req: IncomingMessage, socket: Duplex, head: Buffer) {
+  const target = new URL(upstreamOf(upstreams, req.url ?? '/'));
+  const upstream = connect(Number(target.port), target.hostname, () => {
+    const lines = [`${req.method ?? 'GET'} ${req.url ?? '/'} HTTP/${req.httpVersion}`];
+    for (let i = 0; i + 1 < req.rawHeaders.length; i += 2) {
+      lines.push(`${req.rawHeaders[i] ?? ''}: ${req.rawHeaders[i + 1] ?? ''}`);
+    }
+    upstream.write(`${lines.join('\r\n')}\r\n\r\n`);
+    if (head.length > 0) upstream.write(head);
+    socket.pipe(upstream).pipe(socket);
+  });
+  upstream.on('error', () => {
+    socket.destroy();
+  });
+  socket.on('error', () => {
+    upstream.destroy();
+  });
+}
+
 export async function startProxy(port: number, upstreams: Upstreams): Promise<StartedProxy> {
   const server = createServer((req, res) => {
     forward(upstreams, req, res);
+  });
+  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    forwardUpgrade(upstreams, req, socket, head);
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
