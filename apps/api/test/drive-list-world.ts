@@ -14,6 +14,7 @@ import type { CentralTables } from '@prb/drive-config/publish';
 import { publishForTest } from '@prb/drive-config/test-support';
 import { loadDriveConfigText } from '@prb/drives';
 import type { DriveListItem, DriveListResponse, DriveRuleItem } from '@prb/eligibility';
+import type { TelemetryMemory } from '@prb/telemetry';
 import type { AuditWorld } from '@prb/test-world';
 import type { Kysely } from 'kysely';
 import type pg from 'pg';
@@ -64,7 +65,11 @@ export function storeDb(): Kysely<CentralTables> {
 // Registers the hooks of the test file (see useProfileWorld). beforeTest (R1-14) runs after the
 // reset of the drive list world, before the watermark of the audit helpers.
 export function useDriveListWorld(
-  options: { beforeTest?: (pg: AuditWorld) => Promise<void> } = {},
+  options: {
+    beforeTest?: (pg: AuditWorld) => Promise<void>;
+    // R1-15: the memory of the spans of the apps (see useAccountWorld).
+    telemetry?: { memory: TelemetryMemory };
+  } = {},
 ): () => ProfileWorld {
   let recorded = false;
   afterAll(async () => {
@@ -74,6 +79,7 @@ export function useDriveListWorld(
     storeConnection = undefined;
   });
   return useProfileWorld({
+    ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
     async beforeTest(pg) {
       publishConnection ??= openDatabase<unknown>(parseConnectionUrl(pg.appUrl), 2);
       storeConnection ??= openDatabase<CentralTables>(parseConnectionUrl(pg.appUrl), 2);
