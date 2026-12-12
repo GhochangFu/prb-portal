@@ -57,7 +57,7 @@ test.describe('the Aadhaar form', () => {
 
     // (a) A wrong check digit: the browser check refuses it, and no request goes out.
     await page.getByRole('link', { name: `Change ${LABEL}`, exact: true }).click();
-    await expect(page).toHaveURL(/\?edit=aadhaar$/);
+    await expect(page).toHaveURL(/\?edit=aadhaar#personal$/);
     const field = page.getByLabel(LABEL, { exact: true });
     await field.fill('2341 2341 2347');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -82,17 +82,17 @@ test.describe('the Aadhaar form', () => {
 
     // (c) The form again: the input is empty (the page never has the full number).
     await page.getByRole('link', { name: `Change ${LABEL}`, exact: true }).click();
-    await expect(page).toHaveURL(/\?edit=aadhaar$/);
+    await expect(page).toHaveURL(/\?edit=aadhaar#personal$/);
     await expect(field).toHaveValue('');
     expectNoSecret([await page.content()], 'HTML of the form');
 
     // (d) Remove, then confirm.
     await page.getByRole('link', { name: 'Cancel', exact: true }).click();
     await page.getByRole('link', { name: `Remove ${LABEL}`, exact: true }).click();
-    await expect(page).toHaveURL(/\?edit=aadhaar&remove=1$/);
+    await expect(page).toHaveURL(/\?edit=aadhaar&remove=1#personal$/);
     await expect(page.getByText('Remove your Aadhaar number from your profile?')).toBeVisible();
     await page.getByRole('button', { name: 'Remove Aadhaar number', exact: true }).click();
-    await expect(page).toHaveURL(/\?saved=aadhaarRemoved$/);
+    await expect(page).toHaveURL(/\?saved=aadhaarRemoved#personal$/);
     await expect(page.getByRole('status')).toHaveText('Aadhaar number removed.');
     await expect(aadhaarRow).toContainText('Not given');
     await expect(page.getByRole('link', { name: `Remove ${LABEL}`, exact: true })).toHaveCount(0);

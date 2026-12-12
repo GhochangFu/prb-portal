@@ -74,7 +74,7 @@ test.describe('the Bengali profile', () => {
 
     // The Bengali edit link of the personal details; a Bengali father's name.
     await page.getByRole('link', { name: bn('profile.edit.personal'), exact: true }).click();
-    await expect(page).toHaveURL(/\/bn\/profile\?edit=personal$/);
+    await expect(page).toHaveURL(/\/bn\/profile\?edit=personal#personal$/);
     await page.getByLabel(bn('profile.field.fatherName')).fill(FATHER);
     await page.getByRole('button', { name: bn('profile.save'), exact: true }).click();
     await expect(page.getByRole('status')).toHaveText(bn('profile.saved.personal'));
@@ -91,7 +91,7 @@ test.describe('the Bengali profile', () => {
 
     // The address form: the Bengali names of the masters.
     await page.getByRole('link', { name: bn('profile.edit.address'), exact: true }).click();
-    await expect(page).toHaveURL(/\/bn\/profile\?edit=address$/);
+    await expect(page).toHaveURL(/\/bn\/profile\?edit=address#address$/);
     const state = page.getByLabel(bn('profile.field.state'));
     await expect
       .poll(() => optionTexts(state))

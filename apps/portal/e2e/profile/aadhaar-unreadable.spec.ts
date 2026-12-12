@@ -52,13 +52,13 @@ test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an actio
   // The link has the hidden field name, as the links Change and Remove.
   const link = row.getByRole('link', { name: `${enterAgain} ${LABEL_EN}`, exact: true });
   await expect(link).toHaveText(`${enterAgain} ${LABEL_EN}`);
-  expect(await link.getAttribute('href')).toMatch(/\?edit=aadhaar$/);
+  expect(await link.getAttribute('href')).toMatch(/\?edit=aadhaar#personal$/);
   await expect(row).not.toContainText('XXXX XXXX');
   await expect(row).not.toContainText('Not given');
   await expect(row.getByRole('link', { name: `Change ${LABEL_EN}`, exact: true })).toHaveCount(0);
   await expect(row.getByRole('link', { name: `Remove ${LABEL_EN}`, exact: true })).toHaveAttribute(
     'href',
-    '?edit=aadhaar&remove=1',
+    '?edit=aadhaar&remove=1#personal',
   );
   await expect(rowValue(page, 'personal', "Father's name")).toHaveText('SUBRATA MONDAL');
   await expect(rowValue(page, 'address', 'Permanent address')).toContainText('West Bengal');
@@ -68,7 +68,7 @@ test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an actio
 
   // (b) Enter the number again.
   await link.click();
-  await expect(page).toHaveURL(/\?edit=aadhaar$/);
+  await expect(page).toHaveURL(/\?edit=aadhaar#personal$/);
   await page.getByLabel(LABEL_EN, { exact: true }).fill(spaced(AA3));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText(EN['profile.saved.aadhaar'] ?? '');
@@ -103,9 +103,9 @@ test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an actio
   await rowValue(page, 'personal', LABEL_EN)
     .getByRole('link', { name: `Remove ${LABEL_EN}`, exact: true })
     .click();
-  await expect(page).toHaveURL(/\?edit=aadhaar&remove=1$/);
+  await expect(page).toHaveURL(/\?edit=aadhaar&remove=1#personal$/);
   await page.getByRole('button', { name: 'Remove Aadhaar number', exact: true }).click();
-  await expect(page).toHaveURL(/\?saved=aadhaarRemoved$/);
+  await expect(page).toHaveURL(/\?saved=aadhaarRemoved#personal$/);
   await expect(rowValue(page, 'personal', LABEL_EN)).toContainText('Not given');
   htmls.push(await page.content());
 

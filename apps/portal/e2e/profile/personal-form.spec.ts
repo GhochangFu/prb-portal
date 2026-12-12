@@ -16,7 +16,7 @@ test.describe('the edit form of the personal details', () => {
     await world.logIn(page, A2);
     await page.goto('/profile');
     await page.getByRole('link', { name: 'Edit personal details', exact: true }).click();
-    await expect(page).toHaveURL(/\?edit=personal$/);
+    await expect(page).toHaveURL(/\?edit=personal#personal$/);
 
     const form = page.locator('form');
     await expect(form.getByText('SK. RAHAMAN', { exact: true })).toBeVisible();
