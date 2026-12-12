@@ -98,6 +98,12 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     [cropped],
   );
 
+  // A failed upload or a refused file: no picture of it shows next to the error (owner fix 2c).
+  // A checked file of the server still shows (FilePreview reads its link).
+  useEffect(() => {
+    if (upload.state === 'error') setCropped(undefined);
+  }, [upload.state]);
+
   const chooser = (): HTMLInputElement | null =>
     box.current?.querySelector<HTMLInputElement>('input[type="file"]') ?? null;
 
