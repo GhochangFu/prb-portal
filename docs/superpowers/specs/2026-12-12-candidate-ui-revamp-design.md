@@ -84,6 +84,10 @@ The owner saw 3 compact options as mockups (`ux-review/compact-layouts.html`) an
 | D3  | All legacy instructions, notes, declarations and fields are in the new form                                                                                                                                                                                                           | `docs/ux/README.md` §5.3 ("The Board asks the religion only when a rule of the drive needs it")                                                          |
 | D4  | New sample pictures: neutral illustrations, no real person. The 4 legacy sample files are not reused                                                                                                                                                                                  | —                                                                                                                                                        |
 | D5  | A profile that becomes incomplete because of the new required profile fields (section 9.2) does not block a draft. The profile shows the section as incomplete with a notice; the candidate can start and fill drafts; the final submit (R1-16) refuses until the profile is complete | The current rule "an incomplete profile cannot start an application" stays for the fields that are required today; the new fields do not take part in it |
+| D6  | A drive can use a **live photo** in place of the uploaded photo. A switch of the drive configuration sets it, off by default. When it is on, the candidate takes the photo with the camera and cannot upload a photo file (section 8.9)                                               | —                                                                                                                                                        |
+| D7  | Live photo, no camera: the step offers "Continue on your phone" with a QR code and a short link. There is no upload fallback                                                                                                                                                          | —                                                                                                                                                        |
+| D8  | No liveness check in the first build. Liveness and face match come with the DigiLocker item (R1-64)                                                                                                                                                                                   | —                                                                                                                                                        |
+| D9  | DigiLocker item (later): a mismatch between the DigiLocker photo and the live photo puts a "photo mismatch" flag with the match score on the application for staff review. There is no automatic rejection                                                                            | —                                                                                                                                                        |
 
 ## 6. Layout A in detail
 
@@ -276,6 +280,43 @@ checklist ("I have checked my uploaded and cropped photo / signature").
 The SVGs use the theme colours where they show frames and marks, so that they work in the 3 themes.
 Each has a text alternative.
 
+### 8.9 Live photo capture (D6 to D8)
+
+**Switch.** A new optional key in the `uploads` part of the drive file: `photo.source`, with the
+value `"upload"` (default, today's behaviour) or `"live"`. The drive-config check accepts it; the
+other photo limits (type, size range, pixel size) stay and apply to the live photo too. The admin
+console shows the switch on the drive configuration page. A change goes through the normal version
+flow (2-person approval and publish). Until the visual editor (R1-30) exists, the switch is set in
+the drive file. A change after the drive opens needs a new version (corrigendum); photos that
+candidates uploaded before stay valid and keep the source "upload".
+
+**Capture screen** (when `photo.source` is `"live"`):
+
+- The photo card of 8.1 shows "Take live photo" in place of "Choose photo". No file picker.
+- Before the camera starts, a notice says why the Board takes a live photo: to check the identity
+  of the candidate at each stage of the recruitment, and later to compare it with the DigiLocker
+  photo. The candidate ticks "I agree" to continue.
+- The front camera shows with the face oval guide of 8.5 and the photo rules of 8.1. Buttons:
+  "Take photo", "Take again", "Use this photo". No zoom or crop by the candidate; the app cuts the
+  frame to the 138 × 177 shape around the guide.
+- The result is a JPEG at the exact pixel size and in the size range of the drive, made in the
+  browser as today, and it goes through the same signed upload, server check and print copy of
+  R1-15. The stored file record gets `source: "live"` and the capture time. The app removes all
+  metadata (EXIF).
+- The declaration of 8.1 reads: "I took a live photo as the rules say." The warning of 8.3 and the
+  rules and samples window of 8.4 stay.
+- The signature stays an upload.
+
+**No camera or no permission (D7).** The step shows a QR code and a short link with a one-time
+code. The code is valid 10 minutes, works once, and is bound to this candidate and this draft. The
+phone page asks for no log-in; it shows only the first name of the candidate and the capture screen
+above. After "Use this photo" on the phone, the desktop step shows the photo without a reload
+(polling or a server event). A new code makes the old code invalid. The phone page has no other
+function and no link into the portal.
+
+**Not in the first build (D8).** Liveness (a check that a real person is in front of the camera),
+face match, and storage of a face template. The live photo is stored like an uploaded photo.
+
 ## 9. Legacy content that the new form must hold
 
 ### 9.1 Photo and signature texts of the legacy form (exact)
@@ -395,6 +436,8 @@ New rows in M3 (candidate application). Each is a separate cloud build session a
 | R1-60 | Upload step with the legacy content: cards 8.1-8.2, warning 8.3, rules and samples window 8.4, crop additions 8.5, document table with "Download" 8.6, stored declarations 8.7, 4 sample SVGs 8.8                                                                                                              | R1-59, R1-15                      |
 | R1-61 | Legacy fields: profile additions (marital status, husband's name, religion, community, marks or grade, name hint, state confirmation) with the D5 rule, `v2` of the 3 drive files of 2024 with the fields and help texts of 9.2-9.3                                                                            | R1-12, R1-10, option lists of 9.4 |
 | R1-62 | Other candidate screens in layout A: advertisements, profile, account screens, dashboard frame (6.5); defects W7 and W8                                                                                                                                                                                        | R1-58                             |
+| R1-63 | Live photo capture: `photo.source` switch in the drive file and the drive-config check, switch shown in the admin console, capture screen, consent notice, "Continue on your phone" with the one-time code (8.9)                                                                                               | R1-60, R1-15                      |
+| R1-64 | DigiLocker photo, liveness and face match: fetch the DigiLocker photo at the DigiLocker check, liveness at capture, match with the live photo, "photo mismatch" flag with the score for staff review (D9). `blocked`: DigiLocker approval of the client and the choice of the face-check service or model      | R1-63, DigiLocker integration     |
 
 R1-61 can run at the same time as R1-58. R1-59 renders the new drive fields after R1-61 merges;
 before that it renders the fields of v1.
@@ -422,3 +465,9 @@ before that it renders the fields of v1.
 7. **The minimum-qualification tick is not added**: the eligibility check already tests it.
 8. **Body text 14 px on a desktop** (16 px today). The text-size control can make it larger.
 9. **Religion stays optional** and marital status is required, as in the legacy form.
+10. **The live-photo switch is a key of the drive file** (`uploads.photo.source`), so it goes
+    through the version and 2-person publish flow like every other drive setting.
+11. **The phone page needs no log-in**: the one-time code of 10 minutes is the only key, and the page
+    can only add a live photo to that one draft.
+12. **Consent notice before the camera**, because the live photo is used for identity checks and
+    later for face match (Digital Personal Data Protection Act 2023).
