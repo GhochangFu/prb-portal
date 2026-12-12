@@ -627,6 +627,36 @@ describe('the upload step', () => {
       expect(live()).toBe('Madhyamik admit card is saved, 200 KB');
     });
   });
+
+  it('TC-R1-15-63 (step) owner fix 2c: a failed upload or a refused file clears the crop preview', async () => {
+    putFile.mockResolvedValueOnce('failed');
+    const view = show(withDocument({ version: 4 }));
+    const preview = () => box(view.container, 'photo').querySelector('img.rb-file-preview');
+    choose(view.container, 'photo', png());
+    await waitFor(() => view.getByRole('button', { name: 'Use this photo' }));
+    fireEvent.click(view.getByRole('button', { name: 'Use this photo' }));
+    await waitFor(() => {
+      expect(upload(view.container, 'photo').textContent).toContain(
+        'The upload stopped. Check your connection and try again.',
+      );
+    });
+    // No picture of the failed upload next to the error.
+    expect(preview()).toBeNull();
+    // A crop that goes up: its preview shows.
+    choose(view.container, 'photo', png());
+    await waitFor(() => view.getByRole('button', { name: 'Use this photo' }));
+    fireEvent.click(view.getByRole('button', { name: 'Use this photo' }));
+    await waitFor(() => {
+      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('done');
+    });
+    expect(preview()?.getAttribute('src')).toBe('blob:test');
+    // A refused file: the crop preview goes (the draft of this test has no checked photo).
+    choose(view.container, 'photo', new File([new Uint8Array(10)], 'a.gif', { type: 'image/gif' }));
+    await waitFor(() => {
+      expect(upload(view.container, 'photo').textContent).toContain('Choose a JPEG or PNG image.');
+    });
+    expect(preview()).toBeNull();
+  });
 });
 
 describe('the crop dialog', () => {
