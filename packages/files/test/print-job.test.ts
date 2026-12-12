@@ -10,7 +10,9 @@ import { readJpegSize } from '../src/jpeg-size.js';
 import { newObjectKey } from '../src/keys.js';
 import { createFileStore, type FileStore } from '../src/store.js';
 import {
+  PERMANENT_PRINT_ERRORS,
   PrintJobError,
+  isPermanentPrintError,
   parsePrintJobData,
   runPrintCopy,
   runPrintSweep,
@@ -218,9 +220,36 @@ describe('runPrintCopy', () => {
     );
     for (const id of [missing, png]) expect((await stateOf(id)).print_state).toBe('failed');
     expect(l.error.map((x) => x.code)).toEqual(['file_missing', 'unreadable']);
-    // Not the last attempt: the row stays.
-    const again = await insertRow('photo', J(138, 177, 51200), { put: false });
-    await lastCode(runPrintCopy(deps(l), { driveCode: DRIVE, fileId: again }, RUN));
+  });
+
+  it('owner fix 2e: an error that a retry cannot fix marks the row failed on the first attempt', async () => {
+    expect([...PERMANENT_PRINT_ERRORS].sort()).toEqual([
+      'checksum_mismatch',
+      'file_missing',
+      'print_too_large',
+      'unreadable',
+    ]);
+    for (const code of PERMANENT_PRINT_ERRORS) {
+      expect(isPermanentPrintError(new PrintJobError(code))).toBe(true);
+    }
+    for (const code of ['storage_unavailable', 'drive_not_ready', 'internal_error'] as const) {
+      expect(isPermanentPrintError(new PrintJobError(code))).toBe(false);
+    }
+    expect(isPermanentPrintError(new Error('unreadable'))).toBe(false);
+    const l = lines();
+    const missing = await insertRow('photo', J(138, 177, 51200), { put: false });
+    expect(await lastCode(runPrintCopy(deps(l), { driveCode: DRIVE, fileId: missing }, RUN))).toBe(
+      'file_missing',
+    );
+    const png = await insertRow('photo', PNG(138, 177, 20000));
+    expect(await lastCode(runPrintCopy(deps(l), { driveCode: DRIVE, fileId: png }, RUN))).toBe(
+      'unreadable',
+    );
+    for (const id of [missing, png]) expect((await stateOf(id)).print_state).toBe('failed');
+    expect(l.error.map((x) => x.code)).toEqual(['file_missing', 'unreadable']);
+    // An error that a retry can fix, not on the last attempt: the row stays none.
+    const again = await insertRow('photo', J(138, 177, 51200));
+    await lastCode(runPrintCopy(deps(l, odd()), { driveCode: DRIVE, fileId: again }, RUN));
     expect((await stateOf(again)).print_state).toBe('none');
   });
 

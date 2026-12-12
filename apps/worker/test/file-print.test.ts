@@ -139,13 +139,13 @@ describe('the job print-copy', () => {
     expect((await w.fileRow(u2.id)).print_state).toBe('made');
   });
 
-  it('TC-R1-15-50 other bytes at the key fail the job after 5 attempts', async () => {
+  it('TC-R1-15-50 other bytes at the key fail the job at once, with 1 attempt (owner fix 2e)', async () => {
     const w = world();
     const file = await w.checkedFile('photo', J(138, 177, 51200));
     await w.rootPut(file.key, J(138, 177, 40000, 9));
     const jobId = await w.addPrintJob(file.id);
     const done = await w.waitForJob(w.printQueue, jobId);
-    expect(done).toEqual({ state: 'failed', attemptsMade: 5 });
+    expect(done).toEqual({ state: 'failed', attemptsMade: 1 });
     const row = await w.fileRow(file.id);
     expect(row.print_state).toBe('failed');
     expect(row.print_key).toBeNull();
@@ -158,8 +158,10 @@ describe('the job print-copy', () => {
     expect(failed[0]).toMatchObject({ code: 'checksum_mismatch', fileId: file.id });
     // The worker writes the line of a failed attempt after the job state is in Redis: wait for it.
     const attempts = () => w.lines().filter((l) => l.event === 'file_print_job_failed');
-    await w.until(() => attempts().length >= 5);
-    expect(attempts()).toHaveLength(5);
+    await w.until(() => attempts().length >= 1);
+    expect(attempts()).toHaveLength(1);
+    expect(attempts()[0]).toMatchObject({ errorCode: 'checksum_mismatch' });
+    expect(JSON.stringify(attempts()[0])).not.toContain(file.key);
   });
 
   it('TC-R1-15-52 an EXIF, a CMYK and a P3 photo give a plain copy', async () => {
