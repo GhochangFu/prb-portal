@@ -137,7 +137,7 @@ test.describe('the profile read view', () => {
       await expect(area.getByText('Not given').first(), id).toBeVisible();
       const edit = area.getByRole('link', { name, exact: true });
       await expect(edit).toBeVisible();
-      await expect(edit).toHaveAttribute('href', `?edit=${id}`);
+      await expect(edit).toHaveAttribute('href', `?edit=${id}#${id}`);
     }
     const personal = section(page, 'personal');
     await expect(rowValue(personal, "Candidate's name")).toHaveText('SK. RAHAMAN');
