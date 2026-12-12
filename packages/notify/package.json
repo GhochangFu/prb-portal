@@ -26,7 +26,7 @@
     "@prb/config": "workspace:*",
     "@prb/telemetry": "workspace:*",
     "bullmq": "^6.7.10",
-    "ioredis": "^6.1.0",
+    "ioredis": "^6.1.1",
     "kysely": "^0.29.9",
     "nodemailer": "^10.6.1",
     "zod": "^4.6.7"

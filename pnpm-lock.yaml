@@ -114,7 +114,7 @@ importers:
         version: link:../../packages/telemetry
       bullmq:
         specifier: ^6.7.10
-        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
+        version: 6.7.10(ioredis@6.1.1)(pg@8.23.1)
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -125,8 +125,8 @@ importers:
         specifier: ^8.3.0
         version: 8.3.0
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
@@ -256,8 +256,8 @@ importers:
         specifier: workspace:*
         version: link:../api
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
@@ -307,8 +307,8 @@ importers:
         specifier: ^8.3.0
         version: 8.3.0
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -345,7 +345,7 @@ importers:
         version: 7.2.1
       bullmq:
         specifier: ^6.7.10
-        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
+        version: 6.7.10(ioredis@6.1.1)(pg@8.23.1)
       supertest:
         specifier: ^7.3.2
         version: 7.3.2
@@ -432,8 +432,8 @@ importers:
         specifier: workspace:*
         version: link:../api
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       jsdom:
         specifier: 31.0.1
         version: 31.0.1(@noble/hashes@1.8.0)
@@ -506,10 +506,10 @@ importers:
         version: link:../../packages/telemetry
       bullmq:
         specifier: ^6.7.10
-        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
+        version: 6.7.10(ioredis@6.1.1)(pg@8.23.1)
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -631,8 +631,8 @@ importers:
         specifier: workspace:*
         version: link:../notify
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -885,10 +885,10 @@ importers:
         version: link:../telemetry
       bullmq:
         specifier: ^6.7.10
-        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
+        version: 6.7.10(ioredis@6.1.1)(pg@8.23.1)
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
@@ -985,8 +985,8 @@ importers:
         specifier: ^10.16.0
         version: 10.16.0
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -1149,8 +1149,8 @@ importers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.1.1
+        version: 6.1.1
       testcontainers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
@@ -3042,8 +3042,8 @@ packages:
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
 
-  ioredis@6.1.0:
-    resolution: {integrity: sha512-0ooWUoxEiWEcCA0FFBsmCnYHnjiFgWPQwA144NxpQzLIVkW20JUjAoKtMg+7spFn+6OAI68XwpcLcGKW5xe4UA==}
+  ioredis@6.1.1:
+    resolution: {integrity: sha512-aLLXoW/hhTysX3B2DFhVRZSaJ2J58xWDh7Z96Eyvph8sYQI7TBTzQ2emR7dqdHO+2+JpfVJut5zaXHYFJQRhVQ==}
     engines: {node: '>=20.0.0'}
 
   ipaddr.js@1.9.1:
@@ -5569,7 +5569,7 @@ snapshots:
   buildcheck@0.0.7:
     optional: true
 
-  bullmq@6.7.10(ioredis@6.1.0)(pg@8.23.1):
+  bullmq@6.7.10(ioredis@6.1.1)(pg@8.23.1):
     dependencies:
       cron-parser: 5.10.6
       msgpackr: 2.1.4
@@ -5577,7 +5577,7 @@ snapshots:
       semver: 7.8.6
       tslib: 2.9.1
     optionalDependencies:
-      ioredis: 6.1.0
+      ioredis: 6.1.1
       pg: 8.23.1
 
   busboy@1.6.0:
@@ -6091,7 +6091,7 @@ snapshots:
 
   inherits@2.0.4: {}
 
-  ioredis@6.1.0:
+  ioredis@6.1.1:
     dependencies:
       '@ioredis/commands': 2.4.0
       debug: 4.4.3

@@ -30,7 +30,7 @@
     "@prb/summary": "workspace:*",
     "@prb/telemetry": "workspace:*",
     "bullmq": "^6.7.10",
-    "ioredis": "^6.1.0",
+    "ioredis": "^6.1.1",
     "pino": "^10.4.0"
   },
   "devDependencies": {
