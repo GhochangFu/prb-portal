@@ -1,7 +1,7 @@
 // The print copy of an upload (R1-15 Task 10, design 12.1): a fixed pixel size and a fixed quality
-// for print. The JPEG is decoded, the centre is cut to the aspect ratio of the print size, and the
-// pixels are scaled with an area average. The new file has only the pixels: no EXIF, no ICC
-// profile, no comment. jpeg-js is pure JavaScript, so the worker needs no native code.
+// for print. The JPEG is decoded and the whole image is scaled with an area average to fit inside
+// the print size (the aspect ratio is kept, nothing is cut); the free space is white (owner
+// decision, PR #62). The new file has only the pixels: no EXIF, no ICC profile, no comment. jpeg-js is pure JavaScript, so the worker needs no native code.
 import jpeg from 'jpeg-js';
 import { MAX_JPEG_SIDE_PX, readJpegSize } from '../jpeg-size.js';
 
@@ -49,7 +49,8 @@ function spans(start: number, length: number, count: number, limit: number): Spa
   return result;
 }
 
-// Cuts the centre at the aspect ratio of the print size and scales it to that size (RGBA).
+// Scales the whole source to fit inside the print size (the aspect ratio is kept) and puts it in the
+// middle of a white image of the print size (RGBA). Nothing is cut.
 function resize(
   data: Uint8Array,
   width: number,
@@ -57,15 +58,16 @@ function resize(
   target: { widthPx: number; heightPx: number },
 ): Uint8Array {
   const { widthPx, heightPx } = target;
-  // The part of the source to keep, in source pixels (it can start at a part of a pixel).
-  let cutWidth = width;
-  let cutHeight = height;
-  if (width * heightPx > height * widthPx) cutWidth = (height * widthPx) / heightPx;
-  else cutHeight = (width * heightPx) / widthPx;
-  const columns = spans((width - cutWidth) / 2, cutWidth, widthPx, width);
-  const rows = spans((height - cutHeight) / 2, cutHeight, heightPx, height);
+  const scale = Math.min(widthPx / width, heightPx / height);
+  // The size of the scaled image in whole pixels, and its place in the middle of the print size.
+  const fitWidth = Math.max(1, Math.min(widthPx, Math.round(width * scale)));
+  const fitHeight = Math.max(1, Math.min(heightPx, Math.round(height * scale)));
+  const left = Math.floor((widthPx - fitWidth) / 2);
+  const top = Math.floor((heightPx - fitHeight) / 2);
+  const columns = spans(0, width, fitWidth, width);
+  const rows = spans(0, height, fitHeight, height);
   // The rows first: each new row from the old rows that it covers, then the columns.
-  const rowPass = new Float32Array(width * heightPx * 3);
+  const rowPass = new Float32Array(width * fitHeight * 3);
   rows.forEach(({ first, weights }, y) => {
     weights.forEach((weight, k) => {
       const from = (first + k) * width * 4;
@@ -78,19 +80,19 @@ function resize(
       }
     });
   });
-  const out = new Uint8Array(widthPx * heightPx * 4);
-  for (let y = 0; y < heightPx; y += 1) {
+  // White everywhere first: the free space around the scaled image stays white.
+  const out = new Uint8Array(widthPx * heightPx * 4).fill(255);
+  for (let y = 0; y < fitHeight; y += 1) {
     columns.forEach(({ first, weights }, x) => {
       const sum = [0, 0, 0];
       weights.forEach((weight, k) => {
         const from = (y * width + first + k) * 3;
         for (let c = 0; c < 3; c += 1) sum[c] = (sum[c] ?? 0) + (rowPass[from + c] ?? 0) * weight;
       });
-      const to = (y * widthPx + x) * 4;
+      const to = ((top + y) * widthPx + left + x) * 4;
       for (let c = 0; c < 3; c += 1) {
         out[to + c] = Math.max(0, Math.min(255, Math.round(sum[c] ?? 0)));
       }
-      out[to + 3] = 255;
     });
   }
   return out;
