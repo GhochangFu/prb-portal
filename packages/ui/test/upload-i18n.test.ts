@@ -55,6 +55,7 @@ const KEYS = [
   'upload.crop.zoomIn',
   'upload.crop.zoomOut',
   'upload.previewAlt',
+  'upload.preparing',
   ...ERROR_CODES.map((code) => `upload.error.${code}`),
 ];
 
@@ -111,6 +112,12 @@ describe('upload texts', () => {
     expect(en['upload.done']).toBe('{title} is saved, {size}');
     expect(en['upload.missing']).toBe('Add: {title}');
     expect(en['upload.previewAlt']).toBe('{title} that you uploaded');
+    // Owner fix 2d: the text of a field while a crop is prepared. Bengali with no Latin letters
+    // (the placeholders aside).
+    expect(en['upload.preparing']).toBe(
+      'Preparing the {title}. Wait until it is ready, then choose again.',
+    );
+    expect((bn['upload.preparing'] ?? '').replace(/\{\w+\}/g, '')).not.toMatch(/[A-Za-z]/);
     expect(en['upload.error.network']).toBe(
       'The upload stopped. Check your connection and try again.',
     );

@@ -657,6 +657,73 @@ describe('the upload step', () => {
     });
     expect(preview()).toBeNull();
   });
+
+  it('TC-R1-15-62 (step) owner fix 2d: while a crop is prepared a new choice is not taken and says why', async () => {
+    const PREPARING = 'Preparing the Photograph. Wait until it is ready, then choose again.';
+    const status = () =>
+      box(view.container, 'photo').querySelector('.rb-upload-preparing')?.textContent ?? null;
+    // The source of the first choice is read slowly.
+    let readBitmap: (bitmap: { width: number; height: number; close: () => void }) => void = () =>
+      undefined;
+    const first = { width: 1000, height: 1000, close: vi.fn() };
+    const read = vi.fn(
+      () =>
+        new Promise<typeof first>((resolve) => {
+          readBitmap = resolve;
+        }),
+    );
+    vi.stubGlobal('createImageBitmap', read);
+    const view = show(withDocument({ version: 4 }));
+    choose(view.container, 'photo', png());
+    await waitFor(() => {
+      expect(status()).toBe(PREPARING);
+    });
+    // A second choice while the first is read: not taken, and the field says why.
+    choose(view.container, 'photo', png());
+    await waitFor(() => {
+      expect(live()).toBe(PREPARING);
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    readBitmap(first);
+    await waitFor(() => view.getByRole('button', { name: 'Use this photo' }));
+    // The JPEG is made slowly: the choice is blocked until the end of the confirm.
+    const blobs: (() => void)[] = [];
+    HTMLCanvasElement.prototype.toBlob = function (
+      this: HTMLCanvasElement,
+      callback: BlobCallback,
+      type?: string,
+      quality?: number,
+    ) {
+      blobs.push(() => {
+        callback(new Blob([new Uint8Array(jpegSize(quality ?? 0))], { type: type ?? '' }));
+      });
+    };
+    fireEvent.click(view.getByRole('button', { name: 'Use this photo' }));
+    await waitFor(() => {
+      expect(blobs).toHaveLength(1);
+    });
+    expect(status()).toBe(PREPARING);
+    choose(view.container, 'photo', png());
+    await waitFor(() => {
+      expect(live()).toBe(PREPARING);
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('dialog')).toBeNull();
+    blobs[0]?.();
+    await waitFor(() => {
+      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('done');
+    });
+    expect(status()).toBeNull();
+    expect(requestUploadLink).toHaveBeenCalledTimes(1);
+    expect(first.close).toHaveBeenCalledTimes(1);
+    // After the confirm a new choice is taken again.
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => Promise.resolve({ width: 1000, height: 1000, close: vi.fn() })),
+    );
+    choose(view.container, 'photo', png());
+    await waitFor(() => view.getByRole('button', { name: 'Use this photo' }));
+  });
 });
 
 describe('the crop dialog', () => {
