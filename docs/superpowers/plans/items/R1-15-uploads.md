@@ -60,20 +60,20 @@ tests start PostgreSQL, Redis and SeaweedFS with Testcontainers.
 
 These are decisions of the lead agent for R1-15. They are not owner decisions.
 
-| No. | Decision (short form; the lead text is the source)                                                                                                                                                                                                                                                 |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| L1  | Optional key `uploads` in the drive file (`photo`, `signature`, `documents`); optional `contentTypes`, `minKb`, `maxKb` on each `rules.documents` entry. Frozen legacy defaults. `formatVersion` 1. The 4 published v1 files keep their canonical text and hash. No new drive file version.        |
-| L2  | New package `@prb/files`: settings parser, S3 client with presigned PUT and GET, bounded read, type sniff, JPEG SOF reader, PDF check, limit check, key maker. `packages/config` does not change. The signing clock is the real time, separate from the service clock, and a test can set it.      |
-| L3  | Drive migration `0008_application_file.sql`: table `application_file`, checks, partial unique index on (`candidate_id`, `slot`) where `state = 'checked'`, grants `select`, `insert`, `update` to `prb_app`. The runner adds the audit triggers. Kysely type in `packages/db/src/schema.ts`.       |
-| L4  | API module in `apps/api/src/application/`, in the candidate group. 3 routes. The confirm adds 1 to the draft `version` in the transaction of the file row and the audit event. The rate limit counts rows of `application_file` (no Redis). `DV` gets `uploads` and `files`.                       |
-| L5  | After the confirm commits, the API adds the BullMQ job `print-copy` (queue `file-print`, job ID `print-<driveCode>-<fileId>`, data `{driveCode, fileId}`, 5 attempts, exponential backoff 5 s). A failed add logs `print_job_not_queued`; the confirm gives `200`. Sweep `file-print-sweep`, 60 s. |
-| L6  | Print copy with `jpeg-js` (no native dependency in a product image). The pixel size of the drive rule, 3 channels, no EXIF, no ICC, at most 25600 bytes (photo) and 10240 bytes (signature), the highest quality of 85, 80, 75, 70, 65, 60, 55, 50 that fits.                                      |
-| L7  | Portal upload step in `apps/portal/components/apply/` with `FileUpload` of `@prb/ui`, a crop dialog, the browser encoder (qualities 0.92 down to 0.5), upload with `XMLHttpRequest`, "Try again", 1 request at a time, no "Remove". Texts only in `packages/ui/i18n`. CSP: the storage origin.     |
-| L8  | Dev stack: bucket `prb-dev` of `infra/dev/docker-compose.yml`; CORS; `.env.example` with fake values; README.                                                                                                                                                                                      |
-| L9  | Tests use `startObjectStore` of `@prb/testing`, real PostgreSQL and Redis. `.github/workflows/ci.yml` does not change.                                                                                                                                                                             |
-| L10 | No object key, no signed link, no file bytes and no sha256 in a log line or a span.                                                                                                                                                                                                                |
-| L11 | Not in scope: final submit and lock (R1-16), PDF (R1-17), payment, virus scan, deletion of storage objects.                                                                                                                                                                                        |
-| L12 | Do not change: `.github/workflows/ci.yml`, `packages/config`, `apps/console`, the R1-06 account behaviour, the published drive files.                                                                                                                                                              |
+| No. | Decision (short form; the lead text is the source)                                                                                                                                                                                                                                                                |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L1  | Optional key `uploads` in the drive file (`photo`, `signature`, `documents`); optional `contentTypes`, `minKb`, `maxKb` on each `rules.documents` entry. Frozen legacy defaults. `formatVersion` 1. The 4 published v1 files keep their canonical text and hash. No new drive file version.                       |
+| L2  | New package `@prb/files`: settings parser, S3 client with presigned PUT and GET, bounded read, type sniff, JPEG SOF reader, PDF check, limit check, key maker. `packages/config` does not change. The signing clock is the real time, separate from the service clock, and a test can set it.                     |
+| L3  | Drive migration `0008_application_file.sql`: table `application_file`, checks, partial unique index on (`candidate_id`, `slot`) where `state = 'checked'`, grants `select`, `insert`, `update` to `prb_app`. The runner adds the audit triggers. Kysely type in `packages/db/src/schema.ts`.                      |
+| L4  | API module in `apps/api/src/application/`, in the candidate group. 3 routes. The confirm adds 1 to the draft `version` in the transaction of the file row and the audit event. The rate limit counts rows of `application_file` (no Redis). `DV` gets `uploads` and `files`.                                      |
+| L5  | After the confirm commits, the API adds the BullMQ job `print-copy` (queue `file-print`, job ID `print-<driveCode>-<fileId>`, data `{driveCode, fileId}`, 5 attempts, exponential backoff 5 s). A failed add logs `print_job_not_queued`; the confirm gives `200`. Sweep `file-print-sweep`, 60 s.                |
+| L6  | Print copy with `jpeg-js` (no native dependency in a product image). The pixel size of the drive rule, 3 channels, no EXIF, no ICC, at most 25600 bytes (photo) and 10240 bytes (signature), the highest quality of 85, 80, 75, 70, 65, 60, 55, 50 that fits.                                                     |
+| L7  | Portal upload step in `apps/portal/components/apply/` with `FileUpload` of `@prb/ui`, a crop dialog, the browser encoder (qualities 0.92 down to 0.3, a bisect in a gap), upload with `XMLHttpRequest`, "Try again", 1 request at a time, no "Remove". Texts only in `packages/ui/i18n`. CSP: the storage origin. |
+| L8  | Dev stack: bucket `prb-dev` of `infra/dev/docker-compose.yml`; CORS; `.env.example` with fake values; README.                                                                                                                                                                                                     |
+| L9  | Tests use `startObjectStore` of `@prb/testing`, real PostgreSQL and Redis. `.github/workflows/ci.yml` does not change.                                                                                                                                                                                            |
+| L10 | No object key, no signed link, no file bytes and no sha256 in a log line or a span.                                                                                                                                                                                                                               |
+| L11 | Not in scope: final submit and lock (R1-16), PDF (R1-17), payment, virus scan, deletion of storage objects.                                                                                                                                                                                                       |
+| L12 | Do not change: `.github/workflows/ci.yml`, `packages/config`, `apps/console`, the R1-06 account behaviour, the published drive files.                                                                                                                                                                             |
 
 ## Planner decisions
 
@@ -1439,7 +1439,12 @@ TC-R1-15-50, TC-R1-15-52, TC-R1-15-53`.
 
 ```ts
 // encode.ts
-export const BROWSER_QUALITIES = [0.92, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5] as const;
+export const BROWSER_QUALITIES = [
+  0.92, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35, 0.3,
+] as const;
+// A quality above the maximum and the next below the minimum: 5 bisect steps between them before
+// too_small (owner fix, PR #62).
+export const BISECT_STEPS = 5;
 export type EncodeResult =
   { ok: true; blob: Blob; quality: number } | { ok: false; code: 'too_small' | 'too_large' };
 /** The first quality of the list whose blob size is from minBytes to maxBytes. A size below minBytes stops with too_small (no padding). */
@@ -1520,7 +1525,9 @@ export function loadFileLink(driveCode: string, slot: string): Promise<string | 
 - [ ] **Step 1 (red).**
   - `TC-R1-15-57 the encoder picks the highest quality that fits and never pads`: (a) 60000 at
     0.92 and 48000 at 0.85 → the blob of 0.85, and the fake encoder was called 2 times; (b) 9000 at
-    0.92 → `too_small`, 1 call; (c) 60000 at each quality → `too_large`, 9 calls.
+    0.92 → `too_small`, 1 call; (c) 60000 at each quality → `too_large`, 13 calls (down to 0.3); a gap (above the maximum at
+    one quality, below the minimum at the next) → a bisect of 5 steps between them before
+    `too_small`.
   - `TC-R1-15-58 the source check gives the code of the browser text`: JPEG 1000 × 1000 → `null`;
     PNG 138 × 177 → `null`; PNG 137 × 177 → `source_small`; GIF → `source_type`; 15 MB + 1 byte →
     `source_large`; a PDF of 99 KB → `too_small`, 100 KB and 300 KB → `null`, 301 KB →
