@@ -1304,7 +1304,7 @@ export function runPrintCopy(
   data: { driveCode: string; fileId: string },
   run: { jobId: string; lastAttempt: boolean },
 ): Promise<PrintJobResult>;
-/** Adds a job for each checked photo or signature row with print_state none of each ready drive (at most 500 for each drive and run). The count of added jobs. */
+/** Adds a job for each checked photo or signature row with print_state none of each ready drive (at most 500 for each drive and run). The count of added jobs. An add that throws logs print_sweep_add_failed (driveCode, fileId, error name and code; no key), counts its row as not queued, and the run goes on with the other rows and drives (owner fix, PR #62). */
 export function runPrintSweep(
   deps: Omit<PrintJobDeps, 'store'>,
   add: (data: { driveCode: string; fileId: string }) => Promise<void>,
