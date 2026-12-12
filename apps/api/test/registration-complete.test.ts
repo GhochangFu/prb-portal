@@ -8,7 +8,7 @@ import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { AccountRuntime } from '../src/account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
-import { UUID_V4 } from './helpers.js';
+import { UUID_V4, expectNotInText } from './helpers.js';
 import {
   ACCOUNT,
   IPA,
@@ -81,7 +81,7 @@ async function logRowsAfter(
 
 function expectNoDatabaseText(answers: readonly request.Response[]): void {
   for (const res of answers) {
-    for (const text of DATABASE_TEXTS) expect(res.text).not.toContain(text);
+    for (const text of DATABASE_TEXTS) expectNotInText(res.text, text);
   }
 }
 

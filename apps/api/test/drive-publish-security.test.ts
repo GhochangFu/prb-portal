@@ -24,6 +24,7 @@ import {
   grantRows,
   type Row,
 } from './staff-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = usePublishWorld();
 
@@ -459,7 +460,7 @@ describe('errors', () => {
     }
     expectError(res, 500, 'internal_error');
     for (const text of ['42501', 'drive_config', 'update', 'permission denied']) {
-      expect(res.text, text).not.toContain(text);
+      expectNotInText(res.text, text);
     }
     expect(res.text).not.toMatch(/\bat /);
 

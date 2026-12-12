@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { Writable } from 'node:stream';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -13,6 +14,20 @@ export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-
 // the text without its UUIDs. Else the check fails by chance.
 export function withoutUuids(text: string): string {
   return text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>');
+}
+
+// Checks that a text does not have a word. A word of digits only (a database error code such as
+// "40001", a count, an OTP, a year) counts only as a whole number: not inside a random ID (a UUID,
+// a trace or span ID of 16 or more hexadecimal characters) and not inside a longer number (a time
+// stamp of 13 digits). Else such a check fails by chance (TC-R1-50-26 on main, 2026-12-12). Any
+// other word is a plain substring check.
+export function expectNotInText(text: string, word: string, label?: string): void {
+  if (!/^[0-9]+$/.test(word)) {
+    expect(text, label ?? word).not.toContain(word);
+    return;
+  }
+  const clean = withoutUuids(text).replace(/[0-9a-f]{16,}/gi, '<hex>');
+  expect(clean, label ?? word).not.toMatch(new RegExp(`(?<![0-9A-Za-z])${word}(?![0-9A-Za-z])`));
 }
 
 // The settings of an app of the group. The candidate group gets the settings of the candidate
