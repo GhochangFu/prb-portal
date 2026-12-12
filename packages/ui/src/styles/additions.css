@@ -183,9 +183,11 @@ html[lang='bn'] .rb-pagehead h1 {
 .rb-checks {
   margin: 0 0 var(--space-6);
 }
+/* The result column takes at most half of the row: a long result text wraps, and the rule name
+   keeps its width (an `auto` column took the full width and pressed the rule to 1 word a line). */
 .rb-checks > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
   gap: var(--space-2) var(--space-4);
   padding: var(--space-3) 0;
   border-bottom: var(--border-card) solid var(--line-soft);
