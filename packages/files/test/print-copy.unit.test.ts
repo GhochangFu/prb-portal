@@ -69,16 +69,39 @@ function bands(
   return jpeg.encode({ data, width, height }, 95).data;
 }
 
-// The mean of each colour of a copy.
-function means(bytes: Uint8Array): { red: number; green: number } {
-  const { data, width, height } = jpeg.decode(bytes, { useTArray: true, formatAsRGBA: true });
-  let red = 0;
-  let green = 0;
-  for (let i = 0; i < width * height; i += 1) {
-    red += data[i * 4] ?? 0;
-    green += data[i * 4 + 1] ?? 0;
+interface Pixels {
+  data: Uint8Array;
+  width: number;
+}
+
+function decoded(bytes: Uint8Array): Pixels {
+  const { data, width } = jpeg.decode(bytes, { useTArray: true, formatAsRGBA: true });
+  return { data, width };
+}
+
+type Level = boolean | 'mid';
+interface Colour {
+  red: Level;
+  green: Level;
+  blue: Level;
+}
+const RED = { red: true, green: false, blue: false };
+const GREEN = { red: false, green: true, blue: false };
+const WHITE = { red: true, green: true, blue: true };
+
+// The mean colour of a rectangle of a copy, as "high" (over 160) or "low" (under 60) per channel.
+function area(pixels: Pixels, box: { x: number; y: number; w: number; h: number }): Colour {
+  const sum = [0, 0, 0];
+  for (let y = box.y; y < box.y + box.h; y += 1) {
+    for (let x = box.x; x < box.x + box.w; x += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        sum[c] = (sum[c] ?? 0) + (pixels.data[(y * pixels.width + x) * 4 + c] ?? 0);
+      }
+    }
   }
-  return { red: red / (width * height), green: green / (width * height) };
+  const [r, g, b] = sum.map((v) => v / (box.w * box.h)) as [number, number, number];
+  const level = (v: number): Level => (v > 160 ? true : v < 60 ? false : 'mid');
+  return { red: level(r), green: level(g), blue: level(b) };
 }
 
 // Pixels of noise only: the copy at quality 85 is larger than the limit.
@@ -129,18 +152,55 @@ describe('makePrintCopy', () => {
     expect(signature.bytes.length).toBeLessThanOrEqual(PRINT_LIMITS.signature);
   });
 
-  it('TC-R1-15-45 (encoder) the copy is the centre of the source at the print aspect ratio', () => {
-    // 400 x 177: the centre 138 px are green, the sides red. The copy has only the centre.
-    const wide = makePrintCopy(bands(400, 177, { from: 131, to: 269, along: 'x' }), 'photo');
-    if (!wide.ok) throw new Error('The copy failed.');
-    expect(means(wide.bytes).red).toBeLessThan(20);
-    expect(means(wide.bytes).green).toBeGreaterThan(180);
-    // 276 x 800: the centre 354 rows are green. The copy is half the size of that centre.
-    const tall = makePrintCopy(bands(276, 800, { from: 223, to: 577, along: 'y' }), 'photo');
-    if (!tall.ok) throw new Error('The copy failed.');
+  it('TC-R1-15-45 (encoder) a signature of 350 x 63 px keeps its full width, with white bands top and bottom', () => {
+    // 350 x 63: red 20 px at each side, green in the centre. Nothing is cut: the copy is the whole
+    // source at 350 x 63 in the middle of 350 x 90, with white rows above and below.
+    const copy = makePrintCopy(bands(350, 63, { from: 20, to: 330, along: 'x' }), 'signature');
+    if (!copy.ok) throw new Error(`The copy failed: ${copy.code}`);
+    expectPlain(copy.bytes, 350, 90);
+    expect(copy.quality).toBe(85);
+    expect(copy.bytes.length).toBeLessThanOrEqual(PRINT_LIMITS.signature);
+    const pixels = decoded(copy.bytes);
+    // The red sides are kept (full width), in the rows of the source.
+    expect(area(pixels, { x: 2, y: 30, w: 14, h: 30 })).toMatchObject(RED);
+    expect(area(pixels, { x: 334, y: 30, w: 14, h: 30 })).toMatchObject(RED);
+    expect(area(pixels, { x: 100, y: 30, w: 150, h: 30 })).toMatchObject(GREEN);
+    // White bands of about 13 rows top and bottom.
+    expect(area(pixels, { x: 0, y: 0, w: 350, h: 11 })).toMatchObject(WHITE);
+    expect(area(pixels, { x: 0, y: 79, w: 350, h: 11 })).toMatchObject(WHITE);
+  });
+
+  it('TC-R1-15-45 (encoder) a photo of another shape is scaled to fit inside, nothing cut, white padding', () => {
+    // 300 x 200 (wide): scaled to 138 x 92, white rows above and below; the red sides are kept.
+    const wide = makePrintCopy(bands(300, 200, { from: 30, to: 270, along: 'x' }), 'photo');
+    if (!wide.ok) throw new Error(`The copy failed: ${wide.code}`);
+    expectPlain(wide.bytes, 138, 177);
+    const w = decoded(wide.bytes);
+    expect(area(w, { x: 1, y: 70, w: 10, h: 36 })).toMatchObject(RED);
+    expect(area(w, { x: 127, y: 70, w: 10, h: 36 })).toMatchObject(RED);
+    expect(area(w, { x: 30, y: 70, w: 78, h: 36 })).toMatchObject(GREEN);
+    expect(area(w, { x: 0, y: 0, w: 138, h: 38 })).toMatchObject(WHITE);
+    expect(area(w, { x: 0, y: 139, w: 138, h: 38 })).toMatchObject(WHITE);
+    // 200 x 200 (square): scaled to 138 x 138, white rows above and below; the red top and bottom
+    // of the source are kept.
+    const square = makePrintCopy(bands(200, 200, { from: 20, to: 180, along: 'y' }), 'photo');
+    if (!square.ok) throw new Error(`The copy failed: ${square.code}`);
+    expectPlain(square.bytes, 138, 177);
+    const q = decoded(square.bytes);
+    expect(area(q, { x: 10, y: 22, w: 118, h: 8 })).toMatchObject(RED);
+    expect(area(q, { x: 10, y: 147, w: 118, h: 8 })).toMatchObject(RED);
+    expect(area(q, { x: 10, y: 60, w: 118, h: 57 })).toMatchObject(GREEN);
+    expect(area(q, { x: 0, y: 0, w: 138, h: 17 })).toMatchObject(WHITE);
+    expect(area(q, { x: 0, y: 160, w: 138, h: 17 })).toMatchObject(WHITE);
+    // 100 x 300 (tall): scaled to 59 x 177, white columns at the sides; the red top is kept.
+    const tall = makePrintCopy(bands(100, 300, { from: 30, to: 300, along: 'y' }), 'photo');
+    if (!tall.ok) throw new Error(`The copy failed: ${tall.code}`);
     expectPlain(tall.bytes, 138, 177);
-    expect(means(tall.bytes).red).toBeLessThan(20);
-    expect(means(tall.bytes).green).toBeGreaterThan(180);
+    const t = decoded(tall.bytes);
+    expect(area(t, { x: 45, y: 2, w: 48, h: 12 })).toMatchObject(RED);
+    expect(area(t, { x: 45, y: 40, w: 48, h: 130 })).toMatchObject(GREEN);
+    expect(area(t, { x: 0, y: 0, w: 36, h: 177 })).toMatchObject(WHITE);
+    expect(area(t, { x: 102, y: 0, w: 36, h: 177 })).toMatchObject(WHITE);
   });
 
   it('TC-R1-15-45 (encoder) a copy over the limit at quality 85 gets the first lower quality that fits', () => {
