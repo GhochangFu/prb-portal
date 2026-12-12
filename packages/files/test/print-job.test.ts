@@ -430,6 +430,31 @@ describe('runPrintSweep', () => {
     expect(l.info).toEqual([{ event: 'print_sweep_run', queued: 1 }]);
   });
 
+  it('owner fix 2f: an add that fails counts its row as not queued; the sweep goes on', async () => {
+    const photo = await insertRow('photo', J(138, 177, 51200));
+    const signature = await insertRow('signature', J(350, 90, 30720));
+    const l = lines();
+    const tried: string[] = [];
+    // The error of the queue has a key in its message: the log line must not have it.
+    const secret = newObjectKey(DRIVE);
+    const result = await runPrintSweep(
+      { centralDatabaseUrl: world.appUrl, logger: l.logger },
+      (data) => {
+        tried.push(data.fileId);
+        return data.fileId === photo
+          ? Promise.reject(new Error(`queue down for ${secret}`))
+          : Promise.resolve(true);
+      },
+    );
+    expect(tried).toEqual([photo, signature]);
+    expect(result).toEqual({ queued: 1 });
+    expect(l.error).toEqual([
+      { event: 'print_sweep_add_failed', driveCode: DRIVE, fileId: photo, errorName: 'Error' },
+    ]);
+    expect(JSON.stringify([...l.error, ...l.info])).not.toContain(secret);
+    expect(l.info.at(-1)).toEqual({ event: 'print_sweep_run', queued: 1 });
+  });
+
   it('goes on with the next drive when a drive does not answer', async () => {
     const l = lines();
     const databases = openAuditDatabases(world.appUrl);
