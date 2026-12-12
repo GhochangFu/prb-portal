@@ -188,7 +188,9 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    `print-<drive code>-<file id>` is in the failed set of the queue `file-print`, the sweep retries
    that job with all its attempts (BullMQ keeps 1 job for each job ID, so an add does nothing). A
    job that fails on its last attempt sets `print_state` `failed` (code `internal_error` for an
-   error that is not a print error); when the row cannot be changed then, the worker logs
+   error that is not a print error). The codes `unreadable`, `checksum_mismatch`, `print_too_large`
+   and `file_missing` cannot succeed on a retry: the first attempt sets `failed` and the job stops
+   (no 5 tries), so repair the stored file first. When the row cannot be changed, the worker logs
    `print_copy_not_marked` and the row stays `none` for the sweep.
 
    The portal server reads its settings from `apps/portal`, not from the root `.env`. The profile

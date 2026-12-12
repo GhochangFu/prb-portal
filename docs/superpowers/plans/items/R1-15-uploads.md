@@ -1336,7 +1336,10 @@ newPrintKey(driveCode), bytes, 'image/jpeg')`; then 1 `withAudit` transaction wi
 newValue: { slot, sizeBytes, quality } }` and the update `print_key`, `print_size_bytes`,
 `print_sha256`, `print_state = 'made'` where `id` and `state = 'checked'` and `print_state =
 'none'`. Log `print_copy_made`. An error throws a `PrintJobError` (a `FileStorageError` becomes
-`storage_unavailable`); BullMQ tries again. When `lastAttempt` is true, before the throw: 1
+`storage_unavailable`); BullMQ tries again. The codes `unreadable`, `checksum_mismatch`,
+`print_too_large` and `file_missing` cannot succeed on a retry (owner fix, PR #62): they mark the
+row at once and the processor throws a BullMQ `UnrecoverableError` (1 attempt). When `lastAttempt`
+is true or the code is one of these, before the throw: 1
 `withAudit` transaction sets `print_state` `failed` with the action
 `application.file_print_copy_failed` and `newValue` `{ code }`, and logs `print_copy_failed`. The
 worker logs each failed attempt with `logFailures(worker, logger, 'file_print')` (the name and the
@@ -1368,7 +1371,7 @@ attempts.
     job ID: no new object, no new audit row, the row is equal, line `print_copy_exists`);
   - `TC-R1-15-49 a replaced file gets no print copy` (`skipped`, the line with `reason`
     `replaced`, the audit row of P12; the job of `U2` makes its copy);
-  - `TC-R1-15-50 other bytes at the key fail the job after 5 attempts` (5 attempts; no print
+  - `TC-R1-15-50 other bytes at the key fail the job at once, with 1 attempt` (1 attempt; no print
     object; `failed`; 1 audit row `application.file_print_copy_failed` with `new_value` exactly
     `{ "code": "checksum_mismatch" }`; line `print_copy_failed`);
   - `TC-R1-15-52 an EXIF, a CMYK and a P3 photo give a plain copy`;

@@ -44,6 +44,25 @@ export class PrintJobError extends Error {
   }
 }
 
+/**
+ * The errors that a retry cannot fix (the bytes at the key, or no object): the row is marked
+ * `failed` at the first attempt and the worker stops the job (BullMQ UnrecoverableError).
+ */
+export const PERMANENT_PRINT_ERRORS = [
+  'unreadable',
+  'checksum_mismatch',
+  'print_too_large',
+  'file_missing',
+] as const satisfies readonly PrintJobErrorCode[];
+
+/** True for a PrintJobError whose code is in PERMANENT_PRINT_ERRORS. */
+export function isPermanentPrintError(error: unknown): error is PrintJobError {
+  return (
+    error instanceof PrintJobError &&
+    (PERMANENT_PRINT_ERRORS as readonly PrintJobErrorCode[]).includes(error.code)
+  );
+}
+
 export type PrintJobResult = 'made' | 'exists' | 'skipped';
 
 const DRIVE_CODE = /^[a-z][a-z0-9_]{0,52}$/;
@@ -205,7 +224,8 @@ async function makeCopy(
   return 'made';
 }
 
-// The last attempt failed: the row gets `failed`, with its audit row, then the error goes on.
+// The last attempt failed, or an error that a retry cannot fix: the row gets `failed`, with its
+// audit row, then the error goes on.
 // A row that cannot be read or changed now stays `none`: the sweep adds its job again.
 async function markFailed(
   db: Kysely<unknown>,
@@ -249,8 +269,9 @@ async function runOnDrive(
     return await runSteps(db, deps, target);
   } catch (raw) {
     const error = jobError(raw);
-    // Each error of the last attempt marks the row, so no row stays `none` with no job.
-    if (lastAttempt) {
+    // Each error of the last attempt marks the row, so no row stays `none` with no job. An error
+    // that a retry cannot fix marks it at once.
+    if (lastAttempt || isPermanentPrintError(error)) {
       const code = error instanceof PrintJobError ? error.code : 'internal_error';
       await markFailed(db, deps, target, code);
     }

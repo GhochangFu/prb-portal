@@ -2,13 +2,19 @@
 // functions of @prb/files/jobs; the job result is their return value. A job that is unknown, or
 // that is not a job of the queue of the processor, fails with `unknown_job`. The error of a job
 // function is thrown again as a clean error: its message is the code, never a key or an address.
+// A print error that a retry cannot fix is thrown as an UnrecoverableError: 1 attempt only.
 import type { AuditLogger } from '@prb/audit';
 import type { FileStore } from '@prb/files';
-import { parsePrintJobData, runPrintCopy, runPrintSweep } from '@prb/files/jobs';
+import {
+  isPermanentPrintError,
+  parsePrintJobData,
+  runPrintCopy,
+  runPrintSweep,
+} from '@prb/files/jobs';
 import type { Job } from 'bullmq';
 import type { WorkerConfig } from '../config.js';
 import { FILE_JOBS } from '../queues.js';
-import { cleanError } from './clean-error.js';
+import { cleanError, cleanUnrecoverableError } from './clean-error.js';
 
 export interface FilePrintProcessorDeps {
   config: WorkerConfig;
@@ -45,6 +51,8 @@ export function createFilePrintProcessor(
             );
         }
       } catch (error) {
+        // An error that a retry cannot fix (the job marked the row failed): no more attempts.
+        if (isPermanentPrintError(error)) throw cleanUnrecoverableError(error);
         throw cleanError(error);
       }
     }
