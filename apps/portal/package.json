@@ -42,7 +42,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "api": "workspace:*",
-    "ioredis": "^6.1.0",
+    "ioredis": "^6.1.1",
     "jsdom": "31.0.1",
     "kysely": "^0.29.9",
     "otp": "workspace:*",

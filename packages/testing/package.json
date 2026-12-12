@@ -25,7 +25,7 @@
     "@aws-sdk/client-s3": "3.1179.0",
     "@testcontainers/postgresql": "^12.2.2",
     "@testcontainers/redis": "^12.2.2",
-    "ioredis": "^6.1.0",
+    "ioredis": "^6.1.1",
     "testcontainers": "^12.2.2"
   },
   "devDependencies": {
