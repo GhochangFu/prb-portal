@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { R1, dd, dg, dl, loggedIn, useDuplicateWorld, withE12 } from './duplicate-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useDuplicateWorld();
 
@@ -67,7 +68,7 @@ describe('the error answers of the duplicate routes', () => {
       expect(res.body).toStrictEqual({ error, requestId: res.headers['x-request-id'] });
       const text = `${res.text}\n${JSON.stringify(res.headers)}`;
       for (const word of [...FORBIDDEN_TEXTS, ...names]) {
-        expect(text, `${error}: ${word}`).not.toContain(word);
+        expectNotInText(text, word, `${error}: ${word}`);
       }
     }
   });

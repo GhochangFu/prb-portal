@@ -31,6 +31,7 @@ import {
   ub,
   unlinkEvents,
 } from './unlink-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useDuplicateWorld();
 
@@ -212,7 +213,7 @@ describe('the state of the entry of an unlink', () => {
       expect(events[0]?.actor_id).toBe(winner.actor);
     }
     const text = `${answers.join('\n')}\n${m.logs.text}`;
-    for (const word of ['23505', '23514', '40001', 'deadlock']) expect(text).not.toContain(word);
+    for (const word of ['23505', '23514', '40001', 'deadlock']) expectNotInText(text, word);
   });
 
   it('TC-R1-50-27 2 unlinks of 1 triangle at the same time give the result of 2 unlinks one after the other', async () => {

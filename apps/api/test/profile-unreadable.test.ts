@@ -20,6 +20,7 @@ import {
   type ProfileSection,
   type ProfileWorld,
 } from './profile-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useProfileWorld();
 
@@ -243,7 +244,7 @@ describe('the saves with an unreadable Aadhaar number', () => {
         expect(answers).toHaveLength(2);
         for (const res of answers) {
           for (const digits of [AA2, spaced(AA2), '1012']) {
-            expect(res.text).not.toContain(digits);
+            expectNotInText(res.text, digits);
           }
         }
         const u2 = await storedOf(w, r.u2);

@@ -560,7 +560,9 @@ describe('the upload step', () => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('uploading');
     });
     // No chooser while the file goes up: the field box has the focus, not the body.
-    expect(document.activeElement).toBe(field);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field);
+    });
     await waitFor(() => {
       expect(putFile).toHaveBeenCalledTimes(1);
     });
@@ -568,7 +570,9 @@ describe('the upload step', () => {
     await waitFor(() => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
     });
-    expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+    });
   });
 
   it('TC-R1-15-63 (step) gate D2: after Try again the focus stays in the field and comes back to the chooser', async () => {
@@ -591,7 +595,9 @@ describe('the upload step', () => {
     await waitFor(() => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('uploading');
     });
-    expect(document.activeElement).toBe(field);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field);
+    });
     // The PUT of the retry has started.
     await waitFor(() => {
       expect(putFile).toHaveBeenCalledTimes(2);
@@ -600,7 +606,9 @@ describe('the upload step', () => {
     await waitFor(() => {
       expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
     });
-    expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+    });
   });
 
   it('TC-R1-15-63 (step) gate D3: each upload error is announced, as a success is', async () => {

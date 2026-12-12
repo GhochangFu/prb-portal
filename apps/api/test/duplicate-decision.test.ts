@@ -20,6 +20,7 @@ import {
   type StaffApiApp,
 } from './duplicate-world.js';
 import { IPA, expectActor, expectError } from './staff-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useDuplicateWorld();
 
@@ -387,7 +388,7 @@ describe('the decision of an entry', () => {
       expect(events[0]?.actor_id).toBe(winner.actor);
     }
     const text = `${answers.join('\n')}\n${m.logs.text}`;
-    for (const word of ['23505', '40001', 'deadlock']) expect(text).not.toContain(word);
+    for (const word of ['23505', '40001', 'deadlock']) expectNotInText(text, word);
   });
 
   it('TC-R1-08-66 the same decision 2 times at the same time: 1 link', async () => {

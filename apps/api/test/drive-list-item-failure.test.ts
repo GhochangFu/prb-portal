@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eventsOf } from './account-world.js';
 import { T1, cand, codesOf, list, setClock, useDriveListWorld } from './drive-list-world.js';
+import { expectNotInText } from './helpers.js';
 
 /** The drive whose item throws in this file. */
 const BROKEN = 'wbp_si_2024';
@@ -42,7 +43,7 @@ describe('the drive list: 1 drive whose item cannot be made', () => {
       version: 1,
       requestId: res.headers['x-request-id'],
     });
-    expect(JSON.stringify(lines[0])).not.toContain('1995');
+    expectNotInText(JSON.stringify(lines[0]), '1995');
     expect(eventsOf(c, 'drive_list_failed')).toEqual([]);
   });
 });
