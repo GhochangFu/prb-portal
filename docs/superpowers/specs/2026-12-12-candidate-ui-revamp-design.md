@@ -1,7 +1,7 @@
 # Candidate UI revamp: compact layout A and the legacy form content
 
 - Date: 2026-12-12
-- Status: draft for owner approval (builder check done; owner answers D2 and D5 of 2026-12-12 included)
+- Status: approved by the owner on 2026-12-12 (builder check done; owner answers D2, D5 to D9 included)
 - Owner input: UX walk-through of 2026-12-12 on the local stack (screens of R1-13, R1-14, R1-15 and the
   profile of R1-12)
 - Related: design document `docs/superpowers/specs/2026-12-05-prb-portal-design.md`, UX design
@@ -85,7 +85,7 @@ The owner saw 3 compact options as mockups (`ux-review/compact-layouts.html`) an
 | D4  | New sample pictures: neutral illustrations, no real person. The 4 legacy sample files are not reused                                                                                                                                                                                  | —                                                                                                                                                        |
 | D5  | A profile that becomes incomplete because of the new required profile fields (section 9.2) does not block a draft. The profile shows the section as incomplete with a notice; the candidate can start and fill drafts; the final submit (R1-16) refuses until the profile is complete | The current rule "an incomplete profile cannot start an application" stays for the fields that are required today; the new fields do not take part in it |
 | D6  | A drive can use a **live photo** in place of the uploaded photo. A switch of the drive configuration sets it, off by default. When it is on, the candidate takes the photo with the camera and cannot upload a photo file (section 8.9)                                               | —                                                                                                                                                        |
-| D7  | Live photo, no camera: the step offers "Continue on your phone" with a QR code and a short link. There is no upload fallback                                                                                                                                                          | —                                                                                                                                                        |
+| D7  | Live photo, no camera: the step offers "Continue on your phone" with a QR code and a short link; the QR code is the only key (an SMS link or an OTP to the mobile was considered and not chosen); the safeguards of 8.9 apply. There is no upload fallback                            | —                                                                                                                                                        |
 | D8  | No liveness check in the first build. Liveness and face match come with the DigiLocker item (R1-64)                                                                                                                                                                                   | —                                                                                                                                                        |
 | D9  | DigiLocker item (later): a mismatch between the DigiLocker photo and the live photo puts a "photo mismatch" flag with the match score on the application for staff review. There is no automatic rejection                                                                            | —                                                                                                                                                        |
 
@@ -310,9 +310,25 @@ candidates uploaded before stay valid and keep the source "upload".
 **No camera or no permission (D7).** The step shows a QR code and a short link with a one-time
 code. The code is valid 10 minutes, works once, and is bound to this candidate and this draft. The
 phone page asks for no log-in; it shows only the first name of the candidate and the capture screen
-above. After "Use this photo" on the phone, the desktop step shows the photo without a reload
-(polling or a server event). A new code makes the old code invalid. The phone page has no other
-function and no link into the portal.
+above. A new code makes the old code invalid; only 1 code is active for a draft. The phone page has
+no other function and no link into the portal.
+
+**Risk: a wrong person scans the QR code** (for example in a cyber cafe). The owner considered an
+SMS link or an OTP to the verified mobile number and chose the QR code alone (owner answer of
+2026-12-12). These safeguards keep the QR flow and limit the risk:
+
+1. The photo from the phone is **pending** until the candidate confirms it on the desktop: the
+   desktop step shows the photo with "This is my photo — use it" and "Not my photo — discard". A
+   discarded photo is deleted, and the step makes a new code.
+2. The QR code shows only after the candidate presses "Continue on your phone", and it hides after
+   the scan (the desktop shows "Photo is being taken on a phone").
+3. The application records how the photo came: `source: "live"`, `via: "this_device"` or
+   `"phone"`, the time, and the IP address and browser of the phone. Staff see "Live photo taken on
+   another device" in the application record.
+4. At most 5 codes for a draft in 1 hour.
+5. The live photo is compared with the candidate at each stage of the recruitment (warning 8.3),
+   and later with the DigiLocker photo (R1-64). A candidate who lets another person send a photo
+   still fails these checks.
 
 **Not in the first build (D8).** Liveness (a check that a real person is in front of the camera),
 face match, and storage of a face template. The live photo is stored like an uploaded photo.
@@ -467,7 +483,9 @@ before that it renders the fields of v1.
 9. **Religion stays optional** and marital status is required, as in the legacy form.
 10. **The live-photo switch is a key of the drive file** (`uploads.photo.source`), so it goes
     through the version and 2-person publish flow like every other drive setting.
-11. **The phone page needs no log-in**: the one-time code of 10 minutes is the only key, and the page
+11. **The safeguards of the QR flow** (8.9): desktop confirmation of the phone photo, record of the
+    capture device for staff, at most 5 codes in 1 hour.
+12. **The phone page needs no log-in**: the one-time code of 10 minutes is the only key, and the page
     can only add a live photo to that one draft.
-12. **Consent notice before the camera**, because the live photo is used for identity checks and
+13. **Consent notice before the camera**, because the live photo is used for identity checks and
     later for face match (Digital Personal Data Protection Act 2023).
