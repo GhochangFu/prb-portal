@@ -47,7 +47,7 @@ export function SectionForm({
       <FormSection
         lang={lang}
         title={title}
-        backHref={languageHref(PORTAL_ROUTES.profile, lang)}
+        backHref={`${languageHref(PORTAL_ROUTES.profile, lang)}#${save.anchor}`}
         backLabel={t(lang, 'profile.cancel')}
         primaryLabel={primaryLabel ?? t(lang, 'profile.save')}
       >

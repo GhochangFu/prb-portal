@@ -141,7 +141,7 @@ export function ProfileScreen({
   const stored = profile.aadhaar;
   const removeAction =
     stored === null ? null : (
-      <Button variant="tertiary" size="sm" href="?edit=aadhaar&remove=1">
+      <Button variant="tertiary" size="sm" href="?edit=aadhaar&remove=1#personal">
         {t(lang, 'upload.remove')}
         <span className="rb-sr"> {aadhaarLabel}</span>
       </Button>
@@ -150,7 +150,7 @@ export function ProfileScreen({
     stored !== null && 'unreadable' in stored ? (
       <>
         {t(lang, 'profile.aadhaar.unreadable')}{' '}
-        <Button variant="tertiary" size="sm" href="?edit=aadhaar">
+        <Button variant="tertiary" size="sm" href="?edit=aadhaar#personal">
           {t(lang, 'profile.aadhaar.enterAgain')}
           <span className="rb-sr"> {aadhaarLabel}</span>
         </Button>
@@ -159,7 +159,7 @@ export function ProfileScreen({
     ) : (
       <>
         {stored === null ? notGiven : <Identifier>{aadhaarMask(stored.last4)}</Identifier>}{' '}
-        <Button variant="tertiary" size="sm" href="?edit=aadhaar">
+        <Button variant="tertiary" size="sm" href="?edit=aadhaar#personal">
           {t(lang, 'review.change')}
           <span className="rb-sr"> {aadhaarLabel}</span>
         </Button>

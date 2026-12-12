@@ -177,7 +177,7 @@ describe('useSectionSave', () => {
 
     expect(api.saveSection).toHaveBeenCalledWith('personal', { version: 3 });
     expect(onSaved).toHaveBeenCalledWith(form);
-    expect(router.push).toHaveBeenCalledWith('/profile?saved=personal');
+    expect(router.push).toHaveBeenCalledWith('/profile?saved=personal#personal');
     expect(order).toEqual(['onSaved', 'push', 'refresh']);
     expect(result.current.errors).toEqual([]);
     expect(result.current.notice).toBeUndefined();
@@ -193,7 +193,9 @@ describe('useSectionSave', () => {
       result.current.submit(form);
       await Promise.resolve();
     });
-    expect(router.push).toHaveBeenCalledWith('/bn/profile?saved=aadhaarRemoved');
+    // The Aadhaar row is in the personal section: the page opens there.
+    expect(router.push).toHaveBeenCalledWith('/bn/profile?saved=aadhaarRemoved#personal');
+    expect(result.current.anchor).toBe('personal');
   });
 
   it('is busy during the save, and a second submit then sends no request', async () => {

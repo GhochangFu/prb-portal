@@ -27,6 +27,8 @@ export interface SectionSave {
   errorOf: (field: string) => string | undefined;
   /** The submit handler of the form. */
   submit: (form: HTMLFormElement) => void;
+  /** The id of the section in the read view: Cancel and Save open the page there. */
+  anchor: string;
   /** Removes the errors that show (for example when the rows of a list change). */
   clearErrors: () => void;
 }
@@ -58,6 +60,8 @@ export function useSectionSave(options: {
   savedAs?: string;
 }): SectionSave {
   const { lang, section, check, fieldOf = fieldIdOf, onSaved, savedAs = section } = options;
+  // The Aadhaar row is in the personal section of the read view.
+  const anchor = section === 'aadhaar' ? 'personal' : section;
   const router = useRouter();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
   const [notice, setNotice] = useState<'conflict' | 'failed' | undefined>(undefined);
@@ -88,7 +92,7 @@ export function useSectionSave(options: {
     switch (result.status) {
       case 'saved':
         onSaved?.(form);
-        router.push(`${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${savedAs}`);
+        router.push(`${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${savedAs}#${anchor}`);
         router.refresh();
         return;
       case 'invalid':
@@ -115,6 +119,7 @@ export function useSectionSave(options: {
     errors,
     notice,
     busy,
+    anchor,
     errorOf: (field) => errors.find((error) => error.field === field)?.message,
     submit: (form) => {
       if (busy) return;

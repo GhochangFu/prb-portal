@@ -41,7 +41,7 @@ test.describe('the edit form of the address', () => {
     expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
     await page.goto('/profile');
     await page.getByRole('link', { name: 'Edit address', exact: true }).click();
-    await expect(page).toHaveURL(/\?edit=address$/);
+    await expect(page).toHaveURL(/\?edit=address#address$/);
 
     // (a) West Bengal, no police station, and a PIN code of 5 digits.
     const requests = recordRequests(page);

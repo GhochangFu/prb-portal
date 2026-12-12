@@ -13,7 +13,7 @@ test.describe('the edit forms of the education and the languages', () => {
     await world.logIn(page, A2);
     await page.goto('/profile');
     await page.getByRole('link', { name: 'Edit education', exact: true }).click();
-    await expect(page).toHaveURL(/\?edit=education$/);
+    await expect(page).toHaveURL(/\?edit=education#education$/);
 
     const answers = recordAnswers(page);
     const add = page.getByRole('button', { name: 'Add a qualification' });
