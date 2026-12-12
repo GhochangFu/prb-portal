@@ -293,19 +293,21 @@ export class ApplicationFilesService {
         : undefined;
       if (row === undefined) throw new CodedHttpException(404, 'upload_not_found');
       if (context.window !== 'open') throw new CodedHttpException(409, 'drive_not_open');
-      const { store, config } = this.files.get();
-      const deadline = row.issuedAt.getTime() + config.uploadConfirmTtlSeconds * 1000;
-      if (context.now.getTime() > deadline) throw new CodedHttpException(409, 'upload_expired');
       switch (row.state) {
         case 'checked':
         case 'replaced':
           // A confirm that came first: the draft is read again (it can be newer than the context).
+          // This answer and the 422 of a refused row stay the same after the deadline.
           return this.settled(req, context, row);
         case 'refused':
           throw fileInvalid(row.refusalCode ?? 'unreadable');
         case 'pending':
           break;
       }
+      // The deadline applies only to a pending row: a confirm that came first keeps its answer.
+      const { store, config } = this.files.get();
+      const deadline = row.issuedAt.getTime() + config.uploadConfirmTtlSeconds * 1000;
+      if (context.now.getTime() > deadline) throw new CodedHttpException(409, 'upload_expired');
       if (parsed.version !== context.row.version) {
         throw new CodedHttpException(409, 'draft_changed');
       }

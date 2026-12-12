@@ -1079,13 +1079,14 @@ confirm(req: Request, driveCode: string, uploadId: string, body: unknown): Promi
 **Order of the checks of a confirm:** `Origin` (`403`), session (`401`), body form (`400`),
 `contextOf` (`404` `drive_not_found`, `404` `draft_not_found`), upload ID (not the pattern, or no
 row of this account in this drive database: `404` `upload_not_found`), window (`409`
-`drive_not_open`), time limit (`now` > `issued_at` + `uploadConfirmTtlSeconds`: `409`
-`upload_expired`). Then by the state of the row:
+`drive_not_open`). Then by the state of the row (the time limit applies only to a `pending` row;
+a `checked`, `replaced` or `refused` row keeps its answer after it: owner fix, PR #62):
 
 1. `checked` or `replaced`: `200` with the current view; no write; log `file_checked` with
    `result` `unchanged`.
 2. `refused`: `422` `file_invalid` with the stored code and `params` `{}`; no write.
-3. `pending`: `body.version` ≠ the draft version → `409` `draft_changed`. Then the object:
+3. `pending`: time limit (`now` > `issued_at` + `uploadConfirmTtlSeconds`: `409`
+   `upload_expired`); `body.version` ≠ the draft version → `409` `draft_changed`. Then the object:
    `store.sizeOf(key)`: `undefined` → `422` `file_invalid` `file_missing`, no write, the row stays
    `pending`; not `size_bytes` → refuse with `size_mismatch` `{ sizeBytes, expectedBytes }`. Then
    `store.read(key, size_bytes)`, the SHA-256 of the bytes as base64 (`node:crypto`), and
