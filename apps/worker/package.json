@@ -28,7 +28,7 @@
     "@prb/notify": "workspace:*",
     "@prb/summary": "workspace:*",
     "@prb/telemetry": "workspace:*",
-    "bullmq": "^6.7.10",
+    "bullmq": "^6.7.12",
     "ioredis": "^6.1.0",
     "pino": "^10.4.0"
   },
