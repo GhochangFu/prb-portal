@@ -341,11 +341,21 @@ describe('R1-42 the migration runner', () => {
       drives: [
         {
           code: 'drive_a',
-          applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION, '0007_application_draft'],
+          applied: [
+            DELETE_GUARD_MIGRATION,
+            REDACTION_MIGRATION,
+            '0007_application_draft',
+            '0008_application_file',
+          ],
         },
         {
           code: 'drive_b',
-          applied: [DELETE_GUARD_MIGRATION, REDACTION_MIGRATION, '0007_application_draft'],
+          applied: [
+            DELETE_GUARD_MIGRATION,
+            REDACTION_MIGRATION,
+            '0007_application_draft',
+            '0008_application_file',
+          ],
         },
       ],
     });

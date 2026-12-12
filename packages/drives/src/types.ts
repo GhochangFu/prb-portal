@@ -11,6 +11,29 @@ export interface EditWindowFacts {
   maxEdits: number;
 }
 
+/** The file limits of a photo or a signature. */
+export interface ImageUploadRule {
+  contentTypes: string[];
+  minBytes: number;
+  maxBytes: number;
+  widthPx: number;
+  heightPx: number;
+}
+
+/** The file limits of a document. */
+export interface DocumentUploadRule {
+  contentTypes: string[];
+  minBytes: number;
+  maxBytes: number;
+}
+
+/** The file limits of a drive: the photo, the signature and the default of a document. */
+export interface UploadFacts {
+  photo: ImageUploadRule;
+  signature: ImageUploadRule;
+  documents: DocumentUploadRule;
+}
+
 /** The facts of a drive configuration (all keys of the file except `rules`). */
 export interface DriveFacts {
   formatVersion: 1;
@@ -25,6 +48,7 @@ export interface DriveFacts {
   editWindow: EditWindowFacts | null;
   ageReferenceDate: string;
   esahaj: { enabled: boolean; chargePaise: number };
+  uploads: UploadFacts;
 }
 
 export type DriveConfigResult =

@@ -24,7 +24,7 @@ import {
   type Notifier,
   type OtpService,
 } from '@prb/notify';
-import { traceRedis, type Telemetry } from '@prb/telemetry';
+import { traceRedis, type BullmqTelemetry, type Telemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import type { CandidateConfig } from '../config.js';
@@ -64,6 +64,9 @@ export interface AccountRuntime {
   db: Kysely<unknown>; // prb_central as prb_app
   redis: Redis; // the Redis of REDIS_URL
   queueRedis: Redis; // the Redis of the queue (REDIS_QUEUE_URL)
+  // The BullMQ options of the queue `notification` (the prefix and the telemetry adapter), for
+  // the other queues of the group (R1-15 planner decision P9).
+  readonly queue: { prefix?: string; telemetry?: BullmqTelemetry };
   otp: OtpService; // directory: the accounts of the store
   otpDecoy: OtpService; // directory: the empty directory (planner decision P8)
   notifier: Notifier;
@@ -150,11 +153,11 @@ export async function openAccountRuntime(
   queueRedis.on('error', ignore);
   // The PRODUCER spans of the queue (R1-40); undefined with telemetry off.
   const bullmq = options.telemetry?.bullmq();
-  const queue = openNotificationQueue({
-    connection: queueRedis,
+  const queueOptions = {
     ...(options.queuePrefix === undefined ? {} : { prefix: options.queuePrefix }),
     ...(bullmq === undefined ? {} : { telemetry: bullmq }),
-  });
+  };
+  const queue = openNotificationQueue({ connection: queueRedis, ...queueOptions });
   queue.on('error', ignore);
   const notifier = createNotifier({
     queue: {
@@ -173,6 +176,7 @@ export async function openAccountRuntime(
     db,
     redis,
     queueRedis,
+    queue: queueOptions,
     otp: createOtpService({ ...otpDeps, directory: createStoreRecipientDirectory(db) }),
     otpDecoy: createOtpService({ ...otpDeps, directory: createEmptyRecipientDirectory() }),
     notifier,

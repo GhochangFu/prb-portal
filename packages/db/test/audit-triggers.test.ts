@@ -173,6 +173,7 @@ const TRUNCATE_TRIGGER = {
 const KEYS: Record<string, string[]> = {
   application: ['id'],
   application_draft: ['id'],
+  application_file: ['id'],
   drive_column: ['column_name'],
   schema_migration: ['name'],
   audit_copy: ['table_name', 'day'],
@@ -640,6 +641,7 @@ describe('the data triggers', () => {
         data: [
           'application',
           'application_draft',
+          'application_file',
           'drive_column',
           'schema_migration',
           'audit_copy',
@@ -648,6 +650,7 @@ describe('the data triggers', () => {
         all: [
           'application',
           'application_draft',
+          'application_file',
           'audit_change',
           'audit_copy',
           'audit_event',

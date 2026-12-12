@@ -13,6 +13,8 @@ export const QUEUES = {
   summaryRebuild: 'summary-rebuild',
   notification: NOTIFICATION_QUEUE,
   duplicateCheck: 'duplicate-check',
+  filePrint: 'file-print',
+  filePrintSweep: 'file-print-sweep',
 } as const;
 
 // The audit jobs: audit-link on the queue `audit-link`, the other 2 on the queue `audit`. Each
@@ -35,3 +37,9 @@ export const SUMMARY_JOBS = {
 // job scheduler, which runs it each DUPLICATE_CHECK_INTERVAL_MS.
 export const DUPLICATE_JOBS = { check: 'duplicate-check' } as const;
 export const DUPLICATE_CHECK_INTERVAL_MS = 5000;
+
+// The print copy jobs of the uploaded files (R1-15): print-copy on the queue `file-print` (the API
+// and the sweep add it) and the sweep on the queue `file-print-sweep`. The name of the sweep is
+// also the ID of its job scheduler. The sweep adds the jobs that the API could not add.
+export const FILE_JOBS = { printCopy: 'print-copy', sweep: 'file-print-sweep' } as const;
+export const FILE_PRINT_SWEEP_INTERVAL_MS = 60_000;

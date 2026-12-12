@@ -247,6 +247,8 @@ describe('withAudit', () => {
         application: ['SELECT', 'INSERT', 'UPDATE'],
         // R1-14: the draft of an application; no delete.
         application_draft: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-15: the upload links of a candidate; no delete.
+        application_file: ['SELECT', 'INSERT', 'UPDATE'],
         audit_change: both,
         audit_copy: both,
         audit_event: both,
@@ -258,6 +260,7 @@ describe('withAudit', () => {
       prb_read: {
         application: [],
         application_draft: [],
+        application_file: [],
         audit_change: [],
         audit_copy: [],
         audit_event: [],

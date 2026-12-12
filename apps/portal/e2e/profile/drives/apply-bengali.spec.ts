@@ -35,7 +35,12 @@ test.describe('the application form in Bengali', () => {
     await page.goto(`/bn${PAGE}`);
     await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
     const steps = page.getByRole('navigation', { name: 'আবেদনের ধাপগুলি' });
-    await expect(steps.locator('.rb-vstep-name')).toHaveText(['ব্যক্তিগত তথ্য', 'পরিষেবা', 'শিক্ষা']);
+    await expect(steps.locator('.rb-vstep-name')).toHaveText([
+      'ব্যক্তিগত তথ্য',
+      'পরিষেবা',
+      'শিক্ষা',
+      'ছবি, স্বাক্ষর ও নথি',
+    ]);
     await expect(page.getByRole('banner')).toContainText(NAME);
     await steps.getByRole('link', { name: 'পরিষেবা' }).click();
     await expect(page).toHaveURL(`${ORIGIN}/bn${PAGE}?section=service`);

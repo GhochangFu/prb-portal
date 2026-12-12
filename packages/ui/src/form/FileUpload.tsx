@@ -3,7 +3,7 @@
 // The upload zone for the photograph, the signature and the certificates (design system
 // FileUpload). The host owns the state and the upload. The progress is a native `progress`
 // element: a bar with an inline width breaks the Content-Security-Policy (ux §12).
-import { useId, type ChangeEvent, type ReactElement } from 'react';
+import { useId, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
 import { Icon, type IconName } from '../primitives/Icon.js';
 import { formatFileSize, formatNumber } from '../text/format.js';
 import { t, type Lang, type MessageKey } from '../text/i18n.js';
@@ -29,6 +29,15 @@ export interface FileUploadProps {
   error?: string | undefined;
   onChoose?: ((file: File) => void) | undefined;
   onRemove?: (() => void) | undefined;
+  /** `false` shows no Remove button in the state done. The default is `true`. */
+  removable?: boolean | undefined;
+  /** Shows the button Try again in the state error. */
+  onRetry?: (() => void) | undefined;
+  /**
+   * A picture or other node in place of the icon of the kind. The thumb is aria-hidden: the host
+   * announces the file (the text of the state done does).
+   */
+  preview?: ReactNode;
 }
 
 const CHOOSE: Readonly<Record<FileUploadKind, MessageKey>> = {
@@ -45,12 +54,14 @@ const THUMB: Readonly<Record<FileUploadKind, IconName>> = {
 
 export function FileUpload(props: FileUploadProps): ReactElement {
   const { kind, title, lang = 'en', spec, accept, required = false, name, state, file } = props;
-  const { progress, error, onChoose, onRemove } = props;
+  const { progress, error, onChoose, onRemove, removable = true, onRetry, preview } = props;
   const id = useId();
   if (progress !== undefined && !(progress >= 0 && progress <= 100)) {
     throw new RangeError('progress must be 0 to 100');
   }
   const titleId = `${id}-title`;
+  // The rules of the slot are a part of the description of the chooser (Accessibility.md).
+  const specId = spec === undefined || spec.length === 0 ? undefined : `${id}-spec`;
   const errorId = state === 'error' && error !== undefined ? `${id}-error` : undefined;
   const size = file === undefined ? '' : formatFileSize(file.size, lang);
 
@@ -70,7 +81,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         name={name}
         required={needed}
         aria-invalid={errorId === undefined ? undefined : 'true'}
-        aria-describedby={describedBy(titleId, errorId)}
+        aria-describedby={describedBy(titleId, specId, errorId)}
         onChange={choose}
       />
     </label>
@@ -112,13 +123,30 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     actions = (
       <div className="rb-actions">
         {chooser(t(lang, 'upload.replace'), false)}
-        <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRemove}>
-          {t(lang, 'upload.remove')}
-        </button>
+        {removable ? (
+          <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRemove}>
+            {t(lang, 'upload.remove')}
+          </button>
+        ) : null}
       </div>
     );
   } else {
-    actions = <div className="rb-actions">{chooser(t(lang, CHOOSE[kind]), required)}</div>;
+    actions = (
+      <div className="rb-actions">
+        {chooser(t(lang, CHOOSE[kind]), required)}
+        {state === 'error' && onRetry !== undefined ? (
+          // The name has the title: a page with 2 fields in error has 2 different buttons.
+          <button
+            type="button"
+            className="rb-btn rb-btn-tertiary rb-btn-sm"
+            aria-label={t(lang, 'upload.tryAgainNamed', { title })}
+            onClick={onRetry}
+          >
+            {t(lang, 'upload.tryAgain')}
+          </button>
+        ) : null}
+      </div>
+    );
   }
 
   return (
@@ -129,7 +157,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         }
         aria-hidden="true"
       >
-        <Icon name={THUMB[kind]} />
+        {preview ?? <Icon name={THUMB[kind]} />}
       </div>
       <div className="rb-upload-body">
         <p className="rb-upload-title" id={titleId}>
@@ -142,8 +170,8 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         </p>
         {errorId === undefined ? null : <ErrorMessage id={errorId}>{error ?? ''}</ErrorMessage>}
         {status}
-        {spec === undefined || spec.length === 0 ? null : (
-          <ul className="rb-upload-spec">
+        {specId === undefined || spec === undefined ? null : (
+          <ul className="rb-upload-spec" id={specId}>
             {spec.map((line) => (
               <li key={line}>{line}</li>
             ))}

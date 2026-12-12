@@ -1148,6 +1148,48 @@ dialog.rb-modal::backdrop {
   background: var(--overlay);
 }
 
+/* ---------- Upload step (R1-15) ---------- */
+/* Each button of the upload step is 48 x 48 CSS px or more (Accessibility.md), also the small
+ * buttons of FileUpload (choose, replace, try again). */
+.rb-uploads .rb-btn {
+  min-height: var(--control-h);
+}
+/* The preview of a photo or a signature fits its thumb or its row; the width and height
+ * attributes keep the shape before the picture loads. */
+img.rb-file-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+}
+.rb-files dd img.rb-file-preview {
+  max-width: min(100%, 12rem);
+}
+/* The crop dialog: the canvas has 2 canvas pixels for each target pixel; the CSS fits it to the
+ * dialog. The pointer moves the picture, so the browser does not scroll on a drag. */
+dialog.rb-crop .rb-modal-body {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+.rb-crop-canvas {
+  display: block;
+  width: 100%;
+  max-width: 276px;
+  height: auto;
+  /* --line-strong: 3:1 or more on the white canvas or on the surface (WCAG 1.4.11). */
+  border: var(--border-card) solid var(--line-strong);
+  cursor: move;
+  touch-action: none;
+}
+.rb-crop-canvas-sign {
+  max-width: 100%;
+}
+.rb-crop-foot .rb-btn {
+  min-width: var(--control-h);
+}
+
 /* A toggle that the server hides (no JavaScript yet) stays hidden where the CSS shows it. */
 button.rb-display-toggle[hidden],
 button.rb-menu-btn[hidden] {

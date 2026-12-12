@@ -2,7 +2,8 @@
 // The save of 1 section of the application draft (R1-14). At "Save and continue" the check of
 // @prb/application runs in the browser with the rules of the form of the view: errors give the
 // error summary and the text under each field, and no request. No error: the PUT of the section
-// with the version of the view. Saved: the next section (P13).
+// with the version of the view. Saved: the next section (P13), after the last section the upload
+// step (R1-15).
 import {
   checkSection,
   type DraftView,
@@ -19,7 +20,7 @@ import { flushSync } from 'react-dom';
 import { saveDraftSection } from '../../lib/candidate-api.client';
 import { focusSectionHeading, requestSettle, useAnnounce } from './ApplyLive';
 import { savedTimeOf } from './display';
-import { applyLogInHref, sectionHref } from '../../lib/drive-paths';
+import { UPLOADS_STEP, applyLogInHref, sectionHref } from '../../lib/drive-paths';
 import { readSectionValues } from './formValues';
 import { fieldErrorText } from './messages';
 
@@ -96,10 +97,10 @@ export function useDraftSave(options: {
     );
   };
 
-  /** The section after this one; the last section stays. */
+  /** The section after this one; after the last section the upload step (R1-15). */
   const nextSection = (): string => {
     const ids = view.form.sections.map((section) => section.id);
-    return ids[ids.indexOf(sectionId) + 1] ?? sectionId;
+    return ids[ids.indexOf(sectionId) + 1] ?? UPLOADS_STEP;
   };
 
   const run = async (form: HTMLFormElement): Promise<void> => {

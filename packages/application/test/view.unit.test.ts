@@ -36,11 +36,9 @@ const FORBIDDEN_KEYS = [
   'age',
   'bands',
   'rows',
-  'documents',
   'content',
   'contentHash',
   'bandId',
-  'limits',
   'valuesUsed',
   'when',
   'check',
@@ -63,6 +61,8 @@ const VIEW_KEYS = [
   'sections',
   'eligibility',
   'fee',
+  'uploads',
+  'files',
 ];
 
 interface ViewInput {
@@ -74,6 +74,7 @@ interface ViewInput {
   birthDate?: string;
   window?: 'open' | 'upcoming' | 'closed';
   onTextError?: (ruleId: string) => void;
+  files?: { slot: string; sizeBytes: number; contentType: string; checkedAt: Date }[];
 }
 
 function view(input: ViewInput = {}): DraftView {
@@ -91,6 +92,7 @@ function view(input: ViewInput = {}): DraftView {
     },
     profile,
     birthDate: input.birthDate ?? '1995-06-15',
+    files: input.files ?? [],
     ...(input.onTextError === undefined ? {} : { onTextError: input.onTextError }),
   });
 }
@@ -121,7 +123,11 @@ describe('buildDraftView', () => {
       expect(draft.form).toEqual(drive.rules.form);
       expect(draft.form).not.toBe(drive.rules.form);
       expect(Object.isFrozen(draft.form)).toBe(false);
-      const keys = keysOf(JSON.parse(JSON.stringify(draft)));
+      // `uploads` and `files` have the limits of the slots (the keys `documents`, `limits`).
+      const rest: Partial<DraftView> = { ...draft };
+      delete rest.uploads;
+      delete rest.files;
+      const keys = keysOf(JSON.parse(JSON.stringify(rest)));
       for (const key of FORBIDDEN_KEYS) {
         expect(keys.has(key), `${code}: ${key}`).toBe(false);
       }
@@ -423,8 +429,11 @@ describe('the entries', () => {
       'mergeSection',
       'parseDraftView',
       'parseSaveBody',
+      'parseSlot',
     ]);
     expect(Object.keys(mainEntry).sort()).toEqual([
+      'PHOTO_LABEL',
+      'SIGNATURE_LABEL',
       'auditValuesOf',
       'buildDraftView',
       'checkSection',
@@ -433,8 +442,10 @@ describe('the entries', () => {
       'mergeSection',
       'parseDraftView',
       'parseSaveBody',
+      'parseSlot',
       'profileFormValues',
       'sectionStates',
+      'uploadSlotsOf',
     ]);
   });
 });

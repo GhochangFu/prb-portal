@@ -223,3 +223,174 @@ export async function saveDraftSection(
     return { status: 'failed' };
   }
 }
+
+export interface UploadLink {
+  uploadId: string;
+  slot: string;
+  method: 'PUT';
+  url: string;
+  headers: Record<string, string>;
+  expiresAt: string;
+}
+
+export type UploadLinkResult =
+  | { status: 'ok'; link: UploadLink }
+  | { status: 'invalid'; code: string; params: Record<string, unknown> } // 422 file_invalid
+  | {
+      status: 'refused';
+      code: 'drive_not_open' | 'document_not_needed' | 'too_many_uploads' | 'slot_not_found';
+    }
+  | { status: 'unauthorized' }
+  | { status: 'unavailable' } // 503 storage_unavailable or drive_unavailable
+  | { status: 'network' } // the request did not get an answer
+  | { status: 'failed' };
+
+export type UploadConfirmResult =
+  | { status: 'ok'; view: DraftView }
+  | { status: 'invalid'; code: string; params: Record<string, unknown> }
+  | { status: 'refused'; code: 'draft_changed' | 'drive_not_open' | 'upload_expired' }
+  | { status: 'unauthorized' }
+  | { status: 'unavailable' }
+  | { status: 'network' } // the request did not get an answer
+  | { status: 'failed' };
+
+const LINK_REFUSALS = [
+  'drive_not_open',
+  'document_not_needed',
+  'too_many_uploads',
+  'slot_not_found',
+] as const;
+const CONFIRM_REFUSALS = ['draft_changed', 'drive_not_open', 'upload_expired'] as const;
+
+function isUploadLink(value: unknown): value is UploadLink {
+  if (!isObject(value) || !isObject(value.headers)) return false;
+  return (
+    typeof value.uploadId === 'string' &&
+    typeof value.slot === 'string' &&
+    value.method === 'PUT' &&
+    typeof value.url === 'string' &&
+    typeof value.expiresAt === 'string' &&
+    Object.values(value.headers).every((item) => typeof item === 'string')
+  );
+}
+
+function isUnavailable(status: number, body: unknown): boolean {
+  return (
+    status === 503 &&
+    isObject(body) &&
+    (body.error === 'storage_unavailable' || body.error === 'drive_unavailable')
+  );
+}
+
+// The code and the params of a 422 file_invalid body, or undefined for another shape.
+function invalidOf(body: unknown): { code: string; params: Record<string, unknown> } | undefined {
+  if (!isObject(body) || body.error !== 'file_invalid' || typeof body.code !== 'string') {
+    return undefined;
+  }
+  return { code: body.code, params: isObject(body.params) ? body.params : {} };
+}
+
+/** The refusal code of a body, when it is in the list. */
+function refusalOf<T extends string>(body: unknown, codes: readonly T[]): T | undefined {
+  return codes.find((code) => isObject(body) && body.error === code);
+}
+
+/** POST /candidate/v1/drives/<code>/application/files: the link for 1 PUT to the storage. */
+export async function requestUploadLink(
+  driveCode: string,
+  body: { slot: string; contentType: string; sizeBytes: number; sha256: string },
+): Promise<UploadLinkResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${draftPath(driveCode)}/files`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        slot: body.slot,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+        sha256: body.sha256,
+      }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch {
+    return { status: 'network' };
+  }
+  try {
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 201) {
+      if (!isUploadLink(answer)) return { status: 'failed' };
+      const { uploadId, slot, method, url, headers, expiresAt } = answer;
+      return { status: 'ok', link: { uploadId, slot, method, url, headers, expiresAt } };
+    }
+    if (res.status === 422) {
+      const invalid = invalidOf(answer);
+      return invalid === undefined ? { status: 'failed' } : { status: 'invalid', ...invalid };
+    }
+    if (res.status === 404 || res.status === 409 || res.status === 429) {
+      const code = refusalOf(answer, LINK_REFUSALS);
+      if (code !== undefined) return { status: 'refused', code };
+    }
+    if (isUnavailable(res.status, answer)) return { status: 'unavailable' };
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
+/** POST /candidate/v1/drives/<code>/application/files/<uploadId>/confirm with the draft version. */
+export async function confirmUpload(
+  driveCode: string,
+  uploadId: string,
+  version: number,
+): Promise<UploadConfirmResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${draftPath(driveCode)}/files/${encodeURIComponent(uploadId)}/confirm`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch {
+    return { status: 'network' };
+  }
+  try {
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 200) {
+      const view = parseDraftView(answer);
+      return view === null ? { status: 'failed' } : { status: 'ok', view };
+    }
+    if (res.status === 422) {
+      const invalid = invalidOf(answer);
+      return invalid === undefined ? { status: 'failed' } : { status: 'invalid', ...invalid };
+    }
+    if (res.status === 409) {
+      const code = refusalOf(answer, CONFIRM_REFUSALS);
+      if (code !== undefined) return { status: 'refused', code };
+    }
+    if (isUnavailable(res.status, answer)) return { status: 'unavailable' };
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
+/** GET /candidate/v1/drives/<code>/application/files/<slot>/link: the read link (the url), or undefined. */
+export async function loadFileLink(driveCode: string, slot: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(`${draftPath(driveCode)}/files/${encodeURIComponent(slot)}/link`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status !== 200) return undefined;
+    const answer = await errorOf(res);
+    return isObject(answer) && typeof answer.url === 'string' ? answer.url : undefined;
+  } catch {
+    return undefined;
+  }
+}

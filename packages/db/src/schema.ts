@@ -152,9 +152,31 @@ export interface ApplicationDraftTable {
   updated_at: ColumnType<Date, Date, Date>;
 }
 
+// R1-15 (lead decision L3, drive file 0008): 1 row for each upload link of a candidate.
+export interface ApplicationFileTable {
+  id: GeneratedAlways<string>;
+  candidate_id: string;
+  upload_id: string;
+  slot: string;
+  object_key: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  config_version: number;
+  state: Generated<'pending' | 'checked' | 'refused' | 'replaced'>;
+  refusal_code: string | null;
+  issued_at: ColumnType<Date, Date, never>;
+  checked_at: Date | null;
+  print_key: string | null;
+  print_size_bytes: number | null;
+  print_sha256: string | null;
+  print_state: Generated<'none' | 'made' | 'skipped' | 'failed'>;
+}
+
 export interface DriveDatabase {
   application: ApplicationTable;
   application_draft: ApplicationDraftTable;
+  application_file: ApplicationFileTable;
   drive_column: DriveColumnTable;
   schema_migration: SchemaMigrationTable;
   audit_event: AuditEventTable;

@@ -158,6 +158,7 @@ export function useProfileWorld(
     realClock?: boolean;
     drives?: string[];
     beforeTest?: (pg: AuditWorld) => Promise<void>;
+    queueRedis?: 'own' | 'same';
     telemetry?: { memory: TelemetryMemory };
   } = {},
 ): () => ProfileWorld {

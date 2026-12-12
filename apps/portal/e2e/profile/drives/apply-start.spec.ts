@@ -67,6 +67,7 @@ test.describe('the start of an application', () => {
       'Personal details',
       'Service',
       'Education',
+      'Photo, signature and documents',
     ]);
     const summary = page.getByRole('complementary', { name: 'Your application' });
     for (const value of [NAME, 'CONLADYCON24', 'General', '₹170', '5 April 2024, 11:59 pm']) {

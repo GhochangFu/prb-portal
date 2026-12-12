@@ -55,6 +55,8 @@ const DRAFT_KEYS = [
   'sections',
   'eligibility',
   'fee',
+  'uploads',
+  'files',
 ].sort();
 
 // A new account CAND(1995-06-15, male, UR, IN-WB).

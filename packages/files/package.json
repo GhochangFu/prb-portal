@@ -1,0 +1,50 @@
+{
+  "name": "@prb/files",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./pure": {
+      "types": "./dist/pure.d.ts",
+      "default": "./dist/pure.js"
+    },
+    "./jobs": {
+      "types": "./dist/jobs/index.d.ts",
+      "default": "./dist/jobs/index.js"
+    },
+    "./test-support": {
+      "types": "./dist/test-support/index.d.ts",
+      "default": "./dist/test-support/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm run build && vitest run --coverage",
+    "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/s3-request-presigner": "3.1179.0",
+    "@prb/audit": "workspace:*",
+    "@prb/config": "workspace:*",
+    "jpeg-js": "0.4.4",
+    "kysely": "^0.29.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@prb/test-world": "workspace:*",
+    "@prb/testing": "workspace:*",
+    "sharp": "0.35.5"
+  }
+}

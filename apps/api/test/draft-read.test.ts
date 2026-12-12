@@ -108,8 +108,16 @@ describe('the read of an application draft', () => {
         expect(field.label.bn).toBe(field.label.bn.normalize('NFC'));
         expect(raw.includes(Buffer.from(field.label.bn))).toBe(true);
       }
-      // No part of the configuration other than the form.
-      const rest = Object.fromEntries(Object.entries(view).filter(([key]) => key !== 'form'));
+      // No part of the configuration other than the form and the upload limits (R1-15).
+      const rest = Object.fromEntries(
+        Object.entries(view).filter(([key]) => !['form', 'uploads', 'files'].includes(key)),
+      );
+      const files = view.files as { slot: string; state: string }[];
+      expect(files.map((file) => file.slot).slice(0, 2), code).toEqual(['photo', 'signature']);
+      expect(
+        files.every((file) => file.state === 'missing'),
+        code,
+      ).toBe(true);
       for (const key of keysOf(rest)) expect(FORBIDDEN_KEYS, `${code} ${key}`).not.toContain(key);
       const fee = view.fee as Record<string, unknown> | null;
       if (fee !== null) expect(Object.keys(fee)).toEqual(['onlinePaise']);

@@ -19,6 +19,7 @@
     "@prb/application": "workspace:*",
     "@prb/drives": "workspace:*",
     "@prb/eligibility": "workspace:*",
+    "@prb/files": "workspace:*",
     "@prb/profile": "workspace:*",
     "@prb/ui": "workspace:*",
     "next": "^16.4.6",

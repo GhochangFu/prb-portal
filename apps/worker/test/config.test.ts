@@ -108,6 +108,7 @@ describe('loadWorkerConfig', () => {
         allowFakeSenders: false,
         smtpRequireTls: false,
       },
+      files: null,
       telemetry: loadTelemetryConfig(env()),
     });
     for (const days of [1, 3650, 36500]) {

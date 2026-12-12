@@ -364,10 +364,12 @@ describe('the frame of the application page', () => {
     ]);
     const steps = view.getByRole('navigation', { name: 'Steps of the application' });
     const items = within(steps).getAllByRole('listitem');
+    // The sections, then the upload step (R1-15).
     expect(items.map((item) => item.querySelector('.rb-vstep-name')?.textContent)).toEqual([
       'Personal details',
       'Service',
       'Education',
+      'Photo, signature and documents',
     ]);
     expect(items[0]?.getAttribute('aria-current')).toBe('step');
     // The current section has no link; each other section has its link.
@@ -378,6 +380,7 @@ describe('the frame of the application page', () => {
     ).toEqual([
       '/drives/wbp_cons_2024/apply?section=service',
       '/drives/wbp_cons_2024/apply?section=education',
+      '/drives/wbp_cons_2024/apply?section=uploads',
     ]);
     const summary = view.getByRole('complementary');
     for (const value of ['CONLADYCON24', 'General', '₹170', '5 April 2024, 11:59 pm']) {
@@ -411,9 +414,10 @@ describe('the frame of the application page', () => {
         sections: sections.map((section) => ({ ...section, state: 'complete' as const })),
       }),
     });
+    // Each section complete: the upload step (R1-15).
     view = show(await applyPage('en', CODE, undefined));
     current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
-    expect(current?.textContent).toBe('Education');
+    expect(current?.textContent).toBe('Photo, signature and documents');
     // A section that is complete shows "Completed".
     expect(view.container.textContent).toContain('Completed');
   });
@@ -429,7 +433,7 @@ describe('the frame of the application page', () => {
       within(steps)
         .getAllByRole('listitem')
         .map((item) => item.querySelector('.rb-vstep-name')?.textContent),
-    ).toEqual(['ব্যক্তিগত তথ্য', 'পরিষেবা', 'শিক্ষা']);
+    ).toEqual(['ব্যক্তিগত তথ্য', 'পরিষেবা', 'শিক্ষা', 'ছবি, স্বাক্ষর ও নথি']);
     expect(view.getByRole('complementary').textContent).toContain('সাধারণ');
     expect(view.getByRole('complementary').textContent).toContain('₹১৭০');
   });

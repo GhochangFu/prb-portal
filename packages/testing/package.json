@@ -22,13 +22,13 @@
     "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1179.0",
     "@testcontainers/postgresql": "^12.2.2",
     "@testcontainers/redis": "^12.2.2",
     "ioredis": "^6.1.0",
     "testcontainers": "^12.2.2"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "3.1179.0",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1"
   }

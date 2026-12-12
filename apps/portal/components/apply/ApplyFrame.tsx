@@ -1,8 +1,9 @@
 // The frame of the application page (R1-14 planner decision P12, ux §5.2): the breadcrumb, the
-// drive name as the only h1, the sections of the configuration on the left, the section in the
-// middle and the summary on the right. It uses the CSS classes of FormStepFrame of @prb/ui, whose
-// 5 fixed steps do not fit the sections of a drive (owner question OQ4). On a phone the CSS hides
-// the list of the sections and shows 1 progress line (a native progress element).
+// drive name as the only h1, the sections of the configuration and the upload step (R1-15) on the
+// left, the current step in the middle and the summary on the right. It uses the CSS classes of
+// FormStepFrame of @prb/ui, whose 5 fixed steps do not fit the sections of a drive (owner question
+// OQ4). On a phone the CSS hides the list of the steps and shows 1 progress line (a native
+// progress element).
 import type { DraftView, SectionState } from '@prb/application/form';
 import { PROFILE_FIELDS } from '@prb/eligibility';
 import {
@@ -17,7 +18,7 @@ import {
   type MessageKey,
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
-import { sectionHref } from '../../lib/drive-paths';
+import { UPLOADS_STEP, sectionHref } from '../../lib/drive-paths';
 import { displayValue } from './display';
 
 const STATE_KEYS: Readonly<Record<SectionState, MessageKey>> = {
@@ -26,18 +27,35 @@ const STATE_KEYS: Readonly<Record<SectionState, MessageKey>> = {
   not_started: 'frame.notStarted',
 };
 
-/** The current section: the section of the query, else the first section that is not complete,
- *  else the last section. */
+/**
+ * The current step: the query value when it is a section ID or 'uploads'; else the first section
+ * that is not complete; else 'uploads'.
+ */
 export function currentSectionOf(view: DraftView, sectionParam: string | undefined): string {
   const ids = view.form.sections.map((section) => section.id);
-  if (sectionParam !== undefined && ids.includes(sectionParam)) return sectionParam;
+  if (sectionParam !== undefined && (ids.includes(sectionParam) || sectionParam === UPLOADS_STEP)) {
+    return sectionParam;
+  }
   const open = view.sections.find((section) => section.state !== 'complete');
-  return open?.id ?? ids[ids.length - 1] ?? '';
+  return open?.id ?? UPLOADS_STEP;
 }
 
-/** The state of a section of the view. */
+/** The state of a section of the view, or of the upload step (from the files of the view). */
 export function stateOf(view: DraftView, sectionId: string): SectionState {
+  if (sectionId === UPLOADS_STEP) {
+    const checked = view.files.filter((file) => file.state === 'checked').length;
+    if (checked === view.files.length) return 'complete';
+    return checked === 0 ? 'not_started' : 'incomplete';
+  }
   return view.sections.find((section) => section.id === sectionId)?.state ?? 'not_started';
+}
+
+/** The steps of the page: the sections of the form, then the upload step. */
+export function stepsOf(view: DraftView, lang: Lang): { id: string; title: string }[] {
+  return [
+    ...view.form.sections.map((section) => ({ id: section.id, title: section.title[lang] })),
+    { id: UPLOADS_STEP, title: t(lang, 'upload.stepTitle') },
+  ];
 }
 
 export interface ApplyFrameProps {
@@ -49,13 +67,13 @@ export interface ApplyFrameProps {
 
 export function ApplyFrame({ lang, view, current, children }: ApplyFrameProps): ReactElement {
   const name = view.names[lang];
-  const sections = view.form.sections;
+  const steps = stepsOf(view, lang);
   const index = Math.max(
     0,
-    sections.findIndex((section) => section.id === current),
+    steps.findIndex((step) => step.id === current),
   );
   const n = formatNumber(index + 1, lang);
-  const total = formatNumber(sections.length, lang);
+  const total = formatNumber(steps.length, lang);
   const stepOf = t(lang, 'frame.stepOf', { n, total });
   const categoryField = view.form.fields.find((field) => field.id === PROFILE_FIELDS.category);
   const category =
@@ -78,11 +96,11 @@ export function ApplyFrame({ lang, view, current, children }: ApplyFrameProps): 
       <div className="rb-app">
         <nav className="rb-vsteps-wrap rb-sr-narrow" aria-label={t(lang, 'apply.steps')}>
           <ol className="rb-vsteps">
-            {sections.map((section, i) => {
+            {steps.map((section, i) => {
               const state = stateOf(view, section.id);
               const isCurrent = section.id === current;
               const look = isCurrent ? 'current' : state === 'complete' ? 'done' : 'upcoming';
-              const title = section.title[lang];
+              const title = section.title;
               return (
                 <li
                   key={section.id}
@@ -114,11 +132,11 @@ export function ApplyFrame({ lang, view, current, children }: ApplyFrameProps): 
                 {t(lang, 'frame.progress', {
                   n,
                   total,
-                  step: sections[index]?.title[lang] ?? '',
+                  step: steps[index]?.title ?? '',
                 })}
               </strong>
             </p>
-            <progress max={sections.length} value={index + 1} aria-label={stepOf}>
+            <progress max={steps.length} value={index + 1} aria-label={stepOf}>
               {stepOf}
             </progress>
           </div>

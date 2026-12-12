@@ -1,7 +1,8 @@
 // Each error response is { error, requestId } and shows no technical detail (design §16). Only
 // profile_invalid (R1-12) also has fields: the path and the code of each field that fails.
 // draft_invalid (R1-14) also has fields: the path, the field ID, the code and the params of each
-// field that fails. profile_incomplete (R1-14) also has missingSections.
+// field that fails. file_invalid (R1-15) also has code and params. profile_incomplete (R1-14)
+// also has missingSections.
 // invalid_state and version_in_progress (R1-29) also have 1 checked detail key.
 // A status of 500 or more gives 500 internal_error and an error log line, except a
 // CodedHttpException with status 503 and the code recheck_unavailable (R1-29) or
@@ -96,11 +97,26 @@ export type HttpErrorCode =
   | 'same_version' // 422
   | 'test_candidates_missing' // 422
   | 'test_candidates_failed' // 422
-  | 'recheck_unavailable'; // 503: the re-check port is not available
+  | 'recheck_unavailable' // 503: the re-check port is not available
+  // The codes of the uploads (R1-15).
+  | 'slot_not_found' // 404
+  | 'upload_not_found' // 404
+  | 'file_not_found' // 404
+  | 'document_not_needed' // 409
+  | 'upload_expired' // 409
+  | 'file_invalid' // 422: the body also has code and params
+  | 'too_many_uploads' // 429: with Retry-After
+  | 'storage_unavailable'; // 503: the file store does not answer; try again later
 
 // The detail keys of a coded error. The filter writes state only for invalid_state and version
 // only for version_in_progress, and only a value that passes its check.
 export type HttpErrorDetails = { state?: string; version?: number };
+
+// The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.
+export interface HttpFileError {
+  code: string;
+  params: Readonly<Record<string, string | number | readonly string[]>>;
+}
 
 // A field that fails: the path in the body and a fixed code. Never the value. draft_invalid
 // (R1-14) also gives the field ID and the params of the code (for example the limit).
@@ -112,16 +128,18 @@ export interface HttpFieldError {
 }
 
 // An HttpException with a fixed code. The filter writes this code for a status below
-// 500 and for the 2 kept 503 codes, and the header Retry-After (whole seconds) when
+// 500 and for the 3 kept 503 codes, and the header Retry-After (whole seconds) when
 // retryAfterSeconds is given. The code is never a text of a caller. The filter writes fields only
-// for profile_invalid and draft_invalid, missingSections only for profile_incomplete, and details
-// only for invalid_state and version_in_progress.
+// for profile_invalid and draft_invalid, missingSections only for profile_incomplete, details
+// only for invalid_state and version_in_progress, and file (code and params) only for
+// file_invalid.
 export class CodedHttpException extends HttpException {
   readonly code: HttpErrorCode;
   readonly retryAfterSeconds: number | undefined;
   readonly fields: readonly HttpFieldError[] | undefined;
   readonly missingSections: readonly string[] | undefined;
   readonly details: HttpErrorDetails | undefined;
+  readonly file: HttpFileError | undefined;
 
   constructor(
     status: number,
@@ -131,6 +149,7 @@ export class CodedHttpException extends HttpException {
       fields?: readonly HttpFieldError[];
       missingSections?: readonly string[];
       details?: HttpErrorDetails;
+      file?: HttpFileError;
     } = {},
   ) {
     super(code, status);
@@ -139,6 +158,7 @@ export class CodedHttpException extends HttpException {
     this.fields = options.fields;
     this.missingSections = options.missingSections;
     this.details = options.details;
+    this.file = options.file;
   }
 }
 
@@ -148,6 +168,8 @@ interface ErrorBody {
   missingSections?: string[];
   state?: string;
   version?: number;
+  code?: string;
+  params?: Record<string, string | number | string[]>;
   requestId: string;
 }
 
@@ -156,7 +178,57 @@ const STATE_FORM = /^[a-z_]{1,32}$/;
 // The coded errors with a status of 500 or more: a service that is down for a short time. The
 // caller can try again. recheck_unavailable (R1-29): the re-check port. drive_unavailable (R1-14
 // review): the database of the drive.
-const KEPT_503: readonly HttpErrorCode[] = ['recheck_unavailable', 'drive_unavailable'];
+const KEPT_503: readonly HttpErrorCode[] = [
+  'recheck_unavailable',
+  'drive_unavailable',
+  'storage_unavailable',
+];
+
+// The param keys that file_invalid can have. The filter drops any other key.
+const FILE_PARAM_KEYS: readonly string[] = [
+  'minBytes',
+  'maxBytes',
+  'sizeBytes',
+  'expectedBytes',
+  'widthPx',
+  'heightPx',
+  'expectedWidthPx',
+  'expectedHeightPx',
+  'expected',
+  'allowed',
+];
+
+const PARAM_TEXT = /^[a-z0-9/_.+-]{1,32}$/;
+const MAX_PARAM_NUMBER = 2 ** 31;
+const MAX_ALLOWED = 10;
+
+// The value of a param, or undefined when it is not safe: a whole number of 0 to 2^31, or for
+// expected and allowed a short text of a fixed form (allowed: at most 10 of them).
+function safeParam(key: string, value: unknown): string | number | string[] | undefined {
+  if (key === 'expected') {
+    return typeof value === 'string' && PARAM_TEXT.test(value) ? value : undefined;
+  }
+  if (key === 'allowed') {
+    const ok =
+      Array.isArray(value) &&
+      value.length <= MAX_ALLOWED &&
+      value.every((v) => typeof v === 'string' && PARAM_TEXT.test(v));
+    return ok ? [...(value as string[])] : undefined;
+  }
+  const ok =
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_PARAM_NUMBER;
+  return ok ? value : undefined;
+}
+
+function fileBodyOf(file: HttpFileError): Pick<ErrorBody, 'code' | 'params'> | undefined {
+  if (!STATE_FORM.test(file.code)) return undefined;
+  const params: Record<string, string | number | string[]> = {};
+  for (const key of FILE_PARAM_KEYS) {
+    const value = safeParam(key, file.params[key]);
+    if (value !== undefined) params[key] = value;
+  }
+  return { code: file.code, params };
+}
 
 function keepsCode(status: number, exception: unknown): boolean {
   if (status < 500) return true;
@@ -203,7 +275,7 @@ export class SafeErrorFilter implements ExceptionFilter {
     let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
     let fields: HttpFieldError[] | undefined;
     let missingSections: string[] | undefined;
-    let detail: Pick<ErrorBody, 'state' | 'version'> = {};
+    let detail: Pick<ErrorBody, 'state' | 'version' | 'code' | 'params'> = {};
     if (keepsCode(status, exception) && exception instanceof CodedHttpException) {
       error = exception.code;
       const seconds = exception.retryAfterSeconds;
@@ -226,6 +298,9 @@ export class SafeErrorFilter implements ExceptionFilter {
       ) {
         detail = { version };
       }
+    }
+    if (error === 'file_invalid' && exception instanceof CodedHttpException && status === 422) {
+      if (exception.file !== undefined) detail = fileBodyOf(exception.file) ?? {};
     }
     let body: ErrorBody = { error, ...detail, requestId };
     if (fields !== undefined) body = { error, fields, ...detail, requestId };

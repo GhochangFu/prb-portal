@@ -37,6 +37,7 @@
     "@prb/drives": "workspace:*",
     "@prb/duplicates": "workspace:*",
     "@prb/eligibility": "workspace:*",
+    "@prb/files": "workspace:*",
     "@prb/http": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/profile": "workspace:*",

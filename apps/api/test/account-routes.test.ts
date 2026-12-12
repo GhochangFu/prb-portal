@@ -91,6 +91,10 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/drives/:driveCode/application/sections/:sectionId',
   'PATCH /candidate/v1/drives/:driveCode/application/sections/:sectionId',
   'DELETE /candidate/v1/drives/:driveCode/application/sections/:sectionId',
+  // R1-15: the upload link of a file of the draft, the confirm of an upload, and the read link.
+  'POST /candidate/v1/drives/:driveCode/application/files',
+  'POST /candidate/v1/drives/:driveCode/application/files/:uploadId/confirm',
+  'GET /candidate/v1/drives/:driveCode/application/files/:slot/link',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -180,7 +184,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(42);
+    expect(routes).toHaveLength(45);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',

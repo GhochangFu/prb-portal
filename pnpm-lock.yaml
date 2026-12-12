@@ -88,6 +88,9 @@ importers:
       '@prb/eligibility':
         specifier: workspace:*
         version: link:../../packages/eligibility
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -364,6 +367,9 @@ importers:
       '@prb/eligibility':
         specifier: workspace:*
         version: link:../../packages/eligibility
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@prb/profile':
         specifier: workspace:*
         version: link:../../packages/profile
@@ -483,6 +489,9 @@ importers:
       '@prb/duplicates':
         specifier: workspace:*
         version: link:../../packages/duplicates
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -773,6 +782,40 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/files:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1179.0
+        version: 3.1179.0
+      '@aws-sdk/s3-request-presigner':
+        specifier: 3.1179.0
+        version: 3.1179.0
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@prb/config':
+        specifier: workspace:*
+        version: link:../config
+      jpeg-js:
+        specifier: 0.4.4
+        version: 0.4.4
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@prb/test-world':
+        specifier: workspace:*
+        version: link:../test-world
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../testing
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@24.19.4)
 
   packages/http:
     dependencies:
@@ -1096,6 +1139,9 @@ importers:
 
   packages/testing:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1179.0
+        version: 3.1179.0
       '@testcontainers/postgresql':
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
@@ -1109,9 +1155,6 @@ importers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
     devDependencies:
-      '@aws-sdk/client-s3':
-        specifier: 3.1179.0
-        version: 3.1179.0
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
@@ -1195,6 +1238,10 @@ packages:
 
   '@aws-sdk/nested-clients@3.998.5':
     resolution: {integrity: sha512-9w5mkwVLOuGqlJkPR1uhod6ZP+TOtaxrKtvK2pY9G/+FEx0e8wYRLIDeg30dYQjFDx27jHGSzEA+OaMqxeyTPg==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/s3-request-presigner@3.1179.0':
+    resolution: {integrity: sha512-OUqvPvN8TqllEhMuvglfxvTm9hgIR2WQX17aZsZUVZCwgt6xkZP2WsnYHrGB737+k5DDAZ/nPXJtT5Rt8chBjg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/signature-v4-multi-region@3.996.52':
@@ -3044,6 +3091,9 @@ packages:
     resolution: {integrity: sha512-RKYVTCjAnRthyJes037NX/IiqeidgN1xc3j1RjFfECFp28A1GVwK9nA+i0rJPaHqSZwygLzRnFlzUuHFoWWy+Q==}
     engines: {node: '>=6'}
 
+  jpeg-js@0.4.4:
+    resolution: {integrity: sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg==}
+
   js-tokens@10.0.2:
     resolution: {integrity: sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ==}
 
@@ -4313,6 +4363,15 @@ snapshots:
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
+  '@aws-sdk/s3-request-presigner@3.1179.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.2
+      '@aws-sdk/signature-v4-multi-region': 3.996.52
+      '@aws-sdk/types': 3.975.1
+      '@smithy/core': 3.41.1
+      '@smithy/types': 4.20.0
+      tslib: 2.9.1
+
   '@aws-sdk/signature-v4-multi-region@3.996.52':
     dependencies:
       '@aws-sdk/types': 3.975.1
@@ -4465,8 +4524,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.5':
     optionalDependencies:
@@ -6074,6 +6132,8 @@ snapshots:
 
   iterare@1.2.1: {}
 
+  jpeg-js@0.4.4: {}
+
   js-tokens@10.0.2: {}
 
   js-tokens@4.0.0: {}
@@ -6729,7 +6789,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.5
       '@img/sharp-win32-x64': 0.35.5
       '@types/node': 24.19.4
-    optional: true
 
   shebang-command@2.0.0:
     dependencies:

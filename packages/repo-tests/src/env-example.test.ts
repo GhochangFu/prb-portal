@@ -241,6 +241,13 @@ describe('.env.example', () => {
         'EMAIL_FROM',
         'SMS_DLT_ENTITY_ID',
         'NOTIFY_ALLOW_FAKE_SENDERS',
+        // R1-15: the file store of the dev stack.
+        'FILES_S3_BUCKET',
+        'FILES_S3_ENDPOINT',
+        'FILES_S3_PUBLIC_ENDPOINT',
+        'FILES_S3_REGION',
+        'FILES_S3_ACCESS_KEY_ID',
+        'FILES_S3_SECRET_ACCESS_KEY',
         ...NEW_OTHER,
         ...STAFF_OTHER,
       ].sort(),

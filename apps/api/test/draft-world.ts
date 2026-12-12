@@ -8,6 +8,7 @@
 // It also has the values of the conventions of the test-case file and the helpers of the draft
 // routes. After each change of the clock, log in again.
 import { createDriveDatabase } from '@prb/db';
+import type { TelemetryMemory } from '@prb/telemetry';
 import { driveDb, withAdmin, withLogin, MIGRATOR } from '@prb/test-world';
 import type pg from 'pg';
 import request from 'supertest';
@@ -206,7 +207,9 @@ export async function driveRows(
 }
 
 // The names of the drive databases of the server.
-async function driveDatabases(w: ProfileWorld | { pg: ProfileWorld['pg'] }): Promise<string[]> {
+export async function driveDatabases(
+  w: ProfileWorld | { pg: ProfileWorld['pg'] },
+): Promise<string[]> {
   return withAdmin(w.pg, 'postgres', async (c) => {
     const result = await c.query<{ datname: string }>(
       "select datname from pg_database where datname like 'prb\\_drive\\_%' order by datname",
@@ -466,10 +469,14 @@ export function saverOf(c: ApiApp, cookie: string, code: string): DraftSaver {
 
 // Registers the hooks of the test file (see useDriveListWorld). Before each test: no draft in a
 // drive database, and the watermark of the audit tables of each drive database.
-export function useDraftWorld(): () => ProfileWorld {
+// telemetry (R1-15): the memory of the spans of the apps (see useAccountWorld).
+export function useDraftWorld(
+  options: { telemetry?: { memory: TelemetryMemory }; queueRedis?: 'own' | 'same' } = {},
+): () => ProfileWorld {
   const saved = process.env.CENTRAL_DATABASE_URL;
   let pgWorld: ProfileWorld['pg'] | undefined;
   const world = useDriveListWorld({
+    ...options,
     beforeTest(pg) {
       pgWorld = pg;
       process.env.CENTRAL_DATABASE_URL = pg.appUrl;

@@ -4,7 +4,15 @@ export { sha256Hex } from './sha256.js';
 export { encodeUtf8 } from './utf8.js';
 export { loadDriveConfig, loadDriveConfigText } from './loader.js';
 export type { Json } from './json.js';
-export type { DriveConfigResult, DriveFacts, EditWindowFacts } from './types.js';
+export type {
+  DocumentUploadRule,
+  DriveConfigResult,
+  DriveFacts,
+  EditWindowFacts,
+  ImageUploadRule,
+  UploadFacts,
+} from './types.js';
+export { LEGACY_UPLOADS, documentUploadRule } from './uploads.js';
 export { compareDriveConfigs } from './compare.js';
 export type { CompareResult, ConfigChange } from './compare.js';
 export { describeConfigChanges } from './compare-view.js';
