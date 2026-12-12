@@ -5,8 +5,9 @@
 // type and the size. An error of a check shows at once and sends no request. Then useUpload sends
 // the file. There is no "Remove" (L7): a new file replaces the old one.
 import type { DraftFile, SlotLimits } from '@prb/application/form';
-import { FileUpload, type Lang } from '@prb/ui';
+import { FileUpload, t, type Lang } from '@prb/ui';
 import { useEffect, useRef, useState, type FocusEvent, type ReactElement } from 'react';
+import { useAnnounce } from '../ApplyLive';
 import { CropDialog, drawCrop, type CropSource } from './CropDialog';
 import type { CropState } from './crop-math';
 import { encodeWithinLimits } from './encode';
@@ -81,8 +82,16 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     setVersion,
     onChecked,
   });
+  const announce = useAnnounce();
   const box = useRef<HTMLDivElement>(null);
   const [source, setSource] = useState<ImageBitmap | undefined>(undefined);
+  // The bitmap of the crop dialog: it is closed before another one takes its place.
+  const shown = useRef<ImageBitmap | undefined>(undefined);
+  // True from the choice of a picture to the end of its confirm (the read of the source, the crop
+  // dialog and the JPEG of the browser): a new choice then is not taken, and the field says why
+  // (owner fix 2d). The state shows the text; the ref answers at once.
+  const [busy, setBusy] = useState(false);
+  const busyNow = useRef(false);
   // The blob: URL of the last crop of this page.
   const [cropped, setCropped] = useState<string | undefined>(undefined);
   // The focus goes to the chooser after the dialog closes.
@@ -98,8 +107,10 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     [cropped],
   );
 
-  // A failed upload or a refused file: no picture of it shows next to the error (owner fix 2c).
-  // A checked file of the server still shows (FilePreview reads its link).
+  // A failed upload or a refused file: no picture of it shows next to the error (owner fix 2c),
+  // from the render of the error on. A checked file of the server still shows (FilePreview reads
+  // its link). The effect then forgets the crop.
+  const shownCrop = upload.state === 'error' ? undefined : cropped;
   useEffect(() => {
     if (upload.state === 'error') setCropped(undefined);
   }, [upload.state]);
@@ -129,6 +140,17 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     if (here) chooser()?.focus();
   }, [upload.state]);
 
+  const setBusyNow = (next: boolean): void => {
+    busyNow.current = next;
+    setBusy(next);
+  };
+
+  const showSource = (bitmap: ImageBitmap | undefined): void => {
+    if (shown.current !== undefined && shown.current !== bitmap) shown.current.close();
+    shown.current = bitmap;
+    setSource(bitmap);
+  };
+
   const openCrop = async (chosen: File): Promise<void> => {
     const limits = file.limits;
     const first = checkImageSource(limits, {
@@ -138,6 +160,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
       heightPx: limits.heightPx ?? 0,
     });
     if (first !== null) {
+      setBusyNow(false);
       upload.refuse(first, chosen.size);
       return;
     }
@@ -145,6 +168,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     try {
       bitmap = await createImageBitmap(chosen);
     } catch {
+      setBusyNow(false);
       upload.refuse('unreadable');
       return;
     }
@@ -156,10 +180,11 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     });
     if (code !== null) {
       bitmap.close();
+      setBusyNow(false);
       upload.refuse(code, chosen.size);
       return;
     }
-    setSource(bitmap);
+    showSource(bitmap);
   };
 
   const onChoose = (chosen: File): void => {
@@ -172,18 +197,29 @@ export function UploadField(props: UploadFieldProps): ReactElement {
       else upload.refuse(code, chosen.size);
       return;
     }
-    void openCrop(chosen);
+    if (busyNow.current) {
+      // A picture is prepared: this file is not taken, and the field says so.
+      announce(t(lang, 'upload.preparing', { title }));
+      return;
+    }
+    setBusyNow(true);
+    void openCrop(chosen).catch(() => {
+      setBusyNow(false);
+      upload.refuse('unreadable');
+    });
   };
 
   const onCancel = (): void => {
-    source?.close();
     focusAfter.current = true;
-    setSource(undefined);
+    showSource(undefined);
+    setBusyNow(false);
   };
 
   const onConfirm = (crop: CropState): void => {
     if (source === undefined) return;
     focusAfter.current = true;
+    // The bitmap is closed after the JPEG is made (finally), not here.
+    shown.current = undefined;
     setSource(undefined);
     void encodeCrop(source, crop, file.limits)
       .then((encoded) => {
@@ -201,6 +237,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
       })
       .finally(() => {
         source.close();
+        setBusyNow(false);
       });
   };
 
@@ -213,7 +250,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
 
   const hasPicture =
     kind !== 'document' &&
-    (cropped !== undefined || file.state === 'checked' || upload.state === 'done');
+    (shownCrop !== undefined || file.state === 'checked' || upload.state === 'done');
   const { widthPx, heightPx } = file.limits;
   // A missing file shows its error at the field until an upload of the field starts.
   const missingNow = missing !== undefined && upload.state === 'empty';
@@ -250,11 +287,14 @@ export function UploadField(props: UploadFieldProps): ReactElement {
               title={title}
               widthPx={widthPx}
               heightPx={heightPx}
-              src={cropped}
+              src={shownCrop}
             />
           ) : undefined
         }
       />
+      {busy && source === undefined ? (
+        <p className="rb-hint rb-upload-preparing">{t(lang, 'upload.preparing', { title })}</p>
+      ) : null}
       {source === undefined ||
       kind === 'document' ||
       widthPx === null ||

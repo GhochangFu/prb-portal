@@ -111,6 +111,7 @@
   "upload.crop.zoomIn": "বড় করুন",
   "upload.crop.zoomOut": "ছোট করুন",
   "upload.previewAlt": "আপনার আপলোড করা {title}",
+  "upload.preparing": "{title} তৈরি হচ্ছে। তৈরি না হওয়া পর্যন্ত অপেক্ষা করুন, তারপর আবার বেছে নিন।",
   "upload.error.type_not_allowed": "এই ধরনের ফাইল অনুমোদিত নয়।",
   "upload.error.too_small": "{title} অবশ্যই {min} কেবি থেকে {max} কেবি হতে হবে। আপনার ফাইল {size} কেবি।",
   "upload.error.too_large": "{title} অবশ্যই {min} কেবি থেকে {max} কেবি হতে হবে। আপনার ফাইল {size} কেবি।",

@@ -111,6 +111,7 @@
   "upload.crop.zoomIn": "Zoom in",
   "upload.crop.zoomOut": "Zoom out",
   "upload.previewAlt": "{title} that you uploaded",
+  "upload.preparing": "Preparing the {title}. Wait until it is ready, then choose again.",
   "upload.error.type_not_allowed": "This file type is not allowed.",
   "upload.error.too_small": "The {title} must be {min} KB to {max} KB. Your file is {size} KB.",
   "upload.error.too_large": "The {title} must be {min} KB to {max} KB. Your file is {size} KB.",

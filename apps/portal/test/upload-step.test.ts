@@ -663,9 +663,8 @@ describe('the upload step', () => {
     const status = () =>
       box(view.container, 'photo').querySelector('.rb-upload-preparing')?.textContent ?? null;
     // The source of the first choice is read slowly.
-    let readBitmap: (bitmap: { width: number; height: number; close: () => void }) => void = () =>
-      undefined;
     const first = { width: 1000, height: 1000, close: vi.fn() };
+    let readBitmap: (bitmap: typeof first) => void = () => undefined;
     const read = vi.fn(
       () =>
         new Promise<typeof first>((resolve) => {
