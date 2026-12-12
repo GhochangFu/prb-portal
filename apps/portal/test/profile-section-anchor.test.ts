@@ -42,13 +42,23 @@ describe('the section anchors of the profile page', () => {
 
   it('Cancel of an edit form goes back to the same section (English and Bengali)', () => {
     const en = render(
-      createElement(SectionForm, { lang: 'en', title: 'Address', save: saveFor('address') }, null),
+      createElement(SectionForm, {
+        lang: 'en',
+        title: 'Address',
+        save: saveFor('address'),
+        children: null,
+      }),
     );
     const enHrefs = [...en.container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(enHrefs).toContain('/profile#address');
     cleanup();
     const bn = render(
-      createElement(SectionForm, { lang: 'bn', title: 'ঠিকানা', save: saveFor('address') }, null),
+      createElement(SectionForm, {
+        lang: 'bn',
+        title: 'ঠিকানা',
+        save: saveFor('address'),
+        children: null,
+      }),
     );
     const bnHrefs = [...bn.container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(bnHrefs).toContain('/bn/profile#address');
