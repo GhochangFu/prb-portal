@@ -371,6 +371,44 @@ describe('the confirm of an upload', () => {
     expect(await driveEvents(w, DBW, 'application.file_added')).toHaveLength(1);
   });
 
+  it('TC-R1-15-28 after 1800 s a checked, replaced or refused upload still gives its answer', async () => {
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    const p1 = await withDraft(w, c, P1);
+    // L0 checked at T1, then replaced by L at T1 + 1800 s. L3 refused at T1.
+    const L0 = await linkAndPut(c, p1.cookie, DBW, 'photo', F1);
+    expect((await confirm(c, p1.cookie, DBW, L0.uploadId, 1)).status).toBe(200);
+    const L = await linkAndPut(c, p1.cookie, DBW, 'photo', F2);
+    const L3 = linkOf(await link(c, p1.cookie, DBW, 'photo', F1));
+    await rootPut(keyOf(L3), F2, 'image/jpeg');
+    expectFileInvalid(await confirm(c, p1.cookie, DBW, L3.uploadId, 2), 'checksum_mismatch');
+
+    setClock(w, new Date(Date.parse(T1) + 1_800_000).toISOString());
+    let cookie = await w.login(c, p1.mobile, p1.password);
+    const at = await confirm(c, cookie, DBW, L.uploadId, 2);
+    expect(at.status, at.text).toBe(200);
+    expect(versionOf(at)).toBe(3);
+
+    setClock(w, new Date(Date.parse(T1) + 3_700_000).toISOString());
+    cookie = await w.login(c, p1.mobile, p1.password);
+    await expectNothingWritten(w, async () => {
+      const checked = await confirm(c, cookie, DBW, L.uploadId, 3);
+      expect(checked.status, checked.text).toBe(200);
+      expect(versionOf(checked)).toBe(3);
+      const replaced = await confirm(c, cookie, DBW, L0.uploadId, 3);
+      expect(replaced.status, replaced.text).toBe(200);
+      expect(versionOf(replaced)).toBe(3);
+      expectFileInvalid(await confirm(c, cookie, DBW, L3.uploadId, 3), 'checksum_mismatch');
+    });
+    const rows = await fileRows(DBW, p1.id);
+    expect(rows.map((row) => [row.upload_id, row.state])).toEqual([
+      [L0.uploadId, 'replaced'],
+      [L.uploadId, 'checked'],
+      [L3.uploadId, 'refused'],
+    ]);
+  });
+
   it('TC-R1-15-47 a document gets no print job', async () => {
     const w = world();
     setClock(w, T1);
