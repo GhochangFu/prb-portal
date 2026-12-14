@@ -78,6 +78,16 @@ describe('the filter parser of the audit view', () => {
     ] as const) {
       expect(list({ from, to }), from).toBeNull();
     }
+    // R1-28 gate run 3: a time after 9999-12-31T23:59:59.999Z (after the offset) gives null.
+    for (const [from, to] of [
+      ['9999-12-31T00:00Z', '9999-12-31T23:59:59.999-14:00'],
+      ['9999-12-31T20:00-05:00', '9999-12-31T23:00-05:00'],
+    ] as const) {
+      expect(list({ from, to }), to).toBeNull();
+    }
+    expect(
+      filterOf({ from: '9999-12-31T00:00Z', to: '9999-12-31T23:59:59.999Z' }).to.toISOString(),
+    ).toBe('9999-12-31T23:59:59.999Z');
     expect(
       filterOf({ from: '0001-01-01T00:00Z', to: '0001-01-02T00:00Z' }).from.toISOString(),
     ).toBe('0001-01-01T00:00:00.000Z');
