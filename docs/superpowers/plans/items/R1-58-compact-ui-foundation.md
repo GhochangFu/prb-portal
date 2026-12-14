@@ -52,55 +52,55 @@ Points that the reviewers of this item must check:
 
 The lead agent gave decisions 1 to 8 for this plan. The plan uses them. Where the plan differs, the row says so. The owner questions are at the end.
 
-| No. | Decision | Reason |
-| --- | --- | --- |
-| P1 | Scope class `rb-portal` on the `PortalShell` root. `portal.css` is the 4th import of `index.css`. | Lead decision 1; revamp §6.1, §12. |
-| P2 | The class `rb-compact` on the root of each new component sets the compact field and text sizes. Pages without the new components keep their sizes. The root font size stays 16 px (17 px in Bengali). | Lead decision 2; owner question OQ1. |
-| P3 | Full bar when the viewport is ≥ 1200 px and the text size is 90 or 100. With text size 120 the full bar needs ≥ 1440 px (1200 × 1.2). Below that: menu mode. A media query does not see the root font size, so `portal.css` has the full-bar rules in 2 blocks with equal declarations; a unit test compares the 2 blocks. | Lead decision 3; TC-R1-58-15; revamp §6.3 "With A+ the layout must not break". |
-| P4 | **Differs from lead decision 3 ("short name at tablet").** In menu mode at ≥ 768 px the bar shows the logo and the full Board name (2 languages). Below 768 px the name is visually hidden (the link keeps its name for a screen reader) and only the logo shows. | A short name is a new text that the design does not give. The full name fits at 768 px. TC-R1-58-18 wants only the logo on a phone. |
-| P5 | In the full bar, the 3 theme buttons show an icon shape (`rb-swatch`) and their text is visually hidden. The accessible names stay `Standard`, `Dark`, `High contrast`, and `textContent` stays the name. In the menu panel the text shows. Each button has `title` = its name. | With the texts, the items do not fit in 1 row at 1280 px (estimate in Task 3). Owner question OQ3. |
-| P6 | **Differs from TC-R1-58-13 (b) ("no menu button").** On a flow page (`flow`) in menu mode, the bar has 1 toggle with the existing text `shell.display` ("Text size and contrast"). It opens the panel with the 3 display groups. It has no class `rb-menu-btn` and there is no `nav`. | Lead decision 3 keeps the display controls on flow pages. On a phone they need a place that does not make the header high (W7). |
-| P7 | Signed out, the DOM order is `Sign up` (last item of the panel), then `Log in` (in the bar). | 1 DOM copy; on a phone the bar shows `Log in` and the menu holds `Sign up` (lead decision 3). The visual order is the DOM order. |
-| P8 | **Differs from lead decision 6 (state `done\|current\|notStarted\|locked`).** A step has `state: 'completed' \| 'inProgress' \| 'notStarted' \| 'locked'` and `current: boolean`. | TC-R1-58-28 (c) and defect W5: the current step can be completed. TC-R1-58-28 (d): 2 current steps must throw. |
-| P9 | The field grid uses `repeat(auto-fill, minmax(...))` with a column minimum of `15rem` and a highest column count of 3, 2 or 1 from the media queries at 1200 px and 768 px. | Proposal P3 of the test-case file gives `16rem`. With `16rem`, the real layout at 1200 px with a scroll bar gives 2 columns (252 px for each column). `15rem` gives 3 columns at 1200 px and 2 columns with A+ at 1280 px. |
-| P10 | The side column is `18.75rem` wide (300 px at size 100). | TC-R1-58-37 measures 300 px at size 100; rem makes A+ consistent (TC-R1-58-34). |
-| P11 | Buttons inside `rb-compact` have the input height (32 px desktop, 44 px phone). The header `Log out` button stays `rb-btn-sm` (40 px) on a desktop and is 44 px on a phone. | The design table has no button row; TC-R1-38-80 keeps `.rb-btn-sm` ≥ 40 px in `portal-shell`. |
-| P12 | Bengali inside `rb-compact`: label 13.5 px, body 15 px, help 12.5 px on a desktop; 15, 17, 14 px on a phone (English value + 1 px, as ux §8). | Without it the Bengali hint is 15 px (existing rule) and the body is 14 px. Owner question OQ4. |
-| P13 | The gallery gets `POST /display` (303 to `returnTo` with `size` and `theme` in the query) and `FixtureQuery.path`. | TC-R1-58-19 and TC-R1-58-21 click `A+` in the gallery and expect `data-text-size="120"`. Today the gallery has no such route. |
-| P14 | The eligibility result in the side column is a badge (`rb-badge rb-badge-success\|danger\|info`) with an icon. | Revamp §6.2 "rule \| result badge"; TC-R1-58-36. The R1-38 list (`EligibilityList`) keeps its words with icons. |
-| P15 | The Chromium path is `/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` (the lead wrote `chrome-linux`). | The folder on this machine. |
+| No. | Decision                                                                                                                                                                                                                                                                                                                   | Reason                                                                                                                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | Scope class `rb-portal` on the `PortalShell` root. `portal.css` is the 4th import of `index.css`.                                                                                                                                                                                                                          | Lead decision 1; revamp §6.1, §12.                                                                                                                                                                                         |
+| P2  | The class `rb-compact` on the root of each new component sets the compact field and text sizes. Pages without the new components keep their sizes. The root font size stays 16 px (17 px in Bengali).                                                                                                                      | Lead decision 2; owner question OQ1.                                                                                                                                                                                       |
+| P3  | Full bar when the viewport is ≥ 1200 px and the text size is 90 or 100. With text size 120 the full bar needs ≥ 1440 px (1200 × 1.2). Below that: menu mode. A media query does not see the root font size, so `portal.css` has the full-bar rules in 2 blocks with equal declarations; a unit test compares the 2 blocks. | Lead decision 3; TC-R1-58-15; revamp §6.3 "With A+ the layout must not break".                                                                                                                                             |
+| P4  | **Differs from lead decision 3 ("short name at tablet").** In menu mode at ≥ 768 px the bar shows the logo and the full Board name (2 languages). Below 768 px the name is visually hidden (the link keeps its name for a screen reader) and only the logo shows.                                                          | A short name is a new text that the design does not give. The full name fits at 768 px. TC-R1-58-18 wants only the logo on a phone.                                                                                        |
+| P5  | In the full bar, the 3 theme buttons show an icon shape (`rb-swatch`) and their text is visually hidden. The accessible names stay `Standard`, `Dark`, `High contrast`, and `textContent` stays the name. In the menu panel the text shows. Each button has `title` = its name.                                            | With the texts, the items do not fit in 1 row at 1280 px (estimate in Task 3). Owner question OQ3.                                                                                                                         |
+| P6  | **Differs from TC-R1-58-13 (b) ("no menu button").** On a flow page (`flow`) in menu mode, the bar has 1 toggle with the existing text `shell.display` ("Text size and contrast"). It opens the panel with the 3 display groups. It has no class `rb-menu-btn` and there is no `nav`.                                      | Lead decision 3 keeps the display controls on flow pages. On a phone they need a place that does not make the header high (W7).                                                                                            |
+| P7  | Signed out, the DOM order is `Sign up` (last item of the panel), then `Log in` (in the bar).                                                                                                                                                                                                                               | 1 DOM copy; on a phone the bar shows `Log in` and the menu holds `Sign up` (lead decision 3). The visual order is the DOM order.                                                                                           |
+| P8  | **Differs from lead decision 6 (state `done\|current\|notStarted\|locked`).** A step has `state: 'completed' \| 'inProgress' \| 'notStarted' \| 'locked'` and `current: boolean`.                                                                                                                                          | TC-R1-58-28 (c) and defect W5: the current step can be completed. TC-R1-58-28 (d): 2 current steps must throw.                                                                                                             |
+| P9  | The field grid uses `repeat(auto-fill, minmax(...))` with a column minimum of `15rem` and a highest column count of 3, 2 or 1 from the media queries at 1200 px and 768 px.                                                                                                                                                | Proposal P3 of the test-case file gives `16rem`. With `16rem`, the real layout at 1200 px with a scroll bar gives 2 columns (252 px for each column). `15rem` gives 3 columns at 1200 px and 2 columns with A+ at 1280 px. |
+| P10 | The side column is `18.75rem` wide (300 px at size 100).                                                                                                                                                                                                                                                                   | TC-R1-58-37 measures 300 px at size 100; rem makes A+ consistent (TC-R1-58-34).                                                                                                                                            |
+| P11 | Buttons inside `rb-compact` have the input height (32 px desktop, 44 px phone). The header `Log out` button stays `rb-btn-sm` (40 px) on a desktop and is 44 px on a phone.                                                                                                                                                | The design table has no button row; TC-R1-38-80 keeps `.rb-btn-sm` ≥ 40 px in `portal-shell`.                                                                                                                              |
+| P12 | Bengali inside `rb-compact`: label 13.5 px, body 15 px, help 12.5 px on a desktop; 15, 17, 14 px on a phone (English value + 1 px, as ux §8).                                                                                                                                                                              | Without it the Bengali hint is 15 px (existing rule) and the body is 14 px. Owner question OQ4.                                                                                                                            |
+| P13 | The gallery gets `POST /display` (303 to `returnTo` with `size` and `theme` in the query) and `FixtureQuery.path`.                                                                                                                                                                                                         | TC-R1-58-19 and TC-R1-58-21 click `A+` in the gallery and expect `data-text-size="120"`. Today the gallery has no such route.                                                                                              |
+| P14 | The eligibility result in the side column is a badge (`rb-badge rb-badge-success\|danger\|info`) with an icon.                                                                                                                                                                                                             | Revamp §6.2 "rule \| result badge"; TC-R1-58-36. The R1-38 list (`EligibilityList`) keeps its words with icons.                                                                                                            |
+| P15 | The Chromium path is `/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` (the lead wrote `chrome-linux`).                                                                                                                                                                                                               | The folder on this machine.                                                                                                                                                                                                |
 
 ## Changes to the test-case file (the lead agent makes them before the build)
 
-| TC | Change | Reason |
-| --- | --- | --- |
-| TC-R1-58-09, -10 | These are guard tests. They pass on the unchanged tree (Task 1) and stay green. They have no red state. | They prove "no change". |
-| TC-R1-58-13 (b) | "No `nav`, no `Menu` button; the logo link and the 3 display groups stay; 1 toggle `Text size and contrast`." | P6. |
-| TC-R1-58-17 | The signed-in account is `A1` of `apps/portal/e2e/profile/world.ts`: name `ANANYA MONDAL` and the registration number that the seed returns (not `WBPRB25R0412887`). In (4) the header shows the same name (the session has 1 name), the URL is `/bn/profile` and the link is `লগ আউট`. | The profile world makes the account; the header shows the session values. |
-| TC-R1-58-18 | "At `V768`: menu mode with the logo, the full Board name, `Menu` and `Log out`. At `V1200`: the full bar of TC-R1-58-14 and no `Menu`." | Lead decision 3 (full bar from 1200 px); question Q4 of the test-case file. |
-| TC-R1-58-19, -21 | The gallery route `POST /display` of P13 makes the redirect. | P13. |
-| TC-R1-58-24 | On `/log-in`: the footer bottom is equal to the document `scrollHeight`, and `scrollHeight` ≥ `innerHeight`. At `V1280` with `size=100` and `size=120` also `scrollHeight` = `innerHeight`. At `V390` the page can be higher than the screen (the footer has 12 links of 44 px), so only the first rule applies there. | A phone page with 44 px link targets is higher than 844 px at 120 %. |
-| TC-R1-58-25 | Each separator `\|` is a `span` with `aria-hidden="true"` inside the `dd`, after the value (`span.rb-strip-value`). | A `dl` cannot have a `span` child (axe `definition-list`). |
-| TC-R1-58-31 | `fieldSpan` also returns 3 for a type that it does not know. | A full row is the safe layout. |
-| TC-R1-58-34 | The column minimum is `15rem`. | P9. |
-| TC-R1-58-45 | `/log-in` is a flow page: it has 0 `navigation` named `Main`. The 4 landmarks are checked on `/` and `/profile`. | `isFlowPath` of `apps/portal/lib/account-paths.ts`. |
+| TC               | Change                                                                                                                                                                                                                                                                                                                 | Reason                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| TC-R1-58-09, -10 | These are guard tests. They pass on the unchanged tree (Task 1) and stay green. They have no red state.                                                                                                                                                                                                                | They prove "no change".                                                     |
+| TC-R1-58-13 (b)  | "No `nav`, no `Menu` button; the logo link and the 3 display groups stay; 1 toggle `Text size and contrast`."                                                                                                                                                                                                          | P6.                                                                         |
+| TC-R1-58-17      | The signed-in account is `A1` of `apps/portal/e2e/profile/world.ts`: name `ANANYA MONDAL` and the registration number that the seed returns (not `WBPRB25R0412887`). In (4) the header shows the same name (the session has 1 name), the URL is `/bn/profile` and the link is `লগ আউট`.                                | The profile world makes the account; the header shows the session values.   |
+| TC-R1-58-18      | "At `V768`: menu mode with the logo, the full Board name, `Menu` and `Log out`. At `V1200`: the full bar of TC-R1-58-14 and no `Menu`."                                                                                                                                                                                | Lead decision 3 (full bar from 1200 px); question Q4 of the test-case file. |
+| TC-R1-58-19, -21 | The gallery route `POST /display` of P13 makes the redirect.                                                                                                                                                                                                                                                           | P13.                                                                        |
+| TC-R1-58-24      | On `/log-in`: the footer bottom is equal to the document `scrollHeight`, and `scrollHeight` ≥ `innerHeight`. At `V1280` with `size=100` and `size=120` also `scrollHeight` = `innerHeight`. At `V390` the page can be higher than the screen (the footer has 12 links of 44 px), so only the first rule applies there. | A phone page with 44 px link targets is higher than 844 px at 120 %.        |
+| TC-R1-58-25      | Each separator `\|` is a `span` with `aria-hidden="true"` inside the `dd`, after the value (`span.rb-strip-value`).                                                                                                                                                                                                    | A `dl` cannot have a `span` child (axe `definition-list`).                  |
+| TC-R1-58-31      | `fieldSpan` also returns 3 for a type that it does not know.                                                                                                                                                                                                                                                           | A full row is the safe layout.                                              |
+| TC-R1-58-34      | The column minimum is `15rem`.                                                                                                                                                                                                                                                                                         | P9.                                                                         |
+| TC-R1-58-45      | `/log-in` is a flow page: it has 0 `navigation` named `Main`. The 4 landmarks are checked on `/` and `/profile`.                                                                                                                                                                                                       | `isFlowPath` of `apps/portal/lib/account-paths.ts`.                         |
 
 ## Changed existing tests (list them in the PR body, each with its design section)
 
-| Test | File | Change | Design |
-| --- | --- | --- | --- |
-| TC-R1-38-05 (import list) | `packages/ui/test/styles.test.ts` | `IMPORTS` = `['tokens.css', 'recipes.css', 'additions.css', 'portal.css']` | §6.1 scope |
-| TC-R1-38-42 (root, order) | `packages/ui/test/shell.test.tsx` | Root class `rb-root rb-portal`; children `['HEADER', 'MAIN', 'FOOTER']`; the first child of `header` is `a.rb-skip`; no `.rb-utility` | §6.1 header |
-| TC-R1-38-20 (a), (b), "utility bar comes first" | `packages/ui/test/shell.test.tsx` | New `PortalHeader` props; `nav.className` `rb-bar-nav`; `aria-controls` = id of the panel; account links in the order `Sign up`, `Log in`; (b) the only buttons are the 6 display buttons and the display toggle; the third test checks that the skip link is first and that the banner has no `.rb-utility` | §6.1 header |
-| TC-R1-38-21 (a), (b) | `packages/ui/test/shell.test.tsx` | The name and the registration number are in `.rb-bar-user`; `Log out` is in `.rb-bar-account` | §6.1 header |
-| TC-R1-38-24 | `packages/ui/test/shell.events.test.tsx` | `data-open` is on the panel; part (4) (display toggle) is removed from this test and stays covered for `UtilityBar` in a new test of the same ID with `render(<UtilityBar .../>)` | §6.1 phone |
-| TC-R1-38-74 (count) | `packages/ui/test/fixtures.test.ts`, `packages/ui/test/static-rules.test.ts`, `apps/ui-gallery/e2e/a11y.spec.ts` | 37 becomes 45; a 7th map `layoutFixtures` with 8 names; renders `(45 + 16 + 8) * PARAMS.length` | §11 row R1-58 |
-| TC-R1-38-77 (gallery) | `apps/ui-gallery/e2e/contrast.spec.ts` | The skip link, the language links and `A+` are found in `banner`, not in `.rb-utility`; `brandDeep` is `true` only for the skip link and the footer link | §6.1 header |
-| TC-R1-38-80 (utility part) | `apps/ui-gallery/e2e/components.spec.ts` | The last block reads `.rb-bar a, .rb-bar button`: each ≥ 24 x 24 px (was `.rb-utility`, 32 px) | §6.3 |
-| "Harbor Fog header" | `apps/ui-gallery/e2e/components.spec.ts` | For `portal-shell`: `.rb-wave` 16 px (TC-R1-58-16). The 46 px check stays, on `.rb-header` of `console-shell` | D2 |
-| TC-R1-38-31 (a) | `apps/portal/e2e/shell.spec.ts` | Last part: the 3 size buttons are hidden; after a click on `Menu` they are visible | §6.1 phone |
-| TC-R1-38-75, -76, -83 (portal) | `apps/portal/e2e/a11y.spec.ts` | `openDisplay` is removed; the display buttons are used after `openMenu` | §6.1 phone |
-| TC-R1-38-77 (portal) | `apps/portal/e2e/a11y.spec.ts` | `English` and `বাংলা`: the colour is the link colour on the header surface with the same minimum contrast; the skip link and the footer link keep `on-brand-deep` on `brand-deep` | §6.1 header |
+| Test                                            | File                                                                                                             | Change                                                                                                                                                                                                                                                                                                       | Design        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| TC-R1-38-05 (import list)                       | `packages/ui/test/styles.test.ts`                                                                                | `IMPORTS` = `['tokens.css', 'recipes.css', 'additions.css', 'portal.css']`                                                                                                                                                                                                                                   | §6.1 scope    |
+| TC-R1-38-42 (root, order)                       | `packages/ui/test/shell.test.tsx`                                                                                | Root class `rb-root rb-portal`; children `['HEADER', 'MAIN', 'FOOTER']`; the first child of `header` is `a.rb-skip`; no `.rb-utility`                                                                                                                                                                        | §6.1 header   |
+| TC-R1-38-20 (a), (b), "utility bar comes first" | `packages/ui/test/shell.test.tsx`                                                                                | New `PortalHeader` props; `nav.className` `rb-bar-nav`; `aria-controls` = id of the panel; account links in the order `Sign up`, `Log in`; (b) the only buttons are the 6 display buttons and the display toggle; the third test checks that the skip link is first and that the banner has no `.rb-utility` | §6.1 header   |
+| TC-R1-38-21 (a), (b)                            | `packages/ui/test/shell.test.tsx`                                                                                | The name and the registration number are in `.rb-bar-user`; `Log out` is in `.rb-bar-account`                                                                                                                                                                                                                | §6.1 header   |
+| TC-R1-38-24                                     | `packages/ui/test/shell.events.test.tsx`                                                                         | `data-open` is on the panel; part (4) (display toggle) is removed from this test and stays covered for `UtilityBar` in a new test of the same ID with `render(<UtilityBar .../>)`                                                                                                                            | §6.1 phone    |
+| TC-R1-38-74 (count)                             | `packages/ui/test/fixtures.test.ts`, `packages/ui/test/static-rules.test.ts`, `apps/ui-gallery/e2e/a11y.spec.ts` | 37 becomes 45; a 7th map `layoutFixtures` with 8 names; renders `(45 + 16 + 8) * PARAMS.length`                                                                                                                                                                                                              | §11 row R1-58 |
+| TC-R1-38-77 (gallery)                           | `apps/ui-gallery/e2e/contrast.spec.ts`                                                                           | The skip link, the language links and `A+` are found in `banner`, not in `.rb-utility`; `brandDeep` is `true` only for the skip link and the footer link                                                                                                                                                     | §6.1 header   |
+| TC-R1-38-80 (utility part)                      | `apps/ui-gallery/e2e/components.spec.ts`                                                                         | The last block reads `.rb-bar a, .rb-bar button`: each ≥ 24 x 24 px (was `.rb-utility`, 32 px)                                                                                                                                                                                                               | §6.3          |
+| "Harbor Fog header"                             | `apps/ui-gallery/e2e/components.spec.ts`                                                                         | For `portal-shell`: `.rb-wave` 16 px (TC-R1-58-16). The 46 px check stays, on `.rb-header` of `console-shell`                                                                                                                                                                                                | D2            |
+| TC-R1-38-31 (a)                                 | `apps/portal/e2e/shell.spec.ts`                                                                                  | Last part: the 3 size buttons are hidden; after a click on `Menu` they are visible                                                                                                                                                                                                                           | §6.1 phone    |
+| TC-R1-38-75, -76, -83 (portal)                  | `apps/portal/e2e/a11y.spec.ts`                                                                                   | `openDisplay` is removed; the display buttons are used after `openMenu`                                                                                                                                                                                                                                      | §6.1 phone    |
+| TC-R1-38-77 (portal)                            | `apps/portal/e2e/a11y.spec.ts`                                                                                   | `English` and `বাংলা`: the colour is the link colour on the header surface with the same minimum contrast; the skip link and the footer link keep `on-brand-deep` on `brand-deep`                                                                                                                            | §6.1 header   |
 
 `packages/ui/test/header-waves.test.ts` does not change (the recipes and the console keep 46 px).
 
@@ -161,14 +161,14 @@ docs/design-system/OWNER-DECISIONS.md, docs/ux/README.md, the revamp design §6.
 
 Tasks 1 to 6 are in this order. Tasks 7 to 11 change the same files (`portal.css`, `fixtures/layout.tsx`, `layout/index.ts`, the 3 fixture counts), so run them one after the other. Task 12 and Task 13 can run at the same time after Task 11. Task 14 is last.
 
-| Task | Fixtures after the task | Maps `[4, 6, 1, 9, 15, 2, n]` | Renders of TC-R1-38-82 |
-| --- | --- | --- | --- |
-| 1 to 6 | 37 | no 7th map | `(37 + 16) * PARAMS.length` |
-| 7 | 38 | n = 1 | `(38 + 16 + 1) * PARAMS.length` |
-| 8 | 39 | n = 2 | `(39 + 16 + 2) * PARAMS.length` |
-| 9 | 40 | n = 3 | `(40 + 16 + 3) * PARAMS.length` |
-| 10 | 43 | n = 6 | `(43 + 16 + 6) * PARAMS.length` |
-| 11 | 45 | n = 8 | `(45 + 16 + 8) * PARAMS.length` |
+| Task   | Fixtures after the task | Maps `[4, 6, 1, 9, 15, 2, n]` | Renders of TC-R1-38-82          |
+| ------ | ----------------------- | ----------------------------- | ------------------------------- |
+| 1 to 6 | 37                      | no 7th map                    | `(37 + 16) * PARAMS.length`     |
+| 7      | 38                      | n = 1                         | `(38 + 16 + 1) * PARAMS.length` |
+| 8      | 39                      | n = 2                         | `(39 + 16 + 2) * PARAMS.length` |
+| 9      | 40                      | n = 3                         | `(40 + 16 + 3) * PARAMS.length` |
+| 10     | 43                      | n = 6                         | `(43 + 16 + 6) * PARAMS.length` |
+| 11     | 45                      | n = 8                         | `(45 + 16 + 8) * PARAMS.length` |
 
 Each of Tasks 7 to 11 sets the 3 new numbers in its `test(red)` commit (`fixtures.test.ts`, `static-rules.test.ts` with `layoutFixtures` in `BENGALI`, `apps/ui-gallery/e2e/a11y.spec.ts` with the new names in `BENGALI`).
 
@@ -205,6 +205,7 @@ If Docker is not available in the session, the projects `profile`, `account` and
 Do this task before any product change. These tests prove "no change", so they pass at once and have no red state. Commit them as `test(guard)`.
 
 **Files:**
+
 - Create: `apps/ui-gallery/e2e/sizes.ts`, `apps/ui-gallery/e2e/console-sizes.spec.ts`, `apps/ui-gallery/e2e/baseline/console-shell.json`
 - Create: `apps/console/e2e/sizes.ts`, `apps/console/e2e/sizes.spec.ts`, `apps/console/e2e/admin/sizes.spec.ts`, `apps/console/e2e/baseline/r1-58-sizes.json`
 - Create: `packages/ui/test/portal-scope.test.ts` (first `describe` only)
@@ -215,19 +216,19 @@ Do this task before any product change. These tests prove "no change", so they p
 // e2e/sizes.ts (the same file text in the 2 apps). Playwright sends the function text to the
 // page, so the function uses nothing from outside its body.
 export interface ShellSizes {
-  containerMax: string;          // getPropertyValue('--container-max') on .rb-root
-  controlH: string;              // '--control-h'
-  rootFontSize: string;          // font-size of .rb-root
-  rootClass: string;             // className of .rb-root
-  portalCount: number;           // number of .rb-portal elements
-  headerHeight: number;          // .rb-header box height
+  containerMax: string; // getPropertyValue('--container-max') on .rb-root
+  controlH: string; // '--control-h'
+  rootFontSize: string; // font-size of .rb-root
+  rootClass: string; // className of .rb-root
+  portalCount: number; // number of .rb-portal elements
+  headerHeight: number; // .rb-header box height
   headerPaddingBottom: string;
-  bannerHeight: number;          // header.rb-banner box height
-  mainPadding: string[];         // top, right, bottom, left of main#main
-  mainChildMaxWidth: string[];   // max-width of each child of .rb-console-main ([] if none)
+  bannerHeight: number; // header.rb-banner box height
+  mainPadding: string[]; // top, right, bottom, left of main#main
+  mainChildMaxWidth: string[]; // max-width of each child of .rb-console-main ([] if none)
   controls: { name: string; height: number; fontSize: string }[]; // each visible input, select, .rb-btn
-  labels: string[];              // font-size of each .rb-label
-  hints: string[];               // font-size of each .rb-hint
+  labels: string[]; // font-size of each .rb-label
+  hints: string[]; // font-size of each .rb-hint
 }
 export function readShellSizes(): ShellSizes;
 ```
@@ -243,7 +244,7 @@ export function readShellSizes(): ShellSizes;
     - No custom property of `tokens.css` starts with `--density-`, `--page-pad`, `--bar-`, `--wave-`, `--grid-col-` or `--side-col`.
     - The SHA-256 of `tokens.css`, of `recipes.css`, of `docs/design-system/tokens.json` and of `docs/design-system/components/bundle.css` is equal to a constant in the test. Compute the 4 constants now, on the unchanged files (`createHash('sha256')` of `node:crypto`).
 - [ ] **Step 3: Record the baselines and run.** Build the gallery and the console. Run each size spec 1 time with `R1_58_RECORD=1`, then 1 time without it.
-  Expected: the 2 baseline files exist; all tests PASS on the unchanged tree. If the `admin` project cannot run here (no Docker), record the dashboard part in CI: push the branch after this task with the spec in record mode off and the dashboard keys missing, and write in the PR body that the dashboard baseline comes from CI run of commit `<sha of this task>`. Do not write baseline values by hand.
+      Expected: the 2 baseline files exist; all tests PASS on the unchanged tree. If the `admin` project cannot run here (no Docker), record the dashboard part in CI: push the branch after this task with the spec in record mode off and the dashboard keys missing, and write in the PR body that the dashboard baseline comes from CI run of commit `<sha of this task>`. Do not write baseline values by hand.
 - [ ] **Step 4: Commit.**
 
 ```bash
@@ -256,6 +257,7 @@ git commit -m "test(guard): TC-R1-58-01, TC-R1-58-09, TC-R1-58-10 baselines on t
 ### Task 2: Portal scope and density tokens
 
 **Files:**
+
 - Create: `packages/ui/src/styles/portal.css`
 - Modify: `packages/ui/src/styles/index.css`, `packages/ui/src/shell/PortalShell.tsx:40`, `packages/ui/src/fixtures/types.ts`, `apps/ui-gallery/app/[fixture]/page.tsx`
 - Test: `packages/ui/test/portal-scope.test.ts`, `packages/ui/test/styles.test.ts`, `packages/ui/test/shell.test.tsx`
@@ -266,66 +268,91 @@ git commit -m "test(guard): TC-R1-58-01, TC-R1-58-09, TC-R1-58-10 baselines on t
 /* portal.css, first rules. Each value of the density table of revamp §6.3 is in rem. */
 .rb-portal {
   --container-max: 1320px;
-  --page-pad: 1.75rem;            /* 28 px */
+  --page-pad: 1.75rem; /* 28 px */
   --page-pad-y: 1rem;
-  --bar-h: 3.5rem;                /* 56 px */
+  --bar-h: 3.5rem; /* 56 px */
   --wave-h: 16px;
   --target-min: 24px;
   --grid-col-min: 15rem;
-  --side-col: 18.75rem;           /* 300 px */
-  --density-control-h: 2rem;      /* 32 px */
-  --density-gap-row: 0.625rem;    /* 10 px */
-  --density-gap-col: 0.875rem;    /* 14 px */
-  --density-card-pad: 0.875rem;   /* 14 px: in the range 12 to 16 px */
-  --density-label: 0.78125rem;    /* 12.5 px */
+  --side-col: 18.75rem; /* 300 px */
+  --density-control-h: 2rem; /* 32 px */
+  --density-gap-row: 0.625rem; /* 10 px */
+  --density-gap-col: 0.875rem; /* 14 px */
+  --density-card-pad: 0.875rem; /* 14 px: in the range 12 to 16 px */
+  --density-label: 0.78125rem; /* 12.5 px */
   --density-label-weight: 600;
-  --density-body: 0.875rem;       /* 14 px */
+  --density-body: 0.875rem; /* 14 px */
   --density-body-lh: 1.25rem;
-  --density-help: 0.71875rem;     /* 11.5 px */
+  --density-help: 0.71875rem; /* 11.5 px */
 }
 @media (max-width: 767px) {
   .rb-portal {
-    --page-pad: 1rem;                          /* 16 px */
+    --page-pad: 1rem; /* 16 px */
     --target-min: 44px;
-    --density-control-h: max(2.75rem, 44px);   /* 44 px, never less */
-    --density-gap-row: 0.75rem;                /* 12 px */
+    --density-control-h: max(2.75rem, 44px); /* 44 px, never less */
+    --density-gap-row: 0.75rem; /* 12 px */
     --density-gap-col: 0.75rem;
-    --density-card-pad: 0.75rem;               /* 12 px */
-    --density-label: 0.875rem;                 /* 14 px */
-    --density-body: 1rem;                      /* 16 px */
+    --density-card-pad: 0.75rem; /* 12 px */
+    --density-label: 0.875rem; /* 14 px */
+    --density-body: 1rem; /* 16 px */
     --density-body-lh: 1.5rem;
-    --density-help: 0.8125rem;                 /* 13 px */
+    --density-help: 0.8125rem; /* 13 px */
   }
 }
 /* P12: Bengali, English value + 1 px. */
 html[lang='bn'] .rb-portal {
-  --density-label: 0.84375rem; --density-body: 0.9375rem; --density-help: 0.78125rem;
+  --density-label: 0.84375rem;
+  --density-body: 0.9375rem;
+  --density-help: 0.78125rem;
 }
 @media (max-width: 767px) {
   html[lang='bn'] .rb-portal {
-    --density-label: 0.9375rem; --density-body: 1.0625rem; --density-help: 0.875rem;
+    --density-label: 0.9375rem;
+    --density-body: 1.0625rem;
+    --density-help: 0.875rem;
   }
 }
 /* The compact scope: the root of each layout-A component has the class rb-compact. */
-.rb-portal .rb-compact { font-size: var(--density-body); line-height: var(--density-body-lh); }
-.rb-portal .rb-compact .rb-field { gap: 0.25rem; margin: 0; }
+.rb-portal .rb-compact {
+  font-size: var(--density-body);
+  line-height: var(--density-body-lh);
+}
+.rb-portal .rb-compact .rb-field {
+  gap: 0.25rem;
+  margin: 0;
+}
 .rb-portal .rb-compact :is(.rb-label, .rb-legend) {
-  font-size: var(--density-label); line-height: 1rem; font-weight: var(--density-label-weight);
+  font-size: var(--density-label);
+  line-height: 1rem;
+  font-weight: var(--density-label-weight);
 }
 .rb-portal .rb-compact :is(.rb-hint, .rb-error-msg) {
-  font-size: var(--density-help); line-height: 1rem; margin: 0;
+  font-size: var(--density-help);
+  line-height: 1rem;
+  margin: 0;
 }
 /* More specific than the Bengali small-roles rule of additions.css (0,3,1). */
-html[lang='bn'] .rb-portal .rb-compact .rb-hint { font-size: var(--density-help); line-height: 1.125rem; }
+html[lang='bn'] .rb-portal .rb-compact .rb-hint {
+  font-size: var(--density-help);
+  line-height: 1.125rem;
+}
 .rb-portal .rb-compact :is(.rb-input, .rb-select, .rb-btn) {
   min-height: var(--density-control-h);
-  font-size: var(--density-body); line-height: 1.25rem;
+  font-size: var(--density-body);
+  line-height: 1.25rem;
 }
 .rb-portal .rb-compact :is(.rb-input, .rb-select) {
-  height: var(--density-control-h); padding-top: 0; padding-bottom: 0;
+  height: var(--density-control-h);
+  padding-top: 0;
+  padding-bottom: 0;
 }
-.rb-portal .rb-compact .rb-textarea { height: auto; min-height: 4rem; }
-.rb-portal .rb-compact .rb-btn { padding: 0 0.875rem; }
+.rb-portal .rb-compact .rb-textarea {
+  height: auto;
+  min-height: 4rem;
+}
+.rb-portal .rb-compact .rb-btn {
+  padding: 0 0.875rem;
+}
 ```
 
 ```ts
@@ -351,10 +378,10 @@ export interface FixtureEntry {
   - `styles.test.ts`: `IMPORTS` gets `'portal.css'` as the 4th name (test name keeps `TC-R1-38-05`; add `it('TC-R1-58-02 portal.css is the last import of index.css', ...)` that reads `index.css`).
   - `shell.test.tsx`, TC-R1-38-42: `expect(root.className).toBe('rb-root rb-portal')`.
 - [ ] **Step 2: Run and see the failure.**
-  Run: `corepack pnpm --filter @prb/ui exec vitest run test/portal-scope.test.ts test/styles.test.ts test/shell.test.tsx`
-  Expected: FAIL. `portal.css` does not exist (ENOENT); the import list has 3 names; the root class is `rb-root`.
+      Run: `corepack pnpm --filter @prb/ui exec vitest run test/portal-scope.test.ts test/styles.test.ts test/shell.test.tsx`
+      Expected: FAIL. `portal.css` does not exist (ENOENT); the import list has 3 names; the root class is `rb-root`.
 - [ ] **Step 3: Commit the red tests.** `git commit -m "test(red): TC-R1-58-02, TC-R1-58-03"`
-- [ ] **Step 4: Write the code.** Create `portal.css` with the rules of "Interfaces" (head comment: scope, source design, test file). Add `@import './portal.css';` as the 4th line of imports in `index.css` and name it in the comment. `PortalShell`: `<div className="rb-root rb-portal">`. `fixtures/types.ts` as above. Gallery page: the root is `<div className={entry.portal === true ? 'rb-root rb-portal' : 'rb-root'}>`; give `path: \`/${fixture}?${new URLSearchParams(<the defined entries of query>).toString()}\`` to `entry.render` (no `?` when the query is empty).
+- [ ] **Step 4: Write the code.** Create `portal.css` with the rules of "Interfaces" (head comment: scope, source design, test file). Add `@import './portal.css';` as the 4th line of imports in `index.css` and name it in the comment. `PortalShell`: `<div className="rb-root rb-portal">`. `fixtures/types.ts` as above. Gallery page: the root is `<div className={entry.portal === true ? 'rb-root rb-portal' : 'rb-root'}>`; give `path: \`/${fixture}?${new URLSearchParams(<the defined entries of query>).toString()}\``to`entry.render`(no`?` when the query is empty).
 - [ ] **Step 5: Run.** `corepack pnpm --filter @prb/ui exec vitest run` — Expected: PASS (all files).
 - [ ] **Step 6: Commit.** `git commit -m "feat(ui): portal scope rb-portal with the density tokens of layout A"`
 
@@ -365,6 +392,7 @@ export interface FixtureEntry {
 **Width estimate at 1280 px (content box 1224 px; 1209 px with a scroll bar), size 100, English:** logo 36 + 8; Board name in 3 lines of 16 px (2 lines English, 1 line Bengali) ≈ 140; nav 5 links at 13.5 px with 8 px side padding ≈ 430; text size 3 x 28 + 4 = 88; theme 3 x 28 + 4 = 88; language ≈ 106; name and registration number ≈ 160; `Log out` ≈ 76; 7 gaps of 10 = 70. Sum ≈ 1200. With the 3 theme texts (+128) it does not fit: this is the reason for P5. The estimate has a tolerance of about 10 %. **If TC-R1-58-14 shows that the items do not fit at `V1280`, or the extra check at `V1200` fails, use this fallback and no other: change the 2 full-bar conditions from 1200 px and 1440 px to 1280 px and 1536 px, and write it in the PR body as a difference from lead decision 3. Do not make a text smaller than 0.75rem. Do not cut a text.**
 
 **Files:**
+
 - Modify: `packages/ui/src/shell/PortalHeader.tsx`, `packages/ui/src/shell/PortalShell.tsx`, `packages/ui/src/styles/portal.css`, `packages/ui/src/fixtures/shell.tsx`, `apps/ui-gallery/e2e/helpers.ts`
 - Test: `packages/ui/test/portal-header.test.tsx` (new), `packages/ui/test/portal-scope.test.ts`, `packages/ui/test/shell.test.tsx`, `apps/ui-gallery/e2e/portal-frame.spec.ts` (new), `apps/ui-gallery/e2e/components.spec.ts`, `apps/ui-gallery/e2e/contrast.spec.ts`
 
@@ -394,38 +422,62 @@ Markup (signed in, not `flow`). The order is the order of TC-R1-58-11:
 ```html
 <header class="rb-banner">
   <a class="rb-skip" href="#main">Skip to main content</a>
-  <div class="rb-bar"><div class="rb-bar-in">
-    <a class="rb-brand" href="/">
-      <span class="rb-logo-plate"><img class="rb-logo" src="/logo/wbprb-logo.png" alt="" width="51" height="48"></span>
-      <span class="rb-brand-text">
-        <span class="rb-brand-name">West Bengal Police Recruitment Board</span>
-        <span class="rb-brand-name-bn rb-brand-sub" lang="bn">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span>
-      </span>
-    </a>
-    <!-- MenuButton (unchanged component): class "rb-btn rb-btn-secondary rb-btn-sm rb-menu-btn",
+  <div class="rb-bar">
+    <div class="rb-bar-in">
+      <a class="rb-brand" href="/">
+        <span class="rb-logo-plate"
+          ><img class="rb-logo" src="/logo/wbprb-logo.png" alt="" width="51" height="48"
+        /></span>
+        <span class="rb-brand-text">
+          <span class="rb-brand-name">West Bengal Police Recruitment Board</span>
+          <span class="rb-brand-name-bn rb-brand-sub" lang="bn">পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ</span>
+        </span>
+      </a>
+      <!-- MenuButton (unchanged component): class "rb-btn rb-btn-secondary rb-btn-sm rb-menu-btn",
          aria-expanded, aria-controls = id of the panel, hidden before hydration -->
-    <div class="rb-bar-panel" id="...">   <!-- data-open only after hydration (Task 4) -->
-      <nav class="rb-bar-nav" aria-label="Main"><a href="/dashboard" aria-current="page">Dashboard</a> ... 5 links</nav>
-      <form class="rb-display" method="post" action="/display">
-        <input type="hidden" name="returnTo" value="{path}">
-        <span class="rb-bar-set" role="group" aria-label="Text size">
-          <button type="submit" name="size" value="90" aria-pressed="false" aria-label="A- Smaller text">A-</button> ... A, A+
+      <div class="rb-bar-panel" id="...">
+        <!-- data-open only after hydration (Task 4) -->
+        <nav class="rb-bar-nav" aria-label="Main">
+          <a href="/dashboard" aria-current="page">Dashboard</a> ... 5 links
+        </nav>
+        <form class="rb-display" method="post" action="/display">
+          <input type="hidden" name="returnTo" value="{path}" />
+          <span class="rb-bar-set" role="group" aria-label="Text size">
+            <button
+              type="submit"
+              name="size"
+              value="90"
+              aria-pressed="false"
+              aria-label="A- Smaller text"
+            >
+              A-
+            </button>
+            ... A, A+
+          </span>
+          <span class="rb-bar-set rb-bar-theme" role="group" aria-label="Colour theme">
+            <button type="submit" name="theme" value="light" aria-pressed="true" title="Standard">
+              <span class="rb-swatch rb-swatch-light" aria-hidden="true"></span
+              ><span class="rb-bar-set-text">Standard</span>
+            </button>
+            ... Dark, High contrast
+          </span>
+        </form>
+        <span class="rb-bar-set rb-bar-lang" role="group" aria-label="Language">
+          <a href="{languageHref(path,'en')}" lang="en" hreflang="en" aria-current="true"
+            >English</a
+          >
+          <a href="{languageHref(path,'bn')}" lang="bn" hreflang="bn" class="rb-lang-bn">বাংলা</a>
         </span>
-        <span class="rb-bar-set rb-bar-theme" role="group" aria-label="Colour theme">
-          <button type="submit" name="theme" value="light" aria-pressed="true" title="Standard"><span class="rb-swatch rb-swatch-light" aria-hidden="true"></span><span class="rb-bar-set-text">Standard</span></button> ... Dark, High contrast
-        </span>
-      </form>
-      <span class="rb-bar-set rb-bar-lang" role="group" aria-label="Language">
-        <a href="{languageHref(path,'en')}" lang="en" hreflang="en" aria-current="true">English</a>
-        <a href="{languageHref(path,'bn')}" lang="bn" hreflang="bn" class="rb-lang-bn">বাংলা</a>
-      </span>
-      <div class="rb-bar-user">
-        <div class="rb-header-user-name">Ananya Mondal</div>
-        <div class="rb-header-user-id">Reg. no. <span class="rb-id">WBPRB25R0412887</span></div>
+        <div class="rb-bar-user">
+          <div class="rb-header-user-name">Ananya Mondal</div>
+          <div class="rb-header-user-id">Reg. no. <span class="rb-id">WBPRB25R0412887</span></div>
+        </div>
+      </div>
+      <div class="rb-bar-account">
+        <a class="rb-btn rb-btn-secondary rb-btn-sm" href="/log-out">Log out</a>
       </div>
     </div>
-    <div class="rb-bar-account"><a class="rb-btn rb-btn-secondary rb-btn-sm" href="/log-out">Log out</a></div>
-  </div></div>
+  </div>
   <div class="rb-wave"></div>
 </header>
 ```
@@ -437,52 +489,177 @@ Markup (signed in, not `flow`). The order is the order of TC-R1-58-11:
 CSS (add to `portal.css`; write each selector with `.rb-portal` first):
 
 ```css
-.rb-portal .rb-banner { position: relative; background: var(--surface); }
-.rb-portal .rb-skip { position: absolute; left: var(--page-pad); top: 0.5rem; z-index: 2; padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-base); background: var(--brand-deep); color: var(--on-brand-deep); }
-.rb-portal .rb-skip:hover { color: var(--on-brand-deep); }
-.rb-portal .rb-skip:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.rb-portal .rb-bar-in { max-width: var(--container-max); margin: 0 auto; padding: 0 var(--page-pad);
-  min-height: var(--bar-h); display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.625rem;
-  font-size: 0.8125rem; line-height: 1rem; }
-html[lang='bn'] .rb-portal .rb-bar-in { font-size: 0.875rem; line-height: 1.25rem; }
-.rb-portal .rb-brand { gap: 0.5rem; min-height: var(--target-min); min-width: var(--target-min); margin-right: auto; }
-.rb-portal .rb-logo { height: 2.25rem; }                       /* 36 px */
-.rb-portal .rb-brand-text { max-width: 9.5rem; }
-.rb-portal .rb-brand-name { font-size: 0.8125rem; line-height: 1rem; }
-.rb-portal .rb-brand-name-bn { font-size: 0.75rem; line-height: 1rem; }
-.rb-portal .rb-header-user-name, .rb-portal .rb-header-user-id { display: block; white-space: nowrap; font-size: inherit; }
-.rb-portal .rb-bar-set { display: inline-flex; align-items: center; gap: 0.125rem; }
-.rb-portal .rb-bar-set :is(a, button) { min-width: max(1.75rem, var(--target-min)); min-height: max(1.75rem, var(--target-min));
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; padding: 0 0.375rem;
-  border: var(--border-card) solid transparent; border-radius: var(--radius-base); background: none;
-  color: var(--primary-text); font: inherit; cursor: pointer; text-decoration: none; }
-.rb-portal .rb-bar-set [aria-pressed='true'] { background: var(--primary-soft); border-color: var(--primary); font-weight: 700; }
-.rb-portal .rb-bar-set [aria-current='true'] { color: var(--ink); font-weight: 700; text-decoration: underline; }
-.rb-portal .rb-swatch { width: 0.875rem; height: 0.875rem; border-radius: var(--radius-full); border: 1px solid currentColor; }
-.rb-portal .rb-swatch-dark { background: currentColor; }
-.rb-portal .rb-swatch-contrast { border-width: 4px; }
-.rb-portal .rb-wave { height: var(--wave-h);
-  --hf-waves-big: url("data:image/svg+xml,...");   /* the exact value of --hf-waves-big of recipes.css .rb-header */
-  background: var(--hf-waves-big) left bottom / 100% 100% no-repeat, var(--surface); }
-[data-theme='contrast'] .rb-portal .rb-wave { display: none; }
-[data-theme='contrast'] .rb-portal .rb-banner { border-bottom: var(--border-card) solid var(--line); }
+.rb-portal .rb-banner {
+  position: relative;
+  background: var(--surface);
+}
+.rb-portal .rb-skip {
+  position: absolute;
+  left: var(--page-pad);
+  top: 0.5rem;
+  z-index: 2;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-base);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-skip:hover {
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rb-portal .rb-bar-in {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 var(--page-pad);
+  min-height: var(--bar-h);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1rem;
+}
+html[lang='bn'] .rb-portal .rb-bar-in {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.rb-portal .rb-brand {
+  gap: 0.5rem;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  margin-right: auto;
+}
+.rb-portal .rb-logo {
+  height: 2.25rem;
+} /* 36 px */
+.rb-portal .rb-brand-text {
+  max-width: 9.5rem;
+}
+.rb-portal .rb-brand-name {
+  font-size: 0.8125rem;
+  line-height: 1rem;
+}
+.rb-portal .rb-brand-name-bn {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.rb-portal .rb-header-user-name,
+.rb-portal .rb-header-user-id {
+  display: block;
+  white-space: nowrap;
+  font-size: inherit;
+}
+.rb-portal .rb-bar-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.rb-portal .rb-bar-set :is(a, button) {
+  min-width: max(1.75rem, var(--target-min));
+  min-height: max(1.75rem, var(--target-min));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0 0.375rem;
+  border: var(--border-card) solid transparent;
+  border-radius: var(--radius-base);
+  background: none;
+  color: var(--primary-text);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.rb-portal .rb-bar-set [aria-pressed='true'] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  font-weight: 700;
+}
+.rb-portal .rb-bar-set [aria-current='true'] {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.rb-portal .rb-swatch {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--radius-full);
+  border: 1px solid currentColor;
+}
+.rb-portal .rb-swatch-dark {
+  background: currentColor;
+}
+.rb-portal .rb-swatch-contrast {
+  border-width: 4px;
+}
+.rb-portal .rb-wave {
+  height: var(--wave-h);
+  --hf-waves-big: url('data:image/svg+xml,...'); /* the exact value of --hf-waves-big of recipes.css .rb-header */
+  background:
+    var(--hf-waves-big) left bottom / 100% 100% no-repeat,
+    var(--surface);
+}
+[data-theme='contrast'] .rb-portal .rb-wave {
+  display: none;
+}
+[data-theme='contrast'] .rb-portal .rb-banner {
+  border-bottom: var(--border-card) solid var(--line);
+}
 
 /* Full bar. Block A; block B has the same rules for html[data-text-size='120'] at 1440 px. */
 @media (min-width: 1200px) {
-  html:not([data-text-size='120']) .rb-portal .rb-bar-in { flex-wrap: nowrap; }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-in {
+    flex-wrap: nowrap;
+  }
   html:not([data-text-size='120']) .rb-portal .rb-bar-panel,
-  html:not([data-text-size='120']) .rb-portal .rb-bar-panel[data-open] { display: contents; }
-  html:not([data-text-size='120']) .rb-portal :is(.rb-menu-btn, .rb-bar-toggle) { display: none; }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-nav { display: flex; align-self: stretch; gap: 0.25rem; }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a { display: inline-flex; align-items: center; padding: 0 0.5rem;
-    font-size: 0.84375rem; font-weight: 600; color: var(--ink-muted); text-decoration: none; white-space: nowrap;
-    border-bottom: var(--stitch-weight) solid transparent; }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a[aria-current='page'] { color: var(--primary-text); border-bottom-color: var(--marigold); }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-theme .rb-bar-set-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-user { text-align: right; }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-panel[data-open] {
+    display: contents;
+  }
+  html:not([data-text-size='120']) .rb-portal :is(.rb-menu-btn, .rb-bar-toggle) {
+    display: none;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav {
+    display: flex;
+    align-self: stretch;
+    gap: 0.25rem;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.5rem;
+    font-size: 0.84375rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: var(--stitch-weight) solid transparent;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a[aria-current='page'] {
+    color: var(--primary-text);
+    border-bottom-color: var(--marigold);
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-theme .rb-bar-set-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-user {
+    text-align: right;
+  }
 }
-@media (min-width: 1440px) { /* block B: the same declarations, each selector starts with html[data-text-size='120'] */ }
+@media (min-width: 1440px) {
+  /* block B: the same declarations, each selector starts with html[data-text-size='120'] */
+}
 ```
 
 - [ ] **Step 1: Write the failing tests.**
@@ -499,10 +676,10 @@ html[lang='bn'] .rb-portal .rb-bar-in { font-size: 0.875rem; line-height: 1.25re
     - `test('TC-R1-58-16 wave band of 16 px in Standard and Dark, a plain line in High contrast', ...)`: `signedIn=1` at `V1280` and `V390`, each theme. `light`, `dark`: `.rb-wave` `background-image` contains `data:image/svg+xml` and the 4 fills in the order `#E0A458`, `#9DB7C4`, `#3F6C8C`, `#1F2D3A` (read `%23` or `#`); height 16; `header.rb-banner` `border-bottom-width` `0px`. `contrast`: for each element of `header.rb-banner` (and the header), `background-image` is `none`; `.rb-wave` is not visible; the header `border-bottom` is `1px`, `solid`, and its colour is the computed `--line` (`rgb(255, 255, 255)`). At `V1280` in each theme: `.rb-bar-nav a[aria-current='page']` has `border-bottom-color` = `MARIGOLD[theme]` of `components.spec.ts` and `color` = the computed `--primary-text`.
   - `components.spec.ts` and `contrast.spec.ts`: the changes of the table "Changed existing tests".
 - [ ] **Step 2: Run and see the failure.**
-  Run: `corepack pnpm --filter @prb/ui exec vitest run test/portal-header.test.tsx test/portal-scope.test.ts test/shell.test.tsx`
-  Expected: FAIL. `PortalHeader` has no `path` prop (type error or missing `a.rb-skip`); `.rb-utility` is in the header; no `.rb-portal .rb-wave` rule.
-  Run (after `turbo run build --filter=ui-gallery`; the build of the old code works because the specs are not type-checked by the build): `playwright test e2e/portal-frame.spec.ts`
-  Expected: FAIL. `.rb-bar` is not found.
+      Run: `corepack pnpm --filter @prb/ui exec vitest run test/portal-header.test.tsx test/portal-scope.test.ts test/shell.test.tsx`
+      Expected: FAIL. `PortalHeader` has no `path` prop (type error or missing `a.rb-skip`); `.rb-utility` is in the header; no `.rb-portal .rb-wave` rule.
+      Run (after `turbo run build --filter=ui-gallery`; the build of the old code works because the specs are not type-checked by the build): `playwright test e2e/portal-frame.spec.ts`
+      Expected: FAIL. `.rb-bar` is not found.
 - [ ] **Step 3: Commit the red tests.** `git commit -m "test(red): TC-R1-58-11, TC-R1-58-12, TC-R1-58-13, TC-R1-58-14, TC-R1-58-15, TC-R1-58-16"`
 - [ ] **Step 4: Write the code.** `PortalHeader.tsx` as "Interfaces" (keep `'use client'`, `useId`, `useHydrated`; the open state and Escape come in Task 4: for now the panel has no `data-open` and the toggles are `hidden`). `PortalShell.tsx`. `portal.css`. `fixtures/shell.tsx`: `portal-header` uses the new props and the root `rb-root rb-portal`; `shell()` gives `path={query.path ?? homePath(lang)}`. Do not change `utility-bar` and `menu-button`.
 - [ ] **Step 5: Run.** Unit: `corepack pnpm --filter @prb/ui exec vitest run` — PASS. Build the gallery; run `e2e/portal-frame.spec.ts`, `e2e/components.spec.ts`, `e2e/contrast.spec.ts`, `e2e/console-sizes.spec.ts` — PASS. (TC-R1-58-15 needs the menu of Task 4 for the click. If it fails only at the click, finish Task 4 and run it again there; say this in the commit message.)
@@ -513,6 +690,7 @@ html[lang='bn'] .rb-portal .rb-bar-in { font-size: 0.875rem; line-height: 1.25re
 ### Task 4: Header, menu mode (tablet and phone) and the gallery display route
 
 **Files:**
+
 - Modify: `packages/ui/src/shell/PortalHeader.tsx`, `packages/ui/src/styles/portal.css`
 - Create: `apps/ui-gallery/app/display/route.ts`
 - Test: `packages/ui/test/portal-header.events.test.tsx` (new), `packages/ui/test/shell.events.test.tsx`, `packages/ui/test/portal-scope.test.ts`, `apps/ui-gallery/e2e/portal-frame.spec.ts`, `apps/portal/e2e/shell.spec.ts`, `apps/portal/e2e/a11y.spec.ts`
@@ -523,24 +701,72 @@ html[lang='bn'] .rb-portal .rb-bar-in { font-size: 0.875rem; line-height: 1.25re
 - CSS, menu mode (the default; the full-bar blocks of Task 3 override it):
 
 ```css
-.rb-portal .rb-bar-panel { order: 3; flex: 1 0 100%; display: grid; gap: 0.5rem; padding: 0.5rem 0 0.75rem;
-  border-top: var(--border-card) solid var(--line-soft); }
-.rb-portal .rb-bar-panel[data-open='false'] { display: none; }
-.rb-portal .rb-bar-account { order: 2; }
-.rb-portal :is(.rb-menu-btn, .rb-bar-toggle) { display: inline-flex; order: 1; min-height: max(2.5rem, var(--target-min)); }
-.rb-portal button:is(.rb-menu-btn, .rb-bar-toggle)[hidden] { display: none; }
-.rb-portal .rb-bar-account .rb-btn { min-height: max(2.5rem, var(--target-min)); }
-.rb-portal .rb-bar-nav { display: grid; }
-.rb-portal .rb-bar-nav a { display: flex; align-items: center; min-height: 2.75rem; font-weight: 600; color: var(--ink); text-decoration: none; }
-.rb-portal .rb-bar-nav a[aria-current='page'] { color: var(--primary-text); box-shadow: inset 3px 0 0 var(--marigold); padding-left: 0.5rem; }
-.rb-portal .rb-display { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; width: auto; padding: 0; }
-.rb-portal .rb-bar-panel .rb-bar-set :is(a, button) { min-width: 2.75rem; min-height: 2.75rem; }
+.rb-portal .rb-bar-panel {
+  order: 3;
+  flex: 1 0 100%;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0 0.75rem;
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-bar-panel[data-open='false'] {
+  display: none;
+}
+.rb-portal .rb-bar-account {
+  order: 2;
+}
+.rb-portal :is(.rb-menu-btn, .rb-bar-toggle) {
+  display: inline-flex;
+  order: 1;
+  min-height: max(2.5rem, var(--target-min));
+}
+.rb-portal button:is(.rb-menu-btn, .rb-bar-toggle)[hidden] {
+  display: none;
+}
+.rb-portal .rb-bar-account .rb-btn {
+  min-height: max(2.5rem, var(--target-min));
+}
+.rb-portal .rb-bar-nav {
+  display: grid;
+}
+.rb-portal .rb-bar-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.rb-portal .rb-bar-nav a[aria-current='page'] {
+  color: var(--primary-text);
+  box-shadow: inset 3px 0 0 var(--marigold);
+  padding-left: 0.5rem;
+}
+.rb-portal .rb-display {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  width: auto;
+  padding: 0;
+}
+.rb-portal .rb-bar-panel .rb-bar-set :is(a, button) {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
 @media (max-width: 767px) {
-  .rb-portal .rb-brand-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rb-portal .rb-brand-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 ```
 
-  Put the 4 rules that also apply in the full bar (`.rb-bar-panel .rb-bar-set` sizes, `.rb-bar-nav a` in the menu) before the full-bar blocks, and give the full-bar blocks the declarations that set them back (`min-width: max(1.75rem, var(--target-min))`, `min-height` the same, `box-shadow: none`, `padding-left` `0.5rem`). The 2 blocks stay equal (test of Task 3).
+Put the 4 rules that also apply in the full bar (`.rb-bar-panel .rb-bar-set` sizes, `.rb-bar-nav a` in the menu) before the full-bar blocks, and give the full-bar blocks the declarations that set them back (`min-width: max(1.75rem, var(--target-min))`, `min-height` the same, `box-shadow: none`, `padding-left` `0.5rem`). The 2 blocks stay equal (test of Task 3).
+
 - Gallery route (test-only app):
 
 ```ts
@@ -553,7 +779,7 @@ export async function POST(request: Request): Promise<Response>;
 // closed lists (TEXT_SIZES, THEMES of @prb/ui); another value is ignored.
 ```
 
-  Use `resolveDisplayPost({ returnTo }, { secure: false }).location` of `@prb/ui` for the safe path. Do not set a cookie.
+Use `resolveDisplayPost({ returnTo }, { secure: false }).location` of `@prb/ui` for the safe path. Do not set a cookie.
 
 - [ ] **Step 1: Write the failing tests.**
   - `packages/ui/test/portal-header.events.test.tsx` (`@testing-library/react`, as `shell.events.test.tsx`):
@@ -580,6 +806,7 @@ export async function POST(request: Request): Promise<Response>;
 ### Task 5: Compact footer, page frame and sticky footer
 
 **Files:**
+
 - Modify: `packages/ui/src/shell/PortalFooter.tsx:40,71`, `packages/ui/src/styles/portal.css`, `packages/ui/src/fixtures/shell.tsx` (`portal-footer` gets `portal: true`)
 - Create: `apps/portal/e2e/frame.spec.ts`
 - Test: `packages/ui/test/shell.test.tsx` (new tests), `packages/ui/test/portal-scope.test.ts`, `apps/ui-gallery/e2e/portal-frame.spec.ts`, `apps/portal/e2e/frame.spec.ts`
@@ -590,19 +817,58 @@ export async function POST(request: Request): Promise<Response>;
 - CSS:
 
 ```css
-.rb-portal { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-.rb-portal > .rb-page { flex: 1 0 auto; width: 100%; padding: var(--page-pad-y) var(--page-pad); }
-.rb-portal .rb-footer-row { max-width: var(--container-max); margin: 0 auto; padding: 0.75rem var(--page-pad); }
-.rb-portal .rb-footer-in { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.5rem 1.5rem; }
-.rb-portal .rb-footer h2 { font-size: 0.8125rem; line-height: 1.25rem; margin: 0; }
-.rb-portal .rb-footer :is(p, li) { margin: 0; }
-.rb-portal .rb-footer ul { display: flex; flex-wrap: wrap; gap: 0 1rem; }
-.rb-portal .rb-footer li a { display: inline-flex; align-items: center; min-height: var(--target-min); min-width: var(--target-min); }
-.rb-portal .rb-footer-base { padding-top: 0.5rem; padding-bottom: 0.5rem; }
-@media (max-width: 767px) { .rb-portal .rb-footer-in { grid-template-columns: minmax(0, 1fr); } }
+.rb-portal {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.rb-portal > .rb-page {
+  flex: 1 0 auto;
+  width: 100%;
+  padding: var(--page-pad-y) var(--page-pad);
+}
+.rb-portal .rb-footer-row {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0.75rem var(--page-pad);
+}
+.rb-portal .rb-footer-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 0.5rem 1.5rem;
+}
+.rb-portal .rb-footer h2 {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  margin: 0;
+}
+.rb-portal .rb-footer :is(p, li) {
+  margin: 0;
+}
+.rb-portal .rb-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+.rb-portal .rb-footer li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
+.rb-portal .rb-footer-base {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+@media (max-width: 767px) {
+  .rb-portal .rb-footer-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 ```
 
-  Do not set `font-size` on `.rb-footer p` (TC-R1-38-26 reads 15 px and 24 px in Bengali).
+Do not set `font-size` on `.rb-footer p` (TC-R1-38-26 reads 15 px and 24 px in Bengali).
 
 - [ ] **Step 1: Write the failing tests.**
   - `shell.test.tsx`: `it('TC-R1-58-22 (a) the compact footer keeps all GIGW items', ...)`: `PortalFooter` with `SETTINGS`, `lastUpdated` `2026-12-07`, `en`: 1 `footer`; `footer.querySelectorAll('.rb-footer-row')` has length 2 and both are children of the footer; the footer text contains `West Bengal Police Recruitment Board`, `ADDR`, `Helpline: TEST-HELPLINE-1`, `Content owned by West Bengal Police Recruitment Board`, `Last updated 7 December 2026`; the link texts of the footer in order are the 5 help links then the 7 policy links (`['Help and contact', 'Raise a query', 'FAQs', 'Feedback', 'Sitemap', ...POLICIES_EN]`) with the `href` values `HELP_HREFS` and `/policies/<slug>`. `it('TC-R1-58-22 (b) ... in Bengali', ...)`: the Bengali texts of TC-R1-38-22 (b) and `শেষ হালনাগাদ ৭ ডিসেম্বর ২০২৬`; 2 rows.
@@ -622,6 +888,7 @@ export async function POST(request: Request): Promise<Response>;
 ### Task 6: New texts and the time format
 
 **Files:**
+
 - Modify: `packages/ui/i18n/en.json`, `packages/ui/i18n/bn.json`, `packages/ui/src/text/format.ts`
 - Test: `packages/ui/test/i18n-r1-58.test.ts` (new), `packages/ui/test/format.test.ts`
 
@@ -637,19 +904,19 @@ export function formatTime(date: Date | string, lang: Lang = 'en'): string;
 
 New keys (add at the end of each file; the Bengali values are drafts):
 
-| Key | en | bn |
-| --- | --- | --- |
-| `strip.lastDate` | `Last date` | `শেষ তারিখ` |
-| `stepper.locked` | `Locked` | `লক করা আছে` |
-| `stepper.allSteps` | `All steps` | `সব ধাপ` |
-| `apply.saveDraft` | `Save draft` | `খসড়া সংরক্ষণ করুন` |
-| `apply.group.profile` | `From your profile` | `আপনার প্রোফাইল থেকে` |
-| `apply.group.advertisement` | `For this advertisement` | `এই বিজ্ঞপ্তির জন্য` |
-| `side.rule` | `Rule` | `নিয়ম` |
-| `side.result` | `Result` | `ফল` |
-| `side.help` | `Help` | `সাহায্য` |
-| `side.information` | `Information to applicants` | `আবেদনকারীদের জন্য তথ্য` |
-| `side.faq` | `FAQ` | `সাধারণ প্রশ্ন` |
+| Key                         | en                          | bn                     |
+| --------------------------- | --------------------------- | ---------------------- |
+| `strip.lastDate`            | `Last date`                 | `শেষ তারিখ`            |
+| `stepper.locked`            | `Locked`                    | `লক করা আছে`           |
+| `stepper.allSteps`          | `All steps`                 | `সব ধাপ`               |
+| `apply.saveDraft`           | `Save draft`                | `খসড়া সংরক্ষণ করুন`      |
+| `apply.group.profile`       | `From your profile`         | `আপনার প্রোফাইল থেকে`   |
+| `apply.group.advertisement` | `For this advertisement`    | `এই বিজ্ঞপ্তির জন্য`      |
+| `side.rule`                 | `Rule`                      | `নিয়ম`                 |
+| `side.result`               | `Result`                    | `ফল`                   |
+| `side.help`                 | `Help`                      | `সাহায্য`               |
+| `side.information`          | `Information to applicants` | `আবেদনকারীদের জন্য তথ্য` |
+| `side.faq`                  | `FAQ`                       | `সাধারণ প্রশ্ন`          |
 
 The new components reuse these existing keys: `frame.advtNo`, `frame.category`, `frame.fee`, `frame.completed`, `frame.inProgress`, `frame.notStarted`, `frame.stepOf`, `frame.progress`, `frame.stepsLabel`, `apply.savedAt`, `apply.saveContinue`, `apply.editProfile`, `apply.eligibility.title`, `field.requiredNote`, `profile.notGiven`, `eligible.meets`, `eligible.fails`, `eligible.unknown`, `nav.how`, `footer.linkQuery`, `shell.menu`, `shell.display`. The value of `side.result` is `Result` and `ফল`: do not use `Results` or `ফলাফল` (TC-R1-38-12).
 
@@ -669,6 +936,7 @@ The new components reuse these existing keys: `frame.advtNo`, `frame.category`, 
 ### Task 7: ApplicationStrip
 
 **Files:**
+
 - Create: `packages/ui/src/layout/ApplicationStrip.tsx`, `packages/ui/src/layout/index.ts`, `packages/ui/src/fixtures/layout.tsx`
 - Modify: `packages/ui/src/index.ts`, `packages/ui/src/fixtures/index.ts`, `packages/ui/src/fixtures/sample.ts`, `packages/ui/src/styles/portal.css`
 - Test: `packages/ui/test/components/ApplicationStrip.test.tsx`, the 3 count tests, `apps/ui-gallery/e2e/layout-a.spec.ts` (new)
@@ -691,10 +959,30 @@ export function ApplicationStrip(props: ApplicationStripProps): ReactElement;
 
 ```html
 <dl class="rb-strip rb-compact">
-  <div class="rb-strip-item"><dt>Advt. no.</dt><dd><span class="rb-strip-value"><span class="rb-id">WBPRB/RECT/01/2026</span></span><span class="rb-strip-sep" aria-hidden="true">|</span></dd></div>
-  <div class="rb-strip-item"><dt>Category</dt><dd><span class="rb-strip-value">General</span><span class="rb-strip-sep" aria-hidden="true">|</span></dd></div>
-  <div class="rb-strip-item"><dt>Fee</dt><dd><span class="rb-strip-value">₹170</span><span class="rb-strip-sep" aria-hidden="true">|</span></dd></div>
-  <div class="rb-strip-item rb-strip-warning"><dt>Last date</dt><dd><span class="rb-strip-value">15 January 2027, 11:59 pm</span></dd></div>
+  <div class="rb-strip-item">
+    <dt>Advt. no.</dt>
+    <dd>
+      <span class="rb-strip-value"><span class="rb-id">WBPRB/RECT/01/2026</span></span
+      ><span class="rb-strip-sep" aria-hidden="true">|</span>
+    </dd>
+  </div>
+  <div class="rb-strip-item">
+    <dt>Category</dt>
+    <dd>
+      <span class="rb-strip-value">General</span
+      ><span class="rb-strip-sep" aria-hidden="true">|</span>
+    </dd>
+  </div>
+  <div class="rb-strip-item">
+    <dt>Fee</dt>
+    <dd>
+      <span class="rb-strip-value">₹170</span><span class="rb-strip-sep" aria-hidden="true">|</span>
+    </dd>
+  </div>
+  <div class="rb-strip-item rb-strip-warning">
+    <dt>Last date</dt>
+    <dd><span class="rb-strip-value">15 January 2027, 11:59 pm</span></dd>
+  </div>
 </dl>
 ```
 
@@ -703,7 +991,12 @@ Use `Identifier` for the number, `formatMoney(fee, lang)`, `formatDateTime(lastD
 ```ts
 // fixtures/sample.ts: the sample of layout A (STRIP and STEPS of the test-case file).
 export const LA = {
-  strip: { advtNo: 'WBPRB/RECT/01/2026', category: { en: 'General', bn: 'সাধারণ' }, fee: 170, lastDate: new Date('2027-01-15T18:29:00Z') },
+  strip: {
+    advtNo: 'WBPRB/RECT/01/2026',
+    category: { en: 'General', bn: 'সাধারণ' },
+    fee: 170,
+    lastDate: new Date('2027-01-15T18:29:00Z'),
+  },
   stepHref: '/applications/A1/steps/1',
   steps: [
     { en: 'Personal details', bn: 'ব্যক্তিগত তথ্য' },
@@ -714,7 +1007,12 @@ export const LA = {
   ],
   draftSavedAt: '2026-12-12T09:24:00Z',
   eligibility: [
-    { id: 'age', rule: 'Age on 1 January 2026: 18 to 27 years', result: 'meets', value: 'You are 23 years 4 months' },
+    {
+      id: 'age',
+      rule: 'Age on 1 January 2026: 18 to 27 years',
+      result: 'meets',
+      value: 'You are 23 years 4 months',
+    },
     { id: 'height', rule: 'Height: 167 cm or more', result: 'fails', value: 'You gave 160 cm' },
   ],
 } as const;
@@ -737,6 +1035,7 @@ CSS: `.rb-portal .rb-strip { display: flex; flex-wrap: wrap; align-items: center
 ### Task 8: HorizontalStepper
 
 **Files:**
+
 - Create: `packages/ui/src/layout/HorizontalStepper.tsx`
 - Modify: `packages/ui/src/layout/index.ts`, `packages/ui/src/fixtures/layout.tsx`, `packages/ui/src/styles/portal.css`
 - Test: `packages/ui/test/components/HorizontalStepper.test.tsx`, the 3 count tests, `apps/ui-gallery/e2e/layout-a.spec.ts`
@@ -754,20 +1053,45 @@ export interface StepperStep {
   /** Used only for a completed step that is not the current step. */
   href?: string | undefined;
 }
-export interface HorizontalStepperProps { lang: Lang; steps: readonly StepperStep[]; }
+export interface HorizontalStepperProps {
+  lang: Lang;
+  steps: readonly StepperStep[];
+}
 /** Throws Error('stepper: exactly one current step') when 0 or 2 or more steps are current. */
 export function HorizontalStepper(props: HorizontalStepperProps): ReactElement;
 ```
 
 ```html
 <nav class="rb-hstepper rb-compact" aria-label="Application steps">
-  <p class="rb-hstepper-line"><span>Step 2 of 5: Service</span>
-    <button type="button" class="rb-btn rb-btn-secondary rb-btn-sm rb-hstepper-toggle" aria-expanded="false" aria-controls="ID" hidden>All steps</button></p>
-  <ol class="rb-hstepper-list" id="ID">   <!-- data-open only after hydration -->
-    <li data-state="completed"><a href="/applications/A1/steps/1"><span class="rb-hstep-mark" aria-hidden="true"><svg class="rb-icon" ...check/></span><span class="rb-hstep-name">Personal details</span><span class="rb-hstep-state">Completed</span></a></li>
-    <li data-state="inProgress" aria-current="step"><span class="rb-hstep-mark" aria-hidden="true">2</span><span class="rb-hstep-name">Service</span><span class="rb-hstep-state">In progress</span></li>
+  <p class="rb-hstepper-line">
+    <span>Step 2 of 5: Service</span>
+    <button
+      type="button"
+      class="rb-btn rb-btn-secondary rb-btn-sm rb-hstepper-toggle"
+      aria-expanded="false"
+      aria-controls="ID"
+      hidden
+    >
+      All steps
+    </button>
+  </p>
+  <ol class="rb-hstepper-list" id="ID">
+    <!-- data-open only after hydration -->
+    <li data-state="completed">
+      <a href="/applications/A1/steps/1"
+        ><span class="rb-hstep-mark" aria-hidden="true"><svg class="rb-icon" ...check /></span
+        ><span class="rb-hstep-name">Personal details</span
+        ><span class="rb-hstep-state">Completed</span></a
+      >
+    </li>
+    <li data-state="inProgress" aria-current="step">
+      <span class="rb-hstep-mark" aria-hidden="true">2</span
+      ><span class="rb-hstep-name">Service</span><span class="rb-hstep-state">In progress</span>
+    </li>
     <li data-state="notStarted">... 3 ... Not started</li>
-    <li data-state="locked"><span class="rb-hstep-mark" aria-hidden="true"><svg ...lock/></span> ... Locked</li>
+    <li data-state="locked">
+      <span class="rb-hstep-mark" aria-hidden="true"><svg ...lock /></span> ... Locked
+    </li>
   </ol>
 </nav>
 ```
@@ -798,6 +1122,7 @@ export function HorizontalStepper(props: HorizontalStepperProps): ReactElement;
 ### Task 9: fieldSpan and FieldGrid
 
 **Files:**
+
 - Create: `packages/ui/src/layout/fieldSpan.ts`, `packages/ui/src/layout/FieldGrid.tsx`
 - Modify: `packages/ui/src/layout/index.ts`, `packages/ui/src/fixtures/layout.tsx`, `packages/ui/src/styles/portal.css`
 - Test: `packages/ui/test/components/FieldGrid.test.tsx`, the 3 count tests, `apps/ui-gallery/e2e/layout-a.spec.ts`
@@ -823,21 +1148,51 @@ export interface SpanField {
 export function fieldSpan(field: SpanField): FieldSpan;
 
 // layout/FieldGrid.tsx
-export function FieldGrid(props: { children: ReactNode }): ReactElement;          // <div class="rb-fieldgrid rb-compact">
+export function FieldGrid(props: { children: ReactNode }): ReactElement; // <div class="rb-fieldgrid rb-compact">
 export function FieldGridItem(props: { span?: FieldSpan; children: ReactNode }): ReactElement; // <div class="rb-span-1|2|3">
 ```
 
 ```css
-.rb-portal .rb-fieldgrid { --fg-cols: 3; display: grid; align-items: start;
+.rb-portal .rb-fieldgrid {
+  --fg-cols: 3;
+  display: grid;
+  align-items: start;
   gap: var(--density-gap-row) var(--density-gap-col);
   /* At most --fg-cols columns; fewer when a column would be less than --grid-col-min (A+).
      The 1px stops a rounding error that would drop 1 column. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--grid-col-min),
-    calc((100% - (var(--fg-cols) - 1) * var(--density-gap-col)) / var(--fg-cols) - 1px))), 1fr)); }
-.rb-portal .rb-span-2 { grid-column: span 2; }
-.rb-portal .rb-span-3 { grid-column: 1 / -1; }
-@media (max-width: 1199px) { .rb-portal .rb-fieldgrid { --fg-cols: 2; } .rb-portal .rb-span-2 { grid-column: 1 / -1; } }
-@media (max-width: 767px) { .rb-portal .rb-fieldgrid { --fg-cols: 1; } }
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      min(
+        100%,
+        max(
+          var(--grid-col-min),
+          calc((100% - (var(--fg-cols) - 1) * var(--density-gap-col)) / var(--fg-cols) - 1px)
+        )
+      ),
+      1fr
+    )
+  );
+}
+.rb-portal .rb-span-2 {
+  grid-column: span 2;
+}
+.rb-portal .rb-span-3 {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1199px) {
+  .rb-portal .rb-fieldgrid {
+    --fg-cols: 2;
+  }
+  .rb-portal .rb-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 767px) {
+  .rb-portal .rb-fieldgrid {
+    --fg-cols: 1;
+  }
+}
 ```
 
 Limit: at ≥ 1200 px a `rb-span-2` item needs a grid that is 2 columns wide or more (`2 * 15rem` + the gap). Layout A always gives this width. Write this limit in the comment of `FieldGrid.tsx`.
@@ -865,6 +1220,7 @@ Fixture `field-grid` (`portal: true`): a `section.rb-stepcard-body` is not ready
 ### Task 10: StepCard, GroupHeading, ReadOnlyField
 
 **Files:**
+
 - Create: `packages/ui/src/layout/StepCard.tsx`, `GroupHeading.tsx`, `ReadOnlyField.tsx`
 - Modify: `packages/ui/src/layout/index.ts`, `packages/ui/src/fixtures/layout.tsx`, `packages/ui/src/styles/portal.css`
 - Test: `packages/ui/test/components/StepCard.test.tsx`, `GroupHeading.test.tsx`, `ReadOnlyField.test.tsx`, the 3 count tests, `apps/ui-gallery/e2e/layout-a.spec.ts`
@@ -889,10 +1245,18 @@ export interface StepCardProps {
 }
 export function StepCard(props: StepCardProps): ReactElement;
 
-export interface GroupHeadingProps { lang: Lang; title: string; /** In the language of the page. */ editHref?: string | undefined; }
+export interface GroupHeadingProps {
+  lang: Lang;
+  title: string;
+  /** In the language of the page. */ editHref?: string | undefined;
+}
 export function GroupHeading(props: GroupHeadingProps): ReactElement;
 
-export interface ReadOnlyFieldProps { lang: Lang; label: string; value?: string | undefined; }
+export interface ReadOnlyFieldProps {
+  lang: Lang;
+  label: string;
+  value?: string | undefined;
+}
 export function ReadOnlyField(props: ReadOnlyFieldProps): ReactElement;
 ```
 
@@ -901,21 +1265,28 @@ export function ReadOnlyField(props: ReadOnlyFieldProps): ReactElement;
   <div class="rb-stepcard-head">
     <h2 id="ID-title">Service</h2>
     <p class="rb-stepcard-step">Step 2 of 5</p>
-    <p class="rb-stepcard-saved" role="status">Draft saved at 2:54 pm</p>   <!-- empty text when there is no draftSavedAt -->
+    <p class="rb-stepcard-saved" role="status">Draft saved at 2:54 pm</p>
+    <!-- empty text when there is no draftSavedAt -->
   </div>
   <div class="rb-stepcard-body">{children}</div>
   <div class="rb-stepcard-foot">
     <div class="rb-stepcard-actions">
       <button type="submit" class="rb-btn rb-btn-primary">Save and continue</button>
-      <button type="button" class="rb-btn rb-btn-secondary">Save draft</button>   <!-- only with onSaveDraft -->
+      <button type="button" class="rb-btn rb-btn-secondary">Save draft</button>
+      <!-- only with onSaveDraft -->
     </div>
     <p class="rb-stepcard-note">Fields marked * are required.</p>
   </div>
 </section>
 
-<div class="rb-grouphead"><h3>From your profile</h3><a class="rb-grouphead-link" href="/profile#personal">Edit profile</a></div>
+<div class="rb-grouphead">
+  <h3>From your profile</h3>
+  <a class="rb-grouphead-link" href="/profile#personal">Edit profile</a>
+</div>
 
-<div class="rb-rofield" role="group" aria-labelledby="ID"><span class="rb-label" id="ID">Name</span><span class="rb-rofield-value">Ananya Mondal</span></div>
+<div class="rb-rofield" role="group" aria-labelledby="ID">
+  <span class="rb-label" id="ID">Name</span><span class="rb-rofield-value">Ananya Mondal</span>
+</div>
 ```
 
 - `StepCard` uses `Button` (`variant` `primary` with `type="submit"` and `busy`; `variant` `secondary` with `onClick={onSaveDraft}`), `formatNumber` for `step` and `total`, `t(lang, 'frame.stepOf', ...)`, `t(lang, 'apply.savedAt', { time: formatTime(draftSavedAt, lang) })`, `field.requiredNote`, `apply.saveDraft`. `step` or `total` that is not an integer ≥ 1, or `step > total`, throws `RangeError('step must be 1 to total')`. The host puts the card inside its `form`.
@@ -945,6 +1316,7 @@ export function ReadOnlyField(props: ReadOnlyFieldProps): ReactElement;
 ### Task 11: SideColumn, WorkspaceLayout and the full fixture `layout-a`
 
 **Files:**
+
 - Create: `packages/ui/src/layout/SideColumn.tsx`, `packages/ui/src/layout/WorkspaceLayout.tsx`
 - Modify: `packages/ui/src/layout/index.ts`, `packages/ui/src/fixtures/layout.tsx`, `packages/ui/src/styles/portal.css`, `apps/ui-gallery/app/[fixture]/page.tsx` (no change is needed if `layout-a` is `fullPage`; check the `h1` rule)
 - Test: `packages/ui/test/components/SideColumn.test.tsx`, the 3 count tests, `apps/ui-gallery/e2e/layout-a.spec.ts`
@@ -954,13 +1326,25 @@ export function ReadOnlyField(props: ReadOnlyFieldProps): ReactElement;
 ```ts
 import type { EligibilityRow } from '../content/EligibilityList.js';
 
-export interface HelpLinks { information: string; howToApply: string; faq: string; query: string; }
+export interface HelpLinks {
+  information: string;
+  howToApply: string;
+  faq: string;
+  query: string;
+}
 
 /** No rows: nothing renders. */
-export function EligibilityCard(props: { lang: Lang; rows: readonly EligibilityRow[] }): ReactElement | null;
+export function EligibilityCard(props: {
+  lang: Lang;
+  rows: readonly EligibilityRow[];
+}): ReactElement | null;
 export function HelpCard(props: { lang: Lang; links: HelpLinks }): ReactElement;
-export interface SideColumnProps { lang: Lang; eligibility: readonly EligibilityRow[]; help: HelpLinks; }
-export function SideColumn(props: SideColumnProps): ReactElement;   // <div class="rb-sidecol rb-compact">
+export interface SideColumnProps {
+  lang: Lang;
+  eligibility: readonly EligibilityRow[];
+  help: HelpLinks;
+}
+export function SideColumn(props: SideColumnProps): ReactElement; // <div class="rb-sidecol rb-compact">
 
 /** The main grid of layout A: the children (the step card) first in the DOM, then the side column. */
 export function WorkspaceLayout(props: { side: ReactNode; children: ReactNode }): ReactElement;
@@ -994,6 +1378,7 @@ Fixture `layout-a` (`fullPage: true`): `PortalShell` signed in as `S` (as `shell
 These tests check finished code. If a test fails, commit it as `test(red): <IDs>`, then repair the code and commit `fix(ui): ...`. If all pass at once, commit them as `test: <IDs>` and say in the PR body that they passed at once.
 
 **Files:**
+
 - Create: `packages/ui/test/layout-log.test.tsx`, `apps/ui-gallery/e2e/layout-a-a11y.spec.ts`
 - Modify: `packages/ui/test/static-rules.test.ts`, `apps/ui-gallery/e2e/a11y.spec.ts`
 
@@ -1015,6 +1400,7 @@ These tests check finished code. If a test fails, commit it as `test(red): <IDs>
 The same rule as Task 12 for red and green.
 
 **Files:**
+
 - Modify: `apps/portal/e2e/frame.spec.ts`
 - Create: `apps/portal/e2e/profile/frame.spec.ts`
 
@@ -1034,6 +1420,7 @@ The same rule as Task 12 for red and green.
 ### Task 14: Documents, the full run and the roadmap
 
 **Files:**
+
 - Modify: `docs/design-system/OWNER-DECISIONS.md`, `docs/ux/README.md` (§5.2), `docs/superpowers/specs/2026-12-12-candidate-ui-revamp-design.md` (§6.3, 1 sentence), `packages/ui/README.md`, `ROADMAP.md` (row R1-58 only)
 - Test: `packages/ui/test/docs-r1-58.test.ts`
 
@@ -1065,7 +1452,8 @@ and its sizes.
 The copied files of this folder are not changed.
 ```
 
-  The "Density" point is the recommendation of owner question OQ2. If the owner says no before the build, leave it out and remove its assertion from the test.
+The "Density" point is the recommendation of owner question OQ2. If the owner says no before the build, leave it out and remove its assertion from the test.
+
 - `docs/ux/README.md` §5.2: add as the first paragraph under the heading `### 5.2 Layout of the application form and the profile`:
 
 ```markdown
@@ -1082,7 +1470,7 @@ The copied files of this folder are not changed.
 - `ROADMAP.md` row R1-58: state `review`; the plan column gets `[item plan](docs/superpowers/plans/items/R1-58-compact-ui-foundation.md)`; the PR column gets the PR link. No other row changes.
 
 - [ ] **Step 1: Write the failing tests** in `docs-r1-58.test.ts` (read the files from `repoDir`):
-  - `it('TC-R1-58-49 OWNER-DECISIONS.md records D1 and D2', ...)`: the file has the heading `## Owner decisions of 2026-12-12: candidate UI revamp`; the section contains `docs/superpowers/specs/2026-12-12-candidate-ui-revamp-design.md`, `D1`, `One column, at \`form-max\``, `Application-form.md`, `README.md`, `components/FormSection/README.md`, `D2`, `56 px`, `16 px`, `46 px`, `decision 7`, `High contrast`, `marigold`; the file still has the 8 lines that start with `1. **E-mail at registration is required.**` to `8. **The focus ring stays`; the SHA-256 of `docs/design-system/Application-form.md`, `docs/design-system/README.md`, `docs/design-system/Accessibility.md` and `components/bundle.css` is equal to a constant (compute now).
+  - `it('TC-R1-58-49 OWNER-DECISIONS.md records D1 and D2', ...)`: the file has the heading `## Owner decisions of 2026-12-12: candidate UI revamp`; the section contains `docs/superpowers/specs/2026-12-12-candidate-ui-revamp-design.md`, `D1`, `One column, at \`form-max\``, `Application-form.md`, `README.md`, `components/FormSection/README.md`, `D2`, `56 px`, `16 px`, `46 px`, `decision 7`, `High contrast`, `marigold`; the file still has the 8 lines that start with `1. **E-mail at registration is required.**`to`8. **The focus ring stays`; the SHA-256 of `docs/design-system/Application-form.md`, `docs/design-system/README.md`, `docs/design-system/Accessibility.md`and`components/bundle.css` is equal to a constant (compute now).
   - `it('TC-R1-58-50 ux README §5.2 points to the new design', ...)`: the text between `### 5.2 ` and `### 5.3 ` contains `Layout A`, `replaces the 3-column` and the link `2026-12-12-candidate-ui-revamp-design.md#6`; the headings `### 5.2 Layout of the application form and the profile`, `## 10. Accessibility: WCAG 2.1 AA` and `## 14. GIGW check (items of the user interface)` are in the file.
   - `it('TC-R1-58-51 the WCAG target-size sentence is correct', ...)`: the design has 0 times `WCAG 2.5.8 is AAA`; §6.3 (between `### 6.3` and `### 6.4`) contains `2.5.8`, `level AA in WCAG 2.2`, `2.5.5`, `level AAA`, `WCAG 2.1 AA`, `project rule`, `24 × 24 px`, `44 × 44 px`.
 - [ ] **Step 2: Run and see the failure.** Expected: FAIL: no section heading; no `Layout A` in §5.2; `WCAG 2.5.8 is AAA` occurs 1 time.
@@ -1100,73 +1488,73 @@ The copied files of this folder are not changed.
 
 ## Coverage table: test case to task
 
-| TC | Task | Test file |
-| --- | --- | --- |
-| TC-R1-58-01 | 1 | `packages/ui/test/portal-scope.test.ts` |
-| TC-R1-58-02 | 2 | `portal-scope.test.ts`, `styles.test.ts` |
-| TC-R1-58-03 | 2 | `portal-scope.test.ts` |
-| TC-R1-58-04 | 9 | `apps/ui-gallery/e2e/layout-a.spec.ts` |
-| TC-R1-58-05 | 9 | `layout-a.spec.ts` |
-| TC-R1-58-06 | 9 | `layout-a.spec.ts` |
-| TC-R1-58-07 | 11 | `layout-a.spec.ts` |
-| TC-R1-58-08 | 5 | `apps/portal/e2e/frame.spec.ts`, `portal-scope.test.ts` |
-| TC-R1-58-09 | 1 | `apps/console/e2e/sizes.spec.ts`, `apps/console/e2e/admin/sizes.spec.ts` |
-| TC-R1-58-10 | 1 | `apps/ui-gallery/e2e/console-sizes.spec.ts` |
-| TC-R1-58-11 | 3 | `packages/ui/test/portal-header.test.tsx` |
-| TC-R1-58-12 | 3 | `portal-header.test.tsx` |
-| TC-R1-58-13 | 3 (and 4 for the toggle) | `portal-header.test.tsx`, `portal-header.events.test.tsx` |
-| TC-R1-58-14 | 3 | `apps/ui-gallery/e2e/portal-frame.spec.ts` |
-| TC-R1-58-15 | 3 (green after 4) | `portal-frame.spec.ts` |
-| TC-R1-58-16 | 3 | `portal-frame.spec.ts`, `portal-scope.test.ts` |
-| TC-R1-58-17 | 13 | `apps/portal/e2e/profile/frame.spec.ts` |
-| TC-R1-58-18 | 4 | `portal-frame.spec.ts` |
-| TC-R1-58-19 | 4 | `portal-frame.spec.ts`, `portal-header.events.test.tsx` |
-| TC-R1-58-20 | 4 | `portal-frame.spec.ts`, `portal-header.events.test.tsx` |
-| TC-R1-58-21 | 4 | `portal-frame.spec.ts`, `portal-header.events.test.tsx`, `portal-scope.test.ts` |
-| TC-R1-58-22 | 5 | `packages/ui/test/shell.test.tsx` |
-| TC-R1-58-23 | 5 | `portal-frame.spec.ts` |
-| TC-R1-58-24 | 5 | `apps/portal/e2e/frame.spec.ts`, `portal-scope.test.ts` |
-| TC-R1-58-25 | 7 | `test/components/ApplicationStrip.test.tsx` |
-| TC-R1-58-26 | 7 | `layout-a.spec.ts` |
-| TC-R1-58-27 | 8 | `test/components/HorizontalStepper.test.tsx` |
-| TC-R1-58-28 | 8 | `HorizontalStepper.test.tsx` |
-| TC-R1-58-29 | 8 | `layout-a.spec.ts` |
-| TC-R1-58-30 | 8 | `layout-a.spec.ts`, `HorizontalStepper.test.tsx` |
-| TC-R1-58-31 | 9 | `test/components/FieldGrid.test.tsx` |
-| TC-R1-58-32 | 9 | `layout-a.spec.ts` |
-| TC-R1-58-33 | 9 (unit), 12 (gallery, exports) | `FieldGrid.test.tsx`, `apps/ui-gallery/e2e/a11y.spec.ts`, `static-rules.test.ts` |
-| TC-R1-58-34 | 11 | `layout-a.spec.ts`, `test/components/SideColumn.test.tsx` |
-| TC-R1-58-35 | 11 | `layout-a.spec.ts` |
-| TC-R1-58-36 | 11 | `SideColumn.test.tsx` |
-| TC-R1-58-37 | 11 | `layout-a.spec.ts` |
-| TC-R1-58-38 | 10 (and 6 for the time) | `test/components/StepCard.test.tsx`, `format.test.ts` |
-| TC-R1-58-39 | 10 | `layout-a.spec.ts` |
-| TC-R1-58-40 | 10 | `test/components/GroupHeading.test.tsx`, `layout-a.spec.ts` |
-| TC-R1-58-41 | 10 | `test/components/ReadOnlyField.test.tsx`, `layout-a.spec.ts` |
-| TC-R1-58-42 | 6 | `packages/ui/test/i18n-r1-58.test.ts` |
-| TC-R1-58-43 | 12 | `apps/ui-gallery/e2e/layout-a-a11y.spec.ts` |
-| TC-R1-58-44 | 12 (a), 13 (b) | `layout-a-a11y.spec.ts`, `apps/portal/e2e/frame.spec.ts`, `e2e/profile/frame.spec.ts` |
-| TC-R1-58-45 | 13 | `apps/portal/e2e/frame.spec.ts`, `e2e/profile/frame.spec.ts` |
-| TC-R1-58-46 | 12 | `packages/ui/test/layout-log.test.tsx`, `static-rules.test.ts` |
-| TC-R1-58-47 | 13 (a), 12 (b) | `e2e/profile/frame.spec.ts`, `layout-a-a11y.spec.ts` |
-| TC-R1-58-48 | 14 (Step 5) | the full run; no test file |
-| TC-R1-58-49 | 14 | `packages/ui/test/docs-r1-58.test.ts` |
-| TC-R1-58-50 | 14 | `docs-r1-58.test.ts` |
-| TC-R1-58-51 | 14 | `docs-r1-58.test.ts` |
+| TC          | Task                            | Test file                                                                             |
+| ----------- | ------------------------------- | ------------------------------------------------------------------------------------- |
+| TC-R1-58-01 | 1                               | `packages/ui/test/portal-scope.test.ts`                                               |
+| TC-R1-58-02 | 2                               | `portal-scope.test.ts`, `styles.test.ts`                                              |
+| TC-R1-58-03 | 2                               | `portal-scope.test.ts`                                                                |
+| TC-R1-58-04 | 9                               | `apps/ui-gallery/e2e/layout-a.spec.ts`                                                |
+| TC-R1-58-05 | 9                               | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-06 | 9                               | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-07 | 11                              | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-08 | 5                               | `apps/portal/e2e/frame.spec.ts`, `portal-scope.test.ts`                               |
+| TC-R1-58-09 | 1                               | `apps/console/e2e/sizes.spec.ts`, `apps/console/e2e/admin/sizes.spec.ts`              |
+| TC-R1-58-10 | 1                               | `apps/ui-gallery/e2e/console-sizes.spec.ts`                                           |
+| TC-R1-58-11 | 3                               | `packages/ui/test/portal-header.test.tsx`                                             |
+| TC-R1-58-12 | 3                               | `portal-header.test.tsx`                                                              |
+| TC-R1-58-13 | 3 (and 4 for the toggle)        | `portal-header.test.tsx`, `portal-header.events.test.tsx`                             |
+| TC-R1-58-14 | 3                               | `apps/ui-gallery/e2e/portal-frame.spec.ts`                                            |
+| TC-R1-58-15 | 3 (green after 4)               | `portal-frame.spec.ts`                                                                |
+| TC-R1-58-16 | 3                               | `portal-frame.spec.ts`, `portal-scope.test.ts`                                        |
+| TC-R1-58-17 | 13                              | `apps/portal/e2e/profile/frame.spec.ts`                                               |
+| TC-R1-58-18 | 4                               | `portal-frame.spec.ts`                                                                |
+| TC-R1-58-19 | 4                               | `portal-frame.spec.ts`, `portal-header.events.test.tsx`                               |
+| TC-R1-58-20 | 4                               | `portal-frame.spec.ts`, `portal-header.events.test.tsx`                               |
+| TC-R1-58-21 | 4                               | `portal-frame.spec.ts`, `portal-header.events.test.tsx`, `portal-scope.test.ts`       |
+| TC-R1-58-22 | 5                               | `packages/ui/test/shell.test.tsx`                                                     |
+| TC-R1-58-23 | 5                               | `portal-frame.spec.ts`                                                                |
+| TC-R1-58-24 | 5                               | `apps/portal/e2e/frame.spec.ts`, `portal-scope.test.ts`                               |
+| TC-R1-58-25 | 7                               | `test/components/ApplicationStrip.test.tsx`                                           |
+| TC-R1-58-26 | 7                               | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-27 | 8                               | `test/components/HorizontalStepper.test.tsx`                                          |
+| TC-R1-58-28 | 8                               | `HorizontalStepper.test.tsx`                                                          |
+| TC-R1-58-29 | 8                               | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-30 | 8                               | `layout-a.spec.ts`, `HorizontalStepper.test.tsx`                                      |
+| TC-R1-58-31 | 9                               | `test/components/FieldGrid.test.tsx`                                                  |
+| TC-R1-58-32 | 9                               | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-33 | 9 (unit), 12 (gallery, exports) | `FieldGrid.test.tsx`, `apps/ui-gallery/e2e/a11y.spec.ts`, `static-rules.test.ts`      |
+| TC-R1-58-34 | 11                              | `layout-a.spec.ts`, `test/components/SideColumn.test.tsx`                             |
+| TC-R1-58-35 | 11                              | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-36 | 11                              | `SideColumn.test.tsx`                                                                 |
+| TC-R1-58-37 | 11                              | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-38 | 10 (and 6 for the time)         | `test/components/StepCard.test.tsx`, `format.test.ts`                                 |
+| TC-R1-58-39 | 10                              | `layout-a.spec.ts`                                                                    |
+| TC-R1-58-40 | 10                              | `test/components/GroupHeading.test.tsx`, `layout-a.spec.ts`                           |
+| TC-R1-58-41 | 10                              | `test/components/ReadOnlyField.test.tsx`, `layout-a.spec.ts`                          |
+| TC-R1-58-42 | 6                               | `packages/ui/test/i18n-r1-58.test.ts`                                                 |
+| TC-R1-58-43 | 12                              | `apps/ui-gallery/e2e/layout-a-a11y.spec.ts`                                           |
+| TC-R1-58-44 | 12 (a), 13 (b)                  | `layout-a-a11y.spec.ts`, `apps/portal/e2e/frame.spec.ts`, `e2e/profile/frame.spec.ts` |
+| TC-R1-58-45 | 13                              | `apps/portal/e2e/frame.spec.ts`, `e2e/profile/frame.spec.ts`                          |
+| TC-R1-58-46 | 12                              | `packages/ui/test/layout-log.test.tsx`, `static-rules.test.ts`                        |
+| TC-R1-58-47 | 13 (a), 12 (b)                  | `e2e/profile/frame.spec.ts`, `layout-a-a11y.spec.ts`                                  |
+| TC-R1-58-48 | 14 (Step 5)                     | the full run; no test file                                                            |
+| TC-R1-58-49 | 14                              | `packages/ui/test/docs-r1-58.test.ts`                                                 |
+| TC-R1-58-50 | 14                              | `docs-r1-58.test.ts`                                                                  |
+| TC-R1-58-51 | 14                              | `docs-r1-58.test.ts`                                                                  |
 
 All 51 test cases have a task. TC-R1-58-48 is a run, not a test with a name.
 
 ## Owner questions
 
-| No. | Question | Options | Recommendation (the plan uses it) |
-| --- | --- | --- | --- |
-| OQ1 | Where do the compact field and text sizes apply in R1-58? | (a) Only inside the new layout-A components (`rb-compact`); the present screens keep their sizes until R1-59 and R1-62. (b) On each portal page now (body 14 px, inputs 32 px everywhere). | (a). The owner task says "The form steps keep their present layout until R1-59". (b) changes each screen without its new layout and breaks TC-R1-38-26 and TC-R1-38-80. |
-| OQ2 | `Accessibility.md` and ux §10 row 2.5.5 say "48px for form controls". The layout-A inputs are 32 px on a desktop. Must the documents record this? (Q1 of the test-case file) | (a) Record it in the new section of `OWNER-DECISIONS.md` (the "Density" point). (b) Record only D1 and D2. | (a). The documents must not contradict the design §6.3. |
-| OQ3 | The 3 theme buttons in the desktop bar. | (a) Icon buttons with a tooltip and the names for a screen reader; the texts show in the menu. (b) Text buttons `Standard`, `Dark`, `High contrast`; then the full bar needs about 1440 px and 1280 px gets the menu. (c) 1 select "Colour theme". | (a). It keeps 1 row at 1280 px (goal 2 names 1280 px). The owner sees it in the gallery fixture `portal-shell`. |
-| OQ4 | Bengali sizes in the compact components. The design gives no Bengali values (Q3 of the test-case file). | (a) English value + 1 px (label 13.5, body 15, help 12.5 px on a desktop). (b) The same values as English. | (a). ux §8 makes Bengali text 1 px larger everywhere. |
-| OQ5 | On a phone the step list is behind the "All steps" button. R1-38 owner answer Q2 said that a screen reader must still read the list when it is not seen. (Q2 of the test-case file) | (a) The button replaces answer Q2 for the new stepper: a closed list is hidden for all users; the line "Step 2 of 5: Service" is always read. (b) Keep the list in the accessibility tree when it is closed (visually hidden). | (a). It is the design text ("a 'All steps' button that opens the list"), and all users get the same content. |
-| OQ6 | Header from 768 px to 1199 px, and at each width with A+ below 1440 px. (Q4 of the test-case file) | (a) Menu mode (logo, full name, `Menu`, `Log out`). (b) A second row for the nav. | (a). The bar stays 56 px. If the full bar does not fit at 1200 px, the fallback of Task 3 moves the limit to 1280 px. |
-| OQ7 | The eligibility result in the side column. | (a) A badge with an icon (design §6.2). (b) The word with an icon of R1-38 (finish review: "not a status badge"). | (a). The revamp design is newer and the owner approved it. |
+| No. | Question                                                                                                                                                                            | Options                                                                                                                                                                                                                                            | Recommendation (the plan uses it)                                                                                                                                       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OQ1 | Where do the compact field and text sizes apply in R1-58?                                                                                                                           | (a) Only inside the new layout-A components (`rb-compact`); the present screens keep their sizes until R1-59 and R1-62. (b) On each portal page now (body 14 px, inputs 32 px everywhere).                                                         | (a). The owner task says "The form steps keep their present layout until R1-59". (b) changes each screen without its new layout and breaks TC-R1-38-26 and TC-R1-38-80. |
+| OQ2 | `Accessibility.md` and ux §10 row 2.5.5 say "48px for form controls". The layout-A inputs are 32 px on a desktop. Must the documents record this? (Q1 of the test-case file)        | (a) Record it in the new section of `OWNER-DECISIONS.md` (the "Density" point). (b) Record only D1 and D2.                                                                                                                                         | (a). The documents must not contradict the design §6.3.                                                                                                                 |
+| OQ3 | The 3 theme buttons in the desktop bar.                                                                                                                                             | (a) Icon buttons with a tooltip and the names for a screen reader; the texts show in the menu. (b) Text buttons `Standard`, `Dark`, `High contrast`; then the full bar needs about 1440 px and 1280 px gets the menu. (c) 1 select "Colour theme". | (a). It keeps 1 row at 1280 px (goal 2 names 1280 px). The owner sees it in the gallery fixture `portal-shell`.                                                         |
+| OQ4 | Bengali sizes in the compact components. The design gives no Bengali values (Q3 of the test-case file).                                                                             | (a) English value + 1 px (label 13.5, body 15, help 12.5 px on a desktop). (b) The same values as English.                                                                                                                                         | (a). ux §8 makes Bengali text 1 px larger everywhere.                                                                                                                   |
+| OQ5 | On a phone the step list is behind the "All steps" button. R1-38 owner answer Q2 said that a screen reader must still read the list when it is not seen. (Q2 of the test-case file) | (a) The button replaces answer Q2 for the new stepper: a closed list is hidden for all users; the line "Step 2 of 5: Service" is always read. (b) Keep the list in the accessibility tree when it is closed (visually hidden).                     | (a). It is the design text ("a 'All steps' button that opens the list"), and all users get the same content.                                                            |
+| OQ6 | Header from 768 px to 1199 px, and at each width with A+ below 1440 px. (Q4 of the test-case file)                                                                                  | (a) Menu mode (logo, full name, `Menu`, `Log out`). (b) A second row for the nav.                                                                                                                                                                  | (a). The bar stays 56 px. If the full bar does not fit at 1200 px, the fallback of Task 3 moves the limit to 1280 px.                                                   |
+| OQ7 | The eligibility result in the side column.                                                                                                                                          | (a) A badge with an icon (design §6.2). (b) The word with an icon of R1-38 (finish review: "not a status badge").                                                                                                                                  | (a). The revamp design is newer and the owner approved it.                                                                                                              |
 
 ## Design conflicts
 

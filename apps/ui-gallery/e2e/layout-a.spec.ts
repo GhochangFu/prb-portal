@@ -182,7 +182,7 @@ test('TC-R1-58-29 stepper on a desktop', async ({ page }) => {
   );
   expect(names).toHaveLength(5);
   for (const name of names) {
-    expect(name, name.text ?? '').toMatchObject({ cut: false, inside: true, visible: true });
+    expect(name, name.text).toMatchObject({ cut: false, inside: true, visible: true });
   }
 });
 
@@ -479,7 +479,7 @@ test('TC-R1-58-41 (gallery) the read-only box', async ({ page }) => {
       expect(style.width, theme).toBe('1px');
       expect(
         contrastRatio(style.color, await bgOf(value)),
-        `${theme} ${style.text ?? ''}`,
+        `${theme} ${style.text}`,
       ).toBeGreaterThanOrEqual(4.5);
     }
     await expect(page.locator('.rb-rofield-value', { hasText: 'Not given' })).toHaveCount(1);
@@ -648,7 +648,7 @@ test('TC-R1-58-34 with A+ the grid goes to fewer columns before a label is cut',
       for (const grid of grids) {
         expect(grid.columns, where).toBe(columns);
         for (const label of grid.labels) {
-          expect(label, `${where} ${label.text ?? ''}`).toMatchObject({ cut: false, overlaps: [] });
+          expect(label, `${where} ${label.text}`).toMatchObject({ cut: false, overlaps: [] });
         }
       }
       expect(await page.evaluate(findReflowProblems, viewport.width), where).toEqual([]);
@@ -695,9 +695,7 @@ async function targets(page: Page) {
       if (box.width <= 1 || box.height <= 1) continue;
       found.push({
         name: `${element.tagName.toLowerCase()} ${element.id} ${(
-          element.getAttribute('aria-label') ??
-          target.textContent ??
-          ''
+          element.getAttribute('aria-label') ?? target.textContent
         )
           .trim()
           .slice(0, 30)}`,
