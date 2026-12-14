@@ -12,6 +12,7 @@ import {
   type AuditFormValues,
 } from '../../lib/audit-view';
 import { AUDIT_TEXT } from '../../lib/messages';
+import { ExportLink } from './ExportLink';
 
 type FieldName = keyof AuditFormValues;
 
@@ -60,11 +61,14 @@ export function AuditFilterForm({
   values,
   databases,
   errors,
+  exportHref,
 }: {
   values: AuditFormValues;
   /** 'central' and the ready drive codes (the answer of the admin group). */
   databases: string[];
   errors: { field: string; message: string }[];
+  /** The URL of "Export CSV" (Task 12); undefined: no control (no audit.export, or no list). */
+  exportHref?: string | undefined;
 }): ReactElement {
   const errorOf = (name: FieldName): string | undefined =>
     errors.find((error) => error.field === name)?.message;
@@ -172,6 +176,7 @@ export function AuditFilterForm({
           <Button href="/audit-log" variant="secondary">
             {AUDIT_TEXT.clear}
           </Button>
+          {exportHref === undefined ? null : <ExportLink href={exportHref} />}
         </div>
       </form>
       <p>

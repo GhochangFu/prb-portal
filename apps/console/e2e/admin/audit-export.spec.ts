@@ -106,7 +106,7 @@ test('TC-R1-28-81: an export above the limit shows a notice and no file', async 
   expect(
     await page.evaluate(() => {
       const alert = Array.from(document.querySelectorAll('main [role="alert"]')).find((element) =>
-        element.textContent?.includes('1,00,000'),
+        element.textContent.includes('1,00,000'),
       );
       const active = document.activeElement;
       return (

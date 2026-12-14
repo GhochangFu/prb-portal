@@ -19,6 +19,7 @@ import {
   auditLinkQuery,
   auditNoticeOf,
   auditPageQuery,
+  canExport,
   queryText,
   queryToIstInput,
   readAuditPageQuery,
@@ -219,10 +220,20 @@ export default async function AuditLogPage({
   const answer = loaded.value;
   values.fromIst = queryToIstInput(answer.range.from) ?? values.fromIst;
   values.toIst = queryToIstInput(answer.range.to) ?? values.toIst;
+  // "Export CSV" (D14): the filter of the list with no limit, no cursor and no notice.
+  const exportHref =
+    call.me !== undefined && canExport(call.me)
+      ? withQuery(`${PATH}/export`, queryText(auditLinkQuery(page, answer.range)))
+      : undefined;
   return (
     <>
       {header}
-      <AuditFilterForm values={values} databases={answer.databases} errors={[]} />
+      <AuditFilterForm
+        values={values}
+        databases={answer.databases}
+        errors={[]}
+        exportHref={exportHref}
+      />
       <Results page={page} answer={answer} />
     </>
   );
