@@ -47,8 +47,8 @@ test('TC-R1-29-72 the drive list is shown by permission', async ({ browser, worl
   for (const name of ['SA1', 'PA1'] as const) {
     await asNewSignIn(browser, world, name, async (page) => {
       const links = navLinks(page);
-      await expect(links).toHaveCount(2);
-      await expect(links).toHaveText(['Dashboard', 'Drive configuration']);
+      await expect(links).toHaveCount(3);
+      await expect(links).toHaveText(['Dashboard', 'Drive configuration', 'Audit log']);
 
       const answer = await page.goto('/drives');
       expect(answer?.status()).toBe(200);

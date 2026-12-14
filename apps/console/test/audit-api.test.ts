@@ -66,7 +66,9 @@ describe('calls of the console server to the audit routes', () => {
     vi.stubGlobal('fetch', fetchMock);
     const api = await load();
 
-    const query = new URLSearchParams('db=kpsi26&source=change&from=2026-12-08T11:30:00.000+05:30');
+    const query = new URLSearchParams(
+      'db=kpsi26&source=change&from=2026-12-08T11:30:00.000%2B05:30',
+    );
     const list = await api.getAuditEvents(TOKEN, FORWARD, query);
     expect(list.status).toBe('ok');
     if (list.status !== 'ok') return;
