@@ -1,0 +1,181 @@
+// The error cases of the audit routes (R1-28, design §14 point 1, §16): the export permission, a
+// drive database that does not answer, a refused or failed read with no audit event, a read with
+// no audit event gives no data, and no log line has an audit value.
+import { describe, expect, it } from 'vitest';
+import {
+  CHAINS,
+  EVENTS,
+  EXPORT,
+  R4,
+  SEQUENCE_FLOOR,
+  useAuditViewWorld,
+  type AuditViewWorld,
+} from './audit-view-world.js';
+import {
+  STAFF_COOKIE,
+  eventsOf,
+  expectError,
+  expectNoSecret,
+  records,
+  withBlockedAudit,
+} from './staff-world.js';
+
+const world = useAuditViewWorld();
+
+async function readActions(w: AuditViewWorld): Promise<string[]> {
+  return (await w.auditEvents())
+    .filter((event) => Number(event.id) >= SEQUENCE_FLOOR)
+    .map((event) => String(event.action))
+    .filter((action) => action.startsWith('audit.'));
+}
+
+describe('the error cases of the audit routes', () => {
+  it('TC-R1-28-06: a PRB admin reads the audit log and cannot export it', async () => {
+    const w = world();
+    await w.seedAE();
+    const { m, cookie } = await w.signedIn('PA1');
+    for (const path of [`${EVENTS}?${R4}`, `${EVENTS}/102`, CHAINS]) {
+      const res = await m.send('get', path, { cookie });
+      expect(res.status, path).toBe(200);
+    }
+    const res = await m.send('get', `${EXPORT}?${R4}`, { cookie });
+    expectError(res, 403, 'forbidden');
+    expect(String(res.headers['content-type'])).toMatch(/^application\/json/);
+    expect(res.headers['content-disposition']).toBeUndefined();
+    expect(res.text).not.toContain('id,recorded_at');
+    expect((await readActions(w)).sort()).toEqual([
+      'audit.chain_status_read',
+      'audit.event_read',
+      'audit.list_read',
+    ]);
+  });
+
+  it('TC-R1-28-25: a drive database that does not answer gives 503 and no detail', async () => {
+    const w = world();
+    await w.addClosedDrive('kpc26');
+    const { m, cookie } = await w.signedIn('SA1');
+    const password = decodeURIComponent(new URL(w.pg.appUrl).password);
+    for (const path of [
+      `${EVENTS}?db=kpc26&${R4}`,
+      `${EVENTS}/1?db=kpc26`,
+      `${EXPORT}?db=kpc26&${R4}`,
+    ]) {
+      const started = Date.now();
+      const res = await m.send('get', path, { cookie });
+      expect(Date.now() - started, path).toBeLessThan(10_000);
+      expectError(res, 503, 'audit_database_unavailable');
+      for (const word of ['127.0.0.1', 'ECONNREFUSED', 'port']) {
+        expect(res.text, `${path} ${word}`).not.toContain(word);
+      }
+      const lines = eventsOf(m, 'audit_view_database_unavailable').filter(
+        (line) => line.requestId === res.headers['x-request-id'],
+      );
+      expect(lines, path).toHaveLength(1);
+      expect(lines[0]?.driveCode).toBe('kpc26');
+    }
+    for (const line of m.logs.lines) {
+      expect(line).not.toContain('postgres://');
+      expect(line).not.toContain('password');
+      expect(line).not.toContain(password);
+    }
+    expect(await readActions(w)).toEqual([]);
+    const central = await m.send('get', `${EVENTS}?db=central&${R4}`, { cookie });
+    expect(central.status).toBe(200);
+  });
+
+  it('TC-R1-28-43: a refused or failed read writes no audit event', async () => {
+    const w = world();
+    await w.seedAE();
+    await w.seedBulk('central', {
+      firstId: 200_000,
+      count: 100_001,
+      from: '2026-12-08T06:00:00.000Z',
+      to: '2026-12-08T10:00:00.000Z',
+    });
+    await w.addClosedDrive('kpc26');
+    const sa1 = await w.signedIn('SA1');
+    const pu1 = await w.signedIn('PU1');
+    const pa1 = await w.signedIn('PA1');
+    const m = sa1.m;
+    const page = await m.send('get', `${EVENTS}?${R4}&limit=1`, { cookie: sa1.cookie });
+    const cursor = (page.body as { nextCursor: string }).nextCursor;
+    const flipped = `${cursor.slice(0, -1)}${cursor.endsWith('0') ? '1' : '0'}`;
+    const before = await w.auditCounts();
+
+    const routes = [`${EVENTS}?${R4}`, `${EVENTS}/102`, `${EXPORT}?${R4}`, CHAINS];
+    const sent: [string, string | undefined, number][] = [
+      ...routes.map((path): [string, string | undefined, number] => [path, undefined, 401]),
+      ...routes.map((path): [string, string | undefined, number] => [path, pu1.cookie, 403]),
+      [`${EXPORT}?${R4}`, pa1.cookie, 403],
+      [`${EVENTS}?from=yesterday&to=2026-12-08T10:00:00.000Z`, sa1.cookie, 400],
+      [`${EVENTS}?${R4}&limit=1&cursor=${encodeURIComponent(flipped)}`, sa1.cookie, 400],
+      [`${EVENTS}?${R4}&db=zz99`, sa1.cookie, 404],
+      [`${EVENTS}?db=kpc26&${R4}`, sa1.cookie, 503],
+      [`${EVENTS}/abc`, sa1.cookie, 400],
+      [`${EVENTS}/999999`, sa1.cookie, 404],
+      [`${EXPORT}?${R4}`, sa1.cookie, 422],
+    ];
+    for (const [path, cookie, status] of sent) {
+      const res = await m.send('get', path, cookie === undefined ? {} : { cookie });
+      expect(res.status, path).toBe(status);
+    }
+    expect(await w.auditCounts()).toEqual(before);
+  }, 180_000);
+
+  it('TC-R1-28-44: a read with no audit event gives 500 and no data', async () => {
+    const w = world();
+    await w.seedAE();
+    await w.seedAD();
+    const { m, cookie } = await w.signedIn('SA1');
+    const requests: [string, string][] = [
+      [`${EVENTS}?${R4}`, 'audit.list_read'],
+      [`${EVENTS}/102`, 'audit.event_read'],
+      [`${EVENTS}?db=kpsi26&${R4}`, 'audit.list_read'],
+      [`${EXPORT}?${R4}`, 'audit.export'],
+      [CHAINS, 'audit.chain_status_read'],
+    ];
+    for (const [path, action] of requests) {
+      const res = await withBlockedAudit(w, action, () => m.send('get', path, { cookie }));
+      expectError(res, 500, 'internal_error');
+      for (const word of [
+        'items',
+        'chains',
+        'id,recorded_at',
+        'audit_event',
+        'permission denied',
+        'insert',
+      ]) {
+        expect(res.text, `${path} ${word}`).not.toContain(word);
+      }
+      expect(res.headers['content-disposition']).toBeUndefined();
+      const lines = records(m).filter(
+        (line) =>
+          line.requestId === res.headers['x-request-id'] && typeof line.errorName === 'string',
+      );
+      expect(lines, path).toHaveLength(1);
+    }
+  });
+
+  it('TC-R1-28-39: no log line has an audit value, a CSV line or a session token', async () => {
+    const w = world();
+    await w.seedAE();
+    await w.seedINJ();
+    const { m, cookie } = await w.signedIn('SA1');
+    const token = cookie.slice(`${STAFF_COOKIE}=`.length);
+    for (const path of [
+      `${EVENTS}?${R4}`,
+      `${EVENTS}/102`,
+      `${EVENTS}/105`,
+      `${EXPORT}?${R4}`,
+      CHAINS,
+    ]) {
+      const res = await m.send('get', path, { cookie });
+      expect(res.status, path).toBe(200);
+    }
+    const text = m.logs.lines.join('\n');
+    for (const word of ['prb_user', 'শেখ রহমান', 'HYPERLINK', 'staff.role_change,staff']) {
+      expect(text, word).not.toContain(word);
+    }
+    expectNoSecret(text, [token]);
+  });
+});
