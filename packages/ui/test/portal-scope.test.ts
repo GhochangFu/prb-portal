@@ -183,7 +183,7 @@ describe('the portal scope', () => {
   it('TC-R1-58-03 the compact sizes are rem values', () => {
     const rules = parseRules(readText(PORTAL_CSS));
     const desktop = portalRule(rules, []);
-    const phone = portalRule(rules, ['(max-width: 767px)']);
+    const phone = portalRule(rules, ['(width < 768px)']);
     const NAMES = [
       '--density-control-h',
       '--density-gap-row',
@@ -315,7 +315,7 @@ describe('the portal page frame (CSS)', () => {
   it('TC-R1-58-08 (CSS) the page padding is a token', () => {
     const rules = parseRules(readText(PORTAL_CSS));
     expect(valueOf([portalRule(rules, [])], '--page-pad')).toBe('1.75rem');
-    expect(valueOf([portalRule(rules, ['(max-width: 767px)'])], '--page-pad')).toBe('1rem');
+    expect(valueOf([portalRule(rules, ['(width < 768px)'])], '--page-pad')).toBe('1rem');
     const page = rulesWith(
       rules.filter((rule) => rule.media.length === 0),
       '.rb-portal > .rb-page',

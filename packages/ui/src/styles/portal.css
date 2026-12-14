@@ -29,7 +29,7 @@
   --density-help: 0.71875rem; /* 11.5 px */
 }
 
-@media (max-width: 767px) {
+@media (width < 768px) {
   .rb-portal {
     --page-pad: 1rem; /* 16 px */
     --target-min: 44px;
@@ -51,7 +51,7 @@ html[lang='bn'] .rb-portal {
   --density-help: 0.78125rem;
 }
 
-@media (max-width: 767px) {
+@media (width < 768px) {
   html[lang='bn'] .rb-portal {
     --density-label: 0.9375rem;
     --density-body: 1.0625rem;
@@ -318,7 +318,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   min-height: max(2.75rem, var(--target-min));
 }
 /* Phone: only the logo shows; the link keeps the Board name for a screen reader (plan P4). */
-@media (max-width: 767px) {
+@media (width < 768px) {
   .rb-portal .rb-brand-text,
   .rb-portal .rb-brand-text > * {
     position: absolute;
@@ -507,7 +507,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .rb-portal .rb-footer-in {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -554,7 +554,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 }
 /* Phone: the pairs wrap, so a separator would end a line. The separators hide (they are
  * aria-hidden) and the gap between the pairs stays. */
-@media (max-width: 767px) {
+@media (width < 768px) {
   .rb-portal .rb-strip {
     gap: 0.25rem 1rem;
   }
@@ -646,7 +646,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   width: 0.875rem;
   height: 0.875rem;
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .rb-portal .rb-hstepper-line {
     display: flex;
     align-items: center;
@@ -701,7 +701,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 .rb-portal .rb-span-3 {
   grid-column: 1 / -1;
 }
-@media (max-width: 1199px) {
+@media (width < 1200px) {
   .rb-portal .rb-fieldgrid {
     --fg-cols: 2;
   }
@@ -709,7 +709,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .rb-portal .rb-fieldgrid {
     --fg-cols: 1;
   }
@@ -771,7 +771,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .rb-portal .rb-stepcard-foot,
   .rb-portal .rb-stepcard-actions {
     flex-direction: column;
@@ -838,7 +838,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   gap: 1rem;
   align-items: start;
 }
-@media (max-width: 1199px) {
+@media (width < 1200px) {
   .rb-portal .rb-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -886,7 +886,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 /* The side column beside the card (from 1200 px) and on a phone is narrow: each result badge goes
  * under its rule text, so that the rule text gets the full width. The elements stay a table, with
  * the column heads for a screen reader (visually hidden); Chromium keeps the table roles. */
-@media (min-width: 1200px), (max-width: 767px) {
+@media (width >= 1200px), (width < 768px) {
   .rb-portal .rb-sidetable thead {
     position: absolute;
     width: 1px;
