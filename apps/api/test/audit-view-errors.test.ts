@@ -110,7 +110,10 @@ describe('the error cases of the audit routes', () => {
           own.filter((line) => line.event === 'audit_view_statement_timeout'),
           path,
         ).toHaveLength(1);
-        expect(own.filter((line) => line.event === 'audit_view_read_error'), path).toEqual([]);
+        expect(
+          own.filter((line) => line.event === 'audit_view_read_error'),
+          path,
+        ).toEqual([]);
       }
       // No query of the audit read pools is still running on the servers.
       for (const lock of [central, drive]) {
