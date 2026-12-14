@@ -16,6 +16,7 @@ import {
   readText,
   repoDir,
   rulesWith,
+  splitSelectors,
   stripComments,
   valueOf,
   type CssRule,
@@ -223,5 +224,57 @@ describe('the portal scope', () => {
     };
     expect(desktopValues.map(px)).toEqual([32, 10, 14, 14, 12.5, 14, 11.5]);
     expect(phoneValues.map(px)).toEqual([44, 12, 12, 12, 14, 16, 13]);
+  });
+});
+
+/** The `--hf-waves-big` value of the first rule with this selector. */
+function wavesOf(rules: CssRule[], selector: string): string | undefined {
+  return valueOf(
+    rulesWith(rules, selector).filter((rule) => rule.media.length === 0),
+    '--hf-waves-big',
+  );
+}
+
+const NOT_120 = "html:not([data-text-size='120'])";
+const IS_120 = "html[data-text-size='120']";
+
+describe('the portal header (CSS)', () => {
+  it('TC-R1-58-16 (CSS) the portal wave band is 16 px and the 2 full-bar blocks are equal', () => {
+    const rules = parseRules(readText(PORTAL_CSS));
+    expect(valueOf([portalRule(rules, [])], '--wave-h')).toBe('16px');
+
+    const waves = wavesOf(rules, '.rb-portal .rb-wave');
+    expect(waves).toBeDefined();
+    expect(waves).toBe(wavesOf(parseRules(readText(RECIPES_CSS)), '.rb-header'));
+    expect([...(waves ?? '').matchAll(/fill='([^']+)'/g)].map((m) => m[1])).toEqual([
+      '%23E0A458',
+      '%239DB7C4',
+      '%233F6C8C',
+      '%231F2D3A',
+    ]);
+    const plain = rules.filter((rule) => rule.media.length === 0);
+    expect(
+      valueOf(rulesWith(plain, "[data-theme='contrast'] .rb-portal .rb-wave"), 'display'),
+    ).toBe('none');
+    expect(
+      valueOf(rulesWith(plain, "[data-theme='contrast'] .rb-portal .rb-banner"), 'border-bottom'),
+    ).toBe('var(--border-card) solid var(--line)');
+    for (const rule of rules) expect(rule.selectors).not.toContain('.rb-banner');
+
+    const block = (media: string) =>
+      rules
+        .filter((rule) => rule.media.join(' ') === media && rule.selector.startsWith('html'))
+        .map((rule) => ({ selector: rule.selector, declarations: rule.declarations }));
+    const a = block('(min-width: 1200px)');
+    const b = block('(min-width: 1440px)');
+    expect(a.length).toBeGreaterThan(5);
+    for (const rule of a) {
+      for (const selector of splitSelectors(rule.selector)) {
+        expect(selector.startsWith(NOT_120), selector).toBe(true);
+      }
+    }
+    expect(
+      a.map((rule) => ({ ...rule, selector: rule.selector.replaceAll(NOT_120, IS_120) })),
+    ).toEqual(b);
   });
 });
