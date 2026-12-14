@@ -26,7 +26,7 @@ async function expectRefused(page: Page, email: string, text: string): Promise<v
   const summary = page.getByRole('alert').filter({ hasText: 'There is a problem' });
   await expect(summary).toContainText(text);
   await expect(summary).toBeFocused();
-  expect(await page.title()).toMatch(/^Error: /);
+  await expect(page).toHaveTitle(/^Error: /);
   await expect(page.getByLabel('E-mail address')).toHaveValue(email);
   await expect(page.getByRole('textbox', { name: 'Password', exact: true })).toHaveValue('');
   await expect(page).toHaveURL(/\/sign-in(\?|$)/);
@@ -226,7 +226,7 @@ test('TC-R1-24-77 the fields have labels, autocomplete and the error links', asy
   await page.getByRole('button', { name: 'Sign in' }).click();
   const summary = page.getByRole('alert').filter({ hasText: 'There are 2 problems' });
   await expect(summary).toBeFocused();
-  expect(await page.title()).toMatch(/^Error: /);
+  await expect(page).toHaveTitle(/^Error: /);
   for (const field of [email, password]) {
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     const id = await field.getAttribute('id');
