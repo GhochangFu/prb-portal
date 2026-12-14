@@ -1,0 +1,101 @@
+// The seat matrix fixtures of R1-11 for the tests of `@prb/drive-config`, `apps/api` and the
+// console e2e. A second copy of the values of `packages/drives/test/support/seat-matrix.ts`
+// (planner decision P6). The seat numbers are made up.
+import type { JsonObject } from './versions.js';
+
+/** The drive of the seat matrix fixtures. */
+export const SEAT_DRIVE = 'kp_si_2023';
+
+/** The 2 root posts of SM1. */
+function sm1Posts(): JsonObject[] {
+  return [
+    { code: 'si', names: { en: 'Sub-Inspector', bn: 'সাব-ইন্সপেক্টর' }, total: 100 },
+    { code: 'lsi', names: { en: 'Lady Sub-Inspector', bn: 'লেডি সাব-ইন্সপেক্টর' }, total: 20 },
+  ];
+}
+
+/** The seat matrix of SM1: 6 horizontal kinds and the cells of `si` and `lsi`. */
+function sm1Matrix(): JsonObject {
+  return {
+    horizontalKinds: [
+      { code: 'exsm', names: { en: 'Ex-servicemen', bn: 'প্রাক্তন সৈনিক' } },
+      { code: 'cv', names: { en: 'Civic volunteer', bn: 'সিভিক ভলান্টিয়ার' } },
+      { code: 'hg_nvf', names: { en: 'Home guard / NVF', bn: 'হোমগার্ড / এনভিএফ' } },
+      { code: 'msp', names: { en: 'MSP', bn: 'এমএসপি' } },
+      { code: 'sports', names: { en: 'Sports', bn: 'খেলোয়াড়' } },
+      { code: 'others', names: { en: 'Others', bn: 'অন্যান্য' } },
+    ],
+    posts: [
+      {
+        post: 'si',
+        vertical: {
+          UR: { seats: 40, horizontal: { exsm: 2, cv: 4, hg_nvf: 2, sports: 1 } },
+          SC: { seats: 22, horizontal: { exsm: 1, cv: 2 } },
+          ST: { seats: 6 },
+          'OBC-A': { seats: 10, horizontal: { msp: 1 } },
+          'OBC-B': { seats: 7 },
+          EWS: { seats: 15, horizontal: { others: 1 } },
+        },
+      },
+      {
+        post: 'lsi',
+        vertical: {
+          UR: { seats: 8, horizontal: { cv: 1 }, byGender: { F: 8 } },
+          SC: { seats: 4, byGender: { F: 4 } },
+          ST: { seats: 1, byGender: { F: 1 } },
+          'OBC-A': { seats: 2, byGender: { F: 2 } },
+          'OBC-B': { seats: 2, byGender: { F: 2 } },
+          EWS: { seats: 3, byGender: { F: 3 } },
+        },
+      },
+    ],
+  };
+}
+
+/** Adds the `posts` and the `seatMatrix` of SM1 to a configuration. */
+export function seatMatrixEdit(config: JsonObject): void {
+  config.posts = sm1Posts();
+  config.seatMatrix = sm1Matrix();
+}
+
+/** Adds only the `posts` of SM1 (SP1). */
+export function postsOnlyEdit(config: JsonObject): void {
+  config.posts = sm1Posts();
+}
+
+/** SM1 with `si` UR `seats` 39 and SC `seats` 23 (the sum stays 100): the content of SM3. */
+export function seatMatrixThirdEdit(config: JsonObject): void {
+  seatMatrixEdit(config);
+  const posts = (config.seatMatrix as { posts: { vertical: Record<string, JsonObject> }[] }).posts;
+  const vertical = posts[0]?.vertical;
+  if (vertical?.UR === undefined || vertical.SC === undefined) {
+    throw new Error('the seat matrix has no si entry');
+  }
+  vertical.UR.seats = 39;
+  vertical.SC.seats = 23;
+}
+
+/** The `seatMatrix` of the runner report of SM1 (TC-R1-11-25), in the key order of the report. */
+export const SM1_REPORT = {
+  posts: [
+    {
+      post: 'si',
+      total: 100,
+      vertical: { UR: 40, SC: 22, ST: 6, 'OBC-A': 10, 'OBC-B': 7, EWS: 15 },
+      horizontal: { exsm: 3, cv: 6, hg_nvf: 2, msp: 1, sports: 1, others: 1 },
+      byGender: null,
+    },
+    {
+      post: 'lsi',
+      total: 20,
+      vertical: { UR: 8, SC: 4, ST: 1, 'OBC-A': 2, 'OBC-B': 2, EWS: 3 },
+      horizontal: { exsm: 0, cv: 1, hg_nvf: 0, msp: 0, sports: 0, others: 0 },
+      byGender: { M: 0, F: 20, T: 0 },
+    },
+  ],
+  totals: {
+    total: 120,
+    vertical: { UR: 48, SC: 26, ST: 7, 'OBC-A': 12, 'OBC-B': 9, EWS: 18 },
+    horizontal: { exsm: 3, cv: 7, hg_nvf: 2, msp: 1, sports: 1, others: 1 },
+  },
+} as const;
