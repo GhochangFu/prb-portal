@@ -64,6 +64,32 @@ test('TC-R1-58-26 strip warning colours and layout', async ({ page }) => {
       ).toBeLessThanOrEqual(1);
     }
   }
+  // On a phone the pairs wrap one per line: no separator shows, and the pairs keep a gap.
+  await page.setViewportSize(V390);
+  await open(page, 'application-strip');
+  const separators = page.locator('.rb-strip-sep');
+  expect(await separators.count()).toBe(3);
+  for (const separator of await separators.all()) {
+    await expect(separator).toHaveAttribute('aria-hidden', 'true');
+    await expect(separator).toBeHidden();
+  }
+  const boxes = await page.locator('.rb-strip-item').evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+    }),
+  );
+  for (let i = 1; i < boxes.length; i += 1) {
+    const before = boxes[i - 1];
+    const after = boxes[i];
+    if (before === undefined || after === undefined) continue;
+    // On the same line: a gap of at least 8 px; on a new line: a gap of at least 2 px.
+    if (Math.abs(after.top - before.top) <= 1) {
+      expect(after.left - before.right, `gap ${String(i)}`).toBeGreaterThanOrEqual(8);
+    } else {
+      expect(after.top - before.bottom, `gap ${String(i)}`).toBeGreaterThanOrEqual(2);
+    }
+  }
   await page.setViewportSize(V320);
   await open(page, 'application-strip', { size: '120' });
   await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
@@ -509,6 +535,48 @@ test('TC-R1-58-37 side column beside the card at 1200 px or more, under it below
   for (const row of await rows.all()) {
     await expect(row.getByRole('rowheader')).toHaveCount(1);
     await expect(row.getByRole('cell')).toHaveCount(1);
+  }
+
+  // Each result badge is 1 line, and the rule text gets the room. In Bengali the rule text can
+  // wrap, but no badge is cut and no badge goes out of the side card.
+  for (const lang of ['en', 'bn'] as const) {
+    await page.setViewportSize(V1280);
+    await open(page, 'layout-a', { lang });
+    const badges = await page.locator('.rb-sidetable tbody tr').evaluateAll((rows) =>
+      rows.map((row) => {
+        const badge = row.querySelector('.rb-badge');
+        const rule = row.querySelector('th');
+        const card = row.closest('.rb-sidecard');
+        if (badge === null || rule === null || card === null) return null;
+        const style = getComputedStyle(badge);
+        const box = badge.getBoundingClientRect();
+        const inner = card.getBoundingClientRect();
+        return {
+          height: box.height,
+          oneLine:
+            parseFloat(style.lineHeight) +
+            parseFloat(style.paddingTop) +
+            parseFloat(style.paddingBottom) +
+            parseFloat(style.borderTopWidth) +
+            parseFloat(style.borderBottomWidth),
+          cut: badge.scrollWidth > badge.clientWidth,
+          inside: box.left >= inner.left && box.right <= inner.right,
+          ruleWidth: rule.getBoundingClientRect().width,
+          badgeWidth: box.width,
+        };
+      }),
+    );
+    expect(badges, lang).toHaveLength(2);
+    for (const badge of badges) {
+      expect(badge, lang).not.toBeNull();
+      if (badge === null) continue;
+      expect(badge.cut, lang).toBe(false);
+      expect(badge.inside, lang).toBe(true);
+      if (lang === 'en') {
+        expect(badge.height, `${lang} badge height`).toBeLessThanOrEqual(badge.oneLine + 0.5);
+        expect(badge.ruleWidth, `${lang} rule width`).toBeGreaterThan(badge.badgeWidth);
+      }
+    }
   }
 });
 
