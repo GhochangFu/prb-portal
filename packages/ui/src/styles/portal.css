@@ -87,6 +87,28 @@ html[lang='bn'] .rb-portal .rb-compact .rb-hint {
   font-size: var(--density-help);
   line-height: 1.125rem;
 }
+/* Bengali line heights of the small texts (review of #73, finding 4): the Bengali glyphs need more
+ * room than the 1rem of the English text. */
+html[lang='bn'] .rb-portal .rb-compact .rb-label,
+html[lang='bn'] .rb-portal .rb-compact .rb-legend,
+html[lang='bn'] .rb-portal .rb-compact .rb-error-msg,
+html[lang='bn'] .rb-portal .rb-stepcard-step,
+html[lang='bn'] .rb-portal .rb-stepcard-saved,
+html[lang='bn'] .rb-portal .rb-stepcard-note,
+html[lang='bn'] .rb-portal .rb-grouphead h3 {
+  line-height: 1.125rem;
+}
+@media (width < 768px) {
+  html[lang='bn'] .rb-portal .rb-compact .rb-label,
+  html[lang='bn'] .rb-portal .rb-compact .rb-legend,
+  html[lang='bn'] .rb-portal .rb-compact .rb-error-msg,
+  html[lang='bn'] .rb-portal .rb-stepcard-step,
+  html[lang='bn'] .rb-portal .rb-stepcard-saved,
+  html[lang='bn'] .rb-portal .rb-stepcard-note,
+  html[lang='bn'] .rb-portal .rb-grouphead h3 {
+    line-height: 1.375rem;
+  }
+}
 
 .rb-portal .rb-compact :is(.rb-input, .rb-select, .rb-btn) {
   min-height: var(--density-control-h);
