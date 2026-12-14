@@ -181,7 +181,11 @@ test('TC-R1-58-30 stepper on a phone', async ({ page }) => {
 
   await open(page, 'horizontal-stepper', { lang: 'bn' });
   const text = (await page.locator('.rb-hstepper-line > span').textContent()) ?? '';
-  expect(text).toMatch(/২.*৫/);
+  // Plan: /২.*৫/. The existing Bengali text of `frame.progress` names the total first
+  // ("{total}টি ধাপের মধ্যে ধাপ {n}"), so the test checks the 2 digits and the whole line.
+  expect(text).toContain('২');
+  expect(text).toContain('৫');
+  expect(text).toBe('৫টি ধাপের মধ্যে ধাপ ২: চাকরি');
   expect(text).toContain('চাকরি');
   expect(text).not.toMatch(/[0-9]/);
   await expect(page.locator('.rb-hstepper-line > span')).toBeVisible();
