@@ -3,7 +3,8 @@
 This folder is a copy of the design system "WBPRB Candidate Portal". The source is a claude.ai
 Design System artifact that is private to the owner
 (<https://claude.ai/artifact/9Xgr6SrZPPM6pX6tGMofAW>), version `1796646482-d308`, copied on
-2026-12-07. The files are not changed. The copy is here so that cloud sessions can read it.
+2026-12-07. The files are not changed (except 1 note in `Accessibility.md`, owner answer OQ2 of
+2026-12-14). The copy is here so that cloud sessions can read it.
 
 Roadmap item R1-38 uses this design system for the UI and the UX of the candidate portal.
 
@@ -66,7 +67,21 @@ Inside the layout-A components, an input or a select is 32 px high on a desktop 
 phone. For these components this replaces "48px for form controls" of `Accessibility.md`. Touch
 targets on a phone stay at least 44 × 44 px; click targets on a desktop stay at least 24 × 24 px.
 
-The copied files of this folder are not changed.
+The copied files of this folder are not changed, except the note in `Accessibility.md` of the
+next section.
+
+## Owner answer of 2026-12-14: portal sizes (PR #73, OQ2)
+
+The owner answered question OQ2 of PR #73 on 2026-12-14: the portal follows the sizes of the
+approved design §6.3. In the candidate portal:
+
+- an input or a select inside the layout-A components is 32 px high on a desktop;
+- the controls of the header bar (text size, theme, language) are at least 28 × 28 px; the WCAG 2.2
+  minimum (2.5.8) is 24 × 24 px;
+- a touch target on a phone is at least 44 × 44 px.
+
+This replaces "48px for form controls" of `Accessibility.md` for the portal, and `Accessibility.md`
+has a note that says so. The console keeps 48 px controls and 32 px utility-bar controls.
 
 ## Not in this copy
 
