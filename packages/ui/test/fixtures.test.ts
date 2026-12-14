@@ -23,11 +23,11 @@ const MAPS = [
 ];
 
 describe('fixtures', () => {
-  it('TC-R1-38-74 (fixture index) has the 38 fixtures of the 7 maps', () => {
-    expect(MAPS.map((map) => Object.keys(map).length)).toEqual([4, 6, 1, 9, 15, 2, 1]);
+  it('TC-R1-38-74 (fixture index) has the 39 fixtures of the 7 maps', () => {
+    expect(MAPS.map((map) => Object.keys(map).length)).toEqual([4, 6, 1, 9, 15, 2, 2]);
     const names = MAPS.flatMap((map) => Object.keys(map)).sort();
     expect(Object.keys(fixtures).sort()).toEqual(names);
-    expect(names).toHaveLength(38);
+    expect(names).toHaveLength(39);
     for (const map of MAPS) {
       for (const [name, entry] of Object.entries(map)) {
         expect(fixtures[name]).toBe(entry);
