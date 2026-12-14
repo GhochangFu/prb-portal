@@ -27,7 +27,7 @@ import {
   type JsonObject,
   type TreeDrive,
 } from '@prb/drive-config/test-support';
-import { loadDriveConfigText } from '@prb/drives';
+import { canonicalText, encodeUtf8, loadDriveConfigText, sha256Hex, type Json } from '@prb/drives';
 import { testPassword } from '@prb/testing';
 import type { Kysely } from 'kysely';
 import type request from 'supertest';
@@ -163,6 +163,11 @@ export interface PublishWorld extends StaffWorld {
   hashOf(code: string, version: number): Promise<string>;
   // Records a version of a drive of drives/: its v1 files with the version set and the edit.
   recordEdited(code: string, version: number, edit: (config: JsonObject) => void): Promise<void>;
+  // As the superuser, puts in a version row with the canonical text of the object and its hash, and
+  // rules_version `<code>.v<version>` (R1-11). The object is not loaded: the test can give a text
+  // that the loader refuses. The next reset removes the row (a version above 1 of a drive other
+  // than kp_cons_2024).
+  putVersion(code: string, version: number, config: JsonObject): Promise<void>;
   // Puts other files in place of a recorded version of `G` (for GA), and records the higher versions
   // of `G` again after it. The next reset records the versions of `G` again.
   replaceVersion(code: string, version: number, files: DriveFileSet): Promise<void>;
@@ -482,6 +487,16 @@ export function usePublishWorld(): () => PublishWorld {
       async recordEdited(code, version, edit) {
         await record(
           editedVersionFiles({ root: DEFAULT_DRIVES_ROOT, driveCode: code, version, edit }),
+        );
+      },
+      async putVersion(code, version, config) {
+        const text = canonicalText(config as unknown as Json);
+        const hash = sha256Hex(encodeUtf8(text));
+        await base.pg.guardOff(CENTRAL, (c) =>
+          c.query(
+            'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, $2, $3, $4, $5)',
+            [code, version, hash, text, `${code}.v${String(version)}`],
+          ),
         );
       },
       async replaceVersion(code, version, files) {
