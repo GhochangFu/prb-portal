@@ -203,6 +203,29 @@ describe('TC-R1-11-05 the code of a post', () => {
   });
 });
 
+describe('TC-R1-11-05 (__proto__) the post code __proto__ is data only', () => {
+  it('TC-R1-11-05 (__proto__) a root post with the code __proto__ and its entry load', () => {
+    const copy = sm1(
+      set({ 'posts[0].code': '__proto__', 'seatMatrix.posts[0].post': '__proto__' }),
+    );
+    expect(new TextDecoder().decode(copy.bytes)).toContain('"code": "__proto__"');
+    const result = load(copy);
+    expect(errorsOf(result)).toStrictEqual([]);
+    expect(result.ok ? result.facts.posts?.map((entry) => entry.code) : []).toStrictEqual([
+      '__proto__',
+      'lsi',
+    ]);
+    expect(result.ok ? result.facts.seatMatrix?.posts[0]?.post : undefined).toBe('__proto__');
+  });
+  it('TC-R1-11-05 (__proto__) 2 root posts __proto__ give duplicate_code', () => {
+    const change: Change = (config) => {
+      append('posts', post('__proto__', 0))(config);
+      append('posts', post('__proto__', 0))(config);
+    };
+    expect(errorsOf(load(sp1(change)))).toStrictEqual([err('posts[3].code', 'duplicate_code')]);
+  });
+});
+
 describe('TC-R1-11-06 post codes are unique, exact match', () => {
   it('TC-R1-11-06 (a) the later entry of 2 same codes gives duplicate_code', () => {
     const change = append('posts', { ...post('si', 5) });
@@ -383,6 +406,12 @@ describe('TC-R1-11-11 the horizontal kinds are data (Review Focus line 4)', () =
 describe('TC-R1-11-12 to TC-R1-11-14 the posts of the seat matrix match the root posts', () => {
   it('TC-R1-11-12 an entry with a post that is not a root post', () => {
     expect(errorsOf(load(sm1(set({ 'seatMatrix.posts[1].post': 'sergeant' }))))).toStrictEqual([
+      err('seatMatrix.posts', 'seat_post_missing', { post: 'lsi' }),
+      err('seatMatrix.posts[1].post', 'seat_post_unknown'),
+    ]);
+  });
+  it('TC-R1-11-12 (__proto__) an entry with the post __proto__ and no such root post', () => {
+    expect(errorsOf(load(sm1(set({ 'seatMatrix.posts[1].post': '__proto__' }))))).toStrictEqual([
       err('seatMatrix.posts', 'seat_post_missing', { post: 'lsi' }),
       err('seatMatrix.posts[1].post', 'seat_post_unknown'),
     ]);
@@ -606,6 +635,13 @@ describe('TC-R1-11-21 a horizontal kind is known (Review Focus line 4)', () => {
       unknown(`${SI}.UR.horizontal.hg_nvf`),
       unknown(`${SI}.UR.horizontal.sports`),
       unknown(`${LSI}.UR.horizontal.cv`),
+    ]);
+  });
+  it('TC-R1-11-21 (__proto__) the key __proto__ gives unknown_horizontal_kind', () => {
+    const copy = sm1(set({ [`${SI}.UR.horizontal.__proto__`]: 1 }));
+    expect(new TextDecoder().decode(copy.bytes)).toContain('"__proto__": 1');
+    expect(errorsOf(load(copy))).toStrictEqual([
+      err(`${SI}.UR.horizontal.__proto__`, 'unknown_horizontal_kind'),
     ]);
   });
   it.each<[string, Change]>([

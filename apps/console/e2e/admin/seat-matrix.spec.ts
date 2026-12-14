@@ -41,42 +41,53 @@ test('TC-R1-11-43 the version page shows the seat matrix (Review Focus line 4)',
 
   const answer = await page.goto(`/drives/${CODE}/versions/2`);
   expect(answer?.status()).toBe(200);
+  // Wait for the 2 headings before a read of the list of headings.
+  const heading = (name: string) =>
+    page.locator('main').getByRole('heading', { level: 2, name, exact: true });
+  await expect(heading('Test candidates')).toBeVisible();
+  await expect(heading('Seat matrix')).toBeVisible();
   const headings = await page.locator('main h2').allInnerTexts();
   const candidates = headings.indexOf('Test candidates');
   expect(candidates).toBeGreaterThanOrEqual(0);
   expect(headings.indexOf('Seat matrix')).toBeGreaterThan(candidates);
 
-  expect(await tableTexts(tableOf(page, 'Vertical seats'))).toEqual({
-    head: ['Post', 'Total', 'UR', 'SC', 'ST', 'OBC-A', 'OBC-B', 'EWS'],
-    rows: [
-      [SI, '100', '40', '22', '6', '10', '7', '15'],
-      [LSI, '20', '8', '4', '1', '2', '2', '3'],
-      ['Total', '120', '48', '26', '7', '12', '9', '18'],
-    ],
-  });
-  expect(await tableTexts(tableOf(page, 'Horizontal seats'))).toEqual({
-    head: [
-      'Post',
-      'Ex-servicemen',
-      'Civic volunteer',
-      'Home guard / NVF',
-      'MSP',
-      'Sports',
-      'Others',
-    ],
-    rows: [
-      [SI, '3', '6', '2', '1', '1', '1'],
-      [LSI, '0', '1', '0', '0', '0', '0'],
-      ['Total', '3', '7', '2', '1', '1', '1'],
-    ],
-  });
-  expect(await tableTexts(tableOf(page, 'Seats by gender'))).toEqual({
-    head: ['Post', 'Male', 'Female', 'Third gender'],
-    rows: [
-      [LSI, '0', '20', '0'],
-      ['Total', '0', '20', '0'],
-    ],
-  });
+  await expect
+    .poll(() => tableTexts(tableOf(page, 'Vertical seats')))
+    .toEqual({
+      head: ['Post', 'Total', 'UR', 'SC', 'ST', 'OBC-A', 'OBC-B', 'EWS'],
+      rows: [
+        [SI, '100', '40', '22', '6', '10', '7', '15'],
+        [LSI, '20', '8', '4', '1', '2', '2', '3'],
+        ['Total', '120', '48', '26', '7', '12', '9', '18'],
+      ],
+    });
+  await expect
+    .poll(() => tableTexts(tableOf(page, 'Horizontal seats')))
+    .toEqual({
+      head: [
+        'Post',
+        'Ex-servicemen',
+        'Civic volunteer',
+        'Home guard / NVF',
+        'MSP',
+        'Sports',
+        'Others',
+      ],
+      rows: [
+        [SI, '3', '6', '2', '1', '1', '1'],
+        [LSI, '0', '1', '0', '0', '0', '0'],
+        ['Total', '3', '7', '2', '1', '1', '1'],
+      ],
+    });
+  await expect
+    .poll(() => tableTexts(tableOf(page, 'Seats by gender')))
+    .toEqual({
+      head: ['Post', 'Male', 'Female', 'Third gender'],
+      rows: [
+        [LSI, '0', '20', '0'],
+        ['Total', '0', '20', '0'],
+      ],
+    });
   const section = page.locator('section[aria-labelledby="seat-matrix-heading"]');
   await expect(section).toContainText('No gender split: Sub-Inspector');
   await expect(tableOf(page, 'Seats of Sub-Inspector by category').locator('tbody tr')).toHaveCount(
@@ -99,10 +110,14 @@ test('TC-R1-11-43 the version page shows the seat matrix (Review Focus line 4)',
   const other = page.locator('main section').filter({
     has: page.getByRole('heading', { level: 2, name: 'Other changes', exact: true }),
   });
-  const firstCells = await other.locator('table tbody tr td:first-child').allInnerTexts();
-  expect(firstCells.map((text) => text.trim())).toEqual(
-    expect.arrayContaining(['posts', 'seatMatrix']),
-  );
+  await expect(other).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await other.locator('table tbody tr td:first-child').allInnerTexts()).map((text) =>
+        text.trim(),
+      ),
+    )
+    .toEqual(expect.arrayContaining(['posts', 'seatMatrix']));
 
   // A caller without the permission (design §16).
   await asNewSignIn(browser, world, 'PU1', async (other) => {

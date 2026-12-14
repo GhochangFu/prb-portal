@@ -32,6 +32,8 @@ describe('the seat matrix view of a configuration', () => {
     const config = loaded(seatMatrixEdit);
     const view = seatMatrixView(config);
     expect(view).toStrictEqual(SM1_VIEW);
+    // The key order of the view is the key order of SM1_VIEW.
+    expect(JSON.stringify(view)).toBe(JSON.stringify(SM1_VIEW));
     if (view === null) {
       throw new Error('no view');
     }

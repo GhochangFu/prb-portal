@@ -130,6 +130,7 @@ describe('TC-R1-11-26 the report rules of horizontal and byGender', () => {
     );
     expect(report.status).toBe('passed');
     expect(report.seatMatrix?.posts[1]?.byGender).toBeNull();
+    expect(report.seatMatrix?.posts[0]).toStrictEqual(sm1Report().posts[0]);
   });
 });
 
