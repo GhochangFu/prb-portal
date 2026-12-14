@@ -54,6 +54,9 @@ const MAX_EVENT_ID = 9223372036854775807n;
 const FREE_TEXT_MAX = 200;
 // 0001-01-01T00:00:00.000Z: PostgreSQL has no year 0, so an earlier time is refused (R1-28 gate).
 const MIN_TIME_MS = -62_135_596_800_000;
+// 9999-12-31T23:59:59.999Z: a later time has an expanded year that PostgreSQL does not read
+// (R1-28 gate run 3).
+const MAX_TIME_MS = 253_402_300_799_999;
 
 const FILTER_KEYS = [
   'source',
@@ -119,7 +122,7 @@ function parseTime(text: string): Date | null {
   time.setUTCFullYear(year, month - 1, day);
   time.setUTCHours(hour, minute, second, millis);
   const utc = time.getTime() - offsetMinutes * 60_000;
-  return utc < MIN_TIME_MS ? null : new Date(utc);
+  return utc < MIN_TIME_MS || utc > MAX_TIME_MS ? null : new Date(utc);
 }
 
 // NFC, then 1 to 200 code points with no control character, or null.
