@@ -2,7 +2,18 @@
 // 16 px wave band, the menu mode below the full-bar width, and the display controls.
 import { findReflowProblems } from '@prb/ui/testing';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { open, THEMES, V1024, V1200, V1280, V390, V768 } from './helpers.js';
+import {
+  fixturePath,
+  open,
+  THEMES,
+  V1024,
+  V1200,
+  V1279,
+  V1280,
+  V390,
+  V767,
+  V768,
+} from './helpers.js';
 
 interface Box {
   top: number;
@@ -199,4 +210,199 @@ test('TC-R1-58-16 wave band of 16 px in Standard and Dark, a plain line in High 
       }
     }
   }
+});
+
+const DISPLAY_EN = [
+  'A- Smaller text',
+  'A Normal text size',
+  'A+ Larger text',
+  'Standard',
+  'Dark',
+  'High contrast',
+];
+
+test('TC-R1-58-18 phone header is 1 row of 56 px; content starts in the first screen', async ({
+  page,
+}) => {
+  for (const viewport of [V390, V767]) {
+    const label = `${String(viewport.width)} px`;
+    await page.setViewportSize(viewport);
+    await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    await expect(menu, label).toBeVisible();
+    await expect(menu, label).toHaveAttribute('aria-expanded', 'false');
+    near((await boxOf(page.locator('.rb-bar'))).height, 56, `${label} bar height`);
+    await expect(page.locator('.rb-logo'), label).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Log out' }), label).toBeVisible();
+    for (const name of NAV_EN) {
+      await expect(page.getByRole('link', { name, exact: true }), `${label} ${name}`).toBeHidden();
+    }
+    for (const name of DISPLAY_EN) {
+      await expect(
+        page.getByRole('button', { name, exact: true }),
+        `${label} ${name}`,
+      ).toBeHidden();
+    }
+    for (const name of ['English', 'বাংলা']) {
+      await expect(page.getByRole('link', { name, exact: true }), `${label} ${name}`).toBeHidden();
+    }
+    await expect(page.getByText('Ananya Mondal'), label).toBeHidden();
+    await expect(page.getByText('WBPRB25R0412887'), label).toBeHidden();
+    const name = await boxOf(page.locator('.rb-brand-name'));
+    expect(name.width, label).toBeLessThanOrEqual(1);
+    expect(name.height, label).toBeLessThanOrEqual(1);
+    const bar = await boxOf(page.locator('.rb-bar'));
+    const wave = await boxOf(page.locator('.rb-wave'));
+    near(wave.top, bar.bottom, `${label} wave top`);
+    near(wave.height, 16, `${label} wave height`);
+    expect((await boxOf(page.locator('main'))).top, label).toBeLessThanOrEqual(88);
+  }
+
+  // Tablet: menu mode with the full Board name (plan P4).
+  await page.setViewportSize(V768);
+  await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+  await expect(page.locator('.rb-brand-name')).toBeVisible();
+  near((await boxOf(page.locator('.rb-bar'))).height, 56, '768 px bar height');
+
+  // Plan Task 3 fallback: menu mode up to 1279 px, the full bar from 1280 px.
+  for (const viewport of [V1200, V1279]) {
+    await page.setViewportSize(viewport);
+    await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    near((await boxOf(page.locator('.rb-bar'))).height, 56, `${String(viewport.width)} px bar`);
+  }
+  await page.setViewportSize(V1280);
+  await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
+  for (const name of NAV_EN) {
+    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  near((await boxOf(page.locator('.rb-bar'))).height, 56, '1280 px bar height');
+});
+
+/** Opens the menu if it is closed. */
+async function openMenu(page: Page): Promise<void> {
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Clicks a control that loads a new page and waits for it. */
+async function clickAndLoad(page: Page, control: Locator): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-e2e-old', '');
+  });
+  await control.click();
+  await page.locator('html[data-e2e-old]').waitFor({ state: 'detached' });
+  await page.waitForLoadState('load');
+}
+
+test('TC-R1-58-19 the menu holds the nav and the display controls', async ({ page }) => {
+  await page.setViewportSize(V390);
+  await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+
+  // (1) Open: each control is visible and 44 x 44 px or more.
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  const controls = [
+    ...NAV_EN.map((name) => page.getByRole('link', { name, exact: true })),
+    ...DISPLAY_EN.map((name) => page.getByRole('button', { name, exact: true })),
+    page.getByRole('link', { name: 'English', exact: true }),
+    page.getByRole('link', { name: 'বাংলা', exact: true }),
+  ];
+  for (const control of controls) {
+    await expect(control).toBeVisible();
+    const box = await boxOf(control);
+    expect(box.width, await control.textContent()).toBeGreaterThanOrEqual(44);
+    expect(box.height, await control.textContent()).toBeGreaterThanOrEqual(44);
+  }
+  const dark = page.getByRole('button', { name: 'Dark', exact: true }).locator('.rb-bar-set-text');
+  await expect(dark).toBeVisible();
+  expect((await boxOf(dark)).width).toBeGreaterThan(1);
+
+  // (2) A+ 2 times: a new page with data-text-size="120"; only A+ is pressed.
+  for (let i = 0; i < 2; i += 1) {
+    await openMenu(page);
+    await clickAndLoad(page, page.getByRole('button', { name: 'A+ Larger text', exact: true }));
+    await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
+    await openMenu(page);
+    const pressed = await page
+      .locator('button[name="size"]')
+      .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-pressed')));
+    expect(pressed).toEqual(['false', 'false', 'true']);
+  }
+
+  // (3) High contrast.
+  await openMenu(page);
+  await clickAndLoad(page, page.getByRole('button', { name: 'High contrast', exact: true }));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast');
+  const themes = await page
+    .locator('button[name="theme"]')
+    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-pressed')));
+  expect(themes).toEqual(['false', 'false', 'true']);
+
+  // (4) Open, then close.
+  await openMenu(page);
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  for (const name of NAV_EN) {
+    await expect(page.getByRole('link', { name, exact: true })).toBeHidden();
+  }
+});
+
+test('TC-R1-58-20 Escape closes the menu and returns the focus', async ({ page }) => {
+  await page.setViewportSize(V390);
+  await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveCSS('outline-style', 'solid');
+  await expect(menu).toHaveCSS('outline-width', '3px');
+});
+
+test('TC-R1-58-21 without JavaScript the menu content shows', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: V390, baseURL });
+  const page = await context.newPage();
+  const path = fixturePath('portal-shell', { lang: 'en', params: { signedIn: '1' } });
+  const response = await page.goto(path);
+  expect(response?.status()).toBe(200);
+  expect(await response?.text()).not.toContain('data-open');
+  for (const name of NAV_EN) {
+    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  for (const name of DISPLAY_EN) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('link', { name: 'Log out' })).toBeVisible();
+  await expect(page.locator('.rb-menu-btn')).toBeHidden();
+
+  const post = page.waitForResponse(
+    (r) => r.url().endsWith('/display') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'A+ Larger text', exact: true }).click();
+  expect((await post).status()).toBe(303);
+  await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
+  const url = new URL(page.url());
+  expect(url.searchParams.get('size')).toBe('120');
+  expect(url.searchParams.get('signedIn')).toBe('1');
+  expect(await page.evaluate(findReflowProblems, 390)).toEqual([]);
+
+  const evil = await context.request.post('/display', {
+    form: { size: '120', returnTo: 'https://evil.example/' },
+    maxRedirects: 0,
+  });
+  expect(evil.status()).toBe(303);
+  const location = evil.headers().location ?? '';
+  expect(location.startsWith('/')).toBe(true);
+  expect(location).not.toContain('evil.example');
+  expect((await context.request.get('/display', { maxRedirects: 0 })).status()).toBe(405);
+  await context.close();
 });

@@ -50,12 +50,6 @@ async function openMenu(page: Page): Promise<void> {
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
 }
 
-async function openDisplay(page: Page): Promise<void> {
-  const toggle = page.locator('.rb-display-toggle');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-}
-
 for (const path of ['/', '/bn']) {
   for (const theme of THEMES) {
     test(`TC-R1-38-75 (portal) ${path} has 0 axe violations in the ${theme} theme`, async ({
@@ -73,11 +67,10 @@ for (const path of ['/', '/bn']) {
       const page = await narrow.newPage();
       await page.goto(`${BASE_URL}${path}`);
       expect(await axeViolations(page), '320 px').toEqual([]);
+      // R1-58: the menu panel holds the navigation and the display settings.
       await openMenu(page);
+      await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
       expect(await axeViolations(page), '320 px, menu open').toEqual([]);
-      await page.keyboard.press('Escape');
-      await openDisplay(page);
-      expect(await axeViolations(page), '320 px, display settings open').toEqual([]);
       await narrow.close();
     });
   }
@@ -91,17 +84,16 @@ for (const path of ['/', '/bn']) {
     await page.goto(`${BASE_URL}${path}`);
     await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
+    // R1-58: the menu panel holds the navigation and the display settings.
     await openMenu(page);
-    expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
-    await page.keyboard.press('Escape');
-    await openDisplay(page);
+    await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
     await context.close();
   });
 }
 
 for (const theme of THEMES) {
-  test(`TC-R1-38-77 (portal) the footer and utility links keep their contrast on hover in the ${theme} theme`, async ({
+  test(`TC-R1-38-77 (portal) the footer, skip and language links keep their contrast on hover in the ${theme} theme`, async ({
     browser,
   }) => {
     const context = await browser.newContext({ viewport: V1280 });
@@ -117,8 +109,6 @@ for (const theme of THEMES) {
     const links = [
       skip,
       page.getByRole('contentinfo').getByRole('link', { name: 'Raise a query' }),
-      page.getByRole('link', { name: 'English', exact: true }),
-      page.getByRole('link', { name: 'বাংলা', exact: true }),
     ];
     for (const link of links) {
       await link.hover();
@@ -129,6 +119,24 @@ for (const theme of THEMES) {
       const bg = await link.evaluate(backgroundOf);
       expect(bg, name).toBe(expectedBg);
       expect(contrastRatio(expectedFg, bg), name).toBeGreaterThanOrEqual(minimum);
+    }
+
+    // R1-58: the language links are in the header bar: the link colour on the header surface
+    // (the current language in ink).
+    const surface = rgb(tokenValue('surface', theme));
+    for (const [name, token] of [
+      ['English', 'ink'],
+      ['বাংলা', 'primary-text'],
+    ] as const) {
+      const link = page.getByRole('banner').getByRole('link', { name, exact: true });
+      await link.hover();
+      const fg = rgb(tokenValue(token, theme));
+      await expect
+        .poll(() => link.evaluate((e) => getComputedStyle(e).color), { message: name })
+        .toBe(fg);
+      const bg = await link.evaluate(backgroundOf);
+      expect(bg, name).toBe(surface);
+      expect(contrastRatio(fg, bg), name).toBeGreaterThanOrEqual(minimum);
     }
     await context.close();
   });
@@ -249,13 +257,14 @@ test('TC-R1-38-83 (portal) the clicks on the shell give no CSP error and no inli
   // The only other origin is the file store of R1-15 (img-src and connect-src).
   expect(csp.replaceAll(` ${FILES_ORIGIN}`, '')).not.toMatch(/https?:|\*/);
 
+  // R1-58: the display settings and the language links are in the menu panel.
   await openMenu(page);
-  await openDisplay(page);
   await clickAndLoad(page, page.getByRole('button', { name: 'A+ Larger text', exact: true }));
   await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
-  await openDisplay(page);
+  await openMenu(page);
   await clickAndLoad(page, page.getByRole('button', { name: 'High contrast', exact: true }));
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast');
+  await openMenu(page);
   await clickAndLoad(page, page.getByRole('link', { name: 'বাংলা', exact: true }));
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
   await page.waitForLoadState('networkidle');

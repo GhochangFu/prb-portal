@@ -279,3 +279,19 @@ describe('the portal header (CSS)', () => {
     ).toEqual(b);
   });
 });
+
+describe('the portal header menu mode (CSS)', () => {
+  it('TC-R1-58-21 (CSS) the panel is hidden only when it is closed', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    expect(
+      valueOf(rulesWith(rules, ".rb-portal .rb-bar-panel[data-open='false']"), 'display'),
+    ).toBe('none');
+    expect(valueOf(rulesWith(rules, '.rb-portal .rb-bar-panel'), 'display')).toBe('grid');
+    for (const rule of parseRules(readText(PORTAL_CSS))) {
+      for (const selector of rule.selectors) {
+        if (!selector.includes(':not([data-open])')) continue;
+        expect(valueOf([rule], 'display'), selector).not.toBe('none');
+      }
+    }
+  });
+});
