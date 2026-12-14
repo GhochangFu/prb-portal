@@ -829,6 +829,10 @@ html[lang='bn'] .rb-portal .rb-stepcard-head h2 {
     margin-left: 0;
     flex-basis: 100%;
   }
+  /* The stepper line already says "Step 2 of 5: <name>" on a phone (review of #73, phone nit). */
+  .rb-portal .rb-hstepper ~ .rb-workspace .rb-stepcard-step {
+    display: none;
+  }
 }
 .rb-portal .rb-grouphead {
   display: flex;
