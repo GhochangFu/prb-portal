@@ -7,6 +7,7 @@ import {
   formatMoney,
   formatNumber,
   formatPaise,
+  formatTime,
   toBengaliDigits,
 } from '../src/text/index.js';
 
@@ -183,5 +184,14 @@ describe('dates and times', () => {
     expect(daysLeft(at(1000), L)).toBeNull(); // (e) L + 1 s
     expect(daysLeft(at(-48 * HOUR - 1000), L)).toBe(3);
     expect(daysLeft(at(-48 * HOUR), L)).toBe(2);
+  });
+
+  it('TC-R1-58-38 (time) formatTime gives the time in Asia/Kolkata', () => {
+    expect(formatTime('2026-12-12T09:24:00Z')).toBe('2:54 pm');
+    expect(formatTime('2026-12-12T09:24:00Z', 'bn')).toBe('দুপুর ২:৫৪');
+    expect(formatTime(new Date('2027-01-15T18:29:00Z'))).toBe('11:59 pm');
+    expect(formatTime('2026-12-12T18:30:00Z')).toBe('12:00 am');
+    expect(() => formatTime('x')).toThrow(RangeError);
+    expect(formatDateTime(new Date('2027-01-15T18:29:00Z'))).toBe('15 January 2027, 11:59 pm');
   });
 });
