@@ -12,6 +12,9 @@ test('TC-R1-58-09 the signed-out console keeps the sizes of main', async ({ page
     await page.setViewportSize(viewport);
     const response = await page.goto('/sign-in');
     expect(response?.status()).toBe(200);
+    // After the hydration the display form has data-open (and the panel is closed); before it the
+    // form shows open, so the banner would be higher than in the baseline.
+    await page.locator('.rb-utility .rb-display[data-open]').waitFor({ state: 'attached' });
     await page.evaluate(async () => {
       await document.fonts.ready;
     });

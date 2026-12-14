@@ -84,7 +84,9 @@ test.describe('the frame of the portal, signed in', () => {
     expect(await page.evaluate(findReflowProblems, 1280)).toEqual([]);
     await clickAndLoad(page, page.getByRole('button', { name: 'A Normal text size', exact: true }));
     await loaded(page);
-    await expect(html).toHaveAttribute('data-text-size', '100');
+    // At 100 % the server sets no data-text-size (display.ts), and the root size is 16 px.
+    await expect(html).not.toHaveAttribute('data-text-size');
+    expect(await html.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
 
     // (3) Dark: the header still shows the name and the registration number.
     await clickAndLoad(page, page.getByRole('button', { name: 'Dark', exact: true }));
@@ -190,7 +192,9 @@ test.describe('the frame of the portal, signed in', () => {
         label,
       ).toEqual([]);
       expect(fonts.length, label).toBeGreaterThan(0);
-      for (const font of fonts) expect(font.status, font.url).toBe(200);
+      // The second width can get 304 for a file that the first width loaded: it still comes from
+      // the portal (the origin check above).
+      for (const font of fonts) expect([200, 304], font.url).toContain(font.status);
     }
   });
 });
