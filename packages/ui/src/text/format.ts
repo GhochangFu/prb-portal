@@ -173,14 +173,22 @@ function bengaliDayPart(hour: number): string {
   return 'রাত';
 }
 
+function timeText(parts: Parts, lang: Lang): string {
+  const hour12 = parts.hour % 12 === 0 ? 12 : parts.hour % 12;
+  const clock = `${hour12}:${String(parts.minute).padStart(2, '0')}`;
+  if (lang === 'bn') return `${bengaliDayPart(parts.hour)} ${toBengaliDigits(clock)}`;
+  return `${clock} ${parts.hour < 12 ? 'am' : 'pm'}`;
+}
+
+/** `2:54 pm`; Bengali: `দুপুর ২:৫৪`. Time zone Asia/Kolkata. Throws RangeError for a date that is not valid. */
+export function formatTime(date: Date | string, lang: Lang = 'en'): string {
+  return timeText(kolkataParts(date), lang);
+}
+
 /** `15 January 2027, 11:59 pm`; Bengali: `১৫ জানুয়ারি ২০২৭, রাত ১১:৫৯`. */
 export function formatDateTime(date: Date | string, lang: Lang = 'en'): string {
   const parts = kolkataParts(date);
-  const hour12 = parts.hour % 12 === 0 ? 12 : parts.hour % 12;
-  const clock = `${hour12}:${String(parts.minute).padStart(2, '0')}`;
-  const day = dateText(parts, lang, 'long');
-  if (lang === 'bn') return `${day}, ${bengaliDayPart(parts.hour)} ${toBengaliDigits(clock)}`;
-  return `${day}, ${clock} ${parts.hour < 12 ? 'am' : 'pm'}`;
+  return `${dateText(parts, lang, 'long')}, ${timeText(parts, lang)}`;
 }
 
 const HOUR = 60 * 60 * 1000;

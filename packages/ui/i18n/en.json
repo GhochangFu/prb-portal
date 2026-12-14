@@ -393,5 +393,16 @@
   "apply.error.cross_field.lte.number": "\"{left}\" must be the same as \"{right}\" or less.",
   "apply.error.cross_field.gte.number.offset": "\"{left}\" must be {offset} or more above \"{right}\".",
   "apply.error.cross_field.gt.number.offset": "\"{left}\" must be more than {offset} above \"{right}\".",
-  "apply.error.cross_field.other": "Check \"{left}\" against \"{right}\"."
+  "apply.error.cross_field.other": "Check \"{left}\" against \"{right}\".",
+  "strip.lastDate": "Last date",
+  "stepper.locked": "Locked",
+  "stepper.allSteps": "All steps",
+  "apply.saveDraft": "Save draft",
+  "apply.group.profile": "From your profile",
+  "apply.group.advertisement": "For this advertisement",
+  "side.rule": "Rule",
+  "side.result": "Result",
+  "side.help": "Help",
+  "side.information": "Information to applicants",
+  "side.faq": "FAQ"
 }

@@ -3,13 +3,14 @@
 // language links (ux §8: links, not buttons). The display buttons submit a form to POST /display;
 // the server sets 2 session cookies and sends 303 (proposal P6, decision D4). A host that gives
 // `onDisplayChange` gets the value in place of the submit.
-import { type MouseEvent, type ReactElement, useId, useState } from 'react';
-import type { DisplaySettings, TextSize, Theme } from '../text/display.js';
-import { type Lang, type MessageKey, t } from '../text/i18n.js';
+import { type ReactElement, useId, useState } from 'react';
+import type { TextSize, Theme } from '../text/display.js';
+import { type Lang, t } from '../text/i18n.js';
 import { languageHref } from '../text/paths.js';
+import { type DisplayChange, SIZES, THEME_BUTTONS, useDisplayChoice } from './displayChoice.js';
 import { useHydrated } from './useHydrated.js';
 
-export type DisplayChange = { theme: Theme } | { textSize: TextSize };
+export type { DisplayChange } from './displayChoice.js';
 
 export interface UtilityBarProps {
   lang: Lang;
@@ -24,18 +25,6 @@ export interface UtilityBarProps {
   onDisplayChange?: ((change: DisplayChange) => void) | undefined;
 }
 
-const SIZES: readonly { value: TextSize; text: MessageKey; label: MessageKey }[] = [
-  { value: 90, text: 'shell.textSmaller', label: 'shell.textSmallerLabel' },
-  { value: 100, text: 'shell.textNormal', label: 'shell.textNormalLabel' },
-  { value: 120, text: 'shell.textLarger', label: 'shell.textLargerLabel' },
-];
-
-const THEME_BUTTONS: readonly { value: Theme; text: MessageKey }[] = [
-  { value: 'light', text: 'shell.themeLight' },
-  { value: 'dark', text: 'shell.themeDark' },
-  { value: 'contrast', text: 'shell.themeContrast' },
-];
-
 export function UtilityBar({
   lang,
   path,
@@ -48,14 +37,7 @@ export function UtilityBar({
   const id = useId();
   const [open, setOpen] = useState(false);
   const hydrated = useHydrated();
-  const [current, setCurrent] = useState<DisplaySettings>({ theme, textSize });
-
-  const choose = (event: MouseEvent<HTMLButtonElement>, change: DisplayChange): void => {
-    if (onDisplayChange === undefined) return; // The browser submits the form.
-    event.preventDefault();
-    setCurrent((before) => ({ ...before, ...change }));
-    onDisplayChange(change);
-  };
+  const [current, choose] = useDisplayChoice({ theme, textSize }, onDisplayChange);
 
   return (
     <div className="rb-utility">

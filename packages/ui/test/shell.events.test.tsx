@@ -41,8 +41,10 @@ describe('PortalShell with user events', () => {
     const spy = vi.fn<(change: DisplayChange) => void>();
     renderShell(spy);
     const menu = screen.getByRole('button', { name: 'Menu' });
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(menu.getAttribute('aria-controls')).toBe(nav.id);
+    // R1-58: the menu panel holds the navigation and the display settings.
+    const nav = document.getElementById(menu.getAttribute('aria-controls') ?? '');
+    expect(nav?.classList.contains('rb-bar-panel')).toBe(true);
+    expect(nav?.contains(screen.getByRole('navigation', { name: 'Main' }))).toBe(true);
 
     // The Menu button has the icon before the text.
     const svg = menu.firstElementChild;
@@ -53,20 +55,20 @@ describe('PortalShell with user events', () => {
     // (1) Open.
     fireEvent.click(menu);
     expect(menu.getAttribute('aria-expanded')).toBe('true');
-    expect(nav.getAttribute('data-open')).toBe('true');
+    expect(nav?.getAttribute('data-open')).toBe('true');
 
     // (2) Close.
     fireEvent.click(menu);
     expect(menu.getAttribute('aria-expanded')).toBe('false');
-    expect(nav.getAttribute('data-open')).toBe('false');
+    expect(nav?.getAttribute('data-open')).toBe('false');
 
     // (3) Open, then Escape: closed, and the focus is on the Menu button.
     fireEvent.click(menu);
-    expect(nav.getAttribute('data-open')).toBe('true');
+    expect(nav?.getAttribute('data-open')).toBe('true');
     screen.getByRole('link', { name: 'Home' }).focus();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(menu.getAttribute('aria-expanded')).toBe('false');
-    expect(nav.getAttribute('data-open')).toBe('false');
+    expect(nav?.getAttribute('data-open')).toBe('false');
     expect(document.activeElement).toBe(menu);
 
     // Escape on a closed menu does not move the focus; another key does not close it.
@@ -76,19 +78,11 @@ describe('PortalShell with user events', () => {
     expect(document.activeElement).toBe(skip);
     fireEvent.click(menu);
     fireEvent.keyDown(document, { key: 'Enter' });
-    expect(nav.getAttribute('data-open')).toBe('true');
+    expect(nav?.getAttribute('data-open')).toBe('true');
     fireEvent.click(menu);
 
-    // (4) The display toggle opens the display settings.
-    const toggle = screen.getByRole('button', { name: 'Text size and contrast' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    const form = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
-    expect(form?.getAttribute('data-open')).toBe('true');
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(form?.getAttribute('data-open')).toBe('false');
+    // (4) The display toggle of the utility bar: see the next test (R1-58: the portal header has
+    // the display settings in the menu panel).
 
     // (5) A+ 2 times: one call for each click; the click does not submit the form.
     const sizes = ['A- Smaller text', 'A Normal text size', 'A+ Larger text'];
@@ -106,6 +100,19 @@ describe('PortalShell with user events', () => {
     expect(spy).toHaveBeenLastCalledWith({ theme: 'contrast' });
     expect(pressed(['Standard', 'Dark', 'High contrast'])).toEqual(['false', 'false', 'true']);
     expect(pressed(sizes)).toEqual(['false', 'false', 'true']);
+  });
+
+  it('TC-R1-38-24 (4) the display toggle of the utility bar opens the display settings', () => {
+    render(<UtilityBar lang="en" path="/" theme="light" textSize={100} />);
+    const toggle = screen.getByRole('button', { name: 'Text size and contrast' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const form = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(form?.getAttribute('data-open')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(form?.getAttribute('data-open')).toBe('false');
   });
 
   it('TC-R1-38-24 without onDisplayChange a click on A+ submits the form', () => {

@@ -37,7 +37,7 @@ const POLICIES: readonly { slug: PolicySlug; text: MessageKey }[] = [
 export function PortalFooter({ lang, settings, lastUpdated }: PortalFooterProps): ReactElement {
   return (
     <footer className="rb-footer">
-      <div className="rb-footer-in">
+      <div className="rb-footer-in rb-footer-row">
         <div>
           <h2>{t(lang, 'shell.board')}</h2>
           <p>{lang === 'bn' ? settings.addressBn : settings.address}</p>
@@ -68,7 +68,7 @@ export function PortalFooter({ lang, settings, lastUpdated }: PortalFooterProps)
           </ul>
         </div>
       </div>
-      <div className="rb-footer-base">
+      <div className="rb-footer-base rb-footer-row">
         <span>{t(lang, 'footer.owned')}</span>
         <span>{t(lang, 'footer.updated', { date: formatDate(lastUpdated, lang, 'long') })}</span>
       </div>

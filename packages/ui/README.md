@@ -12,6 +12,11 @@ This file is written in ASD-STE100 Simplified Technical English.
   system, the portal shell (`PortalShell`, `UtilityBar`, `PortalHeader`, `MenuButton`,
   `PortalFooter`), the form-step frame (`FormStepFrame`), the console shell (`ConsoleShell`,
   `ConsoleSideNav`, `DriveSwitch`), `FigureRow`, `EligibilityList` and `Icon`.
+- **Layout-A components** (`src/layout/`, roadmap item R1-58, revamp design §6): `ApplicationStrip`,
+  `HorizontalStepper`, `FieldGrid` and `FieldGridItem` (with `fieldSpan`, the span of a field from
+  its type), `StepCard`, `GroupHeading`, `ReadOnlyField`, `SideColumn` (with `EligibilityCard` and
+  `HelpCard`) and `WorkspaceLayout`. The root of each component has the class `rb-compact`: the
+  compact field and text sizes apply only inside it.
 - **Helpers** (`src/text/`): the translations (`t`), the formatters of numbers, money, dates and
   file sizes, the language paths, the display settings (2 session cookies) and the site settings.
 - **Styles** (`src/styles/`): plain CSS with custom properties. No inline `style` attribute: the
@@ -23,8 +28,10 @@ This file is written in ASD-STE100 Simplified Technical English.
   Open item before go-live: the Board gives the helpline number, the hours and the e-mail address
   (owner answer Q3 on PR #32, 2026-12-08). Until then these 3 values in `site-settings.json` are
   empty, and the footer does not show the helpline line. Do not put a placeholder number.
-- **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component. The test-only
-  app `apps/ui-gallery` renders them for the accessibility, contrast, reflow and CSP tests.
+- **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component (45 fixtures). The
+  test-only app `apps/ui-gallery` renders them for the accessibility, contrast, reflow and CSP
+  tests. Its route `POST /display` answers 303 to the fixture with the chosen text size and theme
+  in the query (the gallery sets no cookie).
 - **Test helpers** (`@prb/ui/testing`): the contrast ratio, the 320 px reflow check, the axe tags,
   the font file names.
 
@@ -38,6 +45,10 @@ An app imports 2 files, in this order:
    1. `tokens.css`: the custom properties of `docs/design-system/tokens.json` (generated).
    2. `recipes.css`: the `rb-*` recipes of the design system.
    3. `additions.css`: the rules of the mockups and the corrections of the recipes.
+   4. `portal.css` (R1-58): the frame of the candidate portal (the 56 px header bar with the 16 px
+      wave band, the compact footer, the page width of 1320 px) and the layout-A components. Each
+      selector has `.rb-portal`, the class of the `PortalShell` root (`rb-root rb-portal`), so the
+      console does not change. The density tokens are on `.rb-portal`, not on `:root`.
 2. `@prb/ui/fonts.css`: the 8 `@font-face` rules. Each `url()` is a path from the root of the site
    (`/fonts/...`).
 

@@ -3,7 +3,8 @@
 This folder is a copy of the design system "WBPRB Candidate Portal". The source is a claude.ai
 Design System artifact that is private to the owner
 (<https://claude.ai/artifact/9Xgr6SrZPPM6pX6tGMofAW>), version `1796646482-d308`, copied on
-2026-12-07. The files are not changed. The copy is here so that cloud sessions can read it.
+2026-12-07. The files are not changed (except 1 note in `Accessibility.md`, owner answer OQ2 of
+2026-12-14). The copy is here so that cloud sessions can read it.
 
 Roadmap item R1-38 uses this design system for the UI and the UX of the candidate portal.
 
@@ -44,6 +45,43 @@ not changed.
    is `marigold`; its text stays `primary-text`.
 8. **The focus ring stays `#b35c00`** (Light; `#ffb547` in Dark). `marigold`, the focus ring and
    `warning` are close ambers in Light. The owner keeps them; this point is closed.
+
+## Owner decisions of 2026-12-12: candidate UI revamp
+
+Source: `docs/superpowers/specs/2026-12-12-candidate-ui-revamp-design.md` §5. This section records
+owner decisions D1 and D2 of 2026-12-12. They apply to the candidate portal. The admin console
+keeps its header and its sizes.
+
+- **D1. Layout A ("Workspace") for all candidate screens, application form first.** It replaces
+  the rule "One column, at `form-max`" of `Application-form.md`, and the same rule in `README.md`
+  and `components/FormSection/README.md`, for the screens that use the layout-A components
+  (roadmap items R1-58, R1-59, R1-62).
+- **D2. The portal header is 1 bar of 56 px with a Harbor Fog wave band of 16 px under it.** The
+  header is about 72 px high. This replaces the 46 px height of decision 7 for the portal. The rest
+  of decision 7 stays: 4 layered waves (Accent, Secondary, Primary, Ink), no bottom border, a plain
+  header in High contrast, the `marigold` underline of the current nav link. The console keeps the
+  46 px band.
+
+Note (not a new owner decision): layout A uses the density sizes of the approved design §6.3.
+Inside the layout-A components, an input or a select is 32 px high on a desktop and 44 px on a
+phone. For these components this replaces "48px for form controls" of `Accessibility.md`. Touch
+targets on a phone stay at least 44 × 44 px; click targets on a desktop stay at least 24 × 24 px.
+
+The copied files of this folder are not changed, except the note in `Accessibility.md` of the
+next section.
+
+## Owner answer of 2026-12-14: portal sizes (PR #73, OQ2)
+
+The owner answered question OQ2 of PR #73 on 2026-12-14: the portal follows the sizes of the
+approved design §6.3. In the candidate portal:
+
+- an input or a select inside the layout-A components is 32 px high on a desktop;
+- the controls of the header bar (text size, theme, language) are at least 28 × 28 px; the WCAG 2.2
+  minimum (2.5.8) is 24 × 24 px;
+- a touch target on a phone is at least 44 × 44 px.
+
+This replaces "48px for form controls" of `Accessibility.md` for the portal, and `Accessibility.md`
+has a note that says so. The console keeps 48 px controls and 32 px utility-bar controls.
 
 ## Not in this copy
 

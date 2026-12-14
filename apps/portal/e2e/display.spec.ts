@@ -22,7 +22,9 @@ test('TC-R1-38-27 changes the text size with a session cookie, on each page, wit
   await clickAndLoad(page, page.getByRole('button', { name: 'A+ Larger text', exact: true }));
   await expect(html).toHaveAttribute('data-text-size', '120');
   await expect(html).toHaveCSS('font-size', '19.2px');
-  await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toHaveAttribute(
+  // R1-58: with A+ at 1280 px the header is in menu mode (the full bar needs 1536 px), so the
+  // button is in the closed menu panel.
+  await expect(page.locator('button[name="size"][value="120"]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -35,7 +37,8 @@ test('TC-R1-38-27 changes the text size with a session cookie, on each page, wit
   await expect(html).toHaveAttribute('data-text-size', '120');
   await expect(html).toHaveCSS('font-size', '19.2px');
 
-  // (3)
+  // (3) R1-58: open the menu of the A+ page first.
+  await page.locator('.rb-menu-btn').click();
   await clickAndLoad(page, page.getByRole('button', { name: 'A- লেখা ছোট করুন', exact: true }));
   await expect(html).toHaveAttribute('data-text-size', '90');
   await expect(html).toHaveCSS('font-size', '14.4px');

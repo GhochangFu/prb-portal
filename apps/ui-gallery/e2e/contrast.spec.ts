@@ -1,5 +1,6 @@
 // The hover contrast of the links in a real Chromium (TC-R1-38-77 (gallery), PR #25): a link
-// styled as a button, a plain link, the footer and the utility bar links, and the A+ button.
+// styled as a button, a plain link, the footer link, the skip link, the language links and the
+// A+ button of the header bar (R1-58).
 import { contrastRatio } from '@prb/ui/testing';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { bgOf, open, THEMES, V1280 } from './helpers.js';
@@ -11,12 +12,12 @@ const PRIMARY_HOVER = {
   contrast: { color: 'rgb(0, 0, 0)', bg: 'rgb(255, 226, 122)' },
 } as const;
 
-/** The footer and utility links in light: on-brand-deep on brand-deep. */
+/** The footer link and the skip link in light: on-brand-deep on brand-deep. */
 const BRAND_DEEP_LIGHT = { color: 'rgb(255, 255, 255)', bg: 'rgb(31, 45, 58)' };
 
 function targets(page: Page): { name: string; locator: Locator; brandDeep: boolean }[] {
   const main = page.getByRole('main');
-  const utility = page.locator('.rb-utility');
+  const banner = page.getByRole('banner');
   return [
     { name: 'Apply now', locator: main.locator('a.rb-btn.rb-btn-primary'), brandDeep: false },
     {
@@ -41,12 +42,12 @@ function targets(page: Page): { name: string; locator: Locator; brandDeep: boole
     },
     {
       name: 'Skip to main content',
-      locator: utility.getByRole('link', { name: 'Skip to main content' }),
+      locator: banner.getByRole('link', { name: 'Skip to main content' }),
       brandDeep: true,
     },
-    { name: 'English', locator: utility.getByRole('link', { name: 'English' }), brandDeep: true },
-    { name: 'বাংলা', locator: utility.getByRole('link', { name: 'বাংলা' }), brandDeep: true },
-    { name: 'A+', locator: utility.getByRole('button', { name: 'Larger text' }), brandDeep: true },
+    { name: 'English', locator: banner.getByRole('link', { name: 'English' }), brandDeep: false },
+    { name: 'বাংলা', locator: banner.getByRole('link', { name: 'বাংলা' }), brandDeep: false },
+    { name: 'A+', locator: banner.getByRole('button', { name: 'Larger text' }), brandDeep: false },
   ];
 }
 

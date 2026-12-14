@@ -170,6 +170,13 @@ flowchart TD
 
 ### 5.2 Layout of the application form and the profile
 
+> **Changed on 2026-12-12 (owner decision D1).** Layout A ("Workspace") replaces the 3-column
+> layout with vertical steps for the application form: a horizontal stepper, an application strip,
+> a field grid of 3, 2 or 1 columns and a side column. See
+> [the revamp design §6](../superpowers/specs/2026-12-12-candidate-ui-revamp-design.md#6-layout-a-in-detail).
+> The text below describes the layout before the revamp. It stays in use until R1-59 and R1-62 move
+> the screens.
+
 The owner said that the first screens were "not exactly professional looking at all", "specially
 the profile and Application form". All form steps (p11 to p15, p20, p21, p23) and the profile (p08)
 now use this layout. It uses the same tokens, fonts and colours as before.
@@ -267,9 +274,15 @@ denser, for staff who use it all day.
 
 ## 7. Shell and navigation
 
-- **Portal, signed out:** utility bar, header with Log in and Sign up, navigation Home,
-  Advertisements, How to apply, FAQs.
-- **Portal, signed in:** utility bar, header with the name and the registration number, navigation
+- **Portal header (R1-58, revamp design §6.1, owner decision D2):** 1 bar of 56 px with the logo,
+  the name of the Board in English and Bengali, the navigation, the text-size, theme and language
+  buttons and the account part; under it a 16 px wave band (a plain line in High contrast). The
+  skip link stays first. The full bar shows from 1280 px (1536 px with A+); below that the bar
+  keeps the logo, `Menu` and the account button, and the navigation, the display buttons, the name
+  and the registration number are in the menu. The console keeps the utility bar.
+- **Portal, signed out:** the header with Log in and Sign up, navigation Home, Advertisements, How
+  to apply, FAQs.
+- **Portal, signed in:** the header with the name and the registration number, navigation
   Dashboard, Advertisements, My applications, Admit cards, Profile. There is no "Results" item in
   release 1 (owner answer 13).
 - **Registration and sign in** have no navigation, so that the candidate stays in the task.
@@ -281,7 +294,7 @@ denser, for staff who use it all day.
 
 ## 8. Languages: English and Bengali
 
-- The language switch is in the utility bar: "English" and "বাংলা", each in its own script, with
+- The language switch is in the portal header (the utility bar in the console): "English" and "বাংলা", each in its own script, with
   `lang` and `hreflang`. The mockups use links, not buttons. The language is part of the URL
   (`/bn/...`, owner answer 14), so that a page in Bengali has its own address and the browser
   history keeps the language.
@@ -314,23 +327,23 @@ denser, for staff who use it all day.
 
 ## 10. Accessibility: WCAG 2.1 AA
 
-| Rule                                | How the design meets it                                                                                                                               |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.1.1 Text alternatives             | Icons are `aria-hidden` and come with text. The seal has `role="img"` and a label.                                                                    |
-| 1.3.1 Info and relationships        | Landmarks (`header`, `nav`, `main`, `footer`), one `h1`, headings in order, `fieldset` and `legend`, labels, `aria-describedby` for hints and errors. |
-| 1.3.5 Identify input purpose        | `autocomplete` on name, date of birth, mobile number, e-mail, PIN code, password, OTP.                                                                |
-| 1.4.1 Use of colour                 | Each state is a word. The stepper and the stages add "Completed:" for screen readers.                                                                 |
-| 1.4.3 and 1.4.11 Contrast           | Text 4.5:1 or more (High contrast theme: 7:1 or more). Control borders, focus ring and stitch 3:1 or more. Measured with axe (§11).                   |
-| 1.4.4 Resize text and 1.4.10 Reflow | All type in rem. Text size A-, A, A+ (90, 100, 120 %). No content is lost at 320 px with 120 % text (§11).                                            |
-| 2.1.1 Keyboard                      | Every control is a native element. Scroll tables take the focus (`tabindex="0"`, `role="region"`, a label).                                           |
-| 2.2.1 Timing adjustable             | Session warning 2 minutes before the end, with "Stay logged in" (p21).                                                                                |
-| 2.4.1 Bypass blocks                 | "Skip to main content" is the first focusable element.                                                                                                |
-| 2.4.2 Page titled                   | The title starts with the step: "Communication and other details – Apply for Constable – WBPRB".                                                      |
-| 2.4.7 Focus visible                 | A 3 px focus ring with a 2 px offset on every interactive element, in every theme.                                                                    |
-| 2.5.5 Target size (2.2 also)        | Controls 48 px, compact buttons 40 px, utility bar controls 32 px.                                                                                    |
-| 3.1.1 and 3.1.2 Language            | `lang` on the page and on each phrase in the other language.                                                                                          |
-| 3.3.1 to 3.3.3 Errors               | The error summary takes the focus and links to each field. The message is under the field and says what to do.                                        |
-| 4.1.3 Status messages               | "Draft saved at 5:42 pm" and the payment notices use `role="status"`. The error summary uses `role="alert"`.                                          |
+| Rule                                | How the design meets it                                                                                                                                                                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1.1 Text alternatives             | Icons are `aria-hidden` and come with text. The seal has `role="img"` and a label.                                                                                                                                                                       |
+| 1.3.1 Info and relationships        | Landmarks (`header`, `nav`, `main`, `footer`), one `h1`, headings in order, `fieldset` and `legend`, labels, `aria-describedby` for hints and errors.                                                                                                    |
+| 1.3.5 Identify input purpose        | `autocomplete` on name, date of birth, mobile number, e-mail, PIN code, password, OTP.                                                                                                                                                                   |
+| 1.4.1 Use of colour                 | Each state is a word. The stepper and the stages add "Completed:" for screen readers.                                                                                                                                                                    |
+| 1.4.3 and 1.4.11 Contrast           | Text 4.5:1 or more (High contrast theme: 7:1 or more). Control borders, focus ring and stitch 3:1 or more. Measured with axe (§11).                                                                                                                      |
+| 1.4.4 Resize text and 1.4.10 Reflow | All type in rem. Text size A-, A, A+ (90, 100, 120 %). No content is lost at 320 px with 120 % text (§11).                                                                                                                                               |
+| 2.1.1 Keyboard                      | Every control is a native element. Scroll tables take the focus (`tabindex="0"`, `role="region"`, a label).                                                                                                                                              |
+| 2.2.1 Timing adjustable             | Session warning 2 minutes before the end, with "Stay logged in" (p21).                                                                                                                                                                                   |
+| 2.4.1 Bypass blocks                 | "Skip to main content" is the first focusable element.                                                                                                                                                                                                   |
+| 2.4.2 Page titled                   | The title starts with the step: "Communication and other details – Apply for Constable – WBPRB".                                                                                                                                                         |
+| 2.4.7 Focus visible                 | A 3 px focus ring with a 2 px offset on every interactive element, in every theme.                                                                                                                                                                       |
+| 2.5.5 Target size (2.2 also)        | Console: controls 48 px, compact buttons 40 px, utility bar controls 32 px. Portal (revamp §6.3, owner answer OQ2 of 2026-12-14): desktop inputs 32 px, header bar controls at least 28 px (WCAG 2.2 2.5.8 minimum 24 px), phone targets at least 44 px. |
+| 3.1.1 and 3.1.2 Language            | `lang` on the page and on each phrase in the other language.                                                                                                                                                                                             |
+| 3.3.1 to 3.3.3 Errors               | The error summary takes the focus and links to each field. The message is under the field and says what to do.                                                                                                                                           |
+| 4.1.3 Status messages               | "Draft saved at 5:42 pm" and the payment notices use `role="status"`. The error summary uses `role="alert"`.                                                                                                                                             |
 
 ## 11. Checks that ran on the mockups
 
@@ -436,19 +449,19 @@ give.
 This list comes from the design system ([Accessibility.md](../design-system/Accessibility.md)) and
 the main headings of GIGW 3.0. It is not the official checklist (owner answer 12).
 
-| GIGW item                                                         | In the mockups                                            | Next step                          |
-| ----------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------- |
-| Identity of the government body (logo, name)                      | Logo; name in English and Bengali                         | Large logo for print (point 1)     |
-| Content owner and "last updated" date on each page                | Footer                                                    | Phase B: date from the content     |
-| Bilingual content                                                 | English and Bengali, switch on each page                  | Bengali review (owner answer 3)    |
-| Skip to main content                                              | First focusable element                                   | —                                  |
-| Text size controls                                                | A-, A, A+ in the utility bar; on phones behind one button | —                                  |
-| Contrast scheme                                                   | Standard, Dark and High contrast                          | —                                  |
-| Accessibility statement, website policy, privacy policy           | Footer links                                              | Content from the Board             |
-| Help and contact                                                  | Help page p24, footer set, helpline on p06, p15, p22, p23 | Helpline numbers (owner answer 10) |
-| Documents: format and size on each link; tagged PDFs              | All download links say "PDF, 90 KB" and so on             | Phase B and R1-17 (tagged PDFs)    |
-| Works on phones and tablets                                       | Phone-first layouts, checked at 320, 390 and 1280 px      | —                                  |
-| WCAG 2.0 level AA                                                 | WCAG 2.1 AA (§10, §11)                                    | Audit before go-live               |
-| No dependency on third-party sites for fonts or scripts           | Self-hosted fonts, no third-party script                  | —                                  |
-| Session time-out warning                                          | p21                                                       | —                                  |
-| Sitemap, feedback, terms of use, hyperlink and copyright policies | Footer links; feedback form on p24                        | Board to give the content          |
+| GIGW item                                                         | In the mockups                                                                      | Next step                          |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------- |
+| Identity of the government body (logo, name)                      | Logo; name in English and Bengali                                                   | Large logo for print (point 1)     |
+| Content owner and "last updated" date on each page                | Footer                                                                              | Phase B: date from the content     |
+| Bilingual content                                                 | English and Bengali, switch on each page                                            | Bengali review (owner answer 3)    |
+| Skip to main content                                              | First focusable element                                                             | —                                  |
+| Text size controls                                                | A-, A, A+ in the portal header (in the menu below 1280 px); the console utility bar | —                                  |
+| Contrast scheme                                                   | Standard, Dark and High contrast                                                    | —                                  |
+| Accessibility statement, website policy, privacy policy           | Footer links                                                                        | Content from the Board             |
+| Help and contact                                                  | Help page p24, footer set, helpline on p06, p15, p22, p23                           | Helpline numbers (owner answer 10) |
+| Documents: format and size on each link; tagged PDFs              | All download links say "PDF, 90 KB" and so on                                       | Phase B and R1-17 (tagged PDFs)    |
+| Works on phones and tablets                                       | Phone-first layouts, checked at 320, 390 and 1280 px                                | —                                  |
+| WCAG 2.0 level AA                                                 | WCAG 2.1 AA (§10, §11)                                                              | Audit before go-live               |
+| No dependency on third-party sites for fonts or scripts           | Self-hosted fonts, no third-party script                                            | —                                  |
+| Session time-out warning                                          | p21                                                                                 | —                                  |
+| Sitemap, feedback, terms of use, hyperlink and copyright policies | Footer links; feedback form on p24                                                  | Board to give the content          |
