@@ -265,9 +265,10 @@ describe('the portal header (CSS)', () => {
       rules
         .filter((rule) => rule.media.join(' ') === media && rule.selector.startsWith('html'))
         .map((rule) => ({ selector: rule.selector, declarations: rule.declarations }));
-    // Plan Task 3 fallback: the full bar starts at 1280 px (1536 px with A+), not at 1200 px.
-    const a = block('(min-width: 1280px)');
-    const b = block('(min-width: 1536px)');
+    // Plan Task 3 fallback: the full bar starts at 1280 px (1536 px with A+), not at 1200 px. In em,
+    // so that a larger browser font moves the limit (review of #73, defect 1).
+    const a = block('(width >= 80em)');
+    const b = block('(width >= 96em)');
     expect(a.length).toBeGreaterThan(5);
     for (const rule of a) {
       for (const selector of splitSelectors(rule.selector)) {

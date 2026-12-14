@@ -180,10 +180,19 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 .rb-portal .rb-header-user-name,
 .rb-portal .rb-header-user-id {
   display: block;
-  white-space: nowrap;
   font-size: inherit;
   line-height: inherit;
   text-align: inherit;
+}
+/* In the menu panel a long name wraps (the name rule allows 100 code points); in the full bar it
+ * is cut with an ellipsis (review of #73, defect 1). The full name stays in the DOM and in the
+ * title. */
+.rb-portal .rb-header-user-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-header-user-id {
+  white-space: nowrap;
 }
 .rb-portal .rb-bar-user .rb-id {
   font-size: 0.75rem;
@@ -323,10 +332,12 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 
 /* Full bar (plan P3, with the fallback of plan Task 3). A media query does not see the root font
  * size, so the full bar has 2 blocks with equal declarations: block A for the text sizes 90 and
- * 100 from 1280 px, block B for 120 from 1536 px (1280 x 1.2). The items of the signed-in bar need
- * about 1230 px, so the bar does not fit at 1200 px; below 1280 px the header is in menu mode.
+ * 100 from 80em (1280 px), block B for 120 from 96em (1536 px, 1280 x 1.2). The items of the
+ * signed-in bar need about 1230 px, so the bar does not fit at 1200 px; below 1280 px the header is
+ * in menu mode. The em of a media query is the font size of the browser: with a 20 px browser font
+ * the full bar starts at 1600 px, so the larger bar still fits (review of #73, defect 1).
  * A unit test compares the 2 blocks (TC-R1-58-16). */
-@media (min-width: 1280px) {
+@media (width >= 80em) {
   html:not([data-text-size='120']) .rb-portal .rb-bar-in {
     flex-wrap: nowrap;
   }
@@ -376,10 +387,20 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     white-space: nowrap;
   }
   html:not([data-text-size='120']) .rb-portal .rb-bar-user {
+    flex: 0 1 auto;
+    min-width: 0;
     text-align: right;
   }
+  html:not([data-text-size='120']) .rb-portal .rb-header-user-name {
+    max-width: 11rem;
+    margin-left: auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+  }
 }
-@media (min-width: 1536px) {
+@media (width >= 96em) {
   html[data-text-size='120'] .rb-portal .rb-bar-in {
     flex-wrap: nowrap;
   }
@@ -429,7 +450,17 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     white-space: nowrap;
   }
   html[data-text-size='120'] .rb-portal .rb-bar-user {
+    flex: 0 1 auto;
+    min-width: 0;
     text-align: right;
+  }
+  html[data-text-size='120'] .rb-portal .rb-header-user-name {
+    max-width: 11rem;
+    margin-left: auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
   }
 }
 

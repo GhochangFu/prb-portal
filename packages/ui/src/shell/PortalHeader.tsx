@@ -231,7 +231,9 @@ export function PortalHeader({
                   </Button>
                 ) : (
                   <>
-                    <div className="rb-header-user-name">{user.name}</div>
+                    <div className="rb-header-user-name" title={user.name}>
+                      {user.name}
+                    </div>
                     <div className="rb-header-user-id">
                       {t(lang, 'shell.regNo')} <Identifier>{user.registrationNo}</Identifier>
                     </div>

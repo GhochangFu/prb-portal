@@ -52,7 +52,15 @@ test('defect 1: a name of 100 upper-case letters keeps Log out on the bar (1280 
     ).toEqual({ overflow: 'ellipsis', cut: true });
     const snapshot = await page.locator('.rb-bar-user').ariaSnapshot();
     expect(snapshot, label).toContain(LONG_NAME);
-    expect(await page.evaluate(findReflowProblems, 1280), label).toEqual([]);
+    // The name is the only text that is cut (on purpose, with the ellipsis).
+    await name.evaluate((element) => {
+      element.id = 'cut-name';
+    });
+    const problems = await page.evaluate(findReflowProblems, 1280);
+    expect(
+      problems.filter((problem) => !problem.startsWith('div#cut-name: text cut')),
+      label,
+    ).toEqual([]);
   }
 });
 
