@@ -1,5 +1,7 @@
 // The components of the audit log list page (R1-28 Task 10), rendered on the server with no
 // browser: the filter form (labels, order, values) and the event table (no value is used as HTML).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AuditChainTable } from '../components/audit/AuditChainTable.js';
@@ -164,6 +166,33 @@ describe('the components of the audit log list', () => {
     expect(change).toContain('href="/audit-log/event?db=kpsi26&amp;id=7&amp;source=change"');
   });
 
+  it('R1-28 gate: the link of a database change reads "View change <id>"', () => {
+    const change = renderToStaticMarkup(
+      <AuditEventTable
+        items={[{ ...ITEM, id: '7', tableName: 'application', operation: 'UPDATE' }]}
+        source="change"
+        db="kpsi26"
+      />,
+    );
+    expect(change).toContain('>View change 7</a>');
+    expect(change).not.toContain('View event');
+  });
+
+  it('R1-28 gate: the value table is named by the heading of the page, not 3 times the same text', () => {
+    const html = renderToStaticMarkup(
+      <AuditValueTable
+        rows={valueRows('{"role":"a"}', '{"role":"b"}')}
+        source="event"
+        labelledBy="audit-values-heading"
+      />,
+    );
+    expect(html).toContain('role="region"');
+    expect(html).toContain('aria-labelledby="audit-values-heading"');
+    expect(html).not.toContain('aria-label=');
+    expect(html).not.toContain('Old and new values');
+    expect(html).toMatch(/<caption class="rb-sr">[^<]+<\/caption>/);
+  });
+
   it('R1-28 support: the value table has th scope="row" and shows a value as text', () => {
     const html = renderToStaticMarkup(
       <AuditValueTable
@@ -172,9 +201,9 @@ describe('the components of the audit log list', () => {
           '{"role":"prb_admin","name":"শেখ রহমান"}',
         )}
         source="event"
+        labelledBy="audit-values-heading"
       />,
     );
-    expect(html).toContain('<caption>Old and new values</caption>');
     for (const head of ['Field', 'Old value', 'New value', 'Changed']) {
       expect(html).toContain(`<th scope="col">${head}</th>`);
     }
@@ -248,5 +277,15 @@ describe('the components of the audit log list', () => {
     expect(html).toContain('anchor_orphan');
     expect(html.match(/No data/g)).toHaveLength(3);
     expect(html).not.toMatch(/>ok<|>broken<|>unavailable</);
+  });
+
+  it('R1-28 gate: the focus ring of the time fields is the ring of the design system', () => {
+    const css = readFileSync(
+      fileURLToPath(new URL('../components/audit/audit-form.css', import.meta.url)),
+      'utf8',
+    );
+    const rule = /\.audit-time:focus-within\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('outline: var(--focus-width) solid var(--focus-ring);');
+    expect(rule).toContain('outline-offset: 2px;');
   });
 });
