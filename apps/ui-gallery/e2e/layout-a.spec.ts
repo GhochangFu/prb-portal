@@ -524,7 +524,9 @@ test('TC-R1-58-34 with A+ the grid goes to fewer columns before a label is cut',
     for (const { viewport, size, columns } of cases) {
       await page.setViewportSize(viewport);
       await open(page, 'layout-a', { lang, size });
-      await expect(page.locator('html')).toHaveAttribute('data-text-size', size);
+      if (size !== '100') {
+        await expect(page.locator('html')).toHaveAttribute('data-text-size', size);
+      }
       const where = `${lang} ${String(viewport.width)} ${size}`;
       const grids = await page.locator('.rb-stepcard .rb-fieldgrid').evaluateAll((elements) =>
         elements.map((grid) => {

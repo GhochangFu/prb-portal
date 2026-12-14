@@ -105,9 +105,13 @@ describe('SideColumn', () => {
 
   it('TC-R1-58-34 (fixture) the 9 labels of layout-a are the longest Bengali field labels', () => {
     const values: Readonly<Record<string, string>> = bn;
-    // The longest first; for the same length, the key in alphabetical order.
+    // A label that has the optional mark in its text is not used: the field adds the mark, and the
+    // label would show it 2 times. The longest first; for the same length, the key in alphabetical
+    // order.
+    const optional = values['field.optional'] ?? '(ঐচ্ছিক)';
     const longest = Object.keys(values)
       .filter((key) => key.startsWith('profile.field.'))
+      .filter((key) => !(values[key] ?? '').includes(optional))
       .sort((a, b) => (values[b]?.length ?? 0) - (values[a]?.length ?? 0) || a.localeCompare(b))
       .slice(0, 9);
     expect([...LONGEST_LABEL_KEYS].sort()).toEqual([...longest].sort());

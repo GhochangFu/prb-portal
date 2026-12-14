@@ -11,3 +11,6 @@ export { ReadOnlyField } from './ReadOnlyField.js';
 export type { ReadOnlyFieldProps } from './ReadOnlyField.js';
 export { StepCard } from './StepCard.js';
 export type { StepCardProps } from './StepCard.js';
+export { EligibilityCard, HelpCard, SideColumn } from './SideColumn.js';
+export type { HelpLinks, SideColumnProps } from './SideColumn.js';
+export { WorkspaceLayout } from './WorkspaceLayout.js';

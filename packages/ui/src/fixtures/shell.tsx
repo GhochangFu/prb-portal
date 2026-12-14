@@ -5,6 +5,7 @@ import { Button } from '../primitives/Button.js';
 import { PortalFooter } from '../shell/PortalFooter.js';
 import { PortalHeader, type PortalUser } from '../shell/PortalHeader.js';
 import { PortalShell } from '../shell/PortalShell.js';
+import type { PortalNavKey } from '../shell/routes.js';
 import { UtilityBar } from '../shell/UtilityBar.js';
 import { parseDisplaySettings, TEXT_SIZE_COOKIE, THEME_COOKIE } from '../text/display.js';
 import type { Lang } from '../text/i18n.js';
@@ -42,7 +43,12 @@ function userOf(lang: Lang, params: FixtureQuery['params']): PortalUser | undefi
   };
 }
 
-function shell({ lang, params, path }: FixtureQuery, title: string, body: ReactNode): ReactElement {
+/** The portal shell of the gallery around `children` (also used by the fixture `layout-a`). */
+export function portalShell(
+  { lang, params, path }: FixtureQuery,
+  children: ReactNode,
+  currentNav?: PortalNavKey,
+): ReactElement {
   const user = userOf(lang, params);
   return (
     <PortalShell
@@ -52,11 +58,20 @@ function shell({ lang, params, path }: FixtureQuery, title: string, body: ReactN
       settings={settingsOf(params)}
       lastUpdated={S.lastUpdated}
       user={user}
-      currentNav={user === undefined ? 'home' : 'dashboard'}
+      currentNav={currentNav ?? (user === undefined ? 'home' : 'dashboard')}
     >
+      {children}
+    </PortalShell>
+  );
+}
+
+function shell(query: FixtureQuery, title: string, body: ReactNode): ReactElement {
+  return portalShell(
+    query,
+    <>
       <h1>{title}</h1>
       {body}
-    </PortalShell>
+    </>,
   );
 }
 

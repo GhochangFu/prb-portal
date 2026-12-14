@@ -282,11 +282,12 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 .rb-portal .rb-bar-nav {
   display: grid;
 }
-/* 48 px: the link height of the phone menu of R1-38 (TC-R1-38-31 (a)). */
+/* 48 px: the link height of the phone menu of R1-38 (TC-R1-38-31 (a)); never less than the
+ * target minimum, also with A- (TC-R1-58-07). */
 .rb-portal .rb-bar-nav a {
   display: flex;
   align-items: center;
-  min-height: 3rem;
+  min-height: max(3rem, var(--target-min));
   font-weight: 600;
   color: var(--ink);
   text-decoration: none;
@@ -304,8 +305,8 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   padding: 0;
 }
 .rb-portal .rb-bar-panel .rb-bar-set :is(a, button) {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: max(2.75rem, var(--target-min));
+  min-height: max(2.75rem, var(--target-min));
 }
 /* Phone: only the logo shows; the link keeps the Board name for a screen reader (plan P4). */
 @media (max-width: 767px) {
@@ -524,9 +525,6 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 /* ---------- Horizontal stepper (R1-58 Task 8, revamp §6.2 item 3) ----------
  * Desktop: 1 bar of the 5 steps. Phone: 1 line "Step 2 of 5: Service" and the button "All steps"
  * that opens the list. Before hydration the list has no data-open and shows. */
-.rb-portal .rb-hstepper {
-  margin: 0;
-}
 .rb-portal .rb-hstepper-line {
   display: none;
   margin: 0;
@@ -790,4 +788,120 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 }
 .rb-portal .rb-rofield-value.rb-muted {
   color: var(--ink-muted);
+}
+
+/* ---------- Main grid and side column (R1-58 Task 11, revamp §6.2 item 4) ---------- */
+.rb-portal .rb-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-col);
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 1199px) {
+  .rb-portal .rb-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rb-portal .rb-sidecol {
+  display: grid;
+  gap: 0.75rem;
+}
+.rb-portal .rb-sidecard {
+  padding: var(--density-card-pad);
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.rb-portal .rb-sidecard h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+.rb-portal .rb-sidetable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rb-portal .rb-sidetable :is(th, td) {
+  padding: 0.375rem 0;
+  border-top: var(--border-card) solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.rb-portal .rb-sidetable thead th {
+  font-size: var(--density-help);
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.rb-portal .rb-sidetable :is(td, thead th:last-child) {
+  text-align: right;
+  padding-left: 0.5rem;
+}
+.rb-portal .rb-sidetable-value {
+  display: block;
+  font-size: var(--density-help);
+  color: var(--ink-muted);
+}
+.rb-portal .rb-sidetable .rb-badge {
+  white-space: normal;
+  text-align: left;
+}
+.rb-portal .rb-sidelinks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rb-portal .rb-sidelinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
+
+/* ---------- The frame of the layout-A page (breadcrumb, title line, stepper) ---------- */
+.rb-portal .rb-breadcrumb.rb-compact {
+  align-items: center;
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem; /* 12 px */
+  line-height: 1rem;
+}
+.rb-portal .rb-breadcrumb.rb-compact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
+.rb-portal .rb-la-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-la-title h1 {
+  margin: 0;
+  font-size: 1.3125rem; /* 21 px */
+  line-height: 1.75rem;
+}
+.rb-portal .rb-hstepper {
+  margin: 0 0 0.75rem;
+}
+
+/* Radios and checkboxes in the compact scope: the group is as high as a text field (label, 4 px,
+ * 1 row of the control height), so that a row of the field grid stays even. */
+.rb-portal .rb-compact .rb-fieldset {
+  margin: 0;
+}
+.rb-portal .rb-compact .rb-legend {
+  margin-bottom: 0.25rem;
+}
+.rb-portal .rb-compact .rb-choices {
+  margin-top: 0;
+  gap: 0.25rem 1rem;
+}
+.rb-portal .rb-compact .rb-choice {
+  gap: 0.5rem;
+  min-height: var(--density-control-h);
+  min-width: var(--density-control-h);
 }

@@ -6,8 +6,12 @@
 // TC-R1-58-06, TC-R1-58-32).
 // step-card: step 2 of 5 with the draft time and "Save draft" (TC-R1-58-39). group-heading: the 2
 // group headings, the first with "Edit profile" (TC-R1-58-40). read-only-field: a name, a Bengali
-// name, a value of 200 characters and an empty value (TC-R1-58-41).
+// name, a value of 200 characters and an empty value (TC-R1-58-41). side-column: the 2 cards
+// (TC-R1-58-36). layout-a: the full frame of layout A, signed in (TC-R1-58-07, TC-R1-58-34,
+// TC-R1-58-35, TC-R1-58-37).
 import type { ReactElement } from 'react';
+import type { EligibilityRow } from '../content/EligibilityList.js';
+import { ChoiceGroup } from '../form/ChoiceGroup.js';
 import { SelectField } from '../form/SelectField.js';
 import { TextField } from '../form/TextField.js';
 import { ApplicationStrip } from '../layout/ApplicationStrip.js';
@@ -15,11 +19,16 @@ import { FieldGrid, FieldGridItem } from '../layout/FieldGrid.js';
 import { fieldSpan } from '../layout/fieldSpan.js';
 import { GroupHeading } from '../layout/GroupHeading.js';
 import { ReadOnlyField } from '../layout/ReadOnlyField.js';
+import { type HelpLinks, SideColumn } from '../layout/SideColumn.js';
+import { WorkspaceLayout } from '../layout/WorkspaceLayout.js';
+import { PORTAL_ROUTES } from '../shell/routes.js';
+import { languageHref } from '../text/paths.js';
 import { HorizontalStepper, type StepperState } from '../layout/HorizontalStepper.js';
-import { type Lang, t } from '../text/i18n.js';
+import { type Lang, type MessageKey, t } from '../text/i18n.js';
 import type { FixtureMap } from './types.js';
 import { StepCardHost } from './layout-host.js';
 import { LA, S } from './sample.js';
+import { portalShell } from './shell.js';
 
 /** The states of the 5 steps and the number of the current step, for each value of `current`. */
 const STEPPER: Readonly<
@@ -120,6 +129,174 @@ function profileHref(lang: Lang): string {
 /** A value of 200 characters (TC-R1-58-41 (c)): words, so that the box can wrap. */
 const LONG_VALUE = 'Ward 12, '.repeat(22).concat('Kolkata').slice(0, 200);
 
+/**
+ * The 9 `profile.field.*` keys with the longest Bengali values (TC-R1-58-34): the labels of the
+ * fields of `layout-a`. A label with the optional mark in its text (`profile.field.aadhaar`) is not
+ * used: the field adds the mark, so the label would show it 2 times. For the same length, the key in
+ * alphabetical order (`email` and `fatherName` of the 4 keys of 9 characters). Found with a one-time
+ * script; test/components/SideColumn.test.tsx checks it.
+ */
+export const LONGEST_LABEL_KEYS = [
+  'profile.field.line',
+  'profile.field.railwayStation',
+  'profile.field.communicationAddress',
+  'profile.field.permanentAddress',
+  'profile.field.name',
+  'profile.field.mobile',
+  'profile.field.dateOfBirth',
+  'profile.field.email',
+  'profile.field.fatherName',
+] as const satisfies readonly MessageKey[];
+
+/** The rows of the Eligibility check card in the language of the page. */
+function eligibility(lang: Lang): EligibilityRow[] {
+  return [
+    {
+      id: 'age',
+      rule: pick(lang, LA.eligibility[0].rule, 'বয়স, ১ জানুয়ারি ২০২৬: ১৮ থেকে ২৭ বছর'),
+      result: 'meets',
+      value: pick(lang, LA.eligibility[0].value, 'আপনার বয়স ২৩ বছর ৪ মাস'),
+    },
+    {
+      id: 'height',
+      rule: pick(lang, LA.eligibility[1].rule, 'উচ্চতা: ১৬৭ সেমি বা বেশি'),
+      result: 'fails',
+      value: pick(lang, LA.eligibility[1].value, 'আপনি দিয়েছেন ১৬০ সেমি'),
+    },
+  ];
+}
+
+/** The links of the Help card in the language of the page. */
+function helpLinks(lang: Lang): HelpLinks {
+  return {
+    information: languageHref(`${PORTAL_ROUTES.help}#information`, lang),
+    howToApply: languageHref(PORTAL_ROUTES.how, lang),
+    faq: languageHref(PORTAL_ROUTES.faq, lang),
+    query: languageHref(PORTAL_ROUTES.query, lang),
+  };
+}
+
+/** 4 synthetic railway stations. */
+function stations(lang: Lang): { value: string; label: string }[] {
+  return [
+    { value: 'bandel', label: pick(lang, 'Bandel', 'ব্যান্ডেল') },
+    { value: 'howrah', label: pick(lang, 'Howrah', 'হাওড়া') },
+    { value: 'kharagpur', label: pick(lang, 'Kharagpur', 'খড়গপুর') },
+    { value: 'sealdah', label: pick(lang, 'Sealdah', 'শিয়ালদহ') },
+  ];
+}
+
+/** The 9 fields of the group "For this advertisement" of `layout-a`, with the span of their type. */
+function advertisementFields(lang: Lang): ReactElement {
+  const label = (key: (typeof LONGEST_LABEL_KEYS)[number]): string => t(lang, key);
+  const [line, station, communication, permanent, name, mobile, birth, email, father] =
+    LONGEST_LABEL_KEYS.map(label) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+  return (
+    <FieldGrid>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 60 })}>
+        <TextField id="la-name" label={name} lang={lang} required maxLength={60} />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'date' })}>
+        <TextField
+          id="la-birth"
+          label={birth}
+          lang={lang}
+          required
+          maxLength={10}
+          inputMode="numeric"
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 10 })}>
+        <TextField
+          id="la-mobile"
+          label={mobile}
+          lang={lang}
+          required
+          type="tel"
+          maxLength={10}
+          inputMode="numeric"
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 60 })}>
+        <TextField id="la-email" label={email} lang={lang} type="email" maxLength={60} />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 60 })}>
+        <TextField id="la-father" label={father} lang={lang} required maxLength={60} />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'pick_list', options: stations(lang) })}>
+        <SelectField
+          id="la-station"
+          label={station}
+          lang={lang}
+          required
+          placeholder={t(lang, 'apply.select')}
+          options={stations(lang)}
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 200 })}>
+        <TextField id="la-permanent" label={permanent} lang={lang} required maxLength={200} />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'pick_list', control: 'radios', options: [1, 2] })}>
+        <ChoiceGroup
+          type="radio"
+          name="la-communication"
+          legend={communication}
+          lang={lang}
+          required
+          inline
+          options={[
+            { value: 'same', label: pick(lang, 'Same as permanent', 'স্থায়ী ঠিকানার মতো') },
+            { value: 'other', label: pick(lang, 'Other', 'অন্য') },
+          ]}
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 60 })}>
+        <TextField id="la-line" label={line} lang={lang} maxLength={60} />
+      </FieldGridItem>
+    </FieldGrid>
+  );
+}
+
+/** The 3 profile values of `layout-a`, read-only. */
+function profileFields(lang: Lang): ReactElement {
+  return (
+    <FieldGrid>
+      <FieldGridItem>
+        <ReadOnlyField
+          lang={lang}
+          label={t(lang, 'profile.field.motherName')}
+          value={pick(lang, 'Rina Mondal', 'রিনা মণ্ডল')}
+        />
+      </FieldGridItem>
+      <FieldGridItem>
+        <ReadOnlyField
+          lang={lang}
+          label={t(lang, 'profile.field.gender')}
+          value={pick(lang, 'Female', 'মহিলা')}
+        />
+      </FieldGridItem>
+      <FieldGridItem>
+        <ReadOnlyField lang={lang} label={t(lang, 'profile.field.rollNumber')} value="R-2019-114" />
+      </FieldGridItem>
+    </FieldGrid>
+  );
+}
+
+/** The post of the sample advertisement. */
+function postOf(lang: Lang): string {
+  return pick(lang, S.post, 'লেডি কনস্টেবল');
+}
+
 export const layoutFixtures: FixtureMap = {
   'application-strip': {
     portal: true,
@@ -213,5 +390,66 @@ export const layoutFixtures: FixtureMap = {
         </FieldGrid>
       </div>
     ),
+  },
+  'side-column': {
+    portal: true,
+    render: ({ lang }) => (
+      <SideColumn lang={lang} eligibility={eligibility(lang)} help={helpLinks(lang)} />
+    ),
+  },
+  'layout-a': {
+    fullPage: true,
+    render: ({ lang, params, path }) =>
+      portalShell(
+        { lang, params: { ...params, signedIn: '1' }, path },
+        <>
+          <nav aria-label={t(lang, 'frame.breadcrumb')}>
+            <ol className="rb-breadcrumb rb-compact">
+              <li>
+                <a href={languageHref(PORTAL_ROUTES.dashboard, lang)}>{t(lang, 'nav.dashboard')}</a>
+              </li>
+              <li>
+                <a href={languageHref(PORTAL_ROUTES.applications, lang)}>
+                  {t(lang, 'nav.applications')}
+                </a>
+              </li>
+              <li aria-current="page">{postOf(lang)}</li>
+            </ol>
+          </nav>
+          <div className="rb-la-title">
+            <h1>{postOf(lang)}</h1>
+            <ApplicationStrip
+              lang={lang}
+              advtNo={LA.strip.advtNo}
+              category={LA.strip.category[lang]}
+              fee={LA.strip.fee}
+              lastDate={LA.strip.lastDate}
+            />
+          </div>
+          <HorizontalStepper lang={lang} steps={stepperSteps(lang, '2')} />
+          <WorkspaceLayout
+            side={<SideColumn lang={lang} eligibility={eligibility(lang)} help={helpLinks(lang)} />}
+          >
+            <StepCardHost
+              lang={lang}
+              id="step"
+              title={LA.steps[1][lang]}
+              step={2}
+              total={5}
+              draftSavedAt={LA.draftSavedAt}
+            >
+              <GroupHeading
+                lang={lang}
+                title={t(lang, 'apply.group.profile')}
+                editHref={languageHref('/profile#personal', lang)}
+              />
+              {profileFields(lang)}
+              <GroupHeading lang={lang} title={t(lang, 'apply.group.advertisement')} />
+              {advertisementFields(lang)}
+            </StepCardHost>
+          </WorkspaceLayout>
+        </>,
+        'applications',
+      ),
   },
 };
