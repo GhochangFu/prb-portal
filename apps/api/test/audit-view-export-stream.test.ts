@@ -1,12 +1,12 @@
 // The stream of the audit export (R1-28, design §14): the file is not held in memory, a stopped
 // download leaves no open transaction, and the export is 1 snapshot.
-import type { IncomingMessage } from 'node:http';
+import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { csvIds, openGet, rawGet, sleep } from './audit-csv.js';
 import { CHAINS, EXPORT, R4, useAuditViewWorld, type AuditViewWorld } from './audit-view-world.js';
-import { records, type Row } from './staff-world.js';
+import { CONSOLE_ORIGIN, IPA, UA, records, type Row } from './staff-world.js';
 
 const world = useAuditViewWorld();
 
@@ -156,6 +156,62 @@ describe('the stream of the CSV export', () => {
         const events = await w.auditEvents('audit.export');
         expect(events).toHaveLength(2);
         expect(events.map(rowsOf)).toEqual([50_000, 50_000]);
+      } finally {
+        await server.close();
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'TC-R1-28-55 (R1-28 gate): a download stopped before the first byte leaves no open transaction',
+    async () => {
+      const w = world();
+      await w.seedBulk('central', {
+        firstId: 200_000,
+        count: 50,
+        from: '2026-12-08T06:00:00.000Z',
+        to: '2026-12-08T10:00:00.000Z',
+      });
+      const { cookie } = await w.signedIn('SA1');
+      const server = await w.listen();
+      try {
+        // A lock on audit_event holds the insert of audit.export: the export is between the count
+        // and the first byte when the client goes away.
+        await w.central(async (c) => {
+          await c.query('begin');
+          await c.query('lock table public.audit_event in share mode');
+          const req = httpRequest(`${server.origin}${EXPORT}?${R4}`, {
+            method: 'GET',
+            headers: {
+              'X-Forwarded-For': IPA,
+              'User-Agent': UA,
+              Origin: CONSOLE_ORIGIN,
+              Cookie: cookie,
+            },
+          });
+          req.on('error', () => undefined);
+          req.end();
+          let waiting = 0;
+          for (let i = 0; i < 100 && waiting === 0; i += 1) {
+            await sleep(50);
+            const result = await c.query<{ n: number }>(
+              "select count(*)::int as n from pg_stat_activity where usename = 'prb_app' and wait_event_type = 'Lock'",
+            );
+            waiting = result.rows[0]?.n ?? 0;
+          }
+          expect(waiting).toBe(1);
+          req.destroy();
+          await sleep(500);
+          await c.query('commit');
+        });
+        let open = -1;
+        for (let i = 0; i < 50 && open !== 0; i += 1) {
+          await sleep(100);
+          open = await appSessions(w, 'idle in transaction');
+        }
+        expect(open).toBe(0);
+        expect(await w.auditEvents('audit.export')).toHaveLength(1);
       } finally {
         await server.close();
       }
