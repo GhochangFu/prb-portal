@@ -20,14 +20,15 @@ function between(text: string, start: string, end: string): string {
 
 const DESIGN = 'docs/superpowers/specs/2026-12-12-candidate-ui-revamp-design.md';
 
-/** The copied files of the design system do not change (SHA-256 on 2026-12-14). */
+/**
+ * The copied files of the design system do not change (SHA-256 on 2026-12-14). `Accessibility.md`
+ * gets a note for the portal sizes (owner answer OQ2 of 2026-12-14), tested below.
+ */
 const COPIED: Readonly<Record<string, string>> = {
   'docs/design-system/Application-form.md':
     '25a9507c7ade08237647ecf8fc3c0bc2953284eb29b894d8274cc41b354d0909',
   'docs/design-system/README.md':
     '1437850dab166bcf453cd8d1f4c9aa3abb104472e8ef1e824f78c0e0a7a883f3',
-  'docs/design-system/Accessibility.md':
-    '5707e4138f2623548e317c56ce627bd73d20d9d365b926364db4cd467bfef9ef',
   'docs/design-system/components/bundle.css':
     '8500a2d7aea458876945479b032a98987513983b0bf864a827806a4157bf106d',
 };
@@ -82,6 +83,26 @@ describe('documents of R1-58', () => {
         file,
       ).toBe(sha);
     }
+  });
+
+  it('TC-R1-58-49 (OQ2) the portal sizes of owner answer OQ2 of 2026-12-14 are recorded', () => {
+    const decisions = read('docs/design-system/OWNER-DECISIONS.md');
+    const heading = '## Owner answer of 2026-12-14: portal sizes (PR #73, OQ2)';
+    expect(decisions).toContain(`\n${heading}\n`);
+    const section = between(decisions, heading, '## ');
+    for (const part of ['§6.3', '32 px', '28 px', '24 px', '44 px', 'Accessibility.md']) {
+      expect(section, part).toContain(part);
+    }
+    const accessibility = read('docs/design-system/Accessibility.md');
+    expect(accessibility).toContain('48px for form controls');
+    const note = between(accessibility, '> **Portal (owner answer OQ2 of 2026-12-14)', '\n');
+    for (const part of ['32 px', '28 px', '24 px', '44 px', 'OWNER-DECISIONS.md']) {
+      expect(note, part).toContain(part);
+    }
+    const ux = between(read('docs/ux/README.md'), '## 10. ', '## 11. ');
+    expect(ux).toMatch(/Portal \(revamp §6\.3, owner answer OQ2 of 2026-12-14\)/);
+    for (const part of ['32 px', '28 px', '24 px', '44 px']) expect(ux, part).toContain(part);
+    expect(read('docs/ux/README.md')).not.toMatch(/Portal, signed (in|out):\*\* utility bar/);
   });
 
   it('TC-R1-58-50 ux README §5.2 points to the new design', () => {
