@@ -311,6 +311,35 @@ describe('static rules of @prb/ui', () => {
     expect(names.filter((name) => typeof exported[name] !== 'function')).toEqual([]);
   });
 
+  it('TC-R1-58-46 no source file of the layout and the shell has a console call', () => {
+    const files = sourceFiles.filter((file) => /src\/(layout|shell)\//.test(file.path));
+    expect(files.length).toBeGreaterThanOrEqual(14);
+    expect(matches(files, [/console\./])).toEqual([]);
+    expect(
+      matches([{ path: 'src/layout/bad.tsx', text: 'console.log(name);' }], [/console\./]),
+    ).toEqual(['src/layout/bad.tsx: /console\\./']);
+  });
+
+  it('TC-R1-58-33 (package) the layout-A components are exports of @prb/ui', () => {
+    const names = [
+      'ApplicationStrip',
+      'HorizontalStepper',
+      'FieldGrid',
+      'FieldGridItem',
+      'fieldSpan',
+      'StepCard',
+      'GroupHeading',
+      'ReadOnlyField',
+      'SideColumn',
+      'EligibilityCard',
+      'HelpCard',
+      'WorkspaceLayout',
+      'formatTime',
+    ];
+    const exported = ui as Record<string, unknown>;
+    expect(names.filter((name) => typeof exported[name] !== 'function')).toEqual([]);
+  });
+
   it('TC-R1-38-82, -85, -87, -89 (package) each rule finds each bad line of a bad file', () => {
     expect(matches(BAD, INLINE_STYLE)).toHaveLength(INLINE_STYLE.length);
     expect(matches(BAD, THIRD_PARTY)).toHaveLength(THIRD_PARTY.length);
