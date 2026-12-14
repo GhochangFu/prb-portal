@@ -148,8 +148,10 @@ describe('HorizontalStepper', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(list?.getAttribute('data-open')).toBe('true');
 
+    // The focus is on the button (a real click focuses it); Escape acts only for its own focus.
+    button.focus();
     act(() => {
-      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.keyDown(button, { key: 'Escape' });
     });
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(list?.getAttribute('data-open')).toBe('false');
