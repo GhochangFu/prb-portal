@@ -1,6 +1,6 @@
 # Screenshots of R1-58 (compact UI foundation, layout A)
 
-Taken on 2026-12-14 at device pixel ratio 2, for the body of PR #73.
+Taken on 2026-12-14 (after the review fixes) at device pixel ratio 2, for the body of PR #73.
 
 - `home-*`: the real portal home page (`next start`, signed out).
 - `form-*`: the gallery page of the fixture `layout-a`, with sample data. They are **not** the live
