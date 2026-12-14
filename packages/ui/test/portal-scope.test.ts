@@ -150,25 +150,22 @@ describe('the portal scope', () => {
 
     const portalClass = rootClassOf(
       renderToStaticMarkup(
-        createElement(
-          PortalShell,
-          {
-            lang: 'en',
-            path: '/',
-            display: { theme: 'light', textSize: 100 },
-            settings: {
-              address: ADDR,
-              addressBn: ADDR,
-              helpline: TEST_SETTINGS.helpline,
-              hours: '',
-              email: TEST_SETTINGS.email,
-            },
-            lastUpdated: '2026-12-07',
-            user: { name: S.candidate.name, registrationNo: S.registrationNumber },
-            currentNav: 'dashboard',
+        createElement(PortalShell, {
+          lang: 'en',
+          path: '/',
+          display: { theme: 'light', textSize: 100 },
+          settings: {
+            address: ADDR,
+            addressBn: ADDR,
+            helpline: TEST_SETTINGS.helpline,
+            hours: '',
+            email: TEST_SETTINGS.email,
           },
-          createElement('h1', null, 'Dashboard'),
-        ),
+          lastUpdated: '2026-12-07',
+          user: { name: S.candidate.name, registrationNo: S.registrationNumber },
+          currentNav: 'dashboard',
+          children: createElement('h1', null, 'Dashboard'),
+        }),
       ),
     );
     expect(portalClass).toBe('rb-root rb-portal');

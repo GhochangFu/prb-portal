@@ -1,0 +1,104 @@
+/* The portal scope of R1-58 (layout A). Each rule has `.rb-portal` in each selector: PortalShell
+ * puts the class on its root, so the console and the shared tokens do not change. The values are
+ * the density table of docs/superpowers/specs/2026-12-12-candidate-ui-revamp-design.md §6.3, in
+ * rem, so that the text-size control scales them. Tests: packages/ui/test/portal-scope.test.ts. */
+
+.rb-portal {
+  --container-max: 1320px;
+  --page-pad: 1.75rem; /* 28 px */
+  --page-pad-y: 1rem;
+  --bar-h: 3.5rem; /* 56 px */
+  --wave-h: 16px;
+  --target-min: 24px;
+  --grid-col-min: 15rem;
+  --side-col: 18.75rem; /* 300 px */
+  --density-control-h: 2rem; /* 32 px */
+  --density-gap-row: 0.625rem; /* 10 px */
+  --density-gap-col: 0.875rem; /* 14 px */
+  --density-card-pad: 0.875rem; /* 14 px: in the range 12 to 16 px */
+  --density-label: 0.78125rem; /* 12.5 px */
+  --density-label-weight: 600;
+  --density-body: 0.875rem; /* 14 px */
+  --density-body-lh: 1.25rem;
+  --density-help: 0.71875rem; /* 11.5 px */
+}
+
+@media (max-width: 767px) {
+  .rb-portal {
+    --page-pad: 1rem; /* 16 px */
+    --target-min: 44px;
+    --density-control-h: max(2.75rem, 44px); /* 44 px, never less */
+    --density-gap-row: 0.75rem; /* 12 px */
+    --density-gap-col: 0.75rem;
+    --density-card-pad: 0.75rem; /* 12 px */
+    --density-label: 0.875rem; /* 14 px */
+    --density-body: 1rem; /* 16 px */
+    --density-body-lh: 1.5rem;
+    --density-help: 0.8125rem; /* 13 px */
+  }
+}
+
+/* Bengali: the English value + 1 px (plan P12, ux §8). */
+html[lang='bn'] .rb-portal {
+  --density-label: 0.84375rem;
+  --density-body: 0.9375rem;
+  --density-help: 0.78125rem;
+}
+
+@media (max-width: 767px) {
+  html[lang='bn'] .rb-portal {
+    --density-label: 0.9375rem;
+    --density-body: 1.0625rem;
+    --density-help: 0.875rem;
+  }
+}
+
+/* The compact scope: the root of each layout-A component has the class rb-compact. */
+.rb-portal .rb-compact {
+  font-size: var(--density-body);
+  line-height: var(--density-body-lh);
+}
+
+.rb-portal .rb-compact .rb-field {
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.rb-portal .rb-compact :is(.rb-label, .rb-legend) {
+  font-size: var(--density-label);
+  line-height: 1rem;
+  font-weight: var(--density-label-weight);
+}
+
+.rb-portal .rb-compact :is(.rb-hint, .rb-error-msg) {
+  font-size: var(--density-help);
+  line-height: 1rem;
+  margin: 0;
+}
+
+/* More specific than the Bengali small-roles rule of additions.css (0,3,1). */
+html[lang='bn'] .rb-portal .rb-compact .rb-hint {
+  font-size: var(--density-help);
+  line-height: 1.125rem;
+}
+
+.rb-portal .rb-compact :is(.rb-input, .rb-select, .rb-btn) {
+  min-height: var(--density-control-h);
+  font-size: var(--density-body);
+  line-height: 1.25rem;
+}
+
+.rb-portal .rb-compact :is(.rb-input, .rb-select) {
+  height: var(--density-control-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.rb-portal .rb-compact .rb-textarea {
+  height: auto;
+  min-height: 4rem;
+}
+
+.rb-portal .rb-compact .rb-btn {
+  padding: 0 0.875rem;
+}

@@ -37,7 +37,7 @@ export function PortalShell({
   children,
 }: PortalShellProps): ReactElement {
   return (
-    <div className="rb-root">
+    <div className="rb-root rb-portal">
       <PortalHeader
         lang={lang}
         user={user}
