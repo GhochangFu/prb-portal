@@ -120,7 +120,12 @@ async function bottomOf(page: Page): Promise<Bottom> {
 }
 
 test('TC-R1-58-24 no empty band under the footer on a short page (W8)', async ({ browser }) => {
-  for (const viewport of [V1280, V390]) {
+  // The screens are tall enough that the log-in page is a short page at each width and size, so the
+  // strict checks (no scroll, the footer ends at the bottom of the screen) apply to each case.
+  for (const viewport of [
+    { width: V1280.width, height: 1400 },
+    { width: V390.width, height: 1800 },
+  ]) {
     for (const size of ['100', '120'] as const) {
       const label = `${String(viewport.width)} px, size ${size}`;
       const context = await browser.newContext({ viewport });
@@ -130,14 +135,9 @@ test('TC-R1-58-24 no empty band under the footer on a short page (W8)', async ({
       await loaded(page);
       const bottom = await bottomOf(page);
       near(bottom.footerBottom, bottom.scrollHeight, `${label} footer bottom`);
-      expect(bottom.scrollHeight, label).toBeGreaterThanOrEqual(bottom.innerHeight);
-      // At 1280 px with A+ the log-in form is higher than the screen (about 822 px): the page is
-      // not short, so only the 2 rules above apply (plan deviation, reported).
-      if (viewport === V1280 && size === '100') {
-        expect(bottom.scrollHeight, label).toBe(bottom.innerHeight);
-        near(bottom.footerBottom, bottom.innerHeight, `${label} footer bottom on the screen`);
-        expect(bottom.inFooter, label).toBe(true);
-      }
+      expect(bottom.scrollHeight, label).toBe(bottom.innerHeight);
+      near(bottom.footerBottom, bottom.innerHeight, `${label} footer bottom on the screen`);
+      expect(bottom.inFooter, label).toBe(true);
       await context.close();
     }
   }
