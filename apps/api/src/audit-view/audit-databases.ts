@@ -85,8 +85,9 @@ export class AuditReadDatabases implements OnModuleDestroy {
     return this.central;
   }
 
-  // The central database, then each ready drive database in "C" order of the drive code. Closes
-  // each drive pool whose key is not in the list and that was made before this read started.
+  // The central database, then each ready drive database in "C" order of the drive code. Retires
+  // each drive pool whose key is not in the list and that was made before this read started: it
+  // closes in the background now (no user) or at the release of its last user. No wait here.
   async ready(): Promise<AuditReadDatabase[]> {
     this.tick += 1;
     const started = this.tick;
