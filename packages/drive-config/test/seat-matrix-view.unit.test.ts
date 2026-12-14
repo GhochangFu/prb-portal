@@ -47,10 +47,13 @@ describe('the seat matrix view of a configuration', () => {
     });
     expect(report.status).toBe('passed');
     const reduced = {
-      posts: view.posts.map((entry) => {
-        const { names: _names, cells: _cells, ...rest } = entry;
-        return rest;
-      }),
+      posts: view.posts.map((entry) => ({
+        post: entry.post,
+        total: entry.total,
+        vertical: entry.vertical,
+        horizontal: entry.horizontal,
+        byGender: entry.byGender,
+      })),
       totals: view.totals,
     };
     expect(reduced).toStrictEqual(report.seatMatrix);

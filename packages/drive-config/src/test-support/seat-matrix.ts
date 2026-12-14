@@ -1,6 +1,7 @@
 // The seat matrix fixtures of R1-11 for the tests of `@prb/drive-config`, `apps/api` and the
 // console e2e. A second copy of the values of `packages/drives/test/support/seat-matrix.ts`
 // (planner decision P6). The seat numbers are made up.
+import type { SeatMatrixView } from '../publish/seat-matrix-view.js';
 import type { JsonObject } from './versions.js';
 
 /** The drive of the seat matrix fixtures. */
@@ -125,7 +126,7 @@ function female(seats: number) {
  * The `seatMatrixView` of SM1 (TC-R1-11-31): `SM1_REPORT` with the kinds, and in each post entry
  * its names and its 6 cells (lead answer Q4).
  */
-export const SM1_VIEW = {
+export const SM1_VIEW: SeatMatrixView = {
   horizontalKinds: [
     { code: 'exsm', names: { en: 'Ex-servicemen', bn: 'প্রাক্তন সৈনিক' } },
     { code: 'cv', names: { en: 'Civic volunteer', bn: 'সিভিক ভলান্টিয়ার' } },

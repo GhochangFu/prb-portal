@@ -4,7 +4,6 @@
 // this item: the tests pin that a seat matrix does not change its rules.
 import { readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { loadDriveConfig } from '@prb/drives';
 import type { RunnerReport } from '@prb/drives';
