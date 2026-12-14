@@ -221,17 +221,8 @@ export class AuditViewService {
     });
   }
 
-  export(call: AuditCall, query: unknown): Promise<void> {
-    return this.notBuilt(call, query);
-  }
-
-  // A route that a later task builds: 500.
-  private notBuilt(...parts: unknown[]): Promise<never> {
-    return Promise.reject(new InternalServerErrorException(`not built (${String(parts.length)})`));
-  }
-
   // The source database of a db value of the form of the rule. Not a ready drive: 404.
-  private async resolve(db: string): Promise<AuditSourceDb> {
+  async resolve(db: string): Promise<AuditSourceDb> {
     const source = await this.databases.resolve(db);
     if (source === undefined) throw driveNotFound();
     return source;
@@ -239,7 +230,7 @@ export class AuditViewService {
 
   // A read of the source database. An error of a drive pool that does not answer becomes
   // DriveUnavailable (503 in guarded).
-  private async onSource<T>(source: AuditSourceDb, read: () => Promise<T>): Promise<T> {
+  async onSource<T>(source: AuditSourceDb, read: () => Promise<T>): Promise<T> {
     try {
       return await read();
     } catch (error) {
@@ -251,8 +242,9 @@ export class AuditViewService {
   }
 
   // An HttpException goes to the caller. A drive that does not answer: 1 log line and 503. Each
-  // other error: 1 log line and 500.
-  private async guarded<T>(call: AuditCall, run: () => Promise<T>): Promise<T> {
+  // other error: 1 log line and 500. The export (AuditExportService) uses resolve, onSource and
+  // guarded too.
+  async guarded<T>(call: AuditCall, run: () => Promise<T>): Promise<T> {
     try {
       return await run();
     } catch (error) {

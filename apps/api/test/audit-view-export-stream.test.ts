@@ -1,12 +1,27 @@
 // The stream of the audit export (R1-28, design §14): the file is not held in memory, a stopped
 // download leaves no open transaction, and the export is 1 snapshot.
 import type { IncomingMessage } from 'node:http';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { csvIds, openGet, rawGet, sleep } from './audit-csv.js';
 import { CHAINS, EXPORT, R4, useAuditViewWorld, type AuditViewWorld } from './audit-view-world.js';
 import { records, type Row } from './staff-world.js';
 
 const world = useAuditViewWorld();
+
+// The gc function of V8 (the test process runs with no --expose-gc). The RSS that the test notes
+// is the memory that the process holds, not the garbage of the read that the next collection
+// frees.
+setFlagsFromString('--expose-gc');
+const gc = runInNewContext('gc') as () => void;
+// The read notes the RSS (after a collection) each RSS_STEP bytes.
+const RSS_STEP = 1024 * 1024;
+
+function rss(): number {
+  gc();
+  return process.memoryUsage().rss;
+}
 const TIMEOUT = 300_000;
 
 interface SlowRead {
@@ -24,8 +39,9 @@ async function slowRead(res: IncomingMessage, started: number, step: number): Pr
   let header = true;
   let lines = 0;
   const seen = new Set<string>();
-  let maxRss = process.memoryUsage().rss;
+  let maxRss = rss();
   let sinceSleep = 0;
+  let sinceRss = 0;
   for await (const chunk of res) {
     const bytes = chunk as Buffer;
     if (firstByteMs < 0) firstByteMs = Date.now() - started;
@@ -41,13 +57,17 @@ async function slowRead(res: IncomingMessage, started: number, step: number): Pr
       seen.add(line.slice(0, line.indexOf(',')));
     }
     sinceSleep += bytes.length;
+    sinceRss += bytes.length;
+    if (sinceRss >= RSS_STEP) {
+      sinceRss = 0;
+      maxRss = Math.max(maxRss, rss());
+    }
     if (sinceSleep >= step) {
       sinceSleep = 0;
-      maxRss = Math.max(maxRss, process.memoryUsage().rss);
       await sleep(10);
     }
   }
-  maxRss = Math.max(maxRss, process.memoryUsage().rss);
+  maxRss = Math.max(maxRss, rss());
   expect(rest).toBe('');
   return { firstByteMs, lines, ids: seen, maxRss };
 }
@@ -81,8 +101,7 @@ describe('the stream of the CSV export', () => {
       const { cookie } = await w.signedIn('SA1');
       const server = await w.listen();
       try {
-        (globalThis as { gc?: () => void }).gc?.();
-        const baseline = process.memoryUsage().rss;
+        const baseline = rss();
         const started = Date.now();
         const res = await openGet(server.origin, `${EXPORT}?${R4}`, cookie);
         expect(res.statusCode).toBe(200);

@@ -8,6 +8,7 @@ import type { Request, Response } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { RequirePermission } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
+import { AuditExportService } from './audit-export.service.js';
 import { AuditViewService, type AuditCall } from './audit-view.service.js';
 
 function callOf(req: Request): AuditCall {
@@ -25,7 +26,10 @@ function sendJson(res: Response, text: string): void {
 
 @Controller('admin/v1/audit')
 export class AuditViewController {
-  constructor(@Inject(AuditViewService) private readonly audit: AuditViewService) {}
+  constructor(
+    @Inject(AuditViewService) private readonly audit: AuditViewService,
+    @Inject(AuditExportService) private readonly exporter: AuditExportService,
+  ) {}
 
   @RequirePermission('audit.read', { kind: 'all' })
   @Get('events')
@@ -42,8 +46,7 @@ export class AuditViewController {
   @RequirePermission('audit.export', { kind: 'all' })
   @Get('export')
   async export(@Req() req: Request, @Res() res: Response): Promise<void> {
-    await this.audit.export(callOf(req), req.query);
-    res.status(500).end();
+    await this.exporter.export(callOf(req), req.query, res);
   }
 
   @RequirePermission('audit.read', { kind: 'all' })

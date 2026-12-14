@@ -1,0 +1,205 @@
+// The CSV export of the audit log view (R1-28, design §14, §11.2 item 8; planner decision D10). The
+// export reads keyset batches of AUDIT_EXPORT_BATCH rows in 1 read-only transaction of the level
+// repeatable read (1 snapshot), and writes each batch to the response: the file is never held in
+// memory. When res.write gives false, the export waits for drain (or close). A close of the client
+// stops the export; it is not an error.
+//
+// The audit event audit.export commits (staff pool) before the first byte of the file (lead
+// decision Q8). The snapshot of the count is older than the event, so the file does not have its
+// own event. An error before the first byte follows the error rule of AuditViewService.guarded
+// (400, 404, 422, 503, 500 as JSON). An error after the first byte: 1 log line with no value and
+// the response is destroyed (the client sees a broken download, never a short file that ends
+// normally).
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  countAuditEvents,
+  errorFields,
+  exportAuditEvents,
+  withAudit,
+  type AuditEventFilter,
+  type AuditReadPosition,
+} from '@prb/audit';
+import { CodedHttpException, LOGGER } from '@prb/http';
+import type { Response } from 'express';
+import type { Kysely } from 'kysely';
+import type { Logger } from 'pino';
+import type { StaffRuntime } from '../staff/staff.runtime.js';
+import { STAFF_RUNTIME } from '../staff/tokens.js';
+import { AuditViewService, type AuditCall } from './audit-view.service.js';
+import { EVENT_CSV_HEADER, csvFileStart, eventCsvLine } from './csv.js';
+import {
+  AUDIT_EXPORT_MAX_ROWS,
+  exportFileName,
+  filterRecord,
+  parseExportQuery,
+  type AuditViewFilter,
+} from './filter.js';
+
+export const AUDIT_EXPORT_BATCH = 1000;
+
+const EVENT_OBJECT = 'audit_event';
+
+// 1 batch of the export: the CSV lines, the count of the rows and the position of the last row.
+interface ExportBatch {
+  text: string;
+  rows: number;
+  last: AuditReadPosition;
+}
+
+// The parts of the export of 1 source table.
+interface ExportPlan {
+  objectType: string;
+  header: readonly string[];
+  count(db: Kysely<unknown>, max: number): Promise<number>;
+  batch(db: Kysely<unknown>, position: AuditReadPosition, limit: number): Promise<ExportBatch>;
+}
+
+function batchOf<R extends { recordedAt: string; id: string }>(
+  rows: readonly R[],
+  line: (row: R) => string,
+): ExportBatch {
+  const last = rows.at(-1);
+  return {
+    text: rows.map(line).join(''),
+    rows: rows.length,
+    last: last === undefined ? null : { recordedAt: last.recordedAt, id: last.id },
+  };
+}
+
+function eventFilterOf(filter: AuditViewFilter): AuditEventFilter {
+  return {
+    from: filter.from.toISOString(),
+    to: filter.to.toISOString(),
+    actorId: filter.actorId,
+    actorRole: filter.actorRole,
+    action: filter.action,
+    objectType: filter.objectType,
+    objectId: filter.objectId,
+  };
+}
+
+function eventPlan(filter: AuditViewFilter): ExportPlan {
+  const events = eventFilterOf(filter);
+  return {
+    objectType: EVENT_OBJECT,
+    header: EVENT_CSV_HEADER,
+    count: (db, max) => countAuditEvents(db, events, max),
+    batch: async (db, position, limit) =>
+      batchOf(await exportAuditEvents(db, events, position, limit), (row) =>
+        eventCsvLine(row, filter.db),
+      ),
+  };
+}
+
+// The work of the export event: no data change.
+function noWork(): Promise<void> {
+  return Promise.resolve();
+}
+
+// Resolves when the response can take more bytes (drain) or is closed.
+function writable(res: Response): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      res.off('drain', done);
+      res.off('close', done);
+      resolve();
+    };
+    res.on('drain', done);
+    res.on('close', done);
+  });
+}
+
+@Injectable()
+export class AuditExportService {
+  constructor(
+    @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(AuditViewService) private readonly view: AuditViewService,
+  ) {}
+
+  // Sends the CSV file to res. Before the first byte it throws an HttpException, and the filter of
+  // @prb/http makes the JSON answer.
+  export(call: AuditCall, query: unknown, res: Response): Promise<void> {
+    return this.view.guarded(call, async () => {
+      const filter = parseExportQuery(query, this.runtime.now());
+      if (filter === null) throw new BadRequestException();
+      // Source change: Task 8.
+      if (filter.source !== 'event') throw new BadRequestException();
+      const source = await this.view.resolve(filter.db);
+      const plan = eventPlan(filter);
+      const fileName = exportFileName(filter);
+      // An object: the flag changes in a callback.
+      const state = { started: false };
+      try {
+        await this.view.onSource(source, () =>
+          source.db
+            .transaction()
+            .setIsolationLevel('repeatable read')
+            .setAccessMode('read only')
+            .execute(async (trx) => {
+              const rows = await plan.count(trx, AUDIT_EXPORT_MAX_ROWS + 1);
+              if (rows > AUDIT_EXPORT_MAX_ROWS) {
+                throw new CodedHttpException(422, 'export_too_large', {
+                  details: { limit: AUDIT_EXPORT_MAX_ROWS },
+                });
+              }
+              await withAudit(
+                this.runtime.db,
+                call.auditOf({
+                  action: 'audit.export',
+                  objectType: plan.objectType,
+                  objectId: null,
+                  newValue: { filter: filterRecord(filter), fileName, rows },
+                }),
+                noWork,
+              );
+              state.started = true;
+              await this.stream(trx, plan, fileName, res);
+            }),
+        );
+      } catch (error) {
+        if (!state.started) throw error;
+        this.logger.error(
+          { event: 'audit_view_export_error', ...errorFields(error), requestId: call.requestId },
+          'audit export error',
+        );
+        res.destroy();
+        return;
+      }
+      // The transaction has ended (commit) before the end of the file.
+      if (!res.destroyed) res.end();
+    });
+  }
+
+  // The header and the batches. Stops when a batch has fewer rows than AUDIT_EXPORT_BATCH or the
+  // response is closed.
+  private async stream(
+    db: Kysely<unknown>,
+    plan: ExportPlan,
+    fileName: string,
+    res: Response,
+  ): Promise<void> {
+    // The flag changes in the close listener.
+    const state = { closed: false };
+    res.once('close', () => {
+      state.closed = true;
+    });
+    const isClosed = (): boolean => state.closed;
+    res.status(200);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    let ready = res.write(csvFileStart(plan.header));
+    let position: AuditReadPosition = null;
+    for (;;) {
+      if (!ready && !isClosed()) await writable(res);
+      if (isClosed()) return;
+      const batch = await plan.batch(db, position, AUDIT_EXPORT_BATCH);
+      if (isClosed()) return;
+      if (batch.rows > 0) ready = res.write(batch.text);
+      position = batch.last;
+      if (batch.rows < AUDIT_EXPORT_BATCH) return;
+    }
+  }
+}

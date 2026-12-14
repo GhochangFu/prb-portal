@@ -55,6 +55,7 @@ describe('the error cases of the audit routes', () => {
     await w.addClosedDrive('kpc26');
     const { m, cookie } = await w.signedIn('SA1');
     const password = decodeURIComponent(new URL(w.pg.appUrl).password);
+    const requestIds: string[] = [];
     for (const path of [
       `${EVENTS}?db=kpc26&${R4}`,
       `${EVENTS}/1?db=kpc26`,
@@ -64,6 +65,7 @@ describe('the error cases of the audit routes', () => {
       const res = await m.send('get', path, { cookie });
       expect(Date.now() - started, path).toBeLessThan(10_000);
       expectError(res, 503, 'audit_database_unavailable');
+      requestIds.push(String(res.headers['x-request-id']));
       for (const word of ['127.0.0.1', 'ECONNREFUSED', 'port']) {
         expect(res.text, `${path} ${word}`).not.toContain(word);
       }
@@ -75,8 +77,12 @@ describe('the error cases of the audit routes', () => {
     }
     for (const line of m.logs.lines) {
       expect(line).not.toContain('postgres://');
-      expect(line).not.toContain('password');
       expect(line).not.toContain(password);
+    }
+    // The route list of the start log has the path /admin/v1/me/password: the word is checked in
+    // the lines of the 3 requests.
+    for (const line of records(m).filter((one) => requestIds.includes(String(one.requestId)))) {
+      expect(JSON.stringify(line)).not.toContain('password');
     }
     expect(await readActions(w)).toEqual([]);
     const central = await m.send('get', `${EVENTS}?db=central&${R4}`, { cookie });

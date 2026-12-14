@@ -30,13 +30,13 @@ export function parseCsv(text: string): string[][] {
           i += 1;
           break;
         }
-        cell += ch;
+        cell += ch ?? '';
         i += 1;
       }
     } else {
       while (i < n && text[i] !== ',' && text[i] !== '\r' && text[i] !== '\n') {
         if (text[i] === '"') throw new Error('a quote in a cell with no quotes');
-        cell += text[i];
+        cell += text[i] ?? '';
         i += 1;
       }
     }
