@@ -3,6 +3,7 @@
 import { contrastRatio, findReflowProblems, parseCssColor } from '@prb/ui/testing';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
+  bgOf,
   focusedOutline,
   open,
   THEMES,
@@ -368,4 +369,96 @@ test('TC-R1-58-32 field grid columns at each breakpoint', async ({ page }) => {
       expect(ordered, `${where} item ${String(i)}`).toBe(true);
     }
   }
+});
+
+/** The right edge of the content box of an element (its right minus its right padding). */
+async function contentRight(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return element.getBoundingClientRect().right - parseFloat(style.paddingRight);
+  });
+}
+
+async function rightOf(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => element.getBoundingClientRect().right);
+}
+
+test('TC-R1-58-39 step card layout on a desktop and a phone', async ({ page }) => {
+  for (const lang of ['en', 'bn'] as const) {
+    await page.setViewportSize(V1280);
+    await open(page, 'step-card', { lang });
+    const saved = page.locator('.rb-stepcard-saved');
+    await expect(saved).not.toHaveText('');
+    const head = page.locator('.rb-stepcard-head');
+    expect(
+      Math.abs((await rightOf(saved)) - (await contentRight(head))),
+      `${lang} saved`,
+    ).toBeLessThanOrEqual(1);
+    const foot = page.locator('.rb-stepcard-foot');
+    expect(
+      Math.abs((await rightOf(page.locator('.rb-stepcard-note'))) - (await contentRight(foot))),
+      `${lang} note`,
+    ).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize(V390);
+    await open(page, 'step-card', { lang });
+    const width = await foot.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return (
+        element.getBoundingClientRect().width -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight) -
+        parseFloat(style.borderLeftWidth) -
+        parseFloat(style.borderRightWidth)
+      );
+    });
+    const primary = page.locator('.rb-stepcard-foot .rb-btn-primary');
+    const box = await primary.boundingBox();
+    expect(Math.abs((box?.width ?? 0) - width), `${lang} primary`).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize(V320);
+    await open(page, 'step-card', { lang, size: '120' });
+    await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
+    expect(await page.evaluate(findReflowProblems, 320), lang).toEqual([]);
+  }
+});
+
+test('TC-R1-58-40 (gallery) the group heading is in small capitals', async ({ page }) => {
+  await page.setViewportSize(V1280);
+  await open(page, 'group-heading', { lang: 'en' });
+  const heading = page.locator('.rb-grouphead h3').first();
+  expect(await heading.evaluate((element) => getComputedStyle(element).textTransform)).toBe(
+    'uppercase',
+  );
+  await expect(page.getByRole('link', { name: 'Edit profile' })).toBeVisible();
+});
+
+test('TC-R1-58-41 (gallery) the read-only box', async ({ page }) => {
+  for (const theme of THEMES) {
+    await page.setViewportSize(V1280);
+    await open(page, 'read-only-field', { theme });
+    const values = await page.locator('.rb-rofield-value').all();
+    expect(values.length).toBeGreaterThanOrEqual(4);
+    for (const value of values) {
+      const style = await value.evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return {
+          style: computed.borderTopStyle,
+          width: computed.borderTopWidth,
+          color: computed.color,
+          text: element.textContent,
+        };
+      });
+      expect(style.style, theme).toBe('dashed');
+      expect(style.width, theme).toBe('1px');
+      expect(
+        contrastRatio(style.color, await bgOf(value)),
+        `${theme} ${style.text ?? ''}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    await expect(page.locator('.rb-rofield-value', { hasText: 'Not given' })).toHaveCount(1);
+  }
+  await page.setViewportSize(V320);
+  await open(page, 'read-only-field');
+  expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
 });

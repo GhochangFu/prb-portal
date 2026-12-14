@@ -42,6 +42,9 @@ const BENGALI = new Set([
   'application-strip',
   'horizontal-stepper',
   'field-grid',
+  'step-card',
+  'group-heading',
+  'read-only-field',
 ]);
 
 /** Each fixture in its states. The frame is on step 1, 2 and 5, and locked on step 5. */
@@ -69,8 +72,8 @@ function label(fixture: string, params: Record<string, string>): string {
   return query === '' ? fixture : `${fixture}?${query}`;
 }
 
-test('TC-R1-38-74 the gallery has a page for each of the 40 fixtures', () => {
-  expect(Object.keys(fixtures)).toHaveLength(40);
+test('TC-R1-38-74 the gallery has a page for each of the 43 fixtures', () => {
+  expect(Object.keys(fixtures)).toHaveLength(43);
 });
 
 for (const { fixture, params } of VARIANTS) {
