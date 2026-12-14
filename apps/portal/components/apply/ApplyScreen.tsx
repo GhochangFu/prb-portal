@@ -4,7 +4,7 @@
 // the last date the stored answers and the checked files show with no control.
 import type { DraftView } from '@prb/application/form';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import { EligibilityList, Notice, formatDateTime, t, type Lang } from '@prb/ui';
+import { Notice, formatDateTime, t, type Lang } from '@prb/ui';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -67,7 +67,7 @@ export function ApplyScreen({
     current === UPLOADS_STEP ? t(lang, 'upload.stepTitle') : (section?.title[lang] ?? '');
   if (view.window !== 'open') {
     return (
-      <ApplyFrame lang={lang} view={view} current={current}>
+      <ApplyFrame lang={lang} view={view} current={current} eligibility={[]}>
         <DocumentTitle parts={[title, view.names[lang]]} />
         <Notice tone="info">
           {view.window === 'upcoming'
@@ -83,32 +83,20 @@ export function ApplyScreen({
       </ApplyFrame>
     );
   }
-  const allSaved = view.sections.every((item) => item.state === 'complete');
   const rules = view.eligibility.rules;
   const rows = rowsOf(rules, lang).map((row, index) => {
     const rule = rules[index];
     return rule === undefined ? row : { ...row, rule: ruleRowText(lang, rule) };
   });
   return (
-    <ApplyFrame lang={lang} view={view} current={current}>
+    <ApplyFrame lang={lang} view={view} current={current} eligibility={rows}>
       <ApplyLive>
-        {allSaved ? <Notice tone="success">{t(lang, 'apply.allSaved')}</Notice> : null}
         {current === UPLOADS_STEP ? (
           <UploadStep key={current} lang={lang} view={view} />
         ) : (
           <SectionForm key={current} lang={lang} view={view} sectionId={current} />
         )}
       </ApplyLive>
-      {rows.length === 0 ? null : (
-        <section className="rb-panel" aria-labelledby="rb-apply-eligibility">
-          <div className="rb-panel-head">
-            <h2 id="rb-apply-eligibility">{t(lang, 'apply.eligibility.title')}</h2>
-          </div>
-          <div className="rb-panel-body">
-            <EligibilityList lang={lang} rows={rows} />
-          </div>
-        </section>
-      )}
     </ApplyFrame>
   );
 }

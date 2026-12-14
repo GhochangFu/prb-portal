@@ -52,7 +52,6 @@ async function before(a: Locator, b: Locator): Promise<boolean> {
   const handle = await b.elementHandle();
   return a.evaluate(
     (first, second) =>
-      second !== null &&
       (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
     handle,
   );
@@ -62,11 +61,11 @@ async function stripPairs(page: Page): Promise<[string, string][]> {
   return main(page)
     .locator('dl.rb-strip > div')
     .evaluateAll((pairs) =>
-      pairs.map((pair) => [
+      pairs.map((pair): [string, string] => [
         (pair.querySelector('dt')?.textContent ?? '').trim(),
         (pair.querySelector('.rb-strip-value')?.textContent ?? '').trim(),
       ]),
-    ) as Promise<[string, string][]>;
+    );
 }
 
 test.describe('the layout-A frame of the application steps', () => {
