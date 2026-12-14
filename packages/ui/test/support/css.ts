@@ -73,8 +73,11 @@ export function parseRules(css: string): CssRule[] {
     const char = text[index];
     if (char === '{') {
       const prelude = oneSpace(text.slice(start, index));
-      if (prelude.startsWith('@media')) {
-        media.push(oneSpace(prelude.slice('@media'.length)));
+      if (prelude.startsWith('@media') || prelude.startsWith('@container')) {
+        // A @container block is kept with its at-rule name, so that it differs from a @media block.
+        media.push(
+          prelude.startsWith('@media') ? oneSpace(prelude.slice('@media'.length)) : prelude,
+        );
         index += 1;
         start = index;
         continue;
