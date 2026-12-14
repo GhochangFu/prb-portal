@@ -1035,8 +1035,13 @@ decisions. The lead agent (or the `test-designer` agent) must change the test-ca
   TC-R1-11-44). Q2 (b): all or none for each post, the new error `gender_split_partial` (rule 8,
   TC-R1-11-45, TC-R1-11-26 (partial)). The test data of TC-R1-11-19, TC-R1-11-22, TC-R1-11-23
   and TC-R1-11-24 changes to agree (each post has a full split or none; the 20 kinds of `SMX`
-  have 50000 seats each). Q3, Q4 and Q5, Q9 of the pull request: as built. Q6: no seat matrix in
-  `drives/`. Q7, Q8: not built.
+  have 50000 seats each). Q3 (a): exact code match, as built. Q4 (a): the full matrix in the
+  console, as built. Q5 (a): the root `posts` now, as built; (c) the link of `post_option` to these
+  post codes comes in a later selection item. Q6: the 2024 drives are configured for tests only;
+  the owner has their seat matrices on paper and shares them later; no seat matrix in `drives/`
+  in this item. Q7, Q8: follow-ups in R1-30 (a list of the kinds with the English and the Bengali
+  names; fold the tables of each post when a drive has more than about 5 posts), not built here.
+  Q9 (a): entry by file now, the screen editor in R1-30.
 
 ## Questions for the owner (PR)
 
