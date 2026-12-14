@@ -281,6 +281,24 @@ describe('the components of the audit log list', () => {
     expect(html).not.toMatch(/>ok<|>broken<|>unavailable</);
   });
 
+  it('R1-28 CI: a long value is laid out with no kerning (a 256 KiB value took 69 s at 320 px)', () => {
+    const html = renderToStaticMarkup(
+      <AuditValueTable
+        rows={valueRows('{"k":"a"}', '{"k":"শেখ"}')}
+        source="event"
+        labelledBy="h"
+      />,
+    );
+    expect(html).toContain('<p class="audit-value">a</p>');
+    expect(html).toMatch(/<p class="audit-value" lang="bn">/);
+    const css = readFileSync(
+      fileURLToPath(new URL('../components/audit/audit-value.css', import.meta.url)),
+      'utf8',
+    );
+    const rule = /\.audit-value\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('font-kerning: none;');
+  });
+
   it('R1-28 gate: the focus ring of the time fields is the ring of the design system', () => {
     const css = readFileSync(
       fileURLToPath(new URL('../components/audit/audit-form.css', import.meta.url)),

@@ -261,7 +261,7 @@ test('TC-R1-28-84: the structure of the list page and the detail page', async ({
 
 test('TC-R1-28-85: nothing is cut off at 320 px with 120 % text', async ({ page, world }) => {
   // The detail of 703 has a value of 256 KiB.
-  test.setTimeout(180_000);
+  test.setTimeout(120_000);
   const audit = auditWorld(world);
   await audit.reset();
   await world.seed('SA1');
@@ -272,10 +272,14 @@ test('TC-R1-28-85: nothing is cut off at 320 px with 120 % text', async ({ page,
   await page.context().addCookies(displayCookies({ size: '120' }));
   await page.setViewportSize(V320);
   for (const path of ['/audit-log', '/audit-log/event?db=central&id=703', '/audit-log/chains']) {
+    const start = Date.now();
     await page.goto(path);
     await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
     await expect(page.locator('main table').first()).toBeAttached();
     expect(await page.evaluate(findReflowProblems, 320), path).toEqual([]);
+    // The browser lays out the 256 KiB value of 703 in seconds, not in minutes (the CI run of
+    // 2026-12-14 hit the test limit of 3 minutes here).
+    expect(Date.now() - start, path).toBeLessThan(15_000);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
