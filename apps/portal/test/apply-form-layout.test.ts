@@ -176,6 +176,11 @@ describe('the step card of a section', () => {
       ['msp_to', 'rb-span-1'],
     ]);
     checkClasses(page.container);
+    // TC-R1-59-27: a radio list of span 2 lays out its choices in rows, not 1 per line.
+    const group = page.container
+      .querySelector('input[name="service_group"]')
+      ?.closest('.rb-choices');
+    expect(group?.classList.contains('rb-choices-inline')).toBe(true);
     cleanup();
 
     // (b)
@@ -254,6 +259,11 @@ describe('the step card of a section', () => {
     expect(container.querySelector('select[name="p7"]')).not.toBeNull();
     expect(container.querySelectorAll('input[type="radio"][name="p4"]')).toHaveLength(4);
     expect(container.querySelectorAll('input[type="radio"][name="p6"]')).toHaveLength(6);
+    // TC-R1-59-27: radios of span 2 (more than 4) are inline; radios of span 1 stay 1 per line.
+    const choices = (name: string) =>
+      container.querySelector(`input[name="${name}"]`)?.closest('.rb-choices');
+    expect(choices('p6')?.classList.contains('rb-choices-inline')).toBe(true);
+    expect(choices('p4')?.classList.contains('rb-choices-inline')).toBe(false);
     for (const [id, max] of [
       ['gov_org', '200'],
       ['nco_reg', '30'],
