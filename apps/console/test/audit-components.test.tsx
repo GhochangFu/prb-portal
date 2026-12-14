@@ -251,7 +251,7 @@ describe('the components of the audit log list', () => {
             ...check,
             status: 'broken',
             reason: 'prev_hash_mismatch',
-            firstBrokenSeq: 42,
+            firstBrokenSeq: '42',
           }),
           chain('prb_drive_wbpc26', 'wbpc26', 'audit_event', { ...check, status: 'unavailable' }),
           chain('prb_drive_wbpc26', 'wbpc26', 'audit_change', null),

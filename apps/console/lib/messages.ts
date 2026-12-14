@@ -433,6 +433,6 @@ export const AUDIT_TEXT = {
   lastAnchor: 'Last anchor',
   lastCheck: 'Last check',
   result: 'Result',
-  firstBroken: (seq: number) => ` (first broken sequence ${String(seq)})`,
+  firstBroken: (seq: string) => ` (first broken sequence ${seq})`,
   backToLog: 'Back to the audit log',
 } as const;

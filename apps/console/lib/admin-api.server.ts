@@ -420,9 +420,9 @@ export interface AuditChainAnswer {
       checkedAt: string;
       status: 'ok' | 'broken' | 'unavailable';
       reason: string | null;
-      checkedRows: number | null;
-      lastSeq: number | null;
-      firstBrokenSeq: number | null;
+      checkedRows: string | null;
+      lastSeq: string | null;
+      firstBrokenSeq: string | null;
     } | null;
   }[];
 }

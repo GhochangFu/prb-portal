@@ -10,9 +10,10 @@ export interface AuditChainCheck {
   checkedAt: string; // 3 decimals, Z
   status: 'ok' | 'broken' | 'unavailable';
   reason: string | null;
-  checkedRows: number | null;
-  lastSeq: number | null;
-  firstBrokenSeq: number | null;
+  // bigint columns as decimal text: a value above 2^53 keeps each digit (no JavaScript number).
+  checkedRows: string | null;
+  lastSeq: string | null;
+  firstBrokenSeq: string | null;
 }
 
 interface CheckRow {
@@ -24,10 +25,6 @@ interface CheckRow {
   checkedRows: string | null;
   lastSeq: string | null;
   firstBrokenSeq: string | null;
-}
-
-function numberOf(value: string | null): number | null {
-  return value === null ? null : Number(value);
 }
 
 // For each (database_name, table_name): the row with the newest checked_at, then the highest id.
@@ -49,9 +46,9 @@ export async function readLastChainChecks(central: Kysely<unknown>): Promise<Aud
     checkedAt: row.checkedAt,
     status: row.status,
     reason: row.reason,
-    checkedRows: numberOf(row.checkedRows),
-    lastSeq: numberOf(row.lastSeq),
-    firstBrokenSeq: numberOf(row.firstBrokenSeq),
+    checkedRows: row.checkedRows,
+    lastSeq: row.lastSeq,
+    firstBrokenSeq: row.firstBrokenSeq,
   }));
 }
 

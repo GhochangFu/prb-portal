@@ -689,6 +689,8 @@ and of each ready drive, with the last row of `audit_chain_check` (or `null`: "N
 row of a database that is no longer a drive is added at the end. The time of the last anchor is
 not recorded in a database. The view shows 'Not recorded'. Each entry has `lastAnchorAt` null and
 `anchorTime` `"not_recorded"`; `anchorSource` is `"none"`. The view starts no check and no job.
+The `lastCheck` fields `checkedRows`, `lastSeq` and `firstBrokenSeq` (PostgreSQL `bigint`) are
+decimal texts (for example `"510"`) or `null`, so that a value above 2^53 keeps each digit.
 
 ### Dev stack
 
