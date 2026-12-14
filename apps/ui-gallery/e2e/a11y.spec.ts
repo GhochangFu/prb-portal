@@ -20,7 +20,7 @@ import {
 
 test.describe.configure({ mode: 'parallel' });
 
-/** The fixtures that the gallery also shows in Bengali: the shell, the frame and the form. */
+/** The fixtures that the gallery also shows in Bengali: the shell, the frame, the form and layout A. */
 const BENGALI = new Set([
   'utility-bar',
   'portal-header',
@@ -38,6 +38,8 @@ const BENGALI = new Set([
   'form-section',
   'error-summary',
   'form-fields',
+  // R1-58: the layout-A fixtures.
+  'application-strip',
 ]);
 
 /** Each fixture in its states. The frame is on step 1, 2 and 5, and locked on step 5. */
@@ -63,8 +65,8 @@ function label(fixture: string, params: Record<string, string>): string {
   return query === '' ? fixture : `${fixture}?${query}`;
 }
 
-test('TC-R1-38-74 the gallery has a page for each of the 37 fixtures', () => {
-  expect(Object.keys(fixtures)).toHaveLength(37);
+test('TC-R1-38-74 the gallery has a page for each of the 38 fixtures', () => {
+  expect(Object.keys(fixtures)).toHaveLength(38);
 });
 
 for (const { fixture, params } of VARIANTS) {
