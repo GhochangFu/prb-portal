@@ -2532,9 +2532,11 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   optional. A kind that a cell does not write is 0. A code of a post or a kind is
   `^[A-Za-z0-9_]{1,32}$`, unique in its list, and matches only exactly (`si` and `SI` are 2 codes).
   The `names` have the rules of the root `names`. Each number is an integer from 0 to 1,000,000.
-  The sums: the 6 `seats` of a post add up to its `total`; no kind is above the `seats` of its cell;
-  `M` + `F` + `T` is equal to the `seats` of the cell. The loader checks each kind alone: it does
-  not check the sum of the kinds of a cell.
+  The sums: the 6 `seats` of a post add up to its `total`; no kind is above the `seats` of its cell,
+  and the sum of the kinds of a cell is not above its `seats` (a kind above the `seats` gives the 2
+  errors); `M` + `F` + `T` is equal to the `seats` of the cell. A post has `byGender` in each of
+  its 6 cells or in none: when 1 or more cells have `byGender`, each other cell gets
+  `gender_split_partial`. The sum checks run only on values that have no error.
 
 An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
 by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,
@@ -2544,7 +2546,8 @@ by path, then by code. The codes of the file: `file_too_large`, `invalid_encodin
 `edit_before_close`, `reference_date_mismatch`, `rules_version_mismatch`,
 `esahaj_channel_mismatch`, `duplicate_code`, `seat_post_unknown`, `seat_post_missing`,
 `seat_post_duplicate`, `seat_total_mismatch`, `horizontal_above_vertical`,
-`unknown_horizontal_kind`, `gender_split_mismatch`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
+`horizontal_sum_above_vertical`, `unknown_horizontal_kind`, `gender_split_mismatch`,
+`gender_split_partial`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
 canonical text (RFC 8785) of the file.
 
 ### The candidate file and the report
@@ -2568,7 +2571,7 @@ no age band or no fee row), `notConfigured` and `errors`. A difference from the 
 not fail the check: it is in `openPointResults`, never hidden. A report of a configuration with a
 seat matrix has the key `seatMatrix` (`posts`: the sums of each post; `totals`: the sums of all
 posts), so a person can compare the totals with the advertisement. The `byGender` of a post is
-`null` unless each of its 6 cells has `byGender`.
+the sum of the splits of its 6 cells, or `null` when the post has no split.
 
 | Exit code | `check`                                                                                   |
 | --------- | ----------------------------------------------------------------------------------------- |

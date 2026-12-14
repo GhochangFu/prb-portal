@@ -50,12 +50,12 @@ The format, the error codes, the limits and the answers to the questions Q1 to Q
 file are **lead decisions of 2026-12-14**. The owner did not approve them yet. They go to the owner
 as open questions in the pull request. This plan is made to these decisions:
 
-| Question | Lead decision for this plan                                                                                                                                                                                                |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1       | The loader checks each horizontal kind alone (`horizontal_above_vertical`). There is no check of the sum of the kinds.                                                                                                     |
-| Q2       | `byGender` is optional for each cell. In the report and in the view, the `byGender` of a post is `null` unless each of its 6 cells has `byGender`.                                                                         |
-| Q3       | A code matches only exactly. `si` and `SI` are 2 codes.                                                                                                                                                                    |
-| Q4       | Yes. The API gives the full matrix (for each category: the seats, each horizontal kind, the gender split) and the totals. The console shows, for each post, 1 table with 1 row for each vertical category and a total row. |
+| Question | Lead decision for this plan                                                                                                                                                                                                                                                                                    |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1       | **Owner answer (b), 2026-12-14.** The loader checks each horizontal kind alone (`horizontal_above_vertical`) and the sum of the kinds of a cell (`horizontal_sum_above_vertical`).                                                                                                                             |
+| Q2       | **Owner answer (b), 2026-12-14.** All or none for each post: when 1 or more cells of a `seatMatrix.posts` entry have `byGender`, each other cell without it gets `gender_split_partial`. In the report and in the view, the `byGender` of a post is the sum of the 6 splits, or `null` when the post has none. |
+| Q3       | A code matches only exactly. `si` and `SI` are 2 codes.                                                                                                                                                                                                                                                        |
+| Q4       | Yes. The API gives the full matrix (for each category: the seats, each horizontal kind, the gender split) and the totals. The console shows, for each post, 1 table with 1 row for each vertical category and a total row.                                                                                     |
 
 ## Global Constraints
 
@@ -160,22 +160,24 @@ Exact values:
 Error codes and paths (`<p>` = `posts[i]`, `<e>` = `seatMatrix.posts[j]`, `<c>` =
 `<e>.vertical.<category>`):
 
-| Code                        | Path                                   | `params`               | When                                                                         |
-| --------------------------- | -------------------------------------- | ---------------------- | ---------------------------------------------------------------------------- |
-| `missing`                   | `posts`                                | `{}`                   | The file has `seatMatrix` and no `posts`                                     |
-| `missing`                   | the path of the key                    | `{}`                   | A required key is not there                                                  |
-| `invalid_value`             | the path of the value                  | `{}`                   | A wrong type, a number out of range, a bad code, a list with a wrong count   |
-| `unknown_key`               | the path of the key                    | `{}`                   | A key that the format does not know                                          |
-| `missing_label`, `too_long` | `….names.en`, `….names.bn`             | `{}`, `{ max: 200 }`   | As the root `names`                                                          |
-| `not_nfc`                   | the path of the text                   | `{}`                   | A text that is not NFC (the check of R1-10 on the full file)                 |
-| `duplicate_code`            | `<p>.code`, `…horizontalKinds[k].code` | `{}`                   | The later entry of 2 entries with the same code                              |
-| `seat_post_unknown`         | `<e>.post`                             | `{}`                   | `post` is a text that is not the code of a root post                         |
-| `seat_post_duplicate`       | `<e>.post`                             | `{}`                   | An earlier entry of `seatMatrix.posts` has the same post                     |
-| `seat_post_missing`         | `seatMatrix.posts`                     | `{ post }`             | A root post has no entry in `seatMatrix.posts` (1 error for each post)       |
-| `seat_total_mismatch`       | `<e>.vertical`                         | `{ expected, actual }` | The sum of the 6 `seats` is not the `total` of the post                      |
-| `horizontal_above_vertical` | `<c>.horizontal.<kind>`                | `{ max }`              | The number of a kind is above the `seats` of its cell                        |
-| `unknown_horizontal_kind`   | `<c>.horizontal.<key>`                 | `{}`                   | A key of `horizontal` is not the code of a kind                              |
-| `gender_split_mismatch`     | `<c>.byGender`                         | `{ expected, actual }` | The sum of `M`, `F`, `T` (a missing key is 0) is not the `seats` of the cell |
+| Code                            | Path                                   | `params`               | When                                                                                            |
+| ------------------------------- | -------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `missing`                       | `posts`                                | `{}`                   | The file has `seatMatrix` and no `posts`                                                        |
+| `missing`                       | the path of the key                    | `{}`                   | A required key is not there                                                                     |
+| `invalid_value`                 | the path of the value                  | `{}`                   | A wrong type, a number out of range, a bad code, a list with a wrong count                      |
+| `unknown_key`                   | the path of the key                    | `{}`                   | A key that the format does not know                                                             |
+| `missing_label`, `too_long`     | `….names.en`, `….names.bn`             | `{}`, `{ max: 200 }`   | As the root `names`                                                                             |
+| `not_nfc`                       | the path of the text                   | `{}`                   | A text that is not NFC (the check of R1-10 on the full file)                                    |
+| `duplicate_code`                | `<p>.code`, `…horizontalKinds[k].code` | `{}`                   | The later entry of 2 entries with the same code                                                 |
+| `seat_post_unknown`             | `<e>.post`                             | `{}`                   | `post` is a text that is not the code of a root post                                            |
+| `seat_post_duplicate`           | `<e>.post`                             | `{}`                   | An earlier entry of `seatMatrix.posts` has the same post                                        |
+| `seat_post_missing`             | `seatMatrix.posts`                     | `{ post }`             | A root post has no entry in `seatMatrix.posts` (1 error for each post)                          |
+| `seat_total_mismatch`           | `<e>.vertical`                         | `{ expected, actual }` | The sum of the 6 `seats` is not the `total` of the post                                         |
+| `horizontal_above_vertical`     | `<c>.horizontal.<kind>`                | `{ max }`              | The number of a kind is above the `seats` of its cell                                           |
+| `horizontal_sum_above_vertical` | `<c>`                                  | `{ max }`              | The sum of the numbers of the kinds of a cell is above its `seats` (owner answer Q1 (b))        |
+| `unknown_horizontal_kind`       | `<c>.horizontal.<key>`                 | `{}`                   | A key of `horizontal` is not the code of a kind                                                 |
+| `gender_split_mismatch`         | `<c>.byGender`                         | `{ expected, actual }` | The sum of `M`, `F`, `T` (a missing key is 0) is not the `seats` of the cell                    |
+| `gender_split_partial`          | `<c>`                                  | `{}`                   | 1 or more other cells of the entry have `byGender` and this cell has none (owner answer Q2 (b)) |
 
 When a check runs (the same idea as `rules.version` in `loader.ts`):
 
@@ -194,7 +196,19 @@ When a check runs (the same idea as `rules.version` in `loader.ts`):
 5. `gender_split_mismatch` runs only when `byGender` is an object, the `seats` of the cell has no
    error, and each of the present keys `M`, `F`, `T` has a valid value. An unknown key gives
    `unknown_key` and is not in the sum.
-6. A key from the file goes into a path with `keyPath` of `errors.ts` (a key of more than 64 units
+6. `horizontal_sum_above_vertical` (owner answer Q1 (b)) runs only when the `seats` of the cell
+   has no error and each counted number has no error (`invalid_value`). The counted numbers are the
+   numbers of rule 4: of a known kind, or of each key when rule 3 does not run; an unknown kind is
+   not counted. A kind not written in the cell is 0. The check does not depend on
+   `horizontal_above_vertical`: a kind above the `seats` also makes the sum above, so the cell gets
+   the 2 errors. `params.max` is the `seats` of the cell.
+7. `gender_split_partial` (owner answer Q2 (b)) runs for each entry of `seatMatrix.posts` whose
+   `vertical` is an object. A cell has a split when it has the key `byGender` (also with a value
+   that is not valid, which gets `invalid_value`). When 1 or more cells (objects) have a split,
+   each other cell that is an object gets the error at its path. A missing cell gets only
+   `missing`; a cell that is not an object gets only `invalid_value`. The check does not depend on
+   the post (`seat_post_unknown`, `seat_post_duplicate`) or on the `seats` of the cells.
+8. A key from the file goes into a path with `keyPath` of `errors.ts` (a key of more than 64 units
    gives the path of the parent).
 
 ## Types and signatures (all tasks use them)
@@ -363,17 +377,18 @@ read it with `Object.hasOwn`.
 
 ## Test case → task
 
-| Task                        | Test cases                                             |
-| --------------------------- | ------------------------------------------------------ |
-| 1 Loader: format and checks | 01, 03 to 22, 23 (loader); parts `(load)` of 02 and 27 |
-| 2 Report totals and `check` | 02, 24, 25, 26, 27, 28, 29; part `(command)` of 23     |
-| 3 Compare view              | 30                                                     |
-| 4 View mapper and record    | 31, 32, 33, 34, 35                                     |
-| 5 API                       | 36, 37, 38, 39, 40                                     |
-| 6 Console                   | 41, 42, 43                                             |
-| 7 Documents, gates, roadmap | none                                                   |
+| Task                        | Test cases                                                     |
+| --------------------------- | -------------------------------------------------------------- |
+| 1 Loader: format and checks | 01, 03 to 22, 23 (loader), 44, 45; parts `(load)` of 02 and 27 |
+| 2 Report totals and `check` | 02, 24, 25, 26, 27, 28, 29; part `(command)` of 23             |
+| 3 Compare view              | 30                                                             |
+| 4 View mapper and record    | 31, 32, 33, 34, 35                                             |
+| 5 API                       | 36, 37, 38, 39, 40                                             |
+| 6 Console                   | 41, 42, 43                                                     |
+| 7 Documents, gates, roadmap | none                                                           |
 
-Each of the 43 test cases has 1 owner task. No test case goes to "Design conflicts".
+Each of the 45 test cases has 1 owner task (TC-R1-11-44 and TC-R1-11-45 come from the owner
+answers of 2026-12-14). No test case goes to "Design conflicts".
 
 ## Task order
 
@@ -573,7 +588,7 @@ and each of the other 5 cells is `{ seats: 0, byGender: {} }` (see "Changes to t
 | `TC-R1-11-02`         | `SP1`: `status` `passed`; `Object.hasOwn(report, 'seatMatrix')` is false.                                                                                                                                                                                                                                                                                                             |
 | `TC-R1-11-24`         | The bytes of `smx()` are less than 1,048,576. `ok: true`. `report.seatMatrix.posts` has 50 entries; each has `horizontal.k01` to `k20` = `1000000` and `byGender` `{ M: 1000000, F: 0, T: 0 }`. `totals.total`, `totals.vertical.UR`, `totals.horizontal.k01` are each `50000000` (`toBe`).                                                                                           |
 | `TC-R1-11-25`         | `status` `passed`. `report.seatMatrix` `toStrictEqual` the object of the row. `JSON.stringify(report.seatMatrix)` equals `JSON.stringify(<the object of the row, written in the order of the row>)` (this pins the key order). The last key of the report is `seatMatrix`.                                                                                                            |
-| `TC-R1-11-26`         | (a), (b) as the row. More, lead answer Q2: `TC-R1-11-26 (partial)`: `SM1` with `byGender` removed from the `lsi` cell EWS gives `byGender: null` for the `lsi` entry.                                                                                                                                                                                                                 |
+| `TC-R1-11-26`         | (a), (b) as the row. More, owner answer Q2 (b): `TC-R1-11-26 (partial)`: `SM1` with `byGender` removed from the `lsi` cell EWS gives the report `invalid_config` with exactly 1 error `gender_split_partial` at `seatMatrix.posts[1].vertical.EWS` and no key `seatMatrix`.                                                                                                           |
 | `TC-R1-11-27`         | For each of the 4 committed drives: `reportText(runDrive(...))` is equal to the text of the committed `v1.report.json` (`toBe`); the report has no own key `seatMatrix`.                                                                                                                                                                                                              |
 | `TC-R1-11-28`         | `SM1` with `si` UR `seats` 41: the report `toStrictEqual` `{ status: 'invalid_config', driveCode: null, version: null, contentHash: null, total: 0, passed: 0, failed: 0, results: [], mismatches: [], openPointResults: [], gaps: [], notConfigured: [], errors: [{ path: 'seatMatrix.posts[0].vertical', code: 'seat_total_mismatch', params: { expected: 100, actual: 101 } }] }`. |
 | `TC-R1-11-29`         | The reports of `K1` and `SM1` are equal for each of the 12 keys of the row; `contentHash` differs; only the `SM1` report has `seatMatrix`.                                                                                                                                                                                                                                            |
@@ -601,7 +616,8 @@ of the committed `open-points.json`; remove the root after the tests):
     `matrix.posts` with that post; `vertical` = the `seats` of the 6 cells in the order of
     `VERTICAL_CATEGORIES`; `horizontal` = for each kind in the order of `horizontalKinds`, the sum
     over the 6 cells (`Object.fromEntries`); `byGender` = the sum of `M`, `F`, `T` over the 6 cells
-    when each cell has `byGender`, else `null`. The key order of a post entry is `post`, `total`,
+    when each cell has `byGender`, else `null` (after the owner answer Q2 (b), the loader allows
+    only all or none). The key order of a post entry is `post`, `total`,
     `vertical`, `horizontal`, `byGender`. `totals` = `{ total, vertical, horizontal }`, the sums
     over the posts.
   - `runner.ts`: in the last `return` of `runDrive`, after `errors: []`:
@@ -958,11 +974,13 @@ No test case. No runbook change: the item adds no command, no setting and no ope
       of the section "The format" of this plan: the keys, the code pattern, the limits 50, 20 and
       1000000, the 6 categories, `horizontal` and `byGender` optional, "a kind that a cell does not
       write is 0", and the 3 sum rules (the 6 `seats` of a post add up to its `total`; no kind is
-      above the `seats` of its cell; `M` + `F` + `T` is equal to the `seats` of the cell). Say that
-      the loader does not check the sum of the kinds of a cell (lead answer Q1). Add the 8 new
+      above the `seats` of its cell; `M` + `F` + `T` is equal to the `seats` of the cell). After the
+      owner answers: the sum of the kinds of a cell is not above its `seats` (Q1 (b)), and a post
+      has `byGender` in all or in none of its cells (Q2 (b)). Add the 8 new
       codes to the list of the codes: `duplicate_code`, `seat_post_unknown`, `seat_post_missing`,
       `seat_post_duplicate`, `seat_total_mismatch`, `horizontal_above_vertical`,
-      `unknown_horizontal_kind`, `gender_split_mismatch`.
+      `unknown_horizontal_kind`, `gender_split_mismatch` (and, after the owner answers,
+      `horizontal_sum_above_vertical`, `gender_split_partial`).
 - [ ] **Step 2: README, "The candidate file and the report".** Add: a report of a configuration
       with a seat matrix has the key `seatMatrix` (`posts` and `totals`), so a person can compare
       the totals with the advertisement; the `byGender` of a post is `null` unless each of its 6
@@ -1010,6 +1028,15 @@ decisions. The lead agent (or the `test-designer` agent) must change the test-ca
 8. **TC-R1-11-30 (decision P5).** The item is `seat post si`.
 9. **TC-R1-11-32 to TC-R1-11-35 and `H` (decisions P8, P9).** `G1` in `packages/drive-config` has
    no staff account and no publish state. The actor of the records is `staff-0001`.
+
+## Owner answers (2026-12-14)
+
+- Q1 (b): the new error `horizontal_sum_above_vertical` (rule 7 of "When a check runs",
+  TC-R1-11-44). Q2 (b): all or none for each post, the new error `gender_split_partial` (rule 8,
+  TC-R1-11-45, TC-R1-11-26 (partial)). The test data of TC-R1-11-19, TC-R1-11-22, TC-R1-11-23
+  and TC-R1-11-24 changes to agree (each post has a full split or none; the 20 kinds of `SMX`
+  have 50000 seats each). Q3, Q4 and Q5, Q9 of the pull request: as built. Q6: no seat matrix in
+  `drives/`. Q7, Q8: not built.
 
 ## Questions for the owner (PR)
 
