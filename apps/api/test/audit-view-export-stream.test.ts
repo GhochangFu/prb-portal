@@ -220,7 +220,7 @@ describe('the stream of the CSV export', () => {
   );
 
   it(
-    'TC-R1-28-56: the export is 1 snapshot, and 2 exports at the same time are equal',
+    'TC-R1-28-56: the export is 1 snapshot, and 2 exports one after the other are equal',
     async () => {
       const w = world();
       const now = (await w.dbNow()).getTime();
@@ -268,10 +268,11 @@ describe('the stream of the CSV export', () => {
         for (const id of [...chainIds, String(event.id)]) expect(fileIds).not.toContain(id);
 
         const r4 = 'from=2026-12-08T05:00:00.000Z&to=2026-12-08T06:00:00.000Z';
-        const [a, b] = await Promise.all([
-          rawGet(server.origin, `${EXPORT}?${r4}`, sa1.cookie),
-          rawGet(server.origin, `${EXPORT}?${r4}`, sa2.cookie),
-        ]);
+        // 1 export at a time for each database (owner answer of 2026-12-14, review fix 2 of #75):
+        // 2 exports of the same database at the same time give 429 to the second one (tested in
+        // audit-view-errors.test.ts). So the 2 exports run one after the other here.
+        const a = await rawGet(server.origin, `${EXPORT}?${r4}`, sa1.cookie);
+        const b = await rawGet(server.origin, `${EXPORT}?${r4}`, sa2.cookie);
         expect(a.status).toBe(200);
         expect(b.status).toBe(200);
         expect(Buffer.compare(a.body, b.body)).toBe(0);
