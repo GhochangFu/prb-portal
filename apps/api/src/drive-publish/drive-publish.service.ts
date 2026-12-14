@@ -39,6 +39,7 @@ import {
   refuseRecheck,
   refuseVersion,
   runTestCandidates,
+  seatMatrixView,
   storeRecheck,
   type ApplicationSource,
   type CentralTables,
@@ -240,8 +241,9 @@ export class DrivePublishService {
   }
 
   // Route 3: 1 version with the result of its stored test candidates, its newest re-check list in
-  // short (null when the version has no re-check list) and the labels of the fields and the
-  // documents of its configuration (empty maps when the content cannot be loaded). 1 audit event
+  // short (null when the version has no re-check list), the labels of the fields and the
+  // documents of its configuration (empty maps when the content cannot be loaded) and its seat
+  // matrix (R1-11; null when it has none or the content cannot be loaded). 1 audit event
   // drive_config.version_read.
   version(call: PublishCall, driveCode: string, versionText: string): Promise<VersionBody> {
     checkDriveCode(driveCode);
@@ -269,6 +271,7 @@ export class DrivePublishService {
             testCandidates,
             recheck,
             labels: config.ok ? labelsOf(config.config) : { fields: {}, documents: {} },
+            seatMatrix: config.ok ? seatMatrixView(config.config) : null,
           };
         },
       ),

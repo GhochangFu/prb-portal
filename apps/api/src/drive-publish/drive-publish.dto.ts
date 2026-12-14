@@ -10,6 +10,7 @@ import type {
   PublishState,
   RecheckState,
   RecheckView,
+  SeatMatrixView,
   TestCandidateReport,
 } from '@prb/drive-config/publish';
 import type { Request } from 'express';
@@ -87,6 +88,9 @@ export interface VersionBody extends VersionItem {
   testCandidates: TestCandidateReport;
   recheck: RecheckSummary | null;
   labels: ConfigLabels;
+  // The seat matrix of the configuration of the version (R1-11, design §8.5); null when the
+  // version has none or its content cannot be loaded.
+  seatMatrix: SeatMatrixView | null;
 }
 
 export interface CompareBody {
