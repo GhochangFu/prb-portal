@@ -13,6 +13,8 @@ export interface PermissionRule {
 export const PERMISSIONS = {
   'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
   'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
+  // R1-28: the CSV export of the audit log. No grant can give it: only super_admin has it.
+  'audit.export': { scopes: ['all'], roles: ['super_admin'] },
   'dashboard.read': { scopes: ['all', 'drive'], roles: ['super_admin', 'prb_admin'] },
   'results.confirm': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
   'helpdesk.search': { scopes: ['drive'], roles: ['super_admin', 'prb_user'] },

@@ -333,6 +333,7 @@ describe('R1-42 the migration runner', () => {
         '0010_duplicate_check',
         '0011_candidate_unlink',
         '0012_drive_config_publish',
+        '0013_audit_read_index',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -346,6 +347,7 @@ describe('R1-42 the migration runner', () => {
             REDACTION_MIGRATION,
             '0007_application_draft',
             '0008_application_file',
+            '0009_audit_read_index',
           ],
         },
         {
@@ -355,6 +357,7 @@ describe('R1-42 the migration runner', () => {
             REDACTION_MIGRATION,
             '0007_application_draft',
             '0008_application_file',
+            '0009_audit_read_index',
           ],
         },
       ],

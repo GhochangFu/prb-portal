@@ -66,10 +66,11 @@ describe('console navigation', () => {
     expect(vi.mocked(allows)).toHaveBeenCalled();
   });
 
-  it('TC-R1-24-33 with the built set, shows only the dashboard and the drive configuration', () => {
-    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives']);
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
-    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+  it('TC-R1-24-33 with the built set, shows only the dashboard, the drive configuration and the audit log', () => {
+    // R1-28 adds the audit log.
+    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives', 'audit']);
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
     expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual([]);
   });
@@ -81,8 +82,8 @@ describe('console navigation', () => {
     };
     expect(BUILT_FUNCTIONS).toContain('dashboard');
     expect(BUILT_FUNCTIONS).toContain('drives');
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
-    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives']);
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
     expect(consoleNavigation({ role: 'vle_operator', permissions: [] }, BUILT_FUNCTIONS)).toEqual(
       [],

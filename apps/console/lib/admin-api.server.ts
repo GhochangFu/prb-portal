@@ -4,6 +4,7 @@
 // no permission: the admin group checks each call.
 import 'server-only';
 import { consoleEnv } from './console-env';
+import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
 import { STAFF_COOKIE, type Forward } from './request-info';
 
@@ -353,4 +354,323 @@ export async function act(
     });
     return { network: true };
   }
+}
+
+// ---- The audit log view (R1-28). ----
+
+/** The answers of the audit routes that the pages of a drive list do not have. */
+export type AuditLoaded<T> =
+  | Exclude<Loaded<T>, { status: 'not_found' }>
+  | { status: 'not_found'; code: 'drive_not_found' | 'audit_event_not_found' | null }
+  /** field: the parameter that the admin group names, when it names one. */
+  | { status: 'bad_request'; field?: string }
+  | { status: 'database_unavailable' };
+
+/**
+ * 1 item of GET /admin/v1/audit/events. Source event: action, objectType, objectId. Source change
+ * (planner decision D8): tableName, operation, rowKey (the raw JSON text, D6) and dbUser.
+ */
+export interface AuditItem {
+  id: string;
+  database: string;
+  recordedAt: string;
+  actorId: string | null;
+  actorRole: string | null;
+  ip: string | null;
+  device: string | null;
+  reason: string | null;
+  orderNo: string | null;
+  requestId: string | null;
+  linked: boolean;
+  action?: string;
+  objectType?: string | null;
+  objectId?: string | null;
+  tableName?: string;
+  operation?: string;
+  rowKey?: string | null;
+  dbUser?: string;
+}
+
+/** The answer of GET /admin/v1/audit/events. */
+export interface AuditListAnswer {
+  range: { from: string; to: string };
+  databases: string[];
+  items: AuditItem[];
+  nextCursor: string | null;
+}
+
+/** The fields of GET /admin/v1/audit/events/:id with no old and new value (rowKey: raw text). */
+export type AuditDetailFields = Partial<AuditItem> & {
+  seq?: string | null;
+  prevHash?: string | null;
+  hash?: string | null;
+  linkedAt?: string | null;
+  txid?: string;
+} & Record<string, unknown>;
+
+/** The answer of GET /admin/v1/audit/chains (lead decision Q2). */
+export interface AuditChainAnswer {
+  anchorSource: 'none';
+  chains: {
+    database: string;
+    driveCode: string | null;
+    table: string;
+    lastAnchorAt: null;
+    anchorTime: 'not_recorded';
+    lastCheck: {
+      checkedAt: string;
+      status: 'ok' | 'broken' | 'unavailable';
+      reason: string | null;
+      checkedRows: string | null;
+      lastSeq: string | null;
+      firstBrokenSeq: string | null;
+    } | null;
+  }[];
+}
+
+export type AuditExportOpened =
+  | {
+      status: 'ok';
+      contentType: string;
+      contentDisposition: string;
+      body: ReadableStream<Uint8Array>;
+    }
+  | { status: 'too_large' }
+  | { status: 'bad_request' }
+  | { status: 'unauthorized' }
+  | { status: 'forbidden' }
+  | { status: 'not_found' }
+  | { status: 'unavailable' };
+
+const AUDIT_PATH = '/admin/v1/audit';
+const AUDIT_DB = /^(central|[a-z][a-z0-9_]{0,52})$/;
+const AUDIT_ID = /^[1-9]\d{0,18}$/;
+const CSV_TYPE = 'text/csv; charset=utf-8';
+const CSV_DISPOSITION =
+  /^attachment; filename="audit-(changes-)?[a-z0-9_]{1,53}-\d{8}T\d{6}Z-\d{8}T\d{6}Z\.csv"$/;
+
+/** true when the Content-Disposition of the export has the form of the admin group. */
+export function exportDispositionOk(value: string): boolean {
+  return CSV_DISPOSITION.test(value);
+}
+
+function auditHeaders(token: string, forward: Forward): Record<string, string> {
+  const headers: Record<string, string> = { cookie: `${STAFF_COOKIE}=${token}` };
+  if (forward.userAgent !== undefined) headers['user-agent'] = forward.userAgent;
+  if (forward.ip !== undefined) headers['x-forwarded-for'] = forward.ip;
+  return headers;
+}
+
+function withQuery(path: string, query: URLSearchParams): string {
+  const text = query.toString();
+  return text === '' ? path : `${path}?${text}`;
+}
+
+// The code of an error body { error }, or null.
+// The error code and the parameter that an error answer names (null: none).
+async function errorBody(res: Response): Promise<{ code: string | null; field: string | null }> {
+  const body: unknown = await res.json().catch(() => null);
+  if (typeof body !== 'object' || body === null) return { code: null, field: null };
+  const { error, field } = body as { error?: unknown; field?: unknown };
+  return {
+    code: typeof error === 'string' ? error : null,
+    field: typeof field === 'string' ? field : null,
+  };
+}
+
+function logUnavailable(forward: Forward, path: string, detail: Record<string, unknown>): void {
+  // The path only: the query has the filter values.
+  log({ event: 'admin_api_unavailable', requestId: forward.requestId, path, ...detail });
+}
+
+// 1 GET of an audit route. The text of a 200 answer goes to read (null: unavailable).
+async function loadAudit<T>(
+  path: string,
+  query: URLSearchParams,
+  token: string,
+  forward: Forward,
+  read: (text: string) => T | null,
+): Promise<AuditLoaded<T>> {
+  let res: Response;
+  try {
+    res = await fetch(new URL(withQuery(path, query), consoleEnv().adminApiUrl), {
+      headers: auditHeaders(token, forward),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
+    });
+  } catch (error) {
+    logUnavailable(forward, path, { errorName: error instanceof Error ? error.name : 'unknown' });
+    return { status: 'unavailable' };
+  }
+  if (res.status === 200) {
+    const value = read(await res.text());
+    if (value !== null) return { status: 'ok', value };
+    logUnavailable(forward, path, { status: 200, body: 'unreadable' });
+    return { status: 'unavailable' };
+  }
+  const { code, field } = await errorBody(res);
+  if (res.status === 400)
+    return field === null ? { status: 'bad_request' } : { status: 'bad_request', field };
+  if (res.status === 401) return { status: 'unauthorized' };
+  if (res.status === 403) return { status: 'forbidden' };
+  if (res.status === 404) {
+    return {
+      status: 'not_found',
+      code: code === 'drive_not_found' || code === 'audit_event_not_found' ? code : null,
+    };
+  }
+  if (res.status === 503 && code === 'audit_database_unavailable') {
+    return { status: 'database_unavailable' };
+  }
+  logUnavailable(forward, path, { status: res.status });
+  return { status: 'unavailable' };
+}
+
+// The members of an object text as values (JSON.parse of each member), with the raw texts of the
+// keys of `raw` (planner decision D6). null: not an object.
+function readObject(
+  text: string,
+  raw: readonly string[],
+): { fields: Record<string, unknown>; raws: Record<string, string | null> } | null {
+  const members = objectMembers(text);
+  if (members === null) return null;
+  const fields: Record<string, unknown> = {};
+  const raws: Record<string, string | null> = {};
+  for (const member of members) {
+    if (raw.includes(member.key)) {
+      raws[member.key] = member.raw === 'null' ? null : member.raw;
+    } else {
+      fields[member.key] = JSON.parse(member.raw) as unknown;
+    }
+  }
+  return { fields, raws };
+}
+
+function readList(text: string): AuditListAnswer | null {
+  const top = objectMembers(text);
+  if (top === null) return null;
+  const answer: Record<string, unknown> = {};
+  for (const member of top) {
+    if (member.key !== 'items') {
+      answer[member.key] = JSON.parse(member.raw) as unknown;
+      continue;
+    }
+    const elements = arrayElements(member.raw);
+    if (elements === null) return null;
+    const items: AuditItem[] = [];
+    for (const element of elements) {
+      const item = readObject(element, ['rowKey']);
+      if (item === null) return null;
+      items.push({ ...item.fields, ...item.raws } as unknown as AuditItem);
+    }
+    answer.items = items;
+  }
+  if (!Array.isArray(answer.items) || !Array.isArray(answer.databases)) return null;
+  return answer as unknown as AuditListAnswer;
+}
+
+/** GET /admin/v1/audit/events with the query of auditApiQuery(). */
+export function getAuditEvents(
+  token: string,
+  forward: Forward,
+  query: URLSearchParams,
+): Promise<AuditLoaded<AuditListAnswer>> {
+  return loadAudit(`${AUDIT_PATH}/events`, query, token, forward, readList);
+}
+
+/**
+ * GET /admin/v1/audit/events/:id. fields: the body with no old and new value; oldJson and newJson:
+ * the raw texts of oldValue and newValue (source change: oldRow and newRow), so each digit stays.
+ * A db or an id that is not of the form of the admin group makes no call and gives bad_request.
+ */
+export function getAuditEvent(
+  token: string,
+  forward: Forward,
+  target: { db: string; id: string; source: 'event' | 'change' },
+): Promise<
+  AuditLoaded<{ fields: AuditDetailFields; oldJson: string | null; newJson: string | null }>
+> {
+  if (!AUDIT_DB.test(target.db) || !AUDIT_ID.test(target.id)) {
+    return Promise.resolve({ status: 'bad_request' });
+  }
+  const query = new URLSearchParams({ db: target.db });
+  if (target.source === 'change') query.set('source', 'change');
+  const [oldKey, newKey] =
+    target.source === 'change' ? ['oldRow', 'newRow'] : ['oldValue', 'newValue'];
+  return loadAudit(`${AUDIT_PATH}/events/${target.id}`, query, token, forward, (text) => {
+    const read = readObject(text, [oldKey, newKey, 'rowKey']);
+    if (read === null) return null;
+    const fields: AuditDetailFields = { ...read.fields };
+    if (Object.hasOwn(read.raws, 'rowKey')) fields.rowKey = read.raws.rowKey ?? null;
+    return { fields, oldJson: read.raws[oldKey] ?? null, newJson: read.raws[newKey] ?? null };
+  });
+}
+
+/** GET /admin/v1/audit/chains. */
+export function getAuditChains(
+  token: string,
+  forward: Forward,
+): Promise<AuditLoaded<AuditChainAnswer>> {
+  return loadAudit(`${AUDIT_PATH}/chains`, new URLSearchParams(), token, forward, (text) => {
+    try {
+      return JSON.parse(text) as AuditChainAnswer;
+    } catch {
+      return null;
+    }
+  });
+}
+
+const EXPORT_STATUS: Readonly<Record<number, Exclude<AuditExportOpened['status'], 'ok'>>> = {
+  400: 'bad_request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  404: 'not_found',
+  422: 'too_large',
+};
+
+/**
+ * GET /admin/v1/audit/export: the answer headers, then the body as a stream. The time limit is for
+ * the headers only; `signal` (the request of the browser) aborts the call. ok only for 200 with the
+ * Content-Type and the Content-Disposition of the admin group.
+ */
+export async function openAuditExport(
+  token: string,
+  forward: Forward,
+  query: URLSearchParams,
+  signal: AbortSignal,
+): Promise<AuditExportOpened> {
+  const path = `${AUDIT_PATH}/export`;
+  const headersLimit = new AbortController();
+  const timer = setTimeout(() => {
+    headersLimit.abort();
+  }, ADMIN_API_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(new URL(withQuery(path, query), consoleEnv().adminApiUrl), {
+      headers: auditHeaders(token, forward),
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, headersLimit.signal]),
+    });
+  } catch (error) {
+    logUnavailable(forward, path, { errorName: error instanceof Error ? error.name : 'unknown' });
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+  const contentType = res.headers.get('content-type');
+  const contentDisposition = res.headers.get('content-disposition');
+  if (
+    res.status === 200 &&
+    res.body !== null &&
+    contentType === CSV_TYPE &&
+    contentDisposition !== null &&
+    exportDispositionOk(contentDisposition)
+  ) {
+    return { status: 'ok', contentType, contentDisposition, body: res.body };
+  }
+  await res.body?.cancel().catch(() => undefined);
+  const known = EXPORT_STATUS[res.status];
+  if (known !== undefined) return { status: known };
+  logUnavailable(forward, path, { status: res.status });
+  return { status: 'unavailable' };
 }

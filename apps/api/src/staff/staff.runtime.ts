@@ -29,6 +29,14 @@ export interface StaffAppOptions {
   // The telemetry handle of the group (R1-40). The runtime has no queue: the spans of Redis and
   // PostgreSQL need only the context of the request.
   telemetry?: Telemetry;
+  // The statement limits of the audit log view (R1-28 gate); a test lowers them.
+  auditTimeouts?: AuditTimeouts;
+}
+
+// readMs: each statement of the audit read pools; exportMs: each statement of an export.
+export interface AuditTimeouts {
+  readMs: number;
+  exportMs: number;
 }
 
 export interface StaffRuntime {
@@ -44,6 +52,24 @@ export interface StaffRuntime {
   secondFactorTries: StaffAttempts;
   ipLimit: StaffIpLimit;
   totpSteps: TotpStepStore;
+  // R1-28 (planner decision D2): a new pool with the login of the central URL. null: the central
+  // database; else the server and the database of a drive_database row. The caller closes it. The
+  // URL and the password stay in the runtime. statementTimeoutMs: the statement timeout of each
+  // connection of the pool (none when not given).
+  openPool(
+    target: PoolTarget | null,
+    poolMax: number,
+    statementTimeoutMs?: number,
+  ): Kysely<unknown>;
+  // The statement limits of the audit log view given to the app (undefined: the defaults of the
+  // audit view module).
+  auditTimeouts?: AuditTimeouts;
+}
+
+export interface PoolTarget {
+  host: string;
+  port: number;
+  database: string;
 }
 
 // The connections of the group (the settings of all services).
@@ -69,10 +95,8 @@ export async function openStaffRuntime(
   const now = options.now ?? (() => new Date());
   const inner = await createStaffPasswordHasher(config.argon2);
   const hasher = options.hasher === undefined ? inner : options.hasher(inner);
-  const db = openDatabase<unknown>(
-    parseConnectionUrl(connections.centralDatabaseUrl),
-    STAFF_POOL_MAX,
-  );
+  const central = parseConnectionUrl(connections.centralDatabaseUrl);
+  const db = openDatabase<unknown>(central, STAFF_POOL_MAX);
   // The client spans of Redis (R1-40): the command name, never an argument.
   const redis = traceRedis(
     new Redis(connections.redisUrl, {
@@ -117,6 +141,15 @@ export async function openStaffRuntime(
       now,
     }),
     totpSteps: createTotpStepStore({ redis, hmacKey }),
+    openPool(target, poolMax, statementTimeoutMs) {
+      const { host, port, database } = target ?? central;
+      return openDatabase<unknown>(
+        { ...central, host, port, database },
+        poolMax,
+        statementTimeoutMs === undefined ? {} : { statementTimeoutMs },
+      );
+    },
+    ...(options.auditTimeouts === undefined ? {} : { auditTimeouts: options.auditTimeouts }),
     async onModuleDestroy() {
       try {
         redis.disconnect();

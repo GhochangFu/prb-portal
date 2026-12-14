@@ -119,6 +119,7 @@ describe('migration 0006_audit_anchor', () => {
         '0010_duplicate_check',
         '0011_candidate_unlink',
         '0012_drive_config_publish',
+        '0013_audit_read_index',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -137,6 +138,7 @@ describe('migration 0006_audit_anchor', () => {
       '0010_duplicate_check',
       '0011_candidate_unlink',
       '0012_drive_config_publish',
+      '0013_audit_read_index',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,
