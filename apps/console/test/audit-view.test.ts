@@ -8,9 +8,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUDIT_ROLES,
   actorRoleLabel,
+  apiQueryField,
   auditApiQuery,
   auditMessage,
   auditPageQuery,
+  badFilterErrors,
+  badQueryField,
   canExport,
   chainStatusLabel,
   databaseLabel,
@@ -23,6 +26,7 @@ import {
   valueRows,
   type AuditFormValues,
 } from '../lib/audit-view.js';
+import { AUDIT_TEXT } from '../lib/messages.js';
 import { BUILT_FUNCTIONS, consoleNavigation, type MeLike } from '../lib/navigation.js';
 
 // A spy that calls the real function: the console must use allows() of @prb/staff.
@@ -385,5 +389,68 @@ describe('the functions of the audit log pages', () => {
       ['rowId', 'A-0001'],
       ['cursor', 'abc.0123456789abcdef'],
     ]);
+  });
+
+  it('TC-R1-28-74 review fix 3: the error of a bad filter names the bad field when it is known', () => {
+    const TO = 'to=2026-12-08T15:30:00.000%2B05:30';
+    const cases: [string, string | null][] = [
+      [`from=yesterday&${TO}`, 'fromIst'],
+      ['from=2026-12-08T11:30:00.000%2B05:30&to=later', 'toIst'],
+      ['actorRole=boss', 'actorRole'],
+      ['db=kpsi26;drop', 'db'],
+      ['source=other', 'source'],
+      // The first bad key in the order of the form.
+      ['actorRole=boss&from=yesterday', 'fromIst'],
+      // No field of the form: no field is named.
+      ['limit=0', null],
+      ['limit=abc', null],
+      ['cursor=%3Cx%3E', null],
+      ['db=kpsi26&db=wbpc26', null],
+      // A valid query has no bad field.
+      [`from=2026-12-08T11:30:00.000%2B05:30&${TO}`, null],
+    ];
+    for (const [query, expected] of cases) {
+      expect(badQueryField(new URLSearchParams(query)), query).toBe(expected);
+    }
+
+    // The parameter that a 400 of the admin group names, as a field of the form (D12).
+    const api: [string | undefined, string | null][] = [
+      ['db', 'db'],
+      ['from', 'fromIst'],
+      ['to', 'toIst'],
+      ['actorId', 'actorId'],
+      ['actorRole', 'actorRole'],
+      ['action', 'action'],
+      ['objectType', 'objectType'],
+      ['objectId', 'objectId'],
+      ['operation', 'action'],
+      ['tableName', 'objectType'],
+      ['rowId', 'objectId'],
+      ['source', 'source'],
+      ['limit', null],
+      ['cursor', null],
+      ['zz', null],
+      ['__proto__', null],
+      [undefined, null],
+    ];
+    for (const [name, expected] of api) expect(apiQueryField(name), String(name)).toBe(expected);
+
+    // A known field: the summary links to it and the field shows the message. None: 1 general
+    // message and no field is marked.
+    const bad = { field: 'fromIst', message: AUDIT_TEXT.badFilter };
+    expect(badFilterErrors('fromIst')).toEqual({ summary: [bad], form: [bad] });
+    expect(badFilterErrors(null)).toEqual({
+      summary: [{ field: 'db', message: AUDIT_TEXT.badFilter }],
+      form: [],
+    });
+  });
+
+  it('TC-R1-28-67 review fix 11: the count of the list names the database changes for source change', () => {
+    expect(AUDIT_TEXT.shown(1, 'event')).toBe('1 event shown.');
+    expect(AUDIT_TEXT.shown(0, 'event')).toBe('0 events shown.');
+    expect(AUDIT_TEXT.shown(3, 'event')).toBe('3 events shown.');
+    expect(AUDIT_TEXT.shown(1, 'change')).toBe('1 database change shown.');
+    expect(AUDIT_TEXT.shown(0, 'change')).toBe('0 database changes shown.');
+    expect(AUDIT_TEXT.shown(3, 'change')).toBe('3 database changes shown.');
   });
 });

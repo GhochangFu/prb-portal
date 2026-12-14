@@ -215,6 +215,29 @@ describe('calls of the console server to the audit routes', () => {
     }
   });
 
+  it('TC-R1-28-74 review fix 3: a 400 that names a parameter gives that parameter', async () => {
+    const api = await load();
+    const cases: [Response, unknown][] = [
+      [
+        Response.json({ error: 'bad_request', requestId: 'r', field: 'from' }, { status: 400 }),
+        { status: 'bad_request', field: 'from' },
+      ],
+      [
+        Response.json({ error: 'bad_request', requestId: 'r', field: 7 }, { status: 400 }),
+        { status: 'bad_request' },
+      ],
+      [errorAnswer(400, 'bad_request'), { status: 'bad_request' }],
+      [new Response('x', { status: 400 }), { status: 'bad_request' }],
+    ];
+    for (const [answer, expected] of cases) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(answer.clone())),
+      );
+      expect(await api.getAuditEvents(TOKEN, FORWARD, new URLSearchParams())).toEqual(expected);
+    }
+  });
+
   it('R1-28 support: openAuditExport maps 200, 400, 401, 403, 404, 422, 500, 503 and no answer', async () => {
     const api = await load();
     const cases: [Response | Error, string][] = [

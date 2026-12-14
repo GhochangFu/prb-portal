@@ -157,10 +157,14 @@ test('TC-R1-28-74: a bad filter shows an error summary with no technical detail'
   await audit.reset();
   await world.seed('SA1');
   await signInInBrowser(page, world, 'SA1');
-  for (const path of [
-    '/audit-log?from=yesterday&to=2026-12-08T15:30:00.000%2B05:30',
-    '/audit-log?actorRole=boss',
-  ]) {
+  // [path, the label of the bad field (null: no field is known, 1 general message)]. The last path
+  // passes the checks of the console and gets a 400 of the admin group (a cursor of no filter).
+  for (const [path, label] of [
+    ['/audit-log?from=yesterday&to=2026-12-08T15:30:00.000%2B05:30', 'From (IST)'],
+    ['/audit-log?actorRole=boss', 'Actor role'],
+    ['/audit-log?limit=0', null],
+    ['/audit-log?cursor=abc.0123456789abcdef', null],
+  ] as const) {
     const answer = await page.goto(path);
     expect(answer?.status(), path).toBe(200);
     const summary = page.locator('.rb-errsum');
@@ -170,6 +174,24 @@ test('TC-R1-28-74: a bad filter shows an error summary with no technical detail'
     await expect(page).toHaveTitle(/^Error: /);
     await expect(field(page, 'Database')).toBeVisible();
     await expect(field(page, 'Database')).toHaveValue('central');
+    const invalid = page.locator('form [aria-invalid="true"]');
+    if (label === null) {
+      // Review fix 3: no field is marked when the bad field is not known.
+      await expect(invalid, path).toHaveCount(0);
+    } else {
+      // Review fix 3: the summary links to the bad field, which has aria-invalid and the message.
+      const bad = field(page, label);
+      const id = await bad.getAttribute('id');
+      await expect(summary.getByRole('link', { name: BAD_FILTER }), path).toHaveAttribute(
+        'href',
+        `#${String(id)}`,
+      );
+      await expect(invalid, path).toHaveCount(1);
+      await expect(bad, path).toHaveAttribute('aria-invalid', 'true');
+      await expect(bad, path).toHaveAccessibleDescription(BAD_FILTER);
+      await summary.getByRole('link', { name: BAD_FILTER }).click();
+      await expect(bad, path).toBeFocused();
+    }
     const body = await page.locator('body').innerText();
     for (const text of TECHNICAL) expect(body.includes(text), `${path} ${text}`).toBe(false);
   }
