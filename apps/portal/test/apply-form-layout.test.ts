@@ -54,13 +54,11 @@ function showForm(view: DraftView, sectionId: string, step = 1, total = 5) {
 function spans(container: HTMLElement): [string, string][] {
   return [...container.querySelectorAll('.rb-fieldgrid > *')].map((item) => {
     const profile = item.querySelector('.rb-rofield');
-    let id = '';
-    if (profile !== null) {
-      id = profile.parentElement?.id ?? '';
-    } else {
-      const control = item.querySelector('input, select');
-      id = (control?.getAttribute('name') ?? control?.id ?? '').replace(/-day$/, '');
-    }
+    const control = item.querySelector('input, select');
+    const id =
+      profile !== null
+        ? (profile.parentElement?.id ?? '')
+        : (control?.getAttribute('name') ?? control?.id ?? '').replace(/-day$/, '');
     return [id, item.className];
   });
 }

@@ -17,6 +17,7 @@ import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
 import { ReadOnlyAnswers } from './ReadOnlyAnswers';
 import { SectionForm } from './SectionForm';
+import { stepPositionOf } from './steps';
 import { ProfileNeededPanel, StartPanel, UnavailablePanel } from './StartPanel';
 import { ReadOnlyFiles } from './upload/ReadOnlyFiles';
 import { UploadStep } from './upload/UploadStep';
@@ -83,6 +84,7 @@ export function ApplyScreen({
       </ApplyFrame>
     );
   }
+  const position = stepPositionOf(view, current);
   const rules = view.eligibility.rules;
   const rows = rowsOf(rules, lang).map((row, index) => {
     const rule = rules[index];
@@ -94,7 +96,14 @@ export function ApplyScreen({
         {current === UPLOADS_STEP ? (
           <UploadStep key={current} lang={lang} view={view} />
         ) : (
-          <SectionForm key={current} lang={lang} view={view} sectionId={current} />
+          <SectionForm
+            key={current}
+            lang={lang}
+            view={view}
+            sectionId={current}
+            step={position.step}
+            total={position.total}
+          />
         )}
       </ApplyLive>
     </ApplyFrame>

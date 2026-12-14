@@ -1,0 +1,40 @@
+// The control and the grid span of a field of the application form (R1-59, revamp §6.4): the
+// field type, the length of a text, the options that the view permits and the control give the
+// span through fieldSpan of @prb/ui. No layout code reads a field ID of a drive, and a `span` key
+// of the configuration is not read.
+import type { DraftView } from '@prb/application/form';
+import { fieldSpan, type FieldSpan } from '@prb/ui';
+import type { FieldConfig } from './display';
+
+/** A list of this many options or fewer shows as radios; a longer list is a select. */
+export const MAX_RADIOS = 6;
+
+/** The options of a pick_list that the view permits (`view.allowedOptions`), in the order of the configuration. */
+export function shownOptions(field: FieldConfig, view: DraftView): readonly { code: string }[] {
+  if (field.type !== 'pick_list') return [];
+  const allowed = Object.hasOwn(view.allowedOptions, field.id)
+    ? view.allowedOptions[field.id]
+    : undefined;
+  return field.options.filter((option) => allowed === undefined || allowed.includes(option.code));
+}
+
+/** 'radios' for a pick_list with MAX_RADIOS shown options or fewer; else 'select'. */
+export function controlOf(field: FieldConfig, view: DraftView): 'radios' | 'select' {
+  return field.type === 'pick_list' && shownOptions(field, view).length <= MAX_RADIOS
+    ? 'radios'
+    : 'select';
+}
+
+/**
+ * fieldSpan of @prb/ui with the type, the maxLength of a text, the shown options and the control.
+ * A field of `view.fromProfile` has the control 'select' (it shows as 1 line of text).
+ */
+export function spanOf(field: FieldConfig, view: DraftView): FieldSpan {
+  const fromProfile = view.fromProfile.includes(field.id);
+  return fieldSpan({
+    type: field.type,
+    maxLength: field.type === 'text' ? field.maxLength : undefined,
+    options: shownOptions(field, view),
+    control: fromProfile ? 'select' : controlOf(field, view),
+  });
+}
