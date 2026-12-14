@@ -148,26 +148,27 @@ export class AuditViewService {
       if (parsed === null) throw new BadRequestException();
       const { filter, limit, position } = parsed;
       const digest = filterDigest(filter);
-      const source = await this.resolve(filter.db);
       const rows: { recordedAt: string; id: string }[] = [];
-      let items: string[];
-      if (filter.source === 'change') {
-        const found = await this.onSource(source, () =>
-          listAuditChanges(source.db, changeFilterOf(filter), position, limit + 1),
-        );
-        rows.push(...found);
-        items = found
-          .slice(0, limit)
-          .map((row) =>
-            jsonObjectText(changeItemFields(row, filter.db), { rowKey: row.rowKeyText }),
+      let items: string[] = [];
+      await this.withSource(filter.db, async (source) => {
+        if (filter.source === 'change') {
+          const found = await this.onSource(source, () =>
+            listAuditChanges(source.db, changeFilterOf(filter), position, limit + 1),
           );
-      } else {
-        const found = await this.onSource(source, () =>
-          listAuditEvents(source.db, eventFilterOf(filter), position, limit + 1),
-        );
-        rows.push(...found);
-        items = found.slice(0, limit).map((row) => JSON.stringify(eventItem(row, filter.db)));
-      }
+          rows.push(...found);
+          items = found
+            .slice(0, limit)
+            .map((row) =>
+              jsonObjectText(changeItemFields(row, filter.db), { rowKey: row.rowKeyText }),
+            );
+        } else {
+          const found = await this.onSource(source, () =>
+            listAuditEvents(source.db, eventFilterOf(filter), position, limit + 1),
+          );
+          rows.push(...found);
+          items = found.slice(0, limit).map((row) => JSON.stringify(eventItem(row, filter.db)));
+        }
+      });
       const last = rows[limit - 1];
       const nextCursor =
         rows.length > limit && last !== undefined
@@ -205,9 +206,10 @@ export class AuditViewService {
       const id = parseEventId(idText);
       const parsed = parseDetailQuery(query);
       if (id === null || parsed === null) throw new BadRequestException();
-      const source = await this.resolve(parsed.db);
       if (parsed.source === 'change') {
-        const change = await this.onSource(source, () => findAuditChange(source.db, id));
+        const change = await this.withSource(parsed.db, (source) =>
+          this.onSource(source, () => findAuditChange(source.db, id)),
+        );
         if (change === undefined) throw new CodedHttpException(404, 'audit_event_not_found');
         await this.readEvent(call, CHANGE_OBJECT, `${parsed.db}:${id}`);
         return jsonObjectText(
@@ -222,7 +224,9 @@ export class AuditViewService {
           { rowKey: change.rowKeyText, oldRow: change.oldRowText, newRow: change.newRowText },
         );
       }
-      const row = await this.onSource(source, () => findAuditEvent(source.db, id));
+      const row = await this.withSource(parsed.db, (source) =>
+        this.onSource(source, () => findAuditEvent(source.db, id)),
+      );
       if (row === undefined) throw new CodedHttpException(404, 'audit_event_not_found');
       await this.readEvent(call, EVENT_OBJECT, `${parsed.db}:${id}`);
       return jsonObjectText(
@@ -278,6 +282,17 @@ export class AuditViewService {
     const source = await this.databases.resolve(db);
     if (source === undefined) throw driveNotFound();
     return source;
+  }
+
+  // The source database of db for the time of run: the request releases its drive pool at the end
+  // (a retired pool closes after its last user, R1-28 review).
+  async withSource<T>(db: string, run: (source: AuditSourceDb) => Promise<T>): Promise<T> {
+    const source = await this.resolve(db);
+    try {
+      return await run(source);
+    } finally {
+      source.release();
+    }
   }
 
   // A read of the source database. An error of a drive pool that does not answer becomes

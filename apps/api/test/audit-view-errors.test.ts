@@ -41,7 +41,11 @@ async function lockAuditEvent(
 ): Promise<{ client: pg.Client; release(): Promise<void> }> {
   const client = await w.pg.admin(database);
   await client.query('begin');
-  await client.query(`lock table public.${table} in access exclusive mode`);
+  if (table === 'audit_event') {
+    await client.query('lock table public.audit_event in access exclusive mode');
+  } else {
+    await client.query('lock table public.audit_change in access exclusive mode');
+  }
   let released = false;
   return {
     client,
@@ -290,6 +294,7 @@ describe('the error cases of the audit routes', () => {
   it('R1-28 review fix 2: 1 export at a time for each database; the reads still work while it runs', async () => {
     const w = world();
     await w.seedAE();
+    await w.seedAD();
     const { m, cookie } = await w.signedIn('SA1');
     // The lock holds the count of the first export of the database log of kpsi26: the export holds
     // 1 connection of the drive pool (2 connections) in its transaction.
@@ -315,7 +320,9 @@ describe('the error cases of the audit routes', () => {
       // A second export of the same database: 429, no file and no audit event.
       for (const second of [path, `${EXPORT}?db=kpsi26&${R4}`]) {
         const started = Date.now();
-        const res = await answerOrRelease(m.send('get', second, { cookie }), 3000, lock.release);
+        const res = await answerOrRelease(m.send('get', second, { cookie }), 3000, () =>
+          lock.release(),
+        );
         expect(Date.now() - started, second).toBeLessThan(3000);
         expectError(res, 429, 'audit_export_in_progress');
         expect(res.headers['content-disposition']).toBeUndefined();
@@ -328,7 +335,9 @@ describe('the error cases of the audit routes', () => {
         `${EXPORT}?${R4}`,
       ]) {
         const started = Date.now();
-        const res = await answerOrRelease(m.send('get', read, { cookie }), 3000, lock.release);
+        const res = await answerOrRelease(m.send('get', read, { cookie }), 3000, () =>
+          lock.release(),
+        );
         expect(Date.now() - started, read).toBeLessThan(3000);
         expect(res.status, read).toBe(200);
       }
@@ -336,7 +345,7 @@ describe('the error cases of the audit routes', () => {
       await lock.release();
     }
     const done = await first;
-    expect(done?.status).toBe(200);
+    expect(done.status).toBe(200);
     const exports = await w.auditEvents('audit.export');
     expect(
       exports.map((event) => (event.new_value as { filter: { db: string } }).filter.db),

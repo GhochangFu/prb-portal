@@ -651,6 +651,22 @@ Limits: the page size is 1 to 200 (default 50); the default range is 24 h; the m
 31 days; the export has at most 100,000 rows (`422` `export_too_large` above, with no file); the
 export reads batches of `AUDIT_EXPORT_BATCH` = 1000 rows in 1 `repeatable read` snapshot.
 
+1 export at a time for each database (`central` or a drive code; counted in each API process). An
+export holds 1 connection of the read pool of its database (4 central, 2 for each drive) until the
+end of the file, so the list and the detail of the database keep a connection while it runs. A
+second export of the same database gets `429` `audit_export_in_progress` with `Retry-After: 5`,
+with no file and no audit event (after the checks of the filter, `400`, and of the drive, `404`).
+An export of another database runs.
+
+Statement limits: each statement of a list, detail or chain status read stops after 8 s
+(`AUDIT_READ_TIMEOUT_MS`, the read pools; below the 10 s of the console), and each statement of an
+export (the count and each batch) after 30 s (`AUDIT_EXPORT_STATEMENT_TIMEOUT_MS`, set in the
+export transaction). A statement that passes its limit gives `503` `audit_database_unavailable` (for
+the central database and for a drive database), 1 log line `audit_view_statement_timeout` and no
+audit event; its connection is free again. A drive pool of a drive that is no longer ready is
+closed in the background after the last request that uses it (an error of the close is 1 log line
+`audit_view_pool_close_error`).
+
 The read events (actor: the staff member; `ip` and `device` of the browser):
 
 | Action                    | Object                                       | `new_value`                                                    |
@@ -664,17 +680,20 @@ The read events (actor: the staff member; `ip` and `device` of the browser):
 "change"` for the database log). A read whose audit event cannot be written gives `500` and no
 data. The read events show in the list as all other events.
 
-| Error code                   | Status | Cause                                         |
-| ---------------------------- | ------ | --------------------------------------------- |
-| `audit_event_not_found`      | 404    | No record with the id in the database         |
-| `export_too_large`           | 422    | The filter has more than 100,000 rows         |
-| `audit_database_unavailable` | 503    | The database of a ready drive does not answer |
+| Error code                   | Status | Cause                                                                          |
+| ---------------------------- | ------ | ------------------------------------------------------------------------------ |
+| `audit_event_not_found`      | 404    | No record with the id in the database                                          |
+| `export_too_large`           | 422    | The filter has more than 100,000 rows                                          |
+| `audit_export_in_progress`   | 429    | An export of the same database runs                                            |
+| `audit_database_unavailable` | 503    | The database of a ready drive does not answer, or a statement passed its limit |
 
 | Log event                         | When                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------ |
 | `audit_view_database_unavailable` | A drive database of the audit view does not answer (the drive code only) |
 | `audit_view_read_error`           | Another error of a read (`500`); no filter value, no row value, no host  |
 | `audit_view_export_error`         | An error after the first byte of an export; the stream ends              |
+| `audit_view_statement_timeout`    | A statement passed its limit (8 s read, 30 s export); `503`              |
+| `audit_view_pool_close_error`     | The background close of a retired drive pool failed (no host)            |
 
 The CSV file: UTF-8 with a BOM, lines end with `\r\n`, a cell with `,`, `"`, `\r` or `\n` is in
 quotes. Formula rule (before the quotes): a cell that starts with `=`, `+`, `-`, `@`, `＠`

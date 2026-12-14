@@ -112,6 +112,7 @@ export type HttpErrorCode =
   // The codes of the audit log view (R1-28).
   | 'audit_event_not_found' // 404
   | 'export_too_large' // 422: the body also has the limit
+  | 'audit_export_in_progress' // 429: an export of the same database runs; with Retry-After
   | 'audit_database_unavailable'; // 503: the audit database does not answer; try again later
 
 // The detail keys of a coded error. The filter writes state only for invalid_state, version only
