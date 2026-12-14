@@ -269,6 +269,7 @@ describe('the support of the test world', () => {
       '0006_audit_redaction.sql',
       '0007_application_draft.sql',
       '0008_application_file.sql',
+      '0009_audit_read_index.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

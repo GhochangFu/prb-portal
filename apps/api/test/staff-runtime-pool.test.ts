@@ -46,11 +46,20 @@ describe('the read pool of the staff runtime', () => {
   });
 
   it('R1-28 support: the runtime shows no URL and no password', async () => {
-    const m = await world().m();
+    const w = world();
+    const m = await w.m();
     const runtime = m.runtime();
     expect(typeof runtime.openPool).toBe('function');
-    const keys = JSON.stringify(Object.keys(runtime)).toLowerCase();
-    expect(keys).not.toContain('url');
-    expect(keys).not.toContain('password');
+    // passwordTries is the store of the failed tries, not a password.
+    for (const key of Object.keys(runtime)) {
+      expect(key, key).not.toMatch(/url/i);
+      expect(key, key).not.toMatch(/password$/i);
+    }
+    const url = new URL(w.pg.appUrl);
+    for (const value of Object.values(runtime)) {
+      if (typeof value !== 'string') continue;
+      expect(value).not.toContain(w.pg.appUrl);
+      expect(value).not.toContain(decodeURIComponent(url.password));
+    }
   });
 });

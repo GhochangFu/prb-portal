@@ -44,6 +44,16 @@ export interface StaffRuntime {
   secondFactorTries: StaffAttempts;
   ipLimit: StaffIpLimit;
   totpSteps: TotpStepStore;
+  // R1-28 (planner decision D2): a new pool with the login of the central URL. null: the central
+  // database; else the server and the database of a drive_database row. The caller closes it. The
+  // URL and the password stay in the runtime.
+  openPool(target: PoolTarget | null, poolMax: number): Kysely<unknown>;
+}
+
+export interface PoolTarget {
+  host: string;
+  port: number;
+  database: string;
 }
 
 // The connections of the group (the settings of all services).
@@ -69,10 +79,8 @@ export async function openStaffRuntime(
   const now = options.now ?? (() => new Date());
   const inner = await createStaffPasswordHasher(config.argon2);
   const hasher = options.hasher === undefined ? inner : options.hasher(inner);
-  const db = openDatabase<unknown>(
-    parseConnectionUrl(connections.centralDatabaseUrl),
-    STAFF_POOL_MAX,
-  );
+  const central = parseConnectionUrl(connections.centralDatabaseUrl);
+  const db = openDatabase<unknown>(central, STAFF_POOL_MAX);
   // The client spans of Redis (R1-40): the command name, never an argument.
   const redis = traceRedis(
     new Redis(connections.redisUrl, {
@@ -117,6 +125,10 @@ export async function openStaffRuntime(
       now,
     }),
     totpSteps: createTotpStepStore({ redis, hmacKey }),
+    openPool(target, poolMax) {
+      const { host, port, database } = target ?? central;
+      return openDatabase<unknown>({ ...central, host, port, database }, poolMax);
+    },
     async onModuleDestroy() {
       try {
         redis.disconnect();
