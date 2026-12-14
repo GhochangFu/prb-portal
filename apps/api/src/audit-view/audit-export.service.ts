@@ -110,8 +110,23 @@ function noWork(): Promise<void> {
   return Promise.resolve();
 }
 
+// True when the response can take no more bytes: the client has gone (close), or the response
+// is destroyed or ended. The close can come before the first write (a client that goes away
+// during the count), so the listener is set at the start of the export and the flags of res are
+// read too.
+type ClosedCheck = () => boolean;
+
+function closedCheck(res: Response): ClosedCheck {
+  // The flag changes in the close listener.
+  const state = { closed: false };
+  res.once('close', () => {
+    state.closed = true;
+  });
+  return () => state.closed || res.destroyed || res.writableEnded;
+}
+
 // Resolves when the response can take more bytes (drain) or is closed.
-function writable(res: Response): Promise<void> {
+function writable(res: Response, isClosed: ClosedCheck): Promise<void> {
   return new Promise((resolve) => {
     const done = (): void => {
       res.off('drain', done);
@@ -120,6 +135,7 @@ function writable(res: Response): Promise<void> {
     };
     res.on('drain', done);
     res.on('close', done);
+    if (isClosed()) done();
   });
 }
 
@@ -140,6 +156,7 @@ export class AuditExportService {
       const source = await this.view.resolve(filter.db);
       const plan = filter.source === 'change' ? changePlan(filter) : eventPlan(filter);
       const fileName = exportFileName(filter);
+      const isClosed = closedCheck(res);
       // An object: the flag changes in a callback.
       const state = { started: false };
       try {
@@ -166,7 +183,7 @@ export class AuditExportService {
                 noWork,
               );
               state.started = true;
-              await this.stream(trx, plan, fileName, res);
+              await this.stream(trx, plan, fileName, res, isClosed);
             }),
         );
       } catch (error) {
@@ -190,13 +207,9 @@ export class AuditExportService {
     plan: ExportPlan,
     fileName: string,
     res: Response,
+    isClosed: ClosedCheck,
   ): Promise<void> {
-    // The flag changes in the close listener.
-    const state = { closed: false };
-    res.once('close', () => {
-      state.closed = true;
-    });
-    const isClosed = (): boolean => state.closed;
+    if (isClosed()) return;
     res.status(200);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
@@ -205,7 +218,7 @@ export class AuditExportService {
     let ready = res.write(csvFileStart(plan.header));
     let position: AuditReadPosition = null;
     for (;;) {
-      if (!ready && !isClosed()) await writable(res);
+      if (!ready && !isClosed()) await writable(res, isClosed);
       if (isClosed()) return;
       const batch = await plan.batch(db, position, AUDIT_EXPORT_BATCH);
       if (isClosed()) return;
