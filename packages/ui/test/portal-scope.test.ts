@@ -1,11 +1,25 @@
 // R1-58: the portal scope `rb-portal` and the density tokens of layout A (revamp §6.1, §6.3,
 // §12). The first block is a guard test: it passes on the tree before R1-58 and stays green.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { consoleFixtures } from '../src/fixtures/console.js';
+import { ADDR, S, TEST_SETTINGS } from '../src/fixtures/sample.js';
+import { PortalShell } from '../src/shell/index.js';
 import { compareTokensCss, generateTokensCss, type TokensJson } from '../src/testing/index.js';
-import { packageDir, parseRules, readText, repoDir, rulesWith, valueOf } from './support/css.js';
+import {
+  packageDir,
+  parseRules,
+  readText,
+  repoDir,
+  rulesWith,
+  stripComments,
+  valueOf,
+  type CssRule,
+} from './support/css.js';
 
 const TOKENS_CSS = join(packageDir, 'src/styles/tokens.css');
 const RECIPES_CSS = join(packageDir, 'src/styles/recipes.css');
@@ -55,5 +69,162 @@ describe('the shared tokens (guard)', () => {
     for (const [file, sha] of Object.entries(SHA256)) {
       expect(createHash('sha256').update(readFileSync(file)).digest('hex'), file).toBe(sha);
     }
+  });
+});
+
+const STYLE_DIR = join(packageDir, 'src/styles');
+const PORTAL_CSS = join(STYLE_DIR, 'portal.css');
+
+/** The scope tokens of layout A (revamp §6.3) and the page width. */
+const SCOPE_PREFIXES = [
+  '--density-',
+  '--page-pad',
+  '--bar-h',
+  '--wave-h',
+  '--target-min',
+  '--grid-col-min',
+  '--side-col',
+  '--container-max',
+];
+
+/**
+ * The class of the root element of the markup (React 19 can put a `<link rel="preload">` before
+ * it). The test runs in node: jsdom has no file URL for the CSS reader.
+ */
+function rootClassOf(markup: string): string {
+  const match = /^(?:<link[^>]*>)*<div class="([^"]*)"/.exec(markup);
+  expect(match, markup.slice(0, 120)).not.toBeNull();
+  return match?.[1] ?? '';
+}
+
+function portalRule(rules: CssRule[], media: string[]): CssRule {
+  const found = rules.filter(
+    (rule) => rule.selector === '.rb-portal' && rule.media.join(' ') === media.join(' '),
+  );
+  expect(found, `.rb-portal ${media.join(' ')}`).toHaveLength(1);
+  return found[0] as CssRule;
+}
+
+describe('the portal scope', () => {
+  it('TC-R1-58-02 each compact value is in the portal scope', () => {
+    const portalCss = readText(PORTAL_CSS);
+    const files = readdirSync(STYLE_DIR).filter((name) => name.endsWith('.css'));
+    expect(files).toContain('portal.css');
+    for (const name of files) {
+      const css = readText(join(STYLE_DIR, name));
+      for (const rule of parseRules(css)) {
+        const scoped = rule.declarations.filter((d) =>
+          SCOPE_PREFIXES.some((prefix) => d.property.startsWith(prefix)),
+        );
+        if (scoped.length === 0) continue;
+        if (name === 'tokens.css' && rule.selector === ':root' && rule.media.length === 0) {
+          expect(scoped.map((d) => `${d.property}: ${d.value}`)).toEqual([
+            '--container-max: 1200px',
+          ]);
+          continue;
+        }
+        for (const selector of rule.selectors) {
+          expect(selector.includes('.rb-portal'), `${name}: ${selector}`).toBe(true);
+        }
+      }
+      if (name !== 'portal.css') expect(stripComments(css), name).not.toContain('1320px');
+    }
+    expect(portalCss).toContain('1320px');
+
+    const portalRules = parseRules(portalCss);
+    expect(portalRules.length).toBeGreaterThan(0);
+    for (const rule of portalRules) {
+      for (const selector of rule.selectors) {
+        expect(selector.includes('.rb-portal'), selector).toBe(true);
+        expect(selector.includes('.rb-console'), selector).toBe(false);
+        expect([':root', 'html', '.rb-root']).not.toContain(selector);
+      }
+    }
+    expect(stripComments(portalCss)).not.toContain('!important');
+
+    for (const app of ['console', 'portal']) {
+      const layout = readText(join(repoDir, `apps/${app}/app/layout.tsx`));
+      const cssImports = [...layout.matchAll(/import\s+'([^']+\.css)';/g)].map((m) => m[1]);
+      expect(cssImports, app).toEqual(['@prb/ui/styles.css', '@prb/ui/fonts.css']);
+    }
+
+    const portalClass = rootClassOf(
+      renderToStaticMarkup(
+        createElement(
+          PortalShell,
+          {
+            lang: 'en',
+            path: '/',
+            display: { theme: 'light', textSize: 100 },
+            settings: {
+              address: ADDR,
+              addressBn: ADDR,
+              helpline: TEST_SETTINGS.helpline,
+              hours: '',
+              email: TEST_SETTINGS.email,
+            },
+            lastUpdated: '2026-12-07',
+            user: { name: S.candidate.name, registrationNo: S.registrationNumber },
+            currentNav: 'dashboard',
+          },
+          createElement('h1', null, 'Dashboard'),
+        ),
+      ),
+    );
+    expect(portalClass).toBe('rb-root rb-portal');
+
+    const consoleShell = consoleFixtures['console-shell'];
+    if (consoleShell === undefined) throw new Error('no console-shell fixture');
+    for (const params of [{}, { signedOut: '1' }]) {
+      const markup = renderToStaticMarkup(consoleShell.render({ lang: 'en', params }));
+      expect(rootClassOf(markup)).toBe('rb-root rb-console');
+      expect(markup).not.toContain('rb-portal');
+    }
+  });
+
+  it('TC-R1-58-03 the compact sizes are rem values', () => {
+    const rules = parseRules(readText(PORTAL_CSS));
+    const desktop = portalRule(rules, []);
+    const phone = portalRule(rules, ['(max-width: 767px)']);
+    const NAMES = [
+      '--density-control-h',
+      '--density-gap-row',
+      '--density-gap-col',
+      '--density-card-pad',
+      '--density-label',
+      '--density-body',
+      '--density-help',
+    ];
+    const desktopValues = NAMES.map((name) => valueOf([desktop], name));
+    const phoneValues = NAMES.map((name) => valueOf([phone], name));
+    expect(desktopValues).toEqual([
+      '2rem',
+      '0.625rem',
+      '0.875rem',
+      '0.875rem',
+      '0.78125rem',
+      '0.875rem',
+      '0.71875rem',
+    ]);
+    expect(valueOf([desktop], '--density-label-weight')).toBe('600');
+    expect(phoneValues).toEqual([
+      'max(2.75rem, 44px)',
+      '0.75rem',
+      '0.75rem',
+      '0.75rem',
+      '0.875rem',
+      '1rem',
+      '0.8125rem',
+    ]);
+
+    /** The px value at a root font size of 16 px. */
+    const px = (value: string | undefined): number => {
+      if (value !== undefined && /^[\d.]+rem$/.test(value)) return parseFloat(value) * 16;
+      const max = value === undefined ? null : /^max\(([\d.]+)rem, (\d+)px\)$/.exec(value);
+      if (max === null) throw new Error(`not a rem value: ${String(value)}`);
+      return Math.max(parseFloat(max[1] ?? '') * 16, Number(max[2]));
+    };
+    expect(desktopValues.map(px)).toEqual([32, 10, 14, 14, 12.5, 14, 11.5]);
+    expect(phoneValues.map(px)).toEqual([44, 12, 12, 12, 14, 16, 13]);
   });
 });

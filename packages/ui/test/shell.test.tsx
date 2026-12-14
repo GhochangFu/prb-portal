@@ -497,7 +497,7 @@ describe('PortalShell', () => {
     const elements = [...host.children].filter((e) => e.tagName !== 'LINK');
     expect(elements).toHaveLength(1);
     const root = elements[0] as HTMLElement;
-    expect(root.className).toBe('rb-root');
+    expect(root.className).toBe('rb-root rb-portal');
     expect([...root.children].map((e) => e.tagName)).toEqual(['HEADER', 'NAV', 'MAIN', 'FOOTER']);
 
     const header = one(root, 'header');
