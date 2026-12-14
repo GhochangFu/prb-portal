@@ -8,7 +8,7 @@ import {
   type ActorRole,
   type AuditChangeOperation,
 } from '@prb/audit';
-import { decodeAuditCursor, filterDigest } from './cursor.js';
+import { decodeAuditCursor, filterDigest, type AuditCursorPosition } from './cursor.js';
 
 export const AUDIT_PAGE_DEFAULT = 50;
 export const AUDIT_PAGE_MAX = 200;
@@ -37,7 +37,7 @@ export interface AuditViewFilter {
 export interface AuditListQuery {
   filter: AuditViewFilter;
   limit: number;
-  cursor: string | null;
+  position: AuditCursorPosition | null; // the decoded cursor (null: the first page)
 }
 
 const TIME_PATTERN =
@@ -213,7 +213,8 @@ function parseFilter(texts: Map<string, string>, now: Date): AuditViewFilter | n
   };
 }
 
-// The list query: the filter, limit (1 to 200, default 50) and cursor (of this filter).
+// The list query: the filter, limit (1 to 200, default 50) and the position of the cursor (a
+// cursor of this filter; checked and decoded once, here).
 export function parseListQuery(query: unknown, now: Date): AuditListQuery | null {
   const texts = textsOf(query, [...FILTER_KEYS, 'limit', 'cursor']);
   if (texts === null) return null;
@@ -226,9 +227,10 @@ export function parseListQuery(query: unknown, now: Date): AuditListQuery | null
     limit = Number(limitText);
     if (limit > AUDIT_PAGE_MAX) return null;
   }
-  const cursor = texts.get('cursor') ?? null;
-  if (cursor !== null && decodeAuditCursor(cursor, filterDigest(filter)) === null) return null;
-  return { filter, limit, cursor };
+  const cursor = texts.get('cursor');
+  if (cursor === undefined) return { filter, limit, position: null };
+  const position = decodeAuditCursor(cursor, filterDigest(filter));
+  return position === null ? null : { filter, limit, position };
 }
 
 // The export query: the filter only (no limit, no cursor).

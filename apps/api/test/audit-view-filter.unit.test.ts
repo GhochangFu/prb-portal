@@ -112,7 +112,7 @@ describe('the filter parser of the audit view', () => {
     expect(parsed?.filter.db).toBe('central');
     expect(parsed?.filter.source).toBe('event');
     expect(parsed?.limit).toBe(50);
-    expect(parsed?.cursor).toBeNull();
+    expect(parsed?.position).toBeNull();
   });
 
   it('R1-28 support: the text rules and their limits', () => {
@@ -221,14 +221,17 @@ describe('the filter parser of the audit view', () => {
       { recordedAt: '2026-12-08T08:00:00.000000Z', id: '102' },
       filterDigest(filter),
     );
-    expect(list({ ...R4, actorRole: 'super_admin', cursor })?.cursor).toBe(cursor);
+    const position = { recordedAt: '2026-12-08T08:00:00.000000Z', id: '102' };
+    expect(list({ ...R4, actorRole: 'super_admin', cursor })?.position).toEqual(position);
     // A cursor of another filter.
     expect(list({ ...R4, cursor })).toBeNull();
     expect(list({ ...R4, actorRole: 'super_admin', db: 'kpsi26', cursor })).toBeNull();
     expect(list({ ...R4, actorRole: 'super_admin', cursor: '' })).toBeNull();
     expect(list({ ...R4, actorRole: 'super_admin', cursor: 'abc.0123456789abcdef' })).toBeNull();
     // The limit is not in the digest: another page size keeps the cursor.
-    expect(list({ ...R4, actorRole: 'super_admin', cursor, limit: '2' })?.cursor).toBe(cursor);
+    expect(list({ ...R4, actorRole: 'super_admin', cursor, limit: '2' })?.position).toEqual(
+      position,
+    );
   });
 
   it('R1-28 support: the keys of the other source give null', () => {

@@ -37,7 +37,7 @@ import type { AuditAction } from '../audit/request-audit.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { AuditReadDatabases, type AuditSourceDb } from './audit-databases.js';
-import { decodeAuditCursor, encodeAuditCursor, filterDigest } from './cursor.js';
+import { encodeAuditCursor, filterDigest } from './cursor.js';
 import {
   filterRecord,
   parseDetailQuery,
@@ -146,10 +146,8 @@ export class AuditViewService {
     return this.guarded(call, async () => {
       const parsed = parseListQuery(query, this.runtime.now());
       if (parsed === null) throw new BadRequestException();
-      const { filter, limit, cursor } = parsed;
+      const { filter, limit, position } = parsed;
       const digest = filterDigest(filter);
-      const position = cursor === null ? null : decodeAuditCursor(cursor, digest);
-      if (cursor !== null && position === null) throw new BadRequestException();
       const source = await this.resolve(filter.db);
       const rows: { recordedAt: string; id: string }[] = [];
       let items: string[];
@@ -185,7 +183,7 @@ export class AuditViewService {
           newValue: {
             filter: filterRecord(filter),
             limit,
-            page: cursor === null ? 'first' : 'next',
+            page: position === null ? 'first' : 'next',
             returned: items.length,
           },
         }),
