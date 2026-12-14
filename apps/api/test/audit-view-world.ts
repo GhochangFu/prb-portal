@@ -116,9 +116,9 @@ export interface SeedCheck {
   checkedAt: string;
   status: 'ok' | 'broken' | 'unavailable';
   reason?: string | null;
-  checkedRows?: number | null;
-  lastSeq?: number | null;
-  firstBrokenSeq?: number | null;
+  checkedRows?: number | string | null;
+  lastSeq?: number | string | null;
+  firstBrokenSeq?: number | string | null;
 }
 
 export interface BulkOptions {

@@ -348,8 +348,8 @@ describe('the read functions of the audit events', () => {
         checkedAt: '2026-12-08T09:10:00.000Z',
         status: 'ok',
         reason: null,
-        checkedRows: 510,
-        lastSeq: 510,
+        checkedRows: '510',
+        lastSeq: '510',
         firstBrokenSeq: null,
       },
       {
@@ -360,7 +360,7 @@ describe('the read functions of the audit events', () => {
         reason: 'prev_hash_mismatch',
         checkedRows: null,
         lastSeq: null,
-        firstBrokenSeq: 42,
+        firstBrokenSeq: '42',
       },
       // 2 rows at the same time: the higher id.
       {
@@ -369,10 +369,25 @@ describe('the read functions of the audit events', () => {
         checkedAt: '2026-12-08T09:10:00.000Z',
         status: 'ok',
         reason: null,
-        checkedRows: 3,
-        lastSeq: 3,
+        checkedRows: '3',
+        lastSeq: '3',
         firstBrokenSeq: null,
       },
     ]);
+  });
+
+  it('R1-28 review fix 12: readLastChainChecks keeps each digit of a bigint above 2^53', async () => {
+    await world.guardOff(CENTRAL, async (admin) => {
+      await admin.query('truncate public.audit_chain_check');
+      await admin.query(
+        "insert into public.audit_chain_check (database_name, table_name, checked_at, status, checked_rows, last_seq, first_broken_seq, reason) values ('prb_central', 'audit_event', '2026-12-08T09:10:00Z', 'broken', 9007199254740993, 9223372036854775807, 9007199254740995, 'prev_hash_mismatch')",
+      );
+    });
+    const [check] = await readLastChainChecks(db);
+    expect(check).toMatchObject({
+      checkedRows: '9007199254740993',
+      lastSeq: '9223372036854775807',
+      firstBrokenSeq: '9007199254740995',
+    });
   });
 });

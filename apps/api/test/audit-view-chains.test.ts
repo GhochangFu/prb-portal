@@ -87,14 +87,14 @@ function expectChecks58(body: Body): void {
     checkedAt: '2026-12-08T09:10:00.000Z',
     status: 'ok',
     reason: null,
-    checkedRows: 510,
-    lastSeq: 510,
+    checkedRows: '510',
+    lastSeq: '510',
     firstBrokenSeq: null,
   });
   expect(chainOf(body, 'kpsi26', 'audit_change')?.lastCheck).toMatchObject({
     status: 'broken',
     reason: 'prev_hash_mismatch',
-    firstBrokenSeq: 42,
+    firstBrokenSeq: '42',
   });
   expect(chainOf(body, 'wbpc26', 'audit_event')?.lastCheck).toMatchObject({
     status: 'unavailable',
@@ -155,6 +155,28 @@ describe('the chain status of the audit log', () => {
     const body = res.body as Body;
     expect(body.chains.map((chain) => [chain.driveCode, chain.table])).toEqual(CHAIN_ORDER);
     expectChecks58(body);
+  });
+
+  it('TC-R1-28-58 (review fix 12): a bigint above 2^53 keeps each digit in the answer', async () => {
+    const w = world();
+    await w.seedChecks([
+      {
+        databaseName: 'prb_central',
+        tableName: 'audit_event',
+        checkedAt: '2026-12-08T09:10:00.000Z',
+        status: 'broken',
+        reason: 'prev_hash_mismatch',
+        checkedRows: '9007199254740993',
+        lastSeq: '9223372036854775807',
+        firstBrokenSeq: '9007199254740995',
+      },
+    ]);
+    const { m, cookie } = await w.signedIn('PA1');
+    const res = await m.send('get', CHAINS, { cookie });
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('"checkedRows":"9007199254740993"');
+    expect(res.text).toContain('"lastSeq":"9223372036854775807"');
+    expect(res.text).toContain('"firstBrokenSeq":"9007199254740995"');
   });
 
   it('TC-R1-28-59: a check of a database that is not in the registry is the last entry', async () => {

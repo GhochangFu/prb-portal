@@ -18,8 +18,8 @@ const CHECKS: AuditChainCheck[] = [
     checkedAt: '2026-12-08T09:10:00.000Z',
     status: 'ok',
     reason: null,
-    checkedRows: 510,
-    lastSeq: 510,
+    checkedRows: '510',
+    lastSeq: '510',
     firstBrokenSeq: null,
   },
   {
@@ -30,7 +30,7 @@ const CHECKS: AuditChainCheck[] = [
     reason: 'prev_hash_mismatch',
     checkedRows: null,
     lastSeq: null,
-    firstBrokenSeq: 42,
+    firstBrokenSeq: '42',
   },
   {
     databaseName: 'prb_drive_wbpc26',
@@ -87,15 +87,15 @@ describe('the chain status of the audit view', () => {
       checkedAt: '2026-12-08T09:10:00.000Z',
       status: 'ok',
       reason: null,
-      checkedRows: 510,
-      lastSeq: 510,
+      checkedRows: '510',
+      lastSeq: '510',
       firstBrokenSeq: null,
     });
     expect(status.chains[1]?.lastCheck).toBeNull();
     expect(status.chains[3]?.lastCheck).toMatchObject({
       status: 'broken',
       reason: 'prev_hash_mismatch',
-      firstBrokenSeq: 42,
+      firstBrokenSeq: '42',
     });
     expect(status.chains[4]?.lastCheck).toMatchObject({ status: 'unavailable' });
     expect(status.chains[6]).toStrictEqual({
