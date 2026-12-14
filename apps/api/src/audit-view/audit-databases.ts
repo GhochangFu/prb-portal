@@ -3,7 +3,8 @@
 // connections). A slow read or export does not use the connections of the staff pool. The server
 // of a drive comes only from a drive_database row with state 'ready' (readReadyAuditDatabases),
 // never from a request value. A pool of a row that is no longer ready is closed at the next read
-// of the ready rows.
+// of the ready rows, if the pool was made before that read started (a pool that a later read made
+// stays: an older read does not close it).
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { readReadyAuditDatabases, type AuditReadDatabase } from '@prb/audit';
 import type { Kysely } from 'kysely';
@@ -29,7 +30,10 @@ function keyOf(row: AuditReadDatabase): string | undefined {
 @Injectable()
 export class AuditReadDatabases implements OnModuleDestroy {
   private central: Kysely<unknown> | undefined;
-  private readonly drives = new Map<string, Kysely<unknown>>();
+  // Each drive pool with the tick of its making.
+  private readonly drives = new Map<string, { pool: Kysely<unknown>; made: number }>();
+  // A counter: the start of each read of the ready rows and the making of each drive pool.
+  private tick = 0;
 
   constructor(@Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime) {}
 
@@ -40,8 +44,10 @@ export class AuditReadDatabases implements OnModuleDestroy {
   }
 
   // The central database, then each ready drive database in "C" order of the drive code. Closes
-  // each drive pool whose key is not in the list.
+  // each drive pool whose key is not in the list and that was made before this read started.
   async ready(): Promise<AuditReadDatabase[]> {
+    this.tick += 1;
+    const started = this.tick;
     const rows = await readReadyAuditDatabases(this.centralDb());
     const keys = new Set<string>();
     for (const row of rows) {
@@ -49,8 +55,8 @@ export class AuditReadDatabases implements OnModuleDestroy {
       if (key !== undefined) keys.add(key);
     }
     const stale: Kysely<unknown>[] = [];
-    for (const [key, pool] of this.drives) {
-      if (keys.has(key)) continue;
+    for (const [key, { pool, made }] of this.drives) {
+      if (keys.has(key) || made > started) continue;
       this.drives.delete(key);
       stale.push(pool);
     }
@@ -73,15 +79,19 @@ export class AuditReadDatabases implements OnModuleDestroy {
     if (row === undefined || key === undefined || row.host === null || row.port === null) {
       return undefined;
     }
-    let pool = this.drives.get(key);
-    if (pool === undefined) {
+    let entry = this.drives.get(key);
+    if (entry === undefined) {
       const host = row.host;
       const port = row.port;
       const database = row.database;
-      pool = this.runtime.openPool({ host, port, database }, AUDIT_DRIVE_POOL_MAX);
-      this.drives.set(key, pool);
+      this.tick += 1;
+      entry = {
+        pool: this.runtime.openPool({ host, port, database }, AUDIT_DRIVE_POOL_MAX),
+        made: this.tick,
+      };
+      this.drives.set(key, entry);
     }
-    return { name, driveCode: row.driveCode, db: pool };
+    return { name, driveCode: row.driveCode, db: entry.pool };
   }
 
   // The keys of the open drive pools (a test reads them).
@@ -90,7 +100,7 @@ export class AuditReadDatabases implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    const pools = [...this.drives.values()];
+    const pools = [...this.drives.values()].map((entry) => entry.pool);
     this.drives.clear();
     if (this.central !== undefined) pools.push(this.central);
     this.central = undefined;
