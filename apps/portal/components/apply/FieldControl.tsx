@@ -7,7 +7,7 @@ import { ChoiceGroup, DateOfBirth, SelectField, TextField, t, type Lang } from '
 import type { ReactElement } from 'react';
 import type { FieldConfig } from './display';
 import { ProfileValue } from './ProfileValue';
-import { controlOf, shownOptions } from './span';
+import { controlOf, inlineChoices, shownOptions } from './span';
 
 const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 
@@ -73,6 +73,7 @@ export function FieldControl({
             hint={hint}
             error={error}
             required={field.required}
+            inline={inlineChoices(field, view)}
             options={options}
             defaultValues={value === undefined ? undefined : [value]}
           />

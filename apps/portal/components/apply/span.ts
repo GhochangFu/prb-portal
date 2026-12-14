@@ -38,3 +38,12 @@ export function spanOf(field: FieldConfig, view: DraftView): FieldSpan {
     control: fromProfile ? 'select' : controlOf(field, view),
   });
 }
+
+/**
+ * true when the choices of a radio list lay out in rows (`ChoiceGroup` `inline`): a radio list of
+ * span 2 or more (more than 4 shown options, revamp §6.4), so that the group takes about 2 rows of
+ * the grid and not 1 line for each option.
+ */
+export function inlineChoices(field: FieldConfig, view: DraftView): boolean {
+  return controlOf(field, view) === 'radios' && spanOf(field, view) > 1;
+}
