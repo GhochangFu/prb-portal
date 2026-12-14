@@ -877,6 +877,10 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     border-top: 0;
     text-align: left;
   }
+  /* The rule text takes the full width of the row; the badge keeps its own width. */
+  .rb-portal .rb-sidetable tbody th {
+    align-self: stretch;
+  }
 }
 /* A compact badge on 1 line (also in Bengali, where the base rule of the badge is larger). */
 .rb-portal .rb-sidetable .rb-badge,
