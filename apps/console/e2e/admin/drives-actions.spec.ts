@@ -292,6 +292,30 @@ test('TC-R1-29-76 a refusal needs a reason (Review Focus line 4)', async ({ brow
   await page.context().close();
 });
 
+// CI of 2026-12-14 (R1-28 PR): on a slow runner React writes the metadata title into the text node
+// of <title> after the form has set "Error: ", so TC-R1-29-76 saw the plain title. This writes the
+// plain title the same way: the form puts the prefix back while its errors show.
+test('R1-28 CI: the title keeps "Error: " when the page writes its title again', async ({
+  browser,
+  world,
+}) => {
+  await world.drivesWorld();
+  await world.drivePrepare(CODE, 2, 'SA1');
+  const page = await signedIn(browser, world, 'SA2');
+  await page.goto(PAGE);
+  const summary = page.getByRole('alert').filter({ hasText: 'There is a problem' });
+  await control(page, 'Refuse').click();
+  await expect(summary).toBeVisible();
+  await expect(page).toHaveTitle(/^Error: /);
+  const plain = (await page.title()).slice('Error: '.length);
+  await page.evaluate((text) => {
+    const node = document.querySelector('title')?.firstChild;
+    if (node instanceof Text) node.data = text;
+  }, plain);
+  await expect(page).toHaveTitle(`Error: ${plain}`);
+  await page.context().close();
+});
+
 test('TC-R1-29-77 publish and the re-check approval', async ({ browser, world }) => {
   await publishAndRecheck(browser, world, true);
 });
