@@ -332,3 +332,43 @@ describe('the read-only field (CSS)', () => {
     expect(valueOf(box, 'border')).toBe('var(--border-card) dashed var(--line-strong)');
   });
 });
+
+describe('the form rules of R1-59 (CSS)', () => {
+  it('TC-R1-59-46 the form rules add no compact value outside the portal scope', () => {
+    const css = readText(PORTAL_CSS);
+    const rules = parseRules(css);
+    const density = rules.filter((rule) =>
+      rule.declarations.some((d) => d.property.startsWith('--density-')),
+    );
+    expect(density.map((rule) => rule.selector).sort()).toEqual([
+      '.rb-portal',
+      '.rb-portal',
+      "html[lang='bn'] .rb-portal",
+      "html[lang='bn'] .rb-portal",
+    ]);
+    const container = rules.filter((rule) =>
+      rule.declarations.some((d) => d.property === '--container-max'),
+    );
+    expect(container).toHaveLength(1);
+    for (const rule of rules) {
+      for (const selector of rule.selectors) {
+        expect(selector.includes('.rb-portal'), selector).toBe(true);
+      }
+    }
+    expect(stripComments(css)).not.toContain('!important');
+
+    const wide = rules.filter((rule) => rule.media.join(' ') === '(width >= 1200px)');
+    const wideTable = wide.filter((rule) => rule.selector.includes('.rb-sidetable'));
+    expect(wideTable.length).toBeGreaterThan(0);
+    for (const rule of wideTable) {
+      for (const selector of rule.selectors) {
+        expect(selector.includes('.rb-sidecol'), selector).toBe(true);
+      }
+    }
+    const phone = rules.filter((rule) => rule.media.join(' ') === '(width < 768px)');
+    const row = rulesWith(phone, '.rb-portal .rb-sidetable tbody tr');
+    expect(valueOf(row, 'display')).toBe('flex');
+    expect(valueOf(row, 'flex-direction')).toBe('column');
+    expect(rulesWith(rules, '.rb-portal .rb-la-card > h2').length).toBeGreaterThan(0);
+  });
+});

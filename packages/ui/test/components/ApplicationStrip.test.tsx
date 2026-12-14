@@ -81,3 +81,35 @@ describe('ApplicationStrip', () => {
     ).toThrow(RangeError);
   });
 });
+
+describe('ApplicationStrip (R1-59)', () => {
+  it('TC-R1-59-12 (c) a pair with no value does not show', () => {
+    const dts = (host: HTMLElement) => [...host.querySelectorAll('dt')].map((node) => textOf(node));
+    const noFee = markup(
+      <ApplicationStrip
+        lang="en"
+        advtNo={STRIP.advtNo}
+        category="General"
+        lastDate={STRIP.lastDate}
+      />,
+    );
+    expect(dts(noFee)).toEqual(['Advt. no.', 'Category', 'Last date']);
+    expect(noFee.querySelectorAll('.rb-strip-sep')).toHaveLength(2);
+    const pairs = [...(noFee.querySelector('dl')?.children ?? [])];
+    expect(pairs).toHaveLength(3);
+    const warnings = noFee.querySelectorAll('.rb-strip-warning');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toBe(pairs[2]);
+    expect(textOf(noFee)).not.toContain('NaN');
+
+    const neither = markup(
+      <ApplicationStrip lang="en" advtNo={STRIP.advtNo} lastDate={STRIP.lastDate} />,
+    );
+    expect(dts(neither)).toEqual(['Advt. no.', 'Last date']);
+    expect(neither.querySelectorAll('.rb-strip-sep')).toHaveLength(1);
+
+    const all = markup(<ApplicationStrip lang="en" category="General" {...STRIP} />);
+    expect(dts(all)).toEqual(['Advt. no.', 'Category', 'Fee', 'Last date']);
+    expect(all.querySelectorAll('.rb-strip-sep')).toHaveLength(3);
+  });
+});

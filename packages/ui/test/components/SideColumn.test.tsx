@@ -5,7 +5,8 @@ import bn from '../../i18n/bn.json' with { type: 'json' };
 import { describe, expect, it } from 'vitest';
 import { LONGEST_LABEL_KEYS } from '../../src/fixtures/layout.js';
 import { LA } from '../../src/fixtures/sample.js';
-import { SideColumn } from '../../src/layout/SideColumn.js';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { EligibilityCard, EligibilityTable, SideColumn } from '../../src/layout/SideColumn.js';
 import { WorkspaceLayout } from '../../src/layout/WorkspaceLayout.js';
 import { markup, textOf } from '../support/content-dom.js';
 
@@ -115,5 +116,35 @@ describe('SideColumn', () => {
       .sort((a, b) => (values[b]?.length ?? 0) - (values[a]?.length ?? 0) || a.localeCompare(b))
       .slice(0, 9);
     expect([...LONGEST_LABEL_KEYS].sort()).toEqual([...longest].sort());
+  });
+});
+
+describe('EligibilityTable (R1-59)', () => {
+  it('TC-R1-59-01 (table) EligibilityTable is the table of the card', () => {
+    const host = markup(<EligibilityTable lang="en" rows={LA.eligibility} />);
+    const root = host.firstElementChild;
+    expect(root?.tagName).toBe('TABLE');
+    expect(root?.className).toBe('rb-sidetable');
+    expect([...host.querySelectorAll('thead th[scope="col"]')].map(textOf)).toEqual([
+      'Rule',
+      'Result',
+    ]);
+    const rows = [...host.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.querySelectorAll('th[scope="row"]')).toHaveLength(1);
+      const cells = row.querySelectorAll('td');
+      expect(cells).toHaveLength(1);
+      const badge = cells[0]?.querySelector('.rb-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    }
+    expect(host.querySelector('section')).toBeNull();
+    expect(host.querySelector('h2')).toBeNull();
+
+    expect(renderToStaticMarkup(<EligibilityTable lang="en" rows={[]} />)).toBe('');
+
+    const card = markup(<EligibilityCard lang="en" rows={LA.eligibility} />);
+    expect(card.querySelector('table')?.outerHTML).toBe(host.innerHTML);
   });
 });
