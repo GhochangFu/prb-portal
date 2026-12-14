@@ -372,4 +372,17 @@ describe('the form rules of R1-59 (CSS)', () => {
     expect(valueOf(row, 'flex-direction')).toBe('column');
     expect(rulesWith(rules, '.rb-portal .rb-la-card > h2').length).toBeGreaterThan(0);
   });
+
+  it('TC-R1-59-48 (css) a result badge of the side table can wrap on a phone', () => {
+    // At 320 px with 120 % text the badge "Checked in the application form" on 1 line is wider
+    // than the side card: on a phone it wraps, in each language.
+    const rules = parseRules(readText(PORTAL_CSS));
+    const phone = rules.filter((rule) => rule.media.join(' ') === '(width < 768px)');
+    for (const selector of [
+      '.rb-portal .rb-sidetable .rb-badge',
+      "html[lang='bn'] .rb-portal .rb-sidetable .rb-badge",
+    ]) {
+      expect(valueOf(rulesWith(phone, selector), 'white-space'), selector).toBe('normal');
+    }
+  });
 });

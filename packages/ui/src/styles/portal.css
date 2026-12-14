@@ -1019,6 +1019,14 @@ html[lang='bn'] .rb-portal .rb-sidetable .rb-badge {
   height: 0.875rem;
   flex: none;
 }
+/* On a phone with large text (320 px, 120 %) a badge on 1 line can be wider than the side card
+ * (TC-R1-59-48): there its text wraps. */
+@media (width < 768px) {
+  .rb-portal .rb-sidetable .rb-badge,
+  html[lang='bn'] .rb-portal .rb-sidetable .rb-badge {
+    white-space: normal;
+  }
+}
 .rb-portal .rb-sidelinks {
   list-style: none;
   margin: 0;
