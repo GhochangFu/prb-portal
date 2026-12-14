@@ -571,6 +571,14 @@ describe('@prb/http', () => {
       headers: {},
       body: { error: 'audit_event_not_found', requestId: 'req-28' },
     });
+    // R1-28 review fix 2: a second export of the same database while 1 runs.
+    expect(
+      sentOf(new CodedHttpException(429, 'audit_export_in_progress', { retryAfterSeconds: 5 })),
+    ).toStrictEqual({
+      status: 429,
+      headers: { 'Retry-After': '5' },
+      body: { error: 'audit_export_in_progress', requestId: 'req-28' },
+    });
     expect(logs.lines).toEqual([]);
   });
 
