@@ -2,6 +2,7 @@
 // The application page /drives/<code>/apply (R1-14): the page only reads (L11), the start panel,
 // the states with no form, and the frame with the sections and the summary. The 2 API files are
 // mocks.
+import { t } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -362,31 +363,30 @@ describe('the frame of the application page', () => {
     expect(view.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([
       'WBP Constable / Lady Constable 2024',
     ]);
-    const steps = view.getByRole('navigation', { name: 'Steps of the application' });
+    const steps = view.getByRole('navigation', { name: 'Application steps' });
     const items = within(steps).getAllByRole('listitem');
-    // The sections, then the upload step (R1-15).
-    expect(items.map((item) => item.querySelector('.rb-vstep-name')?.textContent)).toEqual([
+    // The sections, then the upload step (R1-15), then the preview step (R1-59, always locked).
+    expect(items.map((item) => item.querySelector('.rb-hstep-name')?.textContent)).toEqual([
       'Personal details',
       'Service',
       'Education',
       'Photo, signature and documents',
+      'Preview and submit',
     ]);
     expect(items[0]?.getAttribute('aria-current')).toBe('step');
-    // The current section has no link; each other section has its link.
+    // Only a completed step is a link (R1-59 lead decision Q1): no step is completed.
     expect(
       within(steps)
-        .getAllByRole('link')
+        .queryAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual([
-      '/drives/wbp_cons_2024/apply?section=service',
-      '/drives/wbp_cons_2024/apply?section=education',
-      '/drives/wbp_cons_2024/apply?section=uploads',
-    ]);
-    const summary = view.getByRole('complementary');
+    ).toEqual([]);
+    const summary = view.container.querySelector('dl.rb-strip');
     for (const value of ['CONLADYCON24', 'General', '₹170', '5 April 2024, 11:59 pm']) {
-      expect(summary.textContent).toContain(value);
+      expect(summary?.textContent).toContain(value);
     }
-    expect(summary.textContent).toContain('WBP Constable / Lady Constable 2024');
+    expect(view.getByRole('heading', { level: 1 }).textContent).toBe(
+      'WBP Constable / Lady Constable 2024',
+    );
   });
 
   it('TC-R1-14-55 (page) the page opens the first section that is not complete, or the section of the query', async () => {
@@ -397,15 +397,15 @@ describe('the frame of the application page', () => {
     ];
     loadDraft.mockResolvedValue({ status: 'ok', value: draftView(CODE, { sections }) });
     let view = show(await applyPage('en', CODE, undefined));
-    let current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    let current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Education');
     cleanup();
     view = show(await applyPage('en', CODE, 'service'));
-    current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Service');
     cleanup();
     view = show(await applyPage('en', CODE, 'no_such_section'));
-    current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Education');
     cleanup();
     loadDraft.mockResolvedValue({
@@ -416,7 +416,7 @@ describe('the frame of the application page', () => {
     });
     // Each section complete: the upload step (R1-15).
     view = show(await applyPage('en', CODE, undefined));
-    current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Photo, signature and documents');
     // A section that is complete shows "Completed".
     expect(view.container.textContent).toContain('Completed');
@@ -428,14 +428,20 @@ describe('the frame of the application page', () => {
     expect(view.getByRole('heading', { level: 1 }).textContent).toBe(
       'পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪',
     );
-    const steps = view.getByRole('navigation', { name: 'আবেদনের ধাপগুলি' });
+    const steps = view.getByRole('navigation', { name: t('bn', 'frame.stepsLabel') });
     expect(
       within(steps)
         .getAllByRole('listitem')
-        .map((item) => item.querySelector('.rb-vstep-name')?.textContent),
-    ).toEqual(['ব্যক্তিগত তথ্য', 'পরিষেবা', 'শিক্ষা', 'ছবি, স্বাক্ষর ও নথি']);
-    expect(view.getByRole('complementary').textContent).toContain('সাধারণ');
-    expect(view.getByRole('complementary').textContent).toContain('₹১৭০');
+        .map((item) => item.querySelector('.rb-hstep-name')?.textContent),
+    ).toEqual([
+      'ব্যক্তিগত তথ্য',
+      'পরিষেবা',
+      'শিক্ষা',
+      'ছবি, স্বাক্ষর ও নথি',
+      t('bn', 'apply.step.preview'),
+    ]);
+    expect(view.container.querySelector('dl.rb-strip')?.textContent).toContain('সাধারণ');
+    expect(view.container.querySelector('dl.rb-strip')?.textContent).toContain('₹১৭০');
   });
 });
 
