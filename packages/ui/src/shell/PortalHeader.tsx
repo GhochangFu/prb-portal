@@ -110,6 +110,20 @@ export function PortalHeader({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open, panelId]);
+  // At the full-bar width the panel is part of the bar: an open menu closes (review of #73,
+  // finding 3). The queries are those of portal.css (80em; 96em with A+).
+  const fullBar = current.textSize === 120 ? '(width >= 96em)' : '(width >= 80em)';
+  useEffect(() => {
+    if (!open || typeof window.matchMedia !== 'function') return undefined;
+    const query = window.matchMedia(fullBar);
+    const onChange = (event: { matches: boolean }): void => {
+      if (event.matches) setOpen(false);
+    };
+    query.addEventListener('change', onChange);
+    return () => {
+      query.removeEventListener('change', onChange);
+    };
+  }, [open, fullBar]);
   const toggle = (): void => {
     setOpen(!open);
   };
