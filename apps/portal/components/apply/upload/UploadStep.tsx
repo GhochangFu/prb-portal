@@ -4,9 +4,11 @@
 // each file is there: a missing file gives the error summary with a link to its field, and the
 // field shows the error too (Application-form.md). With each
 // file there, the step shows the notice upload.stepDone and stays (planner decision P17: R1-16
-// adds the next step). The uploads of the page run one after the other (useUploadQueue).
+// adds the next step). The uploads of the page run one after the other (useUploadQueue). R1-59
+// W6: the link of a field in the summary has the error that the field shows now (UploadField
+// onError); a field with no error now keeps its "Add: <title>" text.
 import type { DraftView } from '@prb/application/form';
-import { ErrorSummary, FormSection, Notice, t, type Lang } from '@prb/ui';
+import { ErrorSummary, FormSection, Notice, formatNumber, t, type Lang } from '@prb/ui';
 import { useCallback, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
@@ -15,23 +17,49 @@ import { fieldIdOf } from './slot';
 import { UploadField } from './UploadField';
 import { useUploadQueue } from './useUpload';
 
-export function UploadStep({ lang, view }: { lang: Lang; view: DraftView }): ReactElement {
+export function UploadStep({
+  lang,
+  view,
+  step,
+  total,
+}: {
+  lang: Lang;
+  view: DraftView;
+  /** With both, the head shows "Step n of N" (the `lead` of FormSection). */
+  step?: number | undefined;
+  total?: number | undefined;
+}): ReactElement {
   const { queue, versionOf, setVersion } = useUploadQueue(view.version);
   const announce = useAnnounce();
   // The slots that this page checked (the view of the server can come later).
   const [checked, setChecked] = useState<readonly string[]>([]);
-  const [errors, setErrors] = useState<readonly { field: string; message: string }[]>([]);
+  const [errors, setErrors] = useState<readonly { field: string; slot: string; message: string }[]>(
+    [],
+  );
+  // The error that each field shows now (W6): the link of the field in the summary has it.
+  const [current, setCurrent] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [complete, setComplete] = useState(false);
   const title = t(lang, 'upload.stepTitle');
   useDocumentTitle([title, view.names[lang]], errors.length > 0, lang);
   // A save of the last section comes here: the focus goes to the heading.
   useSettleOnMount();
 
-  // The error summary is the result of the last "Save and continue": an upload does not change
-  // it, because a change of its count gives it the focus (the user is in a field). The field of
+  // The links of the error summary are the result of the last "Save and continue": an upload does
+  // not change their count, because a change of the count gives the summary the focus (the user is
+  // in a field). Only the message of a link follows its field (W6). The field of
   // a checked slot shows no error.
   const onChecked = useCallback((slot: string) => {
     setChecked((before) => (before.includes(slot) ? before : [...before, slot]));
+  }, []);
+
+  const onError = useCallback((slot: string, message: string | undefined) => {
+    setCurrent((before) => {
+      if (before.get(slot) === message) return before;
+      const next = new Map(before);
+      if (message === undefined) next.delete(slot);
+      else next.set(slot, message);
+      return next;
+    });
   }, []);
 
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
@@ -48,6 +76,7 @@ export function UploadStep({ lang, view }: { lang: Lang; view: DraftView }): Rea
       setErrors(
         missing.map((file) => ({
           field: fieldIdOf(file.slot),
+          slot: file.slot,
           message: t(lang, 'upload.missing', { title: file.label[lang] }),
         })),
       );
@@ -60,11 +89,25 @@ export function UploadStep({ lang, view }: { lang: Lang; view: DraftView }): Rea
   return (
     <form id="rb-apply-form" tabIndex={-1} method="post" noValidate onSubmit={onSubmit}>
       {complete ? <Notice tone="success">{t(lang, 'upload.stepDone')}</Notice> : null}
-      <ErrorSummary lang={lang} errors={errors} />
+      <ErrorSummary
+        lang={lang}
+        errors={errors.map((error) => ({
+          field: error.field,
+          message: current.get(error.slot) ?? error.message,
+        }))}
+      />
       <FormSection
         lang={lang}
         id="rb-apply-section"
         title={title}
+        lead={
+          step === undefined || total === undefined
+            ? undefined
+            : t(lang, 'frame.stepOf', {
+                n: formatNumber(step, lang),
+                total: formatNumber(total, lang),
+              })
+        }
         primaryLabel={t(lang, 'apply.saveContinue')}
       >
         <div className="rb-uploads">
@@ -83,6 +126,7 @@ export function UploadStep({ lang, view }: { lang: Lang; view: DraftView }): Rea
               versionOf={versionOf}
               setVersion={setVersion}
               onChecked={onChecked}
+              onError={onError}
             />
           ))}
         </div>

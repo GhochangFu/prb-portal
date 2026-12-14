@@ -94,7 +94,13 @@ export function ApplyScreen({
     <ApplyFrame lang={lang} view={view} current={current} eligibility={rows}>
       <ApplyLive>
         {current === UPLOADS_STEP ? (
-          <UploadStep key={current} lang={lang} view={view} />
+          <UploadStep
+            key={current}
+            lang={lang}
+            view={view}
+            step={position.step}
+            total={position.total}
+          />
         ) : (
           <SectionForm
             key={current}
