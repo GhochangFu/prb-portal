@@ -1,8 +1,10 @@
 'use client';
 // The live region of the application page (R1-14 item gate, WCAG 4.1.3): 1 element with
 // role="status" that stays mounted while the sections change (it is outside the parts with a React
-// key). Its text is set after the change, so a screen reader reads it: "Draft saved at <time>",
-// "You saved each step ..." or "Your application changed in another window ...".
+// key). Its text is set after the change, so a screen reader reads it: "Draft saved at <time>" after
+// the save of the last step, or "Your application changed in another window ...". After the save of
+// another step the head of the new step card has the saved text (R1-59 W4: 1 visible text and 1
+// live region).
 //
 // After a save that goes to the next section, after the save of the last section, after a reload
 // of a "changed" answer and after a start, the button that had the focus is gone. The form of the
@@ -28,14 +30,25 @@ export const SECTION_HEADING_ID = 'rb-apply-section-title';
 
 interface Settle {
   message: string | undefined;
+  /** A save asked: the next step card shows its saved text after the mount (R1-59 P6). */
+  saved: boolean;
 }
 
 // The request of the part that is gone; the next form of a section takes it (1 time).
 let pending: Settle | undefined;
 
-/** Asks the form of the next section to take the focus and to announce the message. */
-export function requestSettle(message?: string): void {
-  pending = { message };
+/**
+ * Asks the form of the next section to take the focus and to announce the message. `saved` true:
+ * a save asks; the next step card shows its saved text after the mount (R1-59 P6), so that a screen
+ * reader reads the change of its live region.
+ */
+export function requestSettle(message?: string, saved = false): void {
+  pending = { message, saved };
+}
+
+/** true when a save asked for a settle that no form took yet. A read: it changes nothing. */
+export function savedSettlePending(): boolean {
+  return pending?.saved === true;
 }
 
 function takeSettle(): Settle | undefined {

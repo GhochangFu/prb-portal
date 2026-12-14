@@ -15,7 +15,7 @@ import {
 import type { ProfileSection } from '@prb/eligibility';
 import { t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { saveDraftSection } from '../../lib/candidate-api.client';
 import { focusSectionHeading, requestSettle, useAnnounce } from './ApplyLive';
@@ -68,6 +68,31 @@ function controlId(form: FormModel, fieldId: string): string {
   return field.type === 'date' ? `${field.id}-day` : field.id;
 }
 
+/**
+ * The errors that show: 1 for each field ID that is not '' (the first issue of the field, in the
+ * order of the check), and each issue with the field ID '' (R1-59 W6).
+ */
+export function shownErrorsOf(
+  lang: Lang,
+  form: FormModel,
+  issues: readonly FieldIssue[],
+): ShownError[] {
+  const seen = new Set<string>();
+  const shown: ShownError[] = [];
+  for (const issue of issues) {
+    if (issue.fieldId !== '') {
+      if (seen.has(issue.fieldId)) continue;
+      seen.add(issue.fieldId);
+    }
+    shown.push({
+      field: controlId(form, issue.fieldId),
+      fieldId: issue.fieldId,
+      message: fieldErrorText(lang, issue, form),
+    });
+  }
+  return shown;
+}
+
 export function useDraftSave(options: {
   lang: Lang;
   view: DraftView;
@@ -86,15 +111,12 @@ export function useDraftSave(options: {
     undefined,
   );
   const [busy, setBusy] = useState(false);
+  // true from the start of a run to its end: a second press in this time sends no second request
+  // (the state `busy` changes only at the next render).
+  const running = useRef(false);
 
   const show = (issues: readonly FieldIssue[]): void => {
-    setErrors(
-      issues.map((issue) => ({
-        field: controlId(view.form, issue.fieldId),
-        fieldId: issue.fieldId,
-        message: fieldErrorText(lang, issue, view.form),
-      })),
-    );
+    setErrors(shownErrorsOf(lang, view.form, issues));
   };
 
   /** The section after this one; after the last section the upload step (R1-15). */
@@ -103,7 +125,8 @@ export function useDraftSave(options: {
     return ids[ids.indexOf(sectionId) + 1] ?? UPLOADS_STEP;
   };
 
-  const run = async (form: HTMLFormElement): Promise<void> => {
+  /** true when the page goes to another step: the form then stays busy. */
+  const run = async (form: HTMLFormElement): Promise<boolean> => {
     // The old errors go first, in their own render: the error summary then mounts again and
     // takes the focus, also when the new errors have the same number.
     flushSync(() => {
@@ -115,7 +138,7 @@ export function useDraftSave(options: {
     const checked = checkSection(rules, sectionId, values, view.values, profileOf(view));
     if (checked.issues.length > 0) {
       show(checked.issues);
-      return;
+      return false;
     }
     setBusy(true);
     const result = await saveDraftSection(view.driveCode, sectionId, {
@@ -126,22 +149,31 @@ export function useDraftSave(options: {
       case 'saved': {
         const next = nextSection();
         const saved = result.view;
-        const message = saved.sections.every((section) => section.state === 'complete')
-          ? t(lang, 'apply.allSaved')
-          : saved.savedAt === null
+        const message =
+          saved.savedAt === null
             ? undefined
             : t(lang, 'apply.savedAt', { time: savedTimeOf(saved.savedAt, lang) });
         if (next === sectionId && saved.version === view.version) {
           // The same section with the same version: no form mounts again.
           focusSectionHeading();
           if (message !== undefined) announce(message);
+          router.push(sectionHref(view.driveCode, next, lang));
+          router.refresh();
+          break;
+        }
+        // The form of the next step takes the focus (useSettleOnMount).
+        if (next === UPLOADS_STEP) {
+          // The upload step has no step card: the live region of the page reads the saved text.
+          requestSettle(message, false);
         } else {
-          // The form of the section that comes takes the focus and announces the message.
-          requestSettle(message);
+          // The step card of the next step shows the saved text in its head (W4).
+          requestSettle(undefined, true);
         }
         router.push(sectionHref(view.driveCode, next, lang));
         router.refresh();
-        break;
+        // The page goes to the next step: this form stays busy and sends nothing more, so a
+        // double press sends 1 request (TC-R1-59-33).
+        return true;
       }
       case 'invalid':
         show(result.fields);
@@ -162,7 +194,7 @@ export function useDraftSave(options: {
         break;
       case 'unauthorized':
         window.location.assign(applyLogInHref(view.driveCode, lang));
-        return;
+        return true;
       case 'too_large':
         // The answers together are larger than the size limit of a draft (R1-14 review).
         setNotice('too_large');
@@ -176,6 +208,7 @@ export function useDraftSave(options: {
         break;
     }
     setBusy(false);
+    return false;
   };
 
   return {
@@ -185,8 +218,16 @@ export function useDraftSave(options: {
     busy,
     errorOf: (fieldId) => errors.find((error) => error.fieldId === fieldId)?.message,
     submit: (form) => {
-      if (busy) return;
-      void run(form);
+      if (busy || running.current) return;
+      running.current = true;
+      void run(form).then(
+        (navigating) => {
+          if (!navigating) running.current = false;
+        },
+        () => {
+          running.current = false;
+        },
+      );
     },
   };
 }

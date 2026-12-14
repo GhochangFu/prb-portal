@@ -50,7 +50,7 @@ function puts(page: Page): Request[] {
 async function isBefore(first: Locator, second: Locator): Promise<boolean> {
   const handle = await second.elementHandle();
   return first.evaluate(
-    (a, b) => b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
     handle,
   );
 }
