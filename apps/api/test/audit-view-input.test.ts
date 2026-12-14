@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AuditReadDatabases } from '../src/audit-view/audit-databases.js';
 import { encodeCursor } from '../src/duplicate/cursor.js';
 import { EVENTS, R4, ids, useAuditViewWorld, type AuditViewWorld } from './audit-view-world.js';
+import { expectNotInText } from './helpers.js';
 import { expectError, records, type ApiApp } from './staff-world.js';
 
 const world = useAuditViewWorld();
@@ -24,7 +25,7 @@ function expectNoSqlError(m: ApiApp): void {
       false,
     );
   }
-  expect(m.logs.text).not.toContain('42601');
+  expectNotInText(m.logs.text, '42601');
   expect(m.logs.text).not.toContain('syntax error');
 }
 
