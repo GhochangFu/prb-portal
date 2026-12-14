@@ -24,7 +24,6 @@ import {
   withAudit,
   type AuditChainStatus,
   type AuditChangeFilter,
-  type AuditChangeOperation,
   type AuditChangeRow,
   type AuditContext,
   type AuditEventFilter,
@@ -46,10 +45,7 @@ import {
   type AuditViewFilter,
 } from './filter.js';
 import { jsonObjectText } from './json-body.js';
-
-const EVENT_OBJECT = 'audit_event';
-const CHANGE_OBJECT = 'audit_change';
-const CHAIN_OBJECT = 'audit_chain';
+import { CHAIN_OBJECT, CHANGE_OBJECT, EVENT_OBJECT, millisOf, noWork } from './shared.js';
 
 export interface AuditCall {
   actor: StaffAccount;
@@ -67,18 +63,8 @@ class DriveUnavailable extends Error {
   }
 }
 
-// The work of a read event: no data change.
-function noWork(): Promise<void> {
-  return Promise.resolve();
-}
-
 function driveNotFound(): CodedHttpException {
   return new CodedHttpException(404, 'drive_not_found');
-}
-
-// The time with 3 decimals (cut) of a text with 6 decimals.
-function millisOf(recordedAt: string): string {
-  return `${recordedAt.slice(0, 23)}Z`;
 }
 
 export function eventFilterOf(filter: AuditViewFilter): AuditEventFilter {
@@ -100,8 +86,7 @@ export function changeFilterOf(filter: AuditViewFilter): AuditChangeFilter {
     actorId: filter.actorId,
     actorRole: filter.actorRole,
     tableName: filter.tableName,
-    // The filter parser allows only the 4 operations.
-    operation: filter.operation as AuditChangeOperation | null,
+    operation: filter.operation,
     rowId: filter.rowId,
   };
 }

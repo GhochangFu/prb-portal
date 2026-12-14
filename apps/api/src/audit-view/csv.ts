@@ -3,6 +3,7 @@
 // RFC 4180 rule: a cell with , " CR or LF goes into "…" and each " becomes "". Each line ends with
 // CRLF. A null value and the empty text give an empty cell.
 import type { AuditChangeDetail, AuditEventDetail } from '@prb/audit';
+import { millisOf } from './shared.js';
 
 export const CSV_BOM = '﻿';
 
@@ -68,15 +69,10 @@ export function csvLine(cells: readonly (string | null)[]): string {
   return `${cells.map(csvCell).join(',')}\r\n`;
 }
 
-// 'YYYY-MM-DDTHH:MM:SS.ffffffZ' to 3 decimals (cut, not rounded) and Z.
-function millisecondTime(recordedAt: string): string {
-  return `${recordedAt.slice(0, 23)}Z`;
-}
-
 export function eventCsvLine(row: AuditEventDetail, database: string): string {
   return csvLine([
     row.id,
-    millisecondTime(row.recordedAt),
+    millisOf(row.recordedAt),
     database,
     row.actorId,
     row.actorRole,
@@ -96,7 +92,7 @@ export function eventCsvLine(row: AuditEventDetail, database: string): string {
 export function changeCsvLine(row: AuditChangeDetail, database: string): string {
   return csvLine([
     row.id,
-    millisecondTime(row.recordedAt),
+    millisOf(row.recordedAt),
     database,
     row.dbUser,
     row.actorId,

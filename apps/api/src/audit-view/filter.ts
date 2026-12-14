@@ -2,7 +2,12 @@
 // raw query (req.query). A bad query gives null, and the route answers 400 bad_request with no
 // detail: an unknown key, a value that is not 1 text (an array or an object), or a value outside
 // its rule. No file of this folder that is pure imports NestJS or a database.
-import { ACTOR_ROLES, type ActorRole } from '@prb/audit';
+import {
+  ACTOR_ROLES,
+  AUDIT_CHANGE_OPERATIONS,
+  type ActorRole,
+  type AuditChangeOperation,
+} from '@prb/audit';
 import { decodeAuditCursor, filterDigest } from './cursor.js';
 
 export const AUDIT_PAGE_DEFAULT = 50;
@@ -25,7 +30,7 @@ export interface AuditViewFilter {
   objectType: string | null; // source event
   objectId: string | null; // source event, only with objectType
   tableName: string | null; // source change
-  operation: string | null; // source change
+  operation: AuditChangeOperation | null; // source change
   rowId: string | null; // source change, only with tableName
 }
 
@@ -45,7 +50,6 @@ const LIMIT_PATTERN = /^[1-9]\d{0,2}$/;
 const EVENT_ID_PATTERN = /^[1-9]\d{0,18}$/;
 // eslint-disable-next-line no-control-regex -- the rule refuses each control character
 const CONTROL = /[\u0000-\u001f\u007f]/;
-const OPERATIONS: readonly string[] = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'];
 const MAX_EVENT_ID = 9223372036854775807n;
 const FREE_TEXT_MAX = 200;
 
@@ -178,8 +182,12 @@ function parseFilter(texts: Map<string, string>, now: Date): AuditViewFilter | n
 
   const tableName = get('tableName') ?? null;
   if (tableName !== null && !TABLE_NAME_PATTERN.test(tableName)) return null;
-  const operation = get('operation') ?? null;
-  if (operation !== null && !OPERATIONS.includes(operation)) return null;
+  const operationText = get('operation') ?? null;
+  const operation =
+    operationText === null
+      ? null
+      : (AUDIT_CHANGE_OPERATIONS.find((one) => one === operationText) ?? null);
+  if (operationText !== null && operation === null) return null;
   const rowIdText = get('rowId');
   if (rowIdText !== undefined && tableName === null) return null;
   const rowId = rowIdText === undefined ? null : freeText(rowIdText);

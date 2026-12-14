@@ -46,11 +46,9 @@ import {
   parseExportQuery,
   type AuditViewFilter,
 } from './filter.js';
+import { CHANGE_OBJECT, EVENT_OBJECT, noWork } from './shared.js';
 
 export const AUDIT_EXPORT_BATCH = 1000;
-
-const EVENT_OBJECT = 'audit_event';
-const CHANGE_OBJECT = 'audit_change';
 
 // 1 batch of the export: the CSV lines, the count of the rows and the position of the last row.
 interface ExportBatch {
@@ -103,11 +101,6 @@ function changePlan(filter: AuditViewFilter): ExportPlan {
         changeCsvLine(row, filter.db),
       ),
   };
-}
-
-// The work of the export event: no data change.
-function noWork(): Promise<void> {
-  return Promise.resolve();
 }
 
 // True when the response can take no more bytes: the client has gone (close), or the response
