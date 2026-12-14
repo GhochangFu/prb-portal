@@ -333,6 +333,71 @@ export function validFormValues(params: URLSearchParams): AuditFormValues {
   return formOf(texts).page.values;
 }
 
+/** A field of the filter form (its name and the id of its control). */
+export type AuditFormField = keyof AuditFormValues;
+
+// The field of the form of each key of a console URL (limit and cursor have no field).
+const PAGE_KEY_FIELD: Record<PageKey, AuditFormField | null> = {
+  db: 'db',
+  from: 'fromIst',
+  to: 'toIst',
+  actorId: 'actorId',
+  actorRole: 'actorRole',
+  action: 'action',
+  objectType: 'objectType',
+  objectId: 'objectId',
+  source: 'source',
+  limit: null,
+  cursor: null,
+};
+
+/**
+ * The field of the first bad key of a console URL, in the order of the form. null: the URL is
+ * valid, a key has 2 or more values, or the bad key has no field (limit, cursor).
+ */
+export function badQueryField(params: URLSearchParams): AuditFormField | null {
+  const texts = pageTexts(params);
+  if (texts === null) return null;
+  const [first] = formOf(texts).bad;
+  return first === undefined ? null : PAGE_KEY_FIELD[first];
+}
+
+// The field of the form of each parameter of the admin group (D12: source change sends Action as
+// operation, Object type as tableName and Object ID as rowId).
+const API_PARAM_FIELD = new Map<string, AuditFormField>([
+  ['db', 'db'],
+  ['from', 'fromIst'],
+  ['to', 'toIst'],
+  ['actorId', 'actorId'],
+  ['actorRole', 'actorRole'],
+  ['action', 'action'],
+  ['objectType', 'objectType'],
+  ['objectId', 'objectId'],
+  ['operation', 'action'],
+  ['tableName', 'objectType'],
+  ['rowId', 'objectId'],
+  ['source', 'source'],
+]);
+
+/** The field of the form of the parameter that a 400 of the admin group names. null: none. */
+export function apiQueryField(name: string | undefined): AuditFormField | null {
+  return name === undefined ? null : (API_PARAM_FIELD.get(name) ?? null);
+}
+
+/**
+ * The errors of a bad filter: for a known field, the summary links to it and the field shows the
+ * message; for no known field, 1 general message (it links to the first field) and no field marked.
+ */
+export function badFilterErrors(field: AuditFormField | null): {
+  summary: { field: string; message: string }[];
+  form: { field: string; message: string }[];
+} {
+  if (field === null)
+    return { summary: [{ field: 'db', message: AUDIT_TEXT.badFilter }], form: [] };
+  const errors = [{ field, message: AUDIT_TEXT.badFilter }];
+  return { summary: errors, form: errors };
+}
+
 /**
  * The query for the admin group. Source change sends Action as operation, Object type as tableName
  * and Object ID as rowId (planner decision D12).

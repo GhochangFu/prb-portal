@@ -378,7 +378,11 @@ export const AUDIT_TEXT = {
   rowKey: 'Row key',
   viewEvent: (id: string) => `View event ${id}`,
   viewChange: (id: string) => `View change ${id}`,
-  shown: (count: number) => (count === 1 ? '1 event shown.' : `${String(count)} events shown.`),
+  shown: (count: number, source: 'event' | 'change') => {
+    const [one, many] =
+      source === 'change' ? ['database change', 'database changes'] : ['event', 'events'];
+    return `${String(count)} ${count === 1 ? one : many} shown.`;
+  },
   emptyTitle: 'No audit events',
   emptyBody: 'No audit events match these filters.',
   cannotShow: 'The audit log cannot be shown now. Try again later.',

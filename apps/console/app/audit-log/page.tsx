@@ -15,16 +15,20 @@ import { FocusHeading } from '../../components/audit/FocusHeading';
 import { getAuditEvents, type AuditListAnswer, type AuditLoaded } from '../../lib/admin-api.server';
 import {
   EMPTY_FORM,
+  apiQueryField,
   auditApiQuery,
   auditLinkQuery,
   auditNoticeOf,
   auditPageQuery,
+  badFilterErrors,
+  badQueryField,
   canExport,
   queryText,
   queryToIstInput,
   readAuditPageQuery,
   validFormValues,
   validateAuditForm,
+  type AuditFormField,
   type AuditFormValues,
   type AuditPageQuery,
 } from '../../lib/audit-view';
@@ -49,7 +53,7 @@ const FORM_FIELDS = [
 type ListState =
   | { kind: 'redirect'; to: string }
   | { kind: 'form-errors'; values: AuditFormValues; errors: { field: string; message: string }[] }
-  | { kind: 'bad-query'; values: AuditFormValues }
+  | { kind: 'bad-query'; values: AuditFormValues; field: AuditFormField | null }
   | { kind: 'loaded'; page: AuditPageQuery; call: PageCall; loaded: AuditLoaded<AuditListAnswer> };
 
 function paramsOf(query: SearchParams): URLSearchParams {
@@ -87,7 +91,9 @@ const readState = cache(async (key: string): Promise<ListState> => {
     };
   }
   const page = readAuditPageQuery(params);
-  if (page === null) return { kind: 'bad-query', values: validFormValues(params) };
+  if (page === null) {
+    return { kind: 'bad-query', values: validFormValues(params), field: badQueryField(params) };
+  }
   const call = await pageCall(withQuery(PATH, queryText(auditLinkQuery(page, null, page))));
   const loaded = await getAuditEvents(call.token, call.forward, auditApiQuery(page));
   return { kind: 'loaded', page, call, loaded };
@@ -129,7 +135,7 @@ function Results({
   return (
     <section aria-labelledby="results">
       <FocusHeading id="results">{AUDIT_TEXT.resultsHeading}</FocusHeading>
-      <p role="status">{AUDIT_TEXT.shown(items.length)}</p>
+      <p role="status">{AUDIT_TEXT.shown(items.length, page.values.source)}</p>
       {items.length === 0 ? (
         <EmptyState title={AUDIT_TEXT.emptyTitle} body={AUDIT_TEXT.emptyBody} />
       ) : (
@@ -160,8 +166,6 @@ export default async function AuditLogPage({
       {notice === undefined ? null : <AuditNotice notice={notice} />}
     </>
   );
-  const badFilter = [{ field: 'db', message: AUDIT_TEXT.badFilter }];
-
   if (state.kind === 'form-errors') {
     return (
       <>
@@ -176,14 +180,16 @@ export default async function AuditLogPage({
     );
   }
   if (state.kind === 'bad-query') {
+    // The summary links to the first bad key of the URL (a general message when it has no field).
+    const bad = badFilterErrors(state.field);
     return (
       <>
         {header}
-        <ErrorSummary errors={badFilter} />
+        <ErrorSummary errors={bad.summary} />
         <AuditFilterForm
           values={state.values}
           databases={knownDatabases(state.values)}
-          errors={[]}
+          errors={bad.form}
         />
       </>
     );
@@ -197,10 +203,13 @@ export default async function AuditLogPage({
   if (loaded.status === 'forbidden') forbidden();
   if (loaded.status === 'not_found') notFound();
   if (loaded.status !== 'ok') {
+    // A 400: the field of the parameter that the admin group names (a general message for none).
+    const bad =
+      loaded.status === 'bad_request' ? badFilterErrors(apiQueryField(loaded.field)) : undefined;
     return (
       <>
         {header}
-        {loaded.status === 'bad_request' ? <ErrorSummary errors={badFilter} /> : null}
+        {bad === undefined ? null : <ErrorSummary errors={bad.summary} />}
         {loaded.status === 'database_unavailable' ? (
           <Notice tone="danger" announce>
             {AUDIT_TEXT.driveUnavailable(values.db)}
@@ -212,7 +221,11 @@ export default async function AuditLogPage({
             <p>{AUDIT_TEXT.requestId(call.forward.requestId)}</p>
           </Notice>
         ) : null}
-        <AuditFilterForm values={values} databases={knownDatabases(values)} errors={[]} />
+        <AuditFilterForm
+          values={values}
+          databases={knownDatabases(values)}
+          errors={bad?.form ?? []}
+        />
       </>
     );
   }

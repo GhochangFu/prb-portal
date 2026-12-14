@@ -362,7 +362,8 @@ export async function act(
 export type AuditLoaded<T> =
   | Exclude<Loaded<T>, { status: 'not_found' }>
   | { status: 'not_found'; code: 'drive_not_found' | 'audit_event_not_found' | null }
-  | { status: 'bad_request' }
+  /** field: the parameter that the admin group names, when it names one. */
+  | { status: 'bad_request'; field?: string }
   | { status: 'database_unavailable' };
 
 /**
@@ -466,11 +467,15 @@ function withQuery(path: string, query: URLSearchParams): string {
 }
 
 // The code of an error body { error }, or null.
-async function errorCode(res: Response): Promise<string | null> {
+// The error code and the parameter that an error answer names (null: none).
+async function errorBody(res: Response): Promise<{ code: string | null; field: string | null }> {
   const body: unknown = await res.json().catch(() => null);
-  if (typeof body !== 'object' || body === null) return null;
-  const { error } = body as { error?: unknown };
-  return typeof error === 'string' ? error : null;
+  if (typeof body !== 'object' || body === null) return { code: null, field: null };
+  const { error, field } = body as { error?: unknown; field?: unknown };
+  return {
+    code: typeof error === 'string' ? error : null,
+    field: typeof field === 'string' ? field : null,
+  };
 }
 
 function logUnavailable(forward: Forward, path: string, detail: Record<string, unknown>): void {
@@ -503,8 +508,9 @@ async function loadAudit<T>(
     logUnavailable(forward, path, { status: 200, body: 'unreadable' });
     return { status: 'unavailable' };
   }
-  const code = await errorCode(res);
-  if (res.status === 400) return { status: 'bad_request' };
+  const { code, field } = await errorBody(res);
+  if (res.status === 400)
+    return field === null ? { status: 'bad_request' } : { status: 'bad_request', field };
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status === 403) return { status: 'forbidden' };
   if (res.status === 404) {
