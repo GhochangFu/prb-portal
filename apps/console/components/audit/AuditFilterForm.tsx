@@ -13,6 +13,7 @@ import {
 } from '../../lib/audit-view';
 import { AUDIT_TEXT } from '../../lib/messages';
 import { ExportLink } from './ExportLink';
+import './audit-form.css';
 
 type FieldName = keyof AuditFormValues;
 
@@ -95,7 +96,7 @@ export function AuditFilterForm({
     <Field name={name} label={label} error={errorOf(name)}>
       {(describedBy) => (
         <input
-          className="rb-input rb-w-md"
+          className="rb-input rb-w-md audit-time"
           id={name}
           name={name}
           type="datetime-local"

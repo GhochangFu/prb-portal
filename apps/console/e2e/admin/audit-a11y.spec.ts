@@ -138,7 +138,10 @@ test('TC-R1-28-83: each step works with the keyboard alone', async ({ page, worl
 
   // The Tab order of /audit-log, with a page size of 2 so that "Next page" shows.
   await page.goto('/audit-log?limit=2');
-  const order = await pressTo(page, 'Tab', 'Next page');
+  // A datetime-local field has 1 Tab stop for each of its parts: 1 name for each field.
+  const order = (await pressTo(page, 'Tab', 'Next page')).filter(
+    (name, i, all) => i === 0 || name !== all[i - 1],
+  );
   expect(order[0]).toBe('Skip to main content');
   const nav = ['Dashboard', 'Drive configuration', 'Audit log'].map((name) => order.indexOf(name));
   expect(nav.every((index, i) => index > 0 && (i === 0 || index > (nav[i - 1] ?? 0)))).toBe(true);
