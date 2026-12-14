@@ -449,9 +449,11 @@ describe('the upload step', () => {
       'blob:test',
     );
     // After the confirmed crop, the focus goes back to the choose button ("Replace" now).
-    expect(document.activeElement).toBe(
-      box(view.container, 'photo').querySelector('input[type="file"]'),
-    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        box(view.container, 'photo').querySelector('input[type="file"]'),
+      );
+    });
     // A JPEG that does not fit the limits: the text, no request.
     requestUploadLink.mockClear();
     jpegSize = () => 9000;
@@ -532,7 +534,10 @@ describe('the upload step', () => {
     });
     expect(upload(view.container, DOCUMENT.slot).querySelector('.rb-error-msg')).toBeNull();
     expect(chooserOf(view.container, DOCUMENT.slot).hasAttribute('aria-invalid')).toBe(false);
-    expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+    // The focus comes back to the chooser a moment after the state is "done".
+    await waitFor(() => {
+      expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
+    });
     expect(
       Array.from(view.container.querySelectorAll('.rb-errsum a')).map((a) => a.textContent),
     ).toEqual(['Add: Photograph', 'Add: Signature', 'Add: Madhyamik admit card']);
@@ -829,9 +834,11 @@ describe('the crop dialog', () => {
     await waitFor(() => {
       expect(view.container.querySelector('dialog')).toBeNull();
     });
-    expect(document.activeElement).toBe(
-      box(view.container, 'photo').querySelector('input[type="file"]'),
-    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        box(view.container, 'photo').querySelector('input[type="file"]'),
+      );
+    });
     expect(requestUploadLink).not.toHaveBeenCalled();
   });
 });
