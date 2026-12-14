@@ -119,3 +119,44 @@ test('defect 1: with a 20 px browser font, Log out stays on the bar from 1280 to
   }
   await cdp.detach();
 });
+
+test('finding 7: a field of span 2 makes no extra column when only 1 column fits', async ({
+  page,
+}) => {
+  // A+ and a 20 px browser font: at 1200 to 1300 px the step card of layout-a holds only 1 column
+  // of 15rem. A span of 2 there must not make an implicit column that is narrower than 15rem.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
+  for (const fixture of ['field-grid', 'layout-a']) {
+    for (const width of [1200, 1250, 1300]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, fixture, { lang: 'en', size: '120' });
+      const label = `${fixture} ${String(width)} px`;
+      const grids = await page.locator('.rb-fieldgrid').evaluateAll((elements) =>
+        elements.map((grid) => {
+          const box = grid.getBoundingClientRect();
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const tracks = getComputedStyle(grid)
+            .gridTemplateColumns.split(' ')
+            .map((track) => parseFloat(track));
+          const outside = Array.from(grid.children).filter(
+            (child) => child.getBoundingClientRect().right > box.right + 0.5,
+          ).length;
+          return {
+            narrowest: Math.min(...tracks),
+            colMin: Math.min(15 * rem, box.width),
+            outside,
+            scroll: grid.scrollWidth - grid.clientWidth,
+          };
+        }),
+      );
+      expect(grids.length, label).toBeGreaterThan(0);
+      for (const grid of grids) {
+        expect(grid.narrowest, label).toBeGreaterThanOrEqual(grid.colMin - 1.5);
+        expect(grid.outside, label).toBe(0);
+        expect(grid.scroll, label).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+  await cdp.detach();
+});
