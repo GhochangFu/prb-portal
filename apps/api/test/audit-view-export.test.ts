@@ -1,10 +1,11 @@
 // The CSV export of the audit log (R1-28, design §14, §11.2 item 8): the file of the filtered list,
 // the formula rule, the row limit, the drive databases, and the export event that commits before
 // the first byte.
+import type { IncomingMessage } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import type request from 'supertest';
 import { EVENT_CSV_HEADER, csvFileStart } from '../src/audit-view/csv.js';
-import { BOM, csvIds, dataRows, openGet, rawGet } from './audit-csv.js';
+import { BOM, csvIds, dataRows, openGet, rawGet, sleep } from './audit-csv.js';
 import {
   EVENTS,
   EXPORT,
@@ -234,7 +235,36 @@ describe('the CSV export of the audit log', () => {
         headers: full.headers,
       } as unknown as request.Response);
 
-      const res = await openGet(server.origin, path, cookie);
+      // A lock on audit_event holds the insert of the second audit.export: while the insert
+      // waits, no byte of the answer (not even the status line) arrives.
+      const answer = { got: false };
+      let opened: Promise<IncomingMessage> | undefined;
+      await w.central(async (c) => {
+        await c.query('begin');
+        await c.query('lock table public.audit_event in share mode');
+        opened = openGet(server.origin, path, cookie);
+        opened.then(
+          () => {
+            answer.got = true;
+          },
+          () => undefined,
+        );
+        let waiting = 0;
+        for (let i = 0; i < 100 && waiting === 0; i += 1) {
+          await sleep(50);
+          const result = await c.query<{ n: number }>(
+            "select count(*)::int as n from pg_stat_activity where usename = 'prb_app' and wait_event_type = 'Lock'",
+          );
+          waiting = result.rows[0]?.n ?? 0;
+        }
+        expect(waiting).toBe(1);
+        await sleep(300);
+        expect(answer.got).toBe(false);
+        expect(await exportEvents(w)).toHaveLength(1);
+        await c.query('commit');
+      });
+      if (opened === undefined) throw new Error('no request');
+      const res = await opened;
       expect(res.statusCode).toBe(200);
       const atFirstByte = await new Promise<Row[]>((resolve, reject) => {
         res.once('data', () => {
