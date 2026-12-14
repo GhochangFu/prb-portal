@@ -204,6 +204,7 @@ export interface StaffWorld {
     modules?: Type[];
     hasher?: StaffAppOptions['hasher'];
     telemetry?: Telemetry;
+    auditTimeouts?: StaffAppOptions['auditTimeouts'];
   }): Promise<ApiApp>;
   // The accounts of the test-case file, with insertStaffAccount, updateStaffPassword (mustChange
   // false, or the change), setTotpSecret, enableTotp and insertGrant in withAudit (a system context
@@ -626,6 +627,9 @@ export function useStaffWorld(options: { drives?: string[] } = {}): () => StaffW
           staff: {
             now,
             ...(options.hasher === undefined ? {} : { hasher: options.hasher }),
+            ...(options.auditTimeouts === undefined
+              ? {}
+              : { auditTimeouts: options.auditTimeouts }),
           },
         });
         try {

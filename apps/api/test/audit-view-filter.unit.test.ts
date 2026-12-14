@@ -68,6 +68,22 @@ describe('the filter parser of the audit view', () => {
     ]) {
       expect(list({ to: TO, from }), from).toBeNull();
     }
+    // R1-28 gate: a time before 0001-01-01T00:00Z (after the offset) gives null (PostgreSQL has
+    // no year 0).
+    for (const [from, to] of [
+      ['0000-01-01T00:00Z', '0000-01-02T00:00Z'],
+      ['0000-12-31T23:59:59.999Z', '0001-01-01T01:00Z'],
+      ['0001-01-01T00:00+05:30', '0001-01-01T12:00+05:30'],
+      ['0001-01-01T00:00:00.000+00:01', '0001-01-02T00:00Z'],
+    ] as const) {
+      expect(list({ from, to }), from).toBeNull();
+    }
+    expect(
+      filterOf({ from: '0001-01-01T00:00Z', to: '0001-01-02T00:00Z' }).from.toISOString(),
+    ).toBe('0001-01-01T00:00:00.000Z');
+    expect(
+      filterOf({ from: '0001-01-01T00:00-05:30', to: '0001-01-02T00:00Z' }).from.toISOString(),
+    ).toBe('0001-01-01T05:30:00.000Z');
     // A leap day.
     expect(list({ from: '2028-02-29T00:00Z', to: '2028-02-29T01:00Z' })).not.toBeNull();
     expect(list({ from: '2027-02-29T00:00Z', to: '2027-02-29T01:00Z' })).toBeNull();

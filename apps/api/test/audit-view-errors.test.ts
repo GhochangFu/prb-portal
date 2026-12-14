@@ -2,12 +2,15 @@
 // drive database that does not answer, a refused or failed read with no audit event, a read with
 // no audit event gives no data, and no log line has an audit value.
 import { describe, expect, it } from 'vitest';
+import type pg from 'pg';
 import {
+  CENTRAL_DB,
   CHAINS,
   EVENTS,
   EXPORT,
   R4,
   SEQUENCE_FLOOR,
+  databaseOf,
   useAuditViewWorld,
   type AuditViewWorld,
 } from './audit-view-world.js';
@@ -29,7 +32,103 @@ async function readActions(w: AuditViewWorld): Promise<string[]> {
     .filter((action) => action.startsWith('audit.'));
 }
 
+// A superuser session that holds an access exclusive lock on public.audit_event of the database
+// until release (a read of the table waits for it).
+async function lockAuditEvent(
+  w: AuditViewWorld,
+  database: string,
+): Promise<{ client: pg.Client; release(): Promise<void> }> {
+  const client = await w.pg.admin(database);
+  await client.query('begin');
+  await client.query('lock table public.audit_event in access exclusive mode');
+  let released = false;
+  return {
+    client,
+    async release() {
+      if (released) return;
+      released = true;
+      try {
+        await client.query('rollback');
+      } finally {
+        await client.end();
+      }
+    },
+  };
+}
+
+// The answer of the request, or (when it has not come after waitMs) the release of the locks and
+// then the answer: a read with no statement limit does not hang the test.
+async function answerOrRelease<T>(
+  pending: PromiseLike<T>,
+  waitMs: number,
+  release: () => Promise<void>,
+): Promise<T> {
+  const settled = Promise.resolve(pending);
+  const timer = new Promise<'waiting'>((resolve) => {
+    setTimeout(() => {
+      resolve('waiting');
+    }, waitMs);
+  });
+  if ((await Promise.race([settled, timer])) === 'waiting') await release();
+  return settled;
+}
+
 describe('the error cases of the audit routes', () => {
+  it('R1-28 gate: a read that passes its statement limit gives 503, 1 log line, and its connection is free again', async () => {
+    const w = world();
+    await w.seedAE();
+    // A lowered limit (the test option): 300 ms for a read, 600 ms for a statement of the export.
+    const m = await w.m({ auditTimeouts: { readMs: 300, exportMs: 600 } });
+    const cookie = await w.login(m, await w.account('SA1'));
+    const central = await lockAuditEvent(w, CENTRAL_DB);
+    const drive = await lockAuditEvent(w, databaseOf('kpsi26'));
+    const release = async (): Promise<void> => {
+      await central.release();
+      await drive.release();
+    };
+    // More reads than the connections of each pool (4 central, 2 drive): a connection of a read
+    // that timed out is free for the next read.
+    const paths = [
+      ...Array.from({ length: 5 }, () => `${EVENTS}?${R4}`),
+      `${EVENTS}/102`,
+      `${EXPORT}?${R4}`,
+      ...Array.from({ length: 3 }, () => `${EVENTS}?db=kpsi26&${R4}`),
+      `${EVENTS}/1?db=kpsi26`,
+    ];
+    try {
+      for (const path of paths) {
+        const started = Date.now();
+        const res = await answerOrRelease(m.send('get', path, { cookie }), 5000, release);
+        expect(Date.now() - started, path).toBeLessThan(5000);
+        expectError(res, 503, 'audit_database_unavailable');
+        for (const word of ['statement', 'timeout', '57014', 'canceling']) {
+          expect(res.text, `${path} ${word}`).not.toContain(word);
+        }
+        expect(res.headers['content-disposition']).toBeUndefined();
+        const own = records(m).filter((line) => line.requestId === res.headers['x-request-id']);
+        expect(
+          own.filter((line) => line.event === 'audit_view_statement_timeout'),
+          path,
+        ).toHaveLength(1);
+        expect(own.filter((line) => line.event === 'audit_view_read_error'), path).toEqual([]);
+      }
+      // No query of the audit read pools is still running on the servers.
+      for (const lock of [central, drive]) {
+        const running = await lock.client.query<{ n: string }>(
+          "select count(*)::text as n from pg_catalog.pg_stat_activity where usename = 'prb_app' and state <> 'idle' and pid <> pg_catalog.pg_backend_pid()",
+        );
+        expect(running.rows[0]?.n).toBe('0');
+      }
+    } finally {
+      await release();
+    }
+    expect(await readActions(w)).toEqual([]);
+    for (const path of [`${EVENTS}?${R4}`, `${EVENTS}?db=kpsi26&${R4}`, `${EXPORT}?${R4}`]) {
+      const res = await m.send('get', path, { cookie });
+      expect(res.status, path).toBe(200);
+    }
+  }, 120_000);
+
   it('TC-R1-28-06: a PRB admin reads the audit log and cannot export it', async () => {
     const w = world();
     await w.seedAE();
