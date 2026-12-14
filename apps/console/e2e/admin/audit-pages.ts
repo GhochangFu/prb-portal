@@ -15,11 +15,14 @@ export function field(page: Page, label: string): Locator {
   return page.getByLabel(label, { exact: true });
 }
 
+/** The "View event <id>" links of the list (to wait for them with toHaveText([...])). */
+export function eventLinkItems(page: Page): Locator {
+  return page.getByRole('link', { name: /^View event \d+$/ });
+}
+
 /** The names of the "View event <id>" links of the list, in their order. */
 export async function eventLinks(page: Page): Promise<string[]> {
-  return (await page.getByRole('link', { name: /^View event \d+$/ }).allInnerTexts()).map((text) =>
-    text.trim(),
-  );
+  return (await eventLinkItems(page).allInnerTexts()).map((text) => text.trim());
 }
 
 /** The table of the old and new values of the detail page (the region that the h2 names). */

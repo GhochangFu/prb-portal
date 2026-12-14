@@ -3,6 +3,7 @@
 // no session goes to the sign-in page, and the read events have the address and the device of the
 // browser. Each test starts with audit.reset() and ends with it too (audit-world.ts).
 import type { APIRequestContext, APIResponse } from '@playwright/test';
+import { expectNotInText } from '../helpers';
 import { auditWorld } from './audit-world';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, NEXT_PORT, UA } from './ports';
@@ -198,6 +199,6 @@ test('TC-R1-28-89: the read events have the IP address and the device of the bro
   expect(await world.auditCounts()).toEqual(counts);
   expect((await world.mRequests()).some((line) => line.status === 500)).toBe(false);
   const logs = JSON.stringify(await world.mLog()) + (await world.consoleLog()).join('\n');
-  expect(logs).not.toContain('42601');
-  expect(logs).not.toContain('syntax error');
+  expectNotInText(logs, '42601');
+  expectNotInText(logs, 'syntax error');
 });

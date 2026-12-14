@@ -95,7 +95,7 @@ test('TC-R1-28-80: the chain status page', async ({ page, world }) => {
 
   await page.goto('/audit-log/chains');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Audit chain status');
-  expect(await page.title()).toBe('Audit chain status – WBPRB Admin Console');
+  await expect(page).toHaveTitle('Audit chain status – WBPRB Admin Console');
   const { head, rows } = await tableTexts(tableOf(page, 'Audit chains'));
   expect(head).toEqual(['Database', 'Table', 'Last anchor', 'Last check', 'Result', 'Reason']);
   expect(rows.map((row) => [row[0], row[1]])).toEqual([

@@ -20,6 +20,23 @@ test.afterEach(async ({ world }) => {
   await auditWorld(world).reset();
 });
 
+// The time to wait after the first download for a second one: a second activation that the guard of
+// the control lets through starts its download well within this time.
+const SECOND_DOWNLOAD_WAIT_MS = 2_000;
+
+// Waits until React has hydrated the "Export CSV" link: before the hydration a click has no guard.
+async function waitForHydration(page: Page): Promise<void> {
+  const link = page.getByRole('link', { name: 'Export CSV' });
+  await expect(link).toBeVisible();
+  await expect
+    .poll(() =>
+      link.evaluate((element) =>
+        Object.keys(element).some((key) => key.startsWith('__reactProps')),
+      ),
+    )
+    .toBe(true);
+}
+
 async function bytesOf(download: Download): Promise<Buffer> {
   const path = await download.path();
   return readFile(path);
@@ -53,12 +70,14 @@ test('TC-R1-28-79: Export CSV downloads the file of the filter, and a double act
   for (const run of ['dblclick', 'enter'] as const) {
     // A new page: the guard of the control starts again.
     await page.goto(LIST_R4);
+    await waitForHydration(page);
     const downloads: Download[] = [];
     const onDownload = (download: Download): void => {
       downloads.push(download);
     };
     page.on('download', onDownload);
     const before = await audit.exportEvents();
+    const firstDownload = page.waitForEvent('download');
     if (run === 'dblclick') {
       await exportLink.dblclick();
     } else {
@@ -66,7 +85,8 @@ test('TC-R1-28-79: Export CSV downloads the file of the filter, and a double act
       await page.keyboard.press('Enter');
       await page.keyboard.press('Enter');
     }
-    await page.waitForTimeout(2_000);
+    await firstDownload;
+    await page.waitForTimeout(SECOND_DOWNLOAD_WAIT_MS);
     page.off('download', onDownload);
     expect(downloads, run).toHaveLength(1);
     const [only] = downloads;

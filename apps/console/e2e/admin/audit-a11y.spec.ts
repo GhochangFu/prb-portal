@@ -244,7 +244,7 @@ test('TC-R1-28-84: the structure of the list page and the detail page', async ({
     ['/audit-log/event?db=central&id=102', 'Audit event 102 – WBPRB Admin Console'],
   ] as const) {
     await page.goto(path);
-    expect(await page.title(), path).toBe(title);
+    await expect(page, path).toHaveTitle(title);
     await expect(page.locator('h1'), path).toHaveCount(1);
     for (const role of ['banner', 'navigation', 'main', 'contentinfo'] as const) {
       await expect(page.getByRole(role), `${path} ${role}`).toHaveCount(1);

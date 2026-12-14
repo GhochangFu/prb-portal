@@ -37,7 +37,7 @@ describe('calls of the console server to the audit routes', () => {
     vi.restoreAllMocks();
   });
 
-  it('R1-28 support: the audit functions call only the 4 audit routes of ADMIN_API_URL with the forwarded cookie, IP address, device and request ID', async () => {
+  it('R1-28 support: the audit functions call only the 4 audit routes of ADMIN_API_URL with the forwarded cookie, IP address and device, and send no request ID', async () => {
     const fetchMock = vi.fn((url: URL | string) => {
       const path = new URL(url).pathname;
       if (path === '/admin/v1/audit/events') {

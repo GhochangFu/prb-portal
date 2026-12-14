@@ -12,6 +12,7 @@ import {
   TECHNICAL,
   TO_1530,
   UUID,
+  eventLinkItems,
   eventLinks,
   field,
   urlParams,
@@ -115,6 +116,8 @@ test('TC-R1-28-73: the filters go into the URL and the fields keep the values', 
   await field(page, 'Object ID').fill('A-0001');
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page).toHaveURL(/objectId=A-0001/);
+  // The new page is there before its table is read.
+  await expect(page.getByRole('status').filter({ hasText: 'shown' })).toHaveText('1 event shown.');
 
   const params = urlParams(page);
   expect(params.get('db')).toBe('kpsi26');
@@ -133,7 +136,6 @@ test('TC-R1-28-73: the filters go into the URL and the fields keep the values', 
   await expect(field(page, 'To (IST)')).toHaveValue('2026-12-08T15:30');
   await expect(field(page, 'Object type')).toHaveValue('application');
   await expect(field(page, 'Object ID')).toHaveValue('A-0001');
-  await expect(page.getByRole('status').filter({ hasText: 'shown' })).toHaveText('1 event shown.');
 
   await page.getByRole('link', { name: 'Clear filters' }).click();
   await expect(page).toHaveURL(/\/audit-log$/);
@@ -165,7 +167,7 @@ test('TC-R1-28-74: a bad filter shows an error summary with no technical detail'
     await expect(summary.getByRole('heading')).toHaveText('There is a problem');
     await expect(summary).toContainText(BAD_FILTER);
     await expect(summary).toBeFocused();
-    expect(await page.title()).toMatch(/^Error: /);
+    await expect(page).toHaveTitle(/^Error: /);
     await expect(field(page, 'Database')).toBeVisible();
     await expect(field(page, 'Database')).toHaveValue('central');
     const body = await page.locator('body').innerText();
@@ -211,7 +213,11 @@ test('TC-R1-28-75: the paging links keep the filter', async ({ page, world }) =>
 
   await page.getByRole('link', { name: 'Next page' }).click();
   await expect(page).toHaveURL(/cursor=/);
-  expect(await eventLinks(page)).toEqual(['View event 504', 'View event 503', 'View event 502']);
+  await expect(eventLinkItems(page)).toHaveText([
+    'View event 504',
+    'View event 503',
+    'View event 502',
+  ]);
   keepsFilter();
   await noTotal();
 
@@ -224,7 +230,11 @@ test('TC-R1-28-75: the paging links keep the filter', async ({ page, world }) =>
 
   await page.getByRole('link', { name: 'First page' }).click();
   await expect(page).not.toHaveURL(/cursor=/);
-  expect(await eventLinks(page)).toEqual(['View event 507', 'View event 506', 'View event 505']);
+  await expect(eventLinkItems(page)).toHaveText([
+    'View event 507',
+    'View event 506',
+    'View event 505',
+  ]);
   keepsFilter();
 });
 
