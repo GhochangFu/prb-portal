@@ -15,12 +15,17 @@ import {
 import {
   buildChainStatus,
   errorFields,
+  findAuditChange,
   findAuditEvent,
+  listAuditChanges,
   isUnavailable,
   listAuditEvents,
   readLastChainChecks,
   withAudit,
   type AuditChainStatus,
+  type AuditChangeFilter,
+  type AuditChangeOperation,
+  type AuditChangeRow,
   type AuditContext,
   type AuditEventFilter,
   type AuditEventRow,
@@ -43,6 +48,7 @@ import {
 import { jsonObjectText } from './json-body.js';
 
 const EVENT_OBJECT = 'audit_event';
+const CHANGE_OBJECT = 'audit_change';
 const CHAIN_OBJECT = 'audit_chain';
 
 export interface AuditCall {
@@ -75,7 +81,7 @@ function millisOf(recordedAt: string): string {
   return `${recordedAt.slice(0, 23)}Z`;
 }
 
-function eventFilterOf(filter: AuditViewFilter): AuditEventFilter {
+export function eventFilterOf(filter: AuditViewFilter): AuditEventFilter {
   return {
     from: filter.from.toISOString(),
     to: filter.to.toISOString(),
@@ -84,6 +90,40 @@ function eventFilterOf(filter: AuditViewFilter): AuditEventFilter {
     action: filter.action,
     objectType: filter.objectType,
     objectId: filter.objectId,
+  };
+}
+
+export function changeFilterOf(filter: AuditViewFilter): AuditChangeFilter {
+  return {
+    from: filter.from.toISOString(),
+    to: filter.to.toISOString(),
+    actorId: filter.actorId,
+    actorRole: filter.actorRole,
+    tableName: filter.tableName,
+    // The filter parser allows only the 4 operations.
+    operation: filter.operation as AuditChangeOperation | null,
+    rowId: filter.rowId,
+  };
+}
+
+// The JSON text of a list item of source change (planner decision D8): rowKey is the JSON text
+// of PostgreSQL.
+function changeItemFields(row: AuditChangeRow, database: string): Record<string, unknown> {
+  return {
+    id: row.id,
+    database,
+    recordedAt: millisOf(row.recordedAt),
+    actorId: row.actorId,
+    actorRole: row.actorRole,
+    tableName: row.tableName,
+    operation: row.operation,
+    ip: row.ip,
+    device: row.device,
+    reason: row.reason,
+    orderNo: row.orderNo,
+    requestId: row.requestId,
+    dbUser: row.dbUser,
+    linked: row.linked,
   };
 }
 
@@ -121,17 +161,30 @@ export class AuditViewService {
       const parsed = parseListQuery(query, this.runtime.now());
       if (parsed === null) throw new BadRequestException();
       const { filter, limit, cursor } = parsed;
-      // Source change: Task 8.
-      if (filter.source !== 'event') throw new BadRequestException();
       const digest = filterDigest(filter);
       const position = cursor === null ? null : decodeAuditCursor(cursor, digest);
       if (cursor !== null && position === null) throw new BadRequestException();
       const source = await this.resolve(filter.db);
-      const rows = await this.onSource(source, () =>
-        listAuditEvents(source.db, eventFilterOf(filter), position, limit + 1),
-      );
-      const page = rows.slice(0, limit);
-      const last = page[limit - 1];
+      const rows: { recordedAt: string; id: string }[] = [];
+      let items: string[];
+      if (filter.source === 'change') {
+        const found = await this.onSource(source, () =>
+          listAuditChanges(source.db, changeFilterOf(filter), position, limit + 1),
+        );
+        rows.push(...found);
+        items = found
+          .slice(0, limit)
+          .map((row) =>
+            jsonObjectText(changeItemFields(row, filter.db), { rowKey: row.rowKeyText }),
+          );
+      } else {
+        const found = await this.onSource(source, () =>
+          listAuditEvents(source.db, eventFilterOf(filter), position, limit + 1),
+        );
+        rows.push(...found);
+        items = found.slice(0, limit).map((row) => JSON.stringify(eventItem(row, filter.db)));
+      }
+      const last = rows[limit - 1];
       const nextCursor =
         rows.length > limit && last !== undefined
           ? encodeAuditCursor({ recordedAt: last.recordedAt, id: last.id }, digest)
@@ -141,23 +194,23 @@ export class AuditViewService {
         this.runtime.db,
         call.auditOf({
           action: 'audit.list_read',
-          objectType: EVENT_OBJECT,
+          objectType: filter.source === 'change' ? CHANGE_OBJECT : EVENT_OBJECT,
           objectId: null,
           newValue: {
             filter: filterRecord(filter),
             limit,
             page: cursor === null ? 'first' : 'next',
-            returned: page.length,
+            returned: items.length,
           },
         }),
         noWork,
       );
-      return JSON.stringify({
-        range: { from: filter.from.toISOString(), to: filter.to.toISOString() },
-        databases,
-        items: page.map((row) => eventItem(row, filter.db)),
-        nextCursor,
+      // The body is built as text: the JSON texts of PostgreSQL stay as they are (D6).
+      const range = JSON.stringify({
+        from: filter.from.toISOString(),
+        to: filter.to.toISOString(),
       });
+      return `{"range":${range},"databases":${JSON.stringify(databases)},"items":[${items.join(',')}],"nextCursor":${JSON.stringify(nextCursor)}}`;
     });
   }
 
@@ -168,20 +221,26 @@ export class AuditViewService {
       const id = parseEventId(idText);
       const parsed = parseDetailQuery(query);
       if (id === null || parsed === null) throw new BadRequestException();
-      // Source change: Task 8.
-      if (parsed.source !== 'event') throw new BadRequestException();
       const source = await this.resolve(parsed.db);
+      if (parsed.source === 'change') {
+        const change = await this.onSource(source, () => findAuditChange(source.db, id));
+        if (change === undefined) throw new CodedHttpException(404, 'audit_event_not_found');
+        await this.readEvent(call, CHANGE_OBJECT, `${parsed.db}:${id}`);
+        return jsonObjectText(
+          {
+            ...changeItemFields(change, parsed.db),
+            seq: change.seq,
+            prevHash: change.prevHash,
+            hash: change.hash,
+            linkedAt: change.linkedAt,
+            txid: change.txid,
+          },
+          { rowKey: change.rowKeyText, oldRow: change.oldRowText, newRow: change.newRowText },
+        );
+      }
       const row = await this.onSource(source, () => findAuditEvent(source.db, id));
       if (row === undefined) throw new CodedHttpException(404, 'audit_event_not_found');
-      await withAudit(
-        this.runtime.db,
-        call.auditOf({
-          action: 'audit.event_read',
-          objectType: EVENT_OBJECT,
-          objectId: `${parsed.db}:${id}`,
-        }),
-        noWork,
-      );
+      await this.readEvent(call, EVENT_OBJECT, `${parsed.db}:${id}`);
       return jsonObjectText(
         {
           ...eventItem(row, parsed.db),
@@ -195,6 +254,15 @@ export class AuditViewService {
         { oldValue: row.oldValueText, newValue: row.newValueText },
       );
     });
+  }
+
+  // The read event of a detail.
+  private async readEvent(call: AuditCall, objectType: string, objectId: string): Promise<void> {
+    await withAudit(
+      this.runtime.db,
+      call.auditOf({ action: 'audit.event_read', objectType, objectId }),
+      noWork,
+    );
   }
 
   // The chain status: the last check of each audit chain (lead decision Q2: no store, no anchor

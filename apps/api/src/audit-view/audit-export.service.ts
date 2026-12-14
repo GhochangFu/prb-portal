@@ -12,11 +12,12 @@
 // normally).
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
+  countAuditChanges,
   countAuditEvents,
   errorFields,
+  exportAuditChanges,
   exportAuditEvents,
   withAudit,
-  type AuditEventFilter,
   type AuditReadPosition,
 } from '@prb/audit';
 import { CodedHttpException, LOGGER } from '@prb/http';
@@ -25,8 +26,19 @@ import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
-import { AuditViewService, type AuditCall } from './audit-view.service.js';
-import { EVENT_CSV_HEADER, csvFileStart, eventCsvLine } from './csv.js';
+import {
+  AuditViewService,
+  changeFilterOf,
+  eventFilterOf,
+  type AuditCall,
+} from './audit-view.service.js';
+import {
+  CHANGE_CSV_HEADER,
+  EVENT_CSV_HEADER,
+  changeCsvLine,
+  csvFileStart,
+  eventCsvLine,
+} from './csv.js';
 import {
   AUDIT_EXPORT_MAX_ROWS,
   exportFileName,
@@ -38,6 +50,7 @@ import {
 export const AUDIT_EXPORT_BATCH = 1000;
 
 const EVENT_OBJECT = 'audit_event';
+const CHANGE_OBJECT = 'audit_change';
 
 // 1 batch of the export: the CSV lines, the count of the rows and the position of the last row.
 interface ExportBatch {
@@ -66,18 +79,6 @@ function batchOf<R extends { recordedAt: string; id: string }>(
   };
 }
 
-function eventFilterOf(filter: AuditViewFilter): AuditEventFilter {
-  return {
-    from: filter.from.toISOString(),
-    to: filter.to.toISOString(),
-    actorId: filter.actorId,
-    actorRole: filter.actorRole,
-    action: filter.action,
-    objectType: filter.objectType,
-    objectId: filter.objectId,
-  };
-}
-
 function eventPlan(filter: AuditViewFilter): ExportPlan {
   const events = eventFilterOf(filter);
   return {
@@ -87,6 +88,19 @@ function eventPlan(filter: AuditViewFilter): ExportPlan {
     batch: async (db, position, limit) =>
       batchOf(await exportAuditEvents(db, events, position, limit), (row) =>
         eventCsvLine(row, filter.db),
+      ),
+  };
+}
+
+function changePlan(filter: AuditViewFilter): ExportPlan {
+  const changes = changeFilterOf(filter);
+  return {
+    objectType: CHANGE_OBJECT,
+    header: CHANGE_CSV_HEADER,
+    count: (db, max) => countAuditChanges(db, changes, max),
+    batch: async (db, position, limit) =>
+      batchOf(await exportAuditChanges(db, changes, position, limit), (row) =>
+        changeCsvLine(row, filter.db),
       ),
   };
 }
@@ -123,10 +137,8 @@ export class AuditExportService {
     return this.view.guarded(call, async () => {
       const filter = parseExportQuery(query, this.runtime.now());
       if (filter === null) throw new BadRequestException();
-      // Source change: Task 8.
-      if (filter.source !== 'event') throw new BadRequestException();
       const source = await this.view.resolve(filter.db);
-      const plan = eventPlan(filter);
+      const plan = filter.source === 'change' ? changePlan(filter) : eventPlan(filter);
       const fileName = exportFileName(filter);
       // An object: the flag changes in a callback.
       const state = { started: false };
