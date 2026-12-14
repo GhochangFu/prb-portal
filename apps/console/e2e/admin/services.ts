@@ -40,6 +40,7 @@ import {
   editedVersionFiles,
   fakeApplicationSource,
   recheckTestApplications,
+  seatMatrixEdit,
   thirdVersion,
   type JsonObject,
   type TreeDrive,
@@ -117,8 +118,9 @@ export type ControlOp =
 
 export type DriveStep = 'prepare' | 'approve' | 'publish';
 // The edited versions that a test can record: K2F of the test-case file (the corrigendum v2 with
-// the label of the field category, the edit window, and the e-Sahaj charge changed).
-export type EditName = 'K2F';
+// the label of the field category, the edit window, and the e-Sahaj charge changed), and SM2 of
+// R1-11 (version 1 with the posts and the seat matrix of SM1).
+export type EditName = 'K2F' | 'SM2';
 
 const EDITS: Record<EditName, (config: JsonObject) => void> = {
   K2F: (config) => {
@@ -135,6 +137,7 @@ const EDITS: Record<EditName, (config: JsonObject) => void> = {
       (row.channels as JsonObject).esahaj = 2500;
     }
   },
+  SM2: seatMatrixEdit,
 };
 
 function editOf(drive: TreeDrive): (config: JsonObject) => void {
