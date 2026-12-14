@@ -6,7 +6,7 @@ import { allows, type GrantView, type Target } from '@prb/staff/catalogue';
 import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 
 /** The functions that have a page. Later items add their keys. */
-export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard', 'drives'];
+export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard', 'drives', 'audit'];
 
 export interface MeLike {
   role: string;
@@ -32,7 +32,8 @@ const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }
   audit: 'audit.read',
 };
 
-function grantsOf(me: MeLike): GrantView[] {
+/** The grants of the /me answer in the form of allows() of @prb/staff. */
+export function grantsOf(me: MeLike): GrantView[] {
   return me.permissions.map((p) => ({
     code: p.code,
     driveCode: p.driveCode,

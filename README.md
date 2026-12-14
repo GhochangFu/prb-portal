@@ -612,6 +612,105 @@ a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; 
   read (not 1 to 63 characters of `a` to `z`, `0` to `9` and `_`). The run puts nothing. A
   `drive_database` row has a bad `database_name`. Tell the project owner.
 
+### Audit log view and export (R1-28)
+
+The admin group reads the audit log of the central database and of each drive database with the
+state `ready` (design §14). The module `apps/api/src/audit-view/` has its own read pools: 4
+connections to the central database and 2 to each ready drive database. The read functions are in
+`packages/audit/src/read/` (fixed SQL text, each request value a parameter). The write path of the
+audit log does not change.
+
+| Route                            | Permission     | Answer                                                                                                            |
+| -------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/audit/events`     | `audit.read`   | `200` `{ "range", "databases", "items", "nextCursor" }`, newest first. 1 event `audit.list_read`.                 |
+| `GET /admin/v1/audit/events/:id` | `audit.read`   | `200` the record with `oldValue` and `newValue` (source change: `oldRow`, `newRow`). 1 event `audit.event_read`.  |
+| `GET /admin/v1/audit/export`     | `audit.export` | `200` a CSV file, streamed (`Transfer-Encoding: chunked`). 1 event `audit.export`, written before the first byte. |
+| `GET /admin/v1/audit/chains`     | `audit.read`   | `200` the chain status of each audit table. 1 event `audit.chain_status_read`.                                    |
+
+The parameters (each 1 text; an unknown key, a repeated key or a bad value gives `400`
+`bad_request` with no detail):
+
+- `source`: `event` (the default, the table `audit_event`) or `change` (the table `audit_change`,
+  the database log of the triggers).
+- `db`: `central` (the default) or the code of a ready drive. Another drive code gives `404`
+  `drive_not_found`.
+- `from` and `to`: both or none. An ISO 8601 time with an offset (`Z` or `+05:30`). `from` is
+  included, `to` is not. With none, the range is the last 24 h. The range can be 31 days or less.
+- `actorId` (`[A-Za-z0-9._:-]`, 1 to 100), `actorRole` (1 of the 7 actor roles).
+- Source `event`: `action` (`[a-z0-9_.]`, 1 to 100), `objectType` (`[a-z_]`, 1 to 64), `objectId`
+  (1 to 200 code points, no control character, only with `objectType`).
+- Source `change`: `tableName` (`^[a-z_][a-z0-9_]{0,62}$`), `operation` (`INSERT`, `UPDATE`,
+  `DELETE` or `TRUNCATE`), `rowId` (1 to 200 code points, only with `tableName`: the row key has 1
+  key and its text value is equal).
+- `limit` (list only): 1 to 200, default 50. `cursor` (list only): the `nextCursor` of the page
+  before. A cursor of another filter gives `400`. The list has no total count.
+- The detail takes only `db` and `source`.
+- Each compare is exact (no search in a part of a text).
+
+Limits: the page size is 1 to 200 (default 50); the default range is 24 h; the maximum range is
+31 days; the export has at most 100,000 rows (`422` `export_too_large` above, with no file); the
+export reads batches of `AUDIT_EXPORT_BATCH` = 1000 rows in 1 `repeatable read` snapshot.
+
+1 export at a time for each database (`central` or a drive code; counted in each API process). An
+export holds 1 connection of the read pool of its database (4 central, 2 for each drive) until the
+end of the file, so the list and the detail of the database keep a connection while it runs. A
+second export of the same database gets `429` `audit_export_in_progress` with `Retry-After: 5`,
+with no file and no audit event (after the checks of the filter, `400`, and of the drive, `404`).
+An export of another database runs.
+
+Statement limits: each statement of a list, detail or chain status read stops after 8 s
+(`AUDIT_READ_TIMEOUT_MS`, the read pools; below the 10 s of the console), and each statement of an
+export (the count and each batch) after 30 s (`AUDIT_EXPORT_STATEMENT_TIMEOUT_MS`, set in the
+export transaction). A statement that passes its limit gives `503` `audit_database_unavailable` (for
+the central database and for a drive database), 1 log line `audit_view_statement_timeout` and no
+audit event; its connection is free again. A drive pool of a drive that is no longer ready is
+closed in the background after the last request that uses it (an error of the close is 1 log line
+`audit_view_pool_close_error`).
+
+The read events (actor: the staff member; `ip` and `device` of the browser):
+
+| Action                    | Object                                       | `new_value`                                                    |
+| ------------------------- | -------------------------------------------- | -------------------------------------------------------------- |
+| `audit.list_read`         | `audit_event` or `audit_change`              | `{ "filter", "limit", "page": "first" \| "next", "returned" }` |
+| `audit.event_read`        | `audit_event` or `audit_change`, `<db>:<id>` | none                                                           |
+| `audit.export`            | `audit_event` or `audit_change`              | `{ "filter", "fileName", "rows" }`                             |
+| `audit.chain_status_read` | `audit_chain`                                | none                                                           |
+
+`filter` has `db`, `from`, `to` (UTC) and each filter value that is given (and `"source":
+"change"` for the database log). A read whose audit event cannot be written gives `500` and no
+data. The read events show in the list as all other events.
+
+| Error code                   | Status | Cause                                                                          |
+| ---------------------------- | ------ | ------------------------------------------------------------------------------ |
+| `audit_event_not_found`      | 404    | No record with the id in the database                                          |
+| `export_too_large`           | 422    | The filter has more than 100,000 rows                                          |
+| `audit_export_in_progress`   | 429    | An export of the same database runs                                            |
+| `audit_database_unavailable` | 503    | The database of a ready drive does not answer, or a statement passed its limit |
+
+| Log event                         | When                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| `audit_view_database_unavailable` | A drive database of the audit view does not answer (the drive code only) |
+| `audit_view_read_error`           | Another error of a read (`500`); no filter value, no row value, no host  |
+| `audit_view_export_error`         | An error after the first byte of an export; the stream ends              |
+| `audit_view_statement_timeout`    | A statement passed its limit (8 s read, 30 s export); `503`              |
+| `audit_view_pool_close_error`     | The background close of a retired drive pool failed (no host)            |
+
+The CSV file: UTF-8 with a BOM, lines end with `\r\n`, a cell with `,`, `"`, `\r` or `\n` is in
+quotes. Formula rule (before the quotes): a cell that starts with `=`, `+`, `-`, `@`, `＠`
+(U+FF20), `＝` (U+FF1D), `＋` (U+FF0B), `－` (U+FF0D), a tab or a carriage return gets a `'` in
+front. The file name is `audit-<db>-<from>-<to>.csv` (source change: `audit-changes-…`), the times
+as `YYYYMMDDTHHMMSSZ`. The header of source event is
+`id,recorded_at,database,actor_id,actor_role,ip,device,action,object_type,object_id,reason,order_no,request_id,old_value,new_value`.
+A value that the write path redacted stays redacted.
+
+The chain status has 1 entry for `audit_event` and 1 for `audit_change` of the central database
+and of each ready drive, with the last row of `audit_chain_check` (or `null`: "No data"). A check
+row of a database that is no longer a drive is added at the end. The time of the last anchor is
+not recorded in a database. The view shows 'Not recorded'. Each entry has `lastAnchorAt` null and
+`anchorTime` `"not_recorded"`; `anchorSource` is `"none"`. The view starts no check and no job.
+The `lastCheck` fields `checkedRows`, `lastSeq` and `firstBrokenSeq` (PostgreSQL `bigint`) are
+decimal texts (for example `"510"`) or `null`, so that a value above 2^53 keeps each digit.
+
 ### Dev stack
 
 The dev stack makes the bucket `prb-audit-dev` with Object Lock, and the bucket `prb-dev` of the
@@ -2022,6 +2121,7 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | --------------------- | --------------------------- | ----------------------------- |
 | `staff.manage`        | all (no grant)              | `super_admin`                 |
 | `audit.read`          | all (no grant)              | `super_admin`, `prb_admin`    |
+| `audit.export`        | all (no grant)              | `super_admin`                 |
 | `dashboard.read`      | all (no grant)              | `super_admin`, `prb_admin`    |
 | `results.confirm`     | drive                       | `super_admin`, `prb_admin`    |
 | `helpdesk.search`     | drive                       | `super_admin`, `prb_user`     |
@@ -2038,8 +2138,8 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | `config.read`         | drive (no grant)            | `super_admin`, `prb_admin`    |
 | `corrigendum.approve` | drive (no grant)            | `prb_admin`                   |
 
-No grant can give `config.publish`, `config.read` or `corrigendum.approve` (R1-29): only the
-built-in rules of the roles apply. A grant to a `prb_user` gives `422` `permission_not_allowed`.
+No grant can give `config.publish`, `config.read`, `corrigendum.approve` (R1-29) or
+`audit.export` (R1-28): only the built-in rules of the roles apply. A grant to a `prb_user` gives `422` `permission_not_allowed`.
 
 ### Routes of the staff management
 
@@ -2175,6 +2275,10 @@ The console checks `ADMIN_API_URL` at its first use, not at the start: the healt
 | `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls. |
 | `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                      |
 | `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                               |
+| `/audit-log`                          | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                        |
+| `/audit-log/event`                    | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                       |
+| `/audit-log/chains`                   | The chain status of each audit table: the last check and "Not recorded" for the last anchor.                                                                                                      |
+| `/audit-log/export`                   | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                          |
 | `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                      |
 | `/`                                   | The home page with the navigation of the role.                                                                                                                                                    |
 
@@ -2228,6 +2332,25 @@ point 1). A refused read writes no audit event. The drive comes only from the pa
 | Error code        | Status | Cause                                                      |
 | ----------------- | ------ | ---------------------------------------------------------- |
 | `drive_not_found` | 404    | The code of the path is not a drive with the state `ready` |
+
+### Routes of the audit log
+
+- The pages of the audit log call the 4 routes of the admin group (see
+  [Audit log view and export](#audit-log-view-and-export-r1-28)) with the session cookie, the
+  address and the device of the browser. The URL of the list has the parameter names of the admin
+  group. The form sends `fromIst` and `toIst` (IST, `datetime-local`); the page checks them and
+  goes to the URL with `from` and `to` (`+05:30`) and the fragment `#results`. The form works with
+  no JavaScript. For "Database changes", Action is the operation, Object type the table name and
+  Object ID the row key.
+- A bad filter shows the form with an error summary (status `200`). A database that is not a ready
+  drive gives `404` "Drive not found". A drive database that does not answer shows a notice.
+- "Export CSV" shows only with `audit.export`. It is a link to `/audit-log/export?<filter>`; a
+  second activation within 3 s is ignored. The route checks the filter (a bad value, `limit`,
+  `cursor` or another key gives a `400` page with no call), then streams the file of the admin
+  group with no change. Above 100,000 rows it answers `303` to the list with
+  `notice=export-too-large`; an error gives `notice=export-failed`.
+- "Back to the list" of the detail uses the `Referer` only when it is the list page of the same
+  host, and keeps only the known parameters.
 
 ## Duplicate check
 
@@ -3034,6 +3157,13 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     (`422` `test_candidates_missing`). (c) Publish the current version of each drive in the
     console (point 9). After the migration no drive has a published version, so the drive list of
     the candidates is empty until this step.
+19. **The index migrations of R1-28.** The migrations central `0013_audit_read_index` and drive
+    `0009_audit_read_index` make 2 indexes `(recorded_at, id)` on `audit_event` and `audit_change`
+    with a plain `create index`. Inserts into `audit_event` and `audit_change` wait during the
+    build, so each action that writes an audit row waits too. Run the migration in a maintenance
+    window when the tables are large. The admin group opens 4 more connections to the central
+    database, and 2 to each ready drive database that a user reads (the read pools of the audit
+    view). R1-28 adds no setting.
 
 ## Source control
 

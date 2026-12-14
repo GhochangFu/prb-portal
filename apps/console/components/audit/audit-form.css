@@ -1,0 +1,9 @@
+/* The time fields of the audit log filter (R1-28, TC-R1-28-83). With Tab the keyboard focus moves
+   through the parts of a datetime-local field, and last to its calendar button in the shadow tree:
+   there Chromium matches neither :focus-visible nor :focus on the field, so the focus ring of the
+   design system would go away. :focus-within keeps the same ring (3px at 2px offset) for each
+   part. Only the tokens of @prb/ui are used. */
+.audit-time:focus-within {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}

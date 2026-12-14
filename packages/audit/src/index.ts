@@ -4,8 +4,13 @@ export { ACTOR_ROLES, isAuditIp, validateAuditContext } from './context.js';
 export type { ActorRole, AuditContext } from './context.js';
 export { openAuditDatabases } from './databases.js';
 export type { AuditDatabaseRef, AuditDatabases } from './databases.js';
-export { isUnavailable, openDatabase, parseConnectionUrl } from './connection.js';
-export type { ConnectionTarget } from './connection.js';
+export {
+  isStatementTimeout,
+  isUnavailable,
+  openDatabase,
+  parseConnectionUrl,
+} from './connection.js';
+export type { ConnectionTarget, PoolOptions } from './connection.js';
 export { withAudit } from './with-audit.js';
 export type { WithAuditOptions } from './with-audit.js';
 export { JsonNumber, canonicalJson, parseLossless } from './canonical-json.js';
@@ -51,3 +56,34 @@ export {
 export type { AnchorSet, AuditAnchor, ReadAnchor, TableAnchors } from './anchors.js';
 export { loadAuditJobsConfig } from './config.js';
 export type { AuditJobsConfig } from './config.js';
+// R1-28: the read functions of the audit log view.
+export { AUDIT_CHANGE_OPERATIONS } from './read/types.js';
+export type {
+  AuditChangeDetail,
+  AuditChangeFilter,
+  AuditChangeOperation,
+  AuditChangeRow,
+  AuditEventDetail,
+  AuditEventFilter,
+  AuditEventRow,
+  AuditReadPosition,
+  AuditReadRange,
+} from './read/types.js';
+export {
+  countAuditEvents,
+  exportAuditEvents,
+  findAuditEvent,
+  listAuditEvents,
+  listAuditEventsQuery,
+} from './read/events.js';
+export {
+  countAuditChanges,
+  exportAuditChanges,
+  findAuditChange,
+  listAuditChanges,
+  listAuditChangesQuery,
+} from './read/changes.js';
+export { readReadyAuditDatabases } from './read/databases.js';
+export type { AuditReadDatabase } from './read/databases.js';
+export { buildChainStatus, readLastChainChecks } from './read/chain-status.js';
+export type { AuditChainCheck, AuditChainEntry, AuditChainStatus } from './read/chain-status.js';

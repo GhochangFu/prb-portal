@@ -1,0 +1,7 @@
+/* The old and new values of the audit log detail (R1-28). A value can be very long and have no
+   space (a JSON text of 256 KiB). With kerning on, Chromium shapes the whole word again for each
+   line break: at 320 px the layout of such a value took more than a minute. With no kerning it
+   takes less than 1 second. Kerning only moves pairs of letters closer; the text stays the same. */
+.audit-value {
+  font-kerning: none;
+}

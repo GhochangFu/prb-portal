@@ -36,10 +36,23 @@ export function useFormErrors(): FormErrors {
   const running = useRef(false);
 
   useEffect(() => {
-    const plain = document.title.startsWith(ERROR_PREFIX)
-      ? document.title.slice(ERROR_PREFIX.length)
-      : document.title;
-    document.title = summary.length > 0 ? `${ERROR_PREFIX}${plain}` : plain;
+    const apply = (): void => {
+      const plain = document.title.startsWith(ERROR_PREFIX)
+        ? document.title.slice(ERROR_PREFIX.length)
+        : document.title;
+      const wanted = summary.length > 0 ? `${ERROR_PREFIX}${plain}` : plain;
+      if (document.title !== wanted) document.title = wanted;
+    };
+    apply();
+    if (summary.length === 0) return undefined;
+    // React can write the metadata title into <title> again after this effect (a slow device:
+    // the metadata comes later). While the errors show, the prefix goes back on each such change.
+    // apply() changes the title only when the prefix is missing, so it does not call itself again.
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { subtree: true, childList: true, characterData: true });
+    return () => {
+      observer.disconnect();
+    };
   }, [summary]);
 
   const setBusy = (value: boolean): void => {

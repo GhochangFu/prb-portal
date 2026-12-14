@@ -3,10 +3,12 @@
 // draft_invalid (R1-14) also has fields: the path, the field ID, the code and the params of each
 // field that fails. file_invalid (R1-15) also has code and params. profile_incomplete (R1-14)
 // also has missingSections.
-// invalid_state and version_in_progress (R1-29) also have 1 checked detail key.
+// invalid_state and version_in_progress (R1-29) and export_too_large (R1-28) also have 1 checked
+// detail key.
 // A status of 500 or more gives 500 internal_error and an error log line, except a
-// CodedHttpException with status 503 and the code recheck_unavailable (R1-29) or
-// drive_unavailable (R1-14 review): it keeps its status and code and writes no log line. The
+// CodedHttpException with status 503 and the code recheck_unavailable (R1-29),
+// drive_unavailable (R1-14 review), storage_unavailable (R1-15) or audit_database_unavailable
+// (R1-28): it keeps its status and code and writes no log line. The
 // service that throws it writes its own line.
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -106,11 +108,17 @@ export type HttpErrorCode =
   | 'upload_expired' // 409
   | 'file_invalid' // 422: the body also has code and params
   | 'too_many_uploads' // 429: with Retry-After
-  | 'storage_unavailable'; // 503: the file store does not answer; try again later
+  | 'storage_unavailable' // 503: the file store does not answer; try again later
+  // The codes of the audit log view (R1-28).
+  | 'audit_event_not_found' // 404
+  | 'export_too_large' // 422: the body also has the limit
+  | 'audit_export_in_progress' // 429: an export of the same database runs; with Retry-After
+  | 'audit_database_unavailable'; // 503: the audit database does not answer; try again later
 
-// The detail keys of a coded error. The filter writes state only for invalid_state and version
-// only for version_in_progress, and only a value that passes its check.
-export type HttpErrorDetails = { state?: string; version?: number };
+// The detail keys of a coded error. The filter writes state only for invalid_state, version only
+// for version_in_progress and limit only for export_too_large (R1-28), and only a value that
+// passes its check.
+export type HttpErrorDetails = { state?: string; version?: number; limit?: number };
 
 // The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.
 export interface HttpFileError {
@@ -168,6 +176,7 @@ interface ErrorBody {
   missingSections?: string[];
   state?: string;
   version?: number;
+  limit?: number;
   code?: string;
   params?: Record<string, string | number | string[]>;
   requestId: string;
@@ -182,6 +191,7 @@ const KEPT_503: readonly HttpErrorCode[] = [
   'recheck_unavailable',
   'drive_unavailable',
   'storage_unavailable',
+  'audit_database_unavailable',
 ];
 
 // The param keys that file_invalid can have. The filter drops any other key.
@@ -275,7 +285,7 @@ export class SafeErrorFilter implements ExceptionFilter {
     let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
     let fields: HttpFieldError[] | undefined;
     let missingSections: string[] | undefined;
-    let detail: Pick<ErrorBody, 'state' | 'version' | 'code' | 'params'> = {};
+    let detail: Pick<ErrorBody, 'state' | 'version' | 'limit' | 'code' | 'params'> = {};
     if (keepsCode(status, exception) && exception instanceof CodedHttpException) {
       error = exception.code;
       const seconds = exception.retryAfterSeconds;
@@ -297,6 +307,16 @@ export class SafeErrorFilter implements ExceptionFilter {
         version <= 999999
       ) {
         detail = { version };
+      }
+      const limit = exception.details?.limit;
+      if (
+        error === 'export_too_large' &&
+        limit !== undefined &&
+        Number.isInteger(limit) &&
+        limit >= 1 &&
+        limit <= 1_000_000
+      ) {
+        detail = { limit };
       }
     }
     if (error === 'file_invalid' && exception instanceof CodedHttpException && status === 422) {
