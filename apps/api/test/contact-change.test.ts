@@ -10,7 +10,7 @@ import type { Channel } from '@prb/notify';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createHmac } from 'node:crypto';
-import { UUID_V4 } from './helpers.js';
+import { UUID_V4, expectNotInText } from './helpers.js';
 import {
   ACC,
   ACCOUNT,
@@ -920,7 +920,7 @@ describe('the change of the mobile number or the e-mail address', () => {
 
     // No answer and no log line has a database text.
     const text = `${answers.map((res) => res.text).join('\n')}\n${c.logs.text}`;
-    for (const part of ['23505', 'duplicate key', '_key']) expect(text).not.toContain(part);
+    for (const part of ['23505', 'duplicate key', '_key']) expectNotInText(text, part);
   });
 
   it('TC-R1-06-81 2 changes of 1 account at the same time change 1 time', async () => {

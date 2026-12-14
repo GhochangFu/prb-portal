@@ -270,7 +270,7 @@ test('TC-R1-29-76 a refusal needs a reason (Review Focus line 4)', async ({ brow
     errorIds.map((one) => page.locator(`[id="${one}"]`).innerText()),
   );
   expect(errorTexts.join(' ')).toContain(TEXT.reasonRequired);
-  expect(await page.title()).toMatch(/^Error: /);
+  await expect(page).toHaveTitle(/^Error: /);
   await expectNoAxeViolations(page);
 
   const long = 'ক'.repeat(1001);

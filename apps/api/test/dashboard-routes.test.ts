@@ -19,6 +19,7 @@ import {
   useDashboardWorld,
 } from './dashboard-world.js';
 import { eventsOf, expectError } from './staff-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useDashboardWorld();
 
@@ -254,14 +255,14 @@ describe('the dashboard routes', () => {
     for (const query of ['?groupBy=aadhaar', '?drive=wbpc26', '?column=application_no']) {
       const res = await m.send('get', `${stats('kpsi26')}${query}`, { cookie });
       expectError(res, 400, 'bad_request');
-      expect(res.text).not.toContain('1234567');
+      expectNotInText(res.text, '1234567');
       const list = await m.send('get', `${DRIVES}${query}`, { cookie });
       expectError(list, 400, 'bad_request');
     }
     const empty = await m.send('get', `${stats('kpsi26')}?`, { cookie });
     expect(empty.status).toBe(200);
     expect(empty.body).toStrictEqual(KPSI26_BODY);
-    expect(empty.text).not.toContain('1234567');
+    expectNotInText(empty.text, '1234567');
   });
 
   it('TC-R1-24-52 a database error gives 500 with no detail and 1 log line', async () => {

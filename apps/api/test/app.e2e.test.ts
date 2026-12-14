@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vi
 import { createApp } from '../src/app.factory.js';
 import { GROUP_MODULES } from '../src/groups.js';
 import { AdminOnlyTestModule, CandidateTestModule, calls } from './fixtures.js';
-import { LogCapture, testConfig, UUID_V4 } from './helpers.js';
+import { LogCapture, testConfig, UUID_V4, expectNotInText } from './helpers.js';
 
 const urls = { postgresUrl: inject('postgresUrl'), redisUrl: inject('redisUrl') };
 
@@ -267,7 +267,7 @@ describe('candidate app with test routes', () => {
     expect(done[0]?.req).toEqual({ method: 'GET', path: '/candidate/v1/meta' });
     expect(done[0]?.res).toEqual({ statusCode: 200 });
     expect(done[0]?.requestId).toBe(res.headers['x-request-id']);
-    expect(logs.text).not.toContain('123456');
+    expectNotInText(logs.text, '123456');
     expect(logs.text).not.toContain('tok-SECRET-7');
   });
 
