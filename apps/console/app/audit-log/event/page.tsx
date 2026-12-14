@@ -36,6 +36,7 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const LIST = '/audit-log';
 const EVENT_ID = /^[1-9]\d{0,18}$/;
 const KEYS = new Set(['db', 'id', 'source']);
+const VALUES_HEADING_ID = 'audit-values-heading';
 
 interface Target {
   db: string;
@@ -206,8 +207,12 @@ export default async function AuditEventPage({
       {header}
       <ReviewList title={AUDIT_TEXT.recordHeading} rows={detailRows(target, fields)} />
       <section>
-        <h2>{AUDIT_TEXT.valuesHeading}</h2>
-        <AuditValueTable rows={valueRows(oldJson, newJson)} source={target.source} />
+        <h2 id={VALUES_HEADING_ID}>{AUDIT_TEXT.valuesHeading}</h2>
+        <AuditValueTable
+          rows={valueRows(oldJson, newJson)}
+          source={target.source}
+          labelledBy={VALUES_HEADING_ID}
+        />
       </section>
       {back}
     </>

@@ -1,7 +1,9 @@
 // The old and new values of 1 audit event, side by side (R1-28, design §14 point 1): 1 row for each
 // field, the field as a row header, the old value, the new value and "Changed". Each value is a
 // React text child (React escapes it, no value is used as HTML). A long value wraps (the p of the
-// design system has overflow-wrap: anywhere); the table region scrolls sideways when it must.
+// design system has overflow-wrap: anywhere); the table region scrolls sideways when it must. The
+// heading of the page (labelledBy) names the region; the caption is visually hidden and says what
+// the columns are, so a screen reader does not read the same name 3 times.
 import type { ReactElement } from 'react';
 import type { ValueRow } from '../../lib/audit-view';
 import { AUDIT_TEXT } from '../../lib/messages';
@@ -13,17 +15,19 @@ function Value({ text, lang }: { text: string; lang: 'bn' | undefined }): ReactE
 
 export function AuditValueTable({
   rows,
+  labelledBy,
 }: {
   rows: readonly ValueRow[];
   /** The source of the record (the rows are the same for the 2 sources). */
   source: 'event' | 'change';
+  /** The id of the heading that names the table. */
+  labelledBy: string;
 }): ReactElement {
   if (rows.length === 0) return <p>{AUDIT_TEXT.none}</p>;
-  const caption = AUDIT_TEXT.valuesHeading;
   return (
-    <div className="rb-table-wrap" role="region" tabIndex={0} aria-label={caption}>
+    <div className="rb-table-wrap" role="region" tabIndex={0} aria-labelledby={labelledBy}>
       <table className="rb-table">
-        <caption>{caption}</caption>
+        <caption className="rb-sr">{AUDIT_TEXT.valuesCaption}</caption>
         <thead>
           <tr>
             <th scope="col">{AUDIT_TEXT.field}</th>

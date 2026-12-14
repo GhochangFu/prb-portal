@@ -3,7 +3,7 @@
 // data with lang="bn", the chain status of each ready database, and the 404 of an unknown event.
 // Each test starts with audit.reset() and ends with it too (audit-world.ts).
 import { auditWorld } from './audit-world';
-import { CHECKS_58, FROM_1130, TO_1530, detailTerms, urlParams } from './audit-pages';
+import { CHECKS_58, FROM_1130, TO_1530, detailTerms, urlParams, valuesTable } from './audit-pages';
 import { expect, test } from './fixtures';
 import { signInInBrowser, tableOf, tableTexts } from './pages';
 
@@ -46,7 +46,7 @@ test('TC-R1-28-76: the detail shows the fields and the old and new values side b
   expect(terms.has('Sequence')).toBe(true);
   expect(terms.has('Hash')).toBe(true);
 
-  const { head, rows } = await tableTexts(tableOf(page, 'Old and new values'));
+  const { head, rows } = await tableTexts(valuesTable(page));
   expect(head).toEqual(['Field', 'Old value', 'New value', 'Changed']);
   expect(rows).toEqual([['role', 'prb_user', 'prb_admin', 'Yes']]);
 
@@ -67,7 +67,7 @@ test('TC-R1-28-77: a redacted value and Bengali text', async ({ page, world }) =
   await signInInBrowser(page, world, 'SB');
 
   await page.goto('/audit-log/event?db=central&id=103');
-  const { rows } = await tableTexts(tableOf(page, 'Old and new values'));
+  const { rows } = await tableTexts(valuesTable(page));
   expect(rows).toEqual([['aadhaar', 'None', 'Redacted (changed)', 'Yes']]);
   // No digit group of an Aadhaar number. The synthetic IDs (C1 is 11111111-…-111111111111) and the
   // hashes (hex) are not data of a person: they are taken out first.

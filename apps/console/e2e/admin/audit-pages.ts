@@ -22,6 +22,14 @@ export async function eventLinks(page: Page): Promise<string[]> {
   );
 }
 
+/** The table of the old and new values of the detail page (the region that the h2 names). */
+export function valuesTable(page: Page): Locator {
+  return page
+    .locator('main')
+    .getByRole('region', { name: 'Old and new values', exact: true })
+    .locator('table');
+}
+
 /** The search parameters of the URL of the page. */
 export function urlParams(page: Page): URLSearchParams {
   return new URL(page.url()).searchParams;

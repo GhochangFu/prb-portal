@@ -215,7 +215,9 @@ describe('the components of the audit log list', () => {
     expect(html).toContain('Yes');
     expect(html).not.toContain('dangerouslySetInnerHTML');
 
-    const empty = renderToStaticMarkup(<AuditValueTable rows={[]} source="change" />);
+    const empty = renderToStaticMarkup(
+      <AuditValueTable rows={[]} source="change" labelledBy="h" />,
+    );
     expect(empty).not.toContain('<table');
     expect(empty).toContain('None');
   });

@@ -377,6 +377,7 @@ export const AUDIT_TEXT = {
   operation: 'Operation',
   rowKey: 'Row key',
   viewEvent: (id: string) => `View event ${id}`,
+  viewChange: (id: string) => `View change ${id}`,
   shown: (count: number) => (count === 1 ? '1 event shown.' : `${String(count)} events shown.`),
   emptyTitle: 'No audit events',
   emptyBody: 'No audit events match these filters.',
@@ -416,6 +417,8 @@ export const AUDIT_TEXT = {
   linkedAt: 'Linked at',
   txid: 'Transaction',
   valuesHeading: 'Old and new values',
+  // The caption of the value table (visually hidden): the heading of the page names the table.
+  valuesCaption: 'Each field with its old value, its new value and whether it changed',
   field: 'Field',
   oldValue: 'Old value',
   newValue: 'New value',

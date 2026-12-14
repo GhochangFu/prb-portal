@@ -37,7 +37,9 @@ export function AuditEventTable({
   db: string;
 }): ReactElement {
   const details = (item: AuditItem): ReactNode => (
-    <a href={detailHref(db, item.id, source)}>{AUDIT_TEXT.viewEvent(item.id)}</a>
+    <a href={detailHref(db, item.id, source)}>
+      {source === 'change' ? AUDIT_TEXT.viewChange(item.id) : AUDIT_TEXT.viewEvent(item.id)}
+    </a>
   );
   if (source === 'change') {
     return (

@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { findReflowProblems } from '@prb/ui/testing';
 import { displayCookies, expectNoAxeViolations, THEMES, V1280, V320 } from '../helpers';
 import { auditWorld } from './audit-world';
-import { CHECKS_58 } from './audit-pages';
+import { CHECKS_58, valuesTable } from './audit-pages';
 import { expect, test } from './fixtures';
 import { signInInBrowser } from './pages';
 
@@ -251,7 +251,7 @@ test('TC-R1-28-84: the structure of the list page and the detail page', async ({
     }
     expect(await structureProblems(page), path).toEqual([]);
   }
-  const values = page.locator('main table').filter({ hasText: 'Old and new values' });
+  const values = valuesTable(page);
   const rows = values.locator('tbody tr');
   await expect(rows).toHaveCount(1);
   for (const row of await rows.all()) {
