@@ -122,12 +122,14 @@ export function auditWorld(world: World): AuditE2e {
     async reset() {
       for (const database of [CENTRAL, ...DRIVES.map(databaseOf)]) {
         await guardOff(database, async (c) => {
-          for (const sequence of ['audit_event_id_seq', 'audit_change_id_seq']) {
-            await c.query(
-              `select pg_catalog.setval($1::regclass, greatest($2::bigint, (select last_value from public.${sequence})))`,
-              [`public.${sequence}`, SEQUENCE_FLOOR],
-            );
-          }
+          await c.query(
+            'select pg_catalog.setval($1::regclass, greatest($2::bigint, (select last_value from public.audit_event_id_seq)))',
+            ['public.audit_event_id_seq', SEQUENCE_FLOOR],
+          );
+          await c.query(
+            'select pg_catalog.setval($1::regclass, greatest($2::bigint, (select last_value from public.audit_change_id_seq)))',
+            ['public.audit_change_id_seq', SEQUENCE_FLOOR],
+          );
           await c.query('truncate public.audit_event, public.audit_change');
           if (database === CENTRAL) {
             await c.query('truncate public.audit_chain_check');

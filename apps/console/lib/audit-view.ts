@@ -499,3 +499,15 @@ export function auditMessage(status: number, code: string | null, db: string): A
   }
   return { kind: 'text', text: AUDIT_TEXT.cannotShow };
 }
+
+/** The text of a query for a URL. A ':' stays as it is (the times read '…%2B05:30'). */
+export function queryText(query: URLSearchParams): string {
+  return query.toString().replace(/%3A/gi, ':');
+}
+
+export type AuditNoticeKey = 'export-too-large' | 'export-failed';
+
+/** The notice of the query value `notice` of the list page, or undefined. */
+export function auditNoticeOf(value: string | string[] | undefined): AuditNoticeKey | undefined {
+  return value === 'export-too-large' || value === 'export-failed' ? value : undefined;
+}

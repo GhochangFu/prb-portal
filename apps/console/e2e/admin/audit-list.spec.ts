@@ -14,7 +14,7 @@ import {
   UUID,
   eventLinks,
   field,
-  query,
+  urlParams,
 } from './audit-pages';
 import { expect, test } from './fixtures';
 import { navLinks, signInInBrowser, tableOf, tableTexts } from './pages';
@@ -116,7 +116,7 @@ test('TC-R1-28-73: the filters go into the URL and the fields keep the values', 
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page).toHaveURL(/objectId=A-0001/);
 
-  const params = query(page);
+  const params = urlParams(page);
   expect(params.get('db')).toBe('kpsi26');
   expect(params.get('actorRole')).toBe('candidate');
   expect(params.get('from')).toBe(FROM_1130);
@@ -191,7 +191,7 @@ test('TC-R1-28-75: the paging links keep the filter', async ({ page, world }) =>
   );
   await signInInBrowser(page, world, 'SA1');
   const keepsFilter = (): void => {
-    const params = query(page);
+    const params = urlParams(page);
     expect(params.get('from')).toBe(FROM_1130);
     expect(params.get('to')).toBe(TO_1530);
     expect(params.get('limit')).toBe('3');
@@ -244,7 +244,7 @@ test('TC-R1-28-78: the empty state and the error states', async ({ page, world }
   // (b) A ready drive whose database does not answer.
   await audit.closeDrive('kpc26');
   await page.goto('/audit-log?db=kpc26');
-  await expect(page.getByRole('alert')).toContainText(
+  await expect(page.locator('main').getByRole('alert')).toContainText(
     'The database of drive kpc26 is not reachable now. Try again later.',
   );
   await expectNoAxeViolations(page);

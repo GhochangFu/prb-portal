@@ -23,7 +23,7 @@ export async function eventLinks(page: Page): Promise<string[]> {
 }
 
 /** The search parameters of the URL of the page. */
-export function query(page: Page): URLSearchParams {
+export function urlParams(page: Page): URLSearchParams {
   return new URL(page.url()).searchParams;
 }
 

@@ -136,7 +136,6 @@ describe('the components of the audit log list', () => {
             ...ITEM,
             id: '7',
             database: 'kpsi26',
-            action: undefined,
             tableName: 'application',
             operation: 'UPDATE',
             rowKey: '{"application_id": "A-0001"}',
