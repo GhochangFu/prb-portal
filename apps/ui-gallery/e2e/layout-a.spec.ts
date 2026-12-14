@@ -462,3 +462,199 @@ test('TC-R1-58-41 (gallery) the read-only box', async ({ page }) => {
   await open(page, 'read-only-field');
   expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
 });
+
+interface Box {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  return locator.evaluate((element) => {
+    const r = element.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width };
+  });
+}
+
+test('TC-R1-58-37 side column beside the card at 1200 px or more, under it below', async ({
+  page,
+}) => {
+  for (const viewport of [V1280, V1200, V1199, V390]) {
+    await page.setViewportSize(viewport);
+    await open(page, 'layout-a', { lang: 'en' });
+    const where = String(viewport.width);
+    const card = await boxOf(page.locator('.rb-stepcard'));
+    const side = await boxOf(page.locator('.rb-workspace-side'));
+    if (viewport.width >= 1200) {
+      expect(Math.abs(side.width - 300), where).toBeLessThanOrEqual(0.5);
+      expect(side.left, where).toBeGreaterThan(card.right);
+      expect(Math.abs(side.top - card.top), where).toBeLessThanOrEqual(1);
+    } else {
+      expect(side.top, where).toBeGreaterThanOrEqual(card.bottom);
+      expect(Math.abs(side.width - card.width), where).toBeLessThanOrEqual(1);
+    }
+    const scroll = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scroll.scrollWidth, where).toBe(scroll.clientWidth);
+  }
+  const table = page.getByRole('table');
+  await expect(table).toHaveCount(1);
+  await expect(table.getByRole('columnheader')).toHaveCount(2);
+  const rows = table.locator('tbody').getByRole('row');
+  await expect(rows).toHaveCount(2);
+  for (const row of await rows.all()) {
+    await expect(row.getByRole('rowheader')).toHaveCount(1);
+    await expect(row.getByRole('cell')).toHaveCount(1);
+  }
+});
+
+test('TC-R1-58-34 with A+ the grid goes to fewer columns before a label is cut', async ({
+  page,
+}) => {
+  const cases = [
+    { viewport: V1280, size: '100', columns: 3 },
+    { viewport: V1280, size: '120', columns: 2 },
+    { viewport: V1200, size: '120', columns: 2 },
+  ] as const;
+  for (const lang of ['bn', 'en'] as const) {
+    for (const { viewport, size, columns } of cases) {
+      await page.setViewportSize(viewport);
+      await open(page, 'layout-a', { lang, size });
+      await expect(page.locator('html')).toHaveAttribute('data-text-size', size);
+      const where = `${lang} ${String(viewport.width)} ${size}`;
+      const grids = await page.locator('.rb-stepcard .rb-fieldgrid').evaluateAll((elements) =>
+        elements.map((grid) => {
+          const items = Array.from(grid.children);
+          const labels = Array.from(grid.querySelectorAll('.rb-label, .rb-legend')).map((label) => {
+            const box = label.getBoundingClientRect();
+            const own = items.find((item) => item.contains(label));
+            const overlaps = items
+              .filter((item) => item !== own)
+              .filter((item) => {
+                const other = item.getBoundingClientRect();
+                return (
+                  box.left < other.right - 0.5 &&
+                  other.left < box.right - 0.5 &&
+                  box.top < other.bottom - 0.5 &&
+                  other.top < box.bottom - 0.5
+                );
+              })
+              .map((item) => item.textContent);
+            return {
+              text: label.textContent,
+              cut: label.scrollWidth > label.clientWidth,
+              overlaps,
+            };
+          });
+          return {
+            columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+            labels,
+          };
+        }),
+      );
+      expect(grids.length, where).toBe(2);
+      const advertisement = grids[1];
+      expect(advertisement?.labels.length ?? 0, where).toBeGreaterThanOrEqual(9);
+      for (const grid of grids) {
+        expect(grid.columns, where).toBe(columns);
+        for (const label of grid.labels) {
+          expect(label, `${where} ${label.text ?? ''}`).toMatchObject({ cut: false, overlaps: [] });
+        }
+      }
+      expect(await page.evaluate(findReflowProblems, viewport.width), where).toEqual([]);
+    }
+  }
+});
+
+test('TC-R1-58-35 a step of 9 fields fits on 1 screen at 1280 px', async ({ page }) => {
+  await page.setViewportSize(V1280);
+  await open(page, 'layout-a', { lang: 'en', size: '100' });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const parts: [string, Locator][] = [
+    ['foot', page.locator('.rb-stepcard-foot')],
+    ['Save and continue', page.getByRole('button', { name: 'Save and continue' })],
+    ['banner', page.getByRole('banner')],
+    ['strip', page.locator('.rb-strip')],
+    ['stepper', page.locator('.rb-hstepper')],
+  ];
+  const fields = page.locator('.rb-stepcard .rb-fieldgrid').nth(1).locator('> *');
+  await expect(fields).toHaveCount(9);
+  for (const [index, field] of (await fields.all()).entries()) {
+    parts.push([`field ${String(index + 1)}`, field]);
+  }
+  for (const [name, locator] of parts) {
+    const box = await boxOf(locator);
+    expect(box.top, name).toBeGreaterThanOrEqual(0);
+    expect(box.bottom, name).toBeLessThanOrEqual(800);
+  }
+});
+
+/** The visible click targets: links, buttons, fields, and the label of each radio or checkbox. */
+async function targets(page: Page) {
+  return page.evaluate(() => {
+    const found: { name: string; width: number; height: number; input: boolean }[] = [];
+    for (const element of document.querySelectorAll(
+      'a, button, input:not([type="hidden"]), select',
+    )) {
+      const choice =
+        element instanceof HTMLInputElement &&
+        (element.type === 'radio' || element.type === 'checkbox');
+      const target = choice ? (element.closest('label') ?? element) : element;
+      if (!target.checkVisibility({ visibilityProperty: true })) continue;
+      const box = target.getBoundingClientRect();
+      if (box.width <= 1 || box.height <= 1) continue;
+      found.push({
+        name: `${element.tagName.toLowerCase()} ${element.id} ${(
+          element.getAttribute('aria-label') ??
+          target.textContent ??
+          ''
+        )
+          .trim()
+          .slice(0, 30)}`,
+        width: box.width,
+        height: box.height,
+        input: element.classList.contains('rb-input'),
+      });
+    }
+    return found;
+  });
+}
+
+test('TC-R1-58-07 target sizes stay at the minimum at every text size', async ({ page }) => {
+  // (a) Desktop, A-: 24 x 24 px or more.
+  await page.setViewportSize(V1280);
+  await open(page, 'layout-a', { lang: 'en', size: '90' });
+  const desktop = await targets(page);
+  expect(desktop.length).toBeGreaterThan(20);
+  for (const target of desktop) {
+    expect(target.width, target.name).toBeGreaterThanOrEqual(23.5);
+    expect(target.height, target.name).toBeGreaterThanOrEqual(23.5);
+  }
+
+  // (b) Phone, A-, the menu and the list of steps open: 44 x 44 px or more.
+  await page.setViewportSize(V390);
+  await open(page, 'layout-a', { lang: 'en', size: '90' });
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  const steps = page.getByRole('button', { name: 'All steps' });
+  await steps.click();
+  await expect(steps).toHaveAttribute('aria-expanded', 'true');
+  const phone = await targets(page);
+  expect(phone.length).toBeGreaterThan(20);
+  for (const target of phone) {
+    expect(target.width, target.name).toBeGreaterThanOrEqual(43.5);
+    expect(target.height, target.name).toBeGreaterThanOrEqual(43.5);
+    if (target.input) expect(target.height, target.name).toBeCloseTo(44, 1);
+  }
+
+  // (c) Phone, A+: the input is 2.75rem = 52.8 px.
+  await open(page, 'layout-a', { lang: 'en', size: '120' });
+  const large = (await targets(page)).filter((target) => target.input);
+  expect(large.length).toBeGreaterThan(5);
+  for (const target of large) expect(target.height, target.name).toBeCloseTo(52.8, 1);
+});
