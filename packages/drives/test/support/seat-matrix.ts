@@ -115,9 +115,13 @@ export function numbered(prefix: string, index: number): string {
   return `${prefix}${String(index).padStart(2, '0')}`;
 }
 
-/** SMX of TC-R1-11-24: 50 posts, 20 kinds, each number at its largest value. */
+/**
+ * SMX of TC-R1-11-24: 50 posts, 20 kinds, each `total`, UR `seats` and split at its largest value.
+ * Each kind has 50000 seats in UR, so the sum of the 20 kinds is equal to the UR `seats`.
+ */
 export function smx(): FileCopy {
   const max = 1_000_000;
+  const kindSeats = max / 20;
   const kinds = Array.from({ length: 20 }, (_, index) => numbered('k', index + 1));
   const posts = Array.from({ length: 50 }, (_, index) => numbered('p', index + 1));
   const empty = { seats: 0, byGender: {} };
@@ -137,7 +141,7 @@ export function smx(): FileCopy {
         vertical: {
           UR: {
             seats: max,
-            horizontal: Object.fromEntries(kinds.map((kind) => [kind, max])),
+            horizontal: Object.fromEntries(kinds.map((kind) => [kind, kindSeats])),
             byGender: { M: max },
           },
           SC: empty,

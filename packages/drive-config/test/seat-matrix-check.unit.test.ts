@@ -124,7 +124,7 @@ describe('TC-R1-11-25 (command) check gives the totals of the seat matrix', () =
 });
 
 describe('TC-R1-11-23 (command) all errors in 1 run', () => {
-  it('TC-R1-11-23 (command) check and record give the 4 errors in the sorted order', async () => {
+  it('TC-R1-11-23 (command) check and record give the 5 errors in the sorted order', async () => {
     const root = await seatTree(
       sm1With((config) => {
         (config.posts as JsonObject[])[1] = {
@@ -138,6 +138,7 @@ describe('TC-R1-11-23 (command) all errors in 1 run', () => {
     );
     const expected: [string, string][] = [
       ['posts[1].total', 'invalid_value'],
+      ['seatMatrix.posts[0].vertical.SC', 'horizontal_sum_above_vertical'],
       ['seatMatrix.posts[0].vertical.SC.horizontal.cv', 'horizontal_above_vertical'],
       ['seatMatrix.posts[0].vertical.UR.horizontal.ncc', 'unknown_horizontal_kind'],
       ['seatMatrix.posts[1].vertical.EWS.byGender', 'gender_split_mismatch'],

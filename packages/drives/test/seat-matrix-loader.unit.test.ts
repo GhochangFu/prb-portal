@@ -560,7 +560,7 @@ describe('TC-R1-11-18 the checks run only on valid values', () => {
 
 describe('TC-R1-11-19 no horizontal number is above its vertical number', () => {
   it.each<[string, Change]>([
-    ['a', set({ [`${SI}.SC.horizontal.cv`]: 22 })],
+    ['a', set({ [`${SI}.SC.horizontal`]: { exsm: 0, cv: 22 } })],
     ['c', set({ [`${SI}.ST.horizontal`]: { exsm: 0 } })],
   ])('TC-R1-11-19 (%s) is valid', (_, change) => {
     expect(errorsOf(load(sm1(change)))).toStrictEqual([]);
@@ -569,7 +569,10 @@ describe('TC-R1-11-19 no horizontal number is above its vertical number', () => 
     [
       'b',
       set({ [`${SI}.SC.horizontal.cv`]: 23 }),
-      [err(`${SI}.SC.horizontal.cv`, 'horizontal_above_vertical', { max: 22 })],
+      [
+        err(`${SI}.SC`, 'horizontal_sum_above_vertical', { max: 22 }),
+        err(`${SI}.SC.horizontal.cv`, 'horizontal_above_vertical', { max: 22 }),
+      ],
     ],
     [
       'd',
@@ -578,17 +581,66 @@ describe('TC-R1-11-19 no horizontal number is above its vertical number', () => 
         [`${SI}.ST.horizontal`]: { exsm: 1 },
         [`${SI}.UR.seats`]: 46,
       }),
-      [err(`${SI}.ST.horizontal.exsm`, 'horizontal_above_vertical', { max: 0 })],
+      [
+        err(`${SI}.ST`, 'horizontal_sum_above_vertical', { max: 0 }),
+        err(`${SI}.ST.horizontal.exsm`, 'horizontal_above_vertical', { max: 0 }),
+      ],
     ],
     [
       'e',
       set({ [`${SI}.UR.horizontal`]: { exsm: 41, cv: 41 } }),
       [
+        err(`${SI}.UR`, 'horizontal_sum_above_vertical', { max: 40 }),
         err(`${SI}.UR.horizontal.cv`, 'horizontal_above_vertical', { max: 40 }),
         err(`${SI}.UR.horizontal.exsm`, 'horizontal_above_vertical', { max: 40 }),
       ],
     ],
   ])('TC-R1-11-19 (%s)', (_, change, expected) => {
+    expect(errorsOf(load(sm1(change)))).toStrictEqual(expected);
+  });
+});
+
+describe('TC-R1-11-44 the sum of the horizontal kinds of a cell (owner answer Q1)', () => {
+  it.each<[string, Change]>([
+    ['a', set({ [`${SI}.UR.horizontal`]: { exsm: 20, cv: 20 } })],
+    ['b', set({ [`${SI}.UR.horizontal`]: { exsm: 40, msp: 0 } })],
+  ])('TC-R1-11-44 (%s) a sum equal to or below the seats is valid', (_, change) => {
+    expect(errorsOf(load(sm1(change)))).toStrictEqual([]);
+  });
+  it.each<[string, Change, ReturnType<typeof err>[]]>([
+    [
+      'c',
+      set({ [`${SI}.UR.horizontal`]: { exsm: 20, cv: 21 } }),
+      [err(`${SI}.UR`, 'horizontal_sum_above_vertical', { max: 40 })],
+    ],
+    [
+      'd',
+      set({
+        [`${SI}.OBC-A.horizontal`]: { exsm: 2, cv: 2, hg_nvf: 2, msp: 2, sports: 2, others: 1 },
+      }),
+      [err(`${SI}.OBC-A`, 'horizontal_sum_above_vertical', { max: 10 })],
+    ],
+    [
+      'e',
+      set({ [`${SI}.UR.horizontal`]: { exsm: 40, ncc: 1 } }),
+      [err(`${SI}.UR.horizontal.ncc`, 'unknown_horizontal_kind')],
+    ],
+    [
+      'f',
+      set({ [`${SI}.UR.horizontal`]: { exsm: 40, cv: -1 } }),
+      [err(`${SI}.UR.horizontal.cv`, 'invalid_value')],
+    ],
+    [
+      'g',
+      set({ [`${SI}.UR.horizontal`]: { exsm: 30, cv: 30 }, [`${SI}.UR.seats`]: '40' }),
+      [err(`${SI}.UR.seats`, 'invalid_value')],
+    ],
+    [
+      'h',
+      set({ [`${LSI}.UR.horizontal`]: { exsm: 5, cv: 4 } }),
+      [err(`${LSI}.UR`, 'horizontal_sum_above_vertical', { max: 8 })],
+    ],
+  ])('TC-R1-11-44 (%s)', (_, change, expected) => {
     expect(errorsOf(load(sm1(change)))).toStrictEqual(expected);
   });
 });
@@ -681,7 +733,7 @@ describe('TC-R1-11-22 the split by gender (Review Focus line 4)', () => {
 });
 
 describe('TC-R1-11-23 all errors in 1 run, sorted', () => {
-  it('TC-R1-11-23 a file with 4 faults gives exactly 4 errors', () => {
+  it('TC-R1-11-23 a file with 4 faults gives exactly 5 errors', () => {
     const result = load(
       sm1(
         set({
@@ -694,6 +746,7 @@ describe('TC-R1-11-23 all errors in 1 run, sorted', () => {
     );
     expect(errorsOf(result)).toStrictEqual([
       err('posts[1].total', 'invalid_value'),
+      err(`${SI}.SC`, 'horizontal_sum_above_vertical', { max: 22 }),
       err(`${SI}.SC.horizontal.cv`, 'horizontal_above_vertical', { max: 22 }),
       err(`${SI}.UR.horizontal.ncc`, 'unknown_horizontal_kind'),
       err(`${LSI}.EWS.byGender`, 'gender_split_mismatch', { expected: 3, actual: 2 }),

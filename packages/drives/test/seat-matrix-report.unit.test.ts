@@ -57,7 +57,7 @@ describe('TC-R1-11-02 posts without a seat matrix give no report key', () => {
 });
 
 describe('TC-R1-11-24 the largest seat matrix', () => {
-  it('TC-R1-11-24 SMX loads and its totals are exact integers', () => {
+  it('TC-R1-11-24 SMX loads and its totals are exact integers (the sum of the kinds is the seats)', () => {
     const copy = smx();
     expect(copy.bytes.length).toBeLessThan(1_048_576);
     const loaded = loadDriveConfig(copy.bytes, copy.path);
@@ -68,13 +68,13 @@ describe('TC-R1-11-24 the largest seat matrix', () => {
     for (const entry of matrix?.posts ?? []) {
       expect(Object.keys(entry.horizontal)).toHaveLength(20);
       for (const value of Object.values(entry.horizontal)) {
-        expect(value).toBe(1_000_000);
+        expect(value).toBe(50_000);
       }
       expect(entry.byGender).toStrictEqual({ M: 1_000_000, F: 0, T: 0 });
     }
     expect(matrix?.totals.total).toBe(50_000_000);
     expect(matrix?.totals.vertical.UR).toBe(50_000_000);
-    expect(matrix?.totals.horizontal.k01).toBe(50_000_000);
+    expect(matrix?.totals.horizontal.k01).toBe(2_500_000);
   });
 });
 
