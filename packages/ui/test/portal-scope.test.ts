@@ -357,7 +357,8 @@ describe('the form rules of R1-59 (CSS)', () => {
     }
     expect(stripComments(css)).not.toContain('!important');
 
-    const wide = rules.filter((rule) => rule.media.join(' ') === '(width >= 1200px)');
+    // Each media block that applies from 1200 px (also the block of the side column with a phone).
+    const wide = rules.filter((rule) => rule.media.some((m) => m.includes('(width >= 1200px)')));
     const wideTable = wide.filter((rule) => rule.selector.includes('.rb-sidetable'));
     expect(wideTable.length).toBeGreaterThan(0);
     for (const rule of wideTable) {

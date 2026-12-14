@@ -10,14 +10,14 @@ import { type Lang, type MessageKey, t } from '../text/i18n.js';
 export interface ApplicationStripProps {
   lang: Lang;
   advtNo: string;
-  /** The category text in the language of the page (the caller gives it). */
-  category: string;
-  /** Rupees. */
-  fee: number;
+  /** The category text in the language of the page (the caller gives it). No value: no Category pair. */
+  category?: string | undefined;
+  /** Rupees. No value: no Fee pair. */
+  fee?: number | undefined;
   lastDate: Date | string;
 }
 
-/** A `dl` of 4 pairs: Advt. no. | Category | Fee | Last date. */
+/** A `dl` of up to 4 pairs: Advt. no. | Category | Fee | Last date. A pair with no value does not show. */
 export function ApplicationStrip({
   lang,
   advtNo,
@@ -27,8 +27,8 @@ export function ApplicationStrip({
 }: ApplicationStripProps): ReactElement {
   const pairs: readonly { key: MessageKey; value: ReactNode }[] = [
     { key: 'frame.advtNo', value: <Identifier>{advtNo}</Identifier> },
-    { key: 'frame.category', value: category },
-    { key: 'frame.fee', value: formatMoney(fee, lang) },
+    ...(category === undefined ? [] : [{ key: 'frame.category' as const, value: category }]),
+    ...(fee === undefined ? [] : [{ key: 'frame.fee' as const, value: formatMoney(fee, lang) }]),
     { key: 'strip.lastDate', value: formatDateTime(lastDate, lang) },
   ];
   const last = pairs.length - 1;

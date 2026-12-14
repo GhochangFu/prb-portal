@@ -38,6 +38,40 @@ function ResultBadge({ lang, result }: { lang: Lang; result: EligibilityRow['res
   );
 }
 
+/** The table of the Eligibility check card: Rule | Result badge. No rows: nothing renders. */
+export function EligibilityTable({
+  lang,
+  rows,
+}: {
+  lang: Lang;
+  rows: readonly EligibilityRow[];
+}): ReactElement | null {
+  if (rows.length === 0) return null;
+  return (
+    <table className="rb-sidetable">
+      <thead>
+        <tr>
+          <th scope="col">{t(lang, 'side.rule')}</th>
+          <th scope="col">{t(lang, 'side.result')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, index) => (
+          <tr key={row.id ?? `row-${String(index)}`}>
+            <th scope="row">
+              {row.rule}
+              <span className="rb-sidetable-value">{row.value}</span>
+            </th>
+            <td>
+              <ResultBadge lang={lang} result={row.result} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** No rows: nothing renders. */
 export function EligibilityCard({
   lang,
@@ -51,27 +85,7 @@ export function EligibilityCard({
   return (
     <section className="rb-sidecard" aria-labelledby={id}>
       <h2 id={id}>{t(lang, 'apply.eligibility.title')}</h2>
-      <table className="rb-sidetable">
-        <thead>
-          <tr>
-            <th scope="col">{t(lang, 'side.rule')}</th>
-            <th scope="col">{t(lang, 'side.result')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={row.id ?? `row-${String(index)}`}>
-              <th scope="row">
-                {row.rule}
-                <span className="rb-sidetable-value">{row.value}</span>
-              </th>
-              <td>
-                <ResultBadge lang={lang} result={row.result} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <EligibilityTable lang={lang} rows={rows} />
     </section>
   );
 }
