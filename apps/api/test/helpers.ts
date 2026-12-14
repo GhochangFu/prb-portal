@@ -27,7 +27,20 @@ export function expectNotInText(text: string, word: string, label?: string): voi
     return;
   }
   const clean = withoutUuids(text).replace(/[0-9a-f]{16,}/gi, '<hex>');
-  expect(clean, label ?? word).not.toMatch(new RegExp(`(?<![0-9A-Za-z])${word}(?![0-9A-Za-z])`));
+  expect(hasWholeWord(clean, word), label ?? word).toBe(false);
+}
+
+const LETTER_OR_DIGIT = /[0-9A-Za-z]/;
+
+// True when `word` is in `text` with no letter or digit just before or just after it. A plain
+// scan with indexOf, not a RegExp built from the word.
+function hasWholeWord(text: string, word: string): boolean {
+  for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1)) {
+    const before = text.charAt(at - 1);
+    const after = text.charAt(at + word.length);
+    if (!LETTER_OR_DIGIT.test(before) && !LETTER_OR_DIGIT.test(after)) return true;
+  }
+  return false;
 }
 
 // The settings of an app of the group. The candidate group gets the settings of the candidate
