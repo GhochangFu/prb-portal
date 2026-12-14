@@ -18,6 +18,8 @@ import {
 
 type Change = (config: JsonObject) => void;
 
+const CATEGORIES = ['UR', 'SC', 'ST', 'OBC-A', 'OBC-B', 'EWS'];
+
 function load(copy: FileCopy): DriveConfigResult {
   return loadDriveConfig(copy.bytes, copy.path);
 }
@@ -704,11 +706,32 @@ describe('TC-R1-11-21 a horizontal kind is known (Review Focus line 4)', () => {
   });
 });
 
+/**
+ * A change that gives each cell of `si` the split `{ M: <seats> }`, then sets the values
+ * (owner answer Q2: a post has a split in each of its 6 cells or in none).
+ */
+function siSplit(values: Record<string, unknown> = {}): Change {
+  return (config) => {
+    for (const category of CATEGORIES) {
+      setAt(config, `${SI}.${category}.byGender`, { M: getAt(config, `${SI}.${category}.seats`) });
+    }
+    set(values)(config);
+  };
+}
+
 describe('TC-R1-11-22 the split by gender (Review Focus line 4)', () => {
   const at = `${SI}.UR.byGender`;
   it.each<[string, Change]>([
-    ['a', set({ [at]: { M: 30, F: 10 } })],
-    ['i', set({ [`${SI}.ST.seats`]: 0, [`${SI}.ST.byGender`]: {}, [`${SI}.UR.seats`]: 46 })],
+    ['a', siSplit({ [at]: { M: 30, F: 10 } })],
+    [
+      'i',
+      siSplit({
+        [`${SI}.ST.seats`]: 0,
+        [`${SI}.ST.byGender`]: {},
+        [`${SI}.UR.seats`]: 46,
+        [at]: { M: 46 },
+      }),
+    ],
   ])('TC-R1-11-22 (%s) is valid', (_, change) => {
     expect(errorsOf(load(sm1(change)))).toStrictEqual([]);
   });
@@ -728,7 +751,68 @@ describe('TC-R1-11-22 the split by gender (Review Focus line 4)', () => {
     ['g', { M: -1, F: 41 }, [err(`${at}.M`, 'invalid_value')]],
     ['h', { M: '40' }, [err(`${at}.M`, 'invalid_value')]],
   ])('TC-R1-11-22 (%s)', (_, byGender, expected) => {
-    expect(errorsOf(load(sm1(set({ [at]: byGender }))))).toStrictEqual(expected);
+    expect(errorsOf(load(sm1(siSplit({ [at]: byGender }))))).toStrictEqual(expected);
+  });
+});
+
+describe('TC-R1-11-45 a post has a split by gender in each of its 6 cells or in none (owner answer Q2)', () => {
+  const partial = (path: string) => err(path, 'gender_split_partial');
+  it.each<[string, Change]>([
+    ['a', siSplit()],
+    [
+      'b',
+      (config) => {
+        for (const category of CATEGORIES) {
+          removeAt(config, `${LSI}.${category}.byGender`);
+        }
+      },
+    ],
+  ])('TC-R1-11-45 (%s) a split in all or in none of the cells is valid', (_, change) => {
+    expect(errorsOf(load(sm1(change)))).toStrictEqual([]);
+  });
+  it.each<[string, Change, ReturnType<typeof err>[]]>([
+    ['c', remove(`${LSI}.EWS.byGender`), [partial(`${LSI}.EWS`)]],
+    [
+      'd',
+      set({ [`${SI}.UR.byGender`]: { M: 40 } }),
+      [
+        partial(`${SI}.EWS`),
+        partial(`${SI}.OBC-A`),
+        partial(`${SI}.OBC-B`),
+        partial(`${SI}.SC`),
+        partial(`${SI}.ST`),
+      ],
+    ],
+    [
+      'e',
+      siSplit({ [`${SI}.UR.byGender`]: 40, [`${SI}.SC.byGender`]: { M: 21 } }),
+      [
+        err(`${SI}.SC.byGender`, 'gender_split_mismatch', { expected: 22, actual: 21 }),
+        err(`${SI}.UR.byGender`, 'invalid_value'),
+      ],
+    ],
+    [
+      'f',
+      (config) => {
+        removeAt(config, `${LSI}.ST`);
+        removeAt(config, `${LSI}.SC.byGender`);
+      },
+      [err(`${LSI}.SC`, 'gender_split_partial'), err(`${LSI}.ST`, 'missing')],
+    ],
+    [
+      'g',
+      set({ [`${SI}.UR.byGender`]: 40 }),
+      [
+        partial(`${SI}.EWS`),
+        partial(`${SI}.OBC-A`),
+        partial(`${SI}.OBC-B`),
+        partial(`${SI}.SC`),
+        partial(`${SI}.ST`),
+        err(`${SI}.UR.byGender`, 'invalid_value'),
+      ],
+    ],
+  ])('TC-R1-11-45 (%s)', (_, change, expected) => {
+    expect(errorsOf(load(sm1(change)))).toStrictEqual(expected);
   });
 });
 

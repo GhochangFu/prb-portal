@@ -122,15 +122,17 @@ describe('TC-R1-11-26 the report rules of horizontal and byGender', () => {
     expect(report.seatMatrix?.posts[0]?.byGender).toStrictEqual({ M: 100, F: 0, T: 0 });
     expect(report.seatMatrix?.posts[1]).toStrictEqual(sm1Report().posts[1]);
   });
-  it('TC-R1-11-26 (partial) a post with a split in only some cells gives byGender null', () => {
+  it('TC-R1-11-26 (partial) a post with a split in only some cells gives invalid_config', () => {
     const report = run(
       sm1((config) => {
         removeAt(config, `${LSI}.EWS.byGender`);
       }),
     );
-    expect(report.status).toBe('passed');
-    expect(report.seatMatrix?.posts[1]?.byGender).toBeNull();
-    expect(report.seatMatrix?.posts[0]).toStrictEqual(sm1Report().posts[0]);
+    expect(report.status).toBe('invalid_config');
+    expect(report.errors).toStrictEqual([
+      { path: `${LSI}.EWS`, code: 'gender_split_partial', params: {} },
+    ]);
+    expect(Object.hasOwn(report, 'seatMatrix')).toBe(false);
   });
 });
 
