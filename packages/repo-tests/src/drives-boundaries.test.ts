@@ -153,6 +153,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'refuseRecheck',
       'refuseVersion',
       'runTestCandidates',
+      'seatMatrixView',
       'storeRecheck',
     ]);
     expect(names.filter((name) => /record|insert|create/i.test(name))).toEqual([]);

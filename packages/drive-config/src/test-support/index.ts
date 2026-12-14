@@ -16,3 +16,11 @@ export { fakeApplicationSource, recheckTestApplications } from './applications.j
 export type { FakeApplicationSource, PageCall } from './applications.js';
 export { publishForTest, seedPublishStaff } from './publish.js';
 export type { PublishStaff } from './publish.js';
+export {
+  SEAT_DRIVE,
+  SM1_REPORT,
+  SM1_VIEW,
+  postsOnlyEdit,
+  seatMatrixEdit,
+  seatMatrixThirdEdit,
+} from './seat-matrix.js';

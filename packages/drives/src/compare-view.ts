@@ -25,13 +25,19 @@ const DATE_PATHS: readonly string[] = [
   'rules.age.referenceDate',
 ];
 
-/** The lists of `rules` whose entries have a name for a reader: the path of the list and the word. */
-const NAMED_LISTS: readonly (readonly [string, string])[] = [
-  ['rules.age.bands', 'age band'],
-  ['rules.eligibility.rules', 'rule'],
-  ['rules.form.fields', 'field'],
-  ['rules.fee.rows', 'fee row'],
-  ['rules.documents', 'document'],
+/**
+ * The lists whose entries have a name for a reader: the path of the list, the word, and the key of
+ * an entry that holds the name.
+ */
+const NAMED_LISTS: readonly (readonly [list: string, word: string, key: string])[] = [
+  ['rules.age.bands', 'age band', 'id'],
+  ['rules.eligibility.rules', 'rule', 'id'],
+  ['rules.form.fields', 'field', 'id'],
+  ['rules.fee.rows', 'fee row', 'id'],
+  ['rules.documents', 'document', 'id'],
+  ['posts', 'post', 'code'],
+  ['seatMatrix.posts', 'seat post', 'post'],
+  ['seatMatrix.horizontalKinds', 'horizontal kind', 'code'],
 ];
 
 type JsonMap = { [key: string]: Json };
@@ -81,11 +87,12 @@ function listBelow(node: Json | undefined, keys: readonly string[]): Json[] | nu
   return isMap(node) && Object.hasOwn(node, key) ? listBelow(node[key], rest) : null;
 }
 
-/** The string key `id` of the entry at an index of a list, or `null`. */
-function idOf(root: Json, list: string, index: number): string | null {
+/** The string value of the key `key` of the entry at an index of a list, or `null`. */
+function idOf(root: Json, list: string, index: number, key: string): string | null {
   const entry = listAt(root, list)?.[index];
-  if (isMap(entry) && Object.hasOwn(entry, 'id') && typeof entry.id === 'string') {
-    return entry.id;
+  if (isMap(entry) && Object.hasOwn(entry, key)) {
+    const value = entry[key];
+    return typeof value === 'string' ? value : null;
   }
   return null;
 }
@@ -101,7 +108,7 @@ function itemOf(change: ConfigChange, a: Json, b: Json): string {
   }
   const named = NAMED_LISTS.find(([list]) => list === found.list);
   if (named !== undefined) {
-    const id = idOf(change.change === 'removed' ? a : b, found.list, found.index);
+    const id = idOf(change.change === 'removed' ? a : b, found.list, found.index, named[2]);
     if (id !== null) {
       return `${named[1]} ${id}`;
     }

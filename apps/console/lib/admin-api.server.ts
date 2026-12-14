@@ -190,6 +190,50 @@ export interface VersionView extends VersionEntry {
     otherVersion: number;
   } | null;
   labels: { fields: LabelMap; documents: LabelMap };
+  /** The seat matrix of the configuration of the version (R1-11), or null when it has none. */
+  seatMatrix: SeatMatrixView | null;
+}
+
+/** A vertical category of a seat matrix, in this order in each answer (R1-11). */
+export type SeatCategory = 'UR' | 'SC' | 'ST' | 'OBC-A' | 'OBC-B' | 'EWS';
+
+export interface SeatGenderSplit {
+  M: number;
+  F: number;
+  T: number;
+}
+
+/**
+ * 1 cell of a post. horizontal: 1 own key for each kind of horizontalKinds (0 when the file has
+ * none). byGender: null when the file gives no split for the cell.
+ */
+export interface SeatCellView {
+  seats: number;
+  horizontal: Record<string, number>;
+  byGender: SeatGenderSplit | null;
+}
+
+/** 1 post of a seat matrix with its sums and its 6 cells (lead answer Q4). */
+export interface SeatPostView {
+  post: string;
+  total: number;
+  vertical: Record<SeatCategory, number>;
+  horizontal: Record<string, number>;
+  /** null unless each of the 6 cells has a gender split. */
+  byGender: SeatGenderSplit | null;
+  names: DriveNames;
+  cells: Record<SeatCategory, SeatCellView>;
+}
+
+/** The seat matrix of a version (design §8.5): the kinds, the posts and the totals. */
+export interface SeatMatrixView {
+  horizontalKinds: { code: string; names: DriveNames }[];
+  posts: SeatPostView[];
+  totals: {
+    total: number;
+    vertical: Record<SeatCategory, number>;
+    horizontal: Record<string, number>;
+  };
 }
 
 export interface CompareChange {

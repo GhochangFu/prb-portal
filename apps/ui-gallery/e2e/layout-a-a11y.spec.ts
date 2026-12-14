@@ -50,15 +50,19 @@ function describeViolations(
  * shows them: each visible closed toggle in English and Bengali.
  */
 async function openPanels(page: Page): Promise<number> {
-  const ids = await page
-    .locator('button[aria-expanded="false"][aria-controls]')
-    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-controls') ?? ''));
+  const toggles = page.locator('button[aria-expanded="false"][aria-controls]');
+  const ids = await toggles.evaluateAll((buttons) =>
+    buttons.map((button) => button.getAttribute('aria-controls') ?? ''),
+  );
   let opened = 0;
   for (const id of ids) {
     const button = page.locator(`button[aria-controls="${id}"]`);
     if (!(await button.isVisible())) continue;
-    await button.click();
-    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // A click before hydration does nothing: click again until the toggle is open.
+    await expect(async () => {
+      if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+    }).toPass();
     opened += 1;
   }
   return opened;
@@ -105,6 +109,14 @@ for (const variant of OPEN_AT_390) {
         await page.setViewportSize(V390);
         await open(page, variant.fixture, { lang, theme, params: variant.params });
         const where = `${label(variant)} ${lang} ${theme} 390 open`;
+        // These pages have a toggle: wait until it shows, as a read right after open() can come first.
+        await expect(
+          page
+            .locator('button[aria-expanded="false"][aria-controls]')
+            .locator('visible=true')
+            .first(),
+          where,
+        ).toBeVisible();
         expect(await openPanels(page), where).toBeGreaterThan(0);
         violations.push(...describeViolations(where, (await runAxe(page)).violations));
       }

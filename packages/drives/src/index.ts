@@ -9,9 +9,19 @@ export type {
   DriveConfigResult,
   DriveFacts,
   EditWindowFacts,
+  GenderSplit,
+  HorizontalKindFacts,
   ImageUploadRule,
+  PostFacts,
+  SeatCellFacts,
+  SeatMatrixFacts,
+  SeatMatrixPostReport,
+  SeatMatrixReport,
+  SeatPostFacts,
   UploadFacts,
+  VerticalCategory,
 } from './types.js';
+export { GENDER_KEYS, VERTICAL_CATEGORIES, seatMatrixTotals } from './seat-matrix.js';
 export { LEGACY_UPLOADS, documentUploadRule } from './uploads.js';
 export { compareDriveConfigs } from './compare.js';
 export type { CompareResult, ConfigChange } from './compare.js';

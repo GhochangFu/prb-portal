@@ -81,6 +81,7 @@ const VIEW: VersionView = {
   testCandidates: { status: 'passed', total: 1, passed: 1, failed: 0, results: [] },
   recheck: null,
   labels: { fields: {}, documents: {} },
+  seatMatrix: null,
 };
 
 const RECHECK: RecheckView = {

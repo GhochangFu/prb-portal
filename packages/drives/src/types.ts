@@ -49,6 +49,74 @@ export interface DriveFacts {
   ageReferenceDate: string;
   esahaj: { enabled: boolean; chargePaise: number };
   uploads: UploadFacts;
+  /** The posts of the drive. `null`: the file has no `posts`. */
+  posts: PostFacts[] | null;
+  /** The seat matrix of the advertisement. `null`: the file has no `seatMatrix`. */
+  seatMatrix: SeatMatrixFacts | null;
+}
+
+/** A vertical category of the seat matrix (design §8.5). */
+export type VerticalCategory = 'UR' | 'SC' | 'ST' | 'OBC-A' | 'OBC-B' | 'EWS';
+
+/** 1 post of a drive. */
+export interface PostFacts {
+  code: string;
+  names: { en: string; bn: string };
+  total: number;
+}
+
+/** 1 horizontal kind of the seat matrix (for example ex-servicemen). */
+export interface HorizontalKindFacts {
+  code: string;
+  names: { en: string; bn: string };
+}
+
+/** The seats of a cell by gender. */
+export interface GenderSplit {
+  M: number;
+  F: number;
+  T: number;
+}
+
+/**
+ * 1 cell. `horizontal` has 1 own key for each kind of `horizontalKinds`, in that order (0 when the
+ * file does not write the kind). `byGender` is `null` when the file has none; a missing key is 0.
+ */
+export interface SeatCellFacts {
+  seats: number;
+  horizontal: Record<string, number>;
+  byGender: GenderSplit | null;
+}
+
+/** The 6 cells of 1 post. */
+export interface SeatPostFacts {
+  post: string;
+  vertical: Record<VerticalCategory, SeatCellFacts>;
+}
+
+/** The seat matrix of a drive. `posts` is in the order of the file. */
+export interface SeatMatrixFacts {
+  horizontalKinds: HorizontalKindFacts[];
+  posts: SeatPostFacts[];
+}
+
+/** The totals of 1 post in the report. */
+export interface SeatMatrixPostReport {
+  post: string;
+  total: number;
+  vertical: Record<VerticalCategory, number>;
+  horizontal: Record<string, number>;
+  byGender: GenderSplit | null;
+}
+
+/** The totals of the seat matrix in the report. */
+export interface SeatMatrixReport {
+  posts: SeatMatrixPostReport[];
+  totals: {
+    total: number;
+    vertical: Record<VerticalCategory, number>;
+    horizontal: Record<string, number>;
+  };
 }
 
 export type DriveConfigResult =
@@ -120,4 +188,6 @@ export interface RunnerReport {
   gaps: Gap[];
   notConfigured: NotConfiguredEntry[];
   errors: RuleError[];
+  /** The totals of the seat matrix: only when the configuration has a seat matrix (R1-11). */
+  seatMatrix?: SeatMatrixReport;
 }

@@ -18,6 +18,9 @@ export const DRIVE_LIMITS = {
   openPointOptions: { min: 2, max: 5 },
   longText: 1_000,
   sourceLength: 200,
+  posts: 50,
+  horizontalKinds: 20,
+  seatCount: 1_000_000,
 } as const;
 
 /** The pattern of a drive code: the pattern of `@prb/db` (R1-02), because it names a database. */

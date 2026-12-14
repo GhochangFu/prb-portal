@@ -1,9 +1,9 @@
 // 1 version of the configuration of a drive (R1-29, design §8.3, §8.4): the state, the persons of
 // the 2-person publish, the content hash, the reason of a refusal, the result of the stored test
-// candidates, a link to the re-check of the applications, and the action controls. A drive code or
-// a version that does not have its form gives 404 with no call to the admin group. The console
-// decides only which controls it shows (allows() of @prb/staff); the admin group decides what is
-// allowed. The notice of an action comes from the query (a closed list).
+// candidates, the seat matrix (R1-11, read-only), a link to the re-check of the applications, and
+// the action controls. A drive code or a version that does not have its form gives 404 with no
+// call to the admin group. The console decides only which controls it shows (allows() of
+// @prb/staff); the admin group decides what is allowed. The notice of an action comes from the query (a closed list).
 import { Button, PageHeader, ReviewList } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -11,6 +11,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { ActionForm } from '../../../../../components/drives/ActionForm';
 import { ReasonForm } from '../../../../../components/drives/ReasonForm';
 import { recheckStateWord } from '../../../../../components/drives/RecheckTables';
+import { SeatMatrixTable } from '../../../../../components/drives/SeatMatrixTable';
 import { StatusMessage } from '../../../../../components/drives/StatusMessage';
 import { TestCandidateTable } from '../../../../../components/drives/TestCandidateTable';
 import { LangText, PersonName, timeOrNone } from '../../../../../components/drives/VersionTable';
@@ -213,6 +214,7 @@ export default async function VersionPage({
         <h2 id="candidates-heading">{DRIVE_TEXT.candidatesHeading}</h2>
         <TestCandidateTable report={view.testCandidates} labels={view.labels} />
       </section>
+      <SeatMatrixTable seatMatrix={view.seatMatrix} />
       {recheck === null ? null : (
         <section aria-labelledby="recheck-heading">
           <h2 id="recheck-heading">{DRIVE_TEXT.recheckHeading}</h2>

@@ -236,6 +236,22 @@ export const DRIVE_TEXT = {
   candidatesPass: (total: string) => `The ${total} test candidates pass with this version.`,
   candidatesFail: (failed: string, total: string) =>
     `Test candidates that do not pass with this version: ${failed} of ${total}.`,
+  // The seat matrix of a version (R1-11).
+  seatMatrixHeading: 'Seat matrix',
+  noSeatMatrix: 'This version has no seat matrix.',
+  seatVerticalCaption: 'Vertical seats',
+  seatHorizontalCaption: 'Horizontal seats',
+  seatGenderCaption: 'Seats by gender',
+  seatPostCaption: (name: string) => `Seats of ${name} by category`,
+  seatPostColumn: 'Post',
+  seatCategoryColumn: 'Category',
+  seatSeatsColumn: 'Seats',
+  seatTotal: 'Total',
+  seatMale: 'Male',
+  seatFemale: 'Female',
+  seatThirdGender: 'Third gender',
+  seatNotGiven: 'Not given',
+  noGenderSplit: (names: string) => `No gender split: ${names}`,
   // The publish of 1 version.
   publishQuestion: (version: number, name: string) =>
     `Publish version ${String(version)} of ${name}?`,

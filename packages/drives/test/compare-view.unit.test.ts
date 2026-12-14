@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { compareDriveConfigs, describeConfigChanges, loadDriveConfigText } from '../src/index.js';
 import type { ChangeSection, DriveConfigResult } from '../src/index.js';
+import { loadDriveConfig } from '../src/loader.js';
 import { getAt, setAt } from './support/edit.js';
-import type { JsonObject } from './support/edit.js';
+import type { FileCopy, JsonObject } from './support/edit.js';
 import { driveText } from './support/files.js';
+import { LSI, SI, k1, sm1, sm1Matrix, sm1Posts } from './support/seat-matrix.js';
 
 const CODE = 'kp_cons_2024';
 const CODES = ['kp_cons_2024', 'kp_si_2023', 'wbp_cons_2024', 'wbp_si_2024'] as const;
@@ -341,5 +343,108 @@ describe('describeConfigChanges', () => {
         }
       }
     });
+  });
+});
+
+describe('TC-R1-11-30 a change of the posts or of the seat matrix shows in the section other', () => {
+  function load(copy: FileCopy): DriveConfigResult & { ok: true } {
+    const result = loadDriveConfig(copy.bytes, copy.path);
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result.errors));
+    }
+    return result;
+  }
+  const k2 = load(k1(2));
+  const sm2 = load(sm1(undefined, 2));
+  const sm3 = load(
+    sm1((config) => {
+      setAt(config, `${SI}.UR.seats`, 39);
+      setAt(config, `${SI}.SC.seats`, 23);
+    }, 3),
+  );
+
+  function sectionsOf(a: DriveConfigResult, b: DriveConfigResult) {
+    const view = describeConfigChanges(a, b);
+    if (!view.ok) {
+      throw new Error(view.code);
+    }
+    return view;
+  }
+
+  function expectNoVersion(view: ReturnType<typeof sectionsOf>): void {
+    const paths = SECTIONS.flatMap((section) => view.sections[section].map((c) => c.path));
+    expect(paths).not.toContain('version');
+    expect(paths).not.toContain('rules.version');
+  }
+
+  it('TC-R1-11-30 (K2, SM2) the posts and the seat matrix are added', () => {
+    const view = sectionsOf(k2, sm2);
+    expect(view.identical).toBe(false);
+    expect(view.sections.other).toStrictEqual([
+      { path: 'posts', item: 'posts', change: 'added', new: sm1Posts() },
+      { path: 'seatMatrix', item: 'seatMatrix', change: 'added', new: sm1Matrix() },
+    ]);
+    for (const section of ['dates', 'eligibility', 'form', 'fees'] as const) {
+      expect(view.sections[section]).toStrictEqual([]);
+    }
+    expectNoVersion(view);
+  });
+
+  it('TC-R1-11-30 (SM2, SM3) a change of the seats has the item seat post si', () => {
+    const view = sectionsOf(sm2, sm3);
+    expect(view.sections.other).toStrictEqual([
+      {
+        path: 'seatMatrix.posts[0].vertical.SC.seats',
+        item: 'seat post si',
+        change: 'changed',
+        old: 22,
+        new: 23,
+      },
+      {
+        path: 'seatMatrix.posts[0].vertical.UR.seats',
+        item: 'seat post si',
+        change: 'changed',
+        old: 40,
+        new: 39,
+      },
+    ]);
+    for (const section of ['dates', 'eligibility', 'form', 'fees'] as const) {
+      expect(view.sections[section]).toStrictEqual([]);
+    }
+    expectNoVersion(view);
+  });
+
+  it('TC-R1-11-30 (post) a change of a root post has the item post <code>', () => {
+    const changed = load(
+      sm1((config) => {
+        setAt(config, 'posts[1].total', 21);
+        setAt(config, `${LSI}.UR.seats`, 9);
+        setAt(config, `${LSI}.UR.byGender.F`, 9);
+      }, 2),
+    );
+    const view = sectionsOf(sm2, changed);
+    const items = view.sections.other.map((change) => [change.path, change.item]);
+    expect(items).toContainEqual(['posts[1].total', 'post lsi']);
+    expect(items).toContainEqual(['seatMatrix.posts[1].vertical.UR.seats', 'seat post lsi']);
+    expectNoVersion(view);
+  });
+
+  it('TC-R1-11-30 (kind) a change of a horizontal kind has the item horizontal kind <code>', () => {
+    const changed = load(
+      sm1((config) => {
+        setAt(config, 'seatMatrix.horizontalKinds[1].names.en', 'Civic volunteers');
+      }, 2),
+    );
+    const view = sectionsOf(sm2, changed);
+    expect(view.sections.other).toStrictEqual([
+      {
+        path: 'seatMatrix.horizontalKinds[1].names.en',
+        item: 'horizontal kind cv',
+        change: 'changed',
+        old: 'Civic volunteer',
+        new: 'Civic volunteers',
+      },
+    ]);
+    expectNoVersion(view);
   });
 });
