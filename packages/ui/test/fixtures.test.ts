@@ -1,4 +1,4 @@
-// The fixture index of the gallery (Task 9 of R1-38): the 6 fixture maps in one object. The
+// The fixture index of the gallery (Task 9 of R1-38; the 7th map of R1-58): the fixture maps in one object. The
 // gallery (apps/ui-gallery) renders each name; the e2e tests of TC-R1-38-74 run axe on each one.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,6 +7,7 @@ import { consoleFixtures } from '../src/fixtures/console.js';
 import { contentFixtures } from '../src/fixtures/content.js';
 import { formFixtures } from '../src/fixtures/form.js';
 import { frameFixtures } from '../src/fixtures/frame.js';
+import { layoutFixtures } from '../src/fixtures/layout.js';
 import { type FixtureEntry, fixtures, mergeFixtures } from '../src/fixtures/index.js';
 import { primitiveFixtures } from '../src/fixtures/primitives.js';
 import { shellFixtures } from '../src/fixtures/shell.js';
@@ -18,14 +19,15 @@ const MAPS = [
   formFixtures,
   contentFixtures,
   consoleFixtures,
+  layoutFixtures,
 ];
 
 describe('fixtures', () => {
-  it('TC-R1-38-74 (fixture index) has the 37 fixtures of the 6 maps', () => {
-    expect(MAPS.map((map) => Object.keys(map).length)).toEqual([4, 6, 1, 9, 15, 2]);
+  it('TC-R1-38-74 (fixture index) has the 45 fixtures of the 7 maps', () => {
+    expect(MAPS.map((map) => Object.keys(map).length)).toEqual([4, 6, 1, 9, 15, 2, 8]);
     const names = MAPS.flatMap((map) => Object.keys(map)).sort();
     expect(Object.keys(fixtures).sort()).toEqual(names);
-    expect(names).toHaveLength(37);
+    expect(names).toHaveLength(45);
     for (const map of MAPS) {
       for (const [name, entry] of Object.entries(map)) {
         expect(fixtures[name]).toBe(entry);

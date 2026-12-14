@@ -1,5 +1,5 @@
-// The page frame of the portal: the banner with the utility bar, the main navigation, one `main`
-// (the target of the skip link) and the footer. No client directive: a server layout renders it.
+// The page frame of the portal: the banner (1 bar with the navigation and the display settings),
+// one `main` (the target of the skip link) and the footer. No client directive: a server layout renders it.
 import type { ReactElement, ReactNode } from 'react';
 import type { DisplaySettings } from '../text/display.js';
 import type { Lang } from '../text/i18n.js';
@@ -7,7 +7,7 @@ import type { SiteSettings } from '../text/site-settings.js';
 import { PortalFooter } from './PortalFooter.js';
 import { PortalHeader, type PortalUser } from './PortalHeader.js';
 import type { PortalNavKey } from './routes.js';
-import { type DisplayChange, UtilityBar } from './UtilityBar.js';
+import type { DisplayChange } from './UtilityBar.js';
 
 export interface PortalShellProps {
   lang: Lang;
@@ -37,21 +37,15 @@ export function PortalShell({
   children,
 }: PortalShellProps): ReactElement {
   return (
-    <div className="rb-root">
+    <div className="rb-root rb-portal">
       <PortalHeader
         lang={lang}
+        path={path}
+        display={display}
         user={user}
         currentNav={currentNav}
         flow={flow}
-        utility={
-          <UtilityBar
-            lang={lang}
-            path={path}
-            theme={display.theme}
-            textSize={display.textSize}
-            onDisplayChange={onDisplayChange}
-          />
-        }
+        onDisplayChange={onDisplayChange}
       />
       <main id="main" className="rb-page" tabIndex={-1}>
         {children}

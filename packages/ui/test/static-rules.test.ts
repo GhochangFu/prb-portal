@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { STATUSES } from '../src/content/StatusBadge.js';
 import { formFixtures } from '../src/fixtures/form.js';
 import { frameFixtures } from '../src/fixtures/frame.js';
+import { layoutFixtures } from '../src/fixtures/layout.js';
 import { fixtures } from '../src/fixtures/index.js';
 import { shellFixtures } from '../src/fixtures/shell.js';
 import type { FixtureMap } from '../src/fixtures/types.js';
@@ -178,7 +179,7 @@ const PARAMS: readonly Readonly<Record<string, string>>[] = [
 ];
 
 /** The maps whose fixtures the gallery also shows in Bengali. */
-const BENGALI: readonly FixtureMap[] = [shellFixtures, frameFixtures, formFixtures];
+const BENGALI: readonly FixtureMap[] = [shellFixtures, frameFixtures, formFixtures, layoutFixtures];
 
 describe('static rules of @prb/ui', () => {
   it('TC-R1-38-82 no fixture markup has an inline style attribute', () => {
@@ -199,8 +200,9 @@ describe('static rules of @prb/ui', () => {
       }
     }
     expect(withStyle).toEqual([]);
-    // 37 fixtures in English, and the 16 of the shell, the frame and the form also in Bengali.
-    expect(renders).toBe((37 + 16) * PARAMS.length);
+    // 45 fixtures in English, and the 16 of the shell, the frame and the form and the layout-A
+    // fixtures (R1-58) also in Bengali.
+    expect(renders).toBe((45 + 16 + 8) * PARAMS.length);
   }, 60_000); // About 100 renders: 0.7 s alone, more than 5 s when turbo runs all packages at once.
 
   it('TC-R1-38-82 no source file writes an inline style', () => {
@@ -304,6 +306,35 @@ describe('static rules of @prb/ui', () => {
       'FigureRow',
       'EligibilityList',
       'Icon',
+    ];
+    const exported = ui as Record<string, unknown>;
+    expect(names.filter((name) => typeof exported[name] !== 'function')).toEqual([]);
+  });
+
+  it('TC-R1-58-46 no source file of the layout and the shell has a console call', () => {
+    const files = sourceFiles.filter((file) => /src\/(layout|shell)\//.test(file.path));
+    expect(files.length).toBeGreaterThanOrEqual(14);
+    expect(matches(files, [/console\./])).toEqual([]);
+    expect(
+      matches([{ path: 'src/layout/bad.tsx', text: 'console.log(name);' }], [/console\./]),
+    ).toEqual(['src/layout/bad.tsx: /console\\./']);
+  });
+
+  it('TC-R1-58-33 (package) the layout-A components are exports of @prb/ui', () => {
+    const names = [
+      'ApplicationStrip',
+      'HorizontalStepper',
+      'FieldGrid',
+      'FieldGridItem',
+      'fieldSpan',
+      'StepCard',
+      'GroupHeading',
+      'ReadOnlyField',
+      'SideColumn',
+      'EligibilityCard',
+      'HelpCard',
+      'WorkspaceLayout',
+      'formatTime',
     ];
     const exported = ui as Record<string, unknown>;
     expect(names.filter((name) => typeof exported[name] !== 'function')).toEqual([]);

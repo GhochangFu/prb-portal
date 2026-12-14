@@ -9,6 +9,7 @@ export {
   formatNumber,
   toAsciiDigits,
   formatPaise,
+  formatTime,
   toBengaliDigits,
 } from './format.js';
 export { langOfPath, languageHref, pageTitle, safePath } from './paths.js';

@@ -173,11 +173,12 @@ test.describe('the portal shell at 390 px', () => {
     }
     await expect(menu).toBeFocused();
 
+    // R1-58: the display settings are in the menu panel.
     const sizes = ['A- Smaller text', 'A Normal text size', 'A+ Larger text'];
     for (const name of sizes) {
       await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
     }
-    await page.getByRole('button', { name: 'Text size and contrast' }).click();
+    await menu.click();
     for (const name of sizes) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }

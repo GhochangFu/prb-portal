@@ -246,17 +246,16 @@ test('TC-R1-38-80 the controls have the target sizes at 1280 px', async ({ page 
     }
   }
 
-  // The utility bar of the shell: each control 32 x 32 px or more. The skip link shows on focus.
+  // The header bar of the shell (R1-58): each control 24 x 24 px or more (revamp §6.3). The skip
+  // link shows on focus.
   await open(page, 'portal-shell', { size: '100' });
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
-  const toggle = page.getByRole('button', { name: 'Text size and contrast' });
-  if (await toggle.isVisible()) await toggle.click();
-  const utility = await boxes(page, '.rb-utility a, .rb-utility button');
-  expect(utility.length).toBeGreaterThanOrEqual(9);
-  for (const box of utility) {
-    expect(box.width, box.name).toBeGreaterThanOrEqual(32);
-    expect(box.height, box.name).toBeGreaterThanOrEqual(32);
+  const bar = await boxes(page, '.rb-bar a, .rb-bar button');
+  expect(bar.length).toBeGreaterThanOrEqual(9);
+  for (const box of bar) {
+    expect(box.width, box.name).toBeGreaterThanOrEqual(24);
+    expect(box.height, box.name).toBeGreaterThanOrEqual(24);
   }
 });
 
@@ -340,7 +339,26 @@ test('Harbor Fog header: the wave band in light and dark, a plain header in high
   for (const viewport of [V1280, V390]) {
     await page.setViewportSize(viewport);
     for (const theme of THEMES) {
+      const label = `${theme} at ${String(viewport.width)} px`;
+      // The portal (R1-58, TC-R1-58-16): a separate wave band of 16 px under the bar.
       await open(page, 'portal-shell', { theme, params: { signedIn: '1' } });
+      const wave = page.locator('.rb-wave');
+      if (theme === 'contrast') {
+        await expect(wave, label).toBeHidden();
+      } else {
+        await expect(wave, label).toHaveCSS('height', '16px');
+        expect(
+          await wave.evaluate((element) => getComputedStyle(element).backgroundImage),
+          label,
+        ).toContain('data:image/svg+xml');
+      }
+      if (viewport === V1280) {
+        const current = page.locator(".rb-bar-nav a[aria-current='page']");
+        await expect(current, label).toHaveCSS('border-bottom-color', MARIGOLD[theme]);
+      }
+
+      // The console keeps the header of 46 px waves (D2).
+      await open(page, 'console-shell', { theme });
       const header = await page.locator('.rb-header').evaluate((element) => {
         const style = getComputedStyle(element);
         return {
@@ -349,17 +367,12 @@ test('Harbor Fog header: the wave band in light and dark, a plain header in high
           border: style.borderBottomWidth,
         };
       });
-      const label = `${theme} at ${String(viewport.width)} px`;
       if (theme === 'contrast') {
         expect(header, label).toEqual({ image: 'none', paddingBottom: '0px', border: '1px' });
       } else {
         expect(header.image, label).toContain('data:image/svg+xml');
         expect(header.paddingBottom, label).toBe('46px');
         expect(header.border, label).toBe('0px');
-      }
-      if (viewport === V1280) {
-        const current = page.locator(".rb-nav a[aria-current='page']");
-        await expect(current, label).toHaveCSS('border-bottom-color', MARIGOLD[theme]);
       }
     }
   }

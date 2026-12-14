@@ -25,6 +25,7 @@ const SETTINGS: SiteSettings = {
 };
 
 const USER = { name: S.candidate.name, registrationNo: S.registrationNumber };
+const DISPLAY = { theme: 'light', textSize: 100 } as const;
 
 function dom(node: ReactElement): HTMLElement {
   const host = document.createElement('div');
@@ -190,7 +191,7 @@ describe('UtilityBar', () => {
 
 describe('PortalHeader', () => {
   it('TC-R1-38-20 (a) renders the signed-out header with the brand and the main navigation', () => {
-    const host = dom(<PortalHeader lang="en" currentNav="home" />);
+    const host = dom(<PortalHeader lang="en" path="/" display={DISPLAY} currentNav="home" />);
     const brand = one(host, 'a.rb-brand');
     expect(brand.getAttribute('href')).toBe('/');
     expect(brand.innerHTML).toContain(
@@ -207,15 +208,17 @@ describe('PortalHeader', () => {
       'rb-btn rb-btn-secondary rb-btn-sm',
       'rb-btn rb-btn-secondary rb-btn-sm',
     ]);
-    expect(texts(buttons)).toEqual(['Log in', 'Sign up']);
-    expect(buttons.map((a) => a.getAttribute('href'))).toEqual(['/log-in', '/sign-up']);
+    expect(texts(buttons)).toEqual(['Sign up', 'Log in']);
+    expect(buttons.map((a) => a.getAttribute('href'))).toEqual(['/sign-up', '/log-in']);
 
     const nav = one(host, 'nav');
     expect(nav.getAttribute('aria-label')).toBe('Main');
-    expect(nav.className).toBe('rb-nav');
+    expect(nav.className).toBe('rb-bar-nav');
+    const panel = one(host, '.rb-bar-panel');
+    expect(panel.contains(nav)).toBe(true);
     // Server markup: no data-open and a hidden Menu button, so a phone with no JavaScript shows
     // the links.
-    expect(nav.hasAttribute('data-open')).toBe(false);
+    expect(panel.hasAttribute('data-open')).toBe(false);
     expect(one(host, 'button.rb-menu-btn').hasAttribute('hidden')).toBe(true);
     const links = [...nav.querySelectorAll('a')];
     expect(texts(links)).toEqual(['Home', 'Advertisements', 'How to apply', 'FAQs']);
@@ -232,45 +235,64 @@ describe('PortalHeader', () => {
     expect(menu.className).toBe('rb-btn rb-btn-secondary rb-btn-sm rb-menu-btn');
     expect(menu.getAttribute('type')).toBe('button');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
-    expect(menu.getAttribute('aria-controls')).toBe(nav.id);
-    expect(nav.id).not.toBe('');
+    expect(menu.getAttribute('aria-controls')).toBe(panel.id);
+    expect(panel.id).not.toBe('');
 
-    // The banner holds the utility bar (when given) and then the Board header.
+    // The banner holds the skip link and then the bar with the brand.
     const banner = one(host, 'header.rb-banner');
-    expect(banner.firstElementChild?.className).toBe('rb-header');
-    expect(one(banner, '.rb-header > .rb-header-in').contains(brand)).toBe(true);
+    expect(banner.firstElementChild?.className).toBe('rb-skip');
+    expect(one(banner, '.rb-bar > .rb-bar-in').contains(brand)).toBe(true);
   });
 
   it('TC-R1-38-20 (b) a registration step has no navigation and no account links', () => {
-    const host = dom(<PortalHeader lang="en" flow />);
+    const host = dom(<PortalHeader lang="en" path="/log-in" display={DISPLAY} flow />);
     expect(host.querySelector('nav')).toBeNull();
-    expect(host.querySelector('button')).toBeNull();
+    // The only buttons: the 6 display buttons and the display toggle (plan P6).
+    expect(
+      [...host.querySelectorAll('button')].map(
+        (b) => b.getAttribute('aria-label') ?? b.textContent,
+      ),
+    ).toEqual([
+      'Text size and contrast',
+      'A- Smaller text',
+      'A Normal text size',
+      'A+ Larger text',
+      'Standard',
+      'Dark',
+      'High contrast',
+    ]);
     expect(host.textContent).not.toContain('Menu');
     expect(host.textContent).not.toContain('Log in');
     expect(host.textContent).not.toContain('Sign up');
     expect(one(host, 'a.rb-brand').getAttribute('href')).toBe('/');
   });
 
-  it('TC-R1-38-20 the utility bar comes first in the banner', () => {
-    const host = dom(
-      <PortalHeader
-        lang="en"
-        utility={<UtilityBar lang="en" path="/" theme="light" textSize={100} />}
-      />,
-    );
+  it('TC-R1-38-20 the skip link comes first in the banner, with no utility bar', () => {
+    const host = dom(<PortalHeader lang="en" path="/" display={DISPLAY} />);
     const banner = one(host, 'header.rb-banner');
-    expect(banner.firstElementChild?.className).toBe('rb-utility');
-    expect(banner.children[1]?.className).toBe('rb-header');
+    expect(banner.firstElementChild?.outerHTML).toBe(
+      '<a class="rb-skip" href="#main">Skip to main content</a>',
+    );
+    expect(host.querySelector(FOCUSABLE)).toBe(banner.firstElementChild);
+    expect(banner.querySelector('.rb-utility')).toBeNull();
   });
 
   it('TC-R1-38-21 (a) renders the signed-in header in English', () => {
-    const host = dom(<PortalHeader lang="en" user={USER} currentNav="dashboard" />);
-    const user = one(host, '.rb-header-user');
+    const host = dom(
+      <PortalHeader
+        lang="en"
+        path="/dashboard"
+        display={DISPLAY}
+        user={USER}
+        currentNav="dashboard"
+      />,
+    );
+    const user = one(host, '.rb-bar-user');
     expect(one(user, '.rb-header-user-name').textContent).toBe('Ananya Mondal');
     const regNo = one(user, '.rb-header-user-id');
     expect(regNo.textContent).toBe('Reg. no. WBPRB25R0412887');
     expect(regNo.innerHTML).toContain('<span class="rb-id">WBPRB25R0412887</span>');
-    const logOut = one(user, 'a.rb-btn');
+    const logOut = one(host, '.rb-bar-account a.rb-btn');
     expect(logOut.textContent).toBe('Log out');
     expect(logOut.className).toBe('rb-btn rb-btn-secondary rb-btn-sm');
     expect(logOut.getAttribute('href')).toBe('/log-out');
@@ -300,15 +322,17 @@ describe('PortalHeader', () => {
     const host = dom(
       <PortalHeader
         lang="bn"
+        path="/bn/profile"
+        display={DISPLAY}
         user={{ name: S.candidate.nameBn, registrationNo: S.registrationNumber }}
         currentNav="profile"
       />,
     );
-    expect(one(host, '.rb-header-user-name').textContent).toBe('অনন্যা মণ্ডল');
-    const regNo = one(host, '.rb-header-user-id');
+    expect(one(host, '.rb-bar-user .rb-header-user-name').textContent).toBe('অনন্যা মণ্ডল');
+    const regNo = one(host, '.rb-bar-user .rb-header-user-id');
     expect(regNo.textContent).toBe('নিবন্ধন নং WBPRB25R0412887');
     expect(one(regNo, '.rb-id').textContent).toBe('WBPRB25R0412887');
-    const logOut = one(host, '.rb-header-user a.rb-btn');
+    const logOut = one(host, '.rb-bar-account a.rb-btn');
     expect(logOut.textContent).toBe('লগ আউট');
     expect(logOut.getAttribute('href')).toBe('/bn/log-out');
 
@@ -476,6 +500,76 @@ describe('PortalFooter', () => {
     );
     expect(helpline?.slice('Helpline: '.length)).toHaveLength(200);
   });
+
+  it('TC-R1-58-22 (a) the compact footer keeps all GIGW items', () => {
+    const host = dom(<PortalFooter lang="en" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const footer = one(host, 'footer');
+    const rows = [...footer.querySelectorAll<HTMLElement>('.rb-footer-row')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.parentElement).toBe(footer);
+
+    const text = footer.textContent;
+    for (const part of [
+      'West Bengal Police Recruitment Board',
+      ADDR,
+      'Helpline: TEST-HELPLINE-1',
+      'Content owned by West Bengal Police Recruitment Board',
+      'Last updated 7 December 2026',
+    ]) {
+      expect(text).toContain(part);
+    }
+    const links = [...footer.querySelectorAll('a')];
+    expect(texts(links)).toEqual([
+      'Help and contact',
+      'Raise a query',
+      'FAQs',
+      'Feedback',
+      'Sitemap',
+      ...POLICIES_EN,
+    ]);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      ...HELP_HREFS,
+      ...POLICY_SLUGS.map((slug) => `/policies/${slug}`),
+    ]);
+  });
+
+  it('TC-R1-58-22 (b) the compact footer keeps all GIGW items in Bengali', () => {
+    const host = dom(<PortalFooter lang="bn" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const footer = one(host, 'footer');
+    const rows = [...footer.querySelectorAll<HTMLElement>('.rb-footer-row')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.parentElement).toBe(footer);
+
+    const text = footer.textContent;
+    for (const part of [
+      'পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ',
+      ADDR_BN,
+      'হেল্পলাইন: TEST-HELPLINE-1',
+      'বিষয়বস্তুর মালিক পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ',
+      'শেষ হালনাগাদ ৭ ডিসেম্বর ২০২৬',
+    ]) {
+      expect(text).toContain(part);
+    }
+    const links = [...footer.querySelectorAll('a')];
+    expect(texts(links)).toEqual([
+      'সাহায্য ও যোগাযোগ',
+      'প্রশ্ন পাঠান',
+      'সাধারণ প্রশ্ন',
+      'মতামত',
+      'সাইটম্যাপ',
+      'ওয়েবসাইট নীতি',
+      'গোপনীয়তা নীতি',
+      'ব্যবহারের শর্তাবলি',
+      'ফেরত ও বাতিল নীতি',
+      'হাইপারলিঙ্ক নীতি',
+      'কপিরাইট নীতি',
+      'অ্যাক্সেসিবিলিটি বিবৃতি',
+    ]);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      ...HELP_HREFS.map((href) => `/bn${href}`),
+      ...POLICY_SLUGS.map((slug) => `/bn/policies/${slug}`),
+    ]);
+  });
 });
 
 describe('PortalShell', () => {
@@ -497,12 +591,13 @@ describe('PortalShell', () => {
     const elements = [...host.children].filter((e) => e.tagName !== 'LINK');
     expect(elements).toHaveLength(1);
     const root = elements[0] as HTMLElement;
-    expect(root.className).toBe('rb-root');
-    expect([...root.children].map((e) => e.tagName)).toEqual(['HEADER', 'NAV', 'MAIN', 'FOOTER']);
+    expect(root.className).toBe('rb-root rb-portal');
+    expect([...root.children].map((e) => e.tagName)).toEqual(['HEADER', 'MAIN', 'FOOTER']);
 
     const header = one(root, 'header');
-    expect(header.firstElementChild?.className).toBe('rb-utility');
-    expect(header.querySelector('.rb-header .rb-brand')).not.toBeNull();
+    expect(header.firstElementChild?.matches('a.rb-skip')).toBe(true);
+    expect(header.querySelector('.rb-utility')).toBeNull();
+    expect(header.querySelector('.rb-bar .rb-brand')).not.toBeNull();
     expect(one(root, 'nav').getAttribute('aria-label')).toBe('Main');
 
     const main = one(host, 'main');

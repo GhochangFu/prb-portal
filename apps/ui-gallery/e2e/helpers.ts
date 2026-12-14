@@ -5,8 +5,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { AXE_TAGS } from '@prb/ui/testing';
 import { expect, type Locator, type Page } from '@playwright/test';
 
+export const V1600 = { width: 1600, height: 900 } as const;
 export const V1280 = { width: 1280, height: 800 } as const;
+export const V1279 = { width: 1279, height: 800 } as const;
+export const V1200 = { width: 1200, height: 800 } as const;
+export const V1199 = { width: 1199, height: 800 } as const;
 export const V1100 = { width: 1100, height: 800 } as const;
+export const V1024 = { width: 1024, height: 800 } as const;
+export const V768 = { width: 768, height: 1024 } as const;
+export const V767 = { width: 767, height: 1024 } as const;
 export const V390 = { width: 390, height: 844 } as const;
 export const V320 = { width: 320, height: 640 } as const;
 
