@@ -2,10 +2,12 @@
 // browser: the filter form (labels, order, values) and the event table (no value is used as HTML).
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { AuditChainTable } from '../components/audit/AuditChainTable.js';
 import { AuditEventTable } from '../components/audit/AuditEventTable.js';
 import { AuditFilterForm } from '../components/audit/AuditFilterForm.js';
-import type { AuditItem } from '../lib/admin-api.server.js';
-import type { AuditFormValues } from '../lib/audit-view.js';
+import { AuditValueTable } from '../components/audit/AuditValueTable.js';
+import type { AuditChainAnswer, AuditItem } from '../lib/admin-api.server.js';
+import { valueRows, type AuditFormValues } from '../lib/audit-view.js';
 
 const VALUES: AuditFormValues = {
   db: 'kpsi26',
@@ -160,5 +162,91 @@ describe('the components of the audit log list', () => {
     }
     expect(change).toContain('{&quot;application_id&quot;:&quot;A-0001&quot;}');
     expect(change).toContain('href="/audit-log/event?db=kpsi26&amp;id=7&amp;source=change"');
+  });
+
+  it('R1-28 support: the value table has th scope="row" and shows a value as text', () => {
+    const html = renderToStaticMarkup(
+      <AuditValueTable
+        rows={valueRows(
+          '{"role":"<b>x</b>","name":null}',
+          '{"role":"prb_admin","name":"শেখ রহমান"}',
+        )}
+        source="event"
+      />,
+    );
+    expect(html).toContain('<caption>Old and new values</caption>');
+    for (const head of ['Field', 'Old value', 'New value', 'Changed']) {
+      expect(html).toContain(`<th scope="col">${head}</th>`);
+    }
+    expect(html).toMatch(/<th scope="row">name<\/th>/);
+    expect(html).toMatch(/<th scope="row">role<\/th>/);
+    expect(html).not.toContain('<b>');
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(html).toMatch(/lang="bn"[^>]*>শেখ রহমান</);
+    expect(html).toContain('Yes');
+    expect(html).not.toContain('dangerouslySetInnerHTML');
+
+    const empty = renderToStaticMarkup(<AuditValueTable rows={[]} source="change" />);
+    expect(empty).not.toContain('<table');
+    expect(empty).toContain('None');
+  });
+
+  it('R1-28 support: the chain table shows words for each status and "Not recorded" for the anchor', () => {
+    const chain = (
+      database: string,
+      driveCode: string | null,
+      table: string,
+      lastCheck: AuditChainAnswer['chains'][number]['lastCheck'],
+    ): AuditChainAnswer['chains'][number] => ({
+      database,
+      driveCode,
+      table,
+      lastAnchorAt: null,
+      anchorTime: 'not_recorded',
+      lastCheck,
+    });
+    const check = {
+      checkedAt: '2026-12-08T09:10:00.000Z',
+      reason: null,
+      checkedRows: null,
+      lastSeq: null,
+      firstBrokenSeq: null,
+    };
+    const html = renderToStaticMarkup(
+      <AuditChainTable
+        chains={[
+          chain('prb_central', null, 'audit_event', { ...check, status: 'ok' }),
+          chain('prb_drive_kpsi26', 'kpsi26', 'audit_change', {
+            ...check,
+            status: 'broken',
+            reason: 'prev_hash_mismatch',
+            firstBrokenSeq: 42,
+          }),
+          chain('prb_drive_wbpc26', 'wbpc26', 'audit_event', { ...check, status: 'unavailable' }),
+          chain('prb_drive_wbpc26', 'wbpc26', 'audit_change', null),
+          chain('prb_drive_old25', null, 'audit_event', {
+            ...check,
+            status: 'broken',
+            reason: 'anchor_orphan',
+          }),
+        ]}
+      />,
+    );
+    expect(html).toContain('<caption>Audit chains</caption>');
+    for (const head of ['Database', 'Table', 'Last anchor', 'Last check', 'Result', 'Reason']) {
+      expect(html).toContain(`<th scope="col">${head}</th>`);
+    }
+    expect(html.match(/Not recorded/g)).toHaveLength(5);
+    expect(html).toContain('Central');
+    expect(html).toContain('kpsi26');
+    expect(html).toContain('prb_drive_old25');
+    expect(html).toContain('8 Dec 2026, 14:40:00 IST');
+    expect(html).toContain('>OK<');
+    expect(html).toContain('>Broken<');
+    expect(html).toContain('>Not reachable<');
+    expect(html).toContain('prev_hash_mismatch (first broken sequence 42)');
+    expect(html).toContain('anchor_orphan');
+    expect(html.match(/No data/g)).toHaveLength(3);
+    expect(html).not.toMatch(/>ok<|>broken<|>unavailable</);
   });
 });
