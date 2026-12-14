@@ -290,10 +290,7 @@ describe('the read functions of the audit events', () => {
     // 50,000 rows over 30 days before 2026-12-08T10:00Z.
     await world.guardOff(CENTRAL, async (admin) => {
       await admin.query(
-        `insert into public.audit_event (id, recorded_at, db_user, txid, actor_role, action)
-         select n, timestamptz '2026-12-08 10:00:00+00' - n * interval '51840 milliseconds',
-           'prb_app', 1000, 'system', 'test.seed'
-         from pg_catalog.generate_series(1, 50000) as n`,
+        "insert into public.audit_event (id, recorded_at, db_user, txid, actor_role, action) select n, timestamptz '2026-12-08 10:00:00+00' - n * interval '51840 milliseconds', 'prb_app', 1000, 'system', 'test.seed' from pg_catalog.generate_series(1, 50000) as n",
       );
       await admin.query('analyze public.audit_event');
     });
@@ -341,16 +338,7 @@ describe('the read functions of the audit events', () => {
     await world.guardOff(CENTRAL, async (admin) => {
       await admin.query('truncate public.audit_chain_check');
       await admin.query(
-        `insert into public.audit_chain_check (database_name, table_name, checked_at, status,
-           checked_rows, last_seq, first_broken_seq, reason)
-         values
-           ('prb_central', 'audit_event', '2026-12-08T08:10:00Z', 'ok', 500, 500, null, null),
-           ('prb_central', 'audit_event', '2026-12-08T09:10:00Z', 'ok', 510, 510, null, null),
-           ('prb_drive_kpsi26', 'audit_change', '2026-12-08T09:10:00Z', 'broken', null, null, 42,
-             'prev_hash_mismatch'),
-           ('prb_drive_wbpc26', 'audit_event', '2026-12-08T09:10:00Z', 'unavailable', null, null,
-             null, null),
-           ('prb_drive_wbpc26', 'audit_event', '2026-12-08T09:10:00Z', 'ok', 3, 3, null, null)`,
+        "insert into public.audit_chain_check (database_name, table_name, checked_at, status, checked_rows, last_seq, first_broken_seq, reason) values ('prb_central', 'audit_event', '2026-12-08T08:10:00Z', 'ok', 500, 500, null, null), ('prb_central', 'audit_event', '2026-12-08T09:10:00Z', 'ok', 510, 510, null, null), ('prb_drive_kpsi26', 'audit_change', '2026-12-08T09:10:00Z', 'broken', null, null, 42, 'prev_hash_mismatch'), ('prb_drive_wbpc26', 'audit_event', '2026-12-08T09:10:00Z', 'unavailable', null, null, null, null), ('prb_drive_wbpc26', 'audit_event', '2026-12-08T09:10:00Z', 'ok', 3, 3, null, null)",
       );
     });
     expect(await readLastChainChecks(db)).toStrictEqual([

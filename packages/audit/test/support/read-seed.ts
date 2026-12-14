@@ -65,10 +65,7 @@ async function insertEvents(
   await world.guardOff(database, async (admin) => {
     for (const row of rows) {
       await admin.query(
-        `insert into public.audit_event (id, recorded_at, db_user, txid, actor_id, actor_role, action,
-           object_type, object_id, old_value, new_value, ip, device, reason, order_no, request_id)
-         values ($1::bigint, $2::timestamptz, 'prb_app', 1000, $3, $4, $5, $6, $7, $8::jsonb,
-           $9::jsonb, $10::inet, $11, $12, $13, $14)`,
+        "insert into public.audit_event (id, recorded_at, db_user, txid, actor_id, actor_role, action, object_type, object_id, old_value, new_value, ip, device, reason, order_no, request_id) values ($1::bigint, $2::timestamptz, 'prb_app', 1000, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::inet, $11, $12, $13, $14)",
         [
           row.id,
           row.recordedAt,
@@ -99,10 +96,7 @@ async function insertChanges(
   await world.guardOff(database, async (admin) => {
     for (const row of rows) {
       await admin.query(
-        `insert into public.audit_change (id, recorded_at, db_user, txid, actor_id, actor_role,
-           table_name, operation, row_key, old_row, new_row, ip, device, reason)
-         values ($1::bigint, $2::timestamptz, 'prb_app', 1000, $3, $4, $5, $6, $7::jsonb, $8::jsonb,
-           $9::jsonb, $10::inet, $11, $12)`,
+        "insert into public.audit_change (id, recorded_at, db_user, txid, actor_id, actor_role, table_name, operation, row_key, old_row, new_row, ip, device, reason) values ($1::bigint, $2::timestamptz, 'prb_app', 1000, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::inet, $11, $12)",
         [
           row.id,
           row.recordedAt,
