@@ -500,6 +500,76 @@ describe('PortalFooter', () => {
     );
     expect(helpline?.slice('Helpline: '.length)).toHaveLength(200);
   });
+
+  it('TC-R1-58-22 (a) the compact footer keeps all GIGW items', () => {
+    const host = dom(<PortalFooter lang="en" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const footer = one(host, 'footer');
+    const rows = [...footer.querySelectorAll<HTMLElement>('.rb-footer-row')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.parentElement).toBe(footer);
+
+    const text = footer.textContent;
+    for (const part of [
+      'West Bengal Police Recruitment Board',
+      ADDR,
+      'Helpline: TEST-HELPLINE-1',
+      'Content owned by West Bengal Police Recruitment Board',
+      'Last updated 7 December 2026',
+    ]) {
+      expect(text).toContain(part);
+    }
+    const links = [...footer.querySelectorAll('a')];
+    expect(texts(links)).toEqual([
+      'Help and contact',
+      'Raise a query',
+      'FAQs',
+      'Feedback',
+      'Sitemap',
+      ...POLICIES_EN,
+    ]);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      ...HELP_HREFS,
+      ...POLICY_SLUGS.map((slug) => `/policies/${slug}`),
+    ]);
+  });
+
+  it('TC-R1-58-22 (b) the compact footer keeps all GIGW items in Bengali', () => {
+    const host = dom(<PortalFooter lang="bn" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const footer = one(host, 'footer');
+    const rows = [...footer.querySelectorAll<HTMLElement>('.rb-footer-row')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.parentElement).toBe(footer);
+
+    const text = footer.textContent;
+    for (const part of [
+      'পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ',
+      ADDR_BN,
+      'হেল্পলাইন: TEST-HELPLINE-1',
+      'বিষয়বস্তুর মালিক পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ',
+      'শেষ হালনাগাদ ৭ ডিসেম্বর ২০২৬',
+    ]) {
+      expect(text).toContain(part);
+    }
+    const links = [...footer.querySelectorAll('a')];
+    expect(texts(links)).toEqual([
+      'সাহায্য ও যোগাযোগ',
+      'প্রশ্ন পাঠান',
+      'সাধারণ প্রশ্ন',
+      'মতামত',
+      'সাইটম্যাপ',
+      'ওয়েবসাইট নীতি',
+      'গোপনীয়তা নীতি',
+      'ব্যবহারের শর্তাবলি',
+      'ফেরত ও বাতিল নীতি',
+      'হাইপারলিঙ্ক নীতি',
+      'কপিরাইট নীতি',
+      'অ্যাক্সেসিবিলিটি বিবৃতি',
+    ]);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      ...HELP_HREFS.map((href) => `/bn${href}`),
+      ...POLICY_SLUGS.map((slug) => `/bn/policies/${slug}`),
+    ]);
+  });
 });
 
 describe('PortalShell', () => {

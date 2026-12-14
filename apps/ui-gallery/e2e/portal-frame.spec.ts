@@ -10,6 +10,7 @@ import {
   V1200,
   V1279,
   V1280,
+  V320,
   V390,
   V767,
   V768,
@@ -410,4 +411,50 @@ test('TC-R1-58-21 without JavaScript the menu content shows', async ({ browser, 
   expect(location).not.toContain('evil.example');
   expect((await context.request.get('/display', { maxRedirects: 0 })).status()).toBe(405);
   await context.close();
+});
+
+/** The inverse focus ring of TC-R1-38-78 in the theme light (a11y.spec.ts). */
+const RING_INVERSE_LIGHT = 'rgb(255, 181, 71)';
+
+test('TC-R1-58-23 the footer is 2 rows on a desktop and nothing is cut', async ({ page }) => {
+  for (const lang of ['en', 'bn'] as const) {
+    for (const params of [{}, { helpline: 'long' }]) {
+      const label = `${lang} ${JSON.stringify(params)}`;
+      await page.setViewportSize(V1280);
+      await open(page, 'portal-footer', { lang, theme: 'light', params });
+      const rows = await page.locator('footer .rb-footer-row').all();
+      expect(rows, label).toHaveLength(2);
+      const boxes = await Promise.all(rows.map(boxOf));
+      expect(boxes[0]?.top, label).not.toBe(boxes[1]?.top);
+      for (const [index, row] of rows.entries()) {
+        const box = boxes[index] as Box;
+        for (const child of await row.locator(':scope > *').all()) {
+          const top = (await boxOf(child)).top;
+          expect(top, `${label} row ${String(index)}`).toBeGreaterThanOrEqual(box.top - 0.5);
+          expect(top, `${label} row ${String(index)}`).toBeLessThan(box.bottom);
+        }
+      }
+      const links = await page.locator('footer a').all();
+      expect(links, label).toHaveLength(12);
+      for (const link of links) await expect(link, label).toBeVisible();
+
+      await page.setViewportSize(V320);
+      await open(page, 'portal-footer', { lang, theme: 'light', size: '120', params });
+      expect(await page.evaluate(findReflowProblems, 320), label).toEqual([]);
+
+      const query = page
+        .locator('footer')
+        .getByRole('link', { name: lang === 'bn' ? 'প্রশ্ন পাঠান' : 'Raise a query', exact: true });
+      await query.focus();
+      const outline = await query.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          width: style.outlineWidth,
+          style: style.outlineStyle,
+          colour: style.outlineColor,
+        };
+      });
+      expect(outline, label).toEqual({ width: '3px', style: 'solid', colour: RING_INVERSE_LIGHT });
+    }
+  }
 });

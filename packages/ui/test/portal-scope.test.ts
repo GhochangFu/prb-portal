@@ -295,3 +295,30 @@ describe('the portal header menu mode (CSS)', () => {
     }
   });
 });
+
+describe('the portal page frame (CSS)', () => {
+  it('TC-R1-58-24 (CSS) the portal root is a column that fills the screen', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    const root = rulesWith(rules, '.rb-portal');
+    expect(valueOf(root, 'display')).toBe('flex');
+    expect(valueOf(root, 'flex-direction')).toBe('column');
+    const minHeights = root.flatMap((rule) =>
+      rule.declarations.filter((d) => d.property === 'min-height').map((d) => d.value),
+    );
+    expect(minHeights).toContain('100dvh');
+    const page = rulesWith(rules, '.rb-portal > .rb-page');
+    expect(valueOf(page, 'flex')).toBe('1 0 auto');
+    expect(valueOf(page, 'width')).toBe('100%');
+  });
+
+  it('TC-R1-58-08 (CSS) the page padding is a token', () => {
+    const rules = parseRules(readText(PORTAL_CSS));
+    expect(valueOf([portalRule(rules, [])], '--page-pad')).toBe('1.75rem');
+    expect(valueOf([portalRule(rules, ['(max-width: 767px)'])], '--page-pad')).toBe('1rem');
+    const page = rulesWith(
+      rules.filter((rule) => rule.media.length === 0),
+      '.rb-portal > .rb-page',
+    );
+    expect(valueOf(page, 'padding')).toBe('var(--page-pad-y) var(--page-pad)');
+  });
+});
