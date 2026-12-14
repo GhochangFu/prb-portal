@@ -303,10 +303,7 @@ describe('the start page', () => {
   }
 
   it('TC-R1-59-03 (unit) after the start the page goes to the first step', async () => {
-    // The result type of main has no firstSection: the mock gives the new result.
-    const started = { status: 'started', firstSection: 'personal' } as Awaited<
-      ReturnType<typeof client.startDraft>
-    >;
+    const started = { status: 'started' as const, firstSection: 'personal' };
     for (const [lang, href] of [
       ['en', '/drives/wbp_cons_2024/apply?section=personal'],
       ['bn', '/bn/drives/wbp_cons_2024/apply?section=personal'],
@@ -324,9 +321,7 @@ describe('the start page', () => {
       vi.clearAllMocks();
     }
 
-    startDraft.mockResolvedValue({ status: 'started', firstSection: null } as Awaited<
-      ReturnType<typeof client.startDraft>
-    >);
+    startDraft.mockResolvedValue({ status: 'started', firstSection: null });
     await pressStart('en');
     await waitFor(() => {
       expect(router.refresh).toHaveBeenCalledTimes(1);

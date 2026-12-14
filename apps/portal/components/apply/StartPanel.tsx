@@ -1,25 +1,25 @@
-// The page of a drive with no draft (R1-14 lead decision L11): the drive, the fee, the result of
-// each eligibility rule against the profile, and the button that starts the draft. A drive that is
+// The page of a drive with no draft (R1-14 lead decision L11; R1-59 layout A): the drive name with
+// the strip (advertisement number, fee, last date), the result of each eligibility rule against
+// the profile, and the button that starts the draft. A drive that is
 // not open, a candidate who cannot apply and a profile that is not complete get no button.
 import type { DriveListItem, ProfileSection } from '@prb/eligibility';
 import {
   Button,
-  EligibilityList,
-  Identifier,
+  EligibilityTable,
   Notice,
   PageHeader,
   PORTAL_ROUTES,
-  formatDateTime,
-  formatPaise,
   languageHref,
   t,
   type Lang,
 } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { rowsOf } from '../drives/rows';
+import { ApplyHead } from './ApplyFrame';
 import { DocumentTitle } from './DocumentTitle';
 import { ProfileIncompleteNotice } from './ProfileIncompleteNotice';
 import { StartButton } from './StartButton';
+import { stripOfItem } from './steps';
 
 export function StartPanel({
   lang,
@@ -44,44 +44,31 @@ export function StartPanel({
   const { overall, missingSections, rules } = item.eligibility;
   const incomplete = overall === 'profile_incomplete';
   const profileHref = languageHref(PORTAL_ROUTES.profile, lang);
-  // The number is in the mono font, so the text of the line is split at its placeholder.
-  const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
+  // Layout A (R1-59, revamp §6.5): the title line with the strip (advertisement number, fee, last
+  // date), then 1 compact card with the eligibility table and the button.
   return (
     <>
       <DocumentTitle parts={[startTitle, name]} />
-      <PageHeader title={name} />
-      <section className="rb-panel" aria-labelledby="rb-apply-start">
-        <div className="rb-panel-head">
-          <h2 id="rb-apply-start">{startTitle}</h2>
-          <p>{t(lang, 'apply.start.lead')}</p>
-        </div>
-        <div className="rb-panel-body rb-stack">
-          <p className="rb-card-meta">
-            {before}
-            <Identifier>{item.advertisementNo}</Identifier>
-            {after}
-          </p>
-          <p>{t(lang, 'drives.lastDate', { date: formatDateTime(item.closesAt, lang) })}</p>
-          {item.fee === null ? null : (
-            <p>{t(lang, 'drives.fee', { amount: formatPaise(item.fee.onlinePaise, lang) })}</p>
-          )}
-          {incomplete ? (
-            <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
-          ) : (
-            <EligibilityList lang={lang} rows={rowsOf(rules, lang)} />
-          )}
-          {overall === 'not_eligible' ? (
-            <Notice tone="danger" title={t(lang, 'drives.cannotApply')}>
-              <p>{t(lang, 'drives.cannotApplyHelp')}</p>
-              <p>
-                <Button variant="tertiary" href={profileHref}>
-                  {t(lang, 'drives.editProfile')}
-                </Button>
-              </p>
-            </Notice>
-          ) : null}
-          {item.canStart ? <StartButton lang={lang} driveCode={item.driveCode} /> : null}
-        </div>
+      <ApplyHead lang={lang} name={name} strip={stripOfItem(item)} />
+      <section className="rb-la-card rb-compact rb-stack" aria-labelledby="rb-apply-start">
+        <h2 id="rb-apply-start">{startTitle}</h2>
+        <p>{t(lang, 'apply.start.lead')}</p>
+        {incomplete ? (
+          <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
+        ) : (
+          <EligibilityTable lang={lang} rows={rowsOf(rules, lang)} />
+        )}
+        {overall === 'not_eligible' ? (
+          <Notice tone="danger" title={t(lang, 'drives.cannotApply')}>
+            <p>{t(lang, 'drives.cannotApplyHelp')}</p>
+            <p>
+              <Button variant="tertiary" href={profileHref}>
+                {t(lang, 'drives.editProfile')}
+              </Button>
+            </p>
+          </Notice>
+        ) : null}
+        {item.canStart ? <StartButton lang={lang} driveCode={item.driveCode} /> : null}
       </section>
     </>
   );
@@ -116,7 +103,11 @@ export function ProfileNeededPanel({
   return (
     <>
       <DocumentTitle parts={[title]} />
-      <PageHeader title={title} />
+      <ApplyHead
+        lang={lang}
+        name={title}
+        strip={item === undefined ? undefined : stripOfItem(item)}
+      />
       <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
     </>
   );

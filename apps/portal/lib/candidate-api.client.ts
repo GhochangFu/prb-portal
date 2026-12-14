@@ -104,7 +104,8 @@ export async function loadMasters(path: MastersPath): Promise<MasterOption[] | u
 }
 
 export type DraftStartResult =
-  | { status: 'started' }
+  /** firstSection: the ID of the first section of the view of the answer; null when parseDraftView refuses the body. */
+  | { status: 'started'; firstSection: string | null }
   | { status: 'refused'; code: 'drive_not_open' | 'profile_incomplete' | 'not_eligible' }
   | { status: 'unauthorized' }
   | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
@@ -122,7 +123,10 @@ function draftPath(driveCode: string): string {
   return `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application`;
 }
 
-/** POST /candidate/v1/drives/<code>/application with the body {}. 200 and 201 give `started`. */
+/**
+ * POST /candidate/v1/drives/<code>/application with the body {}. 200 and 201 give `started` with
+ * the first section of the view of the answer.
+ */
 export async function startDraft(driveCode: string): Promise<DraftStartResult> {
   try {
     const res = await fetch(draftPath(driveCode), {
@@ -132,7 +136,11 @@ export async function startDraft(driveCode: string): Promise<DraftStartResult> {
       credentials: 'same-origin',
       cache: 'no-store',
     });
-    if (res.status === 200 || res.status === 201) return { status: 'started' };
+    if (res.status === 200 || res.status === 201) {
+      // The answer is the view of the draft: its first section is step 1 (R1-59 W3).
+      const view = parseDraftView(await errorOf(res));
+      return { status: 'started', firstSection: view?.form.sections[0]?.id ?? null };
+    }
     if (res.status === 401) return { status: 'unauthorized' };
     if (res.status === 409) {
       const error = await errorOf(res);
