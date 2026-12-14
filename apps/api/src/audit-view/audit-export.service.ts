@@ -22,10 +22,11 @@ import {
 } from '@prb/audit';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import type { Response } from 'express';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
+import { AuditReadDatabases } from './audit-databases.js';
 import {
   AuditViewService,
   changeFilterOf,
@@ -138,6 +139,7 @@ export class AuditExportService {
     @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
     @Inject(AuditViewService) private readonly view: AuditViewService,
+    @Inject(AuditReadDatabases) private readonly databases: AuditReadDatabases,
   ) {}
 
   // Sends the CSV file to res. Before the first byte it throws an HttpException, and the filter of
@@ -159,6 +161,11 @@ export class AuditExportService {
             .setIsolationLevel('repeatable read')
             .setAccessMode('read only')
             .execute(async (trx) => {
+              // R1-28 gate: the count and each batch have the statement timeout of an export (the
+              // pool has the shorter one of a read). A count that passes it gives 503.
+              await sql`select pg_catalog.set_config('statement_timeout', ${String(this.databases.exportTimeoutMs())}, true)`.execute(
+                trx,
+              );
               const rows = await plan.count(trx, AUDIT_EXPORT_MAX_ROWS + 1);
               if (rows > AUDIT_EXPORT_MAX_ROWS) {
                 throw new CodedHttpException(422, 'export_too_large', {

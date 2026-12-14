@@ -29,6 +29,14 @@ export interface StaffAppOptions {
   // The telemetry handle of the group (R1-40). The runtime has no queue: the spans of Redis and
   // PostgreSQL need only the context of the request.
   telemetry?: Telemetry;
+  // The statement limits of the audit log view (R1-28 gate); a test lowers them.
+  auditTimeouts?: AuditTimeouts;
+}
+
+// readMs: each statement of the audit read pools; exportMs: each statement of an export.
+export interface AuditTimeouts {
+  readMs: number;
+  exportMs: number;
 }
 
 export interface StaffRuntime {
@@ -46,8 +54,16 @@ export interface StaffRuntime {
   totpSteps: TotpStepStore;
   // R1-28 (planner decision D2): a new pool with the login of the central URL. null: the central
   // database; else the server and the database of a drive_database row. The caller closes it. The
-  // URL and the password stay in the runtime.
-  openPool(target: PoolTarget | null, poolMax: number): Kysely<unknown>;
+  // URL and the password stay in the runtime. statementTimeoutMs: the statement timeout of each
+  // connection of the pool (none when not given).
+  openPool(
+    target: PoolTarget | null,
+    poolMax: number,
+    statementTimeoutMs?: number,
+  ): Kysely<unknown>;
+  // The statement limits of the audit log view given to the app (undefined: the defaults of the
+  // audit view module).
+  auditTimeouts?: AuditTimeouts;
 }
 
 export interface PoolTarget {
@@ -125,10 +141,15 @@ export async function openStaffRuntime(
       now,
     }),
     totpSteps: createTotpStepStore({ redis, hmacKey }),
-    openPool(target, poolMax) {
+    openPool(target, poolMax, statementTimeoutMs) {
       const { host, port, database } = target ?? central;
-      return openDatabase<unknown>({ ...central, host, port, database }, poolMax);
+      return openDatabase<unknown>(
+        { ...central, host, port, database },
+        poolMax,
+        statementTimeoutMs === undefined ? {} : { statementTimeoutMs },
+      );
     },
+    ...(options.auditTimeouts === undefined ? {} : { auditTimeouts: options.auditTimeouts }),
     async onModuleDestroy() {
       try {
         redis.disconnect();

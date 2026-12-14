@@ -3,8 +3,8 @@
 // writes 1 audit event in the central database (withAudit with no data change, design §14
 // point 1): 1 event and 0 change rows. A refused or failed read writes no event, and a read whose
 // event cannot be written gives 500 and no data. A drive database that does not answer gives 503;
-// each other error gives 1 log line with no filter value, no row value, no URL and no host, and
-// 500.
+// a statement that passes its statement timeout (R1-28 gate) gives 503 too; each other error gives
+// 1 log line with no filter value, no row value, no URL and no host, and 500.
 import {
   BadRequestException,
   HttpException,
@@ -18,6 +18,7 @@ import {
   findAuditChange,
   findAuditEvent,
   listAuditChanges,
+  isStatementTimeout,
   isUnavailable,
   listAuditEvents,
   readLastChainChecks,
@@ -294,8 +295,9 @@ export class AuditViewService {
     }
   }
 
-  // An HttpException goes to the caller. A drive that does not answer: 1 log line and 503. Each
-  // other error: 1 log line and 500. The export (AuditExportService) uses resolve, onSource and
+  // An HttpException goes to the caller. A drive that does not answer, or a statement that passed
+  // its statement timeout (SQLSTATE 57014): 1 log line and 503. Each other error: 1 log line and
+  // 500. The export (AuditExportService) uses resolve, onSource and
   // guarded too.
   async guarded<T>(call: AuditCall, run: () => Promise<T>): Promise<T> {
     try {
@@ -311,6 +313,18 @@ export class AuditViewService {
             ...errorFields(error.inner),
           },
           'audit database unavailable',
+        );
+        throw new CodedHttpException(503, 'audit_database_unavailable');
+      }
+      if (isStatementTimeout(error)) {
+        this.logger.warn(
+          {
+            event: 'audit_view_statement_timeout',
+            accountId: call.actor.id,
+            requestId: call.requestId,
+            ...errorFields(error),
+          },
+          'audit read statement timeout',
         );
         throw new CodedHttpException(503, 'audit_database_unavailable');
       }

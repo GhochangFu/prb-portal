@@ -4,8 +4,13 @@ export { ACTOR_ROLES, isAuditIp, validateAuditContext } from './context.js';
 export type { ActorRole, AuditContext } from './context.js';
 export { openAuditDatabases } from './databases.js';
 export type { AuditDatabaseRef, AuditDatabases } from './databases.js';
-export { isUnavailable, openDatabase, parseConnectionUrl } from './connection.js';
-export type { ConnectionTarget } from './connection.js';
+export {
+  isStatementTimeout,
+  isUnavailable,
+  openDatabase,
+  parseConnectionUrl,
+} from './connection.js';
+export type { ConnectionTarget, PoolOptions } from './connection.js';
 export { withAudit } from './with-audit.js';
 export type { WithAuditOptions } from './with-audit.js';
 export { JsonNumber, canonicalJson, parseLossless } from './canonical-json.js';

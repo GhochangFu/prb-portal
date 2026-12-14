@@ -52,6 +52,8 @@ const EVENT_ID_PATTERN = /^[1-9]\d{0,18}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const MAX_EVENT_ID = 9223372036854775807n;
 const FREE_TEXT_MAX = 200;
+// 0001-01-01T00:00:00.000Z: PostgreSQL has no year 0, so an earlier time is refused (R1-28 gate).
+const MIN_TIME_MS = -62_135_596_800_000;
 
 const FILTER_KEYS = [
   'source',
@@ -90,7 +92,8 @@ function daysIn(year: number, month: number): number {
   return month === 2 && leap ? 29 : (MONTH_DAYS[month - 1] ?? 0);
 }
 
-// The time of a text of the rule, or null. A real calendar time with an offset.
+// The time of a text of the rule, or null. A real calendar time with an offset, not before
+// 0001-01-01T00:00Z after the offset.
 function parseTime(text: string): Date | null {
   const match = TIME_PATTERN.exec(text);
   if (match === null) return null;
@@ -115,7 +118,8 @@ function parseTime(text: string): Date | null {
   const time = new Date(0);
   time.setUTCFullYear(year, month - 1, day);
   time.setUTCHours(hour, minute, second, millis);
-  return new Date(time.getTime() - offsetMinutes * 60_000);
+  const utc = time.getTime() - offsetMinutes * 60_000;
+  return utc < MIN_TIME_MS ? null : new Date(utc);
 }
 
 // NFC, then 1 to 200 code points with no control character, or null.

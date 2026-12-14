@@ -5,6 +5,11 @@
 // never from a request value. A pool of a row that is no longer ready is closed at the next read
 // of the ready rows, if the pool was made before that read started (a pool that a later read made
 // stays: an older read does not close it).
+//
+// R1-28 gate: each connection of these pools has a statement timeout (AUDIT_READ_TIMEOUT_MS, below
+// the 10 s of the console), so that a slow read does not keep running after the console gives up
+// and fill the pool. An export sets AUDIT_EXPORT_STATEMENT_TIMEOUT_MS in its transaction. The
+// pools of the audit jobs (@prb/audit) keep no statement timeout.
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { readReadyAuditDatabases, type AuditReadDatabase } from '@prb/audit';
 import type { Kysely } from 'kysely';
@@ -14,6 +19,8 @@ import { STAFF_RUNTIME } from '../staff/tokens.js';
 export const AUDIT_READ_POOL_MAX = 4;
 export const AUDIT_DRIVE_POOL_MAX = 2;
 export const CENTRAL_NAME = 'central';
+export const AUDIT_READ_TIMEOUT_MS = 8000;
+export const AUDIT_EXPORT_STATEMENT_TIMEOUT_MS = 30_000;
 
 export interface AuditSourceDb {
   name: string; // 'central' or the drive code
@@ -37,9 +44,19 @@ export class AuditReadDatabases implements OnModuleDestroy {
 
   constructor(@Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime) {}
 
+  // The statement timeout of each connection of the read pools.
+  readTimeoutMs(): number {
+    return this.runtime.auditTimeouts?.readMs ?? AUDIT_READ_TIMEOUT_MS;
+  }
+
+  // The statement timeout of each statement of an export (set in its transaction).
+  exportTimeoutMs(): number {
+    return this.runtime.auditTimeouts?.exportMs ?? AUDIT_EXPORT_STATEMENT_TIMEOUT_MS;
+  }
+
   // The central read pool, made at the first use.
   centralDb(): Kysely<unknown> {
-    this.central ??= this.runtime.openPool(null, AUDIT_READ_POOL_MAX);
+    this.central ??= this.runtime.openPool(null, AUDIT_READ_POOL_MAX, this.readTimeoutMs());
     return this.central;
   }
 
@@ -86,7 +103,11 @@ export class AuditReadDatabases implements OnModuleDestroy {
       const database = row.database;
       this.tick += 1;
       entry = {
-        pool: this.runtime.openPool({ host, port, database }, AUDIT_DRIVE_POOL_MAX),
+        pool: this.runtime.openPool(
+          { host, port, database },
+          AUDIT_DRIVE_POOL_MAX,
+          this.readTimeoutMs(),
+        ),
         made: this.tick,
       };
       this.drives.set(key, entry);
