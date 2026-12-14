@@ -95,7 +95,13 @@ export function PortalHeader({
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // Only an Escape from the panel or its toggle (another part of the page can use Escape).
+      const focus = document.activeElement;
+      const panel = document.getElementById(panelId);
+      if (focus === null || !(panel?.contains(focus) === true || toggleRef.current === focus)) {
+        return;
+      }
       setOpen(false);
       toggleRef.current?.focus();
     };
@@ -103,7 +109,7 @@ export function PortalHeader({
     return () => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open]);
+  }, [open, panelId]);
   const toggle = (): void => {
     setOpen(!open);
   };

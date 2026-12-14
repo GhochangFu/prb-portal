@@ -4,8 +4,8 @@
 // background and a 3 px primary line at the bottom. On a phone: 1 line "Step 2 of 5: Service" and
 // an "All steps" button that opens the list. The current step can be completed (defect W5): it
 // keeps the tick and the text Completed, and it is not a link. The button works as the header menu:
-// before hydration it is hidden and the list has no `data-open` (the CSS shows it); Escape closes
-// the list and puts the focus on the button.
+// before hydration it is hidden and the list has no `data-open` (the CSS shows it); Escape from the
+// list or the button closes the list and puts the focus on the button.
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { useHydrated } from '../shell/useHydrated.js';
 import { Icon } from '../primitives/Icon.js';
@@ -59,7 +59,13 @@ export function HorizontalStepper({ lang, steps }: HorizontalStepperProps): Reac
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // Only an Escape from the list or its button (another part of the page can use Escape).
+      const focus = document.activeElement;
+      const list = document.getElementById(listId);
+      if (focus === null || !(list?.contains(focus) === true || buttonRef.current === focus)) {
+        return;
+      }
       setOpen(false);
       buttonRef.current?.focus();
     };
@@ -67,7 +73,7 @@ export function HorizontalStepper({ lang, steps }: HorizontalStepperProps): Reac
     return () => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open]);
+  }, [open, listId]);
 
   const currentIndex = steps.findIndex((step) => step.current === true);
   if (currentIndex < 0 || steps.filter((step) => step.current === true).length !== 1) {
