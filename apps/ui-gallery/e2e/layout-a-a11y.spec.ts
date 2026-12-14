@@ -50,15 +50,21 @@ function describeViolations(
  * shows them: each visible closed toggle in English and Bengali.
  */
 async function openPanels(page: Page): Promise<number> {
-  const ids = await page
-    .locator('button[aria-expanded="false"][aria-controls]')
-    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-controls') ?? ''));
+  const toggles = page.locator('button[aria-expanded="false"][aria-controls]');
+  // Wait for the page to show a toggle before the read: a read right after open() can come first.
+  await expect(toggles.locator('visible=true').first()).toBeVisible();
+  const ids = await toggles.evaluateAll((buttons) =>
+    buttons.map((button) => button.getAttribute('aria-controls') ?? ''),
+  );
   let opened = 0;
   for (const id of ids) {
     const button = page.locator(`button[aria-controls="${id}"]`);
     if (!(await button.isVisible())) continue;
-    await button.click();
-    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // A click before hydration does nothing: click again until the toggle is open.
+    await expect(async () => {
+      if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+    }).toPass();
     opened += 1;
   }
   return opened;
