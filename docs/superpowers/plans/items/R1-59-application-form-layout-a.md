@@ -237,9 +237,7 @@ export function fillService(page: Page): Promise<void>;
 export function fillHG8(page: Page): Promise<void>;
 export function stepper(page: Page): Locator; // nav named 'Application steps' (bn: t('bn', 'frame.stepsLabel'))
 export function stepCard(page: Page): Locator; // main .rb-stepcard
-export function boxOf(
-  locator: Locator,
-): Promise<{
+export function boxOf(locator: Locator): Promise<{
   top: number;
   bottom: number;
   left: number;
