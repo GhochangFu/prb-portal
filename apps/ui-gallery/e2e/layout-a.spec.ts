@@ -2,7 +2,19 @@
 // horizontal stepper.
 import { contrastRatio, findReflowProblems, parseCssColor } from '@prb/ui/testing';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { focusedOutline, open, THEMES, V1200, V1280, V320, V390 } from './helpers.js';
+import {
+  focusedOutline,
+  open,
+  THEMES,
+  V1199,
+  V1200,
+  V1280,
+  V1600,
+  V320,
+  V390,
+  V767,
+  V768,
+} from './helpers.js';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -189,4 +201,171 @@ test('TC-R1-58-30 stepper on a phone', async ({ page }) => {
   expect(text).toContain('চাকরি');
   expect(text).not.toMatch(/[0-9]/);
   await expect(page.locator('.rb-hstepper-line > span')).toBeVisible();
+});
+
+/** The compact sizes of the fixture `field-grid` (TC-R1-58-04 to TC-R1-58-06), in px. */
+interface Sizes {
+  input: number;
+  select: number;
+  rowGap: number;
+  colGap: number;
+  pads: number[];
+  label: number;
+  labelWeight: string;
+  body: number;
+  help: number;
+}
+
+async function sizes(page: Page): Promise<Sizes> {
+  return page.evaluate(() => {
+    function style(selector: string): CSSStyleDeclaration {
+      const element = document.querySelector(selector);
+      if (element === null) throw new Error(`no ${selector}`);
+      return getComputedStyle(element);
+    }
+    const grid = style('.rb-fieldgrid');
+    const card = style('.rb-la-card');
+    const label = style('.rb-fieldgrid .rb-label');
+    return {
+      input: parseFloat(style('.rb-fieldgrid .rb-input').height),
+      select: parseFloat(style('.rb-fieldgrid .rb-select').height),
+      rowGap: parseFloat(grid.rowGap),
+      colGap: parseFloat(grid.columnGap),
+      pads: [card.paddingTop, card.paddingRight, card.paddingBottom, card.paddingLeft].map((v) =>
+        parseFloat(v),
+      ),
+      label: parseFloat(label.fontSize),
+      labelWeight: label.fontWeight,
+      body: parseFloat(style('[data-testid="body"]').fontSize),
+      help: parseFloat(style('.rb-fieldgrid .rb-hint').fontSize),
+    };
+  });
+}
+
+function expectSizes(
+  actual: Sizes,
+  expected: Omit<Sizes, 'pads' | 'labelWeight'>,
+  where: string,
+): void {
+  for (const key of ['input', 'select', 'rowGap', 'colGap', 'label', 'body', 'help'] as const) {
+    expect(actual[key], `${where} ${key}`).toBeCloseTo(expected[key], 1);
+  }
+}
+
+test('TC-R1-58-04 desktop compact sizes at 1280 px', async ({ page }) => {
+  for (const viewport of [V1280, V768]) {
+    await page.setViewportSize(viewport);
+    await open(page, 'field-grid', { lang: 'en', size: '100' });
+    const where = String(viewport.width);
+    const actual = await sizes(page);
+    expectSizes(
+      actual,
+      { input: 32, select: 32, rowGap: 10, colGap: 14, label: 12.5, body: 14, help: 11.5 },
+      where,
+    );
+    expect(actual.labelWeight, where).toBe('600');
+    for (const pad of actual.pads) {
+      expect(pad, where).toBeGreaterThanOrEqual(12);
+      expect(pad, where).toBeLessThanOrEqual(16);
+    }
+  }
+});
+
+test('TC-R1-58-05 phone compact sizes at 390 px and at the 767 px boundary', async ({ page }) => {
+  for (const viewport of [V390, V767]) {
+    await page.setViewportSize(viewport);
+    await open(page, 'field-grid', { lang: 'en', size: '100' });
+    const where = String(viewport.width);
+    const actual = await sizes(page);
+    expectSizes(
+      actual,
+      { input: 44, select: 44, rowGap: 12, colGap: 12, label: 14, body: 16, help: 13 },
+      where,
+    );
+    for (const pad of actual.pads) expect(pad, where).toBeCloseTo(12, 1);
+  }
+  await page.setViewportSize(V768);
+  await open(page, 'field-grid', { lang: 'en', size: '100' });
+  expect((await sizes(page)).input).toBeCloseTo(32, 1);
+});
+
+test('TC-R1-58-06 text size A- and A+ scale the desktop sizes', async ({ page }) => {
+  await page.setViewportSize(V1280);
+  await open(page, 'field-grid', { lang: 'en', size: '100' });
+  const base = await sizes(page);
+  await open(page, 'field-grid', { lang: 'en', size: '90' });
+  await expect(page.locator('html')).toHaveAttribute('data-text-size', '90');
+  const small = await sizes(page);
+  expectSizes(
+    small,
+    { input: 28.8, select: 28.8, rowGap: 9, colGap: 12.6, label: 11.25, body: 12.6, help: 10.35 },
+    '90',
+  );
+  small.pads.forEach((pad, index) => {
+    expect(pad, `90 pad ${String(index)}`).toBeCloseTo((base.pads[index] ?? 0) * 0.9, 1);
+  });
+  await open(page, 'field-grid', { lang: 'en', size: '120' });
+  await expect(page.locator('html')).toHaveAttribute('data-text-size', '120');
+  const large = await sizes(page);
+  expectSizes(
+    large,
+    { input: 38.4, select: 38.4, rowGap: 12, colGap: 16.8, label: 15, body: 16.8, help: 13.8 },
+    '120',
+  );
+  large.pads.forEach((pad, index) => {
+    expect(pad, `120 pad ${String(index)}`).toBeCloseTo((base.pads[index] ?? 0) * 1.2, 1);
+  });
+});
+
+test('TC-R1-58-32 field grid columns at each breakpoint', async ({ page }) => {
+  const cases = [
+    { viewport: V1600, columns: 3 },
+    { viewport: V1200, columns: 3 },
+    { viewport: V1199, columns: 2 },
+    { viewport: V768, columns: 2 },
+    { viewport: V767, columns: 1 },
+    { viewport: V320, columns: 1 },
+  ];
+  for (const { viewport, columns } of cases) {
+    await page.setViewportSize(viewport);
+    await open(page, 'field-grid', { lang: 'en', size: '100' });
+    const where = String(viewport.width);
+    const layout = await page.evaluate(() => {
+      const grid = document.querySelector('.rb-fieldgrid');
+      if (grid === null) throw new Error('no grid');
+      const style = getComputedStyle(grid);
+      const box = grid.getBoundingClientRect();
+      const content = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const tracks = style.gridTemplateColumns.split(' ').map((v) => parseFloat(v));
+      return {
+        tracks,
+        gap: parseFloat(style.columnGap),
+        content,
+        items: Array.from(grid.children).map((item) => {
+          const r = item.getBoundingClientRect();
+          return { span: item.className, top: r.top, left: r.left, width: r.width };
+        }),
+      };
+    });
+    expect(layout.tracks, where).toHaveLength(columns);
+    const track = layout.tracks[0] ?? 0;
+    for (const item of layout.items) {
+      const expected =
+        columns === 3 && item.span === 'rb-span-1'
+          ? track
+          : columns === 3 && item.span === 'rb-span-2'
+            ? 2 * track + layout.gap
+            : columns === 2 && item.span === 'rb-span-1'
+              ? track
+              : layout.content;
+      expect(Math.abs(item.width - expected), `${where} ${item.span}`).toBeLessThanOrEqual(0.5);
+    }
+    for (let i = 1; i < layout.items.length; i += 1) {
+      const a = layout.items[i - 1];
+      const b = layout.items[i];
+      if (a === undefined || b === undefined) continue;
+      const ordered = b.top > a.top + 0.5 || (Math.abs(b.top - a.top) <= 0.5 && b.left > a.left);
+      expect(ordered, `${where} item ${String(i)}`).toBe(true);
+    }
+  }
 });
