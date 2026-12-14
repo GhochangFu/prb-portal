@@ -69,7 +69,12 @@ test('TC-R1-28-77: a redacted value and Bengali text', async ({ page, world }) =
   await page.goto('/audit-log/event?db=central&id=103');
   const { rows } = await tableTexts(tableOf(page, 'Old and new values'));
   expect(rows).toEqual([['aadhaar', 'None', 'Redacted (changed)', 'Yes']]);
-  expect(await page.locator('main').innerText()).not.toMatch(/\d{4}\s?\d{4}\s?\d{4}/);
+  // No digit group of an Aadhaar number. The synthetic IDs (C1 is 11111111-…-111111111111) and the
+  // hashes (hex) are not data of a person: they are taken out first.
+  const shown = (await page.locator('main').innerText())
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '')
+    .replace(/[0-9a-f]{64}/g, '');
+  expect(shown).not.toMatch(/\d{4}\s?\d{4}\s?\d{4}/);
 
   await page.goto('/audit-log/event?db=central&id=105');
   for (const text of ['শেখ রহমান', 'ভুল তথ্য সংশোধন']) {
