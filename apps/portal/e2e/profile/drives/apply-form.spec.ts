@@ -9,7 +9,6 @@ import type { Drives } from './drives-world';
 const PAGE = '/drives/wbp_cons_2024/apply';
 const SAVED = 'Draft saved at 12:00 pm';
 const CHANGED = 'Your application changed in another window. We loaded the latest answers.';
-const ALL_SAVED = 'You saved each step. You can change your answers until the last date.';
 
 function main(page: Page): Locator {
   return page.getByRole('main');
@@ -33,7 +32,7 @@ function live(page: Page): Locator {
 }
 
 function steps(page: Page): Locator {
-  return page.getByRole('navigation', { name: 'Steps of the application' });
+  return page.getByRole('navigation', { name: 'Application steps', exact: true });
 }
 
 // The names of the controls of the form, in the order of the page, each name once.
@@ -116,9 +115,10 @@ test.describe('the form of a section', () => {
 
     await expect(heading(page, 'Service')).toBeVisible();
     await expect(page).toHaveURL(`${ORIGIN}${PAGE}?section=service`);
-    // The focus is on the heading of the new section, and the live region says the save.
+    // The focus is on the heading of the new section, and the head of the step card says the save
+    // (layout A, W4).
     await expect(heading(page, 'Service')).toBeFocused();
-    await expect(live(page)).toHaveText(SAVED);
+    await expect(main(page).locator('.rb-stepcard-saved')).toHaveText(SAVED);
     // No radio is selected: the first arrow selects "Ex-serviceman", the second "Home Guard".
     await tabTo('#service_group');
     await keyboard.press('ArrowDown');
@@ -146,9 +146,9 @@ test.describe('the form of a section', () => {
 
     await expect(heading(page, 'Education')).toBeVisible();
     await expect(heading(page, 'Education')).toBeFocused();
-    await expect(main(page).locator('.rb-saved')).toHaveText(SAVED);
-    await expect(steps(page).locator('.rb-vstep-state').nth(0)).toHaveText('Completed');
-    await expect(steps(page).locator('.rb-vstep-state').nth(1)).toHaveText('Completed');
+    await expect(main(page).locator('.rb-stepcard-saved')).toHaveText(SAVED);
+    await expect(steps(page).locator('.rb-hstep-state').nth(0)).toHaveText('Completed');
+    await expect(steps(page).locator('.rb-hstep-state').nth(1)).toHaveText('Completed');
     const [row] = await apply.draftRows(DBW);
     expect(row?.version).toBe(3);
     expect((row?.field_values as Record<string, unknown>).service_group).toBe('H');
@@ -174,7 +174,9 @@ test.describe('the form of a section', () => {
     await fillHomeGuard(page);
     await main(page).getByRole('button', { name: 'Save and continue' }).click();
     await expect(heading(page, 'Education')).toBeFocused();
-    await expect(region).toHaveText(SAVED);
+    // Layout A (W4): the saved text is in the head of the step card, not in the live region.
+    await expect(region).toHaveText('');
+    await expect(main(page).locator('.rb-stepcard-saved')).toHaveText(SAVED);
     await expect(region).toHaveAttribute('data-test-mark', 'kept');
 
     // The save of the last section: the page goes to the upload step (R1-15).
@@ -183,9 +185,9 @@ test.describe('the form of a section', () => {
     await textbox(page, 'Higher Secondary: year of pass').fill('2013');
     await main(page).locator('[id="graduation_year"]').fill('2016');
     await main(page).getByRole('button', { name: 'Save and continue' }).click();
-    await expect(steps(page).locator('.rb-vstep-state').nth(2)).toHaveText('Completed');
+    await expect(steps(page).locator('.rb-hstep-state').nth(2)).toHaveText('Completed');
     await expect(heading(page, 'Photo, signature and documents')).toBeFocused();
-    await expect(region).toHaveText(ALL_SAVED);
+    await expect(region).toHaveText(SAVED);
     await expect(region).toHaveAttribute('data-test-mark', 'kept');
     const [row] = await apply.draftRows(DBW);
     expect(row?.version).toBe(4);
@@ -315,8 +317,8 @@ test.describe('the form of a section', () => {
     await world.logIn(page, input);
     await page.goto(PAGE);
     await expect(heading(page, 'Education')).toBeVisible();
-    await expect(steps(page).locator('.rb-vstep-state').nth(0)).toHaveText('Completed');
-    await expect(steps(page).locator('.rb-vstep-state').nth(1)).toHaveText('Completed');
+    await expect(steps(page).locator('.rb-hstep-state').nth(0)).toHaveText('Completed');
+    await expect(steps(page).locator('.rb-hstep-state').nth(1)).toHaveText('Completed');
     await steps(page).getByRole('link', { name: 'Service' }).click();
     await expect(page).toHaveURL(`${ORIGIN}${PAGE}?section=service`);
     await expect(heading(page, 'Service')).toBeVisible();
@@ -348,7 +350,7 @@ test.describe('the form of a section', () => {
 
     await fillHomeGuard(page);
     await main(page).getByRole('button', { name: 'Save and continue' }).click();
-    await expect(main(page).locator('.rb-saved')).toHaveText(SAVED);
+    await expect(main(page).locator('.rb-stepcard-saved')).toHaveText(SAVED);
 
     await group(tabB, 'Service group').getByRole('radio', { name: 'None' }).check();
     await group(tabB, 'Non-commissioned officer').getByRole('radio', { name: 'Yes' }).check();
@@ -391,7 +393,8 @@ test.describe('the form of a section', () => {
     await expect(main(page).locator('.rb-errsum').getByRole('link')).toHaveText([message]);
     await expect(declaration.locator('.rb-error-msg')).toHaveText(message);
 
-    await steps(page).getByRole('link', { name: 'Service' }).click();
+    // Layout A (lead decision Q1): a step that is not completed has no link; open it by its URL.
+    await page.goto(`${PAGE}?section=service`);
     await expect(heading(page, 'Service')).toBeVisible();
     for (const name of ['Service group', 'Non-commissioned officer', 'Military service']) {
       const radios = group(page, name).getByRole('radio');

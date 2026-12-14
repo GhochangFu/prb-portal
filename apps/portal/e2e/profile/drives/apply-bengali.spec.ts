@@ -1,6 +1,7 @@
 // The application form in Bengali (R1-14, TC-R1-14-59): <html lang="bn">, the Bengali texts of
 // the drive file, the Bengali name of the account, the Bengali font of the portal, no text cut, a
 // Bengali error with Bengali digits, and the language switch with the same stored values.
+import { t } from '@prb/ui';
 import type { Page, Response } from '@playwright/test';
 import { ORIGIN } from '../world';
 import { P1, SVC_H, T1, expect, test } from './apply-world';
@@ -34,12 +35,13 @@ test.describe('the application form in Bengali', () => {
 
     await page.goto(`/bn${PAGE}`);
     await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
-    const steps = page.getByRole('navigation', { name: 'আবেদনের ধাপগুলি' });
-    await expect(steps.locator('.rb-vstep-name')).toHaveText([
+    const steps = page.getByRole('navigation', { name: t('bn', 'frame.stepsLabel'), exact: true });
+    await expect(steps.locator('.rb-hstep-name')).toHaveText([
       'ব্যক্তিগত তথ্য',
       'পরিষেবা',
       'শিক্ষা',
       'ছবি, স্বাক্ষর ও নথি',
+      t('bn', 'apply.step.preview'),
     ]);
     await expect(page.getByRole('banner')).toContainText(NAME);
     await steps.getByRole('link', { name: 'পরিষেবা' }).click();

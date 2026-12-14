@@ -108,14 +108,14 @@ test.describe('the accessibility of the application form', () => {
       await expect(label, id).toBeVisible();
     }
 
-    // (e) 320 px: no horizontal scroll; the button has the full width of the foot of the panel.
+    // (e) 320 px: no horizontal scroll; the button has the full width of the foot of the step card.
     await page.setViewportSize(V320);
     await serviceWithErrors(page, PAGE);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       320,
     );
     expect.soft(await page.evaluate(findReflowProblems, 320), '320 px').toStrictEqual([]);
-    const widths = await main.locator('form .rb-panel-foot').evaluate((foot) => {
+    const widths = await main.locator('form .rb-stepcard-foot').evaluate((foot) => {
       const style = getComputedStyle(foot);
       const inner =
         foot.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
