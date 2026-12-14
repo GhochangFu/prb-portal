@@ -1,0 +1,16 @@
+{
+  "profile": {
+    "compactCount": 0,
+    "inputHeight": 48,
+    "labelFontSize": "16px",
+    "bodyFontSize": "16px",
+    "cardPadding": "24px 32px"
+  },
+  "drives": {
+    "compactCount": 0,
+    "inputHeight": null,
+    "labelFontSize": null,
+    "bodyFontSize": "16px",
+    "cardPadding": "0px"
+  }
+}
