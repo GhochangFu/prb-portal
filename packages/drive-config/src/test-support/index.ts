@@ -19,6 +19,7 @@ export type { PublishStaff } from './publish.js';
 export {
   SEAT_DRIVE,
   SM1_REPORT,
+  SM1_VIEW,
   postsOnlyEdit,
   seatMatrixEdit,
   seatMatrixThirdEdit,

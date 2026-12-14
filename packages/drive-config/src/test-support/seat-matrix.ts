@@ -99,3 +99,66 @@ export const SM1_REPORT = {
     horizontal: { exsm: 3, cv: 7, hg_nvf: 2, msp: 1, sports: 1, others: 1 },
   },
 } as const;
+
+/** The codes of the 6 horizontal kinds of SM1, in file order. */
+const SM1_KINDS = ['exsm', 'cv', 'hg_nvf', 'msp', 'sports', 'others'] as const;
+
+/** 1 cell of the view of SM1: each of the 6 kinds is an own key (0 when the file has none). */
+function sm1Cell(
+  seats: number,
+  horizontal: Partial<Record<(typeof SM1_KINDS)[number], number>>,
+  byGender: { M: number; F: number; T: number } | null,
+) {
+  return {
+    seats,
+    horizontal: Object.fromEntries(SM1_KINDS.map((kind) => [kind, horizontal[kind] ?? 0])),
+    byGender,
+  };
+}
+
+/** A gender split of `lsi`: only female seats. */
+function female(seats: number) {
+  return { M: 0, F: seats, T: 0 };
+}
+
+/**
+ * The `seatMatrixView` of SM1 (TC-R1-11-31): `SM1_REPORT` with the kinds, and in each post entry
+ * its names and its 6 cells (lead answer Q4).
+ */
+export const SM1_VIEW = {
+  horizontalKinds: [
+    { code: 'exsm', names: { en: 'Ex-servicemen', bn: 'প্রাক্তন সৈনিক' } },
+    { code: 'cv', names: { en: 'Civic volunteer', bn: 'সিভিক ভলান্টিয়ার' } },
+    { code: 'hg_nvf', names: { en: 'Home guard / NVF', bn: 'হোমগার্ড / এনভিএফ' } },
+    { code: 'msp', names: { en: 'MSP', bn: 'এমএসপি' } },
+    { code: 'sports', names: { en: 'Sports', bn: 'খেলোয়াড়' } },
+    { code: 'others', names: { en: 'Others', bn: 'অন্যান্য' } },
+  ],
+  posts: [
+    {
+      ...SM1_REPORT.posts[0],
+      names: { en: 'Sub-Inspector', bn: 'সাব-ইন্সপেক্টর' },
+      cells: {
+        UR: sm1Cell(40, { exsm: 2, cv: 4, hg_nvf: 2, sports: 1 }, null),
+        SC: sm1Cell(22, { exsm: 1, cv: 2 }, null),
+        ST: sm1Cell(6, {}, null),
+        'OBC-A': sm1Cell(10, { msp: 1 }, null),
+        'OBC-B': sm1Cell(7, {}, null),
+        EWS: sm1Cell(15, { others: 1 }, null),
+      },
+    },
+    {
+      ...SM1_REPORT.posts[1],
+      names: { en: 'Lady Sub-Inspector', bn: 'লেডি সাব-ইন্সপেক্টর' },
+      cells: {
+        UR: sm1Cell(8, { cv: 1 }, female(8)),
+        SC: sm1Cell(4, {}, female(4)),
+        ST: sm1Cell(1, {}, female(1)),
+        'OBC-A': sm1Cell(2, {}, female(2)),
+        'OBC-B': sm1Cell(2, {}, female(2)),
+        EWS: sm1Cell(3, {}, female(3)),
+      },
+    },
+  ],
+  totals: SM1_REPORT.totals,
+};
