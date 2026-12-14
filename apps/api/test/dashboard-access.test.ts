@@ -10,7 +10,7 @@ import {
   expectError,
   tokenIn,
 } from './staff-world.js';
-import { withoutUuids } from './helpers.js';
+import { withoutUuids, expectNotInText } from './helpers.js';
 
 const world = useDashboardWorld();
 
@@ -38,7 +38,7 @@ describe('the access to the dashboard routes', () => {
       for (const path of [DRIVES, stats('kpsi26'), stats('wbpc26')]) {
         const res = await m.send('get', path, { cookie });
         expectError(res, 403, 'forbidden');
-        for (const word of SECRET_WORDS) expect(res.text, `${path} ${word}`).not.toContain(word);
+        for (const word of SECRET_WORDS) expectNotInText(res.text, word, `${path} ${word}`);
       }
     }
     const actions = (await w.auditEvents()).map((event) => String(event.action));

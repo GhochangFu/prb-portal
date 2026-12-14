@@ -13,6 +13,7 @@ import {
   type Candidate,
   type DuplicateWorld,
 } from './duplicate-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useDuplicateWorld();
 
@@ -296,7 +297,7 @@ describe('the duplicate check of a save of the father name', () => {
     expect(await w.auditChanges('duplicate_entry')).toHaveLength(1);
     expect(failedLines(w)).toHaveLength(0);
     const text = w.workerLog.text();
-    expect(text).not.toContain('23505');
+    expectNotInText(text, '23505');
     expect(text).not.toContain('duplicate key');
   });
 
