@@ -499,13 +499,15 @@ describe('the controls of the application form', () => {
 
   it('TC-R1-14-64 (page) (gate) a value of the profile is read-only, not required and has no mark', async () => {
     const view = show(await applyPageFor());
-    const input = view.container.querySelector<HTMLInputElement>('input[id="gender"]');
-    expect(input?.readOnly).toBe(true);
-    expect(input?.hasAttribute('required')).toBe(false);
-    expect(input?.hasAttribute('name')).toBe(false);
-    const label = view.container.querySelector('label[for="gender"]');
-    expect(label?.querySelector('.rb-req')).toBeNull();
-    expect(label?.querySelector('.rb-optional')).toBeNull();
+    // Layout A (R1-59): the profile value is a read-only field, not an input.
+    expect(view.container.querySelector('input[id="gender"]')).toBeNull();
+    const box = view.container.querySelector('[id="gender"]');
+    const field = box?.querySelector('.rb-rofield');
+    expect(field?.querySelector('.rb-label')?.textContent).toBe('Gender');
+    expect(field?.querySelector('.rb-rofield-value')?.textContent).toBe('Male');
+    expect(box?.querySelector('[name]')).toBeNull();
+    expect(box?.querySelector('.rb-req')).toBeNull();
+    expect(box?.querySelector('.rb-optional')).toBeNull();
   });
 });
 
