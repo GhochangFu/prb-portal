@@ -315,8 +315,9 @@ test('TC-R1-58-19 the menu holds the nav and the display controls', async ({ pag
   for (const control of controls) {
     await expect(control).toBeVisible();
     const box = await boxOf(control);
-    expect(box.width, await control.textContent()).toBeGreaterThanOrEqual(44);
-    expect(box.height, await control.textContent()).toBeGreaterThanOrEqual(44);
+    const name = (await control.textContent()) ?? '';
+    expect(box.width, name).toBeGreaterThanOrEqual(44);
+    expect(box.height, name).toBeGreaterThanOrEqual(44);
   }
   const dark = page.getByRole('button', { name: 'Dark', exact: true }).locator('.rb-bar-set-text');
   await expect(dark).toBeVisible();
@@ -369,7 +370,11 @@ test('TC-R1-58-20 Escape closes the menu and returns the focus', async ({ page }
 });
 
 test('TC-R1-58-21 without JavaScript the menu content shows', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: V390, baseURL });
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: V390,
+    ...(baseURL === undefined ? {} : { baseURL }),
+  });
   const page = await context.newPage();
   const path = fixturePath('portal-shell', { lang: 'en', params: { signedIn: '1' } });
   const response = await page.goto(path);

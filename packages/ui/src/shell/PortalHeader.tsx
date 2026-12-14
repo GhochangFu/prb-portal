@@ -4,8 +4,11 @@
 // account block and Log out (or Sign up and Log in), then the 16 px wave band. The DOM has 1 copy
 // of each control: the CSS shows them in the bar (full bar) or in the menu panel (menu mode).
 // A registration or sign-in step (`flow`) has no navigation and no account block (ux §7); its
-// display settings are behind the display toggle in menu mode (plan P6).
-import { type MouseEvent, type ReactElement, useId, useState } from 'react';
+// display settings are behind the display toggle in menu mode (plan P6). The component keeps the
+// open state of the menu; Escape closes it and puts the focus on the toggle. Before hydration the
+// panel has no `data-open` (the CSS shows it) and the toggle is hidden: the menu works with no
+// JavaScript.
+import { type MouseEvent, type ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../primitives/Button.js';
 import { Identifier } from '../primitives/Identifier.js';
 import type { DisplaySettings, TextSize, Theme } from '../text/display.js';
@@ -14,6 +17,7 @@ import { languageHref } from '../text/paths.js';
 import { MenuButton } from './MenuButton.js';
 import { PORTAL_ROUTES, type PortalNavKey } from './routes.js';
 import type { DisplayChange } from './UtilityBar.js';
+import { useHydrated } from './useHydrated.js';
 
 export interface PortalUser {
   name: string;
@@ -96,6 +100,25 @@ export function PortalHeader({
 }: PortalHeaderProps): ReactElement {
   const panelId = useId();
   const [current, setCurrent] = useState<DisplaySettings>(display);
+  const [open, setOpen] = useState(false);
+  const hydrated = useHydrated();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+  const toggle = (): void => {
+    setOpen(!open);
+  };
 
   const choose = (event: MouseEvent<HTMLButtonElement>, change: DisplayChange): void => {
     if (onDisplayChange === undefined) return; // The browser submits the form.
@@ -115,24 +138,27 @@ export function PortalHeader({
           <Brand lang={lang} />
           {flow ? (
             <button
+              ref={toggleRef}
               type="button"
               className="rb-btn rb-btn-secondary rb-btn-sm rb-bar-toggle"
-              aria-expanded={false}
+              aria-expanded={open}
               aria-controls={panelId}
-              hidden
+              hidden={!hydrated}
+              onClick={toggle}
             >
               {t(lang, 'shell.display')}
             </button>
           ) : (
             <MenuButton
+              ref={toggleRef}
               lang={lang}
               controls={panelId}
-              open={false}
-              hidden
-              onToggle={() => undefined}
+              open={open}
+              hidden={!hydrated}
+              onToggle={toggle}
             />
           )}
-          <div className="rb-bar-panel" id={panelId}>
+          <div className="rb-bar-panel" id={panelId} data-open={hydrated ? open : undefined}>
             {flow ? null : (
               <nav className="rb-bar-nav" aria-label={t(lang, 'shell.navLabel')}>
                 {items.map((key) => (

@@ -69,7 +69,7 @@ for (const path of ['/', '/bn']) {
       expect(await axeViolations(page), '320 px').toEqual([]);
       // R1-58: the menu panel holds the navigation and the display settings.
       await openMenu(page);
-      await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
+      await expect(page.locator('button[name="size"][value="120"]')).toBeVisible();
       expect(await axeViolations(page), '320 px, menu open').toEqual([]);
       await narrow.close();
     });
@@ -86,7 +86,7 @@ for (const path of ['/', '/bn']) {
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
     // R1-58: the menu panel holds the navigation and the display settings.
     await openMenu(page);
-    await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
+    await expect(page.locator('button[name="size"][value="120"]')).toBeVisible();
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
     await context.close();
   });
