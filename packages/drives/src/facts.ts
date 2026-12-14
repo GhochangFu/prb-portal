@@ -3,6 +3,7 @@ import { childPath, echo, keyPath } from './errors.js';
 import type { ErrorList } from './errors.js';
 import { isIsoDate, parseIstDateTime } from './datetime.js';
 import type { Json } from './json.js';
+import { checkSeats } from './seat-matrix.js';
 import { checkUploads } from './uploads.js';
 import type { DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
 
@@ -36,6 +37,8 @@ const ROOT_KEYS = [
   'ageReferenceDate',
   'esahaj',
   'uploads',
+  'posts',
+  'seatMatrix',
   'rules',
 ];
 const NAME_KEYS = ['en', 'bn'];
@@ -161,9 +164,9 @@ function checkVersion(
   return value;
 }
 
-function checkName(names: JsonObject, key: string, errors: ErrorList): string | null {
-  const value = required(names, key, 'names', errors);
-  const at = childPath('names', key);
+function checkName(names: JsonObject, key: string, path: string, errors: ErrorList): string | null {
+  const value = required(names, key, path, errors);
+  const at = childPath(path, key);
   if (value === undefined) {
     return null;
   }
@@ -188,18 +191,27 @@ function checkName(names: JsonObject, key: string, errors: ErrorList): string | 
   return value;
 }
 
-function checkNames(root: JsonObject, errors: ErrorList): { en: string; bn: string } | null {
-  const value = required(root, 'names', '', errors);
+/**
+ * The key `names` (`en` and `bn`) of a node. `parent` is the path of the node that holds the key
+ * `names` ('' for the root).
+ */
+export function checkNames(
+  node: JsonObject,
+  parent: string,
+  errors: ErrorList,
+): { en: string; bn: string } | null {
+  const value = required(node, 'names', parent, errors);
   if (value === undefined) {
     return null;
   }
+  const at = childPath(parent, 'names');
   if (!isObject(value)) {
-    errors.add('names', 'invalid_value');
+    errors.add(at, 'invalid_value');
     return null;
   }
-  checkKeys(value, NAME_KEYS, 'names', errors);
-  const en = checkName(value, 'en', errors);
-  const bn = checkName(value, 'bn', errors);
+  checkKeys(value, NAME_KEYS, at, errors);
+  const en = checkName(value, 'en', at, errors);
+  const bn = checkName(value, 'bn', at, errors);
   return en === null || bn === null ? null : { en, bn };
 }
 
@@ -357,7 +369,7 @@ export function checkFacts(
   checkFormatVersion(root, errors);
   const driveCode = checkDriveCode(root, fileName, errors);
   const version = checkVersion(root, fileName, errors);
-  const names = checkNames(root, errors);
+  const names = checkNames(root, '', errors);
   const advertisementNo = checkAdvertisementNo(root, errors);
   const opensAt = checkDateTime(root, 'opensAt', '', errors);
   const closesAt = checkDateTime(root, 'closesAt', '', errors);
@@ -368,6 +380,7 @@ export function checkFacts(
   const ageReferenceDate = checkAgeReferenceDate(root, errors);
   const esahaj = checkEsahaj(root, errors);
   const uploads = checkUploads(root, errors);
+  const seats = checkSeats(root, errors);
   if (root.rules === undefined) {
     errors.add('rules', 'missing');
   }
@@ -403,6 +416,8 @@ export function checkFacts(
     ageReferenceDate,
     esahaj: { enabled, chargePaise },
     uploads,
+    posts: seats.posts,
+    seatMatrix: seats.seatMatrix,
   };
   return { driveCode, version, esahaj, uploads, facts };
 }
