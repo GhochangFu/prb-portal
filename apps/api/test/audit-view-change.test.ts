@@ -57,6 +57,7 @@ describe('the change source of the audit view', () => {
       `${EVENTS}?source=change&db=central&${range}&tableName=Staff%3B--`,
       `${EVENTS}?source=change&db=central&${range}&operation=MERGE`,
       `${EVENTS}?source=change&db=central&${range}&action=staff.login`,
+      `${EVENTS}?source=change&db=central&${range}&rowId=${pu1}`,
     ]) {
       expectError(await m.send('get', bad, { cookie }), 400, 'bad_request');
     }

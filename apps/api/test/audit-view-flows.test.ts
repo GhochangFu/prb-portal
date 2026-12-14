@@ -3,6 +3,7 @@
 // the redaction markers of the triggers.
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { parseCsv } from './audit-csv.js';
 import {
   UPLOAD_DRIVE,
   expectNoneOf,
@@ -32,6 +33,7 @@ interface Reads {
   items: Item[];
   details: Item[];
   requests: number;
+  exported: request.Response | null; // the answer of the export
 }
 
 // Each list page (limit 200), the detail of each item and the export of 1 database and source.
@@ -44,7 +46,7 @@ async function readAll(
   const m = await w.m();
   const { cookie } = await w.sa1();
   const sourcePart = source === 'change' ? 'source=change&' : '';
-  const reads: Reads = { bodies: [], items: [], details: [], requests: 0 };
+  const reads: Reads = { bodies: [], items: [], details: [], requests: 0, exported: null };
   const get = async (path: string): Promise<request.Response> => {
     const res = await m.send('get', path, { cookie });
     reads.requests += 1;
@@ -66,7 +68,7 @@ async function readAll(
     const detail = await get(`${AUDIT}/events/${String(item.id)}?${sourcePart}db=${db}`);
     reads.details.push(detail.body as Item);
   }
-  await get(`${AUDIT}/export?${sourcePart}db=${db}&${query}`);
+  reads.exported = await get(`${AUDIT}/export?${sourcePart}db=${db}&${query}`);
   return reads;
 }
 
@@ -143,6 +145,29 @@ describe('the redaction with the real flows', () => {
       }
       expect([...seen].sort()).toEqual(Object.keys(redacted).sort());
       expectNoneOf(reads.bodies, await w.secrets());
+
+      const exported = reads.exported;
+      if (exported === null) throw new Error('no export');
+      const disposition = String(exported.headers['content-disposition']);
+      expect(disposition).toMatch(/^attachment; filename="audit-changes-central-/);
+      expect(parseCsv(exported.text)[0]).toStrictEqual([
+        'id',
+        'recorded_at',
+        'database',
+        'db_user',
+        'actor_id',
+        'actor_role',
+        'ip',
+        'device',
+        'table_name',
+        'operation',
+        'row_key',
+        'reason',
+        'order_no',
+        'request_id',
+        'old_row',
+        'new_row',
+      ]);
 
       const events = (await w.base.auditEvents())
         .slice(before)
