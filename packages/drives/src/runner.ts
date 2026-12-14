@@ -7,6 +7,7 @@ import { findGaps } from './gaps.js';
 import type { Json } from './json.js';
 import { loadDriveConfig } from './loader.js';
 import { parseOpenPoints } from './open-points.js';
+import { seatMatrixTotals } from './seat-matrix.js';
 import type { CandidateFee, CandidateResult, RunnerReport } from './types.js';
 
 export { evaluateCandidate } from './evaluate.js';
@@ -241,6 +242,7 @@ export function runDrive(files: DriveFiles): RunnerReport {
   }
   const gaps = findGaps(config.rules, file.gapFields);
   const total = file.candidates.length;
+  const { posts, seatMatrix } = config.facts;
   return {
     status: mismatches.length > 0 || gaps.length > 0 ? 'failed' : 'passed',
     ...head,
@@ -253,5 +255,8 @@ export function runDrive(files: DriveFiles): RunnerReport {
     gaps,
     notConfigured: file.notConfigured,
     errors: [],
+    ...(posts !== null && seatMatrix !== null
+      ? { seatMatrix: seatMatrixTotals(posts, seatMatrix) }
+      : {}),
   };
 }

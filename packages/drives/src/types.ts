@@ -188,4 +188,6 @@ export interface RunnerReport {
   gaps: Gap[];
   notConfigured: NotConfiguredEntry[];
   errors: RuleError[];
+  /** The totals of the seat matrix: only when the configuration has a seat matrix (R1-11). */
+  seatMatrix?: SeatMatrixReport;
 }

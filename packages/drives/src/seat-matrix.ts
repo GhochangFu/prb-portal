@@ -10,6 +10,8 @@ import type {
   PostFacts,
   SeatCellFacts,
   SeatMatrixFacts,
+  SeatMatrixPostReport,
+  SeatMatrixReport,
   SeatPostFacts,
   VerticalCategory,
 } from './types.js';
@@ -403,4 +405,78 @@ export function checkSeats(
   const posts = checkPosts(root, errors);
   const seatMatrix = checkMatrix(root, posts.known, errors);
   return { posts: posts.facts, seatMatrix };
+}
+
+/** The sum of each category over a list of rows, in the order of `VERTICAL_CATEGORIES`. */
+function sumVertical(
+  rows: readonly Record<VerticalCategory, number>[],
+): Record<VerticalCategory, number> {
+  return Object.fromEntries(
+    VERTICAL_CATEGORIES.map((category) => [
+      category,
+      rows.reduce((sum, row) => sum + row[category], 0),
+    ]),
+  ) as Record<VerticalCategory, number>;
+}
+
+/** The sum of each kind over a list of rows, in the order of `codes`. */
+function sumHorizontal(
+  codes: readonly string[],
+  rows: readonly Record<string, number>[],
+): Record<string, number> {
+  return Object.fromEntries(
+    codes.map((code) => [
+      code,
+      rows.reduce((sum, row) => sum + (Object.hasOwn(row, code) ? (row[code] ?? 0) : 0), 0),
+    ]),
+  );
+}
+
+/** The totals of 1 post. `byGender` is `null` unless each of the 6 cells has a split. */
+function postReport(post: PostFacts, entry: SeatPostFacts, codes: readonly string[]) {
+  const cells = VERTICAL_CATEGORIES.map((category) => entry.vertical[category]);
+  const vertical = Object.fromEntries(
+    VERTICAL_CATEGORIES.map((category) => [category, entry.vertical[category].seats]),
+  ) as Record<VerticalCategory, number>;
+  const splits = cells.map((cell) => cell.byGender);
+  const byGender = splits.every((split) => split !== null)
+    ? Object.fromEntries(
+        GENDER_KEYS.map((key) => [key, splits.reduce((sum, split) => sum + split[key], 0)]),
+      )
+    : null;
+  const report: SeatMatrixPostReport = {
+    post: post.code,
+    total: post.total,
+    vertical,
+    horizontal: sumHorizontal(
+      codes,
+      cells.map((cell) => cell.horizontal),
+    ),
+    byGender: byGender as GenderSplit | null,
+  };
+  return report;
+}
+
+/** The totals of a checked seat matrix (R1-11). The posts come in the order of `posts`. */
+export function seatMatrixTotals(
+  posts: readonly PostFacts[],
+  matrix: SeatMatrixFacts,
+): SeatMatrixReport {
+  const codes = matrix.horizontalKinds.map((kind) => kind.code);
+  const entries = new Map(matrix.posts.map((entry) => [entry.post, entry]));
+  const reports = posts.flatMap((post) => {
+    const entry = entries.get(post.code);
+    return entry === undefined ? [] : [postReport(post, entry, codes)];
+  });
+  return {
+    posts: reports,
+    totals: {
+      total: reports.reduce((sum, report) => sum + report.total, 0),
+      vertical: sumVertical(reports.map((report) => report.vertical)),
+      horizontal: sumHorizontal(
+        codes,
+        reports.map((report) => report.horizontal),
+      ),
+    },
+  };
 }
