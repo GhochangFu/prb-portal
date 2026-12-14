@@ -96,6 +96,7 @@ describe('the support of the test world', () => {
       '0010_duplicate_check',
       '0011_candidate_unlink',
       '0012_drive_config_publish',
+      '0013_audit_read_index',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -106,6 +107,7 @@ describe('the support of the test world', () => {
       '0006_audit_redaction',
       '0007_application_draft',
       '0008_application_file',
+      '0009_audit_read_index',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,

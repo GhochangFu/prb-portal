@@ -536,6 +536,44 @@ describe('@prb/http', () => {
     expect(logs.lines).toEqual([]);
   });
 
+  it('R1-28 support: the new error codes', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const sentOf = (exception: CodedHttpException): SentAnswer => {
+      const { host, sent } = hostOf('req-28');
+      filter.catch(exception, host);
+      return sent;
+    };
+    expect(
+      sentOf(new CodedHttpException(422, 'export_too_large', { details: { limit: 100000 } })),
+    ).toStrictEqual({
+      status: 422,
+      headers: {},
+      body: { error: 'export_too_large', limit: 100000, requestId: 'req-28' },
+    });
+    for (const limit of [0, 1.5, 1000001, -1, Number.NaN]) {
+      expect(
+        sentOf(new CodedHttpException(422, 'export_too_large', { details: { limit } })).body,
+        String(limit),
+      ).toStrictEqual({ error: 'export_too_large', requestId: 'req-28' });
+    }
+    // The limit of another code is not written.
+    expect(
+      sentOf(new CodedHttpException(422, 'invalid_role', { details: { limit: 5 } })).body,
+    ).toStrictEqual({ error: 'invalid_role', requestId: 'req-28' });
+    expect(sentOf(new CodedHttpException(503, 'audit_database_unavailable'))).toStrictEqual({
+      status: 503,
+      headers: {},
+      body: { error: 'audit_database_unavailable', requestId: 'req-28' },
+    });
+    expect(sentOf(new CodedHttpException(404, 'audit_event_not_found'))).toStrictEqual({
+      status: 404,
+      headers: {},
+      body: { error: 'audit_event_not_found', requestId: 'req-28' },
+    });
+    expect(logs.lines).toEqual([]);
+  });
+
   it('TC-R1-29-24 (filter) a coded 503 keeps its code', () => {
     const logs = new LogCapture();
     const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));

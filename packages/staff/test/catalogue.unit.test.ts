@@ -257,7 +257,7 @@ describe('the decision function', () => {
       'config.read',
       'corrigendum.approve',
     ]);
-    expect(Object.keys(PERMISSIONS)).toHaveLength(17);
+    expect(Object.keys(PERMISSIONS)).toHaveLength(18);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -351,5 +351,47 @@ describe('the permission duplicate.unlink (R1-50)', () => {
     expect(checkGrant('vle_operator', 'duplicate.unlink', none)).toBe('permission_not_allowed');
     expect(checkGrant('prb_admin', 'duplicate.unlink', none)).toBe('role_takes_no_grants');
     expect(checkGrant('super_admin', 'duplicate.unlink', none)).toBe('role_takes_no_grants');
+  });
+});
+
+describe('the permission audit.export (R1-28)', () => {
+  const ALL: Target = { kind: 'all' };
+  const noDrive = (code: string): GrantView => ({
+    code,
+    driveCode: null,
+    boardCode: null,
+    venueCode: null,
+    revokedAt: null,
+  });
+
+  it('TC-R1-28-01: audit.export is for super_admin only and audit.read stays', () => {
+    expect(PERMISSIONS['audit.export' as PermissionCode]).toStrictEqual({
+      scopes: ['all'],
+      roles: ['super_admin'],
+    });
+    expect(PERMISSIONS['audit.read']).toStrictEqual({
+      scopes: ['all'],
+      roles: ['super_admin', 'prb_admin'],
+    });
+    expect(PRB_ADMIN_PERMISSIONS).toContain('audit.read');
+    expect(PRB_ADMIN_PERMISSIONS).not.toContain('audit.export');
+    const expected: Record<string, readonly [boolean, boolean]> = {
+      super_admin: [true, true],
+      prb_admin: [true, false],
+      prb_user: [false, false],
+      vle_operator: [false, false],
+      boss: [false, false],
+    };
+    const codes = ['audit.read', 'audit.export'] as const;
+    for (const [role, values] of Object.entries(expected)) {
+      codes.forEach((code, index) => {
+        // 1 active grant of the code with no drive.
+        expect(allows(role, [noDrive(code)], code, ALL), `${role} ${code}`).toBe(values[index]);
+      });
+    }
+    const none = { driveCode: null, boardCode: null, venueCode: null };
+    expect(checkGrant('prb_user', 'audit.read', none)).toBe('permission_not_allowed');
+    expect(checkGrant('prb_user', 'audit.export', none)).toBe('permission_not_allowed');
+    expect(checkGrant('prb_admin', 'audit.export', none)).toBe('role_takes_no_grants');
   });
 });
