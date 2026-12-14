@@ -13,11 +13,14 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
+  buildChainStatus,
   errorFields,
   findAuditEvent,
   isUnavailable,
   listAuditEvents,
+  readLastChainChecks,
   withAudit,
+  type AuditChainStatus,
   type AuditContext,
   type AuditEventFilter,
   type AuditEventRow,
@@ -40,6 +43,7 @@ import {
 import { jsonObjectText } from './json-body.js';
 
 const EVENT_OBJECT = 'audit_event';
+const CHAIN_OBJECT = 'audit_chain';
 
 export interface AuditCall {
   actor: StaffAccount;
@@ -193,8 +197,28 @@ export class AuditViewService {
     });
   }
 
-  chains(call: AuditCall, query: unknown): Promise<unknown> {
-    return this.notBuilt(call, query);
+  // The chain status: the last check of each audit chain (lead decision Q2: no store, no anchor
+  // time). Reads only the central database: no drive pool, no setting, no job, no check row. A
+  // query parameter gives 400. 1 audit event audit.chain_status_read.
+  chains(call: AuditCall, query: unknown): Promise<AuditChainStatus> {
+    return this.guarded(call, async () => {
+      if (typeof query !== 'object' || query === null || Object.keys(query).length > 0) {
+        throw new BadRequestException();
+      }
+      const ready = await this.databases.ready();
+      const checks = await readLastChainChecks(this.databases.centralDb());
+      const status = buildChainStatus(ready, checks);
+      await withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'audit.chain_status_read',
+          objectType: CHAIN_OBJECT,
+          objectId: null,
+        }),
+        noWork,
+      );
+      return status;
+    });
   }
 
   export(call: AuditCall, query: unknown): Promise<void> {
