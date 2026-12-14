@@ -92,7 +92,7 @@ export function piecesOf(source: string): Piece[] {
         text += ' ';
         code(true);
       } else {
-        text += source[i];
+        text += source.charAt(i);
         i += 1;
       }
     }

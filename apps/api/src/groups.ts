@@ -6,6 +6,7 @@ import { ContactChangeModule } from './account/contact-change/contact-change.mod
 import { PasswordResetModule } from './account/password-reset/password-reset.module.js';
 import { PasswordModule } from './account/password/password.module.js';
 import { RegistrationModule } from './account/registration/registration.module.js';
+import { AuditViewModule } from './audit-view/audit-view.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DrivePublishModule } from './drive-publish/drive-publish.module.js';
 import { DriveListModule } from './drives/drive-list.module.js';
@@ -30,5 +31,5 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     ApplicationDraftModule,
     ApplicationFilesModule,
   ],
-  admin: [AdminMetaModule, DuplicateModule, DashboardModule, DrivePublishModule],
+  admin: [AdminMetaModule, DuplicateModule, DashboardModule, DrivePublishModule, AuditViewModule],
 };

@@ -485,7 +485,9 @@ export function useAuditViewWorld(): () => AuditViewWorld {
                 resolve();
                 return;
               }
-              server.close(() => resolve());
+              server.close(() => {
+                resolve();
+              });
               server.closeAllConnections();
             }),
         };

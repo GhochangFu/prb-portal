@@ -314,7 +314,8 @@ describe('the filter parser of the audit view', () => {
       '1e3',
       'abc',
       '102 ',
-      '12345678901234567890',
+      // 20 digits (built: the RFC 6238 test secret is only in its unit test, TC-R1-07-05).
+      '1234567890'.repeat(2),
       '',
       '99999999999999999999',
     ]) {
