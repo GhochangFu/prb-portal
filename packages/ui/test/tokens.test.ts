@@ -151,6 +151,7 @@ describe('tokens.css', () => {
       'additions.css',
       'fonts.css',
       'index.css',
+      'portal.css',
       'recipes.css',
       'tokens.css',
     ]);

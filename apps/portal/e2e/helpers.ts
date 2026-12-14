@@ -3,7 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { AXE_TAGS } from '@prb/ui/testing';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 
+export const V1600 = { width: 1600, height: 900 };
 export const V1280 = { width: 1280, height: 800 };
+export const V768 = { width: 768, height: 1024 };
+export const V767 = { width: 767, height: 1024 };
 export const V390 = { width: 390, height: 844 };
 export const V320 = { width: 320, height: 640 };
 

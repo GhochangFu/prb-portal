@@ -15,7 +15,7 @@ import {
 } from './support/css.js';
 
 const styleDir = join(packageDir, 'src/styles');
-const IMPORTS = ['tokens.css', 'recipes.css', 'additions.css'];
+const IMPORTS = ['tokens.css', 'recipes.css', 'additions.css', 'portal.css'];
 
 /** index.css with each imported file in the place of its @import, in the order of index.css. */
 function readStyles(): string {
@@ -89,6 +89,15 @@ describe('styles.css', () => {
 
     const labels = ruleNaming(["html[lang='bn'] .rb-root :is(", '.rb-label', '.rb-legend']);
     expect(valueOf(labels ? [labels] : [], 'font-weight')).toBe('700');
+  });
+
+  it('TC-R1-58-02 portal.css is the last import of index.css', () => {
+    const index = stripComments(readText(join(styleDir, 'index.css')));
+    const lines = index
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+    expect(lines.at(-1)).toBe("@import './portal.css';");
   });
 
   it('TC-R1-38-05 has no !important outside the reduced-motion rule of recipes.css', () => {

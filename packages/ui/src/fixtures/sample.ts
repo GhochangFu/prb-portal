@@ -54,3 +54,32 @@ export const TEST_SETTINGS = {
   helpline: 'TEST-HELPLINE-1',
   email: 'help@prb.example.test',
 } as const;
+
+/** The sample of layout A (R1-58): STRIP and STEPS of the test-case file. */
+export const LA = {
+  strip: {
+    advtNo: 'WBPRB/RECT/01/2026',
+    category: { en: 'General', bn: 'সাধারণ' },
+    fee: 170,
+    /** 15 January 2027, 11:59 pm IST. */
+    lastDate: new Date('2027-01-15T18:29:00Z'),
+  },
+  stepHref: '/applications/A1/steps/1',
+  steps: [
+    { en: 'Personal details', bn: 'ব্যক্তিগত তথ্য' },
+    { en: 'Service', bn: 'চাকরি' },
+    { en: 'Communication and other details', bn: 'যোগাযোগ ও অন্যান্য তথ্য' },
+    { en: 'Upload', bn: 'আপলোড' },
+    { en: 'Preview and submit', bn: 'প্রিভিউ ও জমা' },
+  ],
+  draftSavedAt: '2026-12-12T09:24:00Z',
+  eligibility: [
+    {
+      id: 'age',
+      rule: 'Age on 1 January 2026: 18 to 27 years',
+      result: 'meets',
+      value: 'You are 23 years 4 months',
+    },
+    { id: 'height', rule: 'Height: 167 cm or more', result: 'fails', value: 'You gave 160 cm' },
+  ],
+} as const;

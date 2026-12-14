@@ -1,0 +1,43 @@
+{
+  "console-shell@1280": {
+    "containerMax": "1200px",
+    "controlH": "48px",
+    "rootFontSize": "16px",
+    "rootClass": "rb-root rb-console",
+    "portalCount": 0,
+    "headerHeight": 136,
+    "headerPaddingBottom": "46px",
+    "bannerHeight": 176,
+    "mainPadding": ["32px", "24px", "32px", "24px"],
+    "mainChildMaxWidth": ["1200px", "1200px"],
+    "controls": [
+      {
+        "name": "select  _R_19lfivb_  WBP Constable 2026 (sample)KP Sub-Inspec",
+        "height": 44,
+        "fontSize": "16px"
+      },
+      {
+        "name": "a    Sign out",
+        "height": 40,
+        "fontSize": "14px"
+      }
+    ],
+    "labels": ["16px"],
+    "hints": []
+  },
+  "console-shell?signedOut=1@1280": {
+    "containerMax": "1200px",
+    "controlH": "48px",
+    "rootFontSize": "16px",
+    "rootClass": "rb-root rb-console",
+    "portalCount": 0,
+    "headerHeight": 136,
+    "headerPaddingBottom": "46px",
+    "bannerHeight": 176,
+    "mainPadding": ["32px", "24px", "32px", "24px"],
+    "mainChildMaxWidth": [],
+    "controls": [],
+    "labels": [],
+    "hints": []
+  }
+}
