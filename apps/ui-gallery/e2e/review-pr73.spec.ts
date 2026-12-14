@@ -2,7 +2,7 @@
 // findings, in a real Chromium. Defect 1: a long candidate name must not push Log out off the bar.
 import { findReflowProblems } from '@prb/ui/testing';
 import { expect, type Page, test } from '@playwright/test';
-import { open, V1280, V320 } from './helpers.js';
+import { open, V1280, V320, V390 } from './helpers.js';
 
 const LONG_NAME = 'W'.repeat(50) + ' ' + 'M'.repeat(49);
 
@@ -159,4 +159,22 @@ test('finding 7: a field of span 2 makes no extra column when only 1 column fits
     }
   }
   await cdp.detach();
+});
+
+test('phone nit: "Step 2 of 5" shows once on a phone page with the stepper', async ({ page }) => {
+  for (const lang of ['en', 'bn'] as const) {
+    await page.setViewportSize(V390);
+    await open(page, 'layout-a', { lang });
+    const label = `${lang} 390 px`;
+    await expect(page.locator('.rb-hstepper-line'), label).toBeVisible();
+    await expect(page.locator('#step .rb-stepcard-step'), label).toBeHidden();
+
+    // On a desktop the step card keeps "Step 2 of 5" (the stepper has no such line there).
+    await page.setViewportSize(V1280);
+    await expect(page.locator('#step .rb-stepcard-step'), `${lang} 1280 px`).toBeVisible();
+  }
+  // A step card with no stepper keeps the text on a phone.
+  await page.setViewportSize(V390);
+  await open(page, 'step-card', { lang: 'en' });
+  await expect(page.locator('.rb-stepcard-step').first()).toBeVisible();
 });
