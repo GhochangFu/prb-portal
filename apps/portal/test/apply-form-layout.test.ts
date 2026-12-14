@@ -33,6 +33,7 @@ const { SectionForm } = await import('../components/apply/SectionForm.js');
 const { ApplyScreen } = await import('../components/apply/ApplyScreen.js');
 const { StartPanel } = await import('../components/apply/StartPanel.js');
 const { spanOf } = await import('../components/apply/span.js');
+const saveHook = await import('../components/apply/useDraftSave.js');
 
 const CODE = 'wbp_cons_2024';
 const saveDraftSection = vi.mocked(client.saveDraftSection);
@@ -310,5 +311,107 @@ describe('the step card of a section', () => {
       expect(router.push).toHaveBeenCalled();
     });
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-59-39 W6 in the error list of the save hook', async () => {
+    // The function is a new export: read it by name, so that the test compiles before it exists.
+    type ShownErrorsOf = (
+      lang: 'en' | 'bn',
+      form: FormModel,
+      issues: {
+        path: string;
+        fieldId: string;
+        code: string;
+        params: Record<string, string | number>;
+      }[],
+    ) => { field: string; fieldId: string; message: string }[];
+    const shownErrorsOf = (saveHook as unknown as Record<string, unknown>).shownErrorsOf as
+      ShownErrorsOf | undefined;
+    expect(typeof shownErrorsOf).toBe('function');
+    if (shownErrorsOf === undefined) return;
+    const base = draftView(CODE);
+    const form = base.form;
+    const issue = (
+      fieldId: string,
+      code: string,
+      params: Record<string, string | number> = {},
+    ) => ({
+      path: fieldId === '' ? 'values' : `values.${fieldId}`,
+      fieldId,
+      code,
+      params,
+    });
+    const range = issue('service_years', 'above_max');
+    const required = issue('service_years', 'required');
+    // (a)
+    expect(shownErrorsOf('en', form, [range]).map((error) => error.message)).toEqual([
+      'Enter a number from 0 to 40 for "Service: years".',
+    ]);
+    expect(shownErrorsOf('en', form, [required]).map((error) => error.message)).toEqual([
+      'Enter "Service: years".',
+    ]);
+
+    // The rendered form: the answers of the view pass the check of the browser.
+    const view = draftView(CODE, {
+      values: {
+        ...base.values,
+        service_group: 'H',
+        service_years: 3,
+        service_months: 0,
+        service_days: 0,
+        nco: false,
+        msp: false,
+      },
+      visibleFields: [...base.visibleFields, 'service_years', 'service_months', 'service_days'],
+    });
+    saveDraftSection
+      .mockResolvedValueOnce({ status: 'invalid', fields: [range] })
+      .mockResolvedValueOnce({ status: 'invalid', fields: [required] });
+    const { container } = showForm(view, 'service', 2);
+    const formElement = container.querySelector('form');
+    if (formElement === null) throw new Error('no form');
+    fireEvent.submit(formElement);
+    await waitFor(() => {
+      expect(container.querySelector('.rb-errsum a')?.textContent).toContain('from 0 to 40');
+    });
+    fireEvent.submit(formElement);
+    await waitFor(() => {
+      expect(container.querySelector('.rb-errsum a')?.textContent).toBe('Enter "Service: years".');
+    });
+    expect(container.querySelectorAll('.rb-errsum a')).toHaveLength(1);
+    expect(container.querySelector('#service_years-error')?.textContent).toContain(
+      'Enter "Service: years".',
+    );
+    expect(container.textContent).not.toContain('from 0 to 40');
+
+    // (b) 2 issues of 1 field: 1 item with the text of the first issue.
+    const ruleId = form.crossFieldRules[0]?.id ?? '';
+    const two = shownErrorsOf('en', form, [
+      required,
+      issue('service_years', 'cross_field', { ruleId }),
+    ]);
+    expect(two.map((error) => error.message)).toEqual(['Enter "Service: years".']);
+    // 2 issues with the field ID '' both stay.
+    const whole = shownErrorsOf('en', form, [issue('', 'too_large'), issue('', 'unknown_field')]);
+    expect(whole).toHaveLength(2);
+
+    // The rendered field shows the same text as the summary link.
+    cleanup();
+    saveDraftSection.mockResolvedValueOnce({
+      status: 'invalid',
+      fields: [required, issue('service_years', 'cross_field', { ruleId })],
+    });
+    const again = showForm(view, 'service', 2);
+    const againForm = again.container.querySelector('form');
+    if (againForm === null) throw new Error('no form');
+    fireEvent.submit(againForm);
+    await waitFor(() => {
+      expect(again.container.querySelector('.rb-errsum a')).not.toBeNull();
+    });
+    const links = [...again.container.querySelectorAll('.rb-errsum a')];
+    expect(links.map((link) => link.textContent)).toEqual(['Enter "Service: years".']);
+    expect(again.container.querySelector('#service_years-error')?.textContent).toContain(
+      links[0]?.textContent ?? '?',
+    );
   });
 });
