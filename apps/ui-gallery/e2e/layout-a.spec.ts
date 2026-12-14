@@ -567,6 +567,22 @@ test('TC-R1-58-37 side column beside the card at 1200 px or more, under it below
       }),
     );
     expect(badges, lang).toHaveLength(2);
+    // The badge under the rule text: Chromium still gives the table roles.
+    const cdp = await page.context().newCDPSession(page);
+    const tree = await cdp.send('Accessibility.getFullAXTree');
+    const roles = tree.nodes.map((node) => String(node.role?.value ?? ''));
+    await cdp.detach();
+    for (const [role, count] of [
+      ['table', 1],
+      ['columnheader', 2],
+      ['rowheader', 2],
+      ['cell', 2],
+    ] as const) {
+      expect(
+        roles.filter((name) => name === role),
+        `${lang} ${role}`,
+      ).toHaveLength(count);
+    }
     for (const badge of badges) {
       expect(badge, lang).not.toBeNull();
       if (badge === null) continue;
