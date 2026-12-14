@@ -170,6 +170,13 @@ flowchart TD
 
 ### 5.2 Layout of the application form and the profile
 
+> **Changed on 2026-12-12 (owner decision D1).** Layout A ("Workspace") replaces the 3-column
+> layout with vertical steps for the application form: a horizontal stepper, an application strip,
+> a field grid of 3, 2 or 1 columns and a side column. See
+> [the revamp design §6](../superpowers/specs/2026-12-12-candidate-ui-revamp-design.md#6-layout-a-in-detail).
+> The text below describes the layout before the revamp. It stays in use until R1-59 and R1-62 move
+> the screens.
+
 The owner said that the first screens were "not exactly professional looking at all", "specially
 the profile and Application form". All form steps (p11 to p15, p20, p21, p23) and the profile (p08)
 now use this layout. It uses the same tokens, fonts and colours as before.

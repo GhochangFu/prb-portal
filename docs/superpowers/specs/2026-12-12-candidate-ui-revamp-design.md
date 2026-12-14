@@ -152,8 +152,9 @@ token naming):
 
 The text-size control scales all of them (it sets the root size). With "A+" the layout must not
 break: the field grid goes to fewer columns before a label is cut. Touch targets on a phone stay at
-least 44 × 44 px. Click targets on a desktop stay at least 24 × 24 px (WCAG 2.5.8 is AAA; the 24 px
-minimum is the project rule).
+least 44 × 44 px. Click targets on a desktop stay at least 24 × 24 px. WCAG 2.5.8 (Target Size,
+Minimum: 24 × 24 px) is level AA in WCAG 2.2, and WCAG 2.5.5 (44 × 44 px) is level AAA. The project
+target stays WCAG 2.1 AA; the 24 × 24 px minimum on a desktop is a project rule.
 
 ### 6.4 Field span by type
 
