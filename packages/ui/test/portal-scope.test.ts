@@ -322,3 +322,12 @@ describe('the portal page frame (CSS)', () => {
     expect(valueOf(page, 'padding')).toBe('var(--page-pad-y) var(--page-pad)');
   });
 });
+
+describe('the read-only field (CSS)', () => {
+  it('TC-R1-58-41 (CSS) the read-only box has a dashed border', () => {
+    const box = rulesWith(parseRules(readText(PORTAL_CSS)), '.rb-portal .rb-rofield-value').filter(
+      (rule) => rule.media.length === 0,
+    );
+    expect(valueOf(box, 'border')).toBe('var(--border-card) dashed var(--line-strong)');
+  });
+});

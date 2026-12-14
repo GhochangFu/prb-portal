@@ -4,16 +4,22 @@
 // TC-R1-58-27, TC-R1-58-28 (b)); other values give the default.
 // field-grid: a card with a body paragraph and 6 fields of span 1, 1, 1, 2, 1, 3 (TC-R1-58-04 to
 // TC-R1-58-06, TC-R1-58-32).
+// step-card: step 2 of 5 with the draft time and "Save draft" (TC-R1-58-39). group-heading: the 2
+// group headings, the first with "Edit profile" (TC-R1-58-40). read-only-field: a name, a Bengali
+// name, a value of 200 characters and an empty value (TC-R1-58-41).
 import type { ReactElement } from 'react';
 import { SelectField } from '../form/SelectField.js';
 import { TextField } from '../form/TextField.js';
 import { ApplicationStrip } from '../layout/ApplicationStrip.js';
 import { FieldGrid, FieldGridItem } from '../layout/FieldGrid.js';
 import { fieldSpan } from '../layout/fieldSpan.js';
+import { GroupHeading } from '../layout/GroupHeading.js';
+import { ReadOnlyField } from '../layout/ReadOnlyField.js';
 import { HorizontalStepper, type StepperState } from '../layout/HorizontalStepper.js';
 import { type Lang, t } from '../text/i18n.js';
 import type { FixtureMap } from './types.js';
-import { LA } from './sample.js';
+import { StepCardHost } from './layout-host.js';
+import { LA, S } from './sample.js';
 
 /** The states of the 5 steps and the number of the current step, for each value of `current`. */
 const STEPPER: Readonly<
@@ -106,6 +112,14 @@ function fieldGrid(lang: Lang): ReactElement {
   );
 }
 
+/** The href of "Edit profile" in the language of the page. */
+function profileHref(lang: Lang): string {
+  return lang === 'bn' ? '/bn/profile#personal' : '/profile#personal';
+}
+
+/** A value of 200 characters (TC-R1-58-41 (c)): words, so that the box can wrap. */
+const LONG_VALUE = 'Ward 12, '.repeat(22).concat('Kolkata').slice(0, 200);
+
 export const layoutFixtures: FixtureMap = {
   'application-strip': {
     portal: true,
@@ -137,6 +151,66 @@ export const layoutFixtures: FixtureMap = {
           )}
         </p>
         {fieldGrid(lang)}
+      </div>
+    ),
+  },
+  'step-card': {
+    portal: true,
+    render: ({ lang }) => (
+      <StepCardHost
+        lang={lang}
+        id="step-card"
+        title={LA.steps[1][lang]}
+        step={2}
+        total={5}
+        draftSavedAt={LA.draftSavedAt}
+      >
+        <p>
+          {pick(lang, 'Give the details of your present service.', 'আপনার বর্তমান চাকরির তথ্য দিন।')}
+        </p>
+      </StepCardHost>
+    ),
+  },
+  'group-heading': {
+    portal: true,
+    render: ({ lang }) => (
+      <div className="rb-la-card rb-compact">
+        <h2>{LA.steps[0][lang]}</h2>
+        <GroupHeading
+          lang={lang}
+          title={t(lang, 'apply.group.profile')}
+          editHref={profileHref(lang)}
+        />
+        <GroupHeading lang={lang} title={t(lang, 'apply.group.advertisement')} />
+      </div>
+    ),
+  },
+  'read-only-field': {
+    portal: true,
+    render: ({ lang }) => (
+      <div className="rb-la-card rb-compact">
+        <FieldGrid>
+          <FieldGridItem>
+            <ReadOnlyField lang={lang} label={pick(lang, 'Name', 'নাম')} value={S.candidate.name} />
+          </FieldGridItem>
+          <FieldGridItem>
+            <ReadOnlyField
+              lang={lang}
+              label={pick(lang, 'Name', 'নাম')}
+              value={S.candidate.nameBn}
+            />
+          </FieldGridItem>
+          <FieldGridItem span={3}>
+            <ReadOnlyField
+              lang={lang}
+              label={t(lang, 'profile.field.permanentAddress')}
+              value={LONG_VALUE}
+            />
+          </FieldGridItem>
+          <FieldGridItem>
+            <ReadOnlyField lang={lang} label={t(lang, 'profile.field.aadhaar')} value="" />
+          </FieldGridItem>
+        </FieldGrid>
       </div>
     ),
   },
