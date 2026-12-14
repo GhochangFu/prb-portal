@@ -42,12 +42,12 @@ function userOf(lang: Lang, params: FixtureQuery['params']): PortalUser | undefi
   };
 }
 
-function shell({ lang, params }: FixtureQuery, title: string, body: ReactNode): ReactElement {
+function shell({ lang, params, path }: FixtureQuery, title: string, body: ReactNode): ReactElement {
   const user = userOf(lang, params);
   return (
     <PortalShell
       lang={lang}
-      path={homePath(lang)}
+      path={path ?? homePath(lang)}
       display={displayOf(params)}
       settings={settingsOf(params)}
       lastUpdated={S.lastUpdated}
@@ -76,30 +76,21 @@ export const shellFixtures: FixtureMap = {
   },
   'portal-header': {
     fullPage: true,
-    render: ({ lang, params }) => {
-      const display = displayOf(params);
-      return (
-        <div className="rb-root">
-          <PortalHeader
-            lang={lang}
-            user={userOf(lang, params)}
-            flow={params.flow === '1'}
-            currentNav={params.signedIn === '1' ? 'dashboard' : 'home'}
-            utility={
-              <UtilityBar
-                lang={lang}
-                path={homePath(lang)}
-                theme={display.theme}
-                textSize={display.textSize}
-              />
-            }
-          />
-          <main id="main" className="rb-page" tabIndex={-1}>
-            <h1>portal-header</h1>
-          </main>
-        </div>
-      );
-    },
+    render: ({ lang, params, path }) => (
+      <div className="rb-root rb-portal">
+        <PortalHeader
+          lang={lang}
+          path={path ?? homePath(lang)}
+          display={displayOf(params)}
+          user={userOf(lang, params)}
+          flow={params.flow === '1'}
+          currentNav={params.signedIn === '1' ? 'dashboard' : 'home'}
+        />
+        <main id="main" className="rb-page" tabIndex={-1}>
+          <h1>portal-header</h1>
+        </main>
+      </div>
+    ),
   },
   'portal-footer': {
     render: ({ lang, params }) => (

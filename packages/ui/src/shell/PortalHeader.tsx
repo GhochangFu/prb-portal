@@ -1,16 +1,19 @@
 'use client';
-// The banner of the portal: the utility bar (from the host), the Board header with the brand, the
-// account block and the phone menu button, then the main navigation. The component keeps the open
-// state of the phone menu; Escape closes it and puts the focus on the Menu button.
-// A registration or sign-in step (`flow`) has only the brand (ux §7).
-import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+// The banner of the portal (R1-58, revamp §6.1): the skip link, then 1 bar with the brand, the
+// main navigation, the display settings (text size and colour theme), the language links, the
+// account block and Log out (or Sign up and Log in), then the 16 px wave band. The DOM has 1 copy
+// of each control: the CSS shows them in the bar (full bar) or in the menu panel (menu mode).
+// A registration or sign-in step (`flow`) has no navigation and no account block (ux §7); its
+// display settings are behind the display toggle in menu mode (plan P6).
+import { type MouseEvent, type ReactElement, useId, useState } from 'react';
 import { Button } from '../primitives/Button.js';
 import { Identifier } from '../primitives/Identifier.js';
+import type { DisplaySettings, TextSize, Theme } from '../text/display.js';
 import { type Lang, type MessageKey, t } from '../text/i18n.js';
 import { languageHref } from '../text/paths.js';
 import { MenuButton } from './MenuButton.js';
 import { PORTAL_ROUTES, type PortalNavKey } from './routes.js';
-import { useHydrated } from './useHydrated.js';
+import type { DisplayChange } from './UtilityBar.js';
 
 export interface PortalUser {
   name: string;
@@ -19,11 +22,15 @@ export interface PortalUser {
 
 export interface PortalHeaderProps {
   lang: Lang;
+  /** The path (and query) of this page: the value of `returnTo` and of the language links. */
+  path: string;
+  display: DisplaySettings;
   user?: PortalUser | undefined;
   currentNav?: PortalNavKey | undefined;
   flow?: boolean | undefined;
-  /** The utility bar; it comes first in the banner. */
-  utility?: ReactNode | undefined;
+  /** Default '/display'. */
+  displayAction?: string | undefined;
+  onDisplayChange?: ((change: DisplayChange) => void) | undefined;
 }
 
 const SIGNED_OUT_NAV: readonly PortalNavKey[] = ['home', 'adverts', 'how', 'faq'];
@@ -46,6 +53,18 @@ const NAV_TEXT: Readonly<Record<PortalNavKey, MessageKey>> = {
   profile: 'nav.profile',
 };
 
+const SIZES: readonly { value: TextSize; text: MessageKey; label: MessageKey }[] = [
+  { value: 90, text: 'shell.textSmaller', label: 'shell.textSmallerLabel' },
+  { value: 100, text: 'shell.textNormal', label: 'shell.textNormalLabel' },
+  { value: 120, text: 'shell.textLarger', label: 'shell.textLargerLabel' },
+];
+
+const THEME_BUTTONS: readonly { value: Theme; text: MessageKey }[] = [
+  { value: 'light', text: 'shell.themeLight' },
+  { value: 'dark', text: 'shell.themeDark' },
+  { value: 'contrast', text: 'shell.themeContrast' },
+];
+
 /** The logo and the name of the Board, with the name in the other language below it. */
 function Brand({ lang }: { lang: Lang }): ReactElement {
   const other: Lang = lang === 'en' ? 'bn' : 'en';
@@ -55,7 +74,7 @@ function Brand({ lang }: { lang: Lang }): ReactElement {
         {/* The alt text is empty: the name beside the logo is the text of the link. */}
         <img className="rb-logo" src="/logo/wbprb-logo.png" alt="" width={51} height={48} />
       </span>
-      <span>
+      <span className="rb-brand-text">
         <span className="rb-brand-name">{t(lang, 'shell.board')}</span>
         <span className="rb-brand-name-bn rb-brand-sub" lang={other}>
           {t(other, 'shell.board')}
@@ -65,105 +84,179 @@ function Brand({ lang }: { lang: Lang }): ReactElement {
   );
 }
 
-function Account({ lang, user }: { lang: Lang; user: PortalUser | undefined }): ReactElement {
-  if (user === undefined) {
-    return (
-      <div className="rb-header-user">
-        <Button variant="secondary" size="sm" href={languageHref(PORTAL_ROUTES.logIn, lang)}>
-          {t(lang, 'shell.logIn')}
-        </Button>
-        <Button variant="secondary" size="sm" href={languageHref(PORTAL_ROUTES.signUp, lang)}>
-          {t(lang, 'shell.signUp')}
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="rb-header-user">
-      <div>
-        <div className="rb-header-user-name">{user.name}</div>
-        <div className="rb-header-user-id">
-          {t(lang, 'shell.regNo')} <Identifier>{user.registrationNo}</Identifier>
-        </div>
-      </div>
-      <Button variant="secondary" size="sm" href={languageHref(PORTAL_ROUTES.logOut, lang)}>
-        {t(lang, 'shell.logOut')}
-      </Button>
-    </div>
-  );
-}
-
 export function PortalHeader({
   lang,
+  path,
+  display,
   user,
   currentNav,
   flow = false,
-  utility,
+  displayAction = '/display',
+  onDisplayChange,
 }: PortalHeaderProps): ReactElement {
-  const navId = useId();
-  const [open, setOpen] = useState(false);
-  const hydrated = useHydrated();
-  const menuButton = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const [current, setCurrent] = useState<DisplaySettings>(display);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      menuButton.current?.focus();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const choose = (event: MouseEvent<HTMLButtonElement>, change: DisplayChange): void => {
+    if (onDisplayChange === undefined) return; // The browser submits the form.
+    event.preventDefault();
+    setCurrent((before) => ({ ...before, ...change }));
+    onDisplayChange(change);
+  };
 
   const items = user === undefined ? SIGNED_OUT_NAV : SIGNED_IN_NAV;
   return (
-    <>
-      <header className="rb-banner">
-        {utility}
-        <div className="rb-header">
-          <div className="rb-header-in">
-            <Brand lang={lang} />
+    <header className="rb-banner">
+      <a className="rb-skip" href="#main">
+        {t(lang, 'shell.skip')}
+      </a>
+      <div className="rb-bar">
+        <div className="rb-bar-in">
+          <Brand lang={lang} />
+          {flow ? (
+            <button
+              type="button"
+              className="rb-btn rb-btn-secondary rb-btn-sm rb-bar-toggle"
+              aria-expanded={false}
+              aria-controls={panelId}
+              hidden
+            >
+              {t(lang, 'shell.display')}
+            </button>
+          ) : (
+            <MenuButton
+              lang={lang}
+              controls={panelId}
+              open={false}
+              hidden
+              onToggle={() => undefined}
+            />
+          )}
+          <div className="rb-bar-panel" id={panelId}>
             {flow ? null : (
-              <>
-                <Account lang={lang} user={user} />
-                <MenuButton
-                  ref={menuButton}
-                  lang={lang}
-                  controls={navId}
-                  open={open}
-                  hidden={!hydrated}
-                  onToggle={() => {
-                    setOpen(!open);
-                  }}
-                />
-              </>
+              <nav className="rb-bar-nav" aria-label={t(lang, 'shell.navLabel')}>
+                {items.map((key) => (
+                  <a
+                    key={key}
+                    href={languageHref(PORTAL_ROUTES[key], lang)}
+                    aria-current={currentNav === key ? 'page' : undefined}
+                  >
+                    {t(lang, NAV_TEXT[key])}
+                  </a>
+                ))}
+              </nav>
+            )}
+            <form className="rb-display" method="post" action={displayAction}>
+              <input type="hidden" name="returnTo" value={path} />
+              <span className="rb-bar-set" role="group" aria-label={t(lang, 'shell.textSize')}>
+                {SIZES.map((size) => (
+                  <button
+                    key={size.value}
+                    type="submit"
+                    name="size"
+                    value={size.value}
+                    aria-pressed={current.textSize === size.value}
+                    // WCAG 2.5.3: the name starts with the visible text (A-, A, A+).
+                    aria-label={`${t(lang, size.text)} ${t(lang, size.label)}`}
+                    onClick={(event) => {
+                      choose(event, { textSize: size.value });
+                    }}
+                  >
+                    {t(lang, size.text)}
+                  </button>
+                ))}
+              </span>
+              <span
+                className="rb-bar-set rb-bar-theme"
+                role="group"
+                aria-label={t(lang, 'shell.theme')}
+              >
+                {THEME_BUTTONS.map((button) => (
+                  <button
+                    key={button.value}
+                    type="submit"
+                    name="theme"
+                    value={button.value}
+                    aria-pressed={current.theme === button.value}
+                    title={t(lang, button.text)}
+                    onClick={(event) => {
+                      choose(event, { theme: button.value });
+                    }}
+                  >
+                    <span className={`rb-swatch rb-swatch-${button.value}`} aria-hidden="true" />
+                    <span className="rb-bar-set-text">{t(lang, button.text)}</span>
+                  </button>
+                ))}
+              </span>
+            </form>
+            <span
+              className="rb-bar-set rb-bar-lang"
+              role="group"
+              aria-label={t(lang, 'shell.language')}
+            >
+              <a
+                href={languageHref(path, 'en')}
+                lang="en"
+                hrefLang="en"
+                aria-current={lang === 'en' ? 'true' : undefined}
+              >
+                {t(lang, 'shell.languageEnglish')}
+              </a>
+              <a
+                href={languageHref(path, 'bn')}
+                lang="bn"
+                hrefLang="bn"
+                className="rb-lang-bn"
+                aria-current={lang === 'bn' ? 'true' : undefined}
+              >
+                {t(lang, 'shell.languageBengali')}
+              </a>
+            </span>
+            {flow ? null : (
+              <div className="rb-bar-user">
+                {user === undefined ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    href={languageHref(PORTAL_ROUTES.signUp, lang)}
+                  >
+                    {t(lang, 'shell.signUp')}
+                  </Button>
+                ) : (
+                  <>
+                    <div className="rb-header-user-name">{user.name}</div>
+                    <div className="rb-header-user-id">
+                      {t(lang, 'shell.regNo')} <Identifier>{user.registrationNo}</Identifier>
+                    </div>
+                  </>
+                )}
+              </div>
             )}
           </div>
+          {flow ? null : (
+            <div className="rb-bar-account">
+              {user === undefined ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  href={languageHref(PORTAL_ROUTES.logIn, lang)}
+                >
+                  {t(lang, 'shell.logIn')}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  href={languageHref(PORTAL_ROUTES.logOut, lang)}
+                >
+                  {t(lang, 'shell.logOut')}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
-      </header>
-      {flow ? null : (
-        <nav
-          className="rb-nav"
-          id={navId}
-          aria-label={t(lang, 'shell.navLabel')}
-          data-open={hydrated ? open : undefined}
-        >
-          <div className="rb-nav-in">
-            {items.map((key) => (
-              <a
-                key={key}
-                href={languageHref(PORTAL_ROUTES[key], lang)}
-                aria-current={currentNav === key ? 'page' : undefined}
-              >
-                {t(lang, NAV_TEXT[key])}
-              </a>
-            ))}
-          </div>
-        </nav>
-      )}
-    </>
+      </div>
+      <div className="rb-wave" />
+    </header>
   );
 }

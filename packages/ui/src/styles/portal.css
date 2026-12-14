@@ -102,3 +102,235 @@ html[lang='bn'] .rb-portal .rb-compact .rb-hint {
 .rb-portal .rb-compact .rb-btn {
   padding: 0 0.875rem;
 }
+
+/* ---------- Header (R1-58 Task 3, revamp §6.1): 1 bar of 56 px and the 16 px wave band ---------- */
+.rb-portal .rb-banner {
+  position: relative;
+  background: var(--surface);
+}
+.rb-portal .rb-skip {
+  position: absolute;
+  left: var(--page-pad);
+  top: 0.5rem;
+  z-index: 2;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-base);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-skip:hover {
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rb-portal .rb-bar-in {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 var(--page-pad);
+  min-height: var(--bar-h);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1rem;
+}
+html[lang='bn'] .rb-portal .rb-bar-in {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.rb-portal .rb-brand {
+  flex: none;
+  gap: 0.5rem;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  margin-right: auto;
+}
+.rb-portal .rb-logo {
+  height: 2.25rem; /* 36 px */
+}
+/* The English name takes 2 lines and the Bengali name 1 line (3 lines of 16 px); in Bengali the
+ * Bengali name takes 1 line and the English name 2 lines. */
+.rb-portal .rb-brand-text {
+  max-width: 8.75rem;
+}
+html[lang='bn'] .rb-portal .rb-brand-text {
+  max-width: 9.75rem;
+}
+.rb-portal .rb-brand-name {
+  font-size: 0.8125rem;
+  line-height: 1rem;
+}
+.rb-portal .rb-brand-name-bn {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.rb-portal .rb-header-user-name,
+.rb-portal .rb-header-user-id {
+  display: block;
+  white-space: nowrap;
+  font-size: inherit;
+  line-height: inherit;
+}
+.rb-portal .rb-bar-user .rb-id {
+  font-size: 0.75rem;
+}
+.rb-portal .rb-bar-account .rb-btn {
+  padding: 0 0.75rem;
+}
+.rb-portal .rb-bar-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.rb-portal .rb-bar-set :is(a, button) {
+  min-width: max(1.75rem, var(--target-min));
+  min-height: max(1.75rem, var(--target-min));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0 0.25rem;
+  border: var(--border-card) solid transparent;
+  border-radius: var(--radius-base);
+  background: none;
+  color: var(--primary-text);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.rb-portal .rb-bar-set [aria-pressed='true'] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  font-weight: 700;
+}
+.rb-portal .rb-bar-set [aria-current='true'] {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.rb-portal .rb-swatch {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--radius-full);
+  border: 1px solid currentColor;
+}
+.rb-portal .rb-swatch-dark {
+  background: currentColor;
+}
+.rb-portal .rb-swatch-contrast {
+  border-width: 4px;
+}
+.rb-portal .rb-wave {
+  height: var(--wave-h);
+  --hf-waves-big: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C120 0 260 36 400 18 S680 0 800 16 S1060 36 1200 10 V60 H0Z' fill='%23E0A458'/%3E%3Cpath d='M0 30 C160 10 320 50 520 28 S880 8 1000 30 S1140 46 1200 24 V60 H0Z' fill='%239DB7C4'/%3E%3Cpath d='M0 40 C140 24 300 60 480 40 S820 22 960 42 S1120 56 1200 36 V60 H0Z' fill='%233F6C8C'/%3E%3Cpath d='M0 50 C200 38 380 64 600 48 S980 36 1200 50 V60 H0Z' fill='%231F2D3A'/%3E%3C/svg%3E");
+  background:
+    var(--hf-waves-big) left bottom / 100% 100% no-repeat,
+    var(--surface);
+}
+[data-theme='contrast'] .rb-portal .rb-wave {
+  display: none;
+  background: none;
+}
+[data-theme='contrast'] .rb-portal .rb-banner {
+  border-bottom: var(--border-card) solid var(--line);
+}
+
+/* Full bar (plan P3, with the fallback of plan Task 3). A media query does not see the root font
+ * size, so the full bar has 2 blocks with equal declarations: block A for the text sizes 90 and
+ * 100 from 1280 px, block B for 120 from 1536 px (1280 x 1.2). The items of the signed-in bar need
+ * about 1230 px, so the bar does not fit at 1200 px; below 1280 px the header is in menu mode.
+ * A unit test compares the 2 blocks (TC-R1-58-16). */
+@media (min-width: 1280px) {
+  html:not([data-text-size='120']) .rb-portal .rb-bar-in {
+    flex-wrap: nowrap;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-panel,
+  html:not([data-text-size='120']) .rb-portal .rb-bar-panel[data-open] {
+    display: contents;
+  }
+  html:not([data-text-size='120']) .rb-portal :is(.rb-menu-btn, .rb-bar-toggle) {
+    display: none;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav {
+    display: flex;
+    align-self: stretch;
+    gap: 0.125rem;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: var(--stitch-weight) solid transparent;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a[aria-current='page'] {
+    color: var(--primary-text);
+    border-bottom-color: var(--marigold);
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-theme .rb-bar-set-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-user {
+    text-align: right;
+  }
+}
+@media (min-width: 1536px) {
+  html[data-text-size='120'] .rb-portal .rb-bar-in {
+    flex-wrap: nowrap;
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-panel,
+  html[data-text-size='120'] .rb-portal .rb-bar-panel[data-open] {
+    display: contents;
+  }
+  html[data-text-size='120'] .rb-portal :is(.rb-menu-btn, .rb-bar-toggle) {
+    display: none;
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-nav {
+    display: flex;
+    align-self: stretch;
+    gap: 0.125rem;
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-nav a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: var(--stitch-weight) solid transparent;
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-nav a[aria-current='page'] {
+    color: var(--primary-text);
+    border-bottom-color: var(--marigold);
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-theme .rb-bar-set-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-user {
+    text-align: right;
+  }
+}
