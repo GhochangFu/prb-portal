@@ -157,7 +157,11 @@ function checkKinds(matrix: JsonObject, errors: ErrorList): CheckedKinds | null 
   return { facts, codes: [...seen] };
 }
 
-/** The numbers of `horizontal` of a cell, for each known kind (0 when the cell does not write it). */
+/**
+ * The numbers of `horizontal` of a cell, for each known kind (0 when the cell does not write it).
+ * The sum check of the cell runs only when its `seats` and each counted number are valid; a kind
+ * above the `seats` also gives the sum error.
+ */
 function checkHorizontal(
   cell: JsonObject,
   seats: number | null,
@@ -174,6 +178,8 @@ function checkHorizontal(
     }
     return Object.fromEntries(codes.map((code) => [code, 0]));
   }
+  let sum = 0;
+  let valid = true;
   for (const key of Object.keys(value)) {
     const keyAt = keyPath(at, key);
     if (kinds !== null && !codes.includes(key)) {
@@ -183,9 +189,16 @@ function checkHorizontal(
     const number = value[key];
     if (!isSeatCount(number)) {
       errors.add(keyAt, 'invalid_value');
-    } else if (seats !== null && number > seats) {
+      valid = false;
+      continue;
+    }
+    sum += number;
+    if (seats !== null && number > seats) {
       errors.add(keyAt, 'horizontal_above_vertical', { max: seats });
     }
+  }
+  if (valid && seats !== null && sum > seats) {
+    errors.add(path, 'horizontal_sum_above_vertical', { max: seats });
   }
   return Object.fromEntries(
     codes.map((code) => {
