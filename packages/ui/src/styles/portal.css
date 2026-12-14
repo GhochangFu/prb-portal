@@ -480,3 +480,43 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Application strip (R1-58 Task 7, revamp §6.2 item 2) ----------
+ * 1 line: Advt. no. | Category | Fee | Last date. The last date has the warning colours. */
+.rb-portal .rb-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+}
+.rb-portal .rb-strip-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  /* The same vertical padding as the warning pair: the 4 pairs have the same top. */
+  padding: 0.125rem 0;
+}
+.rb-portal .rb-strip dt {
+  color: var(--ink-muted);
+}
+.rb-portal .rb-strip dd {
+  margin: 0;
+  font-weight: 600;
+}
+.rb-portal .rb-strip .rb-id {
+  font-size: inherit;
+}
+.rb-portal .rb-strip-sep {
+  margin-left: 0.5rem;
+  color: var(--line-strong);
+}
+.rb-portal .rb-strip-warning {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-base);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.rb-portal .rb-strip-warning dt {
+  color: inherit;
+}
