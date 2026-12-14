@@ -93,6 +93,7 @@ export const shellFixtures: FixtureMap = {
     ),
   },
   'portal-footer': {
+    portal: true,
     render: ({ lang, params }) => (
       <PortalFooter lang={lang} settings={settingsOf(params)} lastUpdated={S.lastUpdated} />
     ),

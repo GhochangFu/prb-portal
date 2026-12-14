@@ -4,6 +4,12 @@
  * rem, so that the text-size control scales them. Tests: packages/ui/test/portal-scope.test.ts. */
 
 .rb-portal {
+  /* The page frame (Task 5): a column of the screen height, so that the footer of a short page
+   * is at the bottom of the screen (defect W8). */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
   --container-max: 1320px;
   --page-pad: 1.75rem; /* 28 px */
   --page-pad-y: 1rem;
@@ -423,5 +429,54 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   }
   html[data-text-size='120'] .rb-portal .rb-bar-user {
     text-align: right;
+  }
+}
+
+/* ---------- Page frame and footer (R1-58 Task 5, revamp §6.1, defect W8) ----------
+ * On a short page the main grows and the footer is at
+ * the bottom of the screen, with no empty band below it. The footer is 2 rows: the Board, its
+ * contact details and the 2 link lists; then the content owner and the date of the last update. */
+/* The root (.rb-portal, first rule of this file) is a column of the screen height. */
+.rb-portal > .rb-page {
+  flex: 1 0 auto;
+  width: 100%;
+  padding: var(--page-pad-y) var(--page-pad);
+}
+.rb-portal .rb-footer-row {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0.75rem var(--page-pad);
+}
+.rb-portal .rb-footer-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.6fr);
+  gap: 0.5rem 1.5rem;
+}
+.rb-portal .rb-footer h2 {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  margin: 0;
+}
+.rb-portal .rb-footer :is(p, li) {
+  margin: 0;
+}
+.rb-portal .rb-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+.rb-portal .rb-footer li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
+.rb-portal .rb-footer-base {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+@media (max-width: 767px) {
+  .rb-portal .rb-footer-in {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

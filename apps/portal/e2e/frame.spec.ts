@@ -68,6 +68,17 @@ test('TC-R1-58-08 page width 1320 px and page padding 28 px and 16 px', async ({
   }
 });
 
+/**
+ * Waits for the fonts and for the hydration of the header: before it, the menu panel has no
+ * data-open and shows (the page without JavaScript, TC-R1-58-21).
+ */
+async function loaded(page: Page): Promise<void> {
+  await page.locator('.rb-bar-panel[data-open]').waitFor({ state: 'attached' });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+
 interface Bottom {
   footerTop: number;
   footerBottom: number;
@@ -104,13 +115,13 @@ test('TC-R1-58-24 no empty band under the footer on a short page (W8)', async ({
       await setDisplayCookies(context, { size });
       const page = await context.newPage();
       await page.goto(`${BASE_URL}/log-in`);
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-      });
+      await loaded(page);
       const bottom = await bottomOf(page);
       near(bottom.footerBottom, bottom.scrollHeight, `${label} footer bottom`);
       expect(bottom.scrollHeight, label).toBeGreaterThanOrEqual(bottom.innerHeight);
-      if (viewport === V1280) {
+      // At 1280 px with A+ the log-in form is higher than the screen (about 822 px): the page is
+      // not short, so only the 2 rules above apply (plan deviation, reported).
+      if (viewport === V1280 && size === '100') {
         expect(bottom.scrollHeight, label).toBe(bottom.innerHeight);
         near(bottom.footerBottom, bottom.innerHeight, `${label} footer bottom on the screen`);
         expect(bottom.inFooter, label).toBe(true);
@@ -122,6 +133,7 @@ test('TC-R1-58-24 no empty band under the footer on a short page (W8)', async ({
   const context = await browser.newContext({ viewport: V390 });
   const page = await context.newPage();
   await page.goto(`${BASE_URL}/`);
+  await loaded(page);
   const bottom = await bottomOf(page);
   expect(['fixed', 'sticky']).not.toContain(bottom.position);
   expect(bottom.footerTop).toBeGreaterThanOrEqual(bottom.mainBottom - 0.5);
