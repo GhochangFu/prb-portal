@@ -8,15 +8,15 @@
 // open state of the menu; Escape closes it and puts the focus on the toggle. Before hydration the
 // panel has no `data-open` (the CSS shows it) and the toggle is hidden: the menu works with no
 // JavaScript.
-import { type MouseEvent, type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../primitives/Button.js';
 import { Identifier } from '../primitives/Identifier.js';
-import type { DisplaySettings, TextSize, Theme } from '../text/display.js';
+import type { DisplaySettings } from '../text/display.js';
 import { type Lang, type MessageKey, t } from '../text/i18n.js';
 import { languageHref } from '../text/paths.js';
 import { MenuButton } from './MenuButton.js';
 import { PORTAL_ROUTES, type PortalNavKey } from './routes.js';
-import type { DisplayChange } from './UtilityBar.js';
+import { type DisplayChange, SIZES, THEME_BUTTONS, useDisplayChoice } from './displayChoice.js';
 import { useHydrated } from './useHydrated.js';
 
 export interface PortalUser {
@@ -57,18 +57,6 @@ const NAV_TEXT: Readonly<Record<PortalNavKey, MessageKey>> = {
   profile: 'nav.profile',
 };
 
-const SIZES: readonly { value: TextSize; text: MessageKey; label: MessageKey }[] = [
-  { value: 90, text: 'shell.textSmaller', label: 'shell.textSmallerLabel' },
-  { value: 100, text: 'shell.textNormal', label: 'shell.textNormalLabel' },
-  { value: 120, text: 'shell.textLarger', label: 'shell.textLargerLabel' },
-];
-
-const THEME_BUTTONS: readonly { value: Theme; text: MessageKey }[] = [
-  { value: 'light', text: 'shell.themeLight' },
-  { value: 'dark', text: 'shell.themeDark' },
-  { value: 'contrast', text: 'shell.themeContrast' },
-];
-
 /** The logo and the name of the Board, with the name in the other language below it. */
 function Brand({ lang }: { lang: Lang }): ReactElement {
   const other: Lang = lang === 'en' ? 'bn' : 'en';
@@ -99,7 +87,7 @@ export function PortalHeader({
   onDisplayChange,
 }: PortalHeaderProps): ReactElement {
   const panelId = useId();
-  const [current, setCurrent] = useState<DisplaySettings>(display);
+  const [current, choose] = useDisplayChoice(display, onDisplayChange);
   const [open, setOpen] = useState(false);
   const hydrated = useHydrated();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -118,13 +106,6 @@ export function PortalHeader({
   }, [open]);
   const toggle = (): void => {
     setOpen(!open);
-  };
-
-  const choose = (event: MouseEvent<HTMLButtonElement>, change: DisplayChange): void => {
-    if (onDisplayChange === undefined) return; // The browser submits the form.
-    event.preventDefault();
-    setCurrent((before) => ({ ...before, ...change }));
-    onDisplayChange(change);
   };
 
   const items = user === undefined ? SIGNED_OUT_NAV : SIGNED_IN_NAV;
