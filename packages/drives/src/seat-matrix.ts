@@ -274,6 +274,26 @@ function checkCell(
   return seats === null ? null : { seats, horizontal, byGender };
 }
 
+/**
+ * A post has a split by gender in each of its 6 cells or in none (owner answer Q2). A cell has a
+ * split when it has the key `byGender` (also with a value that is not valid). When 1 or more cells
+ * have a split, each other cell that is an object gets `gender_split_partial`.
+ */
+function checkSplitInAllCells(vertical: JsonObject, path: string, errors: ErrorList): void {
+  const cells = VERTICAL_CATEGORIES.flatMap((category) => {
+    const cell = Object.hasOwn(vertical, category) ? vertical[category] : undefined;
+    return isObject(cell) ? [{ category, split: Object.hasOwn(cell, 'byGender') }] : [];
+  });
+  if (!cells.some((cell) => cell.split)) {
+    return;
+  }
+  for (const cell of cells) {
+    if (!cell.split) {
+      errors.add(childPath(path, cell.category), 'gender_split_partial');
+    }
+  }
+}
+
 /** The 6 cells of an entry, or `null` when 1 of them is missing or not valid. */
 function checkVertical(
   entry: JsonObject,
@@ -294,6 +314,7 @@ function checkVertical(
   const cells = VERTICAL_CATEGORIES.map(
     (category) => [category, checkCell(value, category, kinds, at, errors)] as const,
   );
+  checkSplitInAllCells(value, at, errors);
   if (cells.some(([, cell]) => cell === null)) {
     return null;
   }
@@ -445,7 +466,10 @@ function sumHorizontal(
   );
 }
 
-/** The totals of 1 post. `byGender` is `null` unless each of the 6 cells has a split. */
+/**
+ * The totals of 1 post. `byGender` is the sum of the splits of the 6 cells, or `null` when the post
+ * has no split (the loader allows a split in each cell or in none).
+ */
 function postReport(post: PostFacts, entry: SeatPostFacts, codes: readonly string[]) {
   const cells = VERTICAL_CATEGORIES.map((category) => entry.vertical[category]);
   const vertical = Object.fromEntries(
