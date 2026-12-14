@@ -84,59 +84,59 @@ plan:
 
 ## Lead decisions (2026-12-14)
 
-| Q          | Decision                                                                                                                                                                                                                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1         | Option B. The parameter `source` is `event` (default) or `change`. TC-R1-28-87 and TC-R1-28-88 are required.                                                                                                                                  |
-| Q2         | The admin group does not read the write-once store. Each chain entry has `lastAnchorAt` null and `anchorTime` `'not_recorded'`. `anchorSource` is always `'none'`. TC-R1-28-60 and TC-R1-28-61 change (see "Changes to the test cases").      |
-| Q3         | Page size 1 to 200, default 50. Default range 24 h. Maximum range 31 days (2,678,400,000 ms). Export limit 100,000 rows, `422` above.                                                                                                         |
-| Q4         | The read events show as all other events.                                                                                                                                                                                                     |
-| Q5         | The formula rule covers a first character of `=`, `+`, `-`, `@`, `＠` (U+FF20), `＝` (U+FF1D), `＋` (U+FF0B), `－` (U+FF0D), tab (U+0009) and carriage return (U+000D).                                                                       |
-| Q6         | Exact compare only.                                                                                                                                                                                                                           |
-| Q7         | Index migrations: central `0013_audit_read_index.sql`, drive `0009_audit_read_index.sql`.                                                                                                                                                     |
-| Q8         | The export event commits before the first byte.                                                                                                                                                                                               |
-| Q9         | No drive scope and no IP mask now.                                                                                                                                                                                                            |
-| Permission | `audit.read` stays `{ scopes: ['all'], roles: ['super_admin', 'prb_admin'] }`. New `audit.export`: `{ scopes: ['all'], roles: ['super_admin'] }`. No grant can give it.                                                                       |
+| Q          | Decision                                                                                                                                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1         | Option B. The parameter `source` is `event` (default) or `change`. TC-R1-28-87 and TC-R1-28-88 are required.                                                                                                                             |
+| Q2         | The admin group does not read the write-once store. Each chain entry has `lastAnchorAt` null and `anchorTime` `'not_recorded'`. `anchorSource` is always `'none'`. TC-R1-28-60 and TC-R1-28-61 change (see "Changes to the test cases"). |
+| Q3         | Page size 1 to 200, default 50. Default range 24 h. Maximum range 31 days (2,678,400,000 ms). Export limit 100,000 rows, `422` above.                                                                                                    |
+| Q4         | The read events show as all other events.                                                                                                                                                                                                |
+| Q5         | The formula rule covers a first character of `=`, `+`, `-`, `@`, `＠` (U+FF20), `＝` (U+FF1D), `＋` (U+FF0B), `－` (U+FF0D), tab (U+0009) and carriage return (U+000D).                                                                  |
+| Q6         | Exact compare only.                                                                                                                                                                                                                      |
+| Q7         | Index migrations: central `0013_audit_read_index.sql`, drive `0009_audit_read_index.sql`.                                                                                                                                                |
+| Q8         | The export event commits before the first byte.                                                                                                                                                                                          |
+| Q9         | No drive scope and no IP mask now.                                                                                                                                                                                                       |
+| Permission | `audit.read` stays `{ scopes: ['all'], roles: ['super_admin', 'prb_admin'] }`. New `audit.export`: `{ scopes: ['all'], roles: ['super_admin'] }`. No grant can give it.                                                                  |
 
 ## Planner decisions
 
-| No. | Decision                                                                                                                                                                                                                                                                                                                                                                              | Reason                                                                                                                                                                        |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | The read functions are new files in `packages/audit/src/read/`, exported from `packages/audit/src/index.ts`. No file of the write path changes.                                                                                                                                                                                                                                        | The audit tables belong to `@prb/audit`. A module does not read the tables of another module.                                                                                 |
-| D2  | `StaffRuntime` gets 1 new method: `openPool(target: { host: string; port: number; database: string } \| null, poolMax: number): Kysely<unknown>`. `null` is the central database. The method uses the login of `CENTRAL_DATABASE_URL`. The caller closes the pool.                                                                                                                      | No module of the admin group can get the central URL now, and the staff test world does not set `process.env`. The URL and the password stay in the runtime.                  |
-| D3  | The audit view has its own read pools: central `AUDIT_READ_POOL_MAX = 4`, each drive `AUDIT_DRIVE_POOL_MAX = 2`. The key of a drive pool is `<database>\|<host>\|<port>`. A pool of a row that is no longer ready is closed at the next request.                                                                                                                                       | A slow export must not use the 10 connections of the staff pool (the session check of each request uses it).                                                                  |
-| D4  | The filter parser reads the raw query (`req.query`). It is a pure function, not a class-validator DTO.                                                                                                                                                                                                                                                                                 | The rules use 2 fields together (both or none, `objectId` only with `objectType`). The answer must not show the name of a validation rule.                                    |
-| D5  | The cursor is a new file `apps/api/src/audit-view/cursor.ts`. `apps/api/src/duplicate/cursor.ts` does not change. The payload is `<recorded_at with 6 decimals and Z>\|<id>\|<filter digest>`. The digest is the first 16 hex digits of SHA-256 of the canonical JSON of `F`.                                                                                                          | The R1-08 cursor holds a status. A cursor of another filter must give `400`.                                                                                                  |
-| D6  | The API sends the detail and the change list as JSON text that it builds. The `jsonb::text` of PostgreSQL goes into the body with no parse.                                                                                                                                                                                                                                             | A JavaScript `number` changes `9007199254740993` (TC-R1-28-35).                                                                                                               |
-| D7  | Source `change`: the parameters are `tableName` (`^[a-z_][a-z0-9_]{0,62}$`), `operation` (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`) and `rowId` (1 to 200 code points, no control character, only with `tableName`, NFC). `rowId` matches a row when `row_key` is a JSON object with exactly 1 key and the text value of that key is equal to `rowId`. `action`, `objectType` or `objectId` with `source=change` give `400`. `tableName`, `operation` or `rowId` with `source=event` give `400`. | Lead decision Q1. Parameters only.                                                                                                                                            |
-| D8  | Source `change`: an item has `id, database, recordedAt, actorId, actorRole, tableName, operation, rowKey, ip, device, reason, orderNo, requestId, dbUser, linked`. The detail adds `seq, prevHash, hash, linkedAt, txid, oldRow, newRow`. The read events have `object_type` `audit_change`. `F` has `"source": "change"`. `F` of source `event` has no key `source`.                    | TC-R1-28-40 gives the exact `new_value` of an event read, with no key `source`. TC-R1-28-87 asks for `filter.source` `change`.                                                 |
-| D9  | Source `change`: the CSV header is `id,recorded_at,database,db_user,actor_id,actor_role,ip,device,table_name,operation,row_key,reason,order_no,request_id,old_row,new_row`. The file name is `audit-changes-<db>-<from>-<to>.csv`.                                                                                                                                                      | The columns of `audit_change`.                                                                                                                                                |
-| D10 | The export has no new dependency. It reads keyset batches of `AUDIT_EXPORT_BATCH = 1000` rows in 1 transaction (`repeatable read`, first statement `set transaction read only`). It waits for `drain` when `res.write` gives `false`. It stops when the response emits `close`.                                                                                                         | `pg-cursor` is not in the repository.                                                                                                                                         |
-| D11 | The console URL uses the parameter names of the API (`db`, `from`, `to`, `actorId`, `actorRole`, `action`, `objectType`, `objectId`, `limit`, `cursor`, `source`). The form sends `fromIst` and `toIst` (`datetime-local`). When the query has `fromIst` or `toIst`, the page checks the form and then goes to the URL with `from` and `to` (`redirect()`), with the fragment `#results`. | TC-R1-28-73 gives the URL with `from=…%2B05:30`. The form works with no script.                                                                                               |
-| D12 | The console has 1 form for the 2 sources. A select "Source" ("Events", "Database changes") is the last field. For "Database changes", the console sends Action as `operation`, Object type as `tableName` and Object ID as `rowId`.                                                                                                                                                    | Lead decision Q1. The order of the fields of the notes stays (TC-R1-28-83).                                                                                                   |
-| D13 | "Back to the list" uses the `Referer` header when its origin is the console origin and its path is `/audit-log`. The page builds the link again from the known parameters only. If not, the link is `/audit-log`.                                                                                                                                                                       | TC-R1-28-76 gives the URL of the detail with only `db` and `id`. The console sends `Referrer-Policy: same-origin` (`apps/console/next.config.ts`).                            |
-| D14 | "Export CSV" is a link to `/audit-log/export?<filter>` with no `download` attribute. A client component ignores a second activation for 3 s. For `422`, the route answers `303` to `/audit-log?<filter>&notice=export-too-large`. For `500`, `503` or no answer, `303` with `notice=export-failed`.                                                                                     | With a `download` attribute, the browser saves the page of a redirect as a file.                                                                                              |
-| D15 | A bad filter in the console gives the page with the `ErrorSummary` and the status `200`.                                                                                                                                                                                                                                                                                              | A page of the Next.js 16.4 App Router cannot set the status `400`. The compare page of R1-29 does the same. See "Changes to the test cases".                                   |
-| D16 | The tests seed audit rows with fixed ids below 1,000,000. Before the seed, the test world sets the 2 id sequences of each database to 1,000,000 or more (never back), and empties the audit tables as the superuser with `session_replication_role = replica`. These helpers are in test folders only.                                                                                   | A fixed id must not be equal to an id of the sequence. `packages/repo-tests/src/audit-files.test.ts` permits no `truncate` of an audit table in `src` folders.                 |
-| D17 | The value table of the console reads the JSON text with a small scanner (`lib/json-text.ts`). It does not use `JSON.parse` for a number.                                                                                                                                                                                                                                              | Each digit stays (D6).                                                                                                                                                        |
+| No. | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Reason                                                                                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | The read functions are new files in `packages/audit/src/read/`, exported from `packages/audit/src/index.ts`. No file of the write path changes.                                                                                                                                                                                                                                                                                                                                                  | The audit tables belong to `@prb/audit`. A module does not read the tables of another module.                                                                  |
+| D2  | `StaffRuntime` gets 1 new method: `openPool(target: { host: string; port: number; database: string } \| null, poolMax: number): Kysely<unknown>`. `null` is the central database. The method uses the login of `CENTRAL_DATABASE_URL`. The caller closes the pool.                                                                                                                                                                                                                               | No module of the admin group can get the central URL now, and the staff test world does not set `process.env`. The URL and the password stay in the runtime.   |
+| D3  | The audit view has its own read pools: central `AUDIT_READ_POOL_MAX = 4`, each drive `AUDIT_DRIVE_POOL_MAX = 2`. The key of a drive pool is `<database>\|<host>\|<port>`. A pool of a row that is no longer ready is closed at the next request.                                                                                                                                                                                                                                                 | A slow export must not use the 10 connections of the staff pool (the session check of each request uses it).                                                   |
+| D4  | The filter parser reads the raw query (`req.query`). It is a pure function, not a class-validator DTO.                                                                                                                                                                                                                                                                                                                                                                                           | The rules use 2 fields together (both or none, `objectId` only with `objectType`). The answer must not show the name of a validation rule.                     |
+| D5  | The cursor is a new file `apps/api/src/audit-view/cursor.ts`. `apps/api/src/duplicate/cursor.ts` does not change. The payload is `<recorded_at with 6 decimals and Z>\|<id>\|<filter digest>`. The digest is the first 16 hex digits of SHA-256 of the canonical JSON of `F`.                                                                                                                                                                                                                    | The R1-08 cursor holds a status. A cursor of another filter must give `400`.                                                                                   |
+| D6  | The API sends the detail and the change list as JSON text that it builds. The `jsonb::text` of PostgreSQL goes into the body with no parse.                                                                                                                                                                                                                                                                                                                                                      | A JavaScript `number` changes `9007199254740993` (TC-R1-28-35).                                                                                                |
+| D7  | Source `change`: the parameters are `tableName` (`^[a-z_][a-z0-9_]{0,62}$`), `operation` (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`) and `rowId` (1 to 200 code points, no control character, only with `tableName`, NFC). `rowId` matches a row when `row_key` is a JSON object with exactly 1 key and the text value of that key is equal to `rowId`. `action`, `objectType` or `objectId` with `source=change` give `400`. `tableName`, `operation` or `rowId` with `source=event` give `400`. | Lead decision Q1. Parameters only.                                                                                                                             |
+| D8  | Source `change`: an item has `id, database, recordedAt, actorId, actorRole, tableName, operation, rowKey, ip, device, reason, orderNo, requestId, dbUser, linked`. The detail adds `seq, prevHash, hash, linkedAt, txid, oldRow, newRow`. The read events have `object_type` `audit_change`. `F` has `"source": "change"`. `F` of source `event` has no key `source`.                                                                                                                            | TC-R1-28-40 gives the exact `new_value` of an event read, with no key `source`. TC-R1-28-87 asks for `filter.source` `change`.                                 |
+| D9  | Source `change`: the CSV header is `id,recorded_at,database,db_user,actor_id,actor_role,ip,device,table_name,operation,row_key,reason,order_no,request_id,old_row,new_row`. The file name is `audit-changes-<db>-<from>-<to>.csv`.                                                                                                                                                                                                                                                               | The columns of `audit_change`.                                                                                                                                 |
+| D10 | The export has no new dependency. It reads keyset batches of `AUDIT_EXPORT_BATCH = 1000` rows in 1 transaction (`repeatable read`, first statement `set transaction read only`). It waits for `drain` when `res.write` gives `false`. It stops when the response emits `close`.                                                                                                                                                                                                                  | `pg-cursor` is not in the repository.                                                                                                                          |
+| D11 | The console URL uses the parameter names of the API (`db`, `from`, `to`, `actorId`, `actorRole`, `action`, `objectType`, `objectId`, `limit`, `cursor`, `source`). The form sends `fromIst` and `toIst` (`datetime-local`). When the query has `fromIst` or `toIst`, the page checks the form and then goes to the URL with `from` and `to` (`redirect()`), with the fragment `#results`.                                                                                                        | TC-R1-28-73 gives the URL with `from=…%2B05:30`. The form works with no script.                                                                                |
+| D12 | The console has 1 form for the 2 sources. A select "Source" ("Events", "Database changes") is the last field. For "Database changes", the console sends Action as `operation`, Object type as `tableName` and Object ID as `rowId`.                                                                                                                                                                                                                                                              | Lead decision Q1. The order of the fields of the notes stays (TC-R1-28-83).                                                                                    |
+| D13 | "Back to the list" uses the `Referer` header when its origin is the console origin and its path is `/audit-log`. The page builds the link again from the known parameters only. If not, the link is `/audit-log`.                                                                                                                                                                                                                                                                                | TC-R1-28-76 gives the URL of the detail with only `db` and `id`. The console sends `Referrer-Policy: same-origin` (`apps/console/next.config.ts`).             |
+| D14 | "Export CSV" is a link to `/audit-log/export?<filter>` with no `download` attribute. A client component ignores a second activation for 3 s. For `422`, the route answers `303` to `/audit-log?<filter>&notice=export-too-large`. For `500`, `503` or no answer, `303` with `notice=export-failed`.                                                                                                                                                                                              | With a `download` attribute, the browser saves the page of a redirect as a file.                                                                               |
+| D15 | A bad filter in the console gives the page with the `ErrorSummary` and the status `200`.                                                                                                                                                                                                                                                                                                                                                                                                         | A page of the Next.js 16.4 App Router cannot set the status `400`. The compare page of R1-29 does the same. See "Changes to the test cases".                   |
+| D16 | The tests seed audit rows with fixed ids below 1,000,000. Before the seed, the test world sets the 2 id sequences of each database to 1,000,000 or more (never back), and empties the audit tables as the superuser with `session_replication_role = replica`. These helpers are in test folders only.                                                                                                                                                                                           | A fixed id must not be equal to an id of the sequence. `packages/repo-tests/src/audit-files.test.ts` permits no `truncate` of an audit table in `src` folders. |
+| D17 | The value table of the console reads the JSON text with a small scanner (`lib/json-text.ts`). It does not use `JSON.parse` for a number.                                                                                                                                                                                                                                                                                                                                                         | Each digit stays (D6).                                                                                                                                         |
 
 ## Changes to the test cases (for the lead)
 
 The test-designer agent must change the test-case file to these values. The plan uses these values.
 
-| Case                 | Change                                                                                                                                                                                                                                                                                                  | Reason              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| TC-R1-28-29, -45, -56 (a) | The range is `from` = the database time − 2 h, `to` = the database time + 1 h. The seed rows of these cases are 1 h before the database time. A range from `2026-12-08` to the real time is longer than 31 days after `2027-01-08`.                                                                 | Planner (a time bomb) |
-| TC-R1-28-38, -87     | The upload flow runs in the synthetic upload drive of `apps/api/test/files-world.ts` (not `kpsi26`).                                                                                                                                                                                                    | Existing test world |
-| TC-R1-28-47          | `－1` gives `'－1`. New cells: `＝1` gives `'＝1`; `＋1` gives `'＋1`; tab + `x` gives `'` + tab + `x`; `\rx` gives `"'\rx"`.                                                                                                                                                                             | Q5                  |
-| TC-R1-28-57, -58, -59 | Each entry also has `"anchorTime": "not_recorded"`. `anchorSource` is always `"none"`.                                                                                                                                                                                                                  | Q2                  |
-| TC-R1-28-60          | Unit. `buildChainStatus` gives `lastAnchorAt` null and `anchorTime` `'not_recorded'` for each chain, and `anchorSource` `'none'`. The function has no store parameter.                                                                                                                                  | Q2                  |
-| TC-R1-28-61          | Integration. With `AUDIT_S3_*` settings that point to a closed port, `GET /admin/v1/audit/chains` gives `200` in less than 10 s with the values of TC-R1-28-58. The audit view reads no store setting.                                                                                                  | Q2                  |
-| TC-R1-28-62          | No store test double. The rows of `audit_chain_check` do not change, no job goes to a queue, exactly 3 events.                                                                                                                                                                                          | Q2                  |
-| TC-R1-28-74          | The first 2 pages have the status `200` (not `400`). All other results stay.                                                                                                                                                                                                                            | D15                 |
-| TC-R1-28-79          | The double activation starts exactly 1 download and writes exactly 1 `audit.export` event.                                                                                                                                                                                                              | D14                 |
-| TC-R1-28-80          | "Last anchor" shows "Not recorded" in each row.                                                                                                                                                                                                                                                         | Q2                  |
-| TC-R1-28-83          | The field "Source" comes after "Object ID" in the `Tab` order.                                                                                                                                                                                                                                          | D12                 |
-| TC-R1-28-87, -88     | Required. The new parameter `rowId` (D7).                                                                                                                                                                                                                                                               | Q1                  |
+| Case                      | Change                                                                                                                                                                                                                              | Reason                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| TC-R1-28-29, -45, -56 (a) | The range is `from` = the database time − 2 h, `to` = the database time + 1 h. The seed rows of these cases are 1 h before the database time. A range from `2026-12-08` to the real time is longer than 31 days after `2027-01-08`. | Planner (a time bomb) |
+| TC-R1-28-38, -87          | The upload flow runs in the synthetic upload drive of `apps/api/test/files-world.ts` (not `kpsi26`).                                                                                                                                | Existing test world   |
+| TC-R1-28-47               | `－1` gives `'－1`. New cells: `＝1` gives `'＝1`; `＋1` gives `'＋1`; tab + `x` gives `'` + tab + `x`; `\rx` gives `"'\rx"`.                                                                                                       | Q5                    |
+| TC-R1-28-57, -58, -59     | Each entry also has `"anchorTime": "not_recorded"`. `anchorSource` is always `"none"`.                                                                                                                                              | Q2                    |
+| TC-R1-28-60               | Unit. `buildChainStatus` gives `lastAnchorAt` null and `anchorTime` `'not_recorded'` for each chain, and `anchorSource` `'none'`. The function has no store parameter.                                                              | Q2                    |
+| TC-R1-28-61               | Integration. With `AUDIT_S3_*` settings that point to a closed port, `GET /admin/v1/audit/chains` gives `200` in less than 10 s with the values of TC-R1-28-58. The audit view reads no store setting.                              | Q2                    |
+| TC-R1-28-62               | No store test double. The rows of `audit_chain_check` do not change, no job goes to a queue, exactly 3 events.                                                                                                                      | Q2                    |
+| TC-R1-28-74               | The first 2 pages have the status `200` (not `400`). All other results stay.                                                                                                                                                        | D15                   |
+| TC-R1-28-79               | The double activation starts exactly 1 download and writes exactly 1 `audit.export` event.                                                                                                                                          | D14                   |
+| TC-R1-28-80               | "Last anchor" shows "Not recorded" in each row.                                                                                                                                                                                     | Q2                    |
+| TC-R1-28-83               | The field "Source" comes after "Object ID" in the `Tab` order.                                                                                                                                                                      | D12                   |
+| TC-R1-28-87, -88          | Required. The new parameter `rowId` (D7).                                                                                                                                                                                           | Q1                    |
 
 Tests of earlier items that this item changes (the same commit as the code that changes the value):
 
@@ -222,21 +222,21 @@ README.md                                               change
 
 ## Task order
 
-| Task | Name                                                   | Needs      | Can run at the same time as |
-| ---- | ------------------------------------------------------ | ---------- | --------------------------- |
-| 1    | Foundations: permission, error codes, pool, indexes    | —          | 3                           |
-| 2    | Read functions of `@prb/audit`                         | 1          | 3, 9                        |
-| 3    | Pure parts of the API: filter, cursor, CSV, JSON body  | —          | 1, 2                        |
-| 4    | Module, 4 routes with markers, test world              | 1, 2, 3    | 9                           |
-| 5    | List and detail of the events                          | 4          | 9                           |
-| 6    | Chain status                                           | 4          | 5, 9                        |
-| 7    | Export, and the error cases of all routes              | 5, 6       | 9                           |
-| 8    | Source `change`, and the redaction with the real flows | 7          | 9                           |
-| 9    | Console functions                                      | 1          | 2 to 8                      |
-| 10   | Console list page and the e2e support                  | 8, 9       | —                           |
-| 11   | Console detail page and chain page                     | 10         | 12                          |
-| 12   | Console export route and server routes                 | 10         | 11                          |
-| 13   | Accessibility, keyboard, language, documents           | 11, 12     | —                           |
+| Task | Name                                                   | Needs   | Can run at the same time as |
+| ---- | ------------------------------------------------------ | ------- | --------------------------- |
+| 1    | Foundations: permission, error codes, pool, indexes    | —       | 3                           |
+| 2    | Read functions of `@prb/audit`                         | 1       | 3, 9                        |
+| 3    | Pure parts of the API: filter, cursor, CSV, JSON body  | —       | 1, 2                        |
+| 4    | Module, 4 routes with markers, test world              | 1, 2, 3 | 9                           |
+| 5    | List and detail of the events                          | 4       | 9                           |
+| 6    | Chain status                                           | 4       | 5, 9                        |
+| 7    | Export, and the error cases of all routes              | 5, 6    | 9                           |
+| 8    | Source `change`, and the redaction with the real flows | 7       | 9                           |
+| 9    | Console functions                                      | 1       | 2 to 8                      |
+| 10   | Console list page and the e2e support                  | 8, 9    | —                           |
+| 11   | Console detail page and chain page                     | 10      | 12                          |
+| 12   | Console export route and server routes                 | 10      | 11                          |
+| 13   | Accessibility, keyboard, language, documents           | 11, 12  | —                           |
 
 Names of tests: the name of each test of a test case starts with its ID (`TC-R1-28-nn`). A support
 test that is not a test case starts with `R1-28 support:`.
@@ -307,9 +307,9 @@ and tell the lead agent.
   - `R1-28 support: the new error codes`: `new CodedHttpException(422, 'export_too_large', { limit: 100000 })`
     gives the body `{ error: 'export_too_large', limit: 100000, requestId }`. `limit` of `0`, `1.5`
     and `1000001` gives a body with no key `limit`. `new CodedHttpException(503,
-    'audit_database_unavailable')` keeps its code (the body is `{ error:
-    'audit_database_unavailable', requestId }`). `new CodedHttpException(404,
-    'audit_event_not_found')` gives `{ error: 'audit_event_not_found', requestId }`.
+'audit_database_unavailable')` keeps its code (the body is `{ error:
+'audit_database_unavailable', requestId }`). `new CodedHttpException(404,
+'audit_event_not_found')` gives `{ error: 'audit_event_not_found', requestId }`.
 
   `packages/db/test/audit-read-index.test.ts` (use the support of
   `packages/db/test/audit-triggers.test.ts`):
@@ -324,7 +324,7 @@ and tell the lead agent.
   `apps/api/test/staff-runtime-pool.test.ts` (with `useStaffWorld`):
 
   - `R1-28 support: openPool(null) reads the central database as prb_app`: `select current_database(),
-    session_user` gives `prb_central` and `prb_app`.
+session_user` gives `prb_central` and `prb_app`.
   - `R1-28 support: openPool of a drive target reads that database`: the target comes from a
     `drive_database` row; `select current_database()` gives its database name.
   - `R1-28 support: the runtime shows no URL and no password`: `JSON.stringify(Object.keys(runtime))`
@@ -350,7 +350,7 @@ and tell the lead agent.
   - Add the 3 error codes, the detail `limit` and the `KEPT_503` entry.
   - In `openStaffRuntime`, keep `const central = parseConnectionUrl(connections.centralDatabaseUrl)`
     and add `openPool(target, poolMax) { return openDatabase<unknown>(target === null ? central :
-    { ...central, ...target }, poolMax); }`.
+{ ...central, ...target }, poolMax); }`.
   - Add the 4 names to `AuditAction`.
   - Add the 2 migration files.
 
@@ -379,86 +379,153 @@ and tell the lead agent.
 
 ```ts
 // types.ts
-export interface AuditReadRange { from: string; to: string } // ISO 8601 with Z; from is in, to is out
+export interface AuditReadRange {
+  from: string;
+  to: string;
+} // ISO 8601 with Z; from is in, to is out
 export interface AuditEventFilter extends AuditReadRange {
-  actorId: string | null; actorRole: ActorRole | null; action: string | null;
-  objectType: string | null; objectId: string | null;
+  actorId: string | null;
+  actorRole: ActorRole | null;
+  action: string | null;
+  objectType: string | null;
+  objectId: string | null;
 }
 export const AUDIT_CHANGE_OPERATIONS = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] as const;
 export interface AuditChangeFilter extends AuditReadRange {
-  actorId: string | null; actorRole: ActorRole | null; tableName: string | null;
-  operation: (typeof AUDIT_CHANGE_OPERATIONS)[number] | null; rowId: string | null;
+  actorId: string | null;
+  actorRole: ActorRole | null;
+  tableName: string | null;
+  operation: (typeof AUDIT_CHANGE_OPERATIONS)[number] | null;
+  rowId: string | null;
 }
 // The row after which the page starts. recordedAt: 'YYYY-MM-DDTHH:MM:SS.ffffffZ'. id: bigint text.
 export type AuditReadPosition = { recordedAt: string; id: string } | null;
 
 interface AuditReadCommon {
-  id: string; recordedAt: string /* 6 decimals, Z */; actorId: string | null;
-  actorRole: string | null; ip: string | null /* host(ip) */; device: string | null;
-  reason: string | null; orderNo: string | null; requestId: string | null; linked: boolean;
+  id: string;
+  recordedAt: string /* 6 decimals, Z */;
+  actorId: string | null;
+  actorRole: string | null;
+  ip: string | null /* host(ip) */;
+  device: string | null;
+  reason: string | null;
+  orderNo: string | null;
+  requestId: string | null;
+  linked: boolean;
 }
 interface AuditLinkFields {
-  seq: string | null; prevHash: string | null; hash: string | null;
-  linkedAt: string | null /* ms, Z */; dbUser: string; txid: string;
+  seq: string | null;
+  prevHash: string | null;
+  hash: string | null;
+  linkedAt: string | null /* ms, Z */;
+  dbUser: string;
+  txid: string;
 }
 export interface AuditEventRow extends AuditReadCommon {
-  action: string; objectType: string | null; objectId: string | null;
+  action: string;
+  objectType: string | null;
+  objectId: string | null;
 }
 export interface AuditEventDetail extends AuditEventRow, AuditLinkFields {
-  oldValueText: string | null; newValueText: string | null; // jsonb::text
+  oldValueText: string | null;
+  newValueText: string | null; // jsonb::text
 }
 export interface AuditChangeRow extends AuditReadCommon {
-  tableName: string; operation: string; rowKeyText: string | null; dbUser: string;
+  tableName: string;
+  operation: string;
+  rowKeyText: string | null;
+  dbUser: string;
 }
 export interface AuditChangeDetail extends AuditChangeRow, Omit<AuditLinkFields, 'dbUser'> {
-  oldRowText: string | null; newRowText: string | null;
+  oldRowText: string | null;
+  newRowText: string | null;
 }
 
 // events.ts (changes.ts has the same 5 functions for AuditChangeFilter, AuditChangeRow and
 // AuditChangeDetail: listAuditChangesQuery, listAuditChanges, findAuditChange, countAuditChanges,
 // exportAuditChanges)
-export function listAuditEventsQuery(filter: AuditEventFilter, after: AuditReadPosition, limit: number): RawBuilder<AuditEventRow>;
-export function listAuditEvents(db: Kysely<unknown>, filter: AuditEventFilter, after: AuditReadPosition, limit: number): Promise<AuditEventRow[]>;
-export function findAuditEvent(db: Kysely<unknown>, id: string): Promise<AuditEventDetail | undefined>;
+export function listAuditEventsQuery(
+  filter: AuditEventFilter,
+  after: AuditReadPosition,
+  limit: number,
+): RawBuilder<AuditEventRow>;
+export function listAuditEvents(
+  db: Kysely<unknown>,
+  filter: AuditEventFilter,
+  after: AuditReadPosition,
+  limit: number,
+): Promise<AuditEventRow[]>;
+export function findAuditEvent(
+  db: Kysely<unknown>,
+  id: string,
+): Promise<AuditEventDetail | undefined>;
 // The count of the rows of the filter, but not more than `max`.
-export function countAuditEvents(db: Kysely<unknown>, filter: AuditEventFilter, max: number): Promise<number>;
+export function countAuditEvents(
+  db: Kysely<unknown>,
+  filter: AuditEventFilter,
+  max: number,
+): Promise<number>;
 // 1 batch of the export: the rows of the list order with the JSON texts.
-export function exportAuditEvents(db: Kysely<unknown>, filter: AuditEventFilter, after: AuditReadPosition, limit: number): Promise<AuditEventDetail[]>;
+export function exportAuditEvents(
+  db: Kysely<unknown>,
+  filter: AuditEventFilter,
+  after: AuditReadPosition,
+  limit: number,
+): Promise<AuditEventDetail[]>;
 
 // databases.ts
-export interface AuditReadDatabase { database: string; driveCode: string | null; host: string | null; port: number | null }
+export interface AuditReadDatabase {
+  database: string;
+  driveCode: string | null;
+  host: string | null;
+  port: number | null;
+}
 // The central database (current_database(), driveCode null, host null, port null) first, then each
 // drive_database row with state 'ready' in "C" order of drive_code.
 export function readReadyAuditDatabases(central: Kysely<unknown>): Promise<AuditReadDatabase[]>;
 
 // chain-status.ts
 export interface AuditChainCheck {
-  databaseName: string; tableName: string; checkedAt: string /* ms, Z */;
-  status: 'ok' | 'broken' | 'unavailable'; reason: string | null;
-  checkedRows: number | null; lastSeq: number | null; firstBrokenSeq: number | null;
+  databaseName: string;
+  tableName: string;
+  checkedAt: string /* ms, Z */;
+  status: 'ok' | 'broken' | 'unavailable';
+  reason: string | null;
+  checkedRows: number | null;
+  lastSeq: number | null;
+  firstBrokenSeq: number | null;
 }
 // For each (database_name, table_name): the row with the newest checked_at, then the highest id.
 export function readLastChainChecks(central: Kysely<unknown>): Promise<AuditChainCheck[]>;
 export interface AuditChainEntry {
-  database: string; driveCode: string | null; table: 'audit_event' | 'audit_change' | string;
-  lastAnchorAt: null; anchorTime: 'not_recorded';
+  database: string;
+  driveCode: string | null;
+  table: 'audit_event' | 'audit_change' | string;
+  lastAnchorAt: null;
+  anchorTime: 'not_recorded';
   lastCheck: Omit<AuditChainCheck, 'databaseName' | 'tableName'> | null;
 }
-export interface AuditChainStatus { anchorSource: 'none'; chains: AuditChainEntry[] }
-export function buildChainStatus(databases: AuditReadDatabase[], checks: AuditChainCheck[]): AuditChainStatus;
+export interface AuditChainStatus {
+  anchorSource: 'none';
+  chains: AuditChainEntry[];
+}
+export function buildChainStatus(
+  databases: AuditReadDatabase[],
+  checks: AuditChainCheck[],
+): AuditChainStatus;
 ```
 
 SQL rules (each statement is 1 fixed text in the `sql` tag; follow the pattern of
 `packages/audit/src/rows.ts`):
 
 - Filter: `recorded_at >= ${from}::timestamptz and recorded_at < ${to}::timestamptz and
-  (${actorId}::text is null or actor_id = ${actorId}) and …` for each filter value. `object_id` is
+(${actorId}::text is null or actor_id = ${actorId}) and …` for each filter value. `object_id` is
   compared only when `objectType` is not null.
 - `rowId`: `(${rowId}::text is null or (jsonb_typeof(row_key) = 'object' and (select count(*) from
-  jsonb_object_keys(row_key)) = 1 and (select value from jsonb_each_text(row_key) limit 1) =
-  ${rowId}))`.
+jsonb_object_keys(row_key)) = 1 and (select value from jsonb_each_text(row_key) limit 1) =
+${rowId}))`.
 - Position: `(${afterTime}::timestamptz is null or (recorded_at, id) < (${afterTime}::timestamptz,
-  ${afterId}::bigint))`.
+${afterId}::bigint))`.
 - Order: `order by recorded_at desc, id desc limit ${limit}`.
 - `recordedAt`: `to_char(recorded_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.
   `linkedAt`: the same with `.MS`. `ip`: `host(ip)`. `id`, `seq`, `txid`: `::text`. `linked`:
@@ -467,7 +534,7 @@ SQL rules (each statement is 1 fixed text in the `sql` tag; follow the pattern o
 - Ready drives: copy the column names of `drive_database` from `list()` of
   `packages/audit/src/databases.ts`. Order `drive_code collate "C"`.
 - Last checks: `select distinct on (database_name, table_name) … from audit_chain_check order by
-  database_name collate "C", table_name collate "C", checked_at desc, id desc`. Copy the column
+database_name collate "C", table_name collate "C", checked_at desc, id desc`. Copy the column
   names from central `0002_audit_log.sql` and `0006_audit_anchor.sql`.
 - The files have no `insert`, `update`, `delete` or `truncate`.
 
@@ -503,7 +570,7 @@ no entry, in "C" order, with `driveCode` null.
   - `R1-28 support: an unlinked row has linked false and null link fields` (row 701).
   - `R1-28 support: the count stops at max` (12 rows, `max` 10 gives `10`; `max` 100 gives `12`).
   - `R1-28 support: the list query uses the index`: 50,000 rows from `generate_series`, `analyze
-    audit_event`, then `` sql`explain ${listAuditEventsQuery(filter, null, 201)}` `` in the test. No
+audit_event`, then `` sql`explain ${listAuditEventsQuery(filter, null, 201)}` `` in the test. No
     line has `Seq Scan on audit_event`.
   - `R1-28 support: readReadyAuditDatabases gives central first and only ready drives`.
   - `R1-28 support: readLastChainChecks gives the newest row of each chain` (the rows of
@@ -555,28 +622,38 @@ no entry, in "C" order, with `driveCode` null.
 // filter.ts
 export const AUDIT_PAGE_DEFAULT = 50;
 export const AUDIT_PAGE_MAX = 200;
-export const AUDIT_RANGE_DEFAULT_MS = 86_400_000;      // 24 h
-export const AUDIT_RANGE_MAX_MS = 2_678_400_000;       // 31 days
+export const AUDIT_RANGE_DEFAULT_MS = 86_400_000; // 24 h
+export const AUDIT_RANGE_MAX_MS = 2_678_400_000; // 31 days
 export const AUDIT_EXPORT_MAX_ROWS = 100_000;
 export const AUDIT_DB_PATTERN = /^(central|[a-z][a-z0-9_]{0,52})$/;
 
 export type AuditSource = 'event' | 'change';
 export interface AuditViewFilter {
   source: AuditSource;
-  db: string;                       // 'central' or a drive code (form only; not yet resolved)
-  from: Date; to: Date;
-  actorId: string | null; actorRole: ActorRole | null;
-  action: string | null; objectType: string | null; objectId: string | null;        // source event
-  tableName: string | null; operation: string | null; rowId: string | null;         // source change
+  db: string; // 'central' or a drive code (form only; not yet resolved)
+  from: Date;
+  to: Date;
+  actorId: string | null;
+  actorRole: ActorRole | null;
+  action: string | null;
+  objectType: string | null;
+  objectId: string | null; // source event
+  tableName: string | null;
+  operation: string | null;
+  rowId: string | null; // source change
 }
-export interface AuditListQuery { filter: AuditViewFilter; limit: number; cursor: string | null }
+export interface AuditListQuery {
+  filter: AuditViewFilter;
+  limit: number;
+  cursor: string | null;
+}
 
 // Each function gives null for a bad query: an unknown key, a value that is not 1 text (an array or
 // an object), or a value outside its rule. `now` is the clock of the admin group.
 export function parseListQuery(query: unknown, now: Date): AuditListQuery | null;
-export function parseExportQuery(query: unknown, now: Date): AuditViewFilter | null;   // no limit, no cursor
+export function parseExportQuery(query: unknown, now: Date): AuditViewFilter | null; // no limit, no cursor
 export function parseDetailQuery(query: unknown): { source: AuditSource; db: string } | null; // only source, db
-export function parseEventId(value: string): string | null;  // 1..9223372036854775807, no leading zero
+export function parseEventId(value: string): string | null; // 1..9223372036854775807, no leading zero
 // F of the audit event: db, from, to (toISOString), then each given text filter; "source":"change"
 // only for source change. No cursor.
 export function filterRecord(filter: AuditViewFilter): Record<string, string>;
@@ -584,24 +661,33 @@ export function filterRecord(filter: AuditViewFilter): Record<string, string>;
 export function exportFileName(filter: AuditViewFilter): string;
 
 // cursor.ts
-export function filterDigest(filter: AuditViewFilter): string;  // 16 hex: sha256(canonicalJson(filterRecord))
-export function encodeAuditCursor(position: { recordedAt: string; id: string }, digest: string): string;
-export function decodeAuditCursor(cursor: string, digest: string): { recordedAt: string; id: string } | null;
+export function filterDigest(filter: AuditViewFilter): string; // 16 hex: sha256(canonicalJson(filterRecord))
+export function encodeAuditCursor(
+  position: { recordedAt: string; id: string },
+  digest: string,
+): string;
+export function decodeAuditCursor(
+  cursor: string,
+  digest: string,
+): { recordedAt: string; id: string } | null;
 
 // csv.ts
 export const CSV_BOM = '﻿';
-export const EVENT_CSV_HEADER: readonly string[];   // the 15 names of the notes
-export const CHANGE_CSV_HEADER: readonly string[];  // the 16 names of D9
+export const EVENT_CSV_HEADER: readonly string[]; // the 15 names of the notes
+export const CHANGE_CSV_HEADER: readonly string[]; // the 16 names of D9
 export function csvCell(value: string | null): string;
-export function csvLine(cells: readonly (string | null)[]): string;   // ends with '\r\n'
+export function csvLine(cells: readonly (string | null)[]): string; // ends with '\r\n'
 export function eventCsvLine(row: AuditEventDetail, database: string): string;
 export function changeCsvLine(row: AuditChangeDetail, database: string): string;
-export function csvFileStart(header: readonly string[]): string;      // CSV_BOM + the header line
+export function csvFileStart(header: readonly string[]): string; // CSV_BOM + the header line
 
 // json-body.ts
 // A JSON object text. `fields`: values for JSON.stringify. `raw`: JSON texts (or null) that go into
 // the body with no parse. The keys of `fields` come first, then the keys of `raw`.
-export function jsonObjectText(fields: Record<string, unknown>, raw: Record<string, string | null>): string;
+export function jsonObjectText(
+  fields: Record<string, unknown>,
+  raw: Record<string, string | null>,
+): string;
 ```
 
 Rules with exact values:
@@ -669,12 +755,12 @@ Rules with exact values:
   `apps/api/test/audit-view-cursor.unit.test.ts`:
 
   - `R1-28 support: a cursor goes there and back`; `a changed payload, a changed check, another
-    digest, a cursor of R1-08 and a text of 401 characters give null` (the values of TC-R1-28-19).
+digest, a cursor of R1-08 and a text of 401 characters give null` (the values of TC-R1-28-19).
 
   `apps/api/test/audit-view-json-body.unit.test.ts`:
 
   - `R1-28 support: a raw JSON text keeps each digit`: `jsonObjectText({ id: '702' }, { newValue:
-    '{"amount": 9007199254740993}' })` is `{"id":"702","newValue":{"amount": 9007199254740993}}`.
+'{"amount": 9007199254740993}' })` is `{"id":"702","newValue":{"amount": 9007199254740993}}`.
     A raw `null` gives `"oldValue":null`.
 
 - [ ] **Step 2: Run the tests**
@@ -687,7 +773,7 @@ Rules with exact values:
 - [ ] **Step 3: Commit** `test(red): R1-28 filter, cursor, CSV writer and JSON body`
 
 - [ ] **Step 4: Write the code** (the 4 files, with the interfaces and the rules above; no file
-  imports NestJS or a database).
+      imports NestJS or a database).
 
 - [ ] **Step 5: Run the tests** Run: the command of Step 2. Expected: PASS.
 
@@ -761,19 +847,19 @@ each row. They are in `apps/api/test/` only.
   - `TC-R1-28-02: each audit route has exactly 1 permission marker and the method GET`: from
     `StaffRouteCheck.routes()`: `GET /admin/v1/audit/events`, `GET /admin/v1/audit/events/:id` and
     `GET /admin/v1/audit/chains` have exactly the marker `audit.read` with `{ kind: 'all' }`. `GET
-    /admin/v1/audit/export` has exactly `audit.export` with `{ kind: 'all' }`. No route below
+/admin/v1/audit/export` has exactly `audit.export` with `{ kind: 'all' }`. No route below
     `/admin/v1/audit` has `@Public()` or `@StaffSession()`. No route below `/admin/v1/audit` has a
     method other than `GET`. `routeProblems` of all routes gives `[]`.
   - `TC-R1-28-04: a request with no valid session gets 401 and no data`: with `AE`, for each of the
     4 requests (`/events?db=central`, `/events/101`, `/export?<R4>`, `/chains`) and each of (a) no
     cookie, (b) only `__Host-prb_staff_pending` of `SA1` after step 1, (c) the pending token in
     `__Host-prb_staff`, (d) the session token of `SA1` in `Authorization: Bearer`: `expectError(res,
-    401, 'unauthorized')`. No body has `"id"`, `203.0.113.`, `ANITA ROY`, `শেখ রহমান` or `central,`.
+401, 'unauthorized')`. No body has `"id"`, `203.0.113.`, `ANITA ROY`, `শেখ রহমান` or `central,`.
     No answer has `Content-Disposition`. The audit counts do not change.
   - `TC-R1-28-05: a staff member without the permission gets 403, and no grant can give it`: (a)
     `PU1` and `PU4` send the 4 requests: each `expectError(res, 403, 'forbidden')`; no body has
     `audit.read`, `audit.export` or an event value. (b) `SA1` sends `POST
-    /admin/v1/staff/:id/permissions` for `PU1` with `audit.read` and then `audit.export`, no drive,
+/admin/v1/staff/:id/permissions` for `PU1` with `audit.read` and then `audit.export`, no drive,
     a reason: each `expectError(res, 422, 'permission_not_allowed')`; `staff_permission_grant` has
     no new row. No event with an `action` that starts with `audit.` is written.
   - `TC-R1-28-07: a session before the password change gets 403 password_change_required`: `PA2`
@@ -808,13 +894,13 @@ each row. They are in `apps/api/test/` only.
     first use. `resolve(db)`: `central` gives the central pool; if not, read
     `readReadyAuditDatabases` and find the row with `driveCode === db`; no row gives `undefined`; a
     row gives the pool of the key `<database>|<host>|<port>` (`runtime.openPool({ host, port,
-    database }, AUDIT_DRIVE_POOL_MAX)`), kept in a `Map`. Close each pool whose key is not in the
+database }, AUDIT_DRIVE_POOL_MAX)`), kept in a `Map`. Close each pool whose key is not in the
     ready list.
   - `AuditViewModule`: `controllers: [AuditViewController]`, `providers: [AuditViewService,
-    AuditReadDatabases]`. It uses the global `STAFF_RUNTIME` and `LOGGER`, as
+AuditReadDatabases]`. It uses the global `STAFF_RUNTIME` and `LOGGER`, as
     `apps/api/src/dashboard/dashboard.module.ts`.
   - The controller with the 4 routes and the markers. In this task, each service method throws `new
-    InternalServerErrorException()` after the guard. Tasks 5 to 7 replace each one.
+InternalServerErrorException()` after the guard. Tasks 5 to 7 replace each one.
   - Add `AuditViewModule` to the admin list of `apps/api/src/groups.ts`.
 
 - [ ] **Step 5: Run the tests**
@@ -839,7 +925,11 @@ each row. They are in `apps/api/test/` only.
 
 ```ts
 // audit-view.service.ts
-export interface AuditCall { actor: StaffActor; auditOf: (action: AuditAction) => AuditContext; requestId: string }
+export interface AuditCall {
+  actor: StaffActor;
+  auditOf: (action: AuditAction) => AuditContext;
+  requestId: string;
+}
 // (make AuditCall from the request as callOf() of apps/api/src/dashboard/dashboard.controller.ts)
 export class AuditViewService {
   // The JSON text of { range, databases, items, nextCursor }.
@@ -855,12 +945,12 @@ Flow of `list`:
    `@prb/http` gives `{ error: 'bad_request', requestId }`).
 2. `cursor` given: `decodeAuditCursor(cursor, filterDigest(filter))`. `null`: `400`.
 3. `databases.resolve(filter.db)`. `undefined`: `throw new CodedHttpException(404,
-   'drive_not_found')`.
+'drive_not_found')`.
 4. Read `limit + 1` rows from the source pool with `listAuditEvents` (source `event`). More than
    `limit` rows: `nextCursor` = the cursor of row number `limit`; if not, null.
 5. `withAudit(runtime.db, { ...call.auditOf('audit.list_read'), objectType: 'audit_event', objectId:
-   null, newValue: { filter: filterRecord(filter), limit, page: cursor === null ? 'first' : 'next',
-   returned } }, async () => undefined)`.
+null, newValue: { filter: filterRecord(filter), limit, page: cursor === null ? 'first' : 'next',
+returned } }, async () => undefined)`.
 6. Give the body. An item: `id`, `database` (= `filter.db`), `recordedAt` (3 decimals, cut), `actorId`,
    `actorRole`, `action`, `objectType`, `objectId`, `ip`, `device`, `reason`, `orderNo`,
    `requestId`, `linked`. `range`: `{ from, to }` as `toISOString()`. `databases`:
@@ -886,22 +976,22 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
 
   Each test uses `useAuditViewWorld()`, `resetAudit()` and the seeds of the test-case file. `R4` is
   `from=2026-12-08T06:00:00.000Z&to=2026-12-08T10:00:00.000Z`. `ids(res)` is `res.body.items.map((i)
-  => i.id)`.
+=> i.id)`.
 
   `apps/api/test/audit-view-list.test.ts`:
 
   - `TC-R1-28-09: the list gives the fields of each event`: `AE` and `AD`; `GET
-    /admin/v1/audit/events?db=central&<R4>`: `200`; `cache-control` is `no-store`; `range` equals
+/admin/v1/audit/events?db=central&<R4>`: `200`; `cache-control` is `no-store`; `range` equals
     `{ from: '2026-12-08T06:00:00.000Z', to: '2026-12-08T10:00:00.000Z' }`; `databases` equals
     `['central', 'kpsi26', 'wbpc26']`; `ids` equals `['105', '104', '103', '102', '101']`; the item
     102 equals `{ id: '102', database: 'central', recordedAt: '2026-12-08T08:00:00.000Z', actorId:
-    id(SA1), actorRole: 'super_admin', action: 'staff.role_change', objectType: 'staff', objectId:
-    id(PU1), ip: '203.0.113.8', device: 'prb-test/1.0', reason: 'Order 12/2026', orderNo:
-    'PRB/12/2026', requestId: null, linked: true }`; no item has `oldValue` or `newValue`;
+id(SA1), actorRole: 'super_admin', action: 'staff.role_change', objectType: 'staff', objectId:
+id(PU1), ip: '203.0.113.8', device: 'prb-test/1.0', reason: 'Order 12/2026', orderNo:
+'PRB/12/2026', requestId: null, linked: true }`; no item has `oldValue` or `newValue`;
     `nextCursor` is `null`.
   - `TC-R1-28-10: the default range is the last 24 h`: seeds 201 (`T0` − 24 h), 202 (`T0` − 24 h −
     1 ms), 203 (`T0` − 1 ms); no `from`, no `to`: `range` equals `{ from:
-    '2026-12-07T10:00:00.000Z', to: '2026-12-08T10:00:00.000Z' }`; the ids of the seeds in the
+'2026-12-07T10:00:00.000Z', to: '2026-12-08T10:00:00.000Z' }`; the ids of the seeds in the
     answer are `['203', '201']`.
   - `TC-R1-28-11: the actor filters compare exactly`: (a) `actorRole=prb_admin` → `['101']`; (b)
     `system` → `['104']`; (c) `anonymous` → `['105']`; (d) `actorId=<id(PA1)>` → `['101']`; (e) the
@@ -917,20 +1007,20 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
     `{ from: '2026-12-07T18:30:00.000Z', to: '2026-12-08T18:30:00.000Z' }`.
   - `TC-R1-28-14: a range of 31 days is the maximum`: (a) `from=2026-11-07T10:00:00.000Z&to=2026-12-08T10:00:00.000Z`
     → `200` with the 5 ids; (b) `from=2026-11-07T09:59:59.999Z` → `expectError(res, 400,
-    'bad_request')`; (c) `from=2026-11-07T15:30%2B05:30&to=2026-12-08T15:30%2B05:30` → `200`, the
+'bad_request')`; (c) `from=2026-11-07T15:30%2B05:30&to=2026-12-08T15:30%2B05:30` → `200`, the
     same ids as (a).
   - `TC-R1-28-23: the list of a drive database`: `db=kpsi26&<R4>` → `['2', '1']`, each item
     `database` `'kpsi26'`, the item 2 `action` `'application.file_link_issued'`; `db=wbpc26&<R4>` →
     `200`, `[]`, `nextCursor` null.
   - `TC-R1-28-24: the db value never opens a database that is not a ready drive`: `wbps26`,
     `wbx26`, `zz99`, `prb_central`, `postgres`, `template1` → `expectError(res, 404,
-    'drive_not_found')`; `KPSI26`, `kpsi26;`, `..%2Fcentral`, `a` + 53 × `b`, the empty text →
+'drive_not_found')`; `KPSI26`, `kpsi26;`, `..%2Fcentral`, `a` + 53 × `b`, the empty text →
     `expectError(res, 400, 'bad_request')`. After the requests, `pg_stat_activity` has no row with
     `usename = 'prb_app'` and `datname` of `postgres`, `template1` or the database of `wbps26` or
     `wbx26`. No read event.
   - `TC-R1-28-26: an empty table and the databases list`: no seed; `db=wbpc26&<R4>` and
     `db=central&<R4>`: both `200`, `items` `[]`, `nextCursor` null, `databases` `['central',
-    'kpsi26', 'wbpc26']`.
+'kpsi26', 'wbpc26']`.
   - `TC-R1-28-40: each list read writes 1 central event with the filter`: `SA1` from `IPA` with
     `UA`; (a) `db=central&<R4>&actorRole=prb_admin`; (b)
     `db=kpsi26&<R4>&objectType=application&objectId=A-0001&limit=10`. Exactly 2 new central
@@ -938,9 +1028,9 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
     `kpsi26`. (a): `action` `audit.list_read`, `object_type` `audit_event`, `object_id` null,
     `expectActor(row, SA1, IPA)`, `request_id` equal to the `x-request-id` header, `new_value` equals
     `{ filter: { db: 'central', from: '2026-12-08T06:00:00.000Z', to: '2026-12-08T10:00:00.000Z',
-    actorRole: 'prb_admin' }, limit: 50, page: 'first', returned: 1 }`. (b): `new_value` equals
+actorRole: 'prb_admin' }, limit: 50, page: 'first', returned: 1 }`. (b): `new_value` equals
     `{ filter: { db: 'kpsi26', from: '2026-12-08T06:00:00.000Z', to: '2026-12-08T10:00:00.000Z',
-    objectType: 'application', objectId: 'A-0001' }, limit: 10, page: 'first', returned: 1 }`.
+objectType: 'application', objectId: 'A-0001' }, limit: 10, page: 'first', returned: 1 }`.
   - `TC-R1-28-45: the read events show in the list and the chain stays correct`: `AE`; the range is
     `from` = `dbNow()` − 2 h, `to` = `dbNow()` + 1 h; send the list 2 times. The first item of the
     second answer has `action` `'audit.list_read'` and `actorId` `id(SA1)`. The 2 read events have 2
@@ -950,7 +1040,7 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
   - `TC-R1-28-08: a cursor gives no right after a role change`: `PA1` reads `<R4>&limit=2` (`200`, a
     `nextCursor`). `SA1` sends `PUT /admin/v1/staff/:id/role` for `PA1` with `prb_user` and a
     reason. `PA1` sends `<R4>&limit=2&cursor=<nextCursor>` with the same cookie: `expectError(res,
-    403, 'forbidden')`. No new `audit.list_read` event with `actor_id` `id(PA1)` after the role
+403, 'forbidden')`. No new `audit.list_read` event with `actor_id` `id(PA1)` after the role
     change.
 
   `apps/api/test/audit-view-input.test.ts`:
@@ -961,13 +1051,13 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
     `2026-12-08T06:00:00+05:30` with a raw `+`) with `to=2026-12-08T10:00:00.000Z`: the status is
     `400`; `Object.keys(res.body).sort()` equals `['error', 'requestId']`; `error` is
     `'bad_request'`; the body text has none of `from`, `class-validator`, `constraints`,
-    `isISO8601`, `SQL`, `audit_event`, `    at `. The audit counts do not change. The log of `M` has
+    `isISO8601`, `SQL`, `audit_event`, `   at`. The audit counts do not change. The log of `M` has
     no line with a PostgreSQL error code.
   - `TC-R1-28-16: the range rules`: (a) `from` = `to`; (b) `from` after `to`; (c) only `from`; (d)
     only `to` → each `400 bad_request`; (e) a range of 1 ms → `200`.
   - `TC-R1-28-17: an unknown role gives 400`: `boss`, `SUPER_ADMIN`, `super_admin%20`, the empty
     text, `super_admin,prb_admin`, and `actorRole=prb_admin&actorRole=super_admin` → each `400
-    bad_request`.
+bad_request`.
   - `TC-R1-28-18: the page size is 1 to 200 and 50 by default`: `limit=1` → `200`, `['105']`,
     `nextCursor` not null; `limit=200` → `200`, 5 items; `0`, `201`, `-1`, `1.5`, `01`, `1e2`,
     `abc`, the empty text → `400 bad_request`; with 60 seed rows in `R4` and no `limit` → 50 items
@@ -977,7 +1067,7 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
     changed; `abc.0123456789abcdef`; a `nextCursor` of `GET /admin/v1/duplicates` (seed 2 duplicate
     rows as `apps/api/test/duplicate-world.ts`, or make the cursor text with the functions of
     `apps/api/src/duplicate/cursor.ts`); 401 × `A` + `.` + 16 hex digits; the empty text → each `400
-    bad_request`. `K` with `db=kpsi26`; `K` with `actorRole=prb_admin` added; `K` with
+bad_request`. `K` with `db=kpsi26`; `K` with `actorRole=prb_admin` added; `K` with
     `from=2026-12-08T05:00:00.000Z` → each `400 bad_request`. `K` with the same filter → `200`,
     `['103', '102']`.
   - `TC-R1-28-20: the maximum lengths, an empty value and a control character`: `action` of 100 `a`,
@@ -987,14 +1077,14 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
   - `TC-R1-28-21: the browser cannot name a sort, a table, a column, a host or a database`: with
     `<R4>` and each of `sort=actor_id`, `orderBy=id`, `table=audit_change`, `column=old_value`,
     `host=10.0.0.5`, `database=postgres`, `fields=new_value`, `limit=2&offset=2` → `400
-    bad_request`. `GET /admin/v1/audit/events/101?db=central&include=hash` → `400 bad_request`.
+bad_request`. `GET /admin/v1/audit/events/101?db=central&include=hash` → `400 bad_request`.
     `pg_stat_activity` has no row with `client_addr` or a database of `10.0.0.5`, and the pools of
     `AuditReadDatabases` have only keys of ready registry rows.
   - `TC-R1-28-22: a filter value is a parameter, not SQL text`: `AE` and row 401 (`object_type`
     `drive`, `object_id` `kpsi26_x`). (a) `actorId=' or 1=1--` and (b) `action=x'); drop table
-    audit_event;--` → `400 bad_request`. (c) `objectType=drive&objectId=%25' OR '1'='1`, (d)
+audit_event;--` → `400 bad_request`. (c) `objectType=drive&objectId=%25' OR '1'='1`, (d)
     `objectId=kpsi%25`, (e) `objectId=kpsi26_` → `200`, `[]`. No status is `500`. `select count(*)
-    from audit_event where id < 1000000` is 6, as before. The log of `M` has no line with `42601`
+from audit_event where id < 1000000` is 6, as before. The log of `M` has no line with `42601`
     or `syntax error`.
 
   `apps/api/test/audit-view-paging.test.ts`:
@@ -1015,8 +1105,8 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
     read events and the 3 new events) in the order `recorded_at` from new to old, then `id` from
     high to low. No page has an id 2 times.
   - `TC-R1-28-30: a large table is read through the index in less than 1 s`: `seedBulk('central',
-    { firstId: 10001, count: 500000, from: '2026-11-08T10:00:00.000Z', to:
-    '2026-12-08T10:00:00.000Z', roleEvery: 50 })` (1 row in 50 has `actor_role` `prb_admin`, the
+{ firstId: 10001, count: 500000, from: '2026-11-08T10:00:00.000Z', to:
+'2026-12-08T10:00:00.000Z', roleEvery: 50 })` (1 row in 50 has `actor_role` `prb_admin`, the
     others `candidate`), then `analyze audit_event`.
     `from=2026-11-07T10:00:00.000Z&to=2026-12-08T10:00:00.000Z&actorRole=prb_admin&limit=200`, then
     each `nextCursor` to the end. Each answer takes less than 1000 ms (`performance.now()` around
@@ -1028,7 +1118,7 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
   `apps/api/test/audit-view-detail.test.ts`:
 
   - `TC-R1-28-31: the detail gives the old value, the new value and the link fields`: `GET
-    /admin/v1/audit/events/102?db=central` and `GET /admin/v1/audit/events/102`: both `200`,
+/admin/v1/audit/events/102?db=central` and `GET /admin/v1/audit/events/102`: both `200`,
     `no-store`, the same body text. The body has the keys of the item of TC-R1-28-09 with the same
     values, `oldValue` `{ role: 'prb_user' }`, `newValue` `{ role: 'prb_admin' }`, `seq` equal to
     `seq::text` of row 102, `hash` and `prevHash` equal to the row and matching `^[0-9a-f]{64}$`,
@@ -1038,7 +1128,7 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
     `2026-12-01T00:00:00.000Z`). `/events/1?db=kpsi26` → `200`, `database` `'kpsi26'`, `action`
     `'application.draft_saved'`, `newValue` `{ step: 2 }`. `/events/1?db=central` → `200`,
     `database` `'central'`, `action` `'staff.login'`. `/events/101?db=kpsi26` → `expectError(res,
-    404, 'audit_event_not_found')`.
+404, 'audit_event_not_found')`.
   - `TC-R1-28-33: an unlinked event shows null link fields and the read changes no row`: row 701
     unlinked. The detail has `seq`, `hash`, `prevHash`, `linkedAt` all `null` and `linked` `false`.
     The list item 701 has `linked` `false`. After the reads, `seq` of row 701 is still null.
@@ -1048,9 +1138,9 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
     not change.
   - `TC-R1-28-36: each column of the maximum length comes complete`: row 703 (`device` 512 × `আ`,
     `reason` of 1000 code points, `order_no` of 100, `action` 100 × `a`, `new_value` `{"k": "<a
-    text that makes the JSON text 256 KiB>"}`). The detail has `device`, `reason`, `orderNo`,
+text that makes the JSON text 256 KiB>"}`). The detail has `device`, `reason`, `orderNo`,
     `action` and `newValue.k` equal to the seed values (`Buffer.compare` is 0). `<R4>&action=<100
-    a>` gives the item 703 with the full `device`, `reason` and `orderNo`.
+a>` gives the item 703 with the full `device`, `reason` and `orderNo`.
   - `TC-R1-28-37: Bengali text is exact and the object filter is an exact compare`: `AE` and row 704
     (`object_type` `application`, `object_id` `আবেদন-১` in NFC). (a) `/events/105`: `newValue`
     equals `{ name: 'শেখ রহমান' }` and `reason` equals `'ভুল তথ্য সংশোধন'` (compare the UTF-8 bytes
@@ -1069,7 +1159,7 @@ The controller sends the text: `res.status(200).set('Cache-Control', 'no-store')
 - [ ] **Step 3: Commit** `test(red): R1-28 list and detail of the audit events`
 
 - [ ] **Step 4: Write the code** (`list` and `detail` with the 2 flows and the error rule above; in
-  this task `source=change` gives `400`; Task 8 adds it).
+      this task `source=change` gives `400`; Task 8 adds it).
 
 - [ ] **Step 5: Run the tests**
 
@@ -1107,14 +1197,14 @@ row of `audit_chain_check`. The answer has `Cache-Control: no-store`.
   - `TC-R1-28-57: the chain status with no check row`: no row in `audit_chain_check`; `wbps26` and
     `wbx26` exist. `GET /admin/v1/audit/chains` as `SA1`: `200`, `no-store`, `anchorSource`
     `'none'`. `chains.map((c) => [c.driveCode, c.table])` equals `[[null, 'audit_event'], [null,
-    'audit_change'], ['kpsi26', 'audit_event'], ['kpsi26', 'audit_change'], ['wbpc26',
-    'audit_event'], ['wbpc26', 'audit_change']]`. The `database` of the first 2 entries is
+'audit_change'], ['kpsi26', 'audit_event'], ['kpsi26', 'audit_change'], ['wbpc26',
+'audit_event'], ['wbpc26', 'audit_change']]`. The `database` of the first 2 entries is
     `'prb_central'`. Each entry has `lastAnchorAt` `null`, `anchorTime` `'not_recorded'` and
     `lastCheck` `null`.
   - `TC-R1-28-58: the last check of each chain`: `seedChecks` with the 4 rows of the test case (the
     database names of the registry rows). As `PA1`: central `audit_event` `lastCheck` equals
     `{ checkedAt: '2026-12-08T09:10:00.000Z', status: 'ok', reason: null, checkedRows: 510, lastSeq:
-    510, firstBrokenSeq: null }`. `kpsi26` `audit_change`: `status` `'broken'`, `reason`
+510, firstBrokenSeq: null }`. `kpsi26` `audit_change`: `status` `'broken'`, `reason`
     `'prev_hash_mismatch'`, `firstBrokenSeq` `42`. `wbpc26` `audit_event`: `status` `'unavailable'`.
     The 3 other entries have `lastCheck` `null`. Each entry has `anchorTime` `'not_recorded'`.
   - `TC-R1-28-59: a check of a database that is not in the registry is the last entry`: 1 row
@@ -1182,13 +1272,13 @@ export class AuditExportService {
 Flow:
 
 1. `parseExportQuery(query, runtime.now())`. `null`: `400`. `resolve(filter.db)`. `undefined`: `404
-   drive_not_found`.
+drive_not_found`.
 2. `source.db.transaction().setIsolationLevel('repeatable read').execute(async (trx) => { … })`. The
    first statement is `` sql`set transaction read only` ``.
 3. `rows = countAuditEvents(trx, filter, AUDIT_EXPORT_MAX_ROWS + 1)`. `rows > AUDIT_EXPORT_MAX_ROWS`:
    `throw new CodedHttpException(422, 'export_too_large', { limit: AUDIT_EXPORT_MAX_ROWS })`.
 4. `withAudit(runtime.db, { ...call.auditOf('audit.export'), objectType: 'audit_event', objectId:
-   null, newValue: { filter: filterRecord(filter), fileName, rows } }, async () => undefined)`. This
+null, newValue: { filter: filterRecord(filter), fileName, rows } }, async () => undefined)`. This
    uses the staff pool, so the event commits now. The snapshot of step 3 is older than the event:
    the file does not have its own event.
 5. Set the status `200` and the headers `Content-Type: text/csv; charset=utf-8`,
@@ -1211,11 +1301,11 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
   `apps/api/test/audit-view-export.test.ts`:
 
   - `TC-R1-28-49: the export gives the CSV of the filtered list`: `AE`; `GET
-    /admin/v1/audit/export?db=central&<R4>` as `SA1`: `200`; `content-type` `text/csv;
-    charset=utf-8`; `content-disposition` `attachment;
-    filename="audit-central-20261208T060000Z-20261208T100000Z.csv"`; `cache-control` `no-store`;
+/admin/v1/audit/export?db=central&<R4>` as `SA1`: `200`; `content-type` `text/csv;
+charset=utf-8`; `content-disposition` `attachment;
+filename="audit-central-20261208T060000Z-20261208T100000Z.csv"`; `cache-control` `no-store`;
     `x-content-type-options` `nosniff`; `transfer-encoding` `chunked`. The body bytes start with `EF
-    BB BF`, then the header line of the notes and `\r\n`, then 5 lines with the ids `105`, `104`,
+BB BF`, then the header line of the notes and `\r\n`, then 5 lines with the ids `105`, `104`,
     `103`, `102`, `101`. The line of 102 is exactly
     `102,2026-12-08T08:00:00.000Z,central,<id(SA1)>,super_admin,203.0.113.8,prb-test/1.0,staff.role_change,staff,<id(PU1)>,Order 12/2026,PRB/12/2026,,"{""role"": ""prb_user""}","{""role"": ""prb_admin""}"\r\n`.
   - `TC-R1-28-50: the export guards against formulas and keeps the CSV quotes`: `INJ`; the parsed
@@ -1239,17 +1329,17 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
     new rows in the audit tables of `kpsi26`. (b) `db=wbpc26&<R4>`: `200`, the body is exactly
     `csvFileStart(EVENT_CSV_HEADER)`; the event has `rows` `0`.
   - `TC-R1-28-42: the export event has the filter and the file name, and commits before the first
-    byte`: `AE`; with `listen()` and a `node:http` client. (a)
+byte`: `AE`; with `listen()` and a `node:http` client. (a)
     `db=central&<R4>&actorRole=super_admin`, read to the end: 1 new `audit.export` event with
     `new_value` equal to `{ filter: { db: 'central', from: '2026-12-08T06:00:00.000Z', to:
-    '2026-12-08T10:00:00.000Z', actorRole: 'super_admin' }, fileName:
-    'audit-central-20261208T060000Z-20261208T100000Z.csv', rows: 1 }`; `fileName` is the name in
+'2026-12-08T10:00:00.000Z', actorRole: 'super_admin' }, fileName:
+'audit-central-20261208T060000Z-20261208T100000Z.csv', rows: 1 }`; `fileName` is the name in
     `content-disposition`; `object_type` `audit_event`; `expectActor` for `SA1`. (b) A second client
     reads the first 100 bytes and destroys the socket: at the time of the first byte, the central
     database has 1 more `audit.export` event with the same `new_value`.
   - `TC-R1-28-35: a JSON number keeps each digit in the detail and in the CSV`: row 702 with
     `new_value` `{"amount": 9007199254740993, "ratio": 0.1000000000000000055511151231257827, "fee":
-    17000.00}`. The raw body text of `/events/702` (`res.text`) contains `9007199254740993`,
+17000.00}`. The raw body text of `/events/702` (`res.text`) contains `9007199254740993`,
     `0.1000000000000000055511151231257827` and `17000.00`, and the text after `"newValue":` up to
     the end of the object is equal to `new_value::text` of the row. The `new_value` cell of row 702
     in the parsed CSV of `<R4>` is equal to `new_value::text`.
@@ -1263,10 +1353,10 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
     ms. The first body byte comes in less than 3000 ms. The highest `rss` in the read is not more
     than the noted value + 64 MiB. The file has 100,000 data lines and 100,000 different ids. After
     the end, `pg_stat_activity` has no row with `usename = 'prb_app'` and `state = 'idle in
-    transaction'`.
+transaction'`.
   - `TC-R1-28-55: a stopped download leaves no open transaction, and a second export is complete`:
     `seedBulk` of 50,000 rows in `R4`. (a) Read 10 KiB and destroy the socket. The log of `M` has no
-    line of the level `error` and no line with `    at `. After 5 s, `pg_stat_activity` has no
+    line of the level `error` and no line with `   at`. After 5 s, `pg_stat_activity` has no
     `prb_app` row in `idle in transaction`, and no `active` row whose `query` has `audit_event`. (b)
     The same export, read to the end: 50,000 data lines. 2 `audit.export` events, both with `rows`
     `50000`.
@@ -1274,7 +1364,7 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
     50,000 rows from `dbNow()` − 1 h to `dbNow()`, and 5 rows from `2026-12-08T05:00:00.000Z` to
     `2026-12-08T05:59:59.999Z`. (a) `SA1` starts the export of `from` = `dbNow()` − 2 h, `to` =
     `dbNow()` + 1 h and reads slowly; while it streams, the test sends 100 `GET
-    /admin/v1/audit/chains` requests (100 new events). The file has exactly `rows` data lines (the
+/admin/v1/audit/chains` requests (100 new events). The file has exactly `rows` data lines (the
     value of its event), no id 2 times, no id of the 100 new events and not the id of its own
     `audit.export` event. (b) `SA1` and `SA2` send
     `from=2026-12-08T05:00:00.000Z&to=2026-12-08T06:00:00.000Z` at the same time (`Promise.all`):
@@ -1290,7 +1380,7 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
     `audit.chain_status_read`) and no `audit.export`.
   - `TC-R1-28-25: a drive database that does not answer gives 503 and no detail`: `addClosedDrive('kpc26')`.
     `/events?db=kpc26&<R4>`, `/events/1?db=kpc26`, `/export?db=kpc26&<R4>` → each `expectError(res,
-    503, 'audit_database_unavailable')` in less than 10,000 ms; no body has `127.0.0.1`, the port
+503, 'audit_database_unavailable')` in less than 10,000 ms; no body has `127.0.0.1`, the port
     number or `ECONNREFUSED`. The log of `M` has, for each, 1 line with `event`
     `audit_view_database_unavailable`, `driveCode` `kpc26` and the request ID; no line has
     `postgres://`, `password` or the password of the test login. No read event.
@@ -1324,7 +1414,7 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
 - [ ] **Step 3: Commit** `test(red): R1-28 CSV export and error cases of the audit routes`
 
 - [ ] **Step 4: Write the code** (`AuditExportService` with the flow above; add it to the providers;
-  the controller calls it).
+      the controller calls it).
 
 - [ ] **Step 5: Run the tests**
 
@@ -1349,9 +1439,9 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
 - `change`: `listAuditChanges`, `findAuditChange`, `countAuditChanges`, `exportAuditChanges`,
   `changeCsvLine`, `CHANGE_CSV_HEADER`.
 - List body for `change`: each item is `jsonObjectText({ id, database, recordedAt, actorId,
-  actorRole, tableName, operation, ip, device, reason, orderNo, requestId, dbUser, linked },
-  { rowKey: row.rowKeyText })`. The body is built as text: `{"range":…,"databases":…,"items":[…],
-  "nextCursor":…}`.
+actorRole, tableName, operation, ip, device, reason, orderNo, requestId, dbUser, linked },
+{ rowKey: row.rowKeyText })`. The body is built as text: `{"range":…,"databases":…,"items":[…],
+"nextCursor":…}`.
 - Detail body for `change`: the item keys and `seq`, `prevHash`, `hash`, `linkedAt`, `txid`, with
   the raw members `rowKey`, `oldRow`, `newRow`.
 - Read events for `change`: `objectType` `'audit_change'`; the detail `objectId` is
@@ -1369,7 +1459,7 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
 
   - `TC-R1-28-88: a change that a person made with SQL shows in the change source`: with
     `w.asMigrator` (the migration login), run `update staff_account set name = 'X' where id =
-    <id(PU1)>` in central. The range is `from` = `dbNow()` − 1 h, `to` = `dbNow()` + 1 h.
+<id(PU1)>` in central. The range is `from` = `dbNow()` − 1 h, `to` = `dbNow()` + 1 h.
     `/events?source=change&db=central&<range>&tableName=staff_account`: `200`; exactly 1 item with
     `operation` `'UPDATE'`, `dbUser` equal to the migration login name, `actorId` `null`,
     `actorRole` `null`, `tableName` `'staff_account'`, and `rowKey` an object. The same with
@@ -1378,13 +1468,13 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
     `400 bad_request`. `/events?db=central&<range>` (no `source`): no item has the key `tableName`,
     and each item has the key `action`. The read event of the first request has `object_type`
     `audit_change` and `new_value.filter` equal to `{ db: 'central', from, to, source: 'change',
-    tableName: 'staff_account' }`.
+tableName: 'staff_account' }`.
   - `R1-28 support: the change export has the 16 columns of D9 and the file name audit-changes-…`.
 
   `apps/api/test/audit-view-flows.test.ts` (with the flows world; test timeout 120 s):
 
   - `R1-28 support: the secret scan finds a planted value` (the helper `expectNoneOf(texts,
-    secrets)` fails for a text that has 1 of the values).
+secrets)` fails for a text that has 1 of the values).
   - `TC-R1-28-38: no answer and no export has a secret of the real flows`: run the 5 flows. `SA1`
     reads, for `central` and the upload drive, with the range `dbNow()` − 1 h to `dbNow()` + 1 h:
     each list page (`limit=200`), the detail of each item, and the export. `expectNoneOf` over each
@@ -1394,7 +1484,7 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
     token of each sign-in of the flows; each OTP code that the fake SMS port got; `X-Amz-Signature`;
     `X-Amz-Credential`; the signed upload URL; the base64 and the hex of `B`. Each
     `profile.aadhaar_set` detail has `newValue` equal to `{ aadhaar: { redacted: true, changed:
-    true } }`.
+true } }`.
   - `TC-R1-28-87: the change source shows the redaction markers of the triggers`: after the same
     flows, `SA1` reads `/events?source=change&db=central&<range>` (each page), the detail of each
     item (`/events/:id?source=change&db=central`) and `/export?source=change&db=central&<range>`.
@@ -1447,48 +1537,90 @@ requestId }` and `res.destroy()`. A `close` of the client is not an error: no lo
 export const BUILT_FUNCTIONS = ['dashboard', 'drives', 'audit'] as const;
 
 // lib/audit-view.ts (pure; imports allows() from '@prb/staff/catalogue' as navigation.ts does)
-export const AUDIT_ROLES: readonly string[];            // the 7 values of ACTOR_ROLES, as text (no import of @prb/audit)
+export const AUDIT_ROLES: readonly string[]; // the 7 values of ACTOR_ROLES, as text (no import of @prb/audit)
 export interface AuditFormValues {
-  db: string; fromIst: string; toIst: string; actorId: string; actorRole: string;
-  action: string; objectType: string; objectId: string; source: 'event' | 'change';
+  db: string;
+  fromIst: string;
+  toIst: string;
+  actorId: string;
+  actorRole: string;
+  action: string;
+  objectType: string;
+  objectId: string;
+  source: 'event' | 'change';
 }
-export function canExport(me: StaffMe): boolean;        // allows(role, grants, 'audit.export', { kind: 'all' })
-export function istInputToQuery(value: string): string | null;   // '2026-12-08T15:30' -> '2026-12-08T15:30:00.000+05:30'
-export function queryToIstInput(iso: string): string | null;     // an ISO time with an offset -> 'YYYY-MM-DDTHH:MM' in IST
-export function formatIst(iso: string): string;                  // '8 Dec 2026, 12:30:00 IST'
+export function canExport(me: StaffMe): boolean; // allows(role, grants, 'audit.export', { kind: 'all' })
+export function istInputToQuery(value: string): string | null; // '2026-12-08T15:30' -> '2026-12-08T15:30:00.000+05:30'
+export function queryToIstInput(iso: string): string | null; // an ISO time with an offset -> 'YYYY-MM-DDTHH:MM' in IST
+export function formatIst(iso: string): string; // '8 Dec 2026, 12:30:00 IST'
 export function defaultFormRange(now: Date): { fromIst: string; toIst: string };
 export function validateAuditForm(values: AuditFormValues): { field: string; message: string }[];
 // The query of the console URL: only the values that are not empty; from/to with +05:30.
-export function auditPageQuery(values: AuditFormValues, extra?: { limit?: string; cursor?: string }): URLSearchParams;
+export function auditPageQuery(
+  values: AuditFormValues,
+  extra?: { limit?: string; cursor?: string },
+): URLSearchParams;
 // The known parameters of a console URL (1 value each; each other key is dropped). null: a bad value.
-export function readAuditPageQuery(params: URLSearchParams): { values: AuditFormValues; limit: string | null; cursor: string | null } | null;
+export function readAuditPageQuery(
+  params: URLSearchParams,
+): { values: AuditFormValues; limit: string | null; cursor: string | null } | null;
 // The query for the admin group: source change sends action as operation, objectType as tableName, objectId as rowId.
-export function auditApiQuery(page: { values: AuditFormValues; limit: string | null; cursor: string | null }): URLSearchParams;
-export interface ValueRow { field: string; oldText: string; newText: string; changed: boolean; oldLang?: 'bn'; newLang?: 'bn' }
+export function auditApiQuery(page: {
+  values: AuditFormValues;
+  limit: string | null;
+  cursor: string | null;
+}): URLSearchParams;
+export interface ValueRow {
+  field: string;
+  oldText: string;
+  newText: string;
+  changed: boolean;
+  oldLang?: 'bn';
+  newLang?: 'bn';
+}
 export function valueRows(oldJson: string | null, newJson: string | null): ValueRow[];
 export function actorRoleLabel(role: string | null): string;
-export function chainStatusLabel(status: string | null): string;       // null: 'No data'
-export function databaseLabel(db: string): string;                     // 'central' -> 'Central'
+export function chainStatusLabel(status: string | null): string; // null: 'No data'
+export function databaseLabel(db: string): string; // 'central' -> 'Central'
 export type AuditMessage = { kind: 'heading'; text: string } | { kind: 'text'; text: string };
 export function auditMessage(status: number, code: string | null, db: string): AuditMessage;
 
 // lib/json-text.ts (pure)
 // The members of the top level of a JSON object text, in the order of the text. null: not an object.
 export function objectMembers(text: string): { key: string; raw: string }[] | null;
-export function compactJson(raw: string): string;   // removes white space outside strings
+export function compactJson(raw: string): string; // removes white space outside strings
 // 'null' | 'string' | 'number' | 'boolean' | 'object' | 'array'
 export function jsonKind(raw: string): string;
 
 // lib/admin-api.server.ts
-export function getAuditEvents(query: URLSearchParams, forward: Forward): Promise<Loaded<AuditListAnswer>>;
+export function getAuditEvents(
+  query: URLSearchParams,
+  forward: Forward,
+): Promise<Loaded<AuditListAnswer>>;
 // The detail as text members (each digit stays): fields is the parsed body with no oldValue/newValue.
-export function getAuditEvent(query: { db: string; id: string; source: 'event' | 'change' }, forward: Forward): Promise<Loaded<{ fields: AuditDetailFields; oldJson: string | null; newJson: string | null }>>;
+export function getAuditEvent(
+  query: { db: string; id: string; source: 'event' | 'change' },
+  forward: Forward,
+): Promise<Loaded<{ fields: AuditDetailFields; oldJson: string | null; newJson: string | null }>>;
 export function getAuditChains(forward: Forward): Promise<Loaded<AuditChainAnswer>>;
 export type AuditExportOpened =
-  | { status: 'ok'; contentType: string; contentDisposition: string; body: ReadableStream<Uint8Array> }
-  | { status: 'too_large' } | { status: 'bad_request' } | { status: 'unauthorized' }
-  | { status: 'forbidden' } | { status: 'not_found' } | { status: 'unavailable' };
-export function openAuditExport(query: URLSearchParams, forward: Forward, signal: AbortSignal): Promise<AuditExportOpened>;
+  | {
+      status: 'ok';
+      contentType: string;
+      contentDisposition: string;
+      body: ReadableStream<Uint8Array>;
+    }
+  | { status: 'too_large' }
+  | { status: 'bad_request' }
+  | { status: 'unauthorized' }
+  | { status: 'forbidden' }
+  | { status: 'not_found' }
+  | { status: 'unavailable' };
+export function openAuditExport(
+  query: URLSearchParams,
+  forward: Forward,
+  signal: AbortSignal,
+): Promise<AuditExportOpened>;
 ```
 
 Rules with exact values:
@@ -1499,8 +1631,8 @@ Rules with exact values:
   Do not change the answer of an existing function.
 - `openAuditExport`: the time limit is for the answer headers only (`ADMIN_API_TIMEOUT_MS`), not for
   the body. `status: 'ok'` only when the status is `200`, `Content-Type` is exactly `text/csv;
-  charset=utf-8` and `Content-Disposition` matches `^attachment;
-  filename="audit-(changes-)?[a-z0-9_]{1,53}-\d{8}T\d{6}Z-\d{8}T\d{6}Z\.csv"$`. If not,
+charset=utf-8` and `Content-Disposition` matches `^attachment;
+filename="audit-(changes-)?[a-z0-9_]{1,53}-\d{8}T\d{6}Z-\d{8}T\d{6}Z\.csv"$`. If not,
   `unavailable`. `signal` aborts the call to the admin group.
 - `validateAuditForm` (the messages of the notes; the field names are the form field names):
   `fromIst` not before `toIst` → "The start time must be before the end time."; more than
@@ -1538,9 +1670,9 @@ Rules with exact values:
     `2026-12-08T23:59`, `2026-12-31T23:59` gives `2026-12-08T15:30:00.000+05:30`,
     `2026-12-08T23:59:00.000+05:30`, `2026-12-31T23:59:00.000+05:30`. `formatIst` of
     `2026-12-08T07:00:00.000Z`, `2026-12-08T18:29:59.999Z`, `2026-12-08T18:30:00.000Z` gives `8 Dec
-    2026, 12:30:00 IST`, `8 Dec 2026, 23:59:59 IST`, `9 Dec 2026, 00:00:00 IST`.
+2026, 12:30:00 IST`, `8 Dec 2026, 23:59:59 IST`, `9 Dec 2026, 00:00:00 IST`.
     `defaultFormRange(new Date('2026-12-08T10:00:00.000Z'))` gives `{ fromIst: '2026-12-07T15:30',
-    toIst: '2026-12-08T15:30' }`.
+toIst: '2026-12-08T15:30' }`.
   - `TC-R1-28-65: the form validation gives the messages of the notes`: (a) From and To
     `2026-12-08T15:30` → "The start time must be before the end time."; (b) From `2026-11-06T15:30`,
     To `2026-12-08T15:30` → "The time range can be 31 days or less."; (c) only From → "Enter both a
@@ -1565,7 +1697,7 @@ Rules with exact values:
     reachable", "No data". `databaseLabel` of `central` and `kpsi26` gives "Central" and `kpsi26`.
     `auditMessage(400, 'bad_request', 'central')` → text "The filter is not valid. Check the values
     and try again."; `(404, 'drive_not_found', …)` → heading "Drive not found"; `(404,
-    'audit_event_not_found', …)` → heading "Audit event not found"; `(422, 'export_too_large', …)` →
+'audit_event_not_found', …)` → heading "Audit event not found"; `(422, 'export_too_large', …)` →
     text "The export has more than 1,00,000 rows. Make the time range shorter or add a filter.";
     `(503, 'audit_database_unavailable', 'kpc26')` → text "The database of drive kpc26 is not
     reachable now. Try again later."; `(500, 'internal_error', …)` and `(418, 'zz_zz', …)` → text
@@ -1586,7 +1718,7 @@ Rules with exact values:
   `apps/console/test/audit-api.test.ts` (the pattern of `apps/console/test/admin-api-server.test.ts`):
 
   - `R1-28 support: the audit functions call only the 4 audit routes of ADMIN_API_URL with the
-    forwarded cookie, IP address, device and request ID`.
+forwarded cookie, IP address, device and request ID`.
   - `R1-28 support: getAuditEvent keeps each digit of oldValue and newValue`.
   - `R1-28 support: openAuditExport maps 200, 400, 401, 403, 404, 422, 500, 503 and no answer`, and
     `gives unavailable for another Content-Type or a Content-Disposition with a path or a new line`.
@@ -1605,8 +1737,8 @@ Rules with exact values:
 - [ ] **Step 3: Commit** `test(red): R1-28 console functions of the audit log`
 
 - [ ] **Step 4: Write the code** (the files and the rules above; `lib/audit-view.ts` and
-  `lib/json-text.ts` read no `process.env` and import no `pg`, `kysely`, `ioredis`, `@prb/db` or
-  root `@prb/staff`).
+      `lib/json-text.ts` read no `process.env` and import no `pg`, `kysely`, `ioredis`, `@prb/db` or
+      root `@prb/staff`).
 
 - [ ] **Step 5: Run the tests**
 
@@ -1637,24 +1769,34 @@ Rules with exact values:
 ```ts
 // e2e/admin/audit-world.ts (test support; uses the superuser client and the control calls of world.ts)
 export interface AuditE2e {
-  reset(): Promise<void>;       // D16 for central and the ready drives; kpc26 'failed'; restores the port of kpc26
-                                // and `grant insert on public.audit_event to prb_app`; clock of M at T0
-  seedAE(): Promise<void>; seedAD(): Promise<void>;
+  reset(): Promise<void>; // D16 for central and the ready drives; kpc26 'failed'; restores the port of kpc26
+  // and `grant insert on public.audit_event to prb_app`; clock of M at T0
+  seedAE(): Promise<void>;
+  seedAD(): Promise<void>;
   seedEvents(db: string, rows: SeedEvent[]): Promise<void>;
-  seedBulk(db: string, options: { firstId: number; count: number; from: string; to: string }): Promise<void>;
+  seedBulk(
+    db: string,
+    options: { firstId: number; count: number; from: string; to: string },
+  ): Promise<void>;
   seedChecks(rows: SeedCheck[]): Promise<void>;
-  closeDrive(code: 'kpc26'): Promise<void>;     // state 'ready', a closed port
+  closeDrive(code: 'kpc26'): Promise<void>; // state 'ready', a closed port
   revokeEventInsert(): Promise<void>;
-  exportEvents(): Promise<number>;              // the count of central events with action 'audit.export'
+  exportEvents(): Promise<number>; // the count of central events with action 'audit.export'
 }
 export function auditWorld(world: World): AuditE2e;
 
 // components/audit/AuditFilterForm.tsx (server component)
 export function AuditFilterForm(props: {
-  values: AuditFormValues; databases: string[]; errors: { field: string; message: string }[];
+  values: AuditFormValues;
+  databases: string[];
+  errors: { field: string; message: string }[];
 }): JSX.Element;
 // components/audit/AuditEventTable.tsx (server component)
-export function AuditEventTable(props: { items: AuditItem[]; source: 'event' | 'change'; db: string }): JSX.Element;
+export function AuditEventTable(props: {
+  items: AuditItem[];
+  source: 'event' | 'change';
+  db: string;
+}): JSX.Element;
 // components/audit/FocusHeading.tsx ('use client')
 // An h2 with tabIndex -1. It takes the focus after the load when location.hash is '#' + id.
 export function FocusHeading(props: { id: string; children: React.ReactNode }): JSX.Element;
@@ -1703,7 +1845,7 @@ Page rules (`app/audit-log/page.tsx`, a server page; the pattern of `app/drives/
   `apps/console/test/audit-components.test.tsx`:
 
   - `R1-28 support: the filter form has a label for each field, in the order of the notes, and keeps
-    the values`.
+the values`.
   - `R1-28 support: the event table gives a text for a null value and uses no value as HTML` (an
     `action` of `<img src=x onerror=1>` shows as text; the HTML has no `<img`).
 
@@ -1737,7 +1879,7 @@ Page rules (`app/audit-log/page.tsx`, a server page; the pattern of `app/drives/
     problem" and the text "The filter is not valid. Check the values and try again."; the focus is
     in the summary; the title starts with "Error: "; the form shows. `/audit-log?db=zz99`: the
     status is `404` and the heading is "Drive not found". No page body has `bad_request`,
-    `class-validator`, `    at ` or `select `.
+    `class-validator`, `   at` or `select `.
   - `TC-R1-28-75: the paging links keep the filter`: rows 501 to 507; `SA1` opens
     `/audit-log?from=2026-12-08T11:30:00.000%2B05:30&to=2026-12-08T15:30:00.000%2B05:30&limit=3`.
     The "Details" links are `View event 507`, `506`, `505`; no "First page" link. "Next page": `504`,
@@ -1748,7 +1890,7 @@ Page rules (`app/audit-log/page.tsx`, a server page; the pattern of `app/drives/
     `audit.closeDrive('kpc26')`, open `/audit-log?db=kpc26`: an alert `Notice` with "The database of
     drive kpc26 is not reachable now. Try again later."; choose "Database" "Central" and "Apply
     filters": the list shows. (c) `audit.revokeEventInsert()`, open `/audit-log`: "The audit log
-    cannot be shown now. Try again later." and a request ID; the body has no `    at `, no `insert`,
+    cannot be shown now. Try again later." and a request ID; the body has no `   at`, no `insert`,
     no `permission denied` and no `internal_error`. `expectNoAxeViolations(page)` in (a), (b), (c).
 
   Change each e2e spec that counts the navigation links: `SA1` and `PA1` have 1 more link ("Audit
@@ -1765,7 +1907,7 @@ Page rules (`app/audit-log/page.tsx`, a server page; the pattern of `app/drives/
 - [ ] **Step 3: Commit** `test(red): R1-28 console list page of the audit log`
 
 - [ ] **Step 4: Write the code** (`audit-world.ts` and `audit-pages.ts` are test support: write them
-  in Step 1 with the tests; the page, the not-found page and the 3 components in this step).
+      in Step 1 with the tests; the page, the not-found page and the 3 components in this step).
 
 - [ ] **Step 5: Run the tests**
 
@@ -1790,7 +1932,10 @@ Page rules (`app/audit-log/page.tsx`, a server page; the pattern of `app/drives/
 **Interfaces:**
 
 ```ts
-export function AuditValueTable(props: { rows: ValueRow[]; source: 'event' | 'change' }): JSX.Element;
+export function AuditValueTable(props: {
+  rows: ValueRow[];
+  source: 'event' | 'change';
+}): JSX.Element;
 export function AuditChainTable(props: { chains: AuditChainAnswer['chains'] }): JSX.Element;
 ```
 
@@ -1835,21 +1980,21 @@ Page rules:
     `h1` is "Audit event 102". The `dl` shows "Time" "8 Dec 2026, 13:30:00 IST", "Database"
     "Central", "Actor" `id(SA1)`, "Role" "Super admin", "Action" `staff.role_change`, "Object"
     `staff` and `id(PU1)`, "IP address" `203.0.113.8`, "Device" `prb-test/1.0`, "Reason" `Order
-    12/2026`, "Order number" `PRB/12/2026`, "Request ID" "None", and the terms "Sequence" and
+12/2026`, "Order number" `PRB/12/2026`, "Request ID" "None", and the terms "Sequence" and
     "Hash". The table "Old and new values" has the column headers "Field", "Old value", "New value",
     "Changed" and the row `role`, `prb_user`, `prb_admin`, "Yes". Select "Back to the list": the URL
     has `from`, `to` and `actorRole=super_admin`, and the table has the row of 102.
   - `TC-R1-28-77: a redacted value and Bengali text`: `AE`; `SB` signs in. `…event?db=central&id=103`:
     the row `aadhaar` shows "None" and "Redacted (changed)"; `main` has no match of
     `/\d{4}\s?\d{4}\s?\d{4}/`. `…id=105`: the element with `শেখ রহমান` and the element with `ভুল
-    তথ্য সংশোধন` each have `lang="bn"` and the text equal to the NFC seed text. The header shows
+তথ্য সংশোধন` each have `lang="bn"` and the text equal to the NFC seed text. The header shows
     `সৌরভ পাল` in an element with `lang="bn"`.
   - `TC-R1-28-80: the chain status page`: the check rows of TC-R1-28-58; `PA1` opens
     `/audit-log/chains`. The `h1` is "Audit chain status". The table has the caption "Audit chains"
     and the columns "Database", "Table", "Last anchor", "Last check", "Result", "Reason". 6 rows in
     the order of TC-R1-28-57. "Last anchor" is "Not recorded" in each row. Central `audit_event`: "8
     Dec 2026, 14:40:00 IST" and "OK". `kpsi26` `audit_change`: "Broken" and `prev_hash_mismatch
-    (first broken sequence 42)`. `wbpc26` `audit_event`: "Not reachable". The 3 other rows show "No
+(first broken sequence 42)`. `wbpc26` `audit_event`: "Not reachable". The 3 other rows show "No
     data" in "Last check" and "Result".
   - `R1-28 support: an unknown event shows "Audit event not found" with the status 404`
     (`…event?db=central&id=999999`; `…event?db=central&id=abc`).
@@ -1928,9 +2073,9 @@ The list page shows `ExportLink` (after "Clear filters") only when `canExport(me
 
   - `TC-R1-28-68: the export route streams the CSV of M and checks the permission`: `AE`; `SA1` and
     `PA1` sign in through the console. `GET
-    /audit-log/export?db=central&from=2026-12-08T11:30:00.000%2B05:30&to=2026-12-08T15:30:00.000%2B05:30`
+/audit-log/export?db=central&from=2026-12-08T11:30:00.000%2B05:30&to=2026-12-08T15:30:00.000%2B05:30`
     as `SA1`: `200`; `content-type` `text/csv; charset=utf-8`; `content-disposition` `attachment;
-    filename="audit-central-20261208T060000Z-20261208T100000Z.csv"`; `cache-control` has `no-store`;
+filename="audit-central-20261208T060000Z-20261208T100000Z.csv"`; `cache-control` has `no-store`;
     the body bytes are equal to the body of `GET /admin/v1/audit/export?db=central&<R4>` of `M` for
     the same session; `transfer-encoding` is `chunked` (read it on the Next.js port 3106 if the
     one-origin server changes the header). As `PA1`: `403`, the body has "You do not have access to
@@ -1949,10 +2094,10 @@ The list page shows `ExportLink` (after "Clear filters") only when `canExport(me
   - `TC-R1-28-89: the read events have the IP address and the device of the browser`: `AE`; `SA1`
     signs in through the console; the requests go to the console with `User-Agent: prb-test/1.0`.
     `GET /audit-log?db=central` and `GET /audit-log/export?db=central` with (a) `X-Forwarded-For:
-    203.0.113.7`; (b) `X-Forwarded-For: 198.51.100.9, 203.0.113.7`: the new `audit.list_read` and
+203.0.113.7`; (b) `X-Forwarded-For: 198.51.100.9, 203.0.113.7`: the new `audit.list_read` and
     `audit.export` events have `ip` `203.0.113.7` and `device` `prb-test/1.0`. (c) `X-Forwarded-For:
-    1.2.3.4'; drop table audit_event--`: both requests give `400`; no status is `500`; `select
-    to_regclass('public.audit_event')` is not null; no new read event; `world.mLog()` and
+1.2.3.4'; drop table audit_event--`: both requests give `400`; no status is `500`; `select
+to_regclass('public.audit_event')` is not null; no new read event; `world.mLog()` and
     `world.consoleLog()` have no line with `42601` or `syntax error`. Send the header in the way of
     the R1-24 test of the trusted proxy hop (search for `X-Forwarded-For` in
     `apps/console/e2e/admin/`).
@@ -1960,7 +2105,7 @@ The list page shows `ExportLink` (after "Clear filters") only when `canExport(me
   `apps/console/e2e/admin/audit-export.spec.ts`:
 
   - `TC-R1-28-79: Export CSV downloads the file of the filter, and a double activation makes 1
-    download`: `AE`; `SA1` on `/audit-log?from=2026-12-08T11:30:00.000%2B05:30&to=2026-12-08T15:30:00.000%2B05:30`.
+download`: `AE`; `SA1` on `/audit-log?from=2026-12-08T11:30:00.000%2B05:30&to=2026-12-08T15:30:00.000%2B05:30`.
     Select "Export CSV" (`page.waitForEvent('download')`): `suggestedFilename()` is
     `audit-central-20261208T060000Z-20261208T100000Z.csv`; the file bytes are equal to the export of
     `M` for the same filter. Then note `audit.exportEvents()`, count the `download` events, and
@@ -1968,8 +2113,8 @@ The list page shows `ExportLink` (after "Clear filters") only when `canExport(me
     2 s, exactly 1 download started, it is complete and byte-equal, and `audit.exportEvents()` is
     the noted value + 1. The URL is the same as before.
   - `TC-R1-28-81: an export above the limit shows a notice and no file`: `audit.seedBulk('central',
-    { firstId: 10001, count: 100001, from: '2026-12-08T06:00:00.000Z', to:
-    '2026-12-08T10:00:00.000Z' })`; `SA1` on the page with the filter `R4`
+{ firstId: 10001, count: 100001, from: '2026-12-08T06:00:00.000Z', to:
+'2026-12-08T10:00:00.000Z' })`; `SA1` on the page with the filter `R4`
     (`from=…11:30:00.000%2B05:30&to=…15:30:00.000%2B05:30`). Select "Export CSV". No `download`
     event in 5 s. The page shows an alert `Notice` with "The export has more than 1,00,000 rows.
     Make the time range shorter or add a filter."; `document.activeElement` is in the notice;
@@ -2025,7 +2170,7 @@ README changes:
   log".
 - `## Database operations (runbook)`: a new numbered point: the migrations central
   `0013_audit_read_index` and drive `0009_audit_read_index` make 2 indexes with a plain `create
-  index`. Inserts into `audit_event` and `audit_change` wait during the build. Run the migration in
+index`. Inserts into `audit_event` and `audit_change` wait during the build. Run the migration in
   a maintenance window when the tables are large. The admin group opens 4 more connections to the
   central database and 2 to each ready drive database that a user reads.
 - The item adds no setting.
@@ -2088,7 +2233,7 @@ README changes:
 - [ ] **Step 3: Commit** `test(red): R1-28 accessibility, keyboard and documents of the audit log`
 
 - [ ] **Step 4: Write the code** (the README; a correction of a page or a component for each e2e
-  case that failed; use only the components and the tokens of `@prb/ui` that exist).
+      case that failed; use only the components and the tokens of `@prb/ui` that exist).
 
 - [ ] **Step 5: Run the gates of `docs/process/delivery.md` §3**
 
@@ -2104,21 +2249,21 @@ README changes:
 
 ## Test case index
 
-| Task | Test cases                                                                                                        |
-| ---- | ----------------------------------------------------------------------------------------------------------------- |
-| 1    | TC-R1-28-01                                                                                                       |
-| 2    | TC-R1-28-60                                                                                                       |
-| 3    | TC-R1-28-46, -47, -48                                                                                             |
-| 4    | TC-R1-28-02, -03, -04, -05, -07                                                                                   |
-| 5    | TC-R1-28-08, -09 to -24, -26 to -34, -36, -37, -40, -45                                                           |
-| 6    | TC-R1-28-41, -57, -58, -59, -61, -62                                                                              |
-| 7    | TC-R1-28-06, -25, -35, -39, -42, -43, -44, -49 to -56                                                             |
-| 8    | TC-R1-28-38, -87, -88                                                                                             |
-| 9    | TC-R1-28-63 to -67                                                                                                |
-| 10   | TC-R1-28-71 to -75, -78                                                                                           |
-| 11   | TC-R1-28-76, -77, -80                                                                                             |
-| 12   | TC-R1-28-68, -69, -70, -79, -81, -89                                                                              |
-| 13   | TC-R1-28-82 to -86                                                                                                |
+| Task | Test cases                                              |
+| ---- | ------------------------------------------------------- |
+| 1    | TC-R1-28-01                                             |
+| 2    | TC-R1-28-60                                             |
+| 3    | TC-R1-28-46, -47, -48                                   |
+| 4    | TC-R1-28-02, -03, -04, -05, -07                         |
+| 5    | TC-R1-28-08, -09 to -24, -26 to -34, -36, -37, -40, -45 |
+| 6    | TC-R1-28-41, -57, -58, -59, -61, -62                    |
+| 7    | TC-R1-28-06, -25, -35, -39, -42, -43, -44, -49 to -56   |
+| 8    | TC-R1-28-38, -87, -88                                   |
+| 9    | TC-R1-28-63 to -67                                      |
+| 10   | TC-R1-28-71 to -75, -78                                 |
+| 11   | TC-R1-28-76, -77, -80                                   |
+| 12   | TC-R1-28-68, -69, -70, -79, -81, -89                    |
+| 13   | TC-R1-28-82 to -86                                      |
 
 Each of the 89 test cases is in 1 task.
 
