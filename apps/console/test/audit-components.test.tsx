@@ -1,0 +1,165 @@
+// The components of the audit log list page (R1-28 Task 10), rendered on the server with no
+// browser: the filter form (labels, order, values) and the event table (no value is used as HTML).
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { AuditEventTable } from '../components/audit/AuditEventTable.js';
+import { AuditFilterForm } from '../components/audit/AuditFilterForm.js';
+import type { AuditItem } from '../lib/admin-api.server.js';
+import type { AuditFormValues } from '../lib/audit-view.js';
+
+const VALUES: AuditFormValues = {
+  db: 'kpsi26',
+  fromIst: '2026-12-08T11:30',
+  toIst: '2026-12-08T15:30',
+  actorId: 'a-1',
+  actorRole: 'candidate',
+  action: 'application.draft_saved',
+  objectType: 'application',
+  objectId: 'A-0001',
+  source: 'event',
+};
+
+const ITEM: AuditItem = {
+  id: '102',
+  database: 'central',
+  recordedAt: '2026-12-08T08:00:00.000Z',
+  actorId: null,
+  actorRole: 'anonymous',
+  action: '<img src=x onerror=1>',
+  objectType: null,
+  objectId: null,
+  ip: null,
+  device: null,
+  reason: 'ভুল তথ্য সংশোধন',
+  orderNo: null,
+  requestId: null,
+  linked: true,
+};
+
+// The label texts of the form, in the order of the HTML.
+function labels(html: string): string[] {
+  return Array.from(html.matchAll(/<label[^>]*>(.*?)<\/label>/g), (match) =>
+    (match[1] ?? '').replace(/<[^>]*>/g, ''),
+  );
+}
+
+describe('the components of the audit log list', () => {
+  it('R1-28 support: the filter form has a label for each field, in the order of the notes, and keeps the values', () => {
+    const html = renderToStaticMarkup(
+      <AuditFilterForm values={VALUES} databases={['central', 'kpsi26', 'wbpc26']} errors={[]} />,
+    );
+    expect(labels(html)).toEqual([
+      'Database',
+      'From (IST)',
+      'To (IST)',
+      'Actor ID',
+      'Actor role',
+      'Action',
+      'Object type',
+      'Object ID',
+      'Source',
+    ]);
+    expect(html).toContain('method="get"');
+    expect(html).toContain('action="/audit-log"');
+    // Each label names its field.
+    for (const [id, name] of [
+      ['db', 'db'],
+      ['fromIst', 'fromIst'],
+      ['toIst', 'toIst'],
+      ['actorId', 'actorId'],
+      ['actorRole', 'actorRole'],
+      ['action', 'action'],
+      ['objectType', 'objectType'],
+      ['objectId', 'objectId'],
+      ['source', 'source'],
+    ]) {
+      expect(html).toContain(`for="${String(id)}"`);
+      expect(html).toMatch(new RegExp(`id="${String(id)}"[^>]*name="${String(name)}"`));
+    }
+    expect(html).toMatch(/type="datetime-local"[^>]*value="2026-12-08T11:30"/);
+    expect(html).toMatch(/value="2026-12-08T15:30"/);
+    expect(html).toContain('value="A-0001"');
+    expect(html).toContain('<option value="kpsi26" selected="">kpsi26</option>');
+    expect(html).toContain('<option value="central">Central</option>');
+    expect(html).toContain('<option value="candidate" selected="">Candidate</option>');
+    expect(html).toContain('<option value="">Any role</option>');
+    expect(html).toContain('<option value="change">Database changes</option>');
+    expect(html).toContain('For database changes: Action is the operation');
+    expect(html).toContain('Apply filters');
+    expect(html).toMatch(/<a[^>]*href="\/audit-log"[^>]*>Clear filters<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/audit-log\/chains"[^>]*>Chain status<\/a>/);
+    expect(html).not.toContain('Export CSV');
+
+    const withError = renderToStaticMarkup(
+      <AuditFilterForm
+        values={{ ...VALUES, objectType: '' }}
+        databases={['central']}
+        errors={[{ field: 'objectType', message: 'Enter an object type with the object ID.' }]}
+      />,
+    );
+    expect(withError).toContain('aria-invalid="true"');
+    expect(withError).toContain('Enter an object type with the object ID.');
+    // A db that is not in the list still shows (the form of a bad answer).
+    expect(withError).toContain('<option value="kpsi26" selected="">kpsi26</option>');
+  });
+
+  it('R1-28 support: the event table gives a text for a null value and uses no value as HTML', () => {
+    const html = renderToStaticMarkup(
+      <AuditEventTable items={[ITEM]} source="event" db="central" />,
+    );
+    expect(html).toContain('<caption>Audit events</caption>');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;img src=x onerror=1&gt;');
+    expect(html).toContain('8 Dec 2026, 13:30:00 IST');
+    expect(html).toContain('No login');
+    expect(html).toContain('None');
+    expect(html).toContain('<span lang="bn">ভুল তথ্য সংশোধন</span>');
+    expect(html).toContain('href="/audit-log/event?db=central&amp;id=102"');
+    expect(html).toContain('View event 102');
+    for (const head of [
+      'Time',
+      'Actor',
+      'Role',
+      'Action',
+      'Object',
+      'IP address',
+      'Reason',
+      'Details',
+    ]) {
+      expect(html).toContain(`<th scope="col">${head}</th>`);
+    }
+
+    const change = renderToStaticMarkup(
+      <AuditEventTable
+        items={[
+          {
+            ...ITEM,
+            id: '7',
+            database: 'kpsi26',
+            action: undefined,
+            tableName: 'application',
+            operation: 'UPDATE',
+            rowKey: '{"application_id": "A-0001"}',
+            dbUser: 'prb_app',
+          },
+        ]}
+        source="change"
+        db="kpsi26"
+      />,
+    );
+    expect(change).toContain('<caption>Database changes</caption>');
+    for (const head of [
+      'Time',
+      'Database user',
+      'Actor',
+      'Table',
+      'Operation',
+      'Row key',
+      'Details',
+    ]) {
+      expect(change).toContain(`<th scope="col">${head}</th>`);
+    }
+    expect(change).toContain('{&quot;application_id&quot;:&quot;A-0001&quot;}');
+    expect(change).toContain('href="/audit-log/event?db=kpsi26&amp;id=7&amp;source=change"');
+  });
+});
