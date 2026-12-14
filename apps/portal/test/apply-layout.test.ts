@@ -4,10 +4,10 @@
 // The 2 API files are mocks, as in apply-page.test.ts.
 import type { DraftView } from '@prb/application/form';
 import { HorizontalStepper, t, type StepperStep } from '@prb/ui';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { draftView } from './apply-fixtures.js';
+import { draftView, driveItem } from './apply-fixtures.js';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/headers', () => ({
@@ -39,6 +39,9 @@ const { stepperStepsOf, stepPositionOf } = await import('../components/apply/ste
 const { ApplyScreen } = await import('../components/apply/ApplyScreen.js');
 const { rowsOf } = await import('../components/drives/rows.js');
 const { ruleRowText } = await import('../components/apply/messages.js');
+const { StartPanel, ProfileNeededPanel } = await import('../components/apply/StartPanel.js');
+const client = await import('../lib/candidate-api.client.js');
+const startDraft = vi.mocked(client.startDraft);
 
 const CODE = 'wbp_cons_2024';
 const H = (id: string): string => `/drives/wbp_cons_2024/apply?section=${id}`;
@@ -282,5 +285,89 @@ describe('the side column of the page', () => {
     });
     expect(expected[1]).toContain('3');
     expect(page.container.querySelector('#rb-apply-eligibility')).toBeNull();
+  });
+});
+
+describe('the start page', () => {
+  async function pressStart(lang: 'en' | 'bn') {
+    const page = render(createElement(StartPanel, { lang, item: driveItem() }));
+    const button = page.getByRole('button', { name: t(lang, 'apply.start.button') });
+    await waitFor(() => {
+      expect(button.hasAttribute('disabled')).toBe(false);
+    });
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(startDraft).toHaveBeenCalledTimes(1);
+    });
+    return page;
+  }
+
+  it('TC-R1-59-03 (unit) after the start the page goes to the first step', async () => {
+    // The result type of main has no firstSection: the mock gives the new result.
+    const started = { status: 'started', firstSection: 'personal' } as Awaited<
+      ReturnType<typeof client.startDraft>
+    >;
+    for (const [lang, href] of [
+      ['en', '/drives/wbp_cons_2024/apply?section=personal'],
+      ['bn', '/bn/drives/wbp_cons_2024/apply?section=personal'],
+    ] as const) {
+      startDraft.mockResolvedValue(started);
+      await pressStart(lang);
+      await waitFor(() => {
+        expect(router.refresh).toHaveBeenCalledTimes(1);
+      });
+      expect(router.push.mock.calls).toEqual([[href]]);
+      expect(router.push.mock.invocationCallOrder[0]).toBeLessThan(
+        router.refresh.mock.invocationCallOrder[0] ?? 0,
+      );
+      cleanup();
+      vi.clearAllMocks();
+    }
+
+    startDraft.mockResolvedValue({ status: 'started', firstSection: null } as Awaited<
+      ReturnType<typeof client.startDraft>
+    >);
+    await pressStart('en');
+    await waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+    expect(router.push).not.toHaveBeenCalled();
+    cleanup();
+    vi.clearAllMocks();
+
+    startDraft.mockResolvedValue({ status: 'failed' });
+    const failed = await pressStart('en');
+    await waitFor(() => {
+      expect(failed.container.textContent).toContain(
+        'We could not start the application. Try again.',
+      );
+    });
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-59-08 (panel) a draft with a profile that is not complete', () => {
+    const page = render(
+      createElement(ProfileNeededPanel, {
+        lang: 'en',
+        item: driveItem(),
+        missingSections: ['address', 'education'],
+      }),
+    );
+    expect([...page.container.querySelectorAll('h1')].map((h) => textOf(h))).toEqual([
+      'WBP Constable / Lady Constable 2024',
+    ]);
+    // The title line of layout A: the breadcrumb and the strip (not the page header of main).
+    expect(page.container.querySelector('.rb-la-title .rb-strip')).not.toBeNull();
+    expect(page.container.querySelector('.rb-breadcrumb')).not.toBeNull();
+    const notice = page.container.querySelector('.rb-notice');
+    expect(textOf(notice)).toMatch(
+      /^Your profile is not complete\. Complete these sections to see if you can apply:/,
+    );
+    expect(textOf(notice)).toContain('Address');
+    expect(textOf(notice)).toContain('Education');
+    expect(notice?.querySelector('a[href="/profile"]')).not.toBeNull();
+    expect(page.container.querySelector('form')).toBeNull();
+    expect(page.queryByRole('button', { name: 'Save and continue' })).toBeNull();
   });
 });

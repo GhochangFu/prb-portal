@@ -110,7 +110,7 @@ describe('the application page only reads', () => {
     ]);
     expect(view.getByText('CONLADYCON24')).toBeTruthy();
     expect(view.container.textContent).toContain('₹170');
-    expect(view.container.querySelector('.rb-rule-ok')?.textContent).toBe('Meets the rule');
+    expect(view.container.querySelector('.rb-badge-success')?.textContent).toBe('Meets the rule');
     const button = view.getByRole('button', { name: 'Start application' });
     expect(button.tagName).toBe('BUTTON');
     expect(view.queryByRole('link', { name: 'Start application' })).toBeNull();
@@ -153,9 +153,9 @@ describe('the states of the application page with no form', () => {
       view.getByText('If a detail in your profile is wrong, correct it and open this page again.'),
     ).toBeTruthy();
     expect(view.getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe('/profile');
-    const row = view.container.querySelector('.rb-checks > div');
-    expect(row?.querySelector('dt')?.textContent).toBe('State of domicile: West Bengal');
-    expect(row?.querySelector('.rb-rule-no')?.textContent).toBe('Does not meet the rule');
+    const row = view.container.querySelector('tbody tr');
+    expect(row?.querySelector('th')?.textContent).toMatch(/^State of domicile: West Bengal/);
+    expect(row?.querySelector('.rb-badge-danger')?.textContent).toBe('Does not meet the rule');
     expect(view.queryByRole('button', { name: 'Start application' })).toBeNull();
     expect(view.container.querySelector('form')).toBeNull();
     expect(view.getAllByRole('heading', { level: 1 })).toHaveLength(1);

@@ -128,7 +128,10 @@ describe('the start of a draft in the browser', () => {
 
   it('TC-R1-14-61 (api) startDraft sends 1 POST with the body {} to the same origin', async () => {
     const calls = answerAll(201, draftView());
-    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started' });
+    await expect(startDraft(CODE)).resolves.toStrictEqual({
+      status: 'started',
+      firstSection: 'personal',
+    });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(`/candidate/v1/drives/${CODE}/application`);
     expect(calls[0]?.init?.method).toBe('POST');
@@ -140,7 +143,10 @@ describe('the start of a draft in the browser', () => {
 
   it('TC-R1-14-61 (api) the 5 results of startDraft', async () => {
     answerAll(200, draftView());
-    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started' });
+    await expect(startDraft(CODE)).resolves.toStrictEqual({
+      status: 'started',
+      firstSection: 'personal',
+    });
     for (const code of ['drive_not_open', 'profile_incomplete', 'not_eligible'] as const) {
       answerAll(409, { error: code, requestId: 'r' });
       await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'refused', code });
@@ -161,6 +167,21 @@ describe('the start of a draft in the browser', () => {
     }
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('network')));
     await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'failed' });
+  });
+
+  it('TC-R1-59-03 (api) startDraft gives the first section of the view', async () => {
+    for (const status of [201, 200]) {
+      answerAll(status, draftView());
+      await expect(startDraft(CODE), String(status)).resolves.toStrictEqual({
+        status: 'started',
+        firstSection: 'personal',
+      });
+    }
+    answerAll(201, {});
+    await expect(startDraft(CODE)).resolves.toStrictEqual({
+      status: 'started',
+      firstSection: null,
+    });
   });
 });
 
