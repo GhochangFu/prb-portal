@@ -51,8 +51,6 @@ function describeViolations(
  */
 async function openPanels(page: Page): Promise<number> {
   const toggles = page.locator('button[aria-expanded="false"][aria-controls]');
-  // Wait for the page to show a toggle before the read: a read right after open() can come first.
-  await expect(toggles.locator('visible=true').first()).toBeVisible();
   const ids = await toggles.evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute('aria-controls') ?? ''),
   );
@@ -111,6 +109,14 @@ for (const variant of OPEN_AT_390) {
         await page.setViewportSize(V390);
         await open(page, variant.fixture, { lang, theme, params: variant.params });
         const where = `${label(variant)} ${lang} ${theme} 390 open`;
+        // These pages have a toggle: wait until it shows, as a read right after open() can come first.
+        await expect(
+          page
+            .locator('button[aria-expanded="false"][aria-controls]')
+            .locator('visible=true')
+            .first(),
+          where,
+        ).toBeVisible();
         expect(await openPanels(page), where).toBeGreaterThan(0);
         violations.push(...describeViolations(where, (await runAxe(page)).violations));
       }
