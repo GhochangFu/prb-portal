@@ -2509,8 +2509,9 @@ generated (`pnpm --filter @prb/drives candidates:write`) from the tables in
 
 Root keys: `formatVersion` (`1`), `driveCode`, `version`, `names` (`en`, `bn`), `advertisementNo`,
 `opensAt`, `closesAt`, `editWindow` (optional: `opensAt`, `closesAt`, `maxEdits`),
-`ageReferenceDate`, `esahaj` (`enabled`, `chargePaise`) and `rules` (a `@prb/rules` configuration;
-the error paths get the prefix `rules.`).
+`ageReferenceDate`, `esahaj` (`enabled`, `chargePaise`), `rules` (a `@prb/rules` configuration;
+the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (optional; needs
+`posts`).
 
 - `driveCode`: `^[a-z][a-z0-9_]{0,52}$`, equal to the folder name. `version`: 1 to 999,999, equal
   to `<n>` of the file name `v<n>.json`. `rules.version` is `<driveCode>.v<version>`.
@@ -2523,6 +2524,17 @@ the error paths get the prefix `rules.`).
   true, and is equal to `chargePaise`. No other channel. Amounts are in whole paise.
 - Limits: 1,048,576 bytes, UTF-8 without a byte order mark and without a byte `00`, strict JSON,
   nesting 64 levels, no key 2 times in 1 object.
+- `posts`: 1 to 50 entries `{ code, names, total }`. `seatMatrix` (design §8.5):
+  `horizontalKinds` (0 to 20 entries `{ code, names }`) and `posts` (1 to 50 entries, 1 for each
+  root post: `{ post, vertical }`). `vertical` has the 6 categories `UR`, `SC`, `ST`, `OBC-A`,
+  `OBC-B`, `EWS`, each a cell `{ seats, horizontal, byGender }`; `horizontal` (the number of each
+  kind, by kind code) and `byGender` (`M`, `F`, `T`, each optional and 0 when missing) are
+  optional. A kind that a cell does not write is 0. A code of a post or a kind is
+  `^[A-Za-z0-9_]{1,32}$`, unique in its list, and matches only exactly (`si` and `SI` are 2 codes).
+  The `names` have the rules of the root `names`. Each number is an integer from 0 to 1,000,000.
+  The sums: the 6 `seats` of a post add up to its `total`; no kind is above the `seats` of its cell;
+  `M` + `F` + `T` is equal to the `seats` of the cell. The loader checks each kind alone: it does
+  not check the sum of the kinds of a cell.
 
 An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
 by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,
@@ -2530,7 +2542,9 @@ by path, then by code. The codes of the file: `file_too_large`, `invalid_encodin
 `invalid_value`, `not_nfc`, `unsupported_format_version`, `file_name_mismatch`, `missing_label`,
 `too_long`, `invalid_timezone`, `invalid_datetime`, `invalid_date`, `closes_before_opens`,
 `edit_before_close`, `reference_date_mismatch`, `rules_version_mismatch`,
-`esahaj_channel_mismatch`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
+`esahaj_channel_mismatch`, `duplicate_code`, `seat_post_unknown`, `seat_post_missing`,
+`seat_post_duplicate`, `seat_total_mismatch`, `horizontal_above_vertical`,
+`unknown_horizontal_kind`, `gender_split_mismatch`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
 canonical text (RFC 8785) of the file.
 
 ### The candidate file and the report
@@ -2551,7 +2565,10 @@ legacy result, or `null` when there is none). A value of a field with a person-d
 counts, `results` (the result of each candidate), `mismatches`, `openPointResults` (the engine
 result, the legacy result and `differsFromLegacy`), `gaps` (a combination of the gap fields with
 no age band or no fee row), `notConfigured` and `errors`. A difference from the legacy result does
-not fail the check: it is in `openPointResults`, never hidden.
+not fail the check: it is in `openPointResults`, never hidden. A report of a configuration with a
+seat matrix has the key `seatMatrix` (`posts`: the sums of each post; `totals`: the sums of all
+posts), so a person can compare the totals with the advertisement. The `byGender` of a post is
+`null` unless each of its 6 cells has `byGender`.
 
 | Exit code | `check`                                                                                   |
 | --------- | ----------------------------------------------------------------------------------------- |
@@ -2566,14 +2583,16 @@ default is `drives/`).
 ### Make a new version
 
 1. Copy `drives/<code>/v<n>.json` to `v<n+1>.json`. Change `version` and `rules.version`, then the
-   rules. Do not change the file of a recorded version.
+   rules. Type `posts` and `seatMatrix` from the advertisement. Do not change the file of a
+   recorded version.
 2. Write `v<n+1>.candidates.json`: the candidates of the change, with the expected result of each
    from the advertisement (not from the engine).
 3. Run `pnpm --filter @prb/drive-config cli check drives/<code>/v<n+1>.json` until the exit code is 0. A gap is a combination with no age band or no fee row: change the configuration.
 4. Commit the files through a pull request.
 5. After the merge, run `record` (runbook 9).
 6. Publish the version in the console: 1 super admin prepares it, a second super admin approves
-   it, then a super admin publishes it (see [Publish a version](#publish-a-version)).
+   it, then a super admin publishes it (see [Publish a version](#publish-a-version)). The version
+   page of the console shows the seat matrix: the approver compares it with the advertisement.
 
 ### The table `drive_config_version`
 
