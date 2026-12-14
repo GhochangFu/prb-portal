@@ -2,9 +2,16 @@
 // (`portal: true`): the gallery root is `rb-root rb-portal`.
 // horizontal-stepper: the parameter `current` is `1`, `2` (default) or `5` (TC-R1-58-28 (a),
 // TC-R1-58-27, TC-R1-58-28 (b)); other values give the default.
+// field-grid: a card with a body paragraph and 6 fields of span 1, 1, 1, 2, 1, 3 (TC-R1-58-04 to
+// TC-R1-58-06, TC-R1-58-32).
+import type { ReactElement } from 'react';
+import { SelectField } from '../form/SelectField.js';
+import { TextField } from '../form/TextField.js';
 import { ApplicationStrip } from '../layout/ApplicationStrip.js';
+import { FieldGrid, FieldGridItem } from '../layout/FieldGrid.js';
+import { fieldSpan } from '../layout/fieldSpan.js';
 import { HorizontalStepper, type StepperState } from '../layout/HorizontalStepper.js';
-import type { Lang } from '../text/i18n.js';
+import { type Lang, t } from '../text/i18n.js';
 import type { FixtureMap } from './types.js';
 import { LA } from './sample.js';
 
@@ -30,6 +37,75 @@ function stepperSteps(lang: Lang, param: string | undefined) {
   });
 }
 
+function pick(lang: Lang, en: string, bn: string): string {
+  return lang === 'bn' ? bn : en;
+}
+
+/** 4 synthetic districts for the select fields of layout A. */
+function districts(lang: Lang): { value: string; label: string }[] {
+  return [
+    { value: 'bankura', label: pick(lang, 'Bankura', 'বাঁকুড়া') },
+    { value: 'hooghly', label: pick(lang, 'Hooghly', 'হুগলি') },
+    { value: 'howrah', label: pick(lang, 'Howrah', 'হাওড়া') },
+    { value: 'nadia', label: pick(lang, 'Nadia', 'নদিয়া') },
+  ];
+}
+
+/** The 6 fields of the fixture `field-grid`, with the span of their type. */
+function fieldGrid(lang: Lang): ReactElement {
+  return (
+    <FieldGrid>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 60 })}>
+        <TextField
+          id="fg-name"
+          label={t(lang, 'profile.field.name')}
+          lang={lang}
+          required
+          maxLength={60}
+          hint={pick(lang, 'As in your Class 10 certificate', 'দশম শ্রেণির শংসাপত্রের মতো')}
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'pick_list', options: districts(lang) })}>
+        <SelectField
+          id="fg-district"
+          label={t(lang, 'profile.field.district')}
+          lang={lang}
+          required
+          placeholder={t(lang, 'apply.select')}
+          options={districts(lang)}
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 60 })}>
+        <TextField
+          id="fg-father"
+          label={t(lang, 'profile.field.fatherName')}
+          lang={lang}
+          maxLength={60}
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 200 })}>
+        <TextField
+          id="fg-communication"
+          label={t(lang, 'profile.field.communicationAddress')}
+          lang={lang}
+          maxLength={200}
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'text', maxLength: 60 })}>
+        <TextField
+          id="fg-mother"
+          label={t(lang, 'profile.field.motherName')}
+          lang={lang}
+          maxLength={60}
+        />
+      </FieldGridItem>
+      <FieldGridItem span={fieldSpan({ type: 'address' })}>
+        <TextField id="fg-line" label={t(lang, 'profile.field.line')} lang={lang} maxLength={60} />
+      </FieldGridItem>
+    </FieldGrid>
+  );
+}
+
 export const layoutFixtures: FixtureMap = {
   'application-strip': {
     portal: true,
@@ -47,6 +123,21 @@ export const layoutFixtures: FixtureMap = {
     portal: true,
     render: ({ lang, params }) => (
       <HorizontalStepper lang={lang} steps={stepperSteps(lang, params.current)} />
+    ),
+  },
+  'field-grid': {
+    portal: true,
+    render: ({ lang }) => (
+      <div className="rb-la-card rb-compact">
+        <p data-testid="body">
+          {pick(
+            lang,
+            'Give the details as in your certificates. You can change them until you submit.',
+            'আপনার শংসাপত্রের মতো তথ্য দিন। জমা দেওয়ার আগে পর্যন্ত আপনি সেগুলি বদলাতে পারেন।',
+          )}
+        </p>
+        {fieldGrid(lang)}
+      </div>
     ),
   },
 };

@@ -630,3 +630,55 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     align-items: center;
   }
 }
+
+/* ---------- Field grid (R1-58 Task 9, revamp §6.2 item 4, §6.4) ---------- */
+/* At most --fg-cols columns; fewer when a column would be narrower than --grid-col-min (A+). The
+ * 1px stops a rounding error that would drop 1 column. */
+.rb-portal .rb-fieldgrid {
+  --fg-cols: 3;
+  display: grid;
+  align-items: start;
+  gap: var(--density-gap-row) var(--density-gap-col);
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      min(
+        100%,
+        max(
+          var(--grid-col-min),
+          calc((100% - (var(--fg-cols) - 1) * var(--density-gap-col)) / var(--fg-cols) - 1px)
+        )
+      ),
+      1fr
+    )
+  );
+}
+.rb-portal .rb-fieldgrid > * {
+  min-width: 0;
+}
+.rb-portal .rb-span-2 {
+  grid-column: span 2;
+}
+.rb-portal .rb-span-3 {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1199px) {
+  .rb-portal .rb-fieldgrid {
+    --fg-cols: 2;
+  }
+  .rb-portal .rb-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 767px) {
+  .rb-portal .rb-fieldgrid {
+    --fg-cols: 1;
+  }
+}
+/* The card of the gallery fixture `field-grid` (the step card comes in Task 10). */
+.rb-portal .rb-la-card {
+  padding: var(--density-card-pad);
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+}
