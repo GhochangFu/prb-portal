@@ -98,15 +98,16 @@ async function rowsOf(): Promise<unknown[]> {
   });
 }
 
-// The number of rows of a table (2 fixed names). For audit_change: the rows of the data tables
-// only (the runner writes the history row of schema_migration, and its trigger records it).
-async function countOf(table: 'audit_change' | 'summary_outbox'): Promise<number> {
+// The rows of audit_change of the data tables (the runner writes the history row of
+// schema_migration, and its trigger records it) and the rows of summary_outbox.
+async function countsOf(): Promise<{ audit: number; outbox: number }> {
   return withAdmin(world, DRIVE, async (client) => {
-    const where = table === 'audit_change' ? " where table_name <> 'schema_migration'" : '';
-    const result = await client.query<{ n: number }>(
-      `select count(*)::int as n from ${table}${where}`,
+    const result = await client.query<{ audit: number; outbox: number }>(
+      "select (select count(*) from audit_change where table_name <> 'schema_migration')::int as audit, (select count(*) from summary_outbox)::int as outbox",
     );
-    return result.rows[0]?.n ?? -1;
+    const row = result.rows[0];
+    if (row === undefined) throw new Error('no counts');
+    return row;
   });
 }
 
@@ -130,18 +131,14 @@ describe('R1-69 the drive migration 0012_application_fee_payment', () => {
       const rowD = await insert(submitted('0.00', 'not_required'));
       const rowE = await insert(submitted('170.00', 'pending'));
       await insert(submitted('170.00', 'paid'));
-      const update = (text: string, id: string) =>
-        withTestActor(client, () => client.query(text, [id]));
-      expect(
-        await failure(
-          update("update application set payment_state = 'pending' where id = $1", rowD.id),
-        ),
-        '(g)',
-      ).toEqual(CHECK);
-      expect(
-        await failure(update('update application set fee = 0 where id = $1', rowE.id)),
-        '(h)',
-      ).toEqual(CHECK);
+      const toPending = withTestActor(client, () =>
+        client.query("update application set payment_state = 'pending' where id = $1", [rowD.id]),
+      );
+      expect(await failure(toPending), '(g)').toEqual(CHECK);
+      const toZero = withTestActor(client, () =>
+        client.query('update application set fee = 0 where id = $1', [rowE.id]),
+      );
+      expect(await failure(toZero), '(h)').toEqual(CHECK);
       // P2: the check is null-safe.
       expect(await failure(insert(submitted(null, 'not_required'))), '(i)').toEqual(CHECK);
       expect(await failure(insert(submitted('0.00', null))), '(j)').toEqual(CHECK);
@@ -201,18 +198,14 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
   it('TC-R1-69-14 (a) the migration on a database with old rows', async () => {
     await at0011();
     const before = await rowsOf();
-    const counts = {
-      audit: await countOf('audit_change'),
-      outbox: await countOf('summary_outbox'),
-    };
+    const counts = await countsOf();
     expect(await migrateAllDrives({ url: world.migratorUrl })).toEqual({
       status: 'ok',
       drives: [{ code: 'drive_a', applied: ['0012_application_fee_payment'] }],
       skipped: [],
     });
     expect(await rowsOf()).toEqual(before);
-    expect(await countOf('audit_change')).toBe(counts.audit);
-    expect(await countOf('summary_outbox')).toBe(counts.outbox);
+    expect(await countsOf()).toEqual(counts);
   });
 
   it('TC-R1-69-14 (b) the migration stops on a bad row; TC-R1-69-35 (migration) the failure has no candidate value', async () => {
