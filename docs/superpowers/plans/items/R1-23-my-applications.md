@@ -908,3 +908,15 @@ TC-R1-23-48 (e2e): a real draft (the R1-14 start through the API of the e2e worl
 (`runSummaryCopy` with the e2e databases, or the worker of the e2e services if it runs the copy), then
 the page shows the drive with "Draft – not submitted" and "Continue the application", which opens the
 application page of the drive.
+
+### L17: the draft row ends at the submit (lead answer of 2026-12-15)
+
+The lead accepted L10 to L16 with 1 change. Drive `0014` also has a trigger `after update of
+submitted_at on application_draft` with the condition `old.submitted_at is null and
+new.submitted_at is not null` (the R1-16 submit sets `submitted_at` and `application_id` together:
+check `application_draft_submitted_check` of drive `0011`). It writes the delete payload of the
+draft key: `application_id` `-draft.id`, `version` `new.version + 1`, `candidate_id` null, `deleted`
+true. A normal save still writes no row. After the copy the draft row has `deleted` true and
+`candidate_id` null, and the row with the positive id is the only row of the candidate and the
+drive. Note: the drive statistics of R1-04 count the drive table `application`, not the summary, so
+a draft is never counted there; the test still checks that the application counts once.
