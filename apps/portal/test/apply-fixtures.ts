@@ -145,7 +145,7 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
       missingFile('photo', { en: 'Photograph', bn: 'ছবি' }, PHOTO_LIMITS),
       missingFile('signature', { en: 'Signature', bn: 'স্বাক্ষর' }, SIGNATURE_LIMITS),
     ],
-    applicant: { name: 'ANANYA MONDAL', fatherName: null, motherName: null },
+    applicant: { name: 'ANANYA MONDAL', fatherName: 'BIMAL MONDAL', motherName: 'RINA MONDAL' },
     checklist: checklistOf(code),
     declaration: declarationOf(code),
     ...changes,
