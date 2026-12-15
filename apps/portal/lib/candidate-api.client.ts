@@ -4,6 +4,7 @@
 // sends the session cookie itself (same origin), and nothing is kept in a cache.
 import { parseDraftView, type DraftView, type FieldIssue } from '@prb/application/form';
 import type { ProfileSection as MissingSection } from '@prb/eligibility';
+import { UPLOADS_STEP } from './drive-paths';
 import { missingSectionsOf } from './profile-sections';
 
 export type SaveResult =
@@ -104,8 +105,11 @@ export async function loadMasters(path: MastersPath): Promise<MasterOption[] | u
 }
 
 export type DraftStartResult =
-  /** firstSection: the ID of the first section of the view of the answer; null when parseDraftView refuses the body. */
-  | { status: 'started'; firstSection: string | null }
+  /**
+   * step: the step the page goes to (a section ID or UPLOADS_STEP); null when parseDraftView
+   * refuses the body.
+   */
+  | { status: 'started'; step: string | null }
   | { status: 'refused'; code: 'drive_not_open' | 'profile_incomplete' | 'not_eligible' }
   | { status: 'unauthorized' }
   | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
@@ -124,8 +128,10 @@ function draftPath(driveCode: string): string {
 }
 
 /**
- * POST /candidate/v1/drives/<code>/application with the body {}. 200 and 201 give `started` with
- * the first section of the view of the answer.
+ * POST /candidate/v1/drives/<code>/application with the body {}. 201 (a new draft) gives `started`
+ * with the first section of the view of the answer (R1-59 W3). 200 (the draft exists already, e.g.
+ * from a second tab) gives the first section that is not complete, or UPLOADS_STEP when each
+ * section is complete (R1-59 review, owner answer of 2026-12-15).
  */
 export async function startDraft(driveCode: string): Promise<DraftStartResult> {
   try {
@@ -137,9 +143,11 @@ export async function startDraft(driveCode: string): Promise<DraftStartResult> {
       cache: 'no-store',
     });
     if (res.status === 200 || res.status === 201) {
-      // The answer is the view of the draft: its first section is step 1 (R1-59 W3).
       const view = parseDraftView(await errorOf(res));
-      return { status: 'started', firstSection: view?.form.sections[0]?.id ?? null };
+      if (view === null) return { status: 'started', step: null };
+      if (res.status === 201) return { status: 'started', step: view.form.sections[0]?.id ?? null };
+      const open = view.sections.find((section) => section.state !== 'complete');
+      return { status: 'started', step: open?.id ?? UPLOADS_STEP };
     }
     if (res.status === 401) return { status: 'unauthorized' };
     if (res.status === 409) {
