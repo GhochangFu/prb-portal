@@ -119,6 +119,9 @@ export type HttpErrorCode =
   | 'file_invalid' // 422: the body also has code and params
   | 'too_many_uploads' // 429: with Retry-After
   | 'storage_unavailable' // 503: the file store does not answer; try again later
+  // The codes of the upload declarations (R1-60).
+  | 'declaration_not_found' // 404
+  | 'declaration_outdated' // 409: the text version is not the current text version
   // The codes of the audit log view (R1-28).
   | 'audit_event_not_found' // 404
   | 'export_too_large' // 422: the body also has the limit

@@ -19,6 +19,7 @@ export type {
   ChecklistItem,
   DeclarationItemView,
   DeclarationView,
+  DraftDocument,
   DraftFile,
   DraftRuleItem,
   DraftView,
@@ -30,3 +31,20 @@ export { PLACE_MAX, parsePlace } from './place.js';
 export type { PlaceResult } from './place.js';
 export { parseSubmitBody } from './submit-body.js';
 export type { SubmitBody } from './submit-body.js';
+export {
+  DECLARATION_IDS,
+  DECLARATION_TEXTS,
+  declarationChangeOf,
+  isDeclarationId,
+  parseDeclarationBody,
+  storedDeclarationsOf,
+} from './declarations.js';
+export type {
+  DeclarationBody,
+  DeclarationChange,
+  DeclarationId,
+  DeclarationText,
+  DeclarationTexts,
+  DraftDeclarations,
+  StoredDeclaration,
+} from './declarations.js';

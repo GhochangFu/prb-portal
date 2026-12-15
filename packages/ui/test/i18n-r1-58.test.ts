@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { R1_16_KEYS } from './support/i18n-keys.js';
+import { R1_60_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -28,8 +29,8 @@ const NEW_EN: Readonly<Record<string, string>> = {
   'side.faq': 'FAQ',
 };
 const NEW = Object.keys(NEW_EN);
-/** The keys that a later item adds (R1-59, R1-16): the hash of the tree before R1-58 does not hold them. */
-const LATER = ['apply.step.preview', ...R1_16_KEYS];
+/** The keys that later items add (R1-59, R1-60, R1-16): the hash of the tree before R1-58 does not hold them. */
+const LATER = ['apply.step.preview', ...R1_60_KEYS, ...R1_16_KEYS];
 
 /** The existing keys that the new components use. */
 const USED = [

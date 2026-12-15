@@ -3,7 +3,8 @@
 // held by page.route), done, error (a browser check, and a cut upload with "Try again"), and the
 // files of a closed drive (ReadOnlyFiles); at 1280 px, at 320 px and with the text size A+ and the
 // zoom of 200 % (a viewport of half the width). In each state: no horizontal scroll and each
-// button is 48 x 48 CSS px or more.
+// button is 44 x 44 CSS px or more on a phone (a viewport under 768 px) and 24 x 24 CSS px or more on
+// a desktop (R1-60: the step is in the compact step card, revamp §6.3).
 import { GIF } from '@prb/files/test-support';
 import { t } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
@@ -26,6 +27,8 @@ import {
 } from './upload-world';
 
 const STEP = '/drives/wbp_cons_2024/apply?section=uploads';
+/** The card title of the signature (R1-60 P9, revamp §8.2). */
+const SIGNATURE = 'Full signature in longhand';
 /** 1 second after closesAt of wbp_cons_2024 (2024-04-05T23:59:59+05:30). */
 const CLOSED = '2024-04-05T18:30:00.000Z';
 
@@ -59,19 +62,22 @@ function cropDialog(page: Page, title: string): Locator {
   return page.getByRole('dialog', { name, exact: true });
 }
 
-// Each visible button of the main part and of an open dialog that is smaller than 48 x 48 CSS px.
-function smallButtons(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+/** The smallest button of a viewport (revamp §6.3): 44 px on a phone, 24 px on a desktop. */
+function minTarget(width: number): number {
+  return width < 768 ? 44 : 24;
+}
+
+// Each visible button of the main part and of an open dialog that is smaller than min x min CSS px.
+function smallButtons(page: Page, min: number): Promise<string[]> {
+  return page.evaluate((least) => {
     const roots = [document.querySelector('main'), document.querySelector('dialog[open]')];
     const small: string[] = [];
     for (const root of roots) {
       if (root === null) continue;
       for (const button of Array.from(root.querySelectorAll('button, label.rb-btn, a.rb-btn'))) {
-        // A control of the layout-A frame: TC-R1-59-19 checks it (44 x 44 px on a phone).
-        if (button.closest('.rb-hstepper') !== null) continue;
         const box = button.getBoundingClientRect();
         if (box.width === 0 && box.height === 0) continue;
-        if (box.width < 48 || box.height < 48) {
+        if (box.width < least || box.height < least) {
           const name = button.textContent.trim();
           small.push(
             `${name}: ${String(Math.round(box.width))} x ${String(Math.round(box.height))}`,
@@ -80,7 +86,7 @@ function smallButtons(page: Page): Promise<string[]> {
       }
     }
     return small;
-  });
+  }, min);
 }
 
 // axe, the horizontal scroll and the size of the buttons, in 1 state.
@@ -95,7 +101,10 @@ async function checkState(page: Page, size: Size, state: string): Promise<void> 
   expect
     .soft(await page.evaluate(findReflowProblems, size.viewport.width), `${label}: reflow`)
     .toStrictEqual([]);
-  expect.soft(await smallButtons(page), `${label}: buttons of 48 x 48`).toStrictEqual([]);
+  const min = minTarget(size.viewport.width);
+  expect
+    .soft(await smallButtons(page, min), `${label}: buttons of ${String(min)} x ${String(min)}`)
+    .toStrictEqual([]);
 }
 
 test.describe('the accessibility of the upload step', () => {
@@ -125,7 +134,7 @@ test.describe('the accessibility of the upload step', () => {
         await expect(page.locator('html')).toHaveAttribute('data-text-size', size.textSize);
       }
       const photo = field(page, 'Photograph');
-      const signature = field(page, 'Signature');
+      const signature = field(page, SIGNATURE);
 
       // Empty.
       await expect(photo).toHaveAttribute('data-state', 'empty');
@@ -140,7 +149,7 @@ test.describe('the accessibility of the upload step', () => {
       // The crop dialog of the photo and of the signature; Cancel closes each.
       for (const [title, file] of [
         ['Photograph', pngFile(1000, 1000)],
-        ['Signature', pngFile(1400, 400)],
+        [SIGNATURE, pngFile(1400, 400)],
       ] as const) {
         await field(page, title).locator('input[type="file"]').setInputFiles(file);
         const dialog = cropDialog(page, title);
@@ -194,10 +203,11 @@ test.describe('the accessibility of the upload step', () => {
 
       // Error of a cut upload, with "Try again".
       await signature.locator('input[type="file"]').setInputFiles(pngFile(1400, 400));
-      await cropDialog(page, 'Signature')
-        .getByRole('button', { name: 'Use this signature' })
-        .click();
-      const retry = signature.getByRole('button', { name: 'Try again: Signature', exact: true });
+      await cropDialog(page, SIGNATURE).getByRole('button', { name: 'Use this signature' }).click();
+      const retry = signature.getByRole('button', {
+        name: `Try again: ${SIGNATURE}`,
+        exact: true,
+      });
       await expect(retry).toBeVisible({ timeout: 30_000 });
       await expect(signature).toHaveAttribute('data-state', 'error');
       await checkState(page, size, 'error with Try again');
@@ -302,7 +312,10 @@ test.describe('the accessibility of the document fields', () => {
     await drives.cand(page, P7);
     expect((await apply.draft(page, DOCS)).status()).toBe(201);
     await upload.uploadStep(page, DOCS);
-    const admit = field(page, 'Madhyamik admit card');
+    // A document is a row of the document table (R1-60, revamp §8.6).
+    const admit = main(page)
+      .locator('table.rb-doctable tbody tr')
+      .filter({ has: page.getByRole('rowheader', { name: 'Madhyamik admit card', exact: true }) });
     const chooser = admit.locator('input[type="file"]');
     await checkState(page, size, 'empty');
 
@@ -325,13 +338,15 @@ test.describe('the accessibility of the document fields', () => {
     });
     await chooser.focus();
     await chooser.setInputFiles(pdfFile(204800));
-    await expect(admit).toHaveAttribute('data-state', 'uploading');
+    await expect(
+      admit.getByRole('progressbar', { name: 'Uploading Madhyamik admit card', exact: true }),
+    ).toBeVisible();
     await expect.poll(() => puts).toBe(1);
     // No chooser while the file goes up: the field keeps the focus.
     await expect(page.locator('[id="rb-upload-document.madhyamik_admit"]')).toBeFocused();
     await checkState(page, size, 'uploading');
     release();
-    await expect(admit).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
+    await expect(admit.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(chooser).toBeFocused();
     await expect(page.locator('#rb-apply-live')).toHaveText(/^Madhyamik admit card is saved, /);
     await checkState(page, size, 'done');

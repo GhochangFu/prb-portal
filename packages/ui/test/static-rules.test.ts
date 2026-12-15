@@ -11,6 +11,7 @@ import { STATUSES } from '../src/content/StatusBadge.js';
 import { formFixtures } from '../src/fixtures/form.js';
 import { frameFixtures } from '../src/fixtures/frame.js';
 import { layoutFixtures } from '../src/fixtures/layout.js';
+import { sampleFixtures } from '../src/fixtures/samples.js';
 import { fixtures } from '../src/fixtures/index.js';
 import { shellFixtures } from '../src/fixtures/shell.js';
 import type { FixtureMap } from '../src/fixtures/types.js';
@@ -179,7 +180,13 @@ const PARAMS: readonly Readonly<Record<string, string>>[] = [
 ];
 
 /** The maps whose fixtures the gallery also shows in Bengali. */
-const BENGALI: readonly FixtureMap[] = [shellFixtures, frameFixtures, formFixtures, layoutFixtures];
+const BENGALI: readonly FixtureMap[] = [
+  shellFixtures,
+  frameFixtures,
+  formFixtures,
+  layoutFixtures,
+  sampleFixtures,
+];
 
 describe('static rules of @prb/ui', () => {
   it('TC-R1-38-82 no fixture markup has an inline style attribute', () => {
@@ -200,9 +207,9 @@ describe('static rules of @prb/ui', () => {
       }
     }
     expect(withStyle).toEqual([]);
-    // 45 fixtures in English, and the 16 of the shell, the frame and the form and the layout-A
-    // fixtures (R1-58) also in Bengali.
-    expect(renders).toBe((45 + 16 + 8) * PARAMS.length);
+    // 49 fixtures in English, and the 16 of the shell, the frame and the form, the layout-A
+    // fixtures (R1-58) and the 4 samples (R1-60) also in Bengali.
+    expect(renders).toBe((49 + 16 + 8 + 4) * PARAMS.length);
   }, 60_000); // About 100 renders: 0.7 s alone, more than 5 s when turbo runs all packages at once.
 
   it('TC-R1-38-82 no source file writes an inline style', () => {

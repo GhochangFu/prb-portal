@@ -3,7 +3,12 @@
 // list of that drive.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DraftView, FormModel } from '@prb/application/form';
+import {
+  DECLARATION_TEXTS,
+  type DraftDeclarations,
+  type DraftView,
+  type FormModel,
+} from '@prb/application/form';
 import type { DriveListItem } from '@prb/eligibility';
 
 interface DriveFile {
@@ -13,6 +18,17 @@ interface DriveFile {
   opensAt: string;
   closesAt: string;
   rules: { form: FormModel };
+}
+
+/** The 2 upload declarations of R1-60 at the current text versions: the upload step is complete with them. */
+export function declaredBoth(): DraftDeclarations {
+  const of = (id: 'photo' | 'signature') => ({
+    textKey: DECLARATION_TEXTS[id].textKey,
+    textVersion: DECLARATION_TEXTS[id].textVersion,
+    lang: 'en' as const,
+    tickedAt: '2024-03-10T06:00:00.000Z',
+  });
+  return { photo: of('photo'), signature: of('signature') };
 }
 
 /** The parsed file drives/<code>/v1.json. */
@@ -148,6 +164,10 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
     applicant: { name: 'ANANYA MONDAL', fatherName: 'BIMAL MONDAL', motherName: 'RINA MONDAL' },
     checklist: checklistOf(code),
     declaration: declarationOf(code),
+    // R1-60 (lead decision L3): no declaration, no document of the drive, the name of P1.
+    declarations: {},
+    documents: [],
+    applicantName: 'ANANYA MONDAL',
     ...changes,
   };
 }

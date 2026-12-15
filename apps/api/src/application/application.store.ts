@@ -130,7 +130,7 @@ export async function readApplication(
     .where('candidate_id', '=', candidateId)
     .where('submitted_at', 'is not', null)
     .executeTakeFirst();
-  // The check application_submitted_check (migration 0010) sets these columns with submitted_at.
+  // The check application_submitted_check (migration 0011) sets these columns with submitted_at.
   if (
     row === undefined ||
     row.candidate_id === null ||

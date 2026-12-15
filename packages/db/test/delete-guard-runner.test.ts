@@ -348,7 +348,8 @@ describe('R1-42 the migration runner', () => {
             '0007_application_draft',
             '0008_application_file',
             '0009_audit_read_index',
-            '0010_application_submit',
+            '0010_draft_declarations',
+            '0011_application_submit',
           ],
         },
         {
@@ -359,12 +360,13 @@ describe('R1-42 the migration runner', () => {
             '0007_application_draft',
             '0008_application_file',
             '0009_audit_read_index',
-            '0010_application_submit',
+            '0010_draft_declarations',
+            '0011_application_submit',
           ],
         },
       ],
     });
-    // R1-16: the 8 submit columns of drive file 0010 are new and null in each old row.
+    // R1-16: the 8 submit columns of drive file 0011 are new and null in each old row.
     const SUBMIT_COLUMNS = [
       'config_version',
       'rules_version',

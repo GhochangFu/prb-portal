@@ -9,7 +9,7 @@ import { formatDateTime, t } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { draftView } from './apply-fixtures.js';
+import { draftView, declaredBoth } from './apply-fixtures.js';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/headers', () => ({
@@ -78,6 +78,7 @@ function complete(changes: Partial<DraftView> = {}): DraftView {
       contentType: 'image/jpeg',
       checkedAt: '2024-03-10T06:00:00.000Z',
     })),
+    declarations: declaredBoth(),
     ...changes,
   };
 }

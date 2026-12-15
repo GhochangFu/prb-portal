@@ -207,7 +207,7 @@ const KEYS: Record<string, string[]> = {
 // The triggers of a data table that are not audit triggers (R1-04: the version trigger and the
 // outbox trigger of application), in name order after the audit triggers.
 const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
-  // R1-16 (0010_application_submit, planner decision P9): no update of a submitted draft (before
+  // R1-16 (0011_application_submit, planner decision P9): no update of a submitted draft (before
   // update, for each row).
   application_draft: [
     {

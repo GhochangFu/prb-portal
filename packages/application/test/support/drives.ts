@@ -124,6 +124,37 @@ export function textDrive(): LoadedDrive {
   });
 }
 
+/** The 4 documents of `t_docs_2024` (as `apps/api/test/files-world.ts`). */
+export const DOCS = [
+  { id: 'madhyamik_admit', label: { en: 'Madhyamik admit card', bn: 'মাধ্যমিক প্রবেশপত্র' } },
+  {
+    id: 'caste_cert',
+    label: { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' },
+    requiredIf: { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
+  },
+  {
+    id: 'msp_cert',
+    label: { en: 'MSP certificate', bn: 'এমএসপি শংসাপত্র' },
+    requiredIf: { op: 'is_true', field: 'msp' },
+  },
+  {
+    id: 'exsm_cert',
+    label: { en: 'Ex-serviceman discharge certificate', bn: 'প্রাক্তন সেনাকর্মীর ডিসচার্জ শংসাপত্র' },
+    requiredIf: { op: 'eq', field: 'service_group', value: 'E' },
+    contentTypes: ['application/pdf', 'image/jpeg'],
+    minKb: 50,
+    maxKb: 500,
+  },
+];
+
+/** `t_docs_2024` of the test-case file: `wbp_cons_2024` with the 4 documents and no `uploads` key. */
+export function docsDrive(): LoadedDrive {
+  return editedDrive('wbp_cons_2024', (config) => {
+    renamed(config, 't_docs_2024');
+    rulesOf(config).documents = JSON.parse(JSON.stringify(DOCS)) as unknown;
+  });
+}
+
 interface BandJson {
   id: string;
   when?: unknown;

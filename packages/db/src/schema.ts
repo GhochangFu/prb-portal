@@ -129,7 +129,7 @@ export interface ApplicationTable {
   district: string | null;
   summary_version: ColumnType<string, never, never>;
   changed_at: ColumnType<Date, never, never>;
-  // R1-16 (lead decision L5, drive file 0010): the submit columns. Null in a row that is not
+  // R1-16 (lead decision L5, drive file 0011): the submit columns. Null in a row that is not
   // submitted. The JSON columns take JSON text and give the parsed value.
   config_version: number | null;
   rules_version: string | null;
@@ -160,7 +160,9 @@ export interface ApplicationDraftTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date, never>;
   updated_at: ColumnType<Date, Date, Date>;
-  // R1-16 (drive file 0010): the lock of a submitted draft. Both are set together, only by the
+  // R1-60 (lead decision L1, drive file 0010): the stored upload declarations.
+  declarations: ColumnType<Record<string, unknown>, string | undefined, string>; // JSON text in, object out
+  // R1-16 (drive file 0011): the lock of a submitted draft. Both are set together, only by the
   // update of the submit. upload_declarations is the place of R1-60 (planner decision P17).
   submitted_at: ColumnType<Date | null, never, Date>;
   application_id: ColumnType<string | null, never, string>;

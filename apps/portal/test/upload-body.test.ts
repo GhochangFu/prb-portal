@@ -2,10 +2,11 @@
 // The upload body keeps the markup of main (R1-59, TC-R1-59-41): the outer HTML of `.rb-uploads`
 // before and after a "Save and continue" with no file is equal to the baseline that the test
 // recorded on the unchanged tree. With R1_59_RECORD=1 the test writes the baseline and does not
-// compare.
+// compare. R1-60 (X9) recorded the baseline again: the photo and the signature are cards and a
+// document is a row of the document table (revamp §6.2 item 4, §8.1, §8.2, §8.6).
 import { readFile, writeFile } from 'node:fs/promises';
 import { URL as NodeURL, fileURLToPath } from 'node:url';
-import type { DraftFile, DraftView } from '@prb/application/form';
+import type { DraftDocument, DraftFile, DraftView } from '@prb/application/form';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,9 +54,18 @@ const DOCUMENT: DraftFile = {
   },
 };
 
+// The document as a row of the document table (R1-60, X9).
+const DOCUMENT_ROW: DraftDocument = {
+  slot: DOCUMENT.slot,
+  label: DOCUMENT.label,
+  needed: true,
+  requiredIf: null,
+  limits: DOCUMENT.limits,
+};
+
 function withDocument(): DraftView {
   const view = draftView(CODE, {});
-  return { ...view, files: [...view.files, DOCUMENT] };
+  return { ...view, files: [...view.files, DOCUMENT], documents: [DOCUMENT_ROW] };
 }
 
 // The outer HTML of the upload body, with each React id replaced by ID.

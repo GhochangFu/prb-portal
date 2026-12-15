@@ -49,10 +49,10 @@ const USED = [
   'nav.admit',
 ];
 
-/** The SHA-256 of the entries of each file on main before R1-16. */
+/** The SHA-256 of the entries of each file on main before R1-16 (main with R1-60, ba00eef). */
 const MAIN_SHA256 = {
-  en: '5baae079b0041426a3c5a76b9f2659af326ea1b1fe0189d45c8eb2afd0263e3b',
-  bn: '047442fff64c1d0f9fd4fa7c8beee5ec32bdbe64d20303cd47052eba0b91e821',
+  en: '5b2ec44533e3a1d346e706dd7b9683b89dc0ee53abb4814b14fd58834d169c06',
+  bn: '57bbd3706bbeda7265d629cc1d83e4af0eeae732c8df34872ab6e319cce65826',
 } as const;
 
 /**

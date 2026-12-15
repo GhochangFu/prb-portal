@@ -118,7 +118,7 @@ export class ApplicationSubmitService {
         if (seen === undefined) throw new CodedHttpException(404, 'draft_not_found');
         if (seen.submittedAt !== null) {
           log('application_submit_repeated');
-          return await this.drafts.submittedView(req, current, db, account.id, seen.version);
+          return await this.drafts.submittedView(req, current, db, account, seen.version);
         }
         const profile = await profileOf(this.runtime.db, account);
         const now = this.runtime.now();
@@ -142,10 +142,10 @@ export class ApplicationSubmitService {
         } catch (error) {
           if (!(error instanceof AlreadySubmitted)) throw error;
           log('application_submit_repeated');
-          return await this.drafts.submittedView(req, current, db, account.id, error.draftVersion);
+          return await this.drafts.submittedView(req, current, db, account, error.draftVersion);
         }
         log('application_submitted', { configVersion: done.configVersion });
-        return await this.drafts.submittedView(req, current, db, account.id, done.draftVersion);
+        return await this.drafts.submittedView(req, current, db, account, done.draftVersion);
       } catch (error) {
         if (error instanceof CodedHttpException) {
           this.logger.info(

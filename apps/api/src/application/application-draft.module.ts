@@ -1,13 +1,15 @@
 // The application draft of the candidate group (R1-14). The runtime and the logger come from
 // AccountCoreModule (global). The drive connections are made at their first use. The final submit
 // (R1-16) is a service of this module. The module exports only the draft service: the files of
-// the draft (R1-15) get the drive database through it.
+// the draft (R1-15) get the drive database through it. The holder of the current declaration
+// texts (R1-60) stays in the module.
 import { Module } from '@nestjs/common';
 import { ApplicationDraftController } from './application-draft.controller.js';
 import { ApplicationDraftService } from './application-draft.service.js';
 import { ApplicationSubmitService } from './application-submit.service.js';
+import { DeclarationTextsHolder } from './declaration-texts.provider.js';
 import { DriveConnectionsHolder } from './drive-connections.provider.js';
-import { DRIVE_CONNECTIONS } from './tokens.js';
+import { DECLARATION_TEXT_VERSIONS, DRIVE_CONNECTIONS } from './tokens.js';
 
 @Module({
   controllers: [ApplicationDraftController],
@@ -15,6 +17,7 @@ import { DRIVE_CONNECTIONS } from './tokens.js';
     ApplicationDraftService,
     ApplicationSubmitService,
     { provide: DRIVE_CONNECTIONS, useFactory: () => new DriveConnectionsHolder() },
+    { provide: DECLARATION_TEXT_VERSIONS, useFactory: () => new DeclarationTextsHolder() },
   ],
   exports: [ApplicationDraftService],
 })

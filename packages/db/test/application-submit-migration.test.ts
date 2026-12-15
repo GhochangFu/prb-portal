@@ -1,4 +1,4 @@
-// R1-16 drive migration 0010 (lead decision L5): the sequence of the application numbers, the
+// R1-16 drive migration 0011 (lead decision L5): the sequence of the application numbers, the
 // submit columns of application and the lock columns of application_draft. Planner decision P9: a
 // trigger refuses each update of a submitted draft. @prb/db cannot use @prb/test-world (it depends
 // on @prb/db): the world of this package gives the state A of the plan.
@@ -110,13 +110,13 @@ async function failure(promise: Promise<unknown>): Promise<{ code: unknown; cons
   return { code: record.code, constraint: record.constraint };
 }
 
-describe('R1-16 the drive migration 0010_application_submit', () => {
-  it('R1-16 L5 the migration 0010 is in the history after 0009', async () => {
+describe('R1-16 the drive migration 0011_application_submit', () => {
+  it('R1-16 L5 the migration 0011 is in the history after 0010', async () => {
     await withAdmin(world, DRIVE, async (client) => {
       const names = (await historyOf(client)).map((r) => r.name);
-      expect(names).toContain('0010_application_submit');
-      expect(names.indexOf('0010_application_submit')).toBe(
-        names.indexOf('0009_audit_read_index') + 1,
+      expect(names).toContain('0011_application_submit');
+      expect(names.indexOf('0011_application_submit')).toBe(
+        names.indexOf('0010_draft_declarations') + 1,
       );
     });
   });

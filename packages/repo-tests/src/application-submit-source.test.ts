@@ -76,7 +76,7 @@ describe('the format of the application number', () => {
       code(file).includes('padStart'),
     );
     expect(padders).toEqual(['packages/application/src/number.ts']);
-    expect(text('packages/db/migrations/drive/0010_application_submit.sql')).not.toMatch(/lpad\(/i);
+    expect(text('packages/db/migrations/drive/0011_application_submit.sql')).not.toMatch(/lpad\(/i);
     const nextval = sourcesOf('apps/api/src/application').filter((file) =>
       code(file).includes('nextval'),
     );

@@ -250,4 +250,72 @@ describe('FileUpload', () => {
     expect(thumb.querySelector('img')).not.toBeNull();
     expect(thumb.querySelector('svg')).toBeNull();
   });
+
+  it('TC-R1-60-09 (FileUpload) replaceLabel, headless and describedBy', () => {
+    // With none of the 3 props the markup does not change (the snapshot is from before R1-60).
+    const SPEC = ['PDF file', '100 KB to 300 KB'];
+    expect(
+      renderDom(<FileUpload {...BASE} spec={SPEC} state="empty" />).html,
+    ).toMatchInlineSnapshot(
+      `"<div class="rb-upload" data-state="empty"><div class="rb-upload-thumb" aria-hidden="true"><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path></svg></div><div class="rb-upload-body"><p class="rb-upload-title" id="_R_0_-title">OBC-A certificate<span class="rb-req" aria-hidden="true">*</span></p><ul class="rb-upload-spec" id="_R_0_-spec"><li>PDF file</li><li>100 KB to 300 KB</li></ul><div class="rb-actions"><label class="rb-btn rb-btn-secondary rb-btn-sm"><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line></svg>Choose file<input type="file" accept=".pdf" class="rb-sr" required="" aria-describedby="_R_0_-title _R_0_-spec"/></label></div></div></div>"`,
+    );
+    expect(
+      renderDom(<FileUpload {...BASE} spec={SPEC} state="done" file={FILE} />).html,
+    ).toMatchInlineSnapshot(
+      `"<div class="rb-upload" data-state="done"><div class="rb-upload-thumb" aria-hidden="true"><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path></svg></div><div class="rb-upload-body"><p class="rb-upload-title" id="_R_0_-title">OBC-A certificate<span class="rb-req" aria-hidden="true">*</span></p><p class="rb-upload-file"><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span>obc-a-certificate.pdf, 412 KB</span></p><ul class="rb-upload-spec" id="_R_0_-spec"><li>PDF file</li><li>100 KB to 300 KB</li></ul><div class="rb-actions"><label class="rb-btn rb-btn-secondary rb-btn-sm"><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line></svg>Replace<input type="file" accept=".pdf" class="rb-sr" aria-describedby="_R_0_-title _R_0_-spec"/></label><button type="button" class="rb-btn rb-btn-tertiary rb-btn-sm">Remove</button></div></div></div>"`,
+    );
+
+    // replaceLabel: the text of the chooser in the state done.
+    const replaced = renderDom(
+      <FileUpload
+        kind="photo"
+        title="Photograph"
+        accept="image/jpeg"
+        state="done"
+        file={FILE}
+        replaceLabel="Replace photo"
+      />,
+    ).root;
+    expect(text(one(replaced, 'input[type="file"]').closest('label'))).toBe('Replace photo');
+    const plain = renderDom(
+      <FileUpload kind="photo" title="Photograph" accept="image/jpeg" state="done" file={FILE} />,
+    ).root;
+    expect(text(one(plain, 'input[type="file"]').closest('label'))).toBe('Replace');
+    // replaceLabel has no effect in the state empty.
+    const empty = renderDom(
+      <FileUpload
+        kind="photo"
+        title="Photograph"
+        accept="image/jpeg"
+        state="empty"
+        replaceLabel="Replace photo"
+      />,
+    ).root;
+    expect(text(one(empty, 'input[type="file"]').closest('label'))).toBe('Choose photo');
+
+    // headless: the host shows the title and the rules.
+    for (const state of ['empty', 'done', 'error'] as const) {
+      const headless = renderDom(
+        <FileUpload {...BASE} spec={SPEC} state={state} file={FILE} error={ERROR} headless />,
+      ).root;
+      const title = one(headless, '.rb-upload-title');
+      expect(title.classList.contains('rb-sr'), state).toBe(true);
+      expect(text(title), state).toBe('OBC-A certificate');
+      expect(all(headless, '.rb-req'), state).toHaveLength(0);
+      expect(all(headless, '.rb-upload-spec'), state).toHaveLength(0);
+      // The chooser keeps the title in its description.
+      const ids = one(headless, 'input[type="file"]').getAttribute('aria-describedby')?.split(' ');
+      expect(ids?.[0], state).toBe(title.id);
+    }
+
+    // describedBy: more ids at the end of the description of the chooser.
+    for (const state of ['empty', 'done', 'error'] as const) {
+      const described = renderDom(
+        <FileUpload {...BASE} state={state} file={FILE} error={ERROR} describedBy="a b" />,
+      ).root;
+      const value = one(described, 'input[type="file"]').getAttribute('aria-describedby') ?? '';
+      expect(value.endsWith(' a b'), `${state}: ${value}`).toBe(true);
+      expect(value.split(' ')[0], state).toBe(one(described, '.rb-upload-title').id);
+    }
+  });
 });

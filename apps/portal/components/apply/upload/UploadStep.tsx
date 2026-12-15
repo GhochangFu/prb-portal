@@ -1,23 +1,48 @@
 'use client';
-// The upload step of the application page (R1-15, ux §5.2, Application-form.md step 4): 1 field
-// for each required file of the draft, in the order of the view. "Save and continue" checks that
-// each file is there: a missing file gives the error summary with a link to its field, and the
-// field shows the error too (Application-form.md). With each
-// file there, the page goes to the preview step (R1-16) and the live region reads upload.stepDone.
-// The uploads of the page run one after the other (useUploadQueue). R1-59
-// W6: the link of a field in the summary has the error that the field shows now (UploadField
-// onError); a field with no error now keeps its "Add: <title>" text.
-import type { DraftView } from '@prb/application/form';
-import { ErrorSummary, FormSection, formatNumber, t, type Lang } from '@prb/ui';
+// The upload step of the application page (R1-15; R1-60, revamp §6.2 item 4, §8): the R1-59 step
+// card with "Step n of N" and the saved text in its head, the warning of the 3-month photo, the
+// photo card, the signature card and the document table. The rules window opens from a card; its
+// close enables the declaration of each tab that was shown (lead decision L5). A tick saves at once
+// through the upload queue of the page (useDeclaration). "Save and continue" checks, in this order:
+// the photo file, the photo declaration, the signature file, the signature declaration and each
+// needed document. A missing file links to its field; a declaration that is not ticked links to
+// its checkbox, or to "See the rules and samples" while the checkbox is disabled (a disabled
+// checkbox cannot take the focus). No request goes out from "Save and continue"; with no problem,
+// once each tick is stored, the page goes to the preview step (R1-16) and the live region reads
+// upload.stepDone.
+// R1-59 W6: the link of a file in the summary has the error that its field shows now.
+import type { DeclarationId, DraftFile, DraftView } from '@prb/application/form';
+import { ErrorSummary, Notice, StepCard, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState, type ReactElement, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
-import { PREVIEW_STEP, sectionHref } from '../../../lib/drive-paths';
+import { PREVIEW_STEP, sectionHref, UPLOADS_STEP } from '../../../lib/drive-paths';
 import { requestSettle, useSettleOnMount } from '../ApplyLive';
+import { stepPositionOf } from '../steps';
+import { useSavedShown } from '../useSavedShown';
+import { tickedOf } from './declarations';
+import { DocumentTable } from './DocumentTable';
+import {
+  cardIdsOf,
+  cardTitleOf,
+  PictureCard,
+  rulesSamplesOf,
+  type PictureKind,
+} from './PictureCard';
+import { RulesWindow, type RulesTab } from './RulesWindow';
 import { fieldIdOf } from './slot';
-import { UploadField } from './UploadField';
+import { useDeclaration } from './useDeclaration';
 import { useUploadQueue } from './useUpload';
+
+const KINDS: readonly PictureKind[] = ['photo', 'signature'];
+
+interface StepError {
+  field: string;
+  /** The slot of a file: the link follows the error that its field shows now (W6). */
+  slot: string | undefined;
+  message: string;
+}
 
 export function UploadStep({
   lang,
@@ -27,19 +52,30 @@ export function UploadStep({
 }: {
   lang: Lang;
   view: DraftView;
-  /** With both, the head shows "Step n of N" (the `lead` of FormSection). */
+  /** The head shows "Step n of N"; the default is the place of the upload step in the view. */
   step?: number | undefined;
   total?: number | undefined;
 }): ReactElement {
   const { queue, versionOf, setVersion } = useUploadQueue(view.version);
   const router = useRouter();
+  const position = stepPositionOf(view, UPLOADS_STEP);
   // The slots that this page checked (the view of the server can come later).
   const [checked, setChecked] = useState<readonly string[]>([]);
-  const [errors, setErrors] = useState<readonly { field: string; slot: string; message: string }[]>(
-    [],
-  );
+  const [errors, setErrors] = useState<readonly StepError[]>([]);
   // The error that each field shows now (W6): the link of the field in the summary has it.
   const [current, setCurrent] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const [complete, setComplete] = useState(false);
+  // The declarations that the candidate can tick: the stored ones, and each tab of the rules
+  // window that was shown before a close. The set only grows while the page is open.
+  const [enabled, setEnabled] = useState<ReadonlySet<DeclarationId>>(
+    () => new Set(KINDS.filter((kind) => tickedOf(view, kind))),
+  );
+  const [rules, setRules] = useState<RulesTab | undefined>(undefined);
+  const declarations = {
+    photo: useDeclaration({ lang, view, id: 'photo', queue, versionOf, setVersion }),
+    signature: useDeclaration({ lang, view, id: 'signature', queue, versionOf, setVersion }),
+  };
+  const savedShown = useSavedShown(view.savedAt);
   const title = t(lang, 'upload.stepTitle');
   useDocumentTitle([title, view.names[lang]], errors.length > 0, lang);
   // A save of the last section comes here: the focus goes to the heading.
@@ -47,8 +83,8 @@ export function UploadStep({
 
   // The links of the error summary are the result of the last "Save and continue": an upload does
   // not change their count, because a change of the count gives the summary the focus (the user is
-  // in a field). Only the message of a link follows its field (W6). The field of
-  // a checked slot shows no error.
+  // in a field). Only the message of a link follows its field (W6). The field of a checked slot
+  // shows no error.
   const onChecked = useCallback((slot: string) => {
     setChecked((before) => (before.includes(slot) ? before : [...before, slot]));
   }, []);
@@ -63,74 +99,176 @@ export function UploadStep({
     });
   }, []);
 
+  const onRulesClose = useCallback((viewed: readonly RulesTab[]) => {
+    setRules(undefined);
+    setEnabled((before) =>
+      viewed.every((tab) => before.has(tab)) ? before : new Set([...before, ...viewed]),
+    );
+  }, []);
+
+  const isChecked = (file: DraftFile | undefined): boolean =>
+    file !== undefined && (file.state === 'checked' || checked.includes(file.slot));
+
+  const pictureOf = (kind: PictureKind): DraftFile | undefined =>
+    view.files.find((file) => file.slot === kind);
+
+  const missingOf = (slot: string): string | undefined =>
+    checked.includes(slot)
+      ? undefined
+      : errors.find((error) => error.field === fieldIdOf(slot))?.message;
+
+  const problems = (): StepError[] => {
+    const found: StepError[] = [];
+    for (const kind of KINDS) {
+      const file = pictureOf(kind);
+      const cardTitle = cardTitleOf(kind, lang);
+      if (file !== undefined && !isChecked(file)) {
+        found.push({
+          field: fieldIdOf(file.slot),
+          slot: file.slot,
+          message: t(lang, 'upload.missing', { title: cardTitle }),
+        });
+      }
+      if (!declarations[kind].ticked) {
+        const ids = cardIdsOf(kind);
+        found.push(
+          enabled.has(kind)
+            ? {
+                field: ids.declaration,
+                slot: undefined,
+                message: t(lang, 'upload.declaration.tick', { title: cardTitle }),
+              }
+            : {
+                field: ids.rules,
+                slot: undefined,
+                message: t(
+                  lang,
+                  kind === 'photo'
+                    ? 'upload.declaration.openPhoto'
+                    : 'upload.declaration.openSignature',
+                ),
+              },
+        );
+      }
+    }
+    for (const document of view.documents) {
+      if (!document.needed) continue;
+      const file = view.files.find((item) => item.slot === document.slot);
+      if (file?.state === 'checked' || checked.includes(document.slot)) continue;
+      found.push({
+        field: fieldIdOf(document.slot),
+        slot: document.slot,
+        message: t(lang, 'upload.missing', { title: document.label[lang] }),
+      });
+    }
+    return found;
+  };
+
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     // The old errors go first, so the error summary mounts again and takes the focus.
     flushSync(() => {
       setErrors([]);
     });
-    const missing = view.files.filter(
-      (file) => file.state !== 'checked' && !checked.includes(file.slot),
-    );
-    if (missing.length > 0) {
-      setErrors(
-        missing.map((file) => ({
-          field: fieldIdOf(file.slot),
-          slot: file.slot,
-          message: t(lang, 'upload.missing', { title: file.label[lang] }),
-        })),
-      );
+    const found = problems();
+    if (found.length > 0) {
+      setErrors(found);
       return;
     }
+    setComplete(true);
+  };
+
+  const tickError = declarations.photo.error ?? declarations.signature.error;
+  // A tick that is still saving is not stored yet (item gate): the way to the preview waits for
+  // its answer, and a failed tick stops it.
+  const pending = declarations.photo.busy || declarations.signature.busy;
+  const done = complete && !pending && tickError === undefined;
+  useEffect(() => {
+    if (!done) return;
     requestSettle(t(lang, 'upload.stepDone'));
     router.push(sectionHref(view.driveCode, PREVIEW_STEP, lang));
     router.refresh();
-  };
-
+  }, [done, router, lang, view.driveCode]);
+  useEffect(() => {
+    if (tickError !== undefined) setComplete(false);
+  }, [tickError]);
   return (
     <form id="rb-apply-form" tabIndex={-1} method="post" noValidate onSubmit={onSubmit}>
-      <ErrorSummary
-        lang={lang}
-        errors={errors.map((error) => ({
-          field: error.field,
-          message: current.get(error.slot) ?? error.message,
-        }))}
-      />
-      <FormSection
+      <StepCard
         lang={lang}
         id="rb-apply-section"
         title={title}
-        lead={
-          step === undefined || total === undefined
-            ? undefined
-            : t(lang, 'frame.stepOf', {
-                n: formatNumber(step, lang),
-                total: formatNumber(total, lang),
-              })
-        }
-        primaryLabel={t(lang, 'apply.saveContinue')}
+        step={step ?? position.step}
+        total={total ?? position.total}
+        draftSavedAt={savedShown}
       >
+        {/* Not announced: the warning is not news. */}
+        <Notice tone="danger">{t(lang, 'upload.warning.recentPhoto')}</Notice>
+        {tickError === undefined ? null : (
+          <Notice key={tickError} tone="danger" announce>
+            {tickError}
+          </Notice>
+        )}
+        <ErrorSummary
+          lang={lang}
+          errors={errors.map((error) => ({
+            field: error.field,
+            message:
+              error.slot === undefined ? error.message : (current.get(error.slot) ?? error.message),
+          }))}
+        />
         <div className="rb-uploads">
-          {view.files.map((file) => (
-            <UploadField
-              key={file.slot}
-              lang={lang}
-              driveCode={view.driveCode}
-              file={file}
-              missing={
-                checked.includes(file.slot)
-                  ? undefined
-                  : errors.find((error) => error.field === fieldIdOf(file.slot))?.message
-              }
-              queue={queue}
-              versionOf={versionOf}
-              setVersion={setVersion}
-              onChecked={onChecked}
-              onError={onError}
-            />
-          ))}
+          {KINDS.map((kind) => {
+            const file = pictureOf(kind);
+            if (file === undefined) return null;
+            const declaration = declarations[kind];
+            return (
+              <PictureCard
+                key={kind}
+                lang={lang}
+                kind={kind}
+                driveCode={view.driveCode}
+                file={file}
+                applicantName={view.applicantName}
+                missing={missingOf(file.slot)}
+                queue={queue}
+                versionOf={versionOf}
+                setVersion={setVersion}
+                onChecked={onChecked}
+                onError={onError}
+                declaration={{
+                  checked: declaration.ticked,
+                  enabled: enabled.has(kind),
+                  onChange: declaration.toggle,
+                }}
+                onOpenRules={() => {
+                  setRules(kind);
+                }}
+              />
+            );
+          })}
+          <DocumentTable
+            lang={lang}
+            view={view}
+            editable
+            missingOf={missingOf}
+            queue={queue}
+            versionOf={versionOf}
+            setVersion={setVersion}
+            onChecked={onChecked}
+            onError={onError}
+          />
         </div>
-      </FormSection>
+        {rules === undefined ? null : (
+          <RulesWindow
+            lang={lang}
+            initialTab={rules}
+            applicantName={view.applicantName}
+            samples={rulesSamplesOf(lang)}
+            onClose={onRulesClose}
+          />
+        )}
+      </StepCard>
     </form>
   );
 }

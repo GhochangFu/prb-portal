@@ -6,6 +6,7 @@
 // the row (select ... for update) and sets submitted_at and application_id. An update of the
 // values or of the version has the condition submitted_at is null; the trigger
 // application_draft_lock of the drive database is the second guard.
+import type { DraftDeclarations } from '@prb/application';
 import type { DriveDb, DriveTrx } from './drive-connections.provider.js';
 
 export interface DraftRow {
@@ -17,6 +18,8 @@ export interface DraftRow {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** The stored upload declarations (R1-60, drive file 0010). */
+  declarations: Record<string, unknown>;
   /** The time of the final submit (R1-16). null: the draft is not submitted. */
   submittedAt: Date | null;
   /** The id of the application row of the submit. null: the draft is not submitted. */
@@ -34,6 +37,7 @@ const DRAFT_COLUMNS = [
   'version',
   'created_at',
   'updated_at',
+  'declarations',
   'submitted_at',
   'application_id',
   'upload_declarations',
@@ -48,6 +52,7 @@ interface StoredDraft {
   version: number;
   created_at: Date;
   updated_at: Date;
+  declarations: Record<string, unknown>;
   submitted_at: Date | null;
   application_id: string | null;
   upload_declarations: unknown;
@@ -63,6 +68,7 @@ function draftOf(row: StoredDraft): DraftRow {
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    declarations: row.declarations,
     submittedAt: row.submitted_at,
     applicationId: row.application_id,
     uploadDeclarations: row.upload_declarations,
@@ -192,6 +198,32 @@ export async function bumpDraftVersion(
     .where('candidate_id', '=', change.candidateId)
     .where('version', '=', change.expectedVersion)
     .where('submitted_at', 'is', null)
+    .returning('version')
+    .executeTakeFirst();
+  return row?.version;
+}
+
+/** update ... set declarations, version + 1, updated_at where candidate_id = ? and version = ?
+ * (the PUT of an upload declaration, R1-60). The new version, or undefined when the stored
+ * version is not expectedVersion. */
+export async function setDraftDeclarations(
+  trx: DriveTrx,
+  change: {
+    candidateId: string;
+    expectedVersion: number;
+    declarations: DraftDeclarations;
+    now: Date;
+  },
+): Promise<number | undefined> {
+  const row = await trx
+    .updateTable('application_draft')
+    .set((eb) => ({
+      declarations: JSON.stringify(change.declarations),
+      version: eb('version', '+', 1),
+      updated_at: change.now,
+    }))
+    .where('candidate_id', '=', change.candidateId)
+    .where('version', '=', change.expectedVersion)
     .returning('version')
     .executeTakeFirst();
   return row?.version;

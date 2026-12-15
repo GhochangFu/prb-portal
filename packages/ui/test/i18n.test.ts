@@ -61,6 +61,10 @@ describe('translation files', () => {
       'shell.textNormal',
       'shell.textLarger',
       'shell.languageEnglish',
+      // R1-60: the example names of the legacy signature rule (design §9.1 S) stay in Latin
+      // letters: they show the capital and small letters of a longhand signature.
+      'upload.signature.exampleA',
+      'upload.signature.exampleB',
     ]);
     const latin = Object.entries(bn)
       .filter(([key]) => !allow.has(key))
