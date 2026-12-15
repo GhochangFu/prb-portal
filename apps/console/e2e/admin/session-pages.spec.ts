@@ -1,6 +1,7 @@
 // The session check of proxy.ts and the status pages of the console (R1-24 Task 7). The requests
 // go to the console with no browser (the fixture `request`); no redirect is followed.
 import type { APIResponse } from '@playwright/test';
+import { hasFigure } from './dashboard-pages';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, T0, UA } from './ports';
 import { STAFF_COOKIE } from './world';
@@ -131,7 +132,8 @@ test('TC-R1-24-36 the role comes from the admin group for each request', async (
   expect(dashboard.status()).toBe(403);
   const text = await dashboard.text();
   expect(text).toContain('You do not have access to this page');
-  expect(text).not.toContain('165');
+  // No figure of kpsi26 (165 applications) as a whole number: the HTML has random IDs and hashes.
+  expect(hasFigure(text, '165')).toBe(false);
   const home = await request.get('/', NO_REDIRECT);
   expect(home.status()).toBe(200);
   expect(await home.text()).not.toContain('href="/dashboard"');
