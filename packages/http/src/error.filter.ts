@@ -89,6 +89,7 @@ export type HttpErrorCode =
   // The codes of the final submit (R1-16).
   | 'section_incomplete' // 409: the body also has sections
   | 'upload_incomplete' // 409: the body also has slots
+  | 'upload_declarations_missing' // 422: the body also has declarations (R1-60 IDs)
   | 'checklist_not_ticked' // 422: the body also has items
   | 'declaration_not_ticked' // 422
   | 'place_required' // 422
@@ -133,15 +134,17 @@ export type HttpErrorCode =
 // passes its check.
 export type HttpErrorDetails = { state?: string; version?: number; limit?: number };
 
-// The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs
-// and checklist IDs. The filter writes sections only for section_incomplete, slots only for
-// upload_incomplete, rules only for not_eligible and items only for checklist_not_ticked, and
-// only the IDs of a safe form.
+// The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs,
+// checklist IDs and upload declaration IDs. The filter writes sections only for
+// section_incomplete, slots only for upload_incomplete, rules only for not_eligible, items only
+// for checklist_not_ticked and declarations only for upload_declarations_missing, and only the IDs
+// of a safe form.
 export type HttpErrorLists = {
   sections?: readonly string[];
   slots?: readonly string[];
   rules?: readonly string[];
   items?: readonly string[];
+  declarations?: readonly string[];
 };
 
 // The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.
@@ -210,6 +213,7 @@ interface ErrorBody {
   slots?: string[];
   rules?: string[];
   items?: string[];
+  declarations?: string[];
   requestId: string;
 }
 
@@ -219,6 +223,7 @@ const LIST_KEYS: Readonly<Partial<Record<HttpErrorCode, keyof HttpErrorLists>>> 
   upload_incomplete: 'slots',
   not_eligible: 'rules',
   checklist_not_ticked: 'items',
+  upload_declarations_missing: 'declarations',
 };
 
 // An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>). The rules

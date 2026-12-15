@@ -6,7 +6,9 @@
 // draft (404 draft_not_found), a submitted draft (200 with the stored result, no write), the
 // window (409 drive_not_open), the version (409 draft_changed), the profile (409
 // profile_incomplete), the form sections (409 section_incomplete), the uploads (409
-// upload_incomplete), the rules of the version of the draft (409 not_eligible), the
+// upload_incomplete), the 2 upload declarations of R1-60 (422 upload_declarations_missing: a
+// declaration that is not stored or that has an old text version; owner decision 2026-12-15:
+// R1-60 owns them), the rules of the version of the draft (409 not_eligible), the
 // checklist (400 for an ID that is not a box; 422 checklist_not_ticked), the declaration (422
 // declaration_not_ticked), the place (422 place_required, place_too_long, place_invalid).
 //
@@ -37,7 +39,10 @@ import {
   parseSubmitBody,
   profileFormValues,
   sectionStates,
+  storedDeclarationsOf,
   uploadSlotsOf,
+  DECLARATION_IDS,
+  type DraftDeclarations,
   type DraftValues,
   type DraftView,
   type SubmitBody,
@@ -63,10 +68,11 @@ import {
   nextApplicationSeq,
   type DeclarationRecord,
 } from './application.store.js';
+import { DeclarationTextsHolder } from './declaration-texts.provider.js';
 import type { DriveTrx } from './drive-connections.provider.js';
 import { lockDraft, markDraftSubmitted, readDraft } from './draft.store.js';
 import { readCheckedFiles } from './file.store.js';
-import { storedUploadDeclarations } from './upload-declarations.js';
+import { DECLARATION_TEXT_VERSIONS } from './tokens.js';
 
 // The draft was submitted before the lock: the transaction rolls back (no audit event) and the
 // answer is the stored result.
@@ -95,6 +101,7 @@ export class ApplicationSubmitService {
     @Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService,
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(DECLARATION_TEXT_VERSIONS) private readonly texts: DeclarationTextsHolder,
   ) {}
 
   /** POST submit: 200 with the submitted view. */
@@ -196,6 +203,7 @@ export class ApplicationSubmitService {
       throw new CodedHttpException(409, 'section_incomplete', { lists: { sections } });
     }
     await this.checkUploads(trx, drive, accountId, effective);
+    const declarations = this.currentDeclarations(row.declarations);
     if (result.overall !== 'eligible') {
       throw new CodedHttpException(409, 'not_eligible', {
         lists: { rules: [...result.failedRules, ...result.unknownRules] },
@@ -219,7 +227,6 @@ export class ApplicationSubmitService {
       language: parsed.language,
       tickedAt: now.toISOString(),
     };
-    const uploadDeclarations = storedUploadDeclarations(row.uploadDeclarations);
     const { snapshot } = profile;
     const applicationId = await insertApplication(trx, {
       applicationNo,
@@ -234,7 +241,7 @@ export class ApplicationSubmitService {
       place: place.place,
       declaration,
       checklist,
-      uploadDeclarations,
+      declarations,
       now,
     });
     const marked = await markDraftSubmitted(trx, {
@@ -256,7 +263,7 @@ export class ApplicationSubmitService {
         place: place.place,
         checklist,
         declaration,
-        ...(uploadDeclarations === null ? {} : { uploadDeclarations }),
+        declarations,
       },
     };
   }
@@ -279,6 +286,22 @@ export class ApplicationSubmitService {
     if (slots.length > 0) {
       throw new CodedHttpException(409, 'upload_incomplete', { lists: { slots } });
     }
+  }
+
+  // The 2 upload declarations of the draft (R1-60), each at the current text version; else 422
+  // upload_declarations_missing with the IDs in order. A copy for the application row.
+  private currentDeclarations(stored: unknown): DraftDeclarations {
+    const declarations = storedDeclarationsOf(stored);
+    const texts = this.texts.get();
+    const missing = DECLARATION_IDS.filter(
+      (id) => declarations[id]?.textVersion !== texts[id].textVersion,
+    );
+    if (missing.length > 0) {
+      throw new CodedHttpException(422, 'upload_declarations_missing', {
+        lists: { declarations: missing },
+      });
+    }
+    return declarations;
   }
 
   // The boxes of the checklist: an ID of the body that is not a box gives 400 (planner decision

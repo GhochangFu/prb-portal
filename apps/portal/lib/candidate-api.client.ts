@@ -440,6 +440,7 @@ export type SubmitResult =
   | { status: 'profile_incomplete'; missingSections: MissingSection[] }
   | { status: 'section_incomplete'; sections: string[] }
   | { status: 'upload_incomplete'; slots: string[] }
+  | { status: 'upload_declarations_missing'; declarations: string[] }
   | { status: 'checklist_not_ticked'; items: string[] }
   | {
       status: 'refused';
@@ -492,6 +493,11 @@ function submitRefusalOf(body: unknown): SubmitResult {
       return listed('sections', (sections) => ({ status: 'section_incomplete', sections }));
     case 'upload_incomplete':
       return listed('slots', (slots) => ({ status: 'upload_incomplete', slots }));
+    case 'upload_declarations_missing':
+      return listed('declarations', (declarations) => ({
+        status: 'upload_declarations_missing',
+        declarations,
+      }));
     case 'checklist_not_ticked':
       return listed('items', (items) => ({ status: 'checklist_not_ticked', items }));
     default: {

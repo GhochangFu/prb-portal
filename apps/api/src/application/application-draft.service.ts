@@ -126,6 +126,13 @@ export interface Applicant {
   motherName: string | null;
 }
 
+// A stored JSON object, or {} for another value (the view reads it with storedDeclarationsOf).
+function objectOf(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
 // The names of the personal section of a profile view.
 function applicantOf(personal: Applicant): Applicant {
   return { name: personal.name, fatherName: personal.fatherName, motherName: personal.motherName };
@@ -379,6 +386,7 @@ export class ApplicationDraftService {
           fieldValues,
           savedSections: drive.rules.form.sections.map((section) => section.id),
           updatedAt: application.submittedAt,
+          declarations: objectOf(application.declarations),
         },
         window: windowOf(drive.facts, now),
         facts,
@@ -659,7 +667,8 @@ export class ApplicationDraftService {
       fieldValues,
       savedSections: drive.rules.form.sections.map((section) => section.id),
       updatedAt: application.submittedAt,
-      declarations: (await readDraft(db, account.id))?.declarations ?? {},
+      // The copy of the upload declarations in the application row (R1-60 column of the draft).
+      declarations: objectOf(application.declarations),
     };
     return this.viewOf(req, db, account, drive, window, row, facts, applicant, {
       applicationNo: application.applicationNo,

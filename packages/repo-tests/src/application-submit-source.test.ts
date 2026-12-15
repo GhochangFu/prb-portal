@@ -89,7 +89,7 @@ describe('the format of the application number', () => {
       'apps/api/src/application/upload-declarations.ts',
     );
     for (const file of productSources()) {
-      expect(code(file), file).not.toMatch(/upload_?declarations/i);
+      expect(code(file), file).not.toMatch(/upload_?declarations(?!_missing)/i);
     }
     expect(text('packages/db/migrations/drive/0011_application_submit.sql')).not.toMatch(
       /upload_declarations/,

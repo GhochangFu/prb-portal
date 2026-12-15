@@ -3,12 +3,11 @@
 // Each query is a Kysely builder call with parameters. The JSON columns go in as JSON text. The
 // row is inserted with the state 'submitted' and the payment state 'pending'; the R1-04 trigger of
 // the table writes the summary_outbox row in the same transaction.
-import type { ApplicationColumns, FormColumns } from '@prb/application';
+import type { ApplicationColumns, DraftDeclarations, FormColumns } from '@prb/application';
 import { sql } from 'kysely';
 import { DOMICILE_COLUMN, GENDER_COLUMN } from '../drives/application-columns.js';
 import type { ProfileSnapshot } from '../drives/profile-input.js';
 import type { DriveDb, DriveTrx } from './drive-connections.provider.js';
-import type { UploadDeclaration } from './upload-declarations.js';
 
 /** The record of the ticked declaration (planner decision P3): no text. */
 export interface DeclarationRecord {
@@ -30,6 +29,8 @@ export interface ApplicationRow {
   columns: FormColumns;
   profileSnapshot: unknown;
   place: string;
+  /** The copied upload declarations of R1-60, as stored. */
+  declarations: unknown;
   submittedAt: Date;
 }
 
@@ -48,7 +49,8 @@ export interface NewApplication {
   place: string;
   declaration: DeclarationRecord;
   checklist: string[];
-  uploadDeclarations: UploadDeclaration[] | null;
+  /** The 2 upload declarations of the draft (R1-60), at the current text versions. */
+  declarations: DraftDeclarations;
   now: Date;
 }
 
@@ -94,8 +96,7 @@ export async function insertApplication(trx: DriveTrx, row: NewApplication): Pro
       place: row.place,
       declaration: JSON.stringify(row.declaration),
       checklist: JSON.stringify(row.checklist),
-      upload_declarations:
-        row.uploadDeclarations === null ? null : JSON.stringify(row.uploadDeclarations),
+      declarations: JSON.stringify(row.declarations),
       submitted_at: row.now,
     })
     .returning('id')
@@ -125,6 +126,7 @@ export async function readApplication(
       'extra_fields',
       'profile_snapshot',
       'place',
+      'declarations',
       'submitted_at',
     ])
     .where('candidate_id', '=', candidateId)
@@ -158,6 +160,7 @@ export async function readApplication(
     },
     profileSnapshot: row.profile_snapshot,
     place: row.place,
+    declarations: row.declarations,
     submittedAt: row.submitted_at,
   };
 }

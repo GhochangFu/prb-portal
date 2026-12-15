@@ -24,8 +24,6 @@ export interface DraftRow {
   submittedAt: Date | null;
   /** The id of the application row of the submit. null: the draft is not submitted. */
   applicationId: string | null;
-  /** The upload declarations of R1-60 (planner decision P17), as stored. */
-  uploadDeclarations: unknown;
 }
 
 const DRAFT_COLUMNS = [
@@ -40,7 +38,6 @@ const DRAFT_COLUMNS = [
   'declarations',
   'submitted_at',
   'application_id',
-  'upload_declarations',
 ] as const;
 
 interface StoredDraft {
@@ -55,7 +52,6 @@ interface StoredDraft {
   declarations: Record<string, unknown>;
   submitted_at: Date | null;
   application_id: string | null;
-  upload_declarations: unknown;
 }
 
 function draftOf(row: StoredDraft): DraftRow {
@@ -71,7 +67,6 @@ function draftOf(row: StoredDraft): DraftRow {
     declarations: row.declarations,
     submittedAt: row.submitted_at,
     applicationId: row.application_id,
-    uploadDeclarations: row.upload_declarations,
   };
 }
 
