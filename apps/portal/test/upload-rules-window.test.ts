@@ -288,6 +288,28 @@ describe('the rules and samples window', () => {
     expect(d.onClose).toHaveBeenCalledWith(['photo']);
   });
 
+  it('TC-R1-60-17 (window) Tab and Shift+Tab stay inside the window', () => {
+    const { page } = openWindow();
+    const doc = page.container.ownerDocument;
+    const close = doc.querySelector<HTMLButtonElement>('.rb-modal-close');
+    const shown = panelsOf(page).find((panel) => !panel.hidden);
+    expect(close).not.toBeNull();
+    expect(shown).toBeDefined();
+    // Tab on the last element goes to the first; Shift+Tab on the first goes to the last.
+    shown?.focus();
+    const tab = fireEvent.keyDown(shown as HTMLElement, { key: 'Tab' });
+    expect(tab).toBe(false);
+    expect(doc.activeElement).toBe(close);
+    const back = fireEvent.keyDown(close as HTMLElement, { key: 'Tab', shiftKey: true });
+    expect(back).toBe(false);
+    expect(doc.activeElement).toBe(shown);
+    // A Tab inside the list is the browser's own move.
+    const first = tabsOf(page)[0];
+    first?.focus();
+    expect(fireEvent.keyDown(first as HTMLElement, { key: 'Tab' })).toBe(true);
+    expect(doc.activeElement).toBe(first);
+  });
+
   it('TC-R1-60-68 (window) the window renders and acts with no console call', () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) =>
       vi.spyOn(console, name).mockImplementation(() => undefined),

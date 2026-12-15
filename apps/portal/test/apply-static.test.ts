@@ -49,6 +49,32 @@ describe('the source files of the application page', () => {
     }
   });
 
+  it('TC-R1-60-56 (static) a server file of the upload step calls no function of a client file', () => {
+    // React refuses a call of a function of a 'use client' module from a server component (the
+    // read-only view after the close is a server component): such an import is a component or a
+    // type only.
+    const client = (path: string): boolean =>
+      /^\s*['"]use client['"]/.test(readFileSync(path, 'utf8'));
+    const files = sourceFiles(UPLOAD_DIR);
+    for (const file of files.filter((path) => !client(path))) {
+      const text = readFileSync(file, 'utf8');
+      for (const match of text.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+'(\.\/[^']+)'/g)) {
+        if (match[1] !== undefined) continue;
+        const target = files.find((path) =>
+          path.replace(/\.tsx?$/, '').endsWith(match[3]?.slice(1) ?? ''),
+        );
+        if (target === undefined || !client(target)) continue;
+        const names = (match[2] ?? '')
+          .split(',')
+          .map((name) => name.trim())
+          .filter((name) => name !== '' && !name.startsWith('type '));
+        for (const name of names) {
+          expect(name, `${file} imports ${name} from ${target}`).toMatch(/^[A-Z]/);
+        }
+      }
+    }
+  });
+
   it('TC-R1-60-35 (static) no source file of the upload step has a field ID of a drive', () => {
     const files = sourceFiles(UPLOAD_DIR);
     expect(files.length).toBeGreaterThan(10);
