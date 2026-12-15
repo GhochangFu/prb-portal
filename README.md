@@ -1933,25 +1933,25 @@ same function (`checklistOf` of `@prb/application`).
 Each error body is `{ error, requestId }`. Some codes also have 1 list of IDs (the column "Extra
 key"). No body has a value of the form, of the profile or a rule text.
 
-| Code                     | Status | Extra key         | When                                                                                                    |
-| ------------------------ | ------ | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| `bad_request`            | 400    | -                 | The body form is wrong, or a `checklist` ID is not a box of this application.                           |
-| `drive_not_found`        | 404    | -                 | The drive is not a ready drive.                                                                         |
-| `draft_not_found`        | 404    | -                 | The account has no draft for this drive.                                                                |
-| `drive_not_open`         | 409    | -                 | The application window of the drive is not open.                                                        |
-| `draft_changed`          | 409    | -                 | `version` is not the stored version of the draft.                                                       |
-| `profile_incomplete`     | 409    | `missingSections` | A required section of the profile is missing, or the gender, the category or the state is not set.      |
-| `section_incomplete`     | 409    | `sections`        | A section of the form is not complete. The IDs of the sections, in order.                               |
-| `upload_incomplete`      | 409    | `slots`           | A required photo, signature or document has no checked file. The slots, in order.                       |
-| `not_eligible`           | 409    | `rules`           | The rules of the current published version do not pass. The failed rule IDs, then the unknown rule IDs. |
-| `checklist_not_ticked`   | 422    | `items`           | A box of the checklist is not ticked. The IDs of the boxes, in order.                                   |
-| `declaration_not_ticked` | 422    | -                 | `declaration` is not `true`.                                                                            |
-| `place_required`         | 422    | -                 | `place` is absent, or empty after trim.                                                                 |
-| `place_invalid`          | 422    | -                 | `place` has a control character.                                                                        |
-| `place_too_long`         | 422    | -                 | `place` has more than 50 code points (after NFC and trim).                                              |
-| `application_submitted`  | 409    | -                 | A save of a section, an upload link or an upload confirm of a submitted application (the lock).         |
-| `internal_error`         | 500    | -                 | Another error, also a drive with no free application number. No detail.                                 |
-| `drive_unavailable`      | 503    | -                 | The drive database does not answer. Try again later.                                                    |
+| Code                     | Status | Extra key         | When                                                                                               |
+| ------------------------ | ------ | ----------------- | -------------------------------------------------------------------------------------------------- |
+| `bad_request`            | 400    | -                 | The body form is wrong, or a `checklist` ID is not a box of this application.                      |
+| `drive_not_found`        | 404    | -                 | The drive is not a ready drive.                                                                    |
+| `draft_not_found`        | 404    | -                 | The account has no draft for this drive.                                                           |
+| `drive_not_open`         | 409    | -                 | The application window of the drive is not open.                                                   |
+| `draft_changed`          | 409    | -                 | `version` is not the stored version of the draft.                                                  |
+| `profile_incomplete`     | 409    | `missingSections` | A required section of the profile is missing, or the gender, the category or the state is not set. |
+| `section_incomplete`     | 409    | `sections`        | A section of the form is not complete. The IDs of the sections, in order.                          |
+| `upload_incomplete`      | 409    | `slots`           | A required photo, signature or document has no checked file. The slots, in order.                  |
+| `not_eligible`           | 409    | `rules`           | The rules of the version of the draft do not pass. The failed rule IDs, then the unknown rule IDs. |
+| `checklist_not_ticked`   | 422    | `items`           | A box of the checklist is not ticked. The IDs of the boxes, in order.                              |
+| `declaration_not_ticked` | 422    | -                 | `declaration` is not `true`.                                                                       |
+| `place_required`         | 422    | -                 | `place` is absent, or empty after trim.                                                            |
+| `place_invalid`          | 422    | -                 | `place` has a control character.                                                                   |
+| `place_too_long`         | 422    | -                 | `place` has more than 50 code points (after NFC and trim).                                         |
+| `application_submitted`  | 409    | -                 | A save of a section, an upload link or an upload confirm of a submitted application (the lock).    |
+| `internal_error`         | 500    | -                 | Another error, also a drive with no free application number. No detail.                            |
+| `drive_unavailable`      | 503    | -                 | The drive database does not answer. Try again later.                                               |
 
 The order of the checks of a submit is:
 
@@ -1973,9 +1973,11 @@ the `application` row (`state` `submitted`, `payment_state` `pending`; the trigg
 the `summary_outbox` row), marks the draft and writes 1 audit event. A refusal or a failure leaves
 no row, no outbox row and no audit row.
 
-The submit uses the **current** published version of the drive for the rules, and stores its
-`config_version` and `rules_version` (lead decision L4). The saves of R1-14 do not change: a draft
-keeps its version.
+The submit uses the version of the **draft** for the form, the rules, the checklist and the
+declaration, and stores its `config_version` and `rules_version` (owner decision of 2026-12-15,
+OQ3 (b); design §8.4). A new published version does not change a draft: the corrigendum re-check
+(R1-54) moves the drafts to the new version after the approval of a PRB admin. The window of the
+submit is the window of the current version, as for the start, the read and the save.
 
 ### The lock
 

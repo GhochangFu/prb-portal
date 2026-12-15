@@ -26,6 +26,7 @@ import {
   draftRow,
   driveEvents,
   fillDraft,
+  moveDraft,
   readDraft,
   removeAddress,
   seedVersion,
@@ -108,13 +109,20 @@ async function relogin(w: ProfileWorld, c: ApiApp, made: Cand): Promise<string> 
 }
 
 describe('the refusals of the final submit', () => {
-  it('TC-R1-16-23 rule re-check with the current published version', async () => {
+  it('TC-R1-16-23 rule re-check with the version of the draft', async () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c);
+    const p3 = await draftD4(w, c, P1, 'RAHUL DAS');
     await ageVersion2(w);
+    // Owner decision OQ3 (b): the re-check of R1-54 moves a draft to v2; then v2 checks it.
+    await moveDraft(w, DBW, p1.id, 2);
     await refused(w, p1, () => submit(c, p1.cookie, DBW, B0(p1.version)), 409, 'not_eligible', {
       rules: ['age'],
     });
+    // A draft that is still on v1 is checked with v1: 200, the row has config_version 1.
+    const ok = await submit(c, p3.cookie, DBW, B0(p3.version));
+    expect(ok.status, ok.text).toBe(200);
+    expect(await applicationOf(w, DBW, p3.id)).toMatchObject({ config_version: 1 });
   });
 
   it('TC-R1-16-24 a form section is not complete', async () => {
@@ -342,10 +350,12 @@ describe('the refusals of the final submit', () => {
     const none = await cand(w, c, P1);
     await refused(w, none, () => submit(c, none.cookie, DBW, B0(1)), 404, 'draft_not_found');
     // No signature with the v2 of TC-R1-16-23: upload_incomplete; v2 with checklist []:
-    // not_eligible.
+    // not_eligible. The re-check of R1-54 moves both drafts to v2 (owner decision OQ3 (b)).
     const f = await draftOf(w, c, { signature: false });
     const g = await draftD4(w, c);
     await ageVersion2(w);
+    await moveDraft(w, DBW, f.id, 2);
+    await moveDraft(w, DBW, g.id, 2);
     await refused(w, f, () => submit(c, f.cookie, DBW, B0(f.version)), 409, 'upload_incomplete', {
       slots: ['signature'],
     });

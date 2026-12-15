@@ -19,6 +19,7 @@ import {
   driveChanges,
   driveEvents,
   driveRows,
+  moveDraft,
   readDraft,
   seedVersion,
   setAccountName,
@@ -158,11 +159,12 @@ describe('the final submit', () => {
     expect((read.applicant as Row).name).toBe('ANANYA MONDAL');
   });
 
-  it('TC-R1-16-22 the configuration version that checked it', async () => {
+  it('TC-R1-16-22 the configuration version of the draft checks it', async () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c);
     const p3 = await draftD4(w, c, P1, 'RAHUL DAS');
-    // A second account with no v2 first.
+    const p4 = await draftD4(w, c, P1, 'MITA ROY');
+    // An account with no v2 first.
     expectOk(await submit(c, p3.cookie, DBW, B0(p3.version)));
     await seedVersion(w, {
       code: DBW,
@@ -174,14 +176,23 @@ describe('the final submit', () => {
         field.help = { en: 'The year of the Class X examination.', bn: 'দশম শ্রেণির পরীক্ষার বছর।' };
       },
     });
+    // Owner decision OQ3 (b): a published v2 does not change a draft of v1 before the corrigendum
+    // re-check (design §8.4). The draft of v1 is checked and stored with v1.
     expectOk(await submit(c, p1.cookie, DBW, B0(p1.version)));
     expect(await applicationOf(w, DBW, p1.id)).toMatchObject({
-      config_version: 2,
-      rules_version: 'wbp_cons_2024.v2',
+      config_version: 1,
+      rules_version: 'wbp_cons_2024.v1',
     });
     expect(await applicationOf(w, DBW, p3.id)).toMatchObject({
       config_version: 1,
       rules_version: 'wbp_cons_2024.v1',
+    });
+    // A draft that the re-check moved to v2 is checked and stored with v2.
+    await moveDraft(w, DBW, p4.id, 2);
+    expectOk(await submit(c, p4.cookie, DBW, B0(p4.version)));
+    expect(await applicationOf(w, DBW, p4.id)).toMatchObject({
+      config_version: 2,
+      rules_version: 'wbp_cons_2024.v2',
     });
   });
 

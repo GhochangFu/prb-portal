@@ -214,6 +214,23 @@ export async function applicationOf(
   });
 }
 
+/** Moves the draft of an account to a version of the drive, as the corrigendum re-check of R1-54
+ *  will do (a test change as the superuser; owner decision OQ3 (b)). */
+export async function moveDraft(
+  w: ProfileWorld,
+  code: string,
+  accountId: string,
+  version: number,
+): Promise<void> {
+  await w.pg.guardOff(driveDb(code), async (c) => {
+    const result = await c.query(
+      'update public.application_draft set config_version = $2, rules_version = $3 where candidate_id = $1',
+      [accountId, version, `${code}.v${String(version)}`],
+    );
+    if (result.rowCount !== 1) throw new Error('no draft');
+  });
+}
+
 /** P1i: the profile of the account has no address (a test change as the superuser). The function
  *  of the result puts the address back. */
 export async function removeAddress(
