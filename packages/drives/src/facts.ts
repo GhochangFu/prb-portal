@@ -3,6 +3,7 @@ import { childPath, echo, keyPath } from './errors.js';
 import type { ErrorList } from './errors.js';
 import { isIsoDate, parseIstDateTime } from './datetime.js';
 import type { Json } from './json.js';
+import { checkPreview } from './preview.js';
 import { checkSeats } from './seat-matrix.js';
 import { checkUploads } from './uploads.js';
 import type { DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
@@ -39,6 +40,8 @@ const ROOT_KEYS = [
   'uploads',
   'posts',
   'seatMatrix',
+  'previewChecklist',
+  'declaration',
   'rules',
 ];
 const NAME_KEYS = ['en', 'bn'];
@@ -381,6 +384,7 @@ export function checkFacts(
   const esahaj = checkEsahaj(root, errors);
   const uploads = checkUploads(root, errors);
   const seats = checkSeats(root, errors);
+  const preview = checkPreview(root, errors);
   if (root.rules === undefined) {
     errors.add('rules', 'missing');
   }
@@ -418,6 +422,8 @@ export function checkFacts(
     uploads,
     posts: seats.posts,
     seatMatrix: seats.seatMatrix,
+    previewChecklist: preview.previewChecklist,
+    declaration: preview.declaration,
   };
   return { driveCode, version, esahaj, uploads, facts };
 }

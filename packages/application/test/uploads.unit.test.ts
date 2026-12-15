@@ -175,6 +175,7 @@ describe('the files of the view', () => {
       profile,
       birthDate: '1995-06-15',
       files,
+      applicant: { name: 'ANANYA MONDAL', fatherName: null, motherName: null },
       applicantName: 'ANANYA MONDAL',
     });
   }

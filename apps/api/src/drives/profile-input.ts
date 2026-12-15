@@ -1,16 +1,42 @@
 // The profile input of the eligibility of a drive (R1-13; R1-14 planner decision P14): the 4 values
 // and the complete sections of the profile view of an account. The drive list and the application
-// draft use it. No other value of the profile goes on. The Aadhaar number is not decrypted.
+// draft use it. The Aadhaar number is not decrypted.
+//
+// The profile snapshot of the final submit (R1-16 planner decision P7): the profile view of the
+// same read without the Aadhaar value and without the complete sections. The application draft
+// also takes the names of the applicant from it.
 import type { CandidateAccount } from '@prb/accounts';
 import type { ProfileInput } from '@prb/eligibility';
-import { buildProfileView, readAddressMasters, readProfileRow } from '@prb/profile';
+import {
+  buildProfileView,
+  highestEducationLevel,
+  readAddressMasters,
+  readProfileRow,
+  type ProfileView,
+} from '@prb/profile';
 import type { AccountRuntime } from '../account/account.runtime.js';
 
-/** `db`: prb_central as prb_app (the pool of the account runtime). */
-export async function profileInputOf(
+/** The copy of the profile in a submitted application (P7): no Aadhaar value. */
+export interface ProfileSnapshot {
+  profileVersion: number;
+  personal: ProfileView['personal'];
+  contact: ProfileView['contact'];
+  address: ProfileView['address'];
+  education: ProfileView['education'];
+  languages: ProfileView['languages'];
+}
+
+/** The highest education level of a snapshot (the column education_level), else null. */
+export function educationLevelOf(snapshot: ProfileSnapshot): string | null {
+  return highestEducationLevel(snapshot.education);
+}
+
+/** The eligibility input and the snapshot of 1 read of the profile. `db`: prb_central as prb_app
+ *  (the pool of the account runtime). */
+export async function profileOf(
   db: AccountRuntime['db'],
   account: CandidateAccount,
-): Promise<ProfileInput> {
+): Promise<{ input: ProfileInput; snapshot: ProfileSnapshot }> {
   const row = await readProfileRow(db, account.id);
   const permanent = row?.permanent ?? null;
   const communication = row?.communication ?? null;
@@ -28,10 +54,28 @@ export async function profileInputOf(
     aadhaar: null,
   });
   return {
-    dateOfBirth: view.personal.dateOfBirth,
-    gender: view.personal.gender,
-    category: view.personal.category,
-    permanentStateCode: view.address?.permanent.state.code ?? null,
-    completeSections: view.completeSections,
+    input: {
+      dateOfBirth: view.personal.dateOfBirth,
+      gender: view.personal.gender,
+      category: view.personal.category,
+      permanentStateCode: view.address?.permanent.state.code ?? null,
+      completeSections: view.completeSections,
+    },
+    snapshot: {
+      profileVersion: view.version,
+      personal: view.personal,
+      contact: view.contact,
+      address: view.address,
+      education: view.education,
+      languages: view.languages,
+    },
   };
+}
+
+/** The eligibility input only. `db`: prb_central as prb_app (the pool of the account runtime). */
+export async function profileInputOf(
+  db: AccountRuntime['db'],
+  account: CandidateAccount,
+): Promise<ProfileInput> {
+  return (await profileOf(db, account)).input;
 }

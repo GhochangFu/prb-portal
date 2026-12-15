@@ -253,7 +253,7 @@ describe('the upload step', () => {
     expect(
       view.getByRole('heading', { level: 2, name: 'Photo, signature and documents' }),
     ).toBeTruthy();
-    // Each file checked: the notice of P17, no error.
+    // Each file checked: the page goes to the preview step (R1-16 Task 9), no error.
     cleanup();
     const done = show({
       ...checkedView(4, ['photo', 'signature', DOCUMENT.slot]),
@@ -262,7 +262,7 @@ describe('the upload step', () => {
     const doneForm = done.container.querySelector('form');
     if (doneForm === null) throw new Error('no form');
     fireEvent.submit(doneForm);
-    expect(done.getByText('All photo, signature and document uploads are saved.')).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith('/drives/wbp_cons_2024/apply?section=preview');
     expect(done.container.querySelector('.rb-errsum')).toBeNull();
     for (const slot of ['photo', 'signature', DOCUMENT.slot]) {
       const field = upload(done.container, slot);

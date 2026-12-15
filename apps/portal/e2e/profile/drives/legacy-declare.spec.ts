@@ -321,18 +321,14 @@ test.describe('R1-60 the upload declarations', () => {
     ]);
     expect(api, '(c) no request').toEqual([]);
 
-    // (d) D3F with both ticked
+    // (d) D3F with both ticked: the step is done and the page goes to the preview (R1-16)
     await context.clearCookies();
     await draftD3F(page, drives, apply, upload);
     expect((await tickByApi(page, 'photo')).status()).toBe(200);
     expect((await tickByApi(page, 'signature')).status()).toBe(200);
     await openStep(page);
     await save.click();
-    await expect(
-      stepCard(page).locator('.rb-notice', {
-        hasText: 'All photo, signature and document uploads are saved.',
-      }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/[?&]section=preview(&|$)/);
     await expect(summary).toHaveCount(0);
   });
 

@@ -2,19 +2,22 @@
 // L11): it reads the draft, and with no draft the drive list item. A draft of an open drive shows
 // the form of its current section, or the upload step (R1-15), and the eligibility check; after
 // the last date the stored answers and the checked files show with no control.
-import type { DraftView } from '@prb/application/form';
+import { checklistDigestOf, type DraftView } from '@prb/application/form';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import { Notice, formatDateTime, t, type Lang } from '@prb/ui';
+import { formatDateTime, t, type Lang } from '@prb/ui';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDraft, loadDrives } from '../../lib/candidate-api.server';
-import { UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
+import { PREVIEW_STEP, UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
 import { ApplyLive } from './ApplyLive';
+import { ClosedNotice } from './ClosedNotice';
 import { DocumentTitle } from './DocumentTitle';
 import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
+import { PreviewStep } from './preview/PreviewStep';
+import { SubmittedScreen } from './preview/SubmittedScreen';
 import { ReadOnlyAnswers } from './ReadOnlyAnswers';
 import { SectionForm } from './SectionForm';
 import { stepPositionOf } from './steps';
@@ -62,25 +65,36 @@ export function ApplyScreen({
   view: DraftView;
   sectionParam: string | undefined;
 }): ReactElement {
+  // A submitted application: the same page for each URL (R1-16 planner decision P13).
+  if (view.state === 'submitted') return <SubmittedScreen lang={lang} view={view} />;
   const current = currentSectionOf(view, sectionParam);
   const section = view.form.sections.find((item) => item.id === current);
   const title =
-    current === UPLOADS_STEP ? t(lang, 'upload.stepTitle') : (section?.title[lang] ?? '');
+    current === UPLOADS_STEP
+      ? t(lang, 'upload.stepTitle')
+      : current === PREVIEW_STEP
+        ? t(lang, 'apply.step.preview')
+        : (section?.title[lang] ?? '');
   if (view.window !== 'open') {
     return (
       <ApplyFrame lang={lang} view={view} current={current} eligibility={[]}>
-        <DocumentTitle parts={[title, view.names[lang]]} />
-        <Notice tone="info">
-          {view.window === 'upcoming'
-            ? t(lang, 'apply.notOpen')
-            : t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) })}
-        </Notice>
-        <ReadOnlyAnswers
-          lang={lang}
-          view={view}
-          sections={view.form.sections.map((item) => item.id)}
-        />
-        <ReadOnlyFiles lang={lang} view={view} />
+        {/* The live region stays: after a refusal drive_not_open the notice takes the focus. */}
+        <ApplyLive>
+          <DocumentTitle parts={[title, view.names[lang]]} />
+          <ClosedNotice
+            text={
+              view.window === 'upcoming'
+                ? t(lang, 'apply.notOpen')
+                : t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) })
+            }
+          />
+          <ReadOnlyAnswers
+            lang={lang}
+            view={view}
+            sections={view.form.sections.map((item) => item.id)}
+          />
+          <ReadOnlyFiles lang={lang} view={view} />
+        </ApplyLive>
       </ApplyFrame>
     );
   }
@@ -93,7 +107,17 @@ export function ApplyScreen({
   return (
     <ApplyFrame lang={lang} view={view} current={current} eligibility={rows}>
       <ApplyLive>
-        {current === UPLOADS_STEP ? (
+        {current === PREVIEW_STEP ? (
+          <PreviewStep
+            // A new version or new values of the boxes (profile_changed) mount the preview again:
+            // no box stays ticked.
+            key={`preview:${String(view.version)}:${checklistDigestOf(view)}`}
+            lang={lang}
+            view={view}
+            step={position.step}
+            total={position.total}
+          />
+        ) : current === UPLOADS_STEP ? (
           <UploadStep
             key={current}
             lang={lang}

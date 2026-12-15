@@ -7,16 +7,18 @@
 // the photo file, the photo declaration, the signature file, the signature declaration and each
 // needed document. A missing file links to its field; a declaration that is not ticked links to
 // its checkbox, or to "See the rules and samples" while the checkbox is disabled (a disabled
-// checkbox cannot take the focus). No request goes out from "Save and continue"; with no problem
-// the step shows the notice upload.stepDone and stays (R1-15 P17: R1-16 adds the next step).
+// checkbox cannot take the focus). No request goes out from "Save and continue"; with no problem,
+// once each tick is stored, the page goes to the preview step (R1-16) and the live region reads
+// upload.stepDone.
 // R1-59 W6: the link of a file in the summary has the error that its field shows now.
 import type { DeclarationId, DraftFile, DraftView } from '@prb/application/form';
 import { ErrorSummary, Notice, StepCard, t, type Lang } from '@prb/ui';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
-import { UPLOADS_STEP } from '../../../lib/drive-paths';
-import { useAnnounce, useSettleOnMount } from '../ApplyLive';
+import { PREVIEW_STEP, sectionHref, UPLOADS_STEP } from '../../../lib/drive-paths';
+import { requestSettle, useSettleOnMount } from '../ApplyLive';
 import { stepPositionOf } from '../steps';
 import { useSavedShown } from '../useSavedShown';
 import { tickedOf } from './declarations';
@@ -55,7 +57,7 @@ export function UploadStep({
   total?: number | undefined;
 }): ReactElement {
   const { queue, versionOf, setVersion } = useUploadQueue(view.version);
-  const announce = useAnnounce();
+  const router = useRouter();
   const position = stepPositionOf(view, UPLOADS_STEP);
   // The slots that this page checked (the view of the server can come later).
   const [checked, setChecked] = useState<readonly string[]>([]);
@@ -167,7 +169,6 @@ export function UploadStep({
     // The old errors go first, so the error summary mounts again and takes the focus.
     flushSync(() => {
       setErrors([]);
-      setComplete(false);
     });
     const found = problems();
     if (found.length > 0) {
@@ -178,13 +179,16 @@ export function UploadStep({
   };
 
   const tickError = declarations.photo.error ?? declarations.signature.error;
-  // A tick that is still saving is not stored yet (item gate): the "saved" notice waits for its
-  // answer, and a failed tick takes the notice away.
+  // A tick that is still saving is not stored yet (item gate): the way to the preview waits for
+  // its answer, and a failed tick stops it.
   const pending = declarations.photo.busy || declarations.signature.busy;
   const done = complete && !pending && tickError === undefined;
   useEffect(() => {
-    if (done) announce(t(lang, 'upload.stepDone'));
-  }, [done, announce, lang]);
+    if (!done) return;
+    requestSettle(t(lang, 'upload.stepDone'));
+    router.push(sectionHref(view.driveCode, PREVIEW_STEP, lang));
+    router.refresh();
+  }, [done, router, lang, view.driveCode]);
   useEffect(() => {
     if (tickError !== undefined) setComplete(false);
   }, [tickError]);
@@ -205,7 +209,6 @@ export function UploadStep({
             {tickError}
           </Notice>
         )}
-        {done ? <Notice tone="success">{t(lang, 'upload.stepDone')}</Notice> : null}
         <ErrorSummary
           lang={lang}
           errors={errors.map((error) => ({

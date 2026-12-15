@@ -244,8 +244,10 @@ describe('command line tool', () => {
 
   it('TC-R1-03-31 migrate names the audit trigger problems of the failed drive, with no secret', async () => {
     await world.drives('drive_a');
+    // R1-16 (review fix 6): 'user', not 'all': the system triggers of the foreign key of
+    // application_draft can be turned off only by a superuser.
     const dir = await testFolder('drive', {
-      '9208_test_disable': 'alter table application disable trigger all',
+      '9208_test_disable': 'alter table application disable trigger user',
     });
     const io = recordIo();
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl, PRB_APP_PASSWORD: APP_PASSWORD };

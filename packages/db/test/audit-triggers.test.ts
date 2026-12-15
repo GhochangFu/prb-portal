@@ -207,6 +207,25 @@ const KEYS: Record<string, string[]> = {
 // The triggers of a data table that are not audit triggers (R1-04: the version trigger and the
 // outbox trigger of application), in name order after the audit triggers.
 const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
+  // R1-16 (0011_application_submit, planner decision P9): no update of a submitted draft (before
+  // update, for each row).
+  application_draft: [
+    {
+      name: 'application_draft_lock',
+      enabled: 'O',
+      type: 19,
+      row: true,
+      before: true,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'application_draft_lock',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
   application: [
     {
       name: 'summary_outbox',
@@ -347,12 +366,15 @@ function expectDataTriggers(
   expect(
     triggers.filter((t) => t.table === table),
     `${label} ${table}`,
-  ).toEqual([
-    { table, ...GUARD_TRIGGER },
-    ...(NO_ROW_AUDIT.has(table) ? [] : [{ table, ...ROW_TRIGGER, args: key }]),
-    { table, ...TRUNCATE_TRIGGER },
-    ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
-  ]);
+  ).toEqual(
+    // In the order of the query: by name (collate "C").
+    [
+      { table, ...GUARD_TRIGGER },
+      ...(NO_ROW_AUDIT.has(table) ? [] : [{ table, ...ROW_TRIGGER, args: key }]),
+      { table, ...TRUNCATE_TRIGGER },
+      ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
+    ].sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)),
+  );
 }
 
 // The 3 triggers of an audit table: [name, enabled, tgtype, function, arguments].
@@ -768,10 +790,12 @@ describe('the data triggers', () => {
     await insertAsAdmin('A-0001', 'A-0002');
     const before = await maxChangeId(DRIVE);
 
-    // R1-42: a migration file sets the audit context before it truncates a data table.
+    // R1-42: a migration file sets the audit context before it truncates a data table. R1-16
+    // (review fix 6): application_draft has a foreign key to application, so the statement also
+    // names application_draft.
     const dir = await testFolder('drive', {
       '9207_test_truncate':
-        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application",
+        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application, application_draft",
     });
     expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
 
@@ -913,8 +937,10 @@ describe('the data triggers', () => {
 
   it('TC-R1-03-31 a migration that turns off the audit trigger of a data table fails', async () => {
     await world.drives('drive_a', 'drive_b');
+    // R1-16 (review fix 6): the foreign key of application_draft adds system triggers to
+    // application, which only a superuser can turn off; 'user' turns off each other trigger.
     const driveDir = await testFolder('drive', {
-      '9208_test_disable': 'alter table application disable trigger all',
+      '9208_test_disable': 'alter table application disable trigger user',
     });
     const result = await migrateAllDrives(opts(driveDir));
     expect(result).toMatchObject({

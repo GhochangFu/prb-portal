@@ -349,6 +349,7 @@ describe('R1-42 the migration runner', () => {
             '0008_application_file',
             '0009_audit_read_index',
             '0010_draft_declarations',
+            '0011_application_submit',
           ],
         },
         {
@@ -360,11 +361,31 @@ describe('R1-42 the migration runner', () => {
             '0008_application_file',
             '0009_audit_read_index',
             '0010_draft_declarations',
+            '0011_application_submit',
           ],
         },
       ],
     });
-    expect(await data()).toEqual(rowsBefore);
+    // R1-16: the 8 submit columns of drive file 0011 are new and null in each old row.
+    const SUBMIT_COLUMNS = [
+      'config_version',
+      'rules_version',
+      'profile_snapshot',
+      'place',
+      'declaration',
+      'checklist',
+      'declarations',
+      'submitted_at',
+    ];
+    const rowsAfter = (await data()) as Record<string, unknown>[];
+    for (const row of rowsAfter) {
+      expect(SUBMIT_COLUMNS.map((name) => row[name])).toEqual(SUBMIT_COLUMNS.map(() => null));
+    }
+    expect(
+      rowsAfter.map((row) =>
+        Object.fromEntries(Object.entries(row).filter(([name]) => !SUBMIT_COLUMNS.includes(name))),
+      ),
+    ).toEqual(rowsBefore);
     for (const database of [CENTRAL, DRIVE_A]) {
       const ops = (await changesAfter(database, before[database] ?? '0')).map((r) => r.operation);
       expect(ops.filter((op) => op === 'DELETE' || op === 'TRUNCATE')).toEqual([]);

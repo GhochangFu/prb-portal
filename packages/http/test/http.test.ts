@@ -249,6 +249,59 @@ describe('@prb/http', () => {
     expect(other.sent.body).toStrictEqual({ error: 'not_eligible', requestId: 'req-2' });
   });
 
+  it('R1-16 P12 (filter) the list key of each submit code, and only the IDs of a safe form', () => {
+    const filter = new SafeErrorFilter(
+      createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
+    );
+    const cases: [
+      number,
+      HttpErrorCode,
+      'sections' | 'slots' | 'rules' | 'items' | 'declarations',
+      string[],
+    ][] = [
+      [409, 'section_incomplete', 'sections', ['education', 'Service']],
+      [
+        409,
+        'upload_incomplete',
+        'slots',
+        ['signature', 'document.caste_cert', 'document.Caste_Cert'],
+      ],
+      [409, 'not_eligible', 'rules', ['age', 'min_service', 'F1']],
+      [422, 'checklist_not_ticked', 'items', ['name', 'photo']],
+      // TC-R1-16-65: the upload declarations of R1-60 that are missing or have an old text.
+      [422, 'upload_declarations_missing', 'declarations', ['photo', 'signature']],
+    ];
+    for (const [status, code, key, ids] of cases) {
+      const { host, sent } = hostOf('req-1');
+      filter.catch(
+        new CodedHttpException(status, code, { lists: { [key]: [...ids, 'Bad Text', ''] } }),
+        host,
+      );
+      expect(sent.status).toBe(status);
+      expect(sent.body).toStrictEqual({ error: code, [key]: ids, requestId: 'req-1' });
+    }
+    // Another code has no list, also when the exception has one.
+    const other = hostOf('req-2');
+    filter.catch(
+      new CodedHttpException(409, 'drive_not_open', { lists: { sections: ['a'] } }),
+      other.host,
+    );
+    expect(other.sent.body).toStrictEqual({ error: 'drive_not_open', requestId: 'req-2' });
+    // The other submit codes have only error and requestId.
+    for (const [status, code] of [
+      [422, 'declaration_not_ticked'],
+      [422, 'place_required'],
+      [422, 'place_too_long'],
+      [422, 'place_invalid'],
+      [409, 'application_submitted'],
+    ] as const) {
+      const { host, sent } = hostOf('req-3');
+      filter.catch(new CodedHttpException(status, code), host);
+      expect(sent.status).toBe(status);
+      expect(sent.body).toStrictEqual({ error: code, requestId: 'req-3' });
+    }
+  });
+
   it('TC-R1-14-30 (filter) the other new codes give only error and requestId with their status', () => {
     const filter = new SafeErrorFilter(
       createLogger({ logLevel: 'info', base: {} }, new LogCapture()),

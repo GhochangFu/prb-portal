@@ -94,13 +94,16 @@ describe('R1-60 the column declarations of application_draft', () => {
     });
   });
 
-  it('TC-R1-60-45 (migration) the history has 0010_draft_declarations as the last name', async () => {
+  it('TC-R1-60-45 (migration) the history has 0010_draft_declarations after 0009 (R1-16 adds 0011)', async () => {
     await withAdmin(world, DRIVE, async (client) => {
       const names = (await historyOf(client)).map((r) => r.name);
       expect(names.indexOf('0010_draft_declarations')).toBe(
         names.indexOf('0009_audit_read_index') + 1,
       );
-      expect(names.at(-1)).toBe('0010_draft_declarations');
+      expect(names.slice(names.indexOf('0010_draft_declarations'))).toEqual([
+        '0010_draft_declarations',
+        '0011_application_submit',
+      ]);
     });
   });
 

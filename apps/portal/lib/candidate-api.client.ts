@@ -176,6 +176,7 @@ export type DraftSaveResult =
   | { status: 'changed' } // 409 draft_changed
   | { status: 'closed' } // 409 drive_not_open
   | { status: 'profile_incomplete'; missingSections: MissingSection[] } // 409 profile_incomplete
+  | { status: 'submitted' } // 409 application_submitted (R1-16 lead decision L7)
   | { status: 'unauthorized' }
   | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
   | { status: 'failed' };
@@ -237,6 +238,7 @@ export async function saveDraftSection(
     if (res.status === 409 && isObject(answer)) {
       if (answer.error === 'draft_changed') return { status: 'changed' };
       if (answer.error === 'drive_not_open') return { status: 'closed' };
+      if (answer.error === 'application_submitted') return { status: 'submitted' };
       if (answer.error === 'profile_incomplete') {
         return { status: 'profile_incomplete', missingSections: missingSectionsOf(answer) };
       }
@@ -262,7 +264,12 @@ export type UploadLinkResult =
   | { status: 'invalid'; code: string; params: Record<string, unknown> } // 422 file_invalid
   | {
       status: 'refused';
-      code: 'drive_not_open' | 'document_not_needed' | 'too_many_uploads' | 'slot_not_found';
+      code:
+        | 'drive_not_open'
+        | 'document_not_needed'
+        | 'too_many_uploads'
+        | 'slot_not_found'
+        | 'application_submitted';
     }
   | { status: 'unauthorized' }
   | { status: 'unavailable' } // 503 storage_unavailable or drive_unavailable
@@ -272,7 +279,10 @@ export type UploadLinkResult =
 export type UploadConfirmResult =
   | { status: 'ok'; view: DraftView }
   | { status: 'invalid'; code: string; params: Record<string, unknown> }
-  | { status: 'refused'; code: 'draft_changed' | 'drive_not_open' | 'upload_expired' }
+  | {
+      status: 'refused';
+      code: 'draft_changed' | 'drive_not_open' | 'upload_expired' | 'application_submitted';
+    }
   | { status: 'unauthorized' }
   | { status: 'unavailable' }
   | { status: 'network' } // the request did not get an answer
@@ -283,8 +293,14 @@ const LINK_REFUSALS = [
   'document_not_needed',
   'too_many_uploads',
   'slot_not_found',
+  'application_submitted',
 ] as const;
-const CONFIRM_REFUSALS = ['draft_changed', 'drive_not_open', 'upload_expired'] as const;
+const CONFIRM_REFUSALS = [
+  'draft_changed',
+  'drive_not_open',
+  'upload_expired',
+  'application_submitted',
+] as const;
 
 function isUploadLink(value: unknown): value is UploadLink {
   if (!isObject(value) || !isObject(value.headers)) return false;
@@ -416,6 +432,122 @@ export async function loadFileLink(driveCode: string, slot: string): Promise<str
     return isObject(answer) && typeof answer.url === 'string' ? answer.url : undefined;
   } catch {
     return undefined;
+  }
+}
+
+export type SubmitResult =
+  | { status: 'submitted'; view: DraftView }
+  | { status: 'profile_incomplete'; missingSections: MissingSection[] }
+  | { status: 'section_incomplete'; sections: string[] }
+  | { status: 'upload_incomplete'; slots: string[] }
+  | { status: 'upload_declarations_missing'; declarations: string[] }
+  | { status: 'checklist_not_ticked'; items: string[] }
+  | {
+      status: 'refused';
+      code:
+        | 'drive_not_open'
+        | 'draft_changed'
+        | 'profile_changed'
+        | 'not_eligible'
+        | 'declaration_not_ticked'
+        | 'place_required'
+        | 'place_too_long'
+        | 'place_invalid';
+    }
+  | { status: 'unauthorized' }
+  | { status: 'unavailable' } // 503 drive_unavailable
+  | { status: 'failed' };
+
+const SUBMIT_REFUSALS = [
+  'drive_not_open',
+  'draft_changed',
+  'profile_changed',
+  'not_eligible',
+  'declaration_not_ticked',
+  'place_required',
+  'place_too_long',
+  'place_invalid',
+] as const;
+
+/** The list of texts of a key of a body, or undefined when it is not a list of texts. */
+function textsOf(body: Readonly<Record<string, unknown>>, key: string): string[] | undefined {
+  const list: unknown = body[key];
+  if (!Array.isArray(list)) return undefined;
+  const items: unknown[] = list;
+  return items.every((item): item is string => typeof item === 'string') ? items : undefined;
+}
+
+// The result of a 409 or 422 body of the submit. A list key that is not a list of texts gives
+// failed.
+function submitRefusalOf(body: unknown): SubmitResult {
+  if (!isObject(body)) return { status: 'failed' };
+  const listed = (key: string, make: (items: string[]) => SubmitResult): SubmitResult => {
+    const items = textsOf(body, key);
+    return items === undefined ? { status: 'failed' } : make(items);
+  };
+  switch (body.error) {
+    case 'profile_incomplete':
+      return listed('missingSections', () => ({
+        status: 'profile_incomplete',
+        missingSections: missingSectionsOf(body),
+      }));
+    case 'section_incomplete':
+      return listed('sections', (sections) => ({ status: 'section_incomplete', sections }));
+    case 'upload_incomplete':
+      return listed('slots', (slots) => ({ status: 'upload_incomplete', slots }));
+    case 'upload_declarations_missing':
+      return listed('declarations', (declarations) => ({
+        status: 'upload_declarations_missing',
+        declarations,
+      }));
+    case 'checklist_not_ticked':
+      return listed('items', (items) => ({ status: 'checklist_not_ticked', items }));
+    default: {
+      const code = refusalOf(body, SUBMIT_REFUSALS);
+      return code === undefined ? { status: 'failed' } : { status: 'refused', code };
+    }
+  }
+}
+
+/** POST /candidate/v1/drives/<code>/application/submit: the final submit (R1-16). */
+export async function submitApplication(
+  driveCode: string,
+  body: {
+    version: number;
+    checklist: string[];
+    declaration: boolean;
+    place: string;
+    language: 'en' | 'bn';
+    /** The digest of the checklist values that the preview shows (owner decision OQ6). */
+    checklistDigest: string;
+  },
+): Promise<SubmitResult> {
+  try {
+    const res = await fetch(`${draftPath(driveCode)}/submit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        version: body.version,
+        checklist: body.checklist,
+        declaration: body.declaration,
+        place: body.place,
+        language: body.language,
+        checklistDigest: body.checklistDigest,
+      }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 200) {
+      const view = parseDraftView(answer);
+      return view === null ? { status: 'failed' } : { status: 'submitted', view };
+    }
+    if (res.status === 409 || res.status === 422) return submitRefusalOf(answer);
+    if (isDriveUnavailable(res.status, answer)) return { status: 'unavailable' };
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
   }
 }
 

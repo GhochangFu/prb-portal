@@ -18,7 +18,12 @@ export default defineConfig({
       // child processes.
       exclude: ['src/main.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
-      thresholds: { lines: 80 },
+      // TC-R1-16-64: the files of the final submit have 95 % of their own.
+      thresholds: {
+        lines: 80,
+        'src/application/application-submit.service.ts': { lines: 95 },
+        'src/application/application.store.ts': { lines: 95 },
+      },
     },
   },
 });

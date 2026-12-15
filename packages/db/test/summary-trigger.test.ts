@@ -928,8 +928,10 @@ describe('the version trigger and the outbox trigger', () => {
         'summary_outbox_delete',
         'summary_version',
       ]);
-      // R1-14: the table application_draft has only the audit triggers.
+      // R1-14: the table application_draft has the audit triggers. R1-16 (P9) adds the lock of a
+      // submitted draft; it keeps no counter.
       expect(namesOn(triggers, 'application_draft'), code).toEqual([
+        'application_draft_lock',
         'audit_delete_guard',
         'audit_row',
         'audit_truncate',

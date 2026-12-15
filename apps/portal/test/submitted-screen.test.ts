@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+// The confirmation and the read-only application after the final submit (R1-16 Task 9), the
+// locked preview, and the upload step that goes to the preview. The API files and next/navigation
+// are mocks.
+import type { DraftView } from '@prb/application/form';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { draftView, declaredBoth } from './apply-fixtures.js';
+
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
+vi.mock('next/headers', () => ({
+  cookies: () => Promise.resolve({ get: () => undefined }),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  redirect: (url: string) => {
+    throw new Error(`redirect ${url}`);
+  },
+  notFound: () => {
+    throw new Error('not found');
+  },
+}));
+vi.mock('../lib/candidate-api.server.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadDraft: vi.fn(),
+  loadDrives: vi.fn(),
+}));
+vi.mock('../lib/candidate-api.client.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  submitApplication: vi.fn(),
+  loadFileLink: vi.fn(),
+}));
+
+const client = await import('../lib/candidate-api.client.js');
+const { ApplyScreen } = await import('../components/apply/ApplyScreen.js');
+const { ApplyLive } = await import('../components/apply/ApplyLive.js');
+const { SubmittedScreen } = await import('../components/apply/preview/SubmittedScreen.js');
+const { UploadStep } = await import('../components/apply/upload/UploadStep.js');
+
+const loadFileLink = vi.mocked(client.loadFileLink);
+const CODE = 'wbp_cons_2024';
+
+/** The values of the 3 sections of P1 (D3). */
+const D3_VALUES = {
+  birth_date: '1995-06-15',
+  gender: 'M',
+  category: 'G',
+  domicile_state: '36',
+  ews: false,
+  service_group: 'H',
+  service_years: 3,
+  service_months: 0,
+  service_days: 0,
+  nco: false,
+  msp: false,
+  class_x_year: 2011,
+  hs_passed: true,
+  hs_year: 2013,
+};
+
+function complete(changes: Partial<DraftView> = {}): DraftView {
+  const view = draftView(CODE);
+  return {
+    ...view,
+    values: { ...D3_VALUES },
+    visibleFields: view.form.fields
+      .filter(
+        (field) =>
+          field.showIf === undefined ||
+          ['service_years', 'service_months', 'service_days', 'hs_year'].includes(field.id),
+      )
+      .map((field) => field.id),
+    sections: view.sections.map((section) => ({ id: section.id, state: 'complete' as const })),
+    files: view.files.map((file) => ({
+      ...file,
+      state: 'checked' as const,
+      sizeBytes: 20000,
+      contentType: 'image/jpeg',
+      checkedAt: '2024-03-10T06:00:00.000Z',
+    })),
+    declarations: declaredBoth(),
+    ...changes,
+  };
+}
+
+function submitted(changes: Partial<DraftView> = {}): DraftView {
+  return complete({
+    state: 'submitted',
+    applicationNo: 'WC24000001',
+    submittedAt: '2024-03-10T06:30:00.000Z',
+    place: 'Kolkata',
+    ...changes,
+  });
+}
+
+function textOf(element: Element | null | undefined): string {
+  return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+beforeEach(() => {
+  loadFileLink.mockResolvedValue('http://127.0.0.1:9000/b/preview.jpg');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+describe('the confirmation', () => {
+  it('TC-R1-16-48 (unit) the confirmation', () => {
+    let page = render(createElement(SubmittedScreen, { lang: 'en', view: submitted() }));
+    const { container } = page;
+    const h2 = [...container.querySelectorAll('h2')].map((h) => textOf(h));
+    expect(h2).toContain('Application submitted');
+    const pairs = [...container.querySelectorAll('dl.rb-kv > div')].map((row) => [
+      textOf(row.querySelector('dt')),
+      textOf(row.querySelector('dd')),
+    ]);
+    expect(pairs).toContainEqual(['Application number', 'WC24000001']);
+    expect(pairs).toContainEqual(["Candidate's name", 'ANANYA MONDAL']);
+    expect(textOf(container)).toContain('Submitted on 10 March 2024, 12:00 pm');
+    const pay = page.getByRole('button', { name: 'Pay the fee' });
+    expect(pay.getAttribute('aria-disabled')).toBe('true');
+    const note = document.getElementById(pay.getAttribute('aria-describedby') ?? '');
+    expect(textOf(note)).toBe('Payment is not open yet.');
+    expect(textOf(container)).not.toContain('R1-18');
+    cleanup();
+
+    page = render(createElement(SubmittedScreen, { lang: 'bn', view: submitted() }));
+    const bn = textOf(page.container);
+    expect(bn).toContain('১০ মার্চ ২০২৪');
+    expect(bn).toContain('WC24000001');
+    expect(bn).not.toMatch(/10 March|12:00/);
+  });
+
+  it('TC-R1-16-50 (unit) the form is read-only after the submit', async () => {
+    for (const sectionParam of [
+      undefined,
+      'personal',
+      'service',
+      'uploads',
+      'preview',
+      'submitted',
+    ]) {
+      const page = render(
+        createElement(ApplyScreen, { lang: 'en', view: submitted(), sectionParam }),
+      );
+      const { container } = page;
+      expect(container.querySelectorAll('input, select, textarea')).toHaveLength(0);
+      for (const name of ['Save and continue', 'Submit application', 'Choose file', 'Replace']) {
+        expect(page.queryAllByRole('button', { name })).toHaveLength(0);
+      }
+      expect(
+        [...container.querySelectorAll('a')].filter((a) => /^Edit\b/.test(textOf(a))),
+      ).toHaveLength(0);
+      expect(page.queryAllByRole('checkbox')).toHaveLength(0);
+      const text = textOf(container);
+      for (const value of ['Home Guard', 'Kolkata', 'WC24000001']) expect(text).toContain(value);
+      const dds = [...container.querySelectorAll('dd')].map((dd) => textOf(dd));
+      expect(dds).toContain('3');
+      expect(container.querySelectorAll('h1')).toHaveLength(1);
+      // The declaration of the drive.
+      expect(container.querySelectorAll('ol.rb-declare-list li')).toHaveLength(5);
+      await waitFor(() => {
+        expect(container.querySelectorAll('img.rb-file-preview')).toHaveLength(2);
+      });
+      cleanup();
+    }
+  });
+
+  it('TC-R1-16-59 the confirmation escapes the values', () => {
+    const place = '<img src=x onerror=alert(1)>';
+    const page = render(createElement(SubmittedScreen, { lang: 'en', view: submitted({ place }) }));
+    expect(textOf(page.container)).toContain(place);
+    expect(page.container.querySelectorAll('img[src="x"]')).toHaveLength(0);
+  });
+});
+
+describe('the way to the preview', () => {
+  it('TC-R1-16-11 (unit) a locked preview shows the first open step', () => {
+    const base = complete();
+    const view: DraftView = {
+      ...base,
+      files: base.files.map((file) =>
+        file.slot === 'signature'
+          ? { ...file, state: 'missing' as const, sizeBytes: null, contentType: null }
+          : file,
+      ),
+    };
+    const page = render(createElement(ApplyScreen, { lang: 'en', view, sectionParam: 'preview' }));
+    const h2 = page.container.querySelector('#rb-apply-section-title');
+    expect(textOf(h2)).toBe('Photo, signature and documents');
+    expect(page.container.querySelectorAll('input[name="checklist"]')).toHaveLength(0);
+    expect(page.queryAllByRole('button', { name: 'Submit application' })).toHaveLength(0);
+    const items = page.container.querySelectorAll('.rb-hstepper li');
+    expect(items[4]?.getAttribute('data-state')).toBe('locked');
+  });
+
+  it('TC-R1-16-10 (unit) a complete upload step goes to the preview', () => {
+    const page = render(
+      createElement(ApplyLive, null, createElement(UploadStep, { lang: 'en', view: complete() })),
+    );
+    const form = page.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    expect(router.push).toHaveBeenCalledWith('/drives/wbp_cons_2024/apply?section=preview');
+    expect(router.refresh).toHaveBeenCalled();
+    expect(textOf(page.container)).not.toContain(
+      'All photo, signature and document uploads are saved.',
+    );
+  });
+
+  it('TC-R1-16-10 (unit) the preview step of a complete draft', () => {
+    const page = render(
+      createElement(ApplyScreen, { lang: 'en', view: complete(), sectionParam: undefined }),
+    );
+    expect(textOf(page.container.querySelector('#rb-apply-section-title'))).toBe(
+      'Preview and submit',
+    );
+    expect(page.getByRole('button', { name: 'Submit application' })).toBeTruthy();
+    expect(textOf(page.container)).toContain('Step 5 of 5');
+  });
+});

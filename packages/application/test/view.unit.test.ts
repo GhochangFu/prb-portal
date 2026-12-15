@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import * as formEntry from '../src/form.js';
 import * as mainEntry from '../src/index.js';
 import { checkSection } from '../src/check.js';
+import { checklistOf } from '../src/checklist.js';
+import { declarationOf } from '../src/declaration.js';
 import { effectiveValues } from '../src/merge.js';
 import { profileFormValues } from '../src/profile-values.js';
 import type { ProfileFormValues } from '../src/types.js';
@@ -51,6 +53,9 @@ const VIEW_KEYS = [
   'configVersion',
   'version',
   'state',
+  'applicationNo',
+  'submittedAt',
+  'place',
   'names',
   'advertisementNo',
   'window',
@@ -66,10 +71,14 @@ const VIEW_KEYS = [
   'fee',
   'uploads',
   'files',
+  'applicant',
+  'checklist',
+  'declaration',
   'declarations',
   'documents',
   'applicantName',
 ];
+const APPLICANT = { name: 'ANANYA MONDAL', fatherName: 'SUBRATA MONDAL', motherName: null };
 
 interface ViewInput {
   drive?: { facts: DriveFacts; rules: RuleConfig };
@@ -81,6 +90,7 @@ interface ViewInput {
   window?: 'open' | 'upcoming' | 'closed';
   onTextError?: (ruleId: string) => void;
   files?: { slot: string; sizeBytes: number; contentType: string; checkedAt: Date }[];
+  submitted?: { applicationNo: string; submittedAt: Date; place: string };
   declarations?: unknown;
   applicantName?: string;
 }
@@ -102,8 +112,10 @@ function view(input: ViewInput = {}): DraftView {
     profile,
     birthDate: input.birthDate ?? '1995-06-15',
     files: input.files ?? [],
+    applicant: APPLICANT,
     applicantName: input.applicantName ?? 'ANANYA MONDAL',
     ...(input.onTextError === undefined ? {} : { onTextError: input.onTextError }),
+    ...(input.submitted === undefined ? {} : { submitted: input.submitted }),
   });
 }
 
@@ -171,7 +183,28 @@ describe('buildDraftView', () => {
         { id: 'education', state: 'not_started' },
       ],
       fee: { onlinePaise: 17000 },
+      applicationNo: null,
+      submittedAt: null,
+      place: null,
+      applicant: APPLICANT,
+      checklist: checklistOf({
+        previewChecklist: null,
+        rules: CONS.rules,
+        visibleFields: result.visibleFields,
+      }),
+      declaration: declarationOf(CONS.facts, CONS.rules),
     });
+    expect(draft.applicant).not.toBe(APPLICANT);
+    expect(draft.checklist.map((item) => item.id)).toEqual([
+      'name',
+      'birth_date',
+      'gender',
+      'category',
+      'domicile_state',
+      'photo',
+      'signature',
+    ]);
+    expect(draft.declaration.set).toBe('constable2024');
     expect(draft.eligibility.overall).toBe(result.overall);
     expect(draft.eligibility.rules.map((rule) => rule.ruleId)).toEqual(
       result.rules.map((rule) => rule.ruleId),
@@ -491,7 +524,7 @@ describe('parseDraftView', () => {
     expect(parseDraftView({})).toBeNull();
     expect(parseDraftView(null)).toBeNull();
     expect(parseDraftView({ ...json, window: 'later' })).toBeNull();
-    expect(parseDraftView({ ...json, state: 'submitted' })).toBeNull();
+    expect(parseDraftView({ ...json, state: 'paid' })).toBeNull();
     expect(parseDraftView({ ...json, closesAt: '5 April 2024' })).toBeNull();
     expect(
       parseDraftView({ ...json, form: { sections: [], fields: [], crossFieldRules: [] } }),
@@ -508,12 +541,76 @@ describe('parseDraftView', () => {
   });
 });
 
+describe('the submitted view', () => {
+  it('TC-R1-16-34 the submitted view', () => {
+    const draft = view({
+      version: 4,
+      savedSections: ['personal', 'service', 'education'],
+      submitted: {
+        applicationNo: 'WC24000001',
+        submittedAt: new Date('2024-03-10T06:30:00.000Z'),
+        place: 'Kolkata',
+      },
+    });
+    expect(Object.keys(draft)).toEqual(VIEW_KEYS);
+    expect(draft).toMatchObject({
+      state: 'submitted',
+      applicationNo: 'WC24000001',
+      submittedAt: '2024-03-10T06:30:00.000Z',
+      place: 'Kolkata',
+      applicant: APPLICANT,
+    });
+    expect(parseDraftView(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
+    const json = JSON.parse(JSON.stringify(draft)) as Record<string, unknown>;
+    expect(parseDraftView({ ...json, state: 'paid' })).toBeNull();
+    expect(parseDraftView({ ...json, submittedAt: '10 March 2024' })).toBeNull();
+    expect(parseDraftView({ ...json, applicant: { name: 'X' } })).toBeNull();
+    expect(
+      parseDraftView({ ...json, checklist: [{ id: 'x', kind: 'other', fieldId: null }] }),
+    ).toBeNull();
+    expect(
+      parseDraftView({ ...json, declaration: { source: 'file', set: 'drive', items: [] } }),
+    ).toBeNull();
+    expect(
+      parseDraftView({ ...json, declaration: { source: 'drive', set: 'si2025', items: [] } }),
+    ).toBeNull();
+  });
+
+  it('TC-R1-16-34 a draft has no application number, no time and no place', () => {
+    const draft = view();
+    expect(draft).toMatchObject({
+      state: 'draft',
+      applicationNo: null,
+      submittedAt: null,
+      place: null,
+    });
+  });
+
+  it('R1-16 P4 the declaration of the view of a drive with its own items', () => {
+    const items = [{ id: 'truth', en: 'The statements are true.', bn: 'বিবৃতিগুলি সত্য।' }];
+    const drive = editedDrive('wbp_cons_2024', (config) => {
+      config.declaration = { items };
+    });
+    const draft = view({ drive });
+    expect(draft.declaration).toStrictEqual({
+      source: 'drive',
+      set: 'drive',
+      items: [{ id: 'truth', text: { en: items[0]?.en, bn: items[0]?.bn }, choiceField: null }],
+    });
+    expect(parseDraftView(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
+  });
+});
+
 describe('the entries', () => {
   it('TC-R1-14-12 (view) ./form has the browser functions; . has all of ./form and the view', () => {
     expect(Object.keys(formEntry).sort()).toEqual([
+      'CHECKLIST_DIGEST_PATTERN',
       'DECLARATION_IDS',
       'DECLARATION_TEXTS',
+      'PLACE_MAX',
       'checkSection',
+      'checklistCanonicalOf',
+      'checklistDigestOf',
       'declarationChangeOf',
       'effectiveValues',
       'formRulesOf',
@@ -521,30 +618,50 @@ describe('the entries', () => {
       'mergeSection',
       'parseDeclarationBody',
       'parseDraftView',
+      'parsePlace',
       'parseSaveBody',
       'parseSlot',
+      'parseSubmitBody',
+      'sha256Hex',
       'storedDeclarationsOf',
     ]);
     expect(Object.keys(mainEntry).sort()).toEqual([
+      'APPLICATION_SEQUENCE_DIGITS',
+      'ApplicationNumberError',
+      'CHECKLIST_DIGEST_PATTERN',
       'DECLARATION_IDS',
       'DECLARATION_TEXTS',
+      'DEFAULT_DECLARATION_SETS',
       'PHOTO_LABEL',
+      'PLACE_MAX',
       'SIGNATURE_LABEL',
+      'applicationColumnsOf',
+      'applicationNumberOf',
+      'applicationPrefixOf',
       'auditValuesOf',
       'buildDraftView',
       'checkSection',
+      'checklistCanonicalOf',
+      'checklistDigestOf',
+      'checklistOf',
       'declarationChangeOf',
+      'declarationOf',
       'documentRowsOf',
+      'driveYearOf',
       'effectiveValues',
       'formRulesOf',
+      'formValuesOf',
       'isDeclarationId',
       'mergeSection',
       'parseDeclarationBody',
       'parseDraftView',
+      'parsePlace',
       'parseSaveBody',
       'parseSlot',
+      'parseSubmitBody',
       'profileFormValues',
       'sectionStates',
+      'sha256Hex',
       'storedDeclarationsOf',
       'uploadSlotsOf',
     ]);

@@ -160,7 +160,7 @@ test.describe('the upload step', () => {
     expect(checked.map((row) => row.slot)).toEqual(['photo']);
   });
 
-  test('TC-R1-15-68 the step needs each required file and keeps the files', async ({
+  test('TC-R1-15-68 TC-R1-16-60 the step needs each required file and keeps the files', async ({
     page,
     world,
     drives,
@@ -208,11 +208,11 @@ test.describe('the upload step', () => {
     expect((await tickByApi(page, 'signature')).status()).toBe(200);
     await upload.uploadStep(page);
     await save.click();
+    // R1-16 (Task 9, R1-15 P17): the step goes to the preview, and its heading has the focus.
+    await expect(page).toHaveURL(`${ORIGIN}/drives/wbp_cons_2024/apply?section=preview`);
     await expect(
-      main(page).getByText('All photo, signature and document uploads are saved.', {
-        exact: true,
-      }),
-    ).toBeVisible();
+      main(page).getByRole('heading', { level: 2, name: 'Preview and submit', exact: true }),
+    ).toBeFocused();
     await expect(summary).toHaveCount(0);
 
     // Log out and log in: both files are there.

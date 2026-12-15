@@ -1,0 +1,61 @@
+// R1-16 (lead decision L1): the new optional keys of the drive file do not change a file of
+// `drives/`. The list of the files and the SHA-256 of each file are the values of `main` before
+// R1-16.
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { repoRoot } from './paths.js';
+
+const DRIVES = 'drives';
+
+const HASHES: Record<string, string> = {
+  'kp_cons_2024/v1.candidates.json':
+    '91dd3df5af8803e4248c2a4b245aef88bb175685840dfd2b32235b96522c4897',
+  'kp_cons_2024/v1.json': 'c8a63367e4d5345d26c03ad6d2b5a120a3689e2e0a7827de715bcf455f94c347',
+  'kp_cons_2024/v1.report.json': 'de68b39956457519491f9b08a8eb013900e3a17729a0c6d965972b656f9cbe07',
+  'kp_si_2023/v1.candidates.json':
+    '0728a922131d6a7a18396fdd6e8063ab635e0e353b24723f31f739e0e3681309',
+  'kp_si_2023/v1.json': '1cf6c21fa60d98e9d5b99b47db45b2c11fe32005974c8d8bfe6b4f04f65ddf25',
+  'kp_si_2023/v1.report.json': '0311d73f962be4d82d776aa56a66b058760dd3979debfb5057e9e5cf1db11b07',
+  'open-points.json': 'e0bff6f2d0123084e0631f82fe3f41311105610ea6257f16f92147259228b13c',
+  'wbp_cons_2024/v1.candidates.json':
+    '99f7a3fa10e52a1300e822102c60938778ecf1719be71e91a0a270662eac3d2f',
+  'wbp_cons_2024/v1.json': 'f610f014b6bfc57818c42ee0328dc7dd1f62549237d1f2475d3e549aebd6f278',
+  'wbp_cons_2024/v1.report.json':
+    'b797734413c5ef031fd8cb915269b9904e35f4cd061a32de33ef614fc7746907',
+  'wbp_si_2024/v1.candidates.json':
+    '9b5fdfd476607a9b5420b042779171927e89e14624bbc65f9ef3b387cdad0fc7',
+  'wbp_si_2024/v1.json': '5b431bd8892651c8de6bfeac93b3fa1690bed6e016d90bd1833a837b4459156a',
+  'wbp_si_2024/v1.report.json': 'cbd28cfeedc3964894640e2520dbbcdd7a3cbd3dcfae811427090321f63d0026',
+};
+
+// Each file under drives/, relative to drives/, with / as separator, sorted.
+function driveFiles(): string[] {
+  const root = join(repoRoot, DRIVES);
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(root.length + 1)
+        .split('\\')
+        .join('/'),
+    )
+    .sort();
+}
+
+describe('TC-R1-16-03 the files of drives/ do not change', () => {
+  it('TC-R1-16-03 the files of drives/ do not change', () => {
+    const files = driveFiles();
+    // An item that adds or changes a file of drives/ (for example R1-61 adds v2.json files) also
+    // updates HASHES and the count below in the same change.
+    expect(files).toStrictEqual(Object.keys(HASHES).sort());
+    expect(files).toHaveLength(13);
+    for (const file of files) {
+      const hash = createHash('sha256')
+        .update(readFileSync(join(repoRoot, DRIVES, file)))
+        .digest('hex');
+      expect({ file, hash }).toStrictEqual({ file, hash: HASHES[file] });
+    }
+  });
+});

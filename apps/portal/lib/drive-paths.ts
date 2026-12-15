@@ -4,6 +4,12 @@ import { languageHref, PORTAL_ROUTES, type Lang } from '@prb/ui';
 /** The step after the last section: the photo, the signature and the documents (R1-15). */
 export const UPLOADS_STEP = 'uploads';
 
+/** The last step: the preview, the checklist, the declaration and the final submit (R1-16). */
+export const PREVIEW_STEP = 'preview';
+
+/** The query value of the confirmation after the final submit (R1-16). */
+export const SUBMITTED_STEP = 'submitted';
+
 /** `/log-in?returnTo=%2Fdrives`, `/bn/log-in?returnTo=%2Fbn%2Fdrives`. */
 export function drivesLogInHref(lang: Lang): string {
   const back = languageHref(PORTAL_ROUTES.adverts, lang);

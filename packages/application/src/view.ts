@@ -2,6 +2,8 @@ import type { CandidateResult, DriveFacts, UploadFacts } from '@prb/drives';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from '@prb/eligibility';
 import type { DriveRuleItem } from '@prb/eligibility';
 import type { LocalText, RuleConfig } from '@prb/rules';
+import { checklistOf } from './checklist.js';
+import { declarationOf } from './declaration.js';
 import { effectiveValues } from './merge.js';
 import { ownValue } from './own.js';
 import type { FormModel, ProfileFormValues, SectionState } from './types.js';
@@ -167,17 +169,25 @@ export function buildDraftView(input: {
   profile: ProfileFormValues;
   birthDate: string;
   files: readonly CheckedFile[];
+  /** The names of the profile for the preview. */
+  applicant: { name: string; fatherName: string | null; motherName: string | null };
+  /** With it, the view has the state 'submitted'. */
+  submitted?: { applicationNo: string; submittedAt: Date; place: string };
   /** The name of the account (planner decision P5). */
   applicantName: string;
   onTextError?: (ruleId: string) => void;
 }): DraftView {
-  const { facts, rules, draft, profile, birthDate, onTextError, files } = input;
+  const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
+    input;
   const { effective, result } = effectiveValues(rules, draft.fieldValues, profile);
   return {
     driveCode: facts.driveCode,
     configVersion: facts.version,
     version: draft.version,
-    state: 'draft',
+    state: submitted === undefined ? 'draft' : 'submitted',
+    applicationNo: submitted?.applicationNo ?? null,
+    submittedAt: submitted?.submittedAt.toISOString() ?? null,
+    place: submitted?.place ?? null,
     names: { en: facts.names.en, bn: facts.names.bn },
     advertisementNo: facts.advertisementNo,
     window: input.window,
@@ -198,6 +208,17 @@ export function buildDraftView(input: {
     fee: 'rowId' in result.fee ? { onlinePaise: result.fee.online } : null,
     uploads: JSON.parse(JSON.stringify(facts.uploads)) as UploadFacts,
     files: filesOf(facts, rules, effective, files),
+    applicant: {
+      name: applicant.name,
+      fatherName: applicant.fatherName,
+      motherName: applicant.motherName,
+    },
+    checklist: checklistOf({
+      previewChecklist: facts.previewChecklist,
+      rules,
+      visibleFields: result.visibleFields,
+    }),
+    declaration: declarationOf(facts, rules),
     declarations: storedDeclarationsOf(draft.declarations),
     documents: documentRowsOf(facts, rules, effective),
     applicantName: input.applicantName,

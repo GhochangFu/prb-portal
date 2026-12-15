@@ -436,7 +436,8 @@ describe('the upload step in the stepper', () => {
     const b = complete({ declarations: both });
     expect(step4(b)?.state).toBe('completed');
     expect(stateOf(b, 'uploads')).toBe('complete');
-    expect(step5(b)?.state).toBe('locked');
+    // R1-16: each step complete opens "Preview and submit" (it is not current here).
+    expect(step5(b)?.state).toBe('notStarted');
 
     // (c) the photo text has a new version: the stored tick is old.
     const texts = { ...DECLARATION_TEXTS, photo: { ...DECLARATION_TEXTS.photo, textVersion: 2 } };

@@ -129,6 +129,17 @@ export interface ApplicationTable {
   district: string | null;
   summary_version: ColumnType<string, never, never>;
   changed_at: ColumnType<Date, never, never>;
+  // R1-16 (lead decision L5, drive file 0011): the submit columns. Null in a row that is not
+  // submitted. The JSON columns take JSON text and give the parsed value.
+  config_version: number | null;
+  rules_version: string | null;
+  profile_snapshot: ColumnType<Record<string, unknown> | null, string | null | undefined, never>;
+  place: string | null;
+  declaration: ColumnType<Record<string, unknown> | null, string | null | undefined, never>;
+  checklist: ColumnType<unknown[] | null, string | null | undefined, never>;
+  // The copy of the 2 upload declarations of the draft (R1-60 column application_draft.declarations).
+  declarations: ColumnType<Record<string, unknown> | null, string | null | undefined, never>;
+  submitted_at: ColumnType<Date | null, Date | null | undefined, never>;
 }
 
 export interface DriveColumnTable {
@@ -152,6 +163,10 @@ export interface ApplicationDraftTable {
   updated_at: ColumnType<Date, Date, Date>;
   // R1-60 (lead decision L1, drive file 0010): the stored upload declarations.
   declarations: ColumnType<Record<string, unknown>, string | undefined, string>; // JSON text in, object out
+  // R1-16 (drive file 0011): the lock of a submitted draft. Both are set together, only by the
+  // update of the submit.
+  submitted_at: ColumnType<Date | null, never, Date>;
+  application_id: ColumnType<string | null, never, string>;
 }
 
 // R1-15 (lead decision L3, drive file 0008): 1 row for each upload link of a candidate.

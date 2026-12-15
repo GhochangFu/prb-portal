@@ -1,7 +1,7 @@
 // The world of the application page tests in the browser (R1-14): the fixture `apply` on the
 // fixture `drives` of drives-world.ts. Before each test it removes each application_draft row of
 // each drive database (as the superuser with no trigger, a test reset), so each test starts with
-// no draft. It has the helpers of the draft routes (through page.request, with the Origin of the
+// no draft (and, R1-16, no application row, no outbox row and the number sequence at 1). It has the helpers of the draft routes (through page.request, with the Origin of the
 // portal) and reads the rows of a drive database as the superuser.
 import type { APIResponse, Page } from '@playwright/test';
 import pg from 'pg';
@@ -109,6 +109,10 @@ export const test = base.extend<{ apply: Apply }>({
       await asAdmin(database, async (c) => {
         await c.query('set session_replication_role = replica');
         await c.query('delete from public.application_draft');
+        // R1-16 P18: each test starts with no application and with the number WC24000001.
+        await c.query('delete from public.summary_outbox');
+        await c.query('delete from public.application');
+        await c.query('alter sequence public.application_no_seq restart with 1');
       });
     }
     const apply: Apply = {

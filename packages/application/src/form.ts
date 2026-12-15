@@ -16,6 +16,9 @@ export type { SectionCheck } from './check.js';
 export { formRulesOf } from './form-rules.js';
 export { parseDraftView } from './view-schema.js';
 export type {
+  ChecklistItem,
+  DeclarationItemView,
+  DeclarationView,
   DraftDocument,
   DraftFile,
   DraftRuleItem,
@@ -24,6 +27,17 @@ export type {
   UploadSlot,
 } from './view-types.js';
 export { parseSlot } from './uploads.js';
+export { PLACE_MAX, parsePlace } from './place.js';
+export type { PlaceResult } from './place.js';
+export { parseSubmitBody } from './submit-body.js';
+export {
+  CHECKLIST_DIGEST_PATTERN,
+  checklistCanonicalOf,
+  checklistDigestOf,
+} from './checklist-digest.js';
+export type { ChecklistValues } from './checklist-digest.js';
+export { sha256Hex } from './sha256.js';
+export type { SubmitBody } from './submit-body.js';
 export {
   DECLARATION_IDS,
   DECLARATION_TEXTS,

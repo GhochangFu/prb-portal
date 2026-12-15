@@ -165,6 +165,7 @@ let consoleCalls: ReturnType<typeof vi.spyOn>[] = [];
 
 beforeEach(() => {
   router.refresh.mockReset();
+  router.push.mockReset();
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -633,15 +634,15 @@ describe('the declarations of the step', () => {
     expect(saveDeclaration).not.toHaveBeenCalled();
     expect(requestUploadLink).not.toHaveBeenCalled();
 
-    // (d) Each file and both declarations: the notice of R1-15 P17.
+    // (d) Each file and both declarations: R1-16 goes to the preview step (no notice of R1-15 P17).
     const d = show(d3f({ declarations: BOTH }));
     submit(d.container);
     expect(d.container.querySelector('.rb-errsum')).toBeNull();
-    expect(d.getByText('All photo, signature and document uploads are saved.')).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith('/drives/wbp_cons_2024/apply?section=preview');
     expect(saveDeclaration).not.toHaveBeenCalled();
   });
 
-  it('TC-R1-60-27 (step) a tick that is still saving gives no "saved" notice, and a failed save none after', async () => {
+  it('TC-R1-60-27 (step) a tick that is still saving does not go on (R1-16: to the preview), and a failed save does not after', async () => {
     let answer: (value: { status: 'failed' }) => void = () => undefined;
     saveDeclaration.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -656,14 +657,14 @@ describe('the declarations of the step', () => {
     });
     submit(page.container);
     expect(page.container.querySelector('.rb-errsum')).toBeNull();
-    expect(page.queryByText('All photo, signature and document uploads are saved.')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
     answer({ status: 'failed' });
     await waitFor(() => {
       expect(textOf(page.container.querySelector('.rb-notice-danger[role="alert"]'))).toBe(
         'We could not save your tick. Try again.',
       );
     });
-    expect(page.queryByText('All photo, signature and document uploads are saved.')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
 

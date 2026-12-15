@@ -18,6 +18,8 @@ const PLAIN_KEYS: Readonly<Record<string, MessageKey>> = {
   document_not_needed: 'upload.error.document_not_needed',
   draft_changed: 'upload.error.draft_changed',
   drive_not_open: 'upload.error.drive_not_open',
+  // A link or a confirm after the final submit (R1-16 lead decision L7).
+  application_submitted: 'submit.locked',
   storage_unavailable: 'upload.error.storage_unavailable',
   network: 'upload.error.network',
   failed: 'upload.error.failed',
