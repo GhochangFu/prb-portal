@@ -29,6 +29,9 @@
 // a checked file of the account for the slot (else 404 file_not_found), the signed GET link (a
 // document is a download). No window check; no write, no audit event and no log line.
 //
+// The lock after the final submit (R1-16 lead decision L7): a link and a confirm of a submitted
+// draft give 409 application_submitted after the draft check. The read link stays open.
+//
 // The log lines (planner decision P18): file_link_issued, file_checked (result added or
 // unchanged), file_refused (code), print_job_not_queued, file_storage_unavailable (a store or
 // settings error: 503 storage_unavailable), application_file_unavailable (the drive database does
@@ -66,7 +69,12 @@ import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { sessionOf } from '../account/request.js';
 import { auditContextOf } from '../audit/request-audit.js';
-import { ApplicationDraftService, type DraftContext } from './application-draft.service.js';
+import {
+  ApplicationDraftService,
+  applicationSubmitted,
+  isDraftLocked,
+  type DraftContext,
+} from './application-draft.service.js';
 import { DriveUnavailableError } from './drive-connections.provider.js';
 import { bumpDraftVersion, readDraft } from './draft.store.js';
 import { UPLOAD_ID_PATTERN, parseConfirmBody, parseLinkBody } from './file-body.js';
@@ -209,6 +217,8 @@ export class ApplicationFilesService {
     if (parsed === null) throw new BadRequestException();
     return this.guarded(req, driveCode, async () => {
       const context = await this.drafts.contextOf(req, driveCode);
+      // R1-16: no upload after the submit.
+      if (context.state === 'submitted') throw applicationSubmitted();
       const slot = slotOf(context, parsed.slot);
       if (context.window !== 'open') throw new CodedHttpException(409, 'drive_not_open');
       const check = checkDeclared(slot.limits, parsed);
@@ -287,6 +297,8 @@ export class ApplicationFilesService {
     if (parsed === null) throw new BadRequestException();
     return this.guarded(req, driveCode, async () => {
       const context = await this.drafts.contextOf(req, driveCode);
+      // R1-16: no upload after the submit.
+      if (context.state === 'submitted') throw applicationSubmitted();
       const { account, db } = context;
       const row = UPLOAD_ID_PATTERN.test(uploadId)
         ? await readFileByUploadId(db, account.id, uploadId)
@@ -492,6 +504,7 @@ export class ApplicationFilesService {
       return await run();
     } catch (error) {
       if (error instanceof HttpException) throw error;
+      if (isDraftLocked(error)) throw applicationSubmitted();
       const fields = {
         accountId,
         driveCode: DRIVE_CODE_PATTERN.test(driveCode) ? driveCode : null,
