@@ -168,6 +168,12 @@ test.describe('accessibility of the application screens in layout A', () => {
             const label = `${name} ${theme} ${lang} ${String(viewport.width)}`;
             await page.setViewportSize(viewport);
             await open(page, name, lang);
+            // (review) The page has the theme of the cookie (light: no data-theme).
+            if (theme === 'light') {
+              await expect(page.locator('html'), label).not.toHaveAttribute('data-theme');
+            } else {
+              await expect(page.locator('html'), label).toHaveAttribute('data-theme', theme);
+            }
             if (viewport === V390) await openAllSteps(page, name, lang);
             await settled(page);
             expect.soft(await axeViolations(page), label).toStrictEqual([]);
@@ -257,7 +263,6 @@ test.describe('accessibility of the application screens in layout A', () => {
           const element = document.activeElement as HTMLElement | null;
           if (element === null || element.closest('main') === null) return null;
           const style = getComputedStyle(element);
-          const box = element.getBoundingClientRect();
           const name = (element.querySelector('.rb-hstep-name')?.textContent ?? element.textContent)
             .replace(/\s+/g, ' ')
             .trim();
@@ -265,22 +270,13 @@ test.describe('accessibility of the application screens in layout A', () => {
             element.tagName === 'INPUT'
               ? `#${element.id}`
               : `${element.tagName === 'A' ? 'link' : 'button'}:${name}`;
-          const shown =
-            box.width > 0 &&
-            box.height > 0 &&
-            box.right > 0 &&
-            box.bottom > -window.scrollY &&
-            box.left < document.documentElement.scrollWidth;
-          return {
-            what,
-            outline: `${style.outlineWidth} ${style.outlineStyle}`,
-            shown,
-          };
+          return { what, outline: `${style.outlineWidth} ${style.outlineStyle}` };
         });
         if (stop === null) break;
         stops.push(stop.what);
         expect.soft(stop.outline, stop.what).toBe('3px solid');
-        expect.soft(stop.shown, stop.what).toBe(true);
+        // (review) The focused control is in the viewport.
+        await expect.soft(page.locator(':focus'), stop.what).toBeInViewport();
       }
       const steps =
         viewport === V1280 ? ['link:Personal details', 'link:Service'] : ['button:All steps'];
