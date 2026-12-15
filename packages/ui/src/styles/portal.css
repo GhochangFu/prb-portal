@@ -1116,3 +1116,293 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
 .rb-portal .rb-compact .rb-dob .rb-input {
   max-width: none;
 }
+
+/* ---------- Upload step (R1-60 Task 9, revamp §6.3, §8.1 to §8.4) ----------
+ * The step card body holds the danger warning, the photo card and the signature card. A card is
+ * 1 full row of the body with the compact card padding; the chips are small pills that wrap; the
+ * applicant name stands beside the signature field from 40rem of card width. Only tokens. */
+.rb-portal .rb-stepcard-body > .rb-notice-danger:first-child {
+  border-left: 0.25rem solid var(--danger);
+}
+.rb-portal .rb-stepcard-body .rb-uploads {
+  container-type: inline-size;
+  gap: 0.75rem;
+  margin: 0;
+}
+.rb-portal .rb-upload-card {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / -1;
+  align-items: start;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: var(--density-card-pad);
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.rb-portal .rb-upload-card > * {
+  min-width: 0;
+  margin: 0;
+}
+.rb-portal .rb-upload-card h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+html[lang='bn'] .rb-portal .rb-upload-card h3 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-upload-card .rb-upload-card-alt {
+  margin-top: -0.375rem;
+  font-size: var(--density-help);
+  line-height: 1.125rem;
+  color: var(--ink-muted);
+}
+.rb-portal .rb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rb-portal .rb-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.0625rem 0.5rem;
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: var(--density-help);
+  line-height: 1rem;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+html[lang='bn'] .rb-portal .rb-chip {
+  line-height: 1.125rem;
+}
+.rb-portal .rb-upload-ruleline {
+  color: var(--ink-muted);
+}
+/* The field of the card: the compact padding, the texts of the body size. */
+.rb-portal .rb-upload-card .rb-upload {
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+.rb-portal .rb-upload-card .rb-upload-file {
+  font-size: var(--density-body);
+  line-height: var(--density-body-lh);
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-upload-card .rb-upload-body {
+  min-width: 0;
+}
+/* The applicant name and the match note (revamp §8.2): a quiet box with a strong side line. */
+.rb-portal .rb-upload-namecheck {
+  display: grid;
+  gap: 0.25rem;
+  align-self: stretch;
+  padding: 0.5rem 0.75rem;
+  border-left: 0.1875rem solid var(--line-strong);
+  border-radius: var(--radius-base);
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-upload-namecheck .rb-upload-name {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* The columns of a card follow the width of the list of the cards (a container query does not
+ * see the element itself); the parts of a card follow the card. */
+@container (width >= 40rem) {
+  .rb-portal .rb-uploads > .rb-upload-card {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+  }
+  .rb-portal .rb-upload-card > * {
+    grid-column: 1 / -1;
+  }
+  /* The field and the name box share 1 row: the name is beside the signature preview. */
+  .rb-portal .rb-upload-card > :has(+ .rb-upload-namecheck) {
+    grid-column: 1;
+  }
+  .rb-portal .rb-upload-card > .rb-upload-namecheck {
+    grid-column: 2;
+    align-self: center;
+  }
+  .rb-portal .rb-upload-card summary + .rb-upload-rules {
+    columns: 2;
+    column-gap: 2rem;
+  }
+}
+.rb-portal .rb-upload-card > .rb-btn {
+  justify-self: start;
+}
+/* The declaration: the label is the target (24 px on a desktop, 44 px on a phone); the hint of
+ * a disabled box lines up with the label text. */
+.rb-portal .rb-upload-card .rb-choice {
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  margin: 0 -0.5rem;
+  border-radius: var(--radius-base);
+  min-height: max(var(--target-min), var(--density-control-h));
+}
+.rb-portal .rb-upload-card .rb-choice:has(input:not(:disabled)):hover {
+  background: var(--surface-hover);
+}
+.rb-portal .rb-upload-card .rb-choice:has(input:disabled) {
+  cursor: not-allowed;
+  color: var(--ink-muted);
+}
+.rb-portal .rb-upload-card .rb-choice + .rb-hint {
+  margin-top: -0.375rem;
+  padding-left: calc(var(--choice-size) + 0.5rem);
+}
+/* The open list of the rules. */
+.rb-portal .rb-upload-card details {
+  border-top: var(--border-card) solid var(--line-soft);
+  padding-top: 0.25rem;
+}
+.rb-portal .rb-upload-card summary {
+  display: list-item;
+  min-height: var(--target-min);
+  padding: max(0px, calc((var(--target-min) - var(--density-body-lh)) / 2)) 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rb-portal .rb-upload-card details > :not(summary) {
+  margin: 0.25rem 0 0;
+}
+.rb-portal .rb-upload-rules {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+.rb-portal .rb-upload-rules li {
+  break-inside: avoid;
+  margin: 0 0 0.125rem;
+}
+/* The caution box of a card: compact padding. */
+.rb-portal .rb-upload-card .rb-notice {
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+}
+.rb-portal .rb-upload-card .rb-notice > .rb-icon {
+  margin-top: 0;
+}
+
+/* ---------- Rules and samples window (R1-60 Task 9, revamp §8.4) ----------
+ * The head with the Close button stays; only the body scrolls. The window is at most 56rem wide
+ * and 2rem smaller than the screen. */
+.rb-portal dialog.rb-ruleswin {
+  width: 100%;
+  max-width: min(calc(100vw - 2rem), 56rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+.rb-portal dialog.rb-ruleswin[open] {
+  display: flex;
+  flex-direction: column;
+}
+.rb-portal .rb-ruleswin .rb-modal-head {
+  flex: none;
+  align-items: center;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-ruleswin .rb-modal-head h2 {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal .rb-ruleswin .rb-modal-head h2 {
+  font-size: 1.125rem;
+}
+.rb-portal .rb-ruleswin .rb-modal-close {
+  flex: none;
+  width: max(var(--target-min), 2.5rem);
+  height: max(var(--target-min), 2.5rem);
+}
+.rb-portal .rb-ruleswin .rb-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 1rem 1rem;
+}
+.rb-portal .rb-ruleswin-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 -1rem 0.75rem;
+  padding: 0 1rem;
+  background: var(--surface);
+  border-bottom: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-ruleswin-tab {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  margin-bottom: calc(-1 * var(--border-card));
+  padding: 0.375rem 0.875rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rb-portal .rb-ruleswin-tab:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+.rb-portal .rb-ruleswin-tab[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--primary);
+}
+.rb-portal .rb-ruleswin-panel {
+  display: grid;
+  gap: 0.5rem;
+}
+.rb-portal .rb-ruleswin-panel[hidden] {
+  display: none;
+}
+.rb-portal .rb-ruleswin-panel p {
+  margin: 0;
+}
+.rb-portal .rb-ruleswin-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 1.5rem;
+  padding: 0.75rem;
+  border: var(--border-card) solid var(--line-soft);
+  border-radius: var(--radius-base);
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-ruleswin .rb-sample {
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: auto;
+}
+.rb-portal .rb-ruleswin-name {
+  padding: 0.5rem 0.75rem;
+  border-left: 0.1875rem solid var(--line-strong);
+  border-radius: var(--radius-base);
+  background: var(--surface-sunken);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media (width < 768px) {
+  .rb-portal .rb-ruleswin-samples {
+    flex-direction: column;
+    align-items: center;
+  }
+}

@@ -9,7 +9,8 @@ import type { ReactElement } from 'react';
 import { tickedOf } from './declarations';
 import { DocumentTable } from './DocumentTable';
 import { FilePreview } from './FilePreview';
-import { cardTitleOf, declarationTextOf, RulesButton, type PictureKind } from './PictureCard';
+import { cardTitleOf, declarationTextOf, type PictureKind } from './card-texts';
+import { RulesButton } from './PictureCard';
 
 const KINDS: readonly PictureKind[] = ['photo', 'signature'];
 

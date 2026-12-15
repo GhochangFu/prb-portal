@@ -16,6 +16,7 @@ import {
   type Lang,
 } from '@prb/ui';
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { cardTitleOf, declarationTextOf, type PictureKind } from './card-texts';
 import { DeclarationCheckbox } from './DeclarationCheckbox';
 import { cautionOf, chipsOf } from './file-rules';
 import { PhotoRules, SignatureRules } from './RulesList';
@@ -23,22 +24,11 @@ import { RulesWindow, type RulesTab } from './RulesWindow';
 import { UploadField } from './UploadField';
 import type { UploadQueue } from './useUpload';
 
-export type PictureKind = 'photo' | 'signature';
-
-/** The card title of each kind (P9): not the label of the API. */
-export const CARD_TITLE_KEYS = {
-  photo: 'upload.photo.title',
-  signature: 'upload.signature.title',
-} as const;
+export { CARD_TITLE_KEYS, cardTitleOf, declarationTextOf, type PictureKind } from './card-texts';
 
 const REPLACE_KEYS = {
   photo: 'upload.replacePhoto',
   signature: 'upload.replaceSignature',
-} as const;
-
-const DECLARATION_KEYS = {
-  photo: 'upload.declaration.photo',
-  signature: 'upload.declaration.signature',
 } as const;
 
 const RULES_TITLE_KEYS = {
@@ -64,16 +54,6 @@ export function cardIdsOf(kind: PictureKind): {
     chips: `${base}-chips`,
     caution: `${base}-caution`,
   };
-}
-
-/** The card title of a kind in a language. */
-export function cardTitleOf(kind: PictureKind, lang: Lang): string {
-  return t(lang, CARD_TITLE_KEYS[kind]);
-}
-
-/** The text of a declaration in a language. */
-export function declarationTextOf(kind: PictureKind, lang: Lang): string {
-  return t(lang, DECLARATION_KEYS[kind]);
 }
 
 /** The sample pictures of each tab of the rules window (the 4 components of @prb/ui, D4). */

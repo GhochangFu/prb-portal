@@ -6,8 +6,8 @@
 // lead-in, the sample pictures of the tab, the second lead-in, the rules and the applicant name.
 // The close (the Close button, Escape, or a close of the browser) tells the host which tabs were
 // shown, so the host enables the declaration of each (TC-R1-60-20, -21). A click on the backdrop
-// does nothing. Only the dialog handles its keys: no listener on the document. The host mounts the
-// window only while it is open, as CropDialog.
+// does nothing. Tab and Shift+Tab wrap inside the window. Only the dialog handles its keys: no
+// listener on the document. The host mounts the window only while it is open, as CropDialog.
 import { Icon, t, type Lang } from '@prb/ui';
 import {
   useEffect,
@@ -85,6 +85,25 @@ export function RulesWindow(props: RulesWindowProps): ReactElement {
     onClose([...viewed.current]);
   };
 
+  // Tab after the last element and Shift+Tab before the first one stay in the window: a native
+  // modal dialog lets the focus go to the browser there (TC-R1-60-17).
+  const onDialogKeyDown = (event: KeyboardEvent<HTMLDialogElement>): void => {
+    if (event.key !== 'Tab') return;
+    const dialog = dialogRef.current;
+    if (dialog === null) return;
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]'),
+    ).filter((element) => element.tabIndex >= 0 && element.closest('[hidden]') === null);
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (first === undefined || last === undefined) return;
+    const active = dialog.ownerDocument.activeElement;
+    if (event.shiftKey ? active === first : active === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
+
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
     const index = TABS.indexOf(tab);
     const moves: Record<string, number> = {
@@ -105,6 +124,7 @@ export function RulesWindow(props: RulesWindowProps): ReactElement {
       ref={dialogRef}
       className="rb-modal rb-ruleswin"
       aria-labelledby={titleId}
+      onKeyDown={onDialogKeyDown}
       onCancel={(event) => {
         // Escape: the window closes through close().
         event.preventDefault();
