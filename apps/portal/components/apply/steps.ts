@@ -47,8 +47,9 @@ function pageSteps(view: DraftView): string[] {
 /**
  * The steps of the stepper: each section of the form, then the upload step, then "Preview and
  * submit" (always `locked`, no href). State (P2): `completed` for a complete step; else
- * `inProgress` for the current step or an `incomplete` step; else `notStarted`. Only a
- * `completed` step that is not current has `href` = sectionHref(view.driveCode, id, lang).
+ * `inProgress` for the current step or an `incomplete` step; else `notStarted`. A `completed` or
+ * `inProgress` step that is not current has `href` = sectionHref(view.driveCode, id, lang) (OQ1,
+ * owner answer of 2026-12-15, PR #80).
  * A `current` that is not a step makes the first step the current step.
  */
 export function stepperStepsOf(view: DraftView, current: string, lang: Lang): StepperStep[] {
@@ -71,7 +72,8 @@ export function stepperStepsOf(view: DraftView, current: string, lang: Lang): St
       name,
       state: shown,
       current: isCurrent,
-      href: shown === 'completed' && !isCurrent ? sectionHref(view.driveCode, id, lang) : undefined,
+      href:
+        shown !== 'notStarted' && !isCurrent ? sectionHref(view.driveCode, id, lang) : undefined,
     };
   });
   return [...steps, { name: t(lang, 'apply.step.preview'), state: 'locked', current: false }];
