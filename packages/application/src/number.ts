@@ -1,11 +1,13 @@
-// R1-16 lead decision L3: the application number. This file is the only place that makes the
-// format (TC-R1-16-08). The number is the prefix of the drive, then the value of the sequence of
-// the drive database, with '0' between them to a total of 8 characters. It never cuts a digit.
+// R1-16 owner decision OQ1 (c) of 2026-12-15: the application number. This file is the only place
+// that makes the format (TC-R1-16-08). The number is the prefix of the drive, the 2-digit year of
+// the drive, then the value of the sequence of the drive database padded with '0' to 6 digits
+// (WC24000123). A value with more digits gives a longer number (design §9.5 has 1,003,363
+// applications in 1 drive): WC241000000. It never cuts a digit and never fails for a large value.
 
-/** The length of each application number. */
-export const APPLICATION_NUMBER_LENGTH = 8;
+/** The digits of the sequence value while the value fits; a larger value makes it longer. */
+export const APPLICATION_SEQUENCE_DIGITS = 6;
 
-/** A prefix, a sequence value or a drive code that cannot give an application number. */
+/** A prefix, a year, a sequence value or a drive code that cannot give an application number. */
 export class ApplicationNumberError extends RangeError {
   readonly code = 'application_number_invalid';
 
@@ -16,21 +18,38 @@ export class ApplicationNumberError extends RangeError {
 }
 
 const PREFIX = /^[A-Z]{1,7}$/;
+const YEAR_OF_DATE = /^([0-9]{4})-/;
 
 /**
- * prefix + seq, with '0' between them to a total of 8 characters. Throws ApplicationNumberError
- * when the prefix is not 1 to 7 letters A to Z, when seq is not an integer of 1 or more, or when
- * the result would have more than 8 characters. It never cuts a digit.
+ * prefix + the last 2 digits of year + seq padded with '0' to 6 digits; when the digits of seq do
+ * not fit, all the digits (for example WC241000000). Throws ApplicationNumberError when the prefix
+ * is not 1 to 7 letters A to Z, when year is not an integer from 1000 to 9999, or when seq is not
+ * a safe integer of 1 or more. It never cuts a digit of seq.
  */
-export function applicationNumberOf(prefix: string, seq: number): string {
-  if (!PREFIX.test(prefix) || !Number.isSafeInteger(seq) || seq < 1) {
+export function applicationNumberOf(prefix: string, year: number, seq: number): string {
+  if (
+    !PREFIX.test(prefix) ||
+    !Number.isInteger(year) ||
+    year < 1000 ||
+    year > 9999 ||
+    !Number.isSafeInteger(seq) ||
+    seq < 1
+  ) {
     throw new ApplicationNumberError();
   }
-  const digits = String(seq);
-  if (prefix.length + digits.length > APPLICATION_NUMBER_LENGTH) {
-    throw new ApplicationNumberError();
-  }
-  return prefix + digits.padStart(APPLICATION_NUMBER_LENGTH - prefix.length, '0');
+  const yy = String(year % 100).padStart(2, '0');
+  return prefix + yy + String(seq).padStart(APPLICATION_SEQUENCE_DIGITS, '0');
+}
+
+/**
+ * The year of the drive: the year of `opensAt` of the drive file, as written (IST). The clock is
+ * never used. Throws ApplicationNumberError when `opensAt` does not start with a year from 1000.
+ */
+export function driveYearOf(facts: { opensAt: string }): number {
+  const match = YEAR_OF_DATE.exec(facts.opensAt);
+  const year = match === null ? Number.NaN : Number(match[1]);
+  if (!(year >= 1000)) throw new ApplicationNumberError();
+  return year;
 }
 
 /**

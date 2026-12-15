@@ -163,7 +163,8 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0007_application_draft',
             '0008_application_file',
             '0009_audit_read_index',
-            '0010_application_submit',
+            '0010_draft_declarations',
+            '0011_application_submit',
           ],
         },
       ],
@@ -189,7 +190,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         'place',
         'declaration',
         'checklist',
-        'upload_declarations',
+        'declarations',
         'submitted_at',
       ];
       const oldColumns = (rows: unknown[]): unknown[] =>

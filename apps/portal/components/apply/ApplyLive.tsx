@@ -32,6 +32,8 @@ interface Settle {
   message: string | undefined;
   /** A save asked: the next step card shows its saved text after the mount (R1-59 P6). */
   saved: boolean;
+  /** The form also shows the message as visible text (a refusal of the submit, R1-16). */
+  notice: boolean;
 }
 
 // The request of the part that is gone; the next form of a section takes it (1 time).
@@ -43,7 +45,16 @@ let pending: Settle | undefined;
  * reader reads the change of its live region.
  */
 export function requestSettle(message?: string, saved = false): void {
-  pending = { message, saved };
+  pending = { message, saved, notice: false };
+}
+
+/**
+ * As requestSettle, and the form that takes the request also shows the message as visible text
+ * (useSettleOnMount gives it to onNotice): draft_changed and profile_changed of the submit (R1-16
+ * review round 2), where the preview mounts again with no tick.
+ */
+export function requestSettleWithNotice(message: string): void {
+  pending = { message, saved: false, notice: true };
 }
 
 /** true when a save asked for a settle that no form took yet. A read: it changes nothing. */
@@ -103,9 +114,14 @@ export function useAnnounce(): (message: string) => void {
 /**
  * For the form of a section: the heading can take the focus, and at the mount a request of
  * requestSettle puts the focus on it and announces its message. `targetId`: the element that takes
- * the focus in place of the heading (the notice of a closed drive, R1-16 a11y review).
+ * the focus in place of the heading (the notice of a closed drive, R1-16 a11y review). `onNotice`:
+ * gets the message of requestSettleWithNotice, for a visible text (a stable function, as a state
+ * setter); a form with no onNotice only announces it.
  */
-export function useSettleOnMount(targetId: string = SECTION_HEADING_ID): void {
+export function useSettleOnMount(
+  targetId: string = SECTION_HEADING_ID,
+  onNotice?: (message: string) => void,
+): void {
   const announce = useAnnounce();
   useEffect(() => {
     const heading = document.getElementById(targetId);
@@ -113,6 +129,8 @@ export function useSettleOnMount(targetId: string = SECTION_HEADING_ID): void {
     const request = takeSettle();
     if (request === undefined) return;
     focusSectionHeading(targetId);
-    if (request.message !== undefined) announce(request.message);
-  }, [announce, targetId]);
+    if (request.message === undefined) return;
+    announce(request.message);
+    if (request.notice) onNotice?.(request.message);
+  }, [announce, targetId, onNotice]);
 }

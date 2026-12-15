@@ -63,6 +63,9 @@ const DRAFT_KEYS = [
   'applicant',
   'checklist',
   'declaration',
+  'declarations',
+  'documents',
+  'applicantName',
 ].sort();
 
 // A new account CAND(1995-06-15, male, UR, IN-WB).

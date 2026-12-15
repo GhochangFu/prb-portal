@@ -94,7 +94,14 @@ test.describe('the upload step in layout A', () => {
     await upload.uploadStep(page);
     await main(page).getByRole('button', { name: 'Save and continue' }).click();
     const links = main(page).locator('.rb-errsum').getByRole('link');
-    await expect(links).toHaveText(['Add: Photograph', 'Add: Signature']);
+    // R1-60 (revamp §8.1, P19): the declaration of each card is checked after its file; the
+    // signature card title is "Full signature in longhand" (P9).
+    const PHOTO_RULES = 'Open the photo rules and samples, then tick the declaration.';
+    const SIGNATURE_LINKS = [
+      'Add: Full signature in longhand',
+      'Open the signature rules and samples, then tick the declaration.',
+    ];
+    await expect(links).toHaveText(['Add: Photograph', PHOTO_RULES, ...SIGNATURE_LINKS]);
 
     const chooser = field(page, 'Photograph').locator('input[type="file"]');
     await chooser.focus();
@@ -106,7 +113,11 @@ test.describe('the upload step in layout A', () => {
     await expect(
       field(page, 'Photograph').getByText('Choose a JPEG or PNG image.', { exact: true }),
     ).toBeVisible();
-    await expect(links).toHaveText(['Choose a JPEG or PNG image.', 'Add: Signature']);
+    await expect(links).toHaveText([
+      'Choose a JPEG or PNG image.',
+      PHOTO_RULES,
+      ...SIGNATURE_LINKS,
+    ]);
     await expect(main(page).getByText('Add: Photograph')).toHaveCount(0);
     await expect(chooser).toBeFocused();
     await expect(page.getByRole('dialog')).toHaveCount(0);

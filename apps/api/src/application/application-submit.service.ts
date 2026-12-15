@@ -5,8 +5,12 @@
 // The order of the checks (TC-R1-16-31): the body (400), the drive (404 drive_not_found), the
 // draft (404 draft_not_found), a submitted draft (200 with the stored result, no write), the
 // window (409 drive_not_open), the version (409 draft_changed), the profile (409
-// profile_incomplete), the form sections (409 section_incomplete), the uploads (409
-// upload_incomplete), the rules of the current published version (409 not_eligible), the
+// profile_incomplete), the checklist values that the preview showed (409 profile_changed: the
+// digest of the body is not the digest of the values of the profile and the draft now; owner
+// decision OQ6), the form sections (409 section_incomplete), the uploads (409
+// upload_incomplete), the 2 upload declarations of R1-60 (422 upload_declarations_missing: a
+// declaration that is not stored or that has an old text version; owner decision 2026-12-15:
+// R1-60 owns them), the rules of the version of the draft (409 not_eligible), the
 // checklist (400 for an ID that is not a box; 422 checklist_not_ticked), the declaration (422
 // declaration_not_ticked), the place (422 place_required, place_too_long, place_invalid).
 //
@@ -14,38 +18,41 @@
 // comes before each check that reads the draft, so 2 submits, or a save and a submit, cannot both
 // write. Then the number of the sequence of the drive, the insert of the application row (the
 // R1-04 trigger writes the summary_outbox row), the mark of the draft, and 1 audit event
-// application.submitted with the id of the new row. No value of the body goes into a form
+// application.submitted with the id of the new row. The form, the rules, the checklist and the
+// declaration are those of the version of the draft (owner decision OQ3 (b), design §8.4): a new
+// published version changes a draft only through the corrigendum re-check (R1-54). The window is
+// the window of the current version (versionDrive). No value of the body goes into a form
 // column: the columns come from the stored draft and the profile of the central database. The
 // profile snapshot is the profile that the server reads in the submit.
 //
 // The log lines: application_submitted, application_submit_repeated, application_submit_refused
 // (the code), and the lines of the common error path of the draft service. No line has a value
-// of the form, of the profile, the place or a declaration.
+// of the form, of the profile, the place, a declaration or the checklist digest.
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   applicationColumnsOf,
   applicationNumberOf,
   applicationPrefixOf,
+  checklistDigestOf,
   checklistOf,
   declarationOf,
+  driveYearOf,
   effectiveValues,
   parsePlace,
   parseSubmitBody,
   profileFormValues,
   sectionStates,
+  storedDeclarationsOf,
   uploadSlotsOf,
+  DECLARATION_IDS,
+  type DraftDeclarations,
   type DraftValues,
   type DraftView,
   type SubmitBody,
 } from '@prb/application';
 import { withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import {
-  REQUIRED_SECTIONS,
-  missingSectionsOf,
-  windowOf,
-  type ProfileFacts,
-} from '@prb/eligibility';
+import { windowOf } from '@prb/eligibility';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
@@ -54,18 +61,21 @@ import { sessionAccountOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { educationLevelOf, profileOf } from '../drives/profile-input.js';
-import { ApplicationDraftService, type Drive } from './application-draft.service.js';
+import {
+  ApplicationDraftService,
+  newDraftFactsOf,
+  type Drive,
+} from './application-draft.service.js';
 import {
   insertApplication,
   nextApplicationSeq,
   type DeclarationRecord,
 } from './application.store.js';
+import { DeclarationTextsHolder } from './declaration-texts.provider.js';
 import type { DriveTrx } from './drive-connections.provider.js';
 import { lockDraft, markDraftSubmitted, readDraft } from './draft.store.js';
 import { readCheckedFiles } from './file.store.js';
-import { storedUploadDeclarations } from './upload-declarations.js';
-
-export type { DeclarationRecord } from './application.store.js';
+import { DECLARATION_TEXT_VERSIONS } from './tokens.js';
 
 // The draft was submitted before the lock: the transaction rolls back (no audit event) and the
 // answer is the stored result.
@@ -80,27 +90,11 @@ class AlreadySubmitted extends Error {
 // 1 read of the profile: the eligibility input and the snapshot.
 type Profile = Awaited<ReturnType<typeof profileOf>>;
 
-// The profile of the submit: the required sections and the 4 values of the eligibility, else 409
-// profile_incomplete with the missing sections (planner decision P12).
-function submitFactsOf(profile: Profile): ProfileFacts {
-  const { input } = profile;
-  const missingSections = missingSectionsOf(input.completeSections);
-  const { gender, category, permanentStateCode } = input;
-  if (
-    REQUIRED_SECTIONS.some((section) => missingSections.includes(section)) ||
-    gender === null ||
-    category === null ||
-    permanentStateCode === null
-  ) {
-    throw new CodedHttpException(409, 'profile_incomplete', { missingSections });
-  }
-  return { dateOfBirth: input.dateOfBirth, gender, category, permanentStateCode };
-}
-
 // The result of the transaction.
 interface Submitted {
   applicationId: string;
   draftVersion: number;
+  configVersion: number;
   audit: Record<string, unknown>;
 }
 
@@ -110,6 +104,7 @@ export class ApplicationSubmitService {
     @Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService,
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(DECLARATION_TEXT_VERSIONS) private readonly texts: DeclarationTextsHolder,
   ) {}
 
   /** POST submit: 200 with the submitted view. */
@@ -133,7 +128,7 @@ export class ApplicationSubmitService {
         if (seen === undefined) throw new CodedHttpException(404, 'draft_not_found');
         if (seen.submittedAt !== null) {
           log('application_submit_repeated');
-          return await this.drafts.submittedView(req, current, db, account.id, seen.version);
+          return await this.drafts.submittedView(req, current, db, account, seen.version);
         }
         const profile = await profileOf(this.runtime.db, account);
         const now = this.runtime.now();
@@ -147,7 +142,7 @@ export class ApplicationSubmitService {
           done = await withAudit(
             db,
             audit,
-            (trx) => this.write(trx, { current, parsed, accountId: account.id, profile, now }),
+            (trx) => this.write(trx, { req, current, parsed, accountId: account.id, profile, now }),
             {
               isolationLevel: 'read committed',
               objectId: (result) => result.applicationId,
@@ -157,10 +152,10 @@ export class ApplicationSubmitService {
         } catch (error) {
           if (!(error instanceof AlreadySubmitted)) throw error;
           log('application_submit_repeated');
-          return await this.drafts.submittedView(req, current, db, account.id, error.draftVersion);
+          return await this.drafts.submittedView(req, current, db, account, error.draftVersion);
         }
-        log('application_submitted', { configVersion: current.version });
-        return await this.drafts.submittedView(req, current, db, account.id, done.draftVersion);
+        log('application_submitted', { configVersion: done.configVersion });
+        return await this.drafts.submittedView(req, current, db, account, done.draftVersion);
       } catch (error) {
         if (error instanceof CodedHttpException) {
           this.logger.info(
@@ -183,6 +178,7 @@ export class ApplicationSubmitService {
   private async write(
     trx: DriveTrx,
     input: {
+      req: Request;
       current: Drive;
       parsed: SubmitBody;
       accountId: string;
@@ -190,36 +186,58 @@ export class ApplicationSubmitService {
       now: Date;
     },
   ): Promise<Submitted> {
-    const { current, parsed, accountId, profile, now } = input;
+    const { req, parsed, accountId, profile, now } = input;
     const row = await lockDraft(trx, accountId);
     if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
     if (row.submittedAt !== null) throw new AlreadySubmitted(row.version);
-    if (windowOf(current.facts, now) !== 'open') {
+    // The drive at the version of the draft, with the window of the current version.
+    const drive = await this.drafts.versionDrive(req, input.current, row.configVersion);
+    if (windowOf(drive.facts, now) !== 'open') {
       throw new CodedHttpException(409, 'drive_not_open');
     }
     if (parsed.version !== row.version) throw new CodedHttpException(409, 'draft_changed');
-    const facts = submitFactsOf(profile);
-    const { rules } = current;
+    const facts = newDraftFactsOf(profile.input);
+    const { rules } = drive;
     const formProfile = profileFormValues(facts, rules);
     const { effective, result } = effectiveValues(rules, row.fieldValues, formProfile);
+    // The boxes and the values that the preview shows now (the same function as the portal).
+    const items = checklistOf({
+      previewChecklist: drive.facts.previewChecklist,
+      rules,
+      visibleFields: result.visibleFields,
+    });
+    const digest = checklistDigestOf({
+      checklist: items,
+      values: effective,
+      applicant: { name: profile.snapshot.personal.name },
+    });
+    if (digest !== parsed.checklistDigest) throw new CodedHttpException(409, 'profile_changed');
     const states = sectionStates(rules, row.savedSections, row.fieldValues, formProfile, result);
     const sections = states.filter((state) => state.state !== 'complete').map((state) => state.id);
     if (sections.length > 0) {
       throw new CodedHttpException(409, 'section_incomplete', { lists: { sections } });
     }
-    await this.checkUploads(trx, current, accountId, effective);
+    await this.checkUploads(trx, drive, accountId, effective);
+    const declarations = this.currentDeclarations(row.declarations);
     if (result.overall !== 'eligible') {
       throw new CodedHttpException(409, 'not_eligible', {
         lists: { rules: [...result.failedRules, ...result.unknownRules] },
       });
     }
-    const checklist = this.checkedList(current, parsed, result.visibleFields);
+    const checklist = this.checkedList(
+      items.map((item) => item.id),
+      parsed,
+    );
     if (!parsed.declaration) throw new CodedHttpException(422, 'declaration_not_ticked');
     const place = parsePlace(parsed.place);
     if (!place.ok) throw new CodedHttpException(422, place.code);
     const seq = await nextApplicationSeq(trx);
-    const applicationNo = applicationNumberOf(applicationPrefixOf(current.code), seq);
-    const declarationView = declarationOf(current.facts, rules);
+    const applicationNo = applicationNumberOf(
+      applicationPrefixOf(drive.code),
+      driveYearOf(drive.facts),
+      seq,
+    );
+    const declarationView = declarationOf(drive.facts, rules);
     const declaration: DeclarationRecord = {
       source: declarationView.source,
       set: declarationView.set,
@@ -227,7 +245,6 @@ export class ApplicationSubmitService {
       language: parsed.language,
       tickedAt: now.toISOString(),
     };
-    const uploadDeclarations = storedUploadDeclarations(row.uploadDeclarations);
     const { snapshot } = profile;
     const applicationId = await insertApplication(trx, {
       applicationNo,
@@ -236,34 +253,35 @@ export class ApplicationSubmitService {
       columns: applicationColumnsOf(rules, effective, result.fee),
       educationLevel: educationLevelOf(snapshot),
       district: snapshot.address?.permanent.district?.code ?? null,
-      configVersion: current.version,
-      rulesVersion: current.rulesVersion,
+      configVersion: drive.version,
+      rulesVersion: drive.rulesVersion,
       profileSnapshot: snapshot,
       place: place.place,
       declaration,
       checklist,
-      uploadDeclarations,
+      declarations,
       now,
     });
     const marked = await markDraftSubmitted(trx, {
       candidateId: accountId,
       applicationId,
-      configVersion: current.version,
-      rulesVersion: current.rulesVersion,
+      configVersion: drive.version,
+      rulesVersion: drive.rulesVersion,
       now,
     });
     if (!marked) throw new Error('the draft is not locked');
     return {
       applicationId,
       draftVersion: row.version,
+      configVersion: drive.version,
       audit: {
         applicationNo,
-        configVersion: current.version,
-        rulesVersion: current.rulesVersion,
+        configVersion: drive.version,
+        rulesVersion: drive.rulesVersion,
         place: place.place,
         checklist,
         declaration,
-        ...(uploadDeclarations === null ? {} : { uploadDeclarations }),
+        declarations,
       },
     };
   }
@@ -288,19 +306,30 @@ export class ApplicationSubmitService {
     }
   }
 
+  // The 2 upload declarations of the draft (R1-60), each at the current text version; else 422
+  // upload_declarations_missing with the IDs in order. A copy for the application row.
+  private currentDeclarations(stored: unknown): DraftDeclarations {
+    const declarations = storedDeclarationsOf(stored);
+    const texts = this.texts.get();
+    const missing = DECLARATION_IDS.filter(
+      (id) => declarations[id]?.textVersion !== texts[id].textVersion,
+    );
+    if (missing.length > 0) {
+      throw new CodedHttpException(422, 'upload_declarations_missing', {
+        lists: { declarations: missing },
+      });
+    }
+    return declarations;
+  }
+
   // The boxes of the checklist: an ID of the body that is not a box gives 400 (planner decision
   // P11); a box that is not ticked gives 422 checklist_not_ticked with the boxes in order.
-  private checkedList(current: Drive, parsed: SubmitBody, visibleFields: readonly string[]) {
-    const items = checklistOf({
-      previewChecklist: current.facts.previewChecklist,
-      rules: current.rules,
-      visibleFields,
-    }).map((item) => item.id);
+  private checkedList(items: readonly string[], parsed: SubmitBody): string[] {
     if (parsed.checklist.some((id) => !items.includes(id))) throw new BadRequestException();
     const missing = items.filter((id) => !parsed.checklist.includes(id));
     if (missing.length > 0) {
       throw new CodedHttpException(422, 'checklist_not_ticked', { lists: { items: missing } });
     }
-    return items;
+    return [...items];
   }
 }

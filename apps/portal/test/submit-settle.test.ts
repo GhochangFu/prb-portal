@@ -4,12 +4,12 @@
 // and a save of a submitted application shows the confirmation. In both cases the focus goes to a
 // heading or a notice, and the live region of the page reads the message. The API client and
 // next/navigation are mocks.
-import type { DraftView } from '@prb/application/form';
+import { checklistDigestOf, type DraftView } from '@prb/application/form';
 import { formatDateTime, t } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { draftView } from './apply-fixtures.js';
+import { draftView, declaredBoth } from './apply-fixtures.js';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/headers', () => ({
@@ -78,6 +78,7 @@ function complete(changes: Partial<DraftView> = {}): DraftView {
       contentType: 'image/jpeg',
       checkedAt: '2024-03-10T06:00:00.000Z',
     })),
+    declarations: declaredBoth(),
     ...changes,
   };
 }
@@ -161,7 +162,7 @@ describe('the focus and the message after a refresh of the page', () => {
         {
           ...view,
           state: 'submitted',
-          applicationNo: 'WC000001',
+          applicationNo: 'WC24000001',
           submittedAt: '2024-03-10T06:30:00.000Z',
           place: 'Kolkata',
         },
@@ -174,5 +175,132 @@ describe('the focus and the message after a refresh of the page', () => {
     const active = document.activeElement;
     expect(active?.id).toBe('rb-apply-section-title');
     expect(active?.textContent).toBe(t('en', 'submitted.title'));
+  });
+
+  it('TC-R1-16-36 (a11y) profile_changed: the preview loads the new values; no box ticked; focus on the heading, message in the live region and visible', async () => {
+    submitApplication.mockResolvedValue({ status: 'refused', code: 'profile_changed' });
+    const view = complete();
+    const page = render(screen(view, 'preview'));
+    const boxes = () => [
+      ...page.container.querySelectorAll<HTMLInputElement>('input[name="checklist"]'),
+    ];
+    for (const box of boxes()) fireEvent.click(box);
+    const declaration = page.container.querySelector<HTMLInputElement>('#preview-declaration');
+    if (declaration === null) throw new Error('no declaration');
+    fireEvent.click(declaration);
+    const place = page.container.querySelector<HTMLInputElement>('#preview-place');
+    if (place === null) throw new Error('no place');
+    fireEvent.change(place, { target: { value: 'Kolkata' } });
+    const form = page.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+    expect(submitApplication.mock.calls[0]?.[1].checklistDigest).toBe(checklistDigestOf(view));
+
+    // The refresh: the same draft version, a new name of the profile.
+    const changed = complete({
+      applicant: { ...view.applicant, name: 'ANANYA MONDAL DAS' },
+    });
+    expect(changed.version).toBe(view.version);
+    page.rerender(screen(changed, 'preview'));
+    const message = t('en', 'submit.error.profileChanged');
+    await waitFor(() => {
+      expect(liveText()).toBe(message);
+    });
+    const active = document.activeElement;
+    expect(active?.id).toBe('rb-apply-section-title');
+    // The candidate ticks again: no box is ticked, and the box shows the new name.
+    expect(boxes().length).toBeGreaterThan(0);
+    for (const box of boxes()) expect(box.checked).toBe(false);
+    expect(boxes()[0]?.closest('label')?.textContent).toBe('My name is ANANYA MONDAL DAS');
+    // The message is also visible text: the notice of the refusals, with no live role and no
+    // focus (the live region reads it 1 time; review round 2 fix 1).
+    const notice = page.container.querySelector<HTMLElement>('#rb-submit-notice');
+    expect(notice?.textContent).toBe(message);
+    expect(notice?.getAttribute('role')).toBeNull();
+    expect(notice?.querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(document.activeElement?.id).toBe('rb-apply-section-title');
+    expect(document.title).toMatch(/^Error: /);
+  });
+
+  it('TC-R1-16-43 (a11y) draft_changed: the preview loads the new version; the message is visible and in the live region', async () => {
+    submitApplication.mockResolvedValue({ status: 'refused', code: 'draft_changed' });
+    const view = complete();
+    const page = render(screen(view, 'preview'));
+    for (const box of page.container.querySelectorAll<HTMLInputElement>(
+      'input[name="checklist"]',
+    )) {
+      fireEvent.click(box);
+    }
+    const declaration = page.container.querySelector<HTMLInputElement>('#preview-declaration');
+    if (declaration === null) throw new Error('no declaration');
+    fireEvent.click(declaration);
+    const place = page.container.querySelector<HTMLInputElement>('#preview-place');
+    if (place === null) throw new Error('no place');
+    fireEvent.change(place, { target: { value: 'Kolkata' } });
+    const form = page.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    // The refresh: a save in another window gave a new version.
+    page.rerender(screen({ ...view, version: view.version + 1 }, 'preview'));
+    const message = t('en', 'apply.changed');
+    await waitFor(() => {
+      expect(liveText()).toBe(message);
+    });
+    expect(document.activeElement?.id).toBe('rb-apply-section-title');
+    const notice = page.container.querySelector<HTMLElement>('#rb-submit-notice');
+    expect(notice?.textContent).toBe(message);
+    for (const box of page.container.querySelectorAll<HTMLInputElement>(
+      'input[name="checklist"]',
+    )) {
+      expect(box.checked).toBe(false);
+    }
+  });
+
+  it('TC-R1-16-36 (a11y) the notice of profile_changed goes at the next press of Submit application', async () => {
+    submitApplication.mockResolvedValueOnce({ status: 'refused', code: 'profile_changed' });
+    const view = complete();
+    const page = render(screen(view, 'preview'));
+    const form = () => {
+      const found = page.container.querySelector('form');
+      if (found === null) throw new Error('no form');
+      return found;
+    };
+    const fill = () => {
+      for (const box of page.container.querySelectorAll<HTMLInputElement>(
+        'input[name="checklist"]',
+      )) {
+        fireEvent.click(box);
+      }
+      const declaration = page.container.querySelector<HTMLInputElement>('#preview-declaration');
+      if (declaration === null) throw new Error('no declaration');
+      fireEvent.click(declaration);
+    };
+    fill();
+    const place = page.container.querySelector<HTMLInputElement>('#preview-place');
+    if (place === null) throw new Error('no place');
+    fireEvent.change(place, { target: { value: 'Kolkata' } });
+    fireEvent.submit(form());
+    await waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+    page.rerender(
+      screen(complete({ applicant: { ...view.applicant, name: 'ANANYA MONDAL DAS' } }), 'preview'),
+    );
+    await waitFor(() => {
+      expect(page.container.querySelector('#rb-submit-notice')).not.toBeNull();
+    });
+    // The next press with no tick: the error summary, and the notice goes.
+    fireEvent.submit(form());
+    await waitFor(() => {
+      expect(page.container.querySelector('#rb-submit-notice')).toBeNull();
+    });
+    expect(submitApplication).toHaveBeenCalledTimes(1);
   });
 });

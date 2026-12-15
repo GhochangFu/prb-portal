@@ -1,7 +1,6 @@
 // The log lines and the spans of the final submit (R1-16): no value of the candidate, no file key
 // and no signed link; the events and the codes only.
 import { F1 } from '@prb/files/test-support';
-import { driveDb } from '@prb/test-world';
 import { describe, expect, it } from 'vitest';
 import { expectNoFileSecret, logTexts } from './files-world.js';
 import {
@@ -11,9 +10,11 @@ import {
   SIGNATURE,
   T1,
   cand,
+  digestOf,
   draftD4,
   fillDraft,
   removeAddress,
+  setAccountName,
   setClock,
   submit,
   useSubmitWorld,
@@ -61,25 +62,28 @@ describe('the logs of the final submit', () => {
     // The first request of TC-R1-16-39.
     const failed = await withFailingAudit(w, DBW, () => submit(c, d.cookie, DBW, B0(d.version)));
     expect(failed.status).toBe(500);
-    // TC-R1-16-47 (a).
-    await w.pg.guardOff(driveDb(DBW), async (client) => {
-      await client.query(
-        'update public.application_draft set upload_declarations = $2::jsonb where candidate_id = $1',
-        [
-          d.id,
-          JSON.stringify(
-            ['photo', 'signature'].map((slot) => ({
-              slot,
-              textKey: `upload.declaration.${slot}`,
-              textVersion: 1,
-              language: 'en',
-              tickedAt: '2024-03-10T06:20:00.000Z',
-            })),
-          ),
-        ],
-      );
-    });
+    // TC-R1-16-47: the draft holds the 2 upload declarations (fillDraft).
     expect((await submit(c, d.cookie, DBW, B0(d.version))).status).toBe(200);
+
+    // TC-R1-16-36: the name changes after the preview was read: the old digest gives 409
+    // profile_changed, the digest of the new view gives 200. No log line holds either digest.
+    const e = await draftD4(w, c);
+    mobiles.push(e.mobile);
+    const wrongDigest = await digestOf(c, e.cookie, DBW);
+    await setAccountName(w, e.id, 'ANANYA MONDAL DAS');
+    const changed = await submit(c, e.cookie, DBW, {
+      ...B0(e.version),
+      checklistDigest: wrongDigest,
+    });
+    expect(changed.status, changed.text).toBe(409);
+    expect(changed.body).toMatchObject({ error: 'profile_changed' });
+    const goodDigest = await digestOf(c, e.cookie, DBW);
+    expect(goodDigest).not.toBe(wrongDigest);
+    const accepted = await submit(c, e.cookie, DBW, {
+      ...B0(e.version),
+      checklistDigest: goodDigest,
+    });
+    expect(accepted.status, accepted.text).toBe(200);
 
     const { lines, spans } = logTexts();
     const forbidden = [
@@ -93,6 +97,8 @@ describe('the logs of the final submit', () => {
       'criminal investigation',
       'X-Amz-Signature',
       'sig=',
+      wrongDigest,
+      goodDigest,
     ];
     for (const [where, texts] of [
       ['log line', lines],
@@ -109,7 +115,12 @@ describe('the logs of the final submit', () => {
     expect(events.some((line) => line.event === 'application_submitted')).toBe(true);
     const refused = events.filter((line) => line.event === 'application_submit_refused');
     expect(refused.map((line) => line.code)).toEqual(
-      expect.arrayContaining(['section_incomplete', 'place_too_long', 'profile_incomplete']),
+      expect.arrayContaining([
+        'section_incomplete',
+        'place_too_long',
+        'profile_incomplete',
+        'profile_changed',
+      ]),
     );
     expect(events.some((line) => line.event === 'application_draft_failed')).toBe(true);
   });

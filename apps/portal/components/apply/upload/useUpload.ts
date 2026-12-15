@@ -48,7 +48,10 @@ export interface FieldUpload {
   state: FileUploadState;
   progress: number;
   error: string | undefined;
-  /** The file of the state done or uploading: the title of the slot and the size. */
+  /**
+   * The file of the state done or uploading: the name and the size. The name is the name that
+   * `send` got (the browser name of a document, R1-60 P18), else `savedName`, else the title.
+   */
   file: { name: string; size: number } | undefined;
   /** True when "Try again" can send the last file again. */
   canRetry: boolean;
@@ -61,6 +64,8 @@ export interface UploadOptions {
   closesAt: string;
   file: DraftFile;
   title: string;
+  /** The name of a checked file of the view (R1-60 P18). The default is the title. */
+  savedName?: string | undefined;
   queue: UploadQueue;
   versionOf: () => number;
   setVersion: (next: number) => void;
@@ -81,14 +86,27 @@ function numberOf(value: unknown): number | undefined {
 }
 
 export function useUpload(options: UploadOptions): FieldUpload & {
-  /** Sends the file: the content type of the API and the blob. False: an upload of the field runs. */
-  send: (blob: Blob, contentType: string) => boolean;
+  /**
+   * Sends the file: the content type of the API and the blob. `name` only shows in the state of
+   * the field: it is not sent and not logged. False: an upload of the field runs.
+   */
+  send: (blob: Blob, contentType: string, name?: string) => boolean;
   /** Shows the text of a code with no request (a check of the browser). */
   refuse: (code: string, sizeBytes?: number) => void;
   retry: () => void;
 } {
-  const { lang, driveCode, closesAt, file, title, queue, versionOf, setVersion, onChecked } =
-    options;
+  const {
+    lang,
+    driveCode,
+    closesAt,
+    file,
+    title,
+    savedName,
+    queue,
+    versionOf,
+    setVersion,
+    onChecked,
+  } = options;
   const router = useRouter();
   const announce = useAnnounce();
   // True from the send until the end of the run: 1 upload of the field at a time.
@@ -99,11 +117,11 @@ export function useUpload(options: UploadOptions): FieldUpload & {
     state: checked ? 'done' : 'empty',
     progress: 0,
     error: undefined,
-    file: checked ? { name: title, size: file.sizeBytes ?? 0 } : undefined,
+    file: checked ? { name: savedName ?? title, size: file.sizeBytes ?? 0 } : undefined,
     canRetry: false,
   });
   // The last file that was sent: "Try again" sends it again with a new link.
-  const pending = useRef<{ blob: Blob; contentType: string } | undefined>(undefined);
+  const pending = useRef<{ blob: Blob; contentType: string; name: string } | undefined>(undefined);
 
   const textOf = (code: string, params: Record<string, unknown> = {}, sizeBytes?: number) => {
     const size = numberOf(params.sizeBytes) ?? sizeBytes;
@@ -136,14 +154,14 @@ export function useUpload(options: UploadOptions): FieldUpload & {
     router.refresh();
   };
 
-  const run = async (blob: Blob, contentType: string): Promise<void> => {
+  const run = async (blob: Blob, contentType: string, name: string): Promise<void> => {
     const signal = signalOf();
     if (signal.aborted) return;
     setField({
       state: 'uploading',
       progress: 0,
       error: undefined,
-      file: { name: title, size: blob.size },
+      file: { name, size: blob.size },
       canRetry: false,
     });
     const sha256 = await sha256Of(blob);
@@ -202,7 +220,7 @@ export function useUpload(options: UploadOptions): FieldUpload & {
           state: 'done',
           progress: 100,
           error: undefined,
-          file: { name: title, size: blob.size },
+          file: { name, size: blob.size },
           canRetry: false,
         });
         onChecked(file.slot);
@@ -247,11 +265,11 @@ export function useUpload(options: UploadOptions): FieldUpload & {
       state: 'uploading',
       progress: 0,
       error: undefined,
-      file: { name: title, size: sent.blob.size },
+      file: { name: sent.name, size: sent.blob.size },
       canRetry: false,
     });
     void queue(() =>
-      run(sent.blob, sent.contentType).catch(() => {
+      run(sent.blob, sent.contentType, sent.name).catch(() => {
         // An error of the browser (for example no crypto.subtle): the upload failed.
         fail(textOf('failed'), true);
       }),
@@ -263,9 +281,9 @@ export function useUpload(options: UploadOptions): FieldUpload & {
 
   return {
     ...field,
-    send(blob, contentType) {
+    send(blob, contentType, name) {
       if (active.current) return false;
-      pending.current = { blob, contentType };
+      pending.current = { blob, contentType, name: name ?? title };
       return start();
     },
     refuse(code, sizeBytes) {

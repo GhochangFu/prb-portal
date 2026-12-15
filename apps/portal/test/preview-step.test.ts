@@ -2,12 +2,12 @@
 // The preview step (R1-16 Task 8): the groups of the answers, the checklist, the declaration and
 // the place, the checks before the request, a refusal of the server and the escape of the values.
 // submitApplication, loadFileLink and next/navigation are mocks.
-import type { DraftView, FormModel } from '@prb/application/form';
+import { checklistDigestOf, type DraftView, type FormModel } from '@prb/application/form';
 import { t, type Lang } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { draftView } from './apply-fixtures.js';
+import { draftView, declaredBoth } from './apply-fixtures.js';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -77,6 +77,7 @@ function viewD4(code = CODE, changes: Partial<DraftView> = {}): DraftView {
       contentType: 'image/jpeg',
       checkedAt: '2024-03-10T06:00:00.000Z',
     })),
+    declarations: declaredBoth(),
     ...changes,
   };
 }
@@ -170,7 +171,8 @@ describe('the preview step', () => {
   it('TC-R1-16-18 place: length on the page', async () => {
     let page = show(viewD4());
     const place = placeOf(page.container);
-    expect(place.getAttribute('maxlength')).toBe('50');
+    // No native limit: it counts UTF-16 units before NFC; parsePlace counts code points after NFC.
+    expect(place.hasAttribute('maxlength')).toBe(false);
     expect(place.required).toBe(true);
     submitApplication.mockResolvedValue({ status: 'failed' });
     fill(page.container, 'A'.repeat(50));
@@ -182,13 +184,51 @@ describe('the preview step', () => {
     cleanup();
     submitApplication.mockClear();
 
+    // 50 emoji: 100 UTF-16 units, 50 code points. The page sends them.
+    page = show(viewD4());
+    const emoji = '\u{1F600}'.repeat(50);
+    fill(page.container, emoji);
+    expect(placeOf(page.container).value).toBe(emoji);
+    fireEvent.submit(formOf(page.container));
+    await waitFor(() => {
+      expect(submitApplication).toHaveBeenCalledTimes(1);
+    });
+    expect(submitApplication.mock.calls[0]?.[1].place).toBe(emoji);
+    cleanup();
+    submitApplication.mockClear();
+
+    // 50 typed Bengali letters with U+09DC, U+09DD and U+09DF (NFC composition exclusions: each is
+    // 2 code points after NFC): 53 code points. The same error as the server, and no request.
+    const letters = '\u09DC\u09DD\u09DF' + '\u0995'.repeat(47);
+    expect(letters).toHaveLength(50);
+    expect(Array.from(letters.normalize('NFC'))).toHaveLength(53);
+    for (const [lang, typed] of [
+      ['en', letters],
+      ['bn', letters],
+      ['en', 'A'.repeat(51)],
+    ] as const) {
+      page = show(viewD4(), lang);
+      fill(page.container, typed);
+      expect(placeOf(page.container).value).toBe(typed);
+      fireEvent.submit(formOf(page.container));
+      const message = t(lang, 'preview.error.placeLong', {
+        max: lang === 'bn' ? '৫০' : '50',
+      });
+      expect(page.container.querySelector('#preview-place-error')?.textContent ?? '').toContain(
+        message,
+      );
+      expect(placeOf(page.container).getAttribute('aria-invalid')).toBe('true');
+      expect(submitApplication).not.toHaveBeenCalled();
+      cleanup();
+    }
+
     page = show(viewD4());
     fill(page.container, '   ');
     fireEvent.submit(formOf(page.container));
     expect(page.container.textContent).toContain('Enter the place.');
     expect(placeOf(page.container).getAttribute('aria-invalid')).toBe('true');
     expect(submitApplication).not.toHaveBeenCalled();
-  });
+  }, 30_000); // 5 renders of the preview: slow on the CI runner (6.7 s)
 
   it('TC-R1-16-19 Bengali texts of the checklist and declaration', () => {
     let page = show(viewD4(), 'bn');
@@ -319,8 +359,29 @@ describe('the preview step', () => {
         declaration: true,
         place: 'Kolkata',
         language: 'en',
+        checklistDigest: checklistDigestOf(viewD4()),
       },
     ]);
+  });
+
+  it('TC-R1-16-36 (unit) the request carries the digest of the values that the boxes show', async () => {
+    submitApplication.mockResolvedValue({ status: 'failed' });
+    for (const lang of ['en', 'bn'] as const) {
+      const view = viewD4(CODE, { applicant: { name: 'X Y', fatherName: null, motherName: null } });
+      const page = show(view, lang);
+      fill(page.container);
+      fireEvent.submit(formOf(page.container));
+      await waitFor(() => {
+        expect(submitApplication).toHaveBeenCalledTimes(1);
+      });
+      const digest = submitApplication.mock.calls[0]?.[1].checklistDigest;
+      // The same digest in both languages: the values, not the texts of the boxes.
+      expect(digest).toBe(checklistDigestOf(view));
+      expect(digest).toMatch(/^[0-9a-f]{64}$/);
+      expect(digest).not.toBe(checklistDigestOf(viewD4()));
+      cleanup();
+      submitApplication.mockClear();
+    }
   });
 
   it('TC-R1-16-51 (unit) a server refusal keeps the ticks', async () => {
@@ -436,6 +497,33 @@ describe('the preview step: accessibility review', () => {
     expect(notice?.getAttribute('role')).toBeNull();
     expect(notice?.className).toBe('rb-notice-wrap');
     expect(notice?.firstElementChild?.className).toBe('rb-notice rb-notice-danger');
+  });
+
+  it('TC-R1-16-65 (a11y) upload_declarations_missing: the notice takes the focus and links to the upload step', async () => {
+    submitApplication.mockResolvedValue({
+      status: 'upload_declarations_missing',
+      declarations: ['signature'],
+    });
+    const page = show(viewD4());
+    fill(page.container);
+    fireEvent.submit(formOf(page.container));
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('rb-submit-notice');
+    });
+    const notice = page.container.querySelector('#rb-submit-notice');
+    expect(notice?.textContent).toContain(
+      'Tick the declarations of the upload step before you submit: Full signature in longhand.',
+    );
+    expect(
+      [...(notice?.querySelectorAll('a') ?? [])].map((link) => link.getAttribute('href')),
+    ).toEqual(['/drives/wbp_cons_2024/apply?section=uploads']);
+    await waitFor(() => {
+      expect(document.title.startsWith('Error: Preview and submit')).toBe(true);
+    });
+    // The ticks and the place stay.
+    expect((page.container.querySelector('#preview-declaration') as HTMLInputElement).checked).toBe(
+      true,
+    );
   });
 
   it('TC-R1-16-16 (a11y) the declaration box is described by its list; the required marks', () => {

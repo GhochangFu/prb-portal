@@ -2,7 +2,7 @@
 // The error summary of the upload step in layout A (R1-59 W6): a link of the summary has the error
 // that its field shows now, and the head of the step shows "Step n of N". The calls of the API are
 // mocks (the harness of upload-step.test.ts).
-import type { DraftFile, DraftView } from '@prb/application/form';
+import type { DraftDocument, DraftFile, DraftView } from '@prb/application/form';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,9 +47,20 @@ const DOCUMENT: DraftFile = {
   },
 };
 
+// The document as a row of the document table (R1-60, X9).
+const DOCUMENT_ROW: DraftDocument = {
+  slot: DOCUMENT.slot,
+  label: DOCUMENT.label,
+  needed: true,
+  requiredIf: null,
+  limits: DOCUMENT.limits,
+};
+const OPEN_PHOTO = 'Open the photo rules and samples, then tick the declaration.';
+const OPEN_SIGNATURE = 'Open the signature rules and samples, then tick the declaration.';
+
 function withDocument(): DraftView {
   const view = draftView(CODE);
-  return { ...view, files: [...view.files, DOCUMENT] };
+  return { ...view, files: [...view.files, DOCUMENT], documents: [DOCUMENT_ROW] };
 }
 
 function show(view: DraftView, step?: number, total?: number) {
@@ -91,7 +102,9 @@ describe('the error summary of the upload step', () => {
     fireEvent.submit(form);
     expect(linkTexts(container)).toEqual([
       'Add: Photograph',
-      'Add: Signature',
+      OPEN_PHOTO,
+      'Add: Full signature in longhand',
+      OPEN_SIGNATURE,
       'Add: Madhyamik admit card',
     ]);
 
@@ -108,7 +121,9 @@ describe('the error summary of the upload step', () => {
     await waitFor(() => {
       expect(linkTexts(container)).toEqual([
         'Choose a JPEG or PNG image.',
-        'Add: Signature',
+        OPEN_PHOTO,
+        'Add: Full signature in longhand',
+        OPEN_SIGNATURE,
         'Add: Madhyamik admit card',
       ]);
     });
@@ -119,14 +134,13 @@ describe('the error summary of the upload step', () => {
     expect(container.querySelector('dialog[open]')).toBeNull();
   });
 
-  it('TC-R1-59-40 (step) the head shows "Step n of N" only with both props', () => {
+  it('TC-R1-59-40 (step) the head shows "Step n of N"', () => {
     const view = withDocument();
     const withStep = show(view, 4, 5);
-    expect(withStep.container.querySelector('#rb-apply-section')?.textContent).toContain(
-      'Step 4 of 5',
-    );
+    expect(withStep.container.querySelector('.rb-stepcard-step')?.textContent).toBe('Step 4 of 5');
     cleanup();
+    // R1-60 (X9): the step card always has the head; with no props it is the place of the step.
     const without = show(view);
-    expect(without.container.querySelector('#rb-apply-section')?.textContent).not.toContain('Step');
+    expect(without.container.querySelector('.rb-stepcard-step')?.textContent).toBe('Step 4 of 5');
   });
 });

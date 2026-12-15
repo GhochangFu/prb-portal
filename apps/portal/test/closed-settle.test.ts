@@ -4,7 +4,7 @@
 // control: the button or the chooser that had the focus is gone. The notice of the closed drive
 // (div#rb-apply-closed, tabindex -1) takes the focus and the live region of the page reads its
 // text, in English and in Bengali. The API client and next/navigation are mocks.
-import type { DraftFile, DraftView } from '@prb/application/form';
+import type { DraftDocument, DraftFile, DraftView } from '@prb/application/form';
 import { formatDateTime, t, type Lang } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
@@ -68,6 +68,15 @@ const DOCUMENT: DraftFile = {
   },
 };
 
+// The document as a row of the document table (R1-60): needed for each applicant.
+const DOCUMENT_ROW: DraftDocument = {
+  slot: DOCUMENT.slot,
+  label: DOCUMENT.label,
+  needed: true,
+  requiredIf: null,
+  limits: DOCUMENT.limits,
+};
+
 /** The values of the 3 sections of P1 (D3). */
 const D3_VALUES = {
   birth_date: '1995-06-15',
@@ -101,6 +110,7 @@ function complete(): DraftView {
       .map((field) => field.id),
     sections: view.sections.map((section) => ({ id: section.id, state: 'complete' as const })),
     files: [...view.files, DOCUMENT],
+    documents: [DOCUMENT_ROW],
   };
 }
 

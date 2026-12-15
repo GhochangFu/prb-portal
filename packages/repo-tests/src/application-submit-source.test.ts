@@ -72,15 +72,32 @@ describe('the format of the application number', () => {
     expect(service).toMatch(/applicationNo = applicationNumberOf\(/);
     expect(service).not.toContain('padStart');
     expect(service).not.toContain('slice(');
-    const padders = sourcesOf('packages/application/src').filter((file) =>
-      code(file).includes('padStart'),
+    // sha256.ts pads the hex words of the checklist digest (OQ6); it makes no application number.
+    const padders = sourcesOf('packages/application/src').filter(
+      (file) => file !== 'packages/application/src/sha256.ts' && code(file).includes('padStart'),
     );
     expect(padders).toEqual(['packages/application/src/number.ts']);
-    expect(text('packages/db/migrations/drive/0010_application_submit.sql')).not.toMatch(/lpad\(/i);
+    expect(text('packages/db/migrations/drive/0011_application_submit.sql')).not.toMatch(/lpad\(/i);
     const nextval = sourcesOf('apps/api/src/application').filter((file) =>
       code(file).includes('nextval'),
     );
     expect(nextval).toEqual([STORE]);
+  });
+
+  it('R1-16 L9 (owner decision 2026-12-15) the submit reads the R1-60 column declarations only', () => {
+    // R1-60 owns the upload declarations: no second column and no second reader in R1-16.
+    expect(sourcesOf('apps/api/src/application')).not.toContain(
+      'apps/api/src/application/upload-declarations.ts',
+    );
+    for (const file of productSources()) {
+      expect(code(file), file).not.toMatch(/upload_?declarations(?!_missing)/i);
+    }
+    expect(text('packages/db/migrations/drive/0011_application_submit.sql')).not.toMatch(
+      /upload_declarations/,
+    );
+    expect(code('apps/api/src/application/application-submit.service.ts')).toContain(
+      'storedDeclarationsOf(',
+    );
   });
 
   it('TC-R1-16-59 no dangerouslySetInnerHTML in the files of the item', () => {

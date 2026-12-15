@@ -11,11 +11,14 @@ import {
   PREVIEW,
   S,
   applicationRows,
+  changePersonalByApi,
   checkboxes,
   draftD4,
   fillPreview,
   openPreview,
   removeAddress,
+  setAccountName,
+  submitAndWait,
   submitButton,
   submitted,
 } from './submit-world';
@@ -39,14 +42,6 @@ function submits(page: Page): Request[] {
 }
 
 /** Clicks "Submit application" and gives the status of the answer of S. */
-async function submitAndWait(page: Page): Promise<number> {
-  const answer = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === S && response.request().method() === 'POST',
-  );
-  await submitButton(page).click();
-  return (await answer).status();
-}
-
 /** The checks of the confirmation of TC-R1-16-48. */
 async function confirmation(page: Page, phone = false): Promise<void> {
   await expect(page).toHaveURL(ORIGIN + CONF);
@@ -58,7 +53,7 @@ async function confirmation(page: Page, phone = false): Promise<void> {
   await expect(main(page).locator('.rb-strip')).toBeVisible();
   const panel = main(page).getByRole('region', { name: 'Application submitted', exact: true });
   await expect(panel.locator('dt', { hasText: 'Application number' })).toBeVisible();
-  await expect(panel.locator('.rb-id')).toHaveText('WC000001');
+  await expect(panel.locator('.rb-id')).toHaveText('WC24000001');
   await expect(
     panel.getByText('Submitted on 10 March 2024, 12:00 pm', { exact: true }),
   ).toBeVisible();
@@ -133,7 +128,7 @@ test.describe('the final submit', () => {
         // The redirect has the frame of the page: the footer holds the address of the board
         // ("Salt Lake City, Kolkata 700091"), which is not a value of the candidate.
         const body = (await res.text()).replaceAll('Salt Lake City, Kolkata 700091', '');
-        for (const word of ['WC000001', 'ANANYA', 'Kolkata', '1995']) {
+        for (const word of ['WC24000001', 'ANANYA', 'Kolkata', '1995']) {
           expect(body.includes(word), `${path} ${word}`).toBe(false);
         }
       }
@@ -193,7 +188,7 @@ test.describe('the final submit', () => {
     ]) {
       await page.goto(path);
       const m = main(page);
-      await expect(m.getByText('WC000001', { exact: true }), path).toBeVisible();
+      await expect(m.getByText('WC24000001', { exact: true }), path).toBeVisible();
       await expect(m.locator('input[name], select[name], textarea[name]'), path).toHaveCount(0);
       for (const name of ['Save and continue', 'Submit application', 'Choose file', 'Replace']) {
         await expect(m.getByRole('button', { name }), `${path} ${name}`).toHaveCount(0);
@@ -243,10 +238,72 @@ test.describe('the final submit', () => {
     await expect(main(page).locator('#preview-declaration')).toBeChecked();
     await expect(main(page).locator('#preview-place')).toHaveValue('Kolkata');
     await expect(page).toHaveURL(ORIGIN + PREVIEW);
-    await expect(main(page).getByText('WC000001')).toHaveCount(0);
-    const text = await main(page).innerText();
+    await expect(main(page).getByText('WC24000001')).toHaveCount(0);
+    // The notice holds no status number and no code (review nit: only the text of the notice).
+    const text = await notice.innerText();
     expect(text).not.toContain('409');
     expect(text).not.toContain('profile_incomplete');
+  });
+
+  test('TC-R1-16-36 the profile changes between the preview and the submit', async ({
+    page,
+    drives,
+    apply,
+    upload,
+  }) => {
+    // (a) The name of the account changes after the preview was read (the support desk).
+    const input = await draftD4(page, drives, apply, upload);
+    await openPreview(page);
+    await fillPreview(page, 'Kolkata');
+    await setAccountName(input.mobile, 'ANANYA MONDAL DAS');
+    expect(await submitAndWait(page)).toBe(409);
+    // The preview loads the new values: the heading takes the focus, the live region reads the
+    // message, no box is ticked, and the first box shows the new name.
+    const message =
+      'Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again.';
+    await expect(page.locator('#rb-apply-live')).toHaveText(message);
+    await expect(main(page).locator('#rb-apply-section-title')).toBeFocused();
+    await expect(page).toHaveURL(ORIGIN + PREVIEW);
+    await expect(checkboxes(page).first()).toBeVisible();
+    for (const box of await checkboxes(page).all()) await expect(box).not.toBeChecked();
+    await expect(main(page).locator('#preview-checklist label').first()).toHaveText(
+      'My name is ANANYA MONDAL DAS',
+    );
+    // The message is also visible text above the answers (review round 2 fix 1); the focus
+    // stays on the heading.
+    await expect(main(page).locator('#rb-submit-notice')).toBeVisible();
+    await expect(main(page).locator('#rb-submit-notice')).toHaveText(message);
+    await expect(main(page).locator('#rb-apply-section-title')).toBeFocused();
+    expect(await applicationRows()).toHaveLength(0);
+    // The candidate ticks again: the submit goes through with the new name.
+    await fillPreview(page, 'Kolkata');
+    expect(await submitAndWait(page)).toBe(200);
+    await expect(page).toHaveURL(ORIGIN + CONF);
+    const rows = await applicationRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.name).toBe('ANANYA MONDAL DAS');
+  });
+
+  test('TC-R1-16-36 the profile changes in another tab through the profile API', async ({
+    page,
+    drives,
+    apply,
+    upload,
+  }) => {
+    await draftD4(page, drives, apply, upload);
+    await openPreview(page);
+    await fillPreview(page, 'Kolkata');
+    // The category of the profile changes in another tab: the category box of the preview is old.
+    await changePersonalByApi(page, { category: 'OBC' });
+    expect(await submitAndWait(page)).toBe(409);
+    await expect(page.locator('#rb-apply-live')).toHaveText(
+      'Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again.',
+    );
+    // The personal step now differs from the profile: the page shows that step, with the focus on
+    // its heading.
+    await expect(main(page).locator('#rb-apply-section-title')).toBeFocused();
+    await expect(main(page).locator('#rb-apply-section-title')).toHaveText(/Personal/);
+    expect(await applicationRows()).toHaveLength(0);
   });
 
   test('TC-R1-16-52 double press of Submit application', async ({
@@ -266,7 +323,7 @@ test.describe('the final submit', () => {
     await answer;
     await expect(page).toHaveURL(ORIGIN + CONF);
     await expect(conf(page)).toBeFocused();
-    expect(await visibleCount(page, 'WC000001')).toBe(1);
+    expect(await visibleCount(page, 'WC24000001')).toBe(1);
     expect(posts).toHaveLength(1);
     expect(await applicationRows()).toHaveLength(1);
   });
@@ -298,7 +355,7 @@ test.describe('the final submit', () => {
     await expect(conf(other)).toBeFocused();
     await expect(
       main(other).getByRole('region', { name: 'Application submitted' }).locator('.rb-id'),
-    ).toHaveText('WC000001');
+    ).toHaveText('WC24000001');
     await expect(main(other).getByRole('alert')).toHaveCount(0);
     expect(await applicationRows()).toHaveLength(1);
   });
@@ -323,7 +380,7 @@ test.describe('the final submit', () => {
     await expect(conf(page)).toBeFocused();
     await expect(
       main(page).getByRole('region', { name: 'Application submitted' }).locator('.rb-id'),
-    ).toHaveText('WC000001');
+    ).toHaveText('WC24000001');
 
     // The flow of TC-R1-16-51 with a new account.
     const input = await draftD4(page, drives, apply, upload);
@@ -333,7 +390,7 @@ test.describe('the final submit', () => {
     expect(await submitAndWait(page)).toBe(409);
     await expect(main(page).locator('div#rb-submit-notice')).toBeFocused();
 
-    for (const word of ['ANANYA', '15 June 1995', '1995-06-15', 'Kolkata', 'WC000001']) {
+    for (const word of ['ANANYA', '15 June 1995', '1995-06-15', 'Kolkata', 'WC24000001']) {
       expect(
         logs.filter((text) => text.includes(word)),
         word,

@@ -9,6 +9,7 @@ import { FileUpload, t, type Lang } from '@prb/ui';
 import { useEffect, useRef, useState, type FocusEvent, type ReactElement } from 'react';
 import { useAnnounce } from '../ApplyLive';
 import { CropDialog, drawCrop, type CropSource } from './CropDialog';
+import { fileSizeText } from './messages';
 import type { CropState } from './crop-math';
 import { encodeWithinLimits } from './encode';
 import { FilePreview } from './FilePreview';
@@ -70,6 +71,23 @@ export interface UploadFieldProps {
   onChecked: (slot: string) => void;
   /** Tells the step the error text that the field shows now for an upload or a check; undefined when it shows none. */
   onError?: ((slot: string, message: string | undefined) => void) | undefined;
+  /**
+   * The field in a picture card (R1-60, revamp §8.1, §8.2): the card shows the title, the chips and
+   * the caution; FileUpload is headless. With no `card` the markup of R1-15 does not change.
+   */
+  card?: PictureCardField | undefined;
+}
+
+/** The parts of a picture card that its field uses. */
+export interface PictureCardField {
+  /** The card title (P9): the name of the field group, the crop dialog and the texts. */
+  title: string;
+  replaceLabel: string;
+  /** The ids of the chips and the caution. */
+  describedBy: string;
+  applicantName: string;
+  /** The caution of the crop window ("the frame"; the card keeps the legacy "white box"). */
+  caution: string;
 }
 
 export function UploadField(props: UploadFieldProps): ReactElement {
@@ -84,9 +102,10 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     setVersion,
     onChecked,
     onError,
+    card,
   } = props;
   const kind = kindOf(file.slot);
-  const title = file.label[lang];
+  const title = card?.title ?? file.label[lang];
   const upload = useUpload({
     lang,
     driveCode,
@@ -238,13 +257,14 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     setBusyNow(false);
   };
 
-  const onConfirm = (crop: CropState): void => {
+  const onConfirm = (crop: CropState, picture: CanvasImageSource & CropSource): void => {
     if (source === undefined) return;
     focusAfter.current = true;
     // The bitmap is closed after the JPEG is made (finally), not here.
     shown.current = undefined;
     setSource(undefined);
-    void encodeCrop(source, crop, file.limits)
+    // The picture is the source turned in the dialog (R1-60 P12).
+    void encodeCrop(picture, crop, file.limits)
       .then((encoded) => {
         if (!encoded.ok) {
           upload.refuse(encoded.code, encoded.sizeBytes);
@@ -301,6 +321,10 @@ export function UploadField(props: UploadFieldProps): ReactElement {
         onChoose={onChoose}
         removable={false}
         onRetry={upload.canRetry ? upload.retry : undefined}
+        replaceLabel={card?.replaceLabel}
+        headless={card === undefined ? undefined : true}
+        describedBy={card?.describedBy}
+        formatSize={card === undefined ? undefined : (bytes: number) => fileSizeText(bytes, lang)}
         preview={
           hasPicture && widthPx !== null && heightPx !== null ? (
             <FilePreview
@@ -327,6 +351,8 @@ export function UploadField(props: UploadFieldProps): ReactElement {
           kind={kind}
           source={source}
           target={{ widthPx, heightPx }}
+          applicantName={card?.applicantName}
+          caution={card?.caution}
           onConfirm={onConfirm}
           onCancel={onCancel}
         />

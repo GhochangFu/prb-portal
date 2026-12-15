@@ -22,15 +22,16 @@ import {
   type Lang,
   type MessageKey,
 } from '@prb/ui';
-import { useEffect, useMemo, useState, type ReactElement, type SyntheticEvent } from 'react';
+import { useMemo, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { useDocumentTitle } from '../account/useDocumentTitle';
-import { savedSettlePending, useSettleOnMount } from './ApplyLive';
+import { useSettleOnMount } from './ApplyLive';
 import { FieldControl } from './FieldControl';
 import { readSectionValues } from './formValues';
 import { ProfileIncompleteNotice } from './ProfileIncompleteNotice';
 import { ProfileValue } from './ProfileValue';
 import { spanOf } from './span';
 import { answerFields, profileOf, useDraftSave, type DraftSave } from './useDraftSave';
+import { useSavedShown } from './useSavedShown';
 
 type Rules = ReturnType<typeof formRulesOf>;
 
@@ -95,23 +96,8 @@ function SectionFields({
   save: DraftSave;
 }): ReactElement {
   const [visible, setVisible] = useState<readonly string[]>(view.visibleFields);
-  // W4 (P6): after a save, the step card mounts with no saved text and gets it 100 ms later, so
-  // that a screen reader reads the change of its live region. The server render and the first
-  // client render are equal, because no settle is pending then.
-  const [savedShown, setSavedShown] = useState<string | undefined>(() =>
-    savedSettlePending() ? undefined : (view.savedAt ?? undefined),
-  );
-  useEffect(() => {
-    if (savedShown !== undefined || view.savedAt === null) return undefined;
-    const savedAt = view.savedAt;
-    const timer = window.setTimeout(() => {
-      setSavedShown(savedAt);
-    }, 100);
-    return () => {
-      window.clearTimeout(timer);
-    };
-    // Only at the mount: the form has the key <section>:<version>.
-  }, []);
+  // W4 (P6): after a save, the step card mounts with no saved text and gets it 100 ms later.
+  const savedShown = useSavedShown(view.savedAt);
   // A save, a reload of a "changed" answer or a start: the focus goes to the heading.
   useSettleOnMount();
   const fields = view.form.fields.filter(

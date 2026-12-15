@@ -4,6 +4,7 @@
 // application and summary_outbox row of each drive database and restarts application_no_seq
 // (planner decision P18). It has the values of the test-case file (B0, LAST, AFTER) and the
 // helpers of the submit route. After each change of the clock, log in again.
+import { checklistDigestOf, type DraftView } from '@prb/application';
 import { F1, J } from '@prb/files/test-support';
 import { driveDb, withAdmin } from '@prb/test-world';
 import type request from 'supertest';
@@ -11,6 +12,7 @@ import { beforeEach, expect } from 'vitest';
 import type { ApiApp, Row } from './account-world.js';
 import { APP, EDU_W, SVC_H, call, type CallOptions, type CandValues } from './draft-world.js';
 import { P1, cand, readDraft, saveSection, start, up, useFilesWorld } from './files-world.js';
+import { DECL } from './declaration-world.js';
 import type { Cand } from './drive-list-world.js';
 import type { ProfileWorld } from './profile-world.js';
 
@@ -71,17 +73,40 @@ export function B0(version: number): Record<string, unknown> {
   return { version, checklist: [...CHECKLIST], declaration: true, place: 'Kolkata' };
 }
 
-/** POST SUBMIT(code). */
-export function submit(
+/** A digest of the checklist values that no view has (the form of the key only). */
+export const NO_DIGEST = '0'.repeat(64);
+
+/**
+ * The digest of the checklist values of the current view of the draft (owner decision OQ6), as
+ * the preview sends it; NO_DIGEST when the GET gives no view (no draft, an unknown drive).
+ */
+export async function digestOf(c: ApiApp, cookie: string, code: string): Promise<string> {
+  const res = await readDraft(c, cookie, code);
+  return res.status === 200 ? checklistDigestOf(res.body as DraftView) : NO_DIGEST;
+}
+
+/**
+ * POST SUBMIT(code). A plain object body with no own key checklistDigest gets the digest of the
+ * current view first (digestOf), as the preview sends it; a body with the key keeps its value.
+ */
+export async function submit(
   c: ApiApp,
   cookie: string | undefined,
   code: string,
   body: unknown,
   options: CallOptions = {},
 ): Promise<request.Response> {
+  const sent =
+    cookie !== undefined &&
+    typeof body === 'object' &&
+    body !== null &&
+    !Array.isArray(body) &&
+    !Object.hasOwn(body, 'checklistDigest')
+      ? { ...body, checklistDigest: await digestOf(c, cookie, code) }
+      : body;
   return call(c, 'post', SUBMIT(code), {
     ...(cookie === undefined ? {} : { cookie }),
-    body,
+    body: sent,
     ...options,
   });
 }
@@ -105,7 +130,9 @@ export async function setAccountName(
 }
 
 // The sections of a draft, saved 1 after the other with the version of each answer, then the
-// files checked (by default the photo and the signature). The account and the version of the draft.
+// files checked (by default the photo and the signature), then the upload declarations of R1-60
+// ticked through their route (by default both, at text version 1, in English). The account and
+// the version of the draft.
 export async function fillDraft(
   c: ApiApp,
   made: Cand,
@@ -115,6 +142,7 @@ export async function fillDraft(
     ['photo', F1],
     ['signature', SIGNATURE],
   ],
+  declarations: readonly ('photo' | 'signature')[] = ['photo', 'signature'],
 ): Promise<Cand & { version: number }> {
   const res = await start(c, made.cookie, code);
   expect(res.status, res.text).toBe(201);
@@ -128,6 +156,16 @@ export async function fillDraft(
     const done = await up(c, made.cookie, code, slot, file);
     expect(done.status, `${slot} ${done.text}`).toBe(200);
     version = (done.body as { version: number }).version;
+  }
+  for (const id of declarations) {
+    const ticked = await DECL(c, made.cookie, code, id, {
+      version,
+      textVersion: 1,
+      lang: 'en',
+      ticked: true,
+    });
+    expect(ticked.status, `${id} ${ticked.text}`).toBe(200);
+    version = (ticked.body as { version: number }).version;
   }
   return { ...made, version };
 }
@@ -146,10 +184,11 @@ export async function draftD4(
   c: ApiApp,
   values: CandValues = P1,
   name?: string,
+  declarations?: readonly ('photo' | 'signature')[],
 ): Promise<Cand & { version: number }> {
   const made = await cand(w, c, values);
   if (name !== undefined) await setAccountName(w, made.id, name);
-  return fillDraft(c, made, 'wbp_cons_2024', D4_SECTIONS);
+  return fillDraft(c, made, 'wbp_cons_2024', D4_SECTIONS, undefined, declarations);
 }
 
 /** D4s: the same for wbp_si_2024 (P1 is eligible: 28 years on 2024-01-01, band g_mf 20 to 30). */
@@ -212,6 +251,86 @@ export async function applicationOf(
     );
     return result.rows[0];
   });
+}
+
+/** Moves the draft of an account to a version of the drive, as the corrigendum re-check of R1-54
+ *  will do (a test change as the superuser; owner decision OQ3 (b)). */
+export async function moveDraft(
+  w: ProfileWorld,
+  code: string,
+  accountId: string,
+  version: number,
+): Promise<void> {
+  await w.pg.guardOff(driveDb(code), async (c) => {
+    const result = await c.query(
+      'update public.application_draft set config_version = $2, rules_version = $3 where candidate_id = $1',
+      [accountId, version, `${code}.v${String(version)}`],
+    );
+    if (result.rowCount !== 1) throw new Error('no draft');
+  });
+}
+
+/**
+ * A barrier on the draft row of an account: a superuser transaction holds `select ... for update`
+ * on the row until the function of the result runs (then it commits). A request that locks or
+ * updates the row waits for it.
+ */
+export async function holdDraft(
+  w: ProfileWorld,
+  code: string,
+  accountId: string,
+): Promise<() => Promise<void>> {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let ready = (): void => undefined;
+  const locked = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  const done = withAdmin(w.pg, driveDb(code), async (c) => {
+    await c.query('begin');
+    await c.query('select 1 from public.application_draft where candidate_id = $1 for update', [
+      accountId,
+    ]);
+    ready();
+    await held;
+    await c.query('commit');
+  });
+  await Promise.race([locked, done]);
+  return async () => {
+    release();
+    await done;
+  };
+}
+
+/** Waits until n sessions of the drive database wait for a lock, or until `settled` settles
+ *  (a request that did not wait). Fails after 15 s. */
+export async function untilLockWaiters(
+  w: ProfileWorld,
+  code: string,
+  n: number,
+  settled?: Promise<unknown>,
+): Promise<void> {
+  const state = { over: false };
+  const end = (): void => {
+    state.over = true;
+  };
+  void settled?.then(end, end);
+  const limit = Date.now() + 15_000;
+  while (Date.now() < limit) {
+    if (state.over) return;
+    const waiting = await withAdmin(w.pg, driveDb(code), async (c) => {
+      const result = await c.query<{ n: number }>(
+        "select count(*)::int as n from pg_catalog.pg_stat_activity where datname = $1 and wait_event_type = 'Lock'",
+        [driveDb(code)],
+      );
+      return result.rows[0]?.n ?? 0;
+    });
+    if (waiting >= n) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('no lock waiter');
 }
 
 /** P1i: the profile of the account has no address (a test change as the superuser). The function

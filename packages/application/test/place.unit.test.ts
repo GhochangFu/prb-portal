@@ -31,4 +31,43 @@ describe('parsePlace', () => {
     expect(parsePlace(emoji)).toStrictEqual({ ok: true, place: emoji });
     expect(parsePlace('\u{1F600}'.repeat(51))).toStrictEqual({ ok: false, code: 'place_too_long' });
   });
+
+  it('TC-R1-16-67 the place refuses the bidi controls, the bidi marks and the line and paragraph separators', () => {
+    const bad = [
+      '\u202A',
+      '\u202B',
+      '\u202C',
+      '\u202D',
+      '\u202E',
+      '\u2066',
+      '\u2067',
+      '\u2068',
+      '\u2069',
+      // The left-to-right mark, the right-to-left mark and the Arabic letter mark (review round 2
+      // fix 9).
+      '\u200E',
+      '\u200F',
+      '\u061C',
+      '\u2028',
+      '\u2029',
+    ];
+    for (const mark of bad) {
+      expect(parsePlace(`Kol${mark}kata`), mark.codePointAt(0)?.toString(16)).toStrictEqual({
+        ok: false,
+        code: 'place_invalid',
+      });
+    }
+    // At the end: trim does not remove a bidi control; it removes U+2028 and U+2029 as it
+    // removes a line feed.
+    for (const mark of bad.slice(0, 12)) {
+      expect(parsePlace(`Kolkata${mark}`)).toStrictEqual({ ok: false, code: 'place_invalid' });
+    }
+    expect(parsePlace('Kolkata\u2028')).toStrictEqual({ ok: true, place: 'Kolkata' });
+    expect(parsePlace('Kolkata\u2029')).toStrictEqual({ ok: true, place: 'Kolkata' });
+    // ZWNJ and ZWJ stay: Bengali needs them.
+    for (const joiner of ['\u200C', '\u200D']) {
+      const place = `র${joiner}্যাব`;
+      expect(parsePlace(place)).toStrictEqual({ ok: true, place: place.normalize('NFC') });
+    }
+  });
 });

@@ -65,7 +65,7 @@ export type HttpErrorCode =
   | 'grant_not_found' // 404
   | 'staff_not_found' // 404
   | 'profile_invalid' // 422: the body also has fields
-  | 'profile_changed' // 409
+  | 'profile_changed' // 409: an old profile version (R1-12); an old checklist digest (R1-16 OQ6)
   | 'aadhaar_invalid' // 422
   // The codes of the duplicate check (R1-08).
   | 'duplicate_not_found' // 404
@@ -89,6 +89,7 @@ export type HttpErrorCode =
   // The codes of the final submit (R1-16).
   | 'section_incomplete' // 409: the body also has sections
   | 'upload_incomplete' // 409: the body also has slots
+  | 'upload_declarations_missing' // 422: the body also has declarations (R1-60 IDs)
   | 'checklist_not_ticked' // 422: the body also has items
   | 'declaration_not_ticked' // 422
   | 'place_required' // 422
@@ -119,6 +120,9 @@ export type HttpErrorCode =
   | 'file_invalid' // 422: the body also has code and params
   | 'too_many_uploads' // 429: with Retry-After
   | 'storage_unavailable' // 503: the file store does not answer; try again later
+  // The codes of the upload declarations (R1-60).
+  | 'declaration_not_found' // 404
+  | 'declaration_outdated' // 409: the text version is not the current text version
   // The codes of the audit log view (R1-28).
   | 'audit_event_not_found' // 404
   | 'export_too_large' // 422: the body also has the limit
@@ -130,15 +134,17 @@ export type HttpErrorCode =
 // passes its check.
 export type HttpErrorDetails = { state?: string; version?: number; limit?: number };
 
-// The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs
-// and checklist IDs. The filter writes sections only for section_incomplete, slots only for
-// upload_incomplete, rules only for not_eligible and items only for checklist_not_ticked, and
-// only the IDs of a safe form.
+// The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs,
+// checklist IDs and upload declaration IDs. The filter writes sections only for
+// section_incomplete, slots only for upload_incomplete, rules only for not_eligible, items only
+// for checklist_not_ticked and declarations only for upload_declarations_missing, and only the IDs
+// of a safe form.
 export type HttpErrorLists = {
   sections?: readonly string[];
   slots?: readonly string[];
   rules?: readonly string[];
   items?: readonly string[];
+  declarations?: readonly string[];
 };
 
 // The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.
@@ -207,6 +213,7 @@ interface ErrorBody {
   slots?: string[];
   rules?: string[];
   items?: string[];
+  declarations?: string[];
   requestId: string;
 }
 
@@ -216,10 +223,12 @@ const LIST_KEYS: Readonly<Partial<Record<HttpErrorCode, keyof HttpErrorLists>>> 
   upload_incomplete: 'slots',
   not_eligible: 'rules',
   checklist_not_ticked: 'items',
+  upload_declarations_missing: 'declarations',
 };
 
-// An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>).
-const LIST_ID = /^[a-z][a-z0-9_.]{0,127}$/;
+// An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>). The rules
+// accept upper-case letters in these IDs (otherId of @prb/rules), so the pattern does too.
+const LIST_ID = /^[A-Za-z][A-Za-z0-9_.]{0,127}$/;
 
 // The list of the code, with the IDs of a safe form only. undefined: the code has no list.
 function listOf(exception: CodedHttpException): Partial<Record<string, string[]>> {

@@ -1,7 +1,8 @@
 // The shared values and helpers of the preview and final submit tests in the browser (R1-16): the
-// draft D4 (D3 and the 2 files checked), the draft D4s of wbp_si_2024, the fill of the preview, the
-// submit through page.request, the application rows of a drive database, and the removal of the
-// address of a profile (P1i). The test data is synthetic.
+// draft D4 (D3, the 2 files checked and the 2 upload declarations ticked), the draft D4s of
+// wbp_si_2024, the fill of the preview, the submit through page.request, the application rows of a
+// drive database, and the removal of the address of a profile (P1i). The test data is synthetic.
+import { checklistDigestOf, type DraftView } from '@prb/application/form';
 import { J } from '@prb/files/test-support';
 import type { Locator, Page } from '@playwright/test';
 import pg from 'pg';
@@ -10,6 +11,7 @@ import { ORIGIN, type AccountInput, type Row } from '../world';
 import type { Apply } from './apply-world';
 import type { CandValues, Drives } from './drives-world';
 import { W, draftD3 } from './layout-world';
+import { tickByApi } from './legacy-world';
 import { DBW, P1, expect, type Upload } from './upload-world';
 
 export const PREVIEW = `${W}?section=preview`;
@@ -31,10 +33,13 @@ export const CHECKS = [
   'I have checked my uploaded and cropped signature',
 ] as const;
 
-/** The 2 files of D4: a photo of 138 x 177 and a signature of 350 x 90, inside the KB limits. */
+/** The 2 files of D4: a photo of 138 x 177 and a signature of 350 x 90, inside the KB limits.
+ *  Then the 2 upload declarations of R1-60 (the submit needs them; owner decision 2026-12-15). */
 async function bothFiles(page: Page, upload: Upload, code: string): Promise<void> {
   expect((await upload.apiUpload(page, 'photo', J(138, 177, 20480), code)).status()).toBe(200);
   expect((await upload.apiUpload(page, 'signature', J(350, 90, 15360), code)).status()).toBe(200);
+  expect((await tickByApi(page, 'photo', code)).status()).toBe(200);
+  expect((await tickByApi(page, 'signature', code)).status()).toBe(200);
 }
 
 /** D4: draftD3 + the photo and the signature checked through upload.apiUpload. */
@@ -88,6 +93,19 @@ export function submitButton(page: Page, name = 'Submit application'): Locator {
   return main(page).getByRole('button', { name, exact: true });
 }
 
+/** The pages of the preview and the confirmation of the accessibility and screenshot specs. */
+export type PageName = 'PREVIEW' | 'ERRORS' | 'NOTICE' | 'CONF' | 'READONLY';
+export const PAGES: readonly PageName[] = ['PREVIEW', 'ERRORS', 'NOTICE', 'CONF', 'READONLY'];
+
+/** Clicks "Submit application" (the text of the language) and gives the status of the answer of S. */
+export async function submitAndWait(page: Page, name = 'Submit application'): Promise<number> {
+  const answer = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === S && response.request().method() === 'POST',
+  );
+  await submitButton(page, name).click();
+  return (await answer).status();
+}
+
 /** Opens the preview of W (or `/bn` + W) and waits for the heading of the step. */
 export async function openPreview(page: Page, lang: 'en' | 'bn' = 'en'): Promise<void> {
   await page.goto(`${lang === 'bn' ? '/bn' : ''}${PREVIEW}`);
@@ -116,10 +134,11 @@ export async function submitted(
   return input;
 }
 
-/** The POST of the submit of the draft of W through page.request (200), as another window does. */
+/** The POST of the submit of the draft of W through page.request (200), as another window does:
+ *  the digest of the checklist values of its view (owner decision OQ6). */
 export async function submitByRequest(page: Page): Promise<void> {
   const draft = await page.request.get(`/candidate/v1/drives/${DBW}/application`);
-  const view = (await draft.json()) as { version: number; checklist: { id: string }[] };
+  const view = (await draft.json()) as DraftView;
   const res = await page.request.post(S, {
     headers: { origin: ORIGIN },
     data: {
@@ -128,7 +147,30 @@ export async function submitByRequest(page: Page): Promise<void> {
       declaration: true,
       place: 'Kolkata',
       language: 'en',
+      checklistDigest: checklistDigestOf(view),
     },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+}
+
+/**
+ * The personal section of the profile through the profile API, as another tab does: the values
+ * of the profile with the changes (TC-R1-16-36).
+ */
+export async function changePersonalByApi(
+  page: Page,
+  changes: Record<string, unknown>,
+): Promise<void> {
+  const read = await page.request.get('/candidate/v1/profile');
+  expect(read.status(), await read.text()).toBe(200);
+  const profile = (await read.json()) as {
+    version: number;
+    personal: { fatherName: string; motherName: string; gender: string; category: string };
+  };
+  const { fatherName, motherName, gender, category } = profile.personal;
+  const res = await page.request.put('/candidate/v1/profile/personal', {
+    headers: { origin: ORIGIN },
+    data: { version: profile.version, fatherName, motherName, gender, category, ...changes },
   });
   expect(res.status(), await res.text()).toBe(200);
 }
@@ -155,6 +197,21 @@ async function asAdmin<T>(database: string, fn: (client: pg.Client) => Promise<T
   } finally {
     await client.end();
   }
+}
+
+/**
+ * The name of the account of the mobile number (a test change as the superuser, as a correction
+ * of the support desk; TC-R1-16-36). The name is not a value of the profile API.
+ */
+export async function setAccountName(mobile: string, name: string): Promise<void> {
+  await asAdmin('prb_central', async (c) => {
+    await c.query('set session_replication_role = replica');
+    const result = await c.query(
+      'update public.candidate_account set name = $2 where mobile = $1',
+      [mobile, name],
+    );
+    if (result.rowCount !== 1) throw new Error('setAccountName: no account');
+  });
 }
 
 /** The application rows of the drive database, ordered by id. */

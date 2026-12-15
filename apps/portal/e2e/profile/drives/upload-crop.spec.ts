@@ -55,7 +55,8 @@ test.describe('the crop of the photo', () => {
     const dialog = cropDialog(page);
     await expect(dialog).toBeVisible();
     // Move the picture with the pointer, then zoom.
-    const canvas = dialog.locator('canvas');
+    // R1-60 (revamp §8.5): the dialog has a print size preview canvas too; this is the crop area.
+    const canvas = dialog.getByRole('application', { name: 'Crop area' });
     const box = await canvas.boundingBox();
     if (box === null) throw new Error('no canvas box');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

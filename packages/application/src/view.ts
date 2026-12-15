@@ -7,7 +7,8 @@ import { declarationOf } from './declaration.js';
 import { effectiveValues } from './merge.js';
 import { ownValue } from './own.js';
 import type { FormModel, ProfileFormValues, SectionState } from './types.js';
-import { uploadSlotsOf } from './uploads.js';
+import { storedDeclarationsOf } from './declarations.js';
+import { documentRowsOf, uploadSlotsOf } from './uploads.js';
 import type { DraftFile, DraftRuleItem, DraftView } from './view-types.js';
 
 export type { DraftRuleItem, DraftView } from './view-types.js';
@@ -162,6 +163,8 @@ export function buildDraftView(input: {
     fieldValues: Readonly<Record<string, unknown>>;
     savedSections: readonly string[];
     updatedAt: Date;
+    /** The stored column; storedDeclarationsOf keeps only the good entries. */
+    declarations: unknown;
   };
   profile: ProfileFormValues;
   birthDate: string;
@@ -170,6 +173,8 @@ export function buildDraftView(input: {
   applicant: { name: string; fatherName: string | null; motherName: string | null };
   /** With it, the view has the state 'submitted'. */
   submitted?: { applicationNo: string; submittedAt: Date; place: string };
+  /** The name of the account (planner decision P5). */
+  applicantName: string;
   onTextError?: (ruleId: string) => void;
 }): DraftView {
   const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
@@ -214,5 +219,8 @@ export function buildDraftView(input: {
       visibleFields: result.visibleFields,
     }),
     declaration: declarationOf(facts, rules),
+    declarations: storedDeclarationsOf(draft.declarations),
+    documents: documentRowsOf(facts, rules, effective),
+    applicantName: input.applicantName,
   };
 }

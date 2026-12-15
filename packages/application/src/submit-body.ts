@@ -1,4 +1,5 @@
 // The body of the final submit (R1-16, planner decision P10). In the entry `./form`.
+import { CHECKLIST_DIGEST_PATTERN } from './checklist-digest.js';
 import { isAccessor, isPlainObject, ownValue } from './own.js';
 
 /** The body of the final submit. */
@@ -12,11 +13,20 @@ export interface SubmitBody {
   place: string | undefined;
   /** Absent: 'en'. */
   language: 'en' | 'bn';
+  /** The digest of the checklist values that the preview showed (owner decision OQ6). Required. */
+  checklistDigest: string;
 }
 
 /** The largest value of a PostgreSQL integer. */
 const MAX_VERSION = 2_147_483_647;
-const BODY_KEYS: readonly string[] = ['version', 'checklist', 'declaration', 'place', 'language'];
+const BODY_KEYS: readonly string[] = [
+  'version',
+  'checklist',
+  'declaration',
+  'place',
+  'language',
+  'checklistDigest',
+];
 const MAX_CHECKLIST = 64;
 const CHECKLIST_ID = /^[a-z][a-z0-9_]{0,63}$/;
 const LANGUAGES: readonly string[] = ['en', 'bn'];
@@ -52,8 +62,9 @@ function checklistOf(value: unknown): string[] | null {
 }
 
 /**
- * null: not a plain object; a key that is not version, checklist, declaration, place, language;
- * version absent or not an integer from 1 to 2147483647; checklist not a list, with more than 64
+ * null: not a plain object; a key that is not version, checklist, declaration, place, language,
+ * checklistDigest; version absent or not an integer from 1 to 2147483647; checklistDigest absent
+ * or not 64 lower-case hex digits; checklist not a list, with more than 64
  * entries, or with an entry that does not match /^[a-z][a-z0-9_]{0,63}$/; declaration not a
  * boolean; place not a text; language not 'en' or 'bn'. A key with a getter is refused.
  */
@@ -74,8 +85,11 @@ export function parseSubmitBody(body: unknown): SubmitBody | null {
   const declaration = withDefault(ownValue(body, 'declaration'), false);
   const place = ownValue(body, 'place');
   const language = withDefault(ownValue(body, 'language'), 'en');
+  const checklistDigest = ownValue(body, 'checklistDigest');
   if (
     !isVersion(version) ||
+    typeof checklistDigest !== 'string' ||
+    !CHECKLIST_DIGEST_PATTERN.test(checklistDigest) ||
     checklist === null ||
     typeof declaration !== 'boolean' ||
     (place !== undefined && typeof place !== 'string') ||
@@ -90,5 +104,6 @@ export function parseSubmitBody(body: unknown): SubmitBody | null {
     declaration,
     place,
     language: language === 'bn' ? 'bn' : 'en',
+    checklistDigest,
   };
 }

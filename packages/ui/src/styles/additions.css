@@ -1197,3 +1197,32 @@ button.rb-display-toggle[hidden],
 button.rb-menu-btn[hidden] {
   display: none;
 }
+
+/* The sample illustrations of the rules window (R1-60, revamp design §8.8). The frames, the cross
+ * marks and the labels take the theme colours; the picture inside a frame has its own fixed greys.
+ * --line-strong on --surface and --danger on --surface are 3:1 or more in each theme
+ * (WCAG 1.4.11). */
+.rb-sample {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.rb-sample-frame {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+.rb-sample-markground {
+  fill: var(--surface);
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+.rb-sample-cross {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.rb-sample-label {
+  fill: var(--ink);
+}

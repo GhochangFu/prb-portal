@@ -8,8 +8,9 @@
 // The upload link. The order of the checks: the body (400), the drive (404 drive_not_found), the
 // draft (404 draft_not_found), the profile values (409 profile_incomplete), the slot (404
 // slot_not_found; 409 document_not_needed), the window (409 drive_not_open), the declared type
-// and size (422 file_invalid). The link is signed before the transaction (no call to the store).
-// Then 1 transaction with the audit event: the lock of the files of the candidate, the count of
+// and size (422 file_invalid). The link is signed before the transaction (no call to the store);
+// it is given only after the commit. Then 1 transaction with the audit event: the lock of the
+// files of the candidate, the lock of the draft row (409 application_submitted), the count of
 // the links of the last hour (429 too_many_uploads; the count uses the rows of application_file,
 // not Redis), the pending row.
 //
@@ -30,7 +31,10 @@
 // document is a download). No window check; no write, no audit event and no log line.
 //
 // The lock after the final submit (R1-16 lead decision L7): a link and a confirm of a submitted
-// draft give 409 application_submitted after the draft check. The read link stays open.
+// draft give 409 application_submitted after the draft check. The read link stays open. A confirm
+// that read the draft before a submit at the same time also gives 409 application_submitted: an
+// accept reads the draft again when its transaction changed no row, and a refusal locks the draft
+// row in its transaction (review fix 1).
 //
 // The log lines (planner decision P18): file_link_issued, file_checked (result added or
 // unchanged), file_refused (code), print_job_not_queued, file_storage_unavailable (a store or
@@ -76,7 +80,7 @@ import {
   type DraftContext,
 } from './application-draft.service.js';
 import { DriveUnavailableError } from './drive-connections.provider.js';
-import { bumpDraftVersion, readDraft } from './draft.store.js';
+import { bumpDraftVersion, lockDraft, readDraft } from './draft.store.js';
 import { UPLOAD_ID_PATTERN, parseConfirmBody, parseLinkBody } from './file-body.js';
 import { FileStoreHolder } from './file-store.provider.js';
 import {
@@ -247,6 +251,10 @@ export class ApplicationFilesService {
         async (trx) => {
           // 1 link request of a candidate at a time: the count and the insert see each other.
           await lockCandidateFiles(trx, account.id);
+          // R1-16: the lock of the draft row waits for a submit at the same time. A submitted
+          // draft gets no pending row, and the signed link is never given (review fix 5).
+          const draft = await lockDraft(trx, account.id);
+          if (draft !== undefined && draft.submittedAt !== null) throw applicationSubmitted();
           const since = new Date(now.getTime() - LINK_WINDOW_MS);
           const recent = await countLinksSince(trx, account.id, since);
           if (recent.count >= config.uploadLinksPerHour) {
@@ -368,6 +376,10 @@ export class ApplicationFilesService {
       newValue: { slot: row.slot, uploadId: row.uploadId, code },
     });
     const done = await withAudit(context.db, audit, async (trx) => {
+      // R1-16: the lock of the draft row waits for a submit at the same time; a submitted draft
+      // gets no refusal row and no audit event.
+      const draft = await lockDraft(trx, context.account.id);
+      if (draft !== undefined && draft.submittedAt !== null) throw applicationSubmitted();
       if (!(await refuseFile(trx, row.id, code))) throw new RowMoved();
     }).then(
       () => true,
@@ -433,6 +445,9 @@ export class ApplicationFilesService {
       throw error;
     });
     if (version === undefined) {
+      // R1-16: the submit came between the read of the context and this transaction.
+      const draft = await readDraft(db, account.id);
+      if (draft !== undefined && draft.submittedAt !== null) throw applicationSubmitted();
       return this.settled(req, context, await readFileByUploadId(db, account.id, row.uploadId));
     }
     if (PRINT_SLOTS.includes(row.slot)) {

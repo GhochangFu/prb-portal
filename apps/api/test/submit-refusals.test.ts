@@ -1,6 +1,7 @@
 // The refusals of the final submit (R1-16): each refusal writes nothing (no application row, no
 // outbox row, no audit row, no change of the draft) and shows no detail; the checks come in a
 // fixed order (TC-R1-16-31).
+import { checklistDigestOf, type DraftView } from '@prb/application';
 import { F1, J, PDF } from '@prb/files/test-support';
 import { driveDb, withAdmin } from '@prb/test-world';
 import type request from 'supertest';
@@ -14,6 +15,7 @@ import {
   B0,
   D4_SECTIONS,
   LAST,
+  NO_DIGEST,
   P1,
   P7,
   SUBMIT,
@@ -22,14 +24,17 @@ import {
   cand,
   changePersonal,
   countsOf,
+  digestOf,
   draftD4,
   draftRow,
   driveEvents,
   fillDraft,
+  moveDraft,
   readDraft,
   removeAddress,
   seedVersion,
   sequenceOf,
+  setAccountName,
   setClock,
   submit,
   up,
@@ -108,13 +113,20 @@ async function relogin(w: ProfileWorld, c: ApiApp, made: Cand): Promise<string> 
 }
 
 describe('the refusals of the final submit', () => {
-  it('TC-R1-16-23 rule re-check with the current published version', async () => {
+  it('TC-R1-16-23 rule re-check with the version of the draft', async () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c);
+    const p3 = await draftD4(w, c, P1, 'RAHUL DAS');
     await ageVersion2(w);
+    // Owner decision OQ3 (b): the re-check of R1-54 moves a draft to v2; then v2 checks it.
+    await moveDraft(w, DBW, p1.id, 2);
     await refused(w, p1, () => submit(c, p1.cookie, DBW, B0(p1.version)), 409, 'not_eligible', {
       rules: ['age'],
     });
+    // A draft that is still on v1 is checked with v1: 200, the row has config_version 1.
+    const ok = await submit(c, p3.cookie, DBW, B0(p3.version));
+    expect(ok.status, ok.text).toBe(200);
+    expect(await applicationOf(w, DBW, p3.id)).toMatchObject({ config_version: 1 });
   });
 
   it('TC-R1-16-24 a form section is not complete', async () => {
@@ -308,7 +320,33 @@ describe('the refusals of the final submit', () => {
     await refused(w, b, () => submit(c, b.cookie, DBW, B0(b.version)), 409, 'profile_incomplete', {
       missingSections: ['address'],
     });
+    // The same with an old digest: profile_incomplete comes first.
+    await refused(
+      w,
+      b,
+      () => submit(c, b.cookie, DBW, { ...B0(b.version), checklistDigest: NO_DIGEST }),
+      409,
+      'profile_incomplete',
+      { missingSections: ['address'] },
+    );
     await restoreB();
+    // Education not saved with an old digest: profile_changed (before section_incomplete).
+    const old = await draftOf(w, c, { education: false, signature: false });
+    await refused(
+      w,
+      old,
+      () => submit(c, old.cookie, DBW, { ...B0(old.version), checklistDigest: NO_DIGEST }),
+      409,
+      'profile_changed',
+    );
+    // An old version with an old digest: draft_changed.
+    await refused(
+      w,
+      old,
+      () => submit(c, old.cookie, DBW, { ...B0(old.version - 1), checklistDigest: NO_DIGEST }),
+      409,
+      'draft_changed',
+    );
     // Education not saved with no signature: section_incomplete.
     const d = await draftOf(w, c, { education: false, signature: false });
     await refused(w, d, () => submit(c, d.cookie, DBW, B0(d.version)), 409, 'section_incomplete', {
@@ -342,10 +380,12 @@ describe('the refusals of the final submit', () => {
     const none = await cand(w, c, P1);
     await refused(w, none, () => submit(c, none.cookie, DBW, B0(1)), 404, 'draft_not_found');
     // No signature with the v2 of TC-R1-16-23: upload_incomplete; v2 with checklist []:
-    // not_eligible.
+    // not_eligible. The re-check of R1-54 moves both drafts to v2 (owner decision OQ3 (b)).
     const f = await draftOf(w, c, { signature: false });
     const g = await draftD4(w, c);
     await ageVersion2(w);
+    await moveDraft(w, DBW, f.id, 2);
+    await moveDraft(w, DBW, g.id, 2);
     await refused(w, f, () => submit(c, f.cookie, DBW, B0(f.version)), 409, 'upload_incomplete', {
       slots: ['signature'],
     });
@@ -363,24 +403,77 @@ describe('the refusals of the final submit', () => {
     await refused(w, g, () => submit(c, cookie, DBW, B0(g.version - 1)), 409, 'drive_not_open');
   });
 
-  it('TC-R1-16-36 the profile changes after the preview was read', async () => {
+  it('TC-R1-16-36 the profile changes after the preview was read: 409 profile_changed', async () => {
     const { w, c } = await setup();
+    // (a) The name of the profile changes after the preview was read (another tab, the support
+    // desk): the digest of the preview is old.
     const p1 = await draftD4(w, c);
-    expect((await readDraft(c, p1.cookie, DBW)).status).toBe(200);
-    await changePersonal(w, p1.cookie, { fatherName: 'SUBHAS MONDAL' });
-    const res = await submit(c, p1.cookie, DBW, B0(p1.version));
+    const seen = await digestOf(c, p1.cookie, DBW);
+    await setAccountName(w, p1.id, 'ANANYA MONDAL DAS');
+    await refused(
+      w,
+      p1,
+      () => submit(c, p1.cookie, DBW, { ...B0(p1.version), checklistDigest: seen }),
+      409,
+      'profile_changed',
+    );
+    // The new GET shows the new name in the checklist; its digest is new; the version is the same.
+    const again = await readDraft(c, p1.cookie, DBW);
+    expect(again.status, again.text).toBe(200);
+    const view = again.body as DraftView;
+    expect(view.version).toBe(p1.version);
+    expect(view.applicant.name).toBe('ANANYA MONDAL DAS');
+    expect(view.checklist[0]).toStrictEqual({ id: 'name', kind: 'name', fieldId: null });
+    const fresh = checklistDigestOf(view);
+    expect(fresh).not.toBe(seen);
+    const res = await submit(c, p1.cookie, DBW, { ...B0(p1.version), checklistDigest: fresh });
     expect(res.status, res.text).toBe(200);
-    const snapshot = (await applicationOf(w, DBW, p1.id))?.profile_snapshot as { personal: Row };
-    expect(snapshot.personal.fatherName).toBe('SUBHAS MONDAL');
+    expect((await applicationOf(w, DBW, p1.id))?.name).toBe('ANANYA MONDAL DAS');
 
+    // (b) The category of the profile changes through the profile API: profile_changed comes
+    // before section_incomplete (the personal section then differs from the profile).
     const p2 = await draftD4(w, c);
+    const old = await digestOf(c, p2.cookie, DBW);
+    await changePersonal(w, p2.cookie, { category: 'OBC' });
     await refused(
       w,
       p2,
-      () => submit(c, p2.cookie, DBW, { ...B0(p2.version), profileVersion: 7 }),
-      400,
-      'bad_request',
+      () => submit(c, p2.cookie, DBW, { ...B0(p2.version), checklistDigest: old }),
+      409,
+      'profile_changed',
     );
+    const read = (await readDraft(c, p2.cookie, DBW)).body as DraftView;
+    expect(read.values.category).not.toBe('G');
+    await refused(
+      w,
+      p2,
+      () => submit(c, p2.cookie, DBW, B0(p2.version)),
+      409,
+      'section_incomplete',
+      { sections: ['personal'] },
+    );
+
+    // (c) A value that no box shows (the father's name): the digest is the same; the snapshot
+    // holds the new value (the server copy at the submit).
+    const p3 = await draftD4(w, c);
+    const shown = await digestOf(c, p3.cookie, DBW);
+    await changePersonal(w, p3.cookie, { fatherName: 'SUBHAS MONDAL' });
+    const done = await submit(c, p3.cookie, DBW, { ...B0(p3.version), checklistDigest: shown });
+    expect(done.status, done.text).toBe(200);
+    const snapshot = (await applicationOf(w, DBW, p3.id))?.profile_snapshot as { personal: Row };
+    expect(snapshot.personal.fatherName).toBe('SUBHAS MONDAL');
+
+    // (d) The body: no digest, a digest that is not 64 lower-case hex digits, profileVersion.
+    const p4 = await draftD4(w, c);
+    const body = B0(p4.version);
+    for (const sent of [
+      { ...body, checklistDigest: undefined },
+      { ...body, checklistDigest: 'X' },
+      { ...body, checklistDigest: (await digestOf(c, p4.cookie, DBW)).toUpperCase() },
+      { ...body, profileVersion: 7 },
+    ]) {
+      await refused(w, p4, () => submit(c, p4.cookie, DBW, sent), 400, 'bad_request');
+    }
   });
 
   it('TC-R1-16-39 all in 1 transaction; a failure leaves no part', async () => {
@@ -413,7 +506,7 @@ describe('the refusals of the final submit', () => {
     const res = await submit(c, p1.cookie, DBW, B0(p1.version));
     expect(res.status, res.text).toBe(200);
     const number = (res.body as { applicationNo: string }).applicationNo;
-    expect(number).toMatch(/^WC\d{6}$/);
+    expect(number).toMatch(/^WC24\d{6}$/);
     expect(Number(number.slice(2))).toBeGreaterThan(1);
   });
 

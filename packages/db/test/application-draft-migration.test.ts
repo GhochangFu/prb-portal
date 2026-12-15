@@ -35,10 +35,11 @@ const COLUMNS: [string, string, boolean, string | null, boolean][] = [
   ['version', 'integer', true, '1', false],
   ['created_at', 'timestamp with time zone', true, 'now()', false],
   ['updated_at', 'timestamp with time zone', true, 'now()', false],
-  // R1-16 (drive file 0010): the lock of a submitted draft and the place of R1-60.
+  // R1-60 drive file 0010 (lead decision L1).
+  ['declarations', 'jsonb', true, "'{}'::jsonb", false],
+  // R1-16 (drive file 0011): the lock of a submitted draft.
   ['submitted_at', 'timestamp with time zone', false, null, false],
   ['application_id', 'bigint', false, null, false],
-  ['upload_declarations', 'jsonb', false, null, false],
 ];
 
 // 1 draft row: candidate_id, config_version, field_values (JSON text).

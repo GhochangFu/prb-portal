@@ -42,6 +42,10 @@ export const R1_16_KEYS: readonly string[] = [
   'submitted.on',
   'submitted.pay',
   'submitted.payNote',
+  // After R1-60 (owner decision 2026-12-15): the refusal upload_declarations_missing.
+  'submit.error.uploadDeclarations',
+  // Owner decision OQ6 (2026-12-15): the refusal profile_changed.
+  'submit.error.profileChanged',
   ...CONSTABLE_2024,
   ...SI_2024,
 ];

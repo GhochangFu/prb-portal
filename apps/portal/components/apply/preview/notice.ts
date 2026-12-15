@@ -66,12 +66,39 @@ export function submitNoticeOf(
         links: [{ href: sectionHref(view.driveCode, UPLOADS_STEP, lang), text: stepTitle }],
       };
     }
+    case 'upload_declarations_missing': {
+      // The declarations of the upload step (R1-60) by the title of their card; another ID shows
+      // the title of the upload step.
+      const titles = result.declarations.map((id) =>
+        t(
+          lang,
+          id === 'photo'
+            ? 'upload.photo.title'
+            : id === 'signature'
+              ? 'upload.signature.title'
+              : 'upload.stepTitle',
+        ),
+      );
+      return {
+        text: t(lang, 'submit.error.uploadDeclarations', {
+          items: [...new Set(titles)].join(', '),
+        }),
+        links: [
+          {
+            href: sectionHref(view.driveCode, UPLOADS_STEP, lang),
+            text: t(lang, 'upload.stepTitle'),
+          },
+        ],
+      };
+    }
     case 'refused':
       switch (result.code) {
         case 'drive_not_open':
           return plain(t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) }));
         case 'draft_changed':
           return plain(t(lang, 'apply.changed'));
+        case 'profile_changed':
+          return plain(t(lang, 'submit.error.profileChanged'));
         case 'not_eligible':
           return plain(t(lang, 'submit.error.notEligible'));
         default:

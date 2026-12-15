@@ -7,7 +7,7 @@ import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sectionHref } from '../lib/drive-paths.js';
-import { draftView } from './apply-fixtures.js';
+import { draftView, declaredBoth } from './apply-fixtures.js';
 
 const { currentSectionOf, previewOpenOf, stepperStepsOf, stepPositionOf } =
   await import('../components/apply/steps.js');
@@ -42,6 +42,7 @@ function viewA(): DraftView {
       contentType: 'image/jpeg',
       checkedAt: '2024-03-10T06:00:00.000Z',
     })),
+    declarations: declaredBoth(),
   };
 }
 
@@ -56,7 +57,7 @@ function submittedOf(view: DraftView): DraftView {
   return {
     ...view,
     state: 'submitted',
-    applicationNo: 'WC000001',
+    applicationNo: 'WC24000001',
     submittedAt: '2024-03-10T06:30:00.000Z',
     place: 'Kolkata',
   };
@@ -67,7 +68,11 @@ describe('the preview step in the stepper', () => {
     const a = viewA();
     const b = withSections(a, { service: 'incomplete' });
     const c = withFile(a, 'signature', 'missing');
-    const d: DraftView = { ...withSections(draftView(CODE), {}), files: [] };
+    const d: DraftView = {
+      ...withSections(draftView(CODE), {}),
+      files: [],
+      declarations: declaredBoth(),
+    };
     const f = submittedOf(a);
 
     // (a)

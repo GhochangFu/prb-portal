@@ -2,6 +2,7 @@
 // imports only @prb/rules and types of @prb/drives (view.ts checks that a rule item is a DriveRuleItem of R1-13).
 import type { UploadFacts } from '@prb/drives';
 import type { LocalText } from '@prb/rules';
+import type { DraftDeclarations } from './declarations.js';
 import type { DraftValues, FormModel, SectionState } from './types.js';
 
 /** A rule row of the view: the rule item of R1-13 plus `params` (P10). */
@@ -70,6 +71,18 @@ export interface DeclarationView {
   items: DeclarationItemView[];
 }
 
+/** A document of the drive in configuration order (R1-60). It has no key and no link. */
+export interface DraftDocument {
+  /** `document.<id>`. */
+  slot: string;
+  label: { en: string; bn: string };
+  /** The saved answers require it now. */
+  needed: boolean;
+  /** The condition of the drive file as JSON, or null (needed for each applicant). */
+  requiredIf: Readonly<Record<string, unknown>> | null;
+  limits: SlotLimits;
+}
+
 /** The answer of the draft routes. */
 export interface DraftView {
   driveCode: string;
@@ -101,4 +114,10 @@ export interface DraftView {
   applicant: { name: string; fatherName: string | null; motherName: string | null };
   checklist: ChecklistItem[];
   declaration: DeclarationView;
+  /** The stored upload declarations (R1-60, lead decision L3). */
+  declarations: DraftDeclarations;
+  /** Each document of the drive (R1-60). */
+  documents: DraftDocument[];
+  /** The name of the account (R1-60, planner decision P5). */
+  applicantName: string;
 }

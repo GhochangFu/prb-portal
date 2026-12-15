@@ -10,8 +10,16 @@ const CHECKLIST = [
   'photo',
   'signature',
 ];
+/** A digest of the checklist values (64 lower-case hex digits). */
+const DIGEST = '0123456789abcdef'.repeat(4);
 /** B0 of the test-case file. */
-const B0 = { version: 4, checklist: CHECKLIST, declaration: true, place: 'Kolkata' };
+const B0 = {
+  version: 4,
+  checklist: CHECKLIST,
+  declaration: true,
+  place: 'Kolkata',
+  checklistDigest: DIGEST,
+};
 
 /** B0 without the key. */
 function without(key: keyof typeof B0): Record<string, unknown> {
@@ -26,6 +34,7 @@ describe('parseSubmitBody', () => {
       declaration: true,
       place: 'Kolkata',
       language: 'en',
+      checklistDigest: DIGEST,
     });
     for (const extra of [
       { name: 'X' },
@@ -44,16 +53,37 @@ describe('parseSubmitBody', () => {
     expect(parseSubmitBody(null)).toBeNull();
     expect(parseSubmitBody([B0])).toBeNull();
     expect(parseSubmitBody('B0')).toBeNull();
-    expect(parseSubmitBody({ version: 1 })).toStrictEqual({
+    expect(parseSubmitBody({ version: 1, checklistDigest: DIGEST })).toStrictEqual({
       version: 1,
       checklist: [],
       declaration: false,
       place: undefined,
       language: 'en',
+      checklistDigest: DIGEST,
     });
     const getter = { ...B0 };
     Object.defineProperty(getter, 'place', { get: () => 'Kolkata', enumerable: true });
     expect(parseSubmitBody(getter)).toBeNull();
+  });
+
+  it('TC-R1-16-36 the digest of the checklist values is required', () => {
+    expect(parseSubmitBody(without('checklistDigest'))).toBeNull();
+    expect(parseSubmitBody({ version: 1 })).toBeNull();
+    for (const checklistDigest of [
+      '',
+      DIGEST.toUpperCase(),
+      DIGEST.slice(1),
+      `${DIGEST}0`,
+      `${DIGEST.slice(1)}g`,
+      7,
+      null,
+      [DIGEST],
+    ]) {
+      expect(parseSubmitBody({ ...B0, checklistDigest }), String(checklistDigest)).toBeNull();
+    }
+    expect(parseSubmitBody({ ...B0, checklistDigest: 'f'.repeat(64) })?.checklistDigest).toBe(
+      'f'.repeat(64),
+    );
   });
 
   it('TC-R1-16-26 the checklist of the body', () => {
