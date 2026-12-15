@@ -13,7 +13,7 @@ import {
   type ProfileFormValues,
 } from '@prb/application/form';
 import type { ProfileSection } from '@prb/eligibility';
-import { t, type Lang } from '@prb/ui';
+import { formatDateTime, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -177,6 +177,9 @@ export function useDraftSave(options: {
         router.refresh();
         break;
       case 'closed':
+        // 409 drive_not_open: the page then shows the answers with no control. Its notice takes
+        // the focus and the live region reads the text (ClosedNotice), as after the submit.
+        requestSettle(t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) }));
         router.refresh();
         break;
       case 'profile_incomplete':

@@ -116,6 +116,7 @@ export function UploadStep({
               key={file.slot}
               lang={lang}
               driveCode={view.driveCode}
+              closesAt={view.closesAt}
               file={file}
               missing={
                 checked.includes(file.slot)
