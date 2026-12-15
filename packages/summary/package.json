@@ -9,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./next-action": {
+      "types": "./dist/next-action.d.ts",
+      "default": "./dist/next-action.js"
+    },
+    "./applications-response": {
+      "types": "./dist/applications-response.d.ts",
+      "default": "./dist/applications-response.js"
     }
   },
   "files": [

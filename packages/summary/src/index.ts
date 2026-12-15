@@ -14,3 +14,7 @@ export type { SummaryRebuildEntry } from './jobs/rebuild.js';
 export type { SummaryHooks, SummaryJobDeps, SummaryJobName } from './drives.js';
 export { readDashboardDrives, readDriveStatistics } from './read.js';
 export type { DashboardDrive, DriveStatisticsView, StatisticCount } from './read.js';
+export { applicationHref, confirmationHref, nextActionOf } from './next-action.js';
+export type { NextAction, NextActionInput } from './next-action.js';
+export { parseApplicationsResponse } from './applications-response.js';
+export type { ApplicationListItem, ApplicationsResponse } from './applications-response.js';
