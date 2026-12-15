@@ -192,7 +192,7 @@ test.describe('the save of a step in layout A', () => {
     await tabB.close();
   });
 
-  test('TC-R1-59-35 a failed save in the step card', async ({ page, drives, apply }) => {
+  test('TC-R1-59-35 (review) a failed save in the step card', async ({ page, drives, apply }) => {
     await draftD1(page, drives, apply);
     await page.goto(W);
     await expect(h2(page, 'Service')).toBeVisible();
@@ -202,12 +202,13 @@ test.describe('the save of a step in layout A', () => {
       'The applications of this drive are not available just now. Try again in a few minutes.';
     const FAILED = 'We could not save this step. Try again.';
     const TOO_LARGE = 'Your answers are too long to save. Make some answers shorter and try again.';
-    // For 413 the client of main gives the text of a failed save (Design conflicts, point 4).
+    // (review) A 413 (the body is larger than the limit of the API) gives the text of 422
+    // draft_too_large (owner answer of 2026-12-15).
     const cases = [
       { status: 503, body: { error: 'drive_unavailable' }, text: UNAVAILABLE },
       { status: 500, body: {}, text: FAILED },
       { status: 422, body: { error: 'draft_too_large' }, text: TOO_LARGE },
-      { status: 413, body: {}, text: FAILED },
+      { status: 413, body: {}, text: TOO_LARGE },
     ];
     for (const item of cases) {
       const label = String(item.status);

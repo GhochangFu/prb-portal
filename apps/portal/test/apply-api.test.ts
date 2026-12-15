@@ -210,6 +210,15 @@ describe('the save of a section in the browser', () => {
     vi.unstubAllGlobals();
   });
 
+  it('TC-R1-59-35 (api) (review) a 413 gives too_large, as 422 draft_too_large', async () => {
+    for (const body of [{ error: 'payload_too_large', requestId: 'r' }, {}, 'too large']) {
+      answerAll(413, body);
+      await expect(
+        saveDraftSection(CODE, 'service', { version: 2, values: {} }),
+      ).resolves.toStrictEqual({ status: 'too_large' });
+    }
+  });
+
   const BODY = { version: 2, values: { service_group: 'N', nco: false, msp: false } };
 
   it('TC-R1-14-58 (api) saveDraftSection sends 1 PUT with exactly the version and the values', async () => {
@@ -268,7 +277,6 @@ describe('the save of a section in the browser', () => {
       [422, { error: 'draft_invalid', requestId: 'r' }],
       [422, { error: 'draft_invalid', fields: [{ fieldId: 1 }], requestId: 'r' }],
       [404, { error: 'draft_not_found', requestId: 'r' }],
-      [413, { error: 'payload_too_large', requestId: 'r' }],
       [500, { error: 'internal_error', requestId: 'r' }],
     ] as const) {
       answerAll(status, body);
