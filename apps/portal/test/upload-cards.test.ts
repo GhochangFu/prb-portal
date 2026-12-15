@@ -640,6 +640,31 @@ describe('the declarations of the step', () => {
     expect(d.getByText('All photo, signature and document uploads are saved.')).toBeTruthy();
     expect(saveDeclaration).not.toHaveBeenCalled();
   });
+
+  it('TC-R1-60-27 (step) a tick that is still saving gives no "saved" notice, and a failed save none after', async () => {
+    let answer: (value: { status: 'failed' }) => void = () => undefined;
+    saveDeclaration.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const page = show(d3f({ declarations: { photo: stored('photo') } }));
+    viewRules(page.container, 'signature');
+    fireEvent.click(checkbox(page.container, 'signature'));
+    await waitFor(() => {
+      expect(saveDeclaration).toHaveBeenCalledTimes(1);
+    });
+    submit(page.container);
+    expect(page.container.querySelector('.rb-errsum')).toBeNull();
+    expect(page.queryByText('All photo, signature and document uploads are saved.')).toBeNull();
+    answer({ status: 'failed' });
+    await waitFor(() => {
+      expect(textOf(page.container.querySelector('.rb-notice-danger[role="alert"]'))).toBe(
+        'We could not save your tick. Try again.',
+      );
+    });
+    expect(page.queryByText('All photo, signature and document uploads are saved.')).toBeNull();
+  });
 });
 
 describe('the read-only view', () => {
