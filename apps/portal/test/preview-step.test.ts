@@ -228,7 +228,7 @@ describe('the preview step', () => {
     expect(page.container.textContent).toContain('Enter the place.');
     expect(placeOf(page.container).getAttribute('aria-invalid')).toBe('true');
     expect(submitApplication).not.toHaveBeenCalled();
-  });
+  }, 30_000); // 5 renders of the preview: slow on the CI runner (6.7 s)
 
   it('TC-R1-16-19 Bengali texts of the checklist and declaration', () => {
     let page = show(viewD4(), 'bn');
