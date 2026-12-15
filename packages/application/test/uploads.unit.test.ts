@@ -2,36 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { buildDraftView } from '../src/view.js';
 import { parseDraftView } from '../src/view-schema.js';
 import { profileFormValues } from '../src/profile-values.js';
-import { parseSlot, PHOTO_LABEL, SIGNATURE_LABEL, uploadSlotsOf } from '../src/uploads.js';
-import { editedDrive, renamed, repoDrive, rulesOf } from './support/drives.js';
-
-const DOCS = [
-  { id: 'madhyamik_admit', label: { en: 'Madhyamik admit card', bn: 'মাধ্যমিক প্রবেশপত্র' } },
-  {
-    id: 'caste_cert',
-    label: { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' },
-    requiredIf: { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
-  },
-  {
-    id: 'msp_cert',
-    label: { en: 'MSP certificate', bn: 'এমএসপি শংসাপত্র' },
-    requiredIf: { op: 'is_true', field: 'msp' },
-  },
-  {
-    id: 'exsm_cert',
-    label: { en: 'Ex-serviceman discharge certificate', bn: 'প্রাক্তন সেনাকর্মীর ডিসচার্জ শংসাপত্র' },
-    requiredIf: { op: 'eq', field: 'service_group', value: 'E' },
-    contentTypes: ['application/pdf', 'image/jpeg'],
-    minKb: 50,
-    maxKb: 500,
-  },
-];
+import {
+  documentRowsOf,
+  parseSlot,
+  PHOTO_LABEL,
+  SIGNATURE_LABEL,
+  uploadSlotsOf,
+} from '../src/uploads.js';
+import { DOCS, docsDrive, repoDrive } from './support/drives.js';
 
 /** `t_docs_2024`: `wbp_cons_2024` with 4 documents and no `uploads` key. */
-const DOCS_DRIVE = editedDrive('wbp_cons_2024', (config) => {
-  renamed(config, 't_docs_2024');
-  rulesOf(config).documents = JSON.parse(JSON.stringify(DOCS)) as unknown;
-});
+const DOCS_DRIVE = docsDrive();
 const CONS = repoDrive('wbp_cons_2024');
 const A = { category: 'G', service_group: 'N', msp: false };
 const DOC_LIMITS = { contentTypes: ['application/pdf'], minBytes: 102400, maxBytes: 307200 };
@@ -107,6 +88,59 @@ describe('uploadSlotsOf', () => {
   });
 });
 
+describe('documentRowsOf', () => {
+  it('TC-R1-60-51 (pure) each document of the drive in order, with needed and requiredIf', () => {
+    const rows = documentRowsOf(DOCS_DRIVE.facts, DOCS_DRIVE.rules, A);
+    expect(rows.map((row) => row.slot)).toEqual([
+      'document.madhyamik_admit',
+      'document.caste_cert',
+      'document.msp_cert',
+      'document.exsm_cert',
+    ]);
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(
+        ['label', 'limits', 'needed', 'requiredIf', 'slot'].sort(),
+      );
+    }
+    expect(rows.map((row) => row.needed)).toEqual([true, false, false, false]);
+    expect(rows.map((row) => row.requiredIf)).toEqual([
+      null,
+      { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
+      { op: 'is_true', field: 'msp' },
+      { op: 'eq', field: 'service_group', value: 'E' },
+    ]);
+    expect(rows.map((row) => row.label)).toEqual(DOCS.map((document) => document.label));
+    expect(rows[0]?.limits).toEqual({ ...DOC_LIMITS, widthPx: null, heightPx: null });
+    expect(rows[3]?.limits).toEqual({
+      contentTypes: ['application/pdf', 'image/jpeg'],
+      minBytes: 51200,
+      maxBytes: 512000,
+      widthPx: null,
+      heightPx: null,
+    });
+    // `needed` follows the values; the list does not change.
+    const all = documentRowsOf(DOCS_DRIVE.facts, DOCS_DRIVE.rules, {
+      ...A,
+      category: 'O',
+      msp: true,
+      service_group: 'E',
+    });
+    expect(all.map((row) => row.needed)).toEqual([true, true, true, true]);
+    // The condition is a copy of the drive file.
+    const condition = rows[1]?.requiredIf as { values: string[] };
+    condition.values.push('x');
+    expect(documentRowsOf(DOCS_DRIVE.facts, DOCS_DRIVE.rules, A)[1]?.requiredIf).toEqual({
+      op: 'in',
+      field: 'category',
+      values: ['C', 'T', 'O'],
+    });
+  });
+
+  it('TC-R1-60-51 (pure) a drive with no document gives []', () => {
+    expect(documentRowsOf(CONS.facts, CONS.rules, A)).toEqual([]);
+  });
+});
+
 describe('parseSlot', () => {
   it('TC-R1-15-05 gives the form of a slot', () => {
     expect(parseSlot('photo')).toBe('photo');
@@ -136,10 +170,12 @@ describe('the files of the view', () => {
         fieldValues: profile.values,
         savedSections: [],
         updatedAt: new Date('2024-03-10T06:30:00.000Z'),
+        declarations: {},
       },
       profile,
       birthDate: '1995-06-15',
       files,
+      applicantName: 'ANANYA MONDAL',
     });
   }
 

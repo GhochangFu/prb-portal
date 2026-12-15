@@ -108,9 +108,12 @@ describe('the read of an application draft', () => {
         expect(field.label.bn).toBe(field.label.bn.normalize('NFC'));
         expect(raw.includes(Buffer.from(field.label.bn))).toBe(true);
       }
-      // No part of the configuration other than the form and the upload limits (R1-15).
+      // No part of the configuration other than the form, the upload limits (R1-15) and the
+      // documents with their conditions (R1-60).
       const rest = Object.fromEntries(
-        Object.entries(view).filter(([key]) => !['form', 'uploads', 'files'].includes(key)),
+        Object.entries(view).filter(
+          ([key]) => !['form', 'uploads', 'files', 'documents'].includes(key),
+        ),
       );
       const files = view.files as { slot: string; state: string }[];
       expect(files.map((file) => file.slot).slice(0, 2), code).toEqual(['photo', 'signature']);

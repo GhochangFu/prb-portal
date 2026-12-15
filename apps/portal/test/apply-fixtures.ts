@@ -115,6 +115,10 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
       missingFile('photo', { en: 'Photograph', bn: 'ছবি' }, PHOTO_LIMITS),
       missingFile('signature', { en: 'Signature', bn: 'স্বাক্ষর' }, SIGNATURE_LIMITS),
     ],
+    // R1-60 (lead decision L3): no declaration, no document of the drive, the name of P1.
+    declarations: {},
+    documents: [],
+    applicantName: 'ANANYA MONDAL',
     ...changes,
   };
 }

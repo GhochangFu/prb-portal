@@ -35,6 +35,8 @@ const COLUMNS: [string, string, boolean, string | null, boolean][] = [
   ['version', 'integer', true, '1', false],
   ['created_at', 'timestamp with time zone', true, 'now()', false],
   ['updated_at', 'timestamp with time zone', true, 'now()', false],
+  // R1-60 drive file 0010 (lead decision L1).
+  ['declarations', 'jsonb', true, "'{}'::jsonb", false],
 ];
 
 // 1 draft row: candidate_id, config_version, field_values (JSON text).
