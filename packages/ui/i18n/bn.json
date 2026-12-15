@@ -493,5 +493,6 @@
   "sample.label.sideFace": "পাশ ফেরানো মুখ",
   "sample.label.darkBackground": "গাঢ় পটভূমি",
   "sample.label.initials": "শুধু আদ্যক্ষর",
-  "sample.label.tailsCut": "নিচের টান কাটা"
+  "sample.label.tailsCut": "নিচের টান কাটা",
+  "upload.card.required": " (আবশ্যিক)"
 }

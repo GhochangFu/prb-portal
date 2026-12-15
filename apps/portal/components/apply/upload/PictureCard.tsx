@@ -122,6 +122,7 @@ function CardTitle(props: { lang: Lang; kind: PictureKind; id: string }): ReactE
         <span className="rb-req" aria-hidden="true">
           *
         </span>
+        <span className="rb-sr">{t(lang, 'upload.card.required')}</span>
       </h3>
       <p className="rb-upload-card-alt" lang={other}>
         {cardTitleOf(kind, other)}

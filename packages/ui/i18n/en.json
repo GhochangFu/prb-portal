@@ -493,5 +493,6 @@
   "sample.label.sideFace": "Side face",
   "sample.label.darkBackground": "Dark background",
   "sample.label.initials": "Initials only",
-  "sample.label.tailsCut": "Tails cut"
+  "sample.label.tailsCut": "Tails cut",
+  "upload.card.required": " (required)"
 }
