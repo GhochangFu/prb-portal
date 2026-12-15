@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
-// The focus and the live region after a save or an upload refused with 409 drive_not_open (WCAG
-// 2.4.3 and 4.1.3, as R1-16 did for the submit). The refresh then shows the answers with no
-// control: the button or the chooser that had the focus is gone. The notice of the closed drive
+// The focus and the live region after a save, an upload or a declaration tick refused with 409
+// drive_not_open (WCAG 2.4.3 and 4.1.3, as R1-16 did for the submit). The refresh then shows the
+// answers with no control: the button, the chooser or the checkbox that had the focus is gone. The notice of the closed drive
 // (div#rb-apply-closed, tabindex -1) takes the focus and the live region of the page reads its
 // text, in English and in Bengali. The API client and next/navigation are mocks.
-import type { DraftDocument, DraftFile, DraftView } from '@prb/application/form';
+import {
+  DECLARATION_TEXTS,
+  type DraftDocument,
+  type DraftFile,
+  type DraftView,
+} from '@prb/application/form';
 import { formatDateTime, t, type Lang } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
@@ -29,6 +34,7 @@ vi.mock('../lib/candidate-api.client.js', async (importOriginal) => ({
   saveDraftSection: vi.fn(),
   requestUploadLink: vi.fn(),
   confirmUpload: vi.fn(),
+  saveDeclaration: vi.fn(),
   loadFileLink: vi.fn(),
 }));
 vi.mock('../components/apply/upload/put.js', () => ({ putFile: vi.fn() }));
@@ -40,6 +46,7 @@ const { ApplyScreen } = await import('../components/apply/ApplyScreen.js');
 const saveDraftSection = vi.mocked(client.saveDraftSection);
 const requestUploadLink = vi.mocked(client.requestUploadLink);
 const confirmUpload = vi.mocked(client.confirmUpload);
+const saveDeclaration = vi.mocked(client.saveDeclaration);
 const loadFileLink = vi.mocked(client.loadFileLink);
 const putFile = vi.mocked(put.putFile);
 const CODE = 'wbp_cons_2024';
@@ -183,6 +190,33 @@ describe('the focus and the message after a refusal drive_not_open of a save or 
       await waitFor(() => {
         expect(router.refresh).toHaveBeenCalledTimes(1);
       });
+      await expectClosedSettle(page, lang, view, 'uploads');
+    });
+
+    it(`TC-R1-60-71 (a11y) a declaration tick refused for a closed drive: focus on the notice, its text in the live region (${lang})`, async () => {
+      saveDeclaration.mockResolvedValue({ status: 'refused', code: 'drive_not_open' });
+      // A stored photo declaration: the checkbox is enabled at the first render.
+      const view: DraftView = {
+        ...complete(),
+        declarations: {
+          photo: {
+            textKey: DECLARATION_TEXTS.photo.textKey,
+            textVersion: DECLARATION_TEXTS.photo.textVersion,
+            lang,
+            tickedAt: '2024-03-10T06:30:00.000Z',
+          },
+        },
+      };
+      const page = render(screen(lang, view, 'uploads'));
+      const box = page.container.querySelector<HTMLInputElement>('#rb-upload-photo-declaration');
+      if (box === null) throw new Error('no declaration');
+      expect(box.disabled).toBe(false);
+      box.focus();
+      fireEvent.click(box);
+      await waitFor(() => {
+        expect(router.refresh).toHaveBeenCalledTimes(1);
+      });
+      expect(saveDeclaration).toHaveBeenCalledTimes(1);
       await expectClosedSettle(page, lang, view, 'uploads');
     });
 

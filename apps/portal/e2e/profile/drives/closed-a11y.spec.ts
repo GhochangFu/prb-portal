@@ -1,11 +1,12 @@
-// The focus and the live region after a save or an upload refused with 409 drive_not_open (WCAG
-// 2.4.3 and 4.1.3, as TC-R1-16-57 for the submit). The clock moves past the last date while the
-// step is open. After the refusal the page shows the answers with no control: the notice of the
-// closed drive takes the focus and the live region of the page reads its text.
+// The focus and the live region after a save, an upload or a declaration tick refused with 409
+// drive_not_open (WCAG 2.4.3 and 4.1.3, as TC-R1-16-57 for the submit). The clock moves past the
+// last date while the step is open. After the refusal the page shows the answers with no control:
+// the notice of the closed drive takes the focus and the live region of the page reads its text.
 import { formatDateTime, t } from '@prb/ui';
 import type { Locator, Page } from '@playwright/test';
 import { V1280 } from '../../helpers';
 import { W, draftD2 } from './layout-world';
+import { U, declarationBox, draftD3F, tickByApi } from './legacy-world';
 import { DOCS, P7, T1, expect, pdfFile, test } from './upload-world';
 
 type Lang = 'en' | 'bn';
@@ -94,6 +95,35 @@ test.describe('the focus and the message after a refusal drive_not_open', () => 
       await admit.locator('input[type="file"]').setInputFiles(pdfFile(200 * 1024));
       expect((await answer).status()).toBe(409);
       await expectClosedSettle(page, lang, DOCS_CLOSES);
+    });
+
+    test(`TC-R1-60-71 (a11y) a declaration tick refused for a closed drive: focus on the notice, its text in the live region (${lang})`, async ({
+      page,
+      world,
+      drives,
+      apply,
+      upload,
+    }) => {
+      const input = await draftD3F(page, drives, apply, upload);
+      expect((await tickByApi(page, 'photo')).status()).toBe(200);
+      // A new session just before the last moment, then the clock moves past the last date while
+      // the upload step is open.
+      await drives.setClock(CONS_BEFORE);
+      await world.logIn(page, input);
+      await page.goto(`${prefix(lang)}${U}`);
+      const box = declarationBox(page, 'photo');
+      await expect(box).toBeChecked();
+      await expect(box).toBeEnabled();
+      await drives.setClock(CONS_AFTER);
+      const answer = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' && response.url().includes('/declarations/photo'),
+      );
+      await box.uncheck();
+      const refused = await answer;
+      expect(refused.status()).toBe(409);
+      expect(((await refused.json()) as { error: string }).error).toBe('drive_not_open');
+      await expectClosedSettle(page, lang, CONS_CLOSES);
     });
   }
 });
