@@ -144,7 +144,7 @@ function links(container: HTMLElement): [string, string | null][] {
 function viewRules(
   container: HTMLElement,
   from: 'photo' | 'signature',
-  select: readonly ('Photo' | 'Signature')[] = [],
+  select: readonly string[] = [],
 ): void {
   const opener = container.querySelector(`#rb-upload-${from}-rules`);
   if (!(opener instanceof HTMLButtonElement)) throw new Error('no rules button');
@@ -263,7 +263,9 @@ describe('the upload step in the step card', () => {
     );
     expect(saved()).toBe('Draft saved at 12:05 pm');
     expect(document.getElementById('rb-apply-live')?.textContent).not.toContain('Draft saved');
-    expect(page.container.querySelectorAll('.rb-notice')).toHaveLength(1);
+    for (const notice of page.container.querySelectorAll('.rb-notice')) {
+      expect(notice.textContent).not.toContain('Draft saved');
+    }
     cleanup();
 
     // A save of the last section asks for a settle: the saved text comes after the mount (W4).

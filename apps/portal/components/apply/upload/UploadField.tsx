@@ -68,13 +68,29 @@ export interface UploadFieldProps {
   onChecked: (slot: string) => void;
   /** Tells the step the error text that the field shows now for an upload or a check; undefined when it shows none. */
   onError?: ((slot: string, message: string | undefined) => void) | undefined;
+  /**
+   * The field in a picture card (R1-60, revamp §8.1, §8.2): the card shows the title, the chips and
+   * the caution; FileUpload is headless. With no `card` the markup of R1-15 does not change.
+   */
+  card?: PictureCardField | undefined;
+}
+
+/** The parts of a picture card that its field uses. */
+export interface PictureCardField {
+  /** The card title (P9): the name of the field group, the crop dialog and the texts. */
+  title: string;
+  replaceLabel: string;
+  /** The ids of the chips and the caution. */
+  describedBy: string;
+  applicantName: string;
+  caution: string;
 }
 
 export function UploadField(props: UploadFieldProps): ReactElement {
-  const { lang, driveCode, file, missing, queue, versionOf, setVersion, onChecked, onError } =
+  const { lang, driveCode, file, missing, queue, versionOf, setVersion, onChecked, onError, card } =
     props;
   const kind = kindOf(file.slot);
-  const title = file.label[lang];
+  const title = card?.title ?? file.label[lang];
   const upload = useUpload({
     lang,
     driveCode,
@@ -289,6 +305,9 @@ export function UploadField(props: UploadFieldProps): ReactElement {
         onChoose={onChoose}
         removable={false}
         onRetry={upload.canRetry ? upload.retry : undefined}
+        replaceLabel={card?.replaceLabel}
+        headless={card === undefined ? undefined : true}
+        describedBy={card?.describedBy}
         preview={
           hasPicture && widthPx !== null && heightPx !== null ? (
             <FilePreview
@@ -315,6 +334,8 @@ export function UploadField(props: UploadFieldProps): ReactElement {
           kind={kind}
           source={source}
           target={{ widthPx, heightPx }}
+          applicantName={card?.applicantName}
+          caution={card?.caution}
           onConfirm={onConfirm}
           onCancel={onCancel}
         />

@@ -349,9 +349,8 @@ describe('the upload step', () => {
     });
     expect(requestUploadLink).toHaveBeenCalledTimes(2);
     expect(router.refresh).toHaveBeenCalledTimes(1);
-    expect(upload(view.container, DOCUMENT.slot).textContent).toContain(
-      'Madhyamik admit card, 200 KB',
-    );
+    // R1-60 P18: the row shows the name of the file that the browser gave.
+    expect(upload(view.container, DOCUMENT.slot).textContent).toContain('a.pdf, 200 KB');
   });
 
   it('TC-R1-15-63 (step) each failure of the link, the PUT and the confirm has its text', async () => {
@@ -932,9 +931,10 @@ describe('the files of the page', () => {
     expect(page.container.querySelector('form')).toBeNull();
     // The only buttons: "See the rules and samples" (R1-60) and "Download" (W10).
     expect(
-      [...page.container.querySelectorAll('button')].map((button) =>
-        button.textContent.replace(/\s+/g, ' ').trim(),
-      ),
+      [...page.container.querySelectorAll('button')]
+        .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
+        // The button of the stepper on a phone (R1-59).
+        .filter((text) => text !== 'All steps'),
     ).toEqual([
       'See the rules and samples',
       'See the rules and samples',
