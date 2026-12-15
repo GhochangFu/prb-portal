@@ -92,3 +92,58 @@ describe('withAudit option newValue', () => {
     expect(await counts()).toEqual(before);
   });
 });
+
+async function lastObjectId(): Promise<unknown> {
+  return withAdmin(world, DRIVE, async (admin) => {
+    const result = await admin.query<{ object_id: unknown }>(
+      'select object_id from audit_event order by id desc limit 1',
+    );
+    const row = result.rows[0];
+    if (row === undefined) throw new Error('no row');
+    return row.object_id;
+  });
+}
+
+describe('withAudit option objectId', () => {
+  it('R1-16 P8 the object ID of the event can come from the result', async () => {
+    const drive = await fresh();
+    const result = await withAudit(
+      drive,
+      { ...CTX1, objectId: 'before' },
+      () => Promise.resolve({ id: '42' }),
+      { objectId: (r) => r.id },
+    );
+    expect(result).toEqual({ id: '42' });
+    expect(await lastObjectId()).toBe('42');
+
+    await withAudit(drive, { ...CTX1, objectId: 'before' }, () => Promise.resolve({ id: '43' }));
+    expect(await lastObjectId()).toBe('before');
+
+    await withAudit(drive, { ...CTX1, objectId: 'before' }, () => Promise.resolve({ id: '44' }), {
+      objectId: () => '',
+    });
+    expect(await lastObjectId()).toBeNull();
+
+    const before = await counts();
+    const error: unknown = await withAudit(
+      drive,
+      { ...CTX1, objectId: 'before' },
+      async (trx) => {
+        await sql`insert into application (application_no, name) values ('R-0002', 'Rahim Sk')`.execute(
+          trx,
+        );
+        return { id: '45' };
+      },
+      {
+        objectId: () => {
+          throw new Error('no id');
+        },
+      },
+    ).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toEqual(new Error('no id'));
+    expect(await counts()).toEqual(before);
+  });
+});

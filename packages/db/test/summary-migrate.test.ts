@@ -121,6 +121,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0007_application_draft',
             '0008_application_file',
             '0009_audit_read_index',
+            '0010_application_submit',
           ],
         },
       ],
@@ -185,7 +186,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0006_audit_redaction' &&
           r.name !== '0007_application_draft' &&
           r.name !== '0008_application_file' &&
-          r.name !== '0009_audit_read_index',
+          r.name !== '0009_audit_read_index' &&
+          r.name !== '0010_application_submit',
       ),
     ).toEqual(historyBefore.drive);
 
