@@ -1,6 +1,11 @@
 // The store of the application draft (R1-14 lead decision L1): the only file with SQL for the
 // table application_draft of a drive database. Each query is a Kysely builder call with
 // parameters. prb_app can read, add and change a row; it cannot remove one.
+//
+// The lock of a submitted draft (R1-16 lead decision L7, planner decision P9): the submit locks
+// the row (select ... for update) and sets submitted_at and application_id. An update of the
+// values or of the version has the condition submitted_at is null; the trigger
+// application_draft_lock of the drive database is the second guard.
 import type { DriveDb, DriveTrx } from './drive-connections.provider.js';
 
 export interface DraftRow {
@@ -12,27 +17,43 @@ export interface DraftRow {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** The time of the final submit (R1-16). null: the draft is not submitted. */
+  submittedAt: Date | null;
+  /** The id of the application row of the submit. null: the draft is not submitted. */
+  applicationId: string | null;
+  /** The upload declarations of R1-60 (planner decision P17), as stored. */
+  uploadDeclarations: unknown;
 }
 
-export async function readDraft(
-  db: DriveDb | DriveTrx,
-  candidateId: string,
-): Promise<DraftRow | undefined> {
-  const row = await db
-    .selectFrom('application_draft')
-    .select([
-      'candidate_id',
-      'config_version',
-      'rules_version',
-      'field_values',
-      'saved_sections',
-      'version',
-      'created_at',
-      'updated_at',
-    ])
-    .where('candidate_id', '=', candidateId)
-    .executeTakeFirst();
-  if (row === undefined) return undefined;
+const DRAFT_COLUMNS = [
+  'candidate_id',
+  'config_version',
+  'rules_version',
+  'field_values',
+  'saved_sections',
+  'version',
+  'created_at',
+  'updated_at',
+  'submitted_at',
+  'application_id',
+  'upload_declarations',
+] as const;
+
+interface StoredDraft {
+  candidate_id: string;
+  config_version: number;
+  rules_version: string;
+  field_values: Record<string, unknown>;
+  saved_sections: string[];
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+  submitted_at: Date | null;
+  application_id: string | null;
+  upload_declarations: unknown;
+}
+
+function draftOf(row: StoredDraft): DraftRow {
   return {
     candidateId: row.candidate_id,
     configVersion: row.config_version,
@@ -42,7 +63,60 @@ export async function readDraft(
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    submittedAt: row.submitted_at,
+    applicationId: row.application_id,
+    uploadDeclarations: row.upload_declarations,
   };
+}
+
+export async function readDraft(
+  db: DriveDb | DriveTrx,
+  candidateId: string,
+): Promise<DraftRow | undefined> {
+  const row = await db
+    .selectFrom('application_draft')
+    .select(DRAFT_COLUMNS)
+    .where('candidate_id', '=', candidateId)
+    .executeTakeFirst();
+  return row === undefined ? undefined : draftOf(row);
+}
+
+/** select ... where candidate_id = ? for update. The lock of the submit (R1-16). */
+export async function lockDraft(trx: DriveTrx, candidateId: string): Promise<DraftRow | undefined> {
+  const row = await trx
+    .selectFrom('application_draft')
+    .select(DRAFT_COLUMNS)
+    .where('candidate_id', '=', candidateId)
+    .forUpdate()
+    .executeTakeFirst();
+  return row === undefined ? undefined : draftOf(row);
+}
+
+/** Sets submitted_at, application_id, config_version and rules_version where submitted_at is
+ *  null (R1-16). true when 1 row changed. */
+export async function markDraftSubmitted(
+  trx: DriveTrx,
+  change: {
+    candidateId: string;
+    applicationId: string;
+    configVersion: number;
+    rulesVersion: string;
+    now: Date;
+  },
+): Promise<boolean> {
+  const rows = await trx
+    .updateTable('application_draft')
+    .set({
+      submitted_at: change.now,
+      application_id: change.applicationId,
+      config_version: change.configVersion,
+      rules_version: change.rulesVersion,
+    })
+    .where('candidate_id', '=', change.candidateId)
+    .where('submitted_at', 'is', null)
+    .returning('candidate_id')
+    .execute();
+  return rows.length === 1;
 }
 
 /** insert ... on conflict (candidate_id) do nothing. true when the row was made. */
@@ -73,8 +147,9 @@ export async function insertDraft(
   return made.length === 1;
 }
 
-/** update ... where candidate_id = ? and version = ?, version + 1, returning version. undefined
- * when the stored version is not expectedVersion. */
+/** update ... where candidate_id = ? and version = ? and submitted_at is null, version + 1,
+ * returning version. undefined when the stored version is not expectedVersion or the draft is
+ * submitted. */
 export async function updateDraft(
   trx: DriveTrx,
   change: {
@@ -99,6 +174,7 @@ export async function updateDraft(
     }))
     .where('candidate_id', '=', change.candidateId)
     .where('version', '=', change.expectedVersion)
+    .where('submitted_at', 'is', null)
     .returning('version')
     .executeTakeFirst();
   return row?.version;
@@ -115,6 +191,7 @@ export async function bumpDraftVersion(
     .set((eb) => ({ version: eb('version', '+', 1), updated_at: change.now }))
     .where('candidate_id', '=', change.candidateId)
     .where('version', '=', change.expectedVersion)
+    .where('submitted_at', 'is', null)
     .returning('version')
     .executeTakeFirst();
   return row?.version;

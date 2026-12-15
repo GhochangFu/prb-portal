@@ -8,7 +8,8 @@
 // A status of 500 or more gives 500 internal_error and an error log line, except a
 // CodedHttpException with status 503 and the code recheck_unavailable (R1-29),
 // drive_unavailable (R1-14 review), storage_unavailable (R1-15) or audit_database_unavailable
-// (R1-28): it keeps its status and code and writes no log line. The
+// (R1-28): it keeps its status and code and writes no log line. The codes of the final submit
+// (R1-16) also have 1 list of IDs (sections, slots, rules or items). The
 // service that throws it writes its own line.
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -85,6 +86,15 @@ export type HttpErrorCode =
   | 'draft_invalid' // 422: the body also has fields with fieldId and params
   | 'draft_too_large' // 422: the stored values would be larger than 64 KiB
   | 'drive_unavailable' // 503: the database of the drive does not answer; try again later
+  // The codes of the final submit (R1-16).
+  | 'section_incomplete' // 409: the body also has sections
+  | 'upload_incomplete' // 409: the body also has slots
+  | 'checklist_not_ticked' // 422: the body also has items
+  | 'declaration_not_ticked' // 422
+  | 'place_required' // 422
+  | 'place_too_long' // 422
+  | 'place_invalid' // 422
+  | 'application_submitted' // 409: a change of a submitted application
   // The codes of the configuration publish (R1-29).
   | 'approver_is_preparer' // 403
   | 'version_not_found' // 404
@@ -120,6 +130,17 @@ export type HttpErrorCode =
 // passes its check.
 export type HttpErrorDetails = { state?: string; version?: number; limit?: number };
 
+// The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs
+// and checklist IDs. The filter writes sections only for section_incomplete, slots only for
+// upload_incomplete, rules only for not_eligible and items only for checklist_not_ticked, and
+// only the IDs of a safe form.
+export type HttpErrorLists = {
+  sections?: readonly string[];
+  slots?: readonly string[];
+  rules?: readonly string[];
+  items?: readonly string[];
+};
+
 // The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.
 export interface HttpFileError {
   code: string;
@@ -148,6 +169,7 @@ export class CodedHttpException extends HttpException {
   readonly missingSections: readonly string[] | undefined;
   readonly details: HttpErrorDetails | undefined;
   readonly file: HttpFileError | undefined;
+  readonly lists: HttpErrorLists | undefined;
 
   constructor(
     status: number,
@@ -158,6 +180,7 @@ export class CodedHttpException extends HttpException {
       missingSections?: readonly string[];
       details?: HttpErrorDetails;
       file?: HttpFileError;
+      lists?: HttpErrorLists;
     } = {},
   ) {
     super(code, status);
@@ -167,6 +190,7 @@ export class CodedHttpException extends HttpException {
     this.missingSections = options.missingSections;
     this.details = options.details;
     this.file = options.file;
+    this.lists = options.lists;
   }
 }
 
@@ -179,7 +203,30 @@ interface ErrorBody {
   limit?: number;
   code?: string;
   params?: Record<string, string | number | string[]>;
+  sections?: string[];
+  slots?: string[];
+  rules?: string[];
+  items?: string[];
   requestId: string;
+}
+
+// The list key of each code that has one (R1-16 P12).
+const LIST_KEYS: Readonly<Partial<Record<HttpErrorCode, keyof HttpErrorLists>>> = {
+  section_incomplete: 'sections',
+  upload_incomplete: 'slots',
+  not_eligible: 'rules',
+  checklist_not_ticked: 'items',
+};
+
+// An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>).
+const LIST_ID = /^[a-z][a-z0-9_.]{0,127}$/;
+
+// The list of the code, with the IDs of a safe form only. undefined: the code has no list.
+function listOf(exception: CodedHttpException): Partial<Record<string, string[]>> {
+  const key = LIST_KEYS[exception.code];
+  const list = key === undefined ? undefined : exception.lists?.[key];
+  if (key === undefined || list === undefined) return {};
+  return { [key]: list.filter((id) => LIST_ID.test(id)) };
 }
 
 const STATE_FORM = /^[a-z_]{1,32}$/;
@@ -285,7 +332,10 @@ export class SafeErrorFilter implements ExceptionFilter {
     let error = status === 500 ? 'internal_error' : (CODES[status] ?? 'bad_request');
     let fields: HttpFieldError[] | undefined;
     let missingSections: string[] | undefined;
-    let detail: Pick<ErrorBody, 'state' | 'version' | 'limit' | 'code' | 'params'> = {};
+    let detail: Pick<
+      ErrorBody,
+      'state' | 'version' | 'limit' | 'code' | 'params' | 'sections' | 'slots' | 'rules' | 'items'
+    > = {};
     if (keepsCode(status, exception) && exception instanceof CodedHttpException) {
       error = exception.code;
       const seconds = exception.retryAfterSeconds;
@@ -308,6 +358,7 @@ export class SafeErrorFilter implements ExceptionFilter {
       ) {
         detail = { version };
       }
+      detail = { ...detail, ...listOf(exception) };
       const limit = exception.details?.limit;
       if (
         error === 'export_too_large' &&

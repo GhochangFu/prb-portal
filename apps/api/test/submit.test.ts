@@ -190,9 +190,15 @@ describe('the final submit', () => {
     expect(expectOk(await submit(c, p3.cookie, DBW, B0(p3.version))).applicationNo).toBe(
       'WC000002',
     );
-    expect(expectOk(await submit(c, p1s.cookie, DBS, B0(p1s.version))).applicationNo).toBe(
-      'WS000001',
-    );
+    expect(
+      expectOk(
+        await submit(c, p1s.cookie, DBS, {
+          ...B0(p1s.version),
+          // wbp_si_2024 has the field post_option: the box post.
+          checklist: [...(B0(p1s.version).checklist as string[]), 'post'],
+        }),
+      ).applicationNo,
+    ).toBe('WS000001');
     const failure = await withLogin(w.pg, MIGRATOR, driveDb(DBW), (client) =>
       client.query("insert into application (application_no, name) values ('WC000001', 'X')").then(
         () => undefined,

@@ -24,6 +24,7 @@ import {
   countsOf,
   draftD4,
   draftRow,
+  driveEvents,
   fillDraft,
   readDraft,
   removeAddress,
@@ -238,6 +239,8 @@ describe('the refusals of the final submit', () => {
     await refused(w, p1, send('Kol\u0000kata'), 422, 'place_invalid');
 
     const nfd = ('ক'.repeat(47) + 'কো').normalize('NFD');
+    // The account of the last case (the NFD text).
+    let lastId = '';
     expect(Array.from(nfd)).toHaveLength(50);
     for (const [place, stored] of [
       ['A'.repeat(50), 'A'.repeat(50)],
@@ -248,10 +251,12 @@ describe('the refusals of the final submit', () => {
       const res = await submit(c, made.cookie, DBW, { ...B0(made.version), place });
       expect(res.status, res.text).toBe(200);
       expect((await applicationOf(w, DBW, made.id))?.place).toBe(stored);
+      lastId = made.id;
     }
     const length = await withAdmin(w.pg, driveDb(DBW), async (client) => {
       const result = await client.query<{ n: number }>(
-        "select char_length(place)::int as n from public.application where place like 'ক%'",
+        'select char_length(place)::int as n from public.application where candidate_id = $1',
+        [lastId],
       );
       return result.rows[0]?.n;
     });
@@ -422,12 +427,7 @@ describe('the refusals of the final submit', () => {
     );
     expect((await submit(c, p1.cookie, DBW, body, { origin: null })).status).toBe(403);
     expect(await countsOf(w, DBW, p1.id)).toMatchObject({ application: 0 });
-    const events = await withAdmin(w.pg, driveDb(DBW), async (client) => {
-      const result = await client.query<{ n: number }>(
-        "select count(*)::int as n from audit_event where action = 'application.submitted'",
-      );
-      return result.rows[0]?.n;
-    });
+    const events = (await driveEvents(w, DBW, 'application.submitted')).length;
     expect(events).toBe(0);
     for (const method of ['get', 'put', 'patch', 'delete'] as const) {
       const res = await call(c, method, SUBMIT(DBW), { cookie: p1.cookie, body: {} });

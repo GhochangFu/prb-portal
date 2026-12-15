@@ -6,6 +6,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
@@ -18,10 +19,14 @@ import {
 import type { DraftView } from '@prb/application';
 import type { Request, Response } from 'express';
 import { ApplicationDraftService } from './application-draft.service.js';
+import { ApplicationSubmitService } from './application-submit.service.js';
 
 @Controller('candidate/v1/drives/:driveCode/application')
 export class ApplicationDraftController {
-  constructor(@Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService) {}
+  constructor(
+    @Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService,
+    @Inject(ApplicationSubmitService) private readonly submits: ApplicationSubmitService,
+  ) {}
 
   // 201 for a new draft, 200 when the draft exists.
   @Post()
@@ -50,6 +55,37 @@ export class ApplicationDraftController {
     @Body() body: unknown,
   ): Promise<DraftView> {
     return this.drafts.save(req, driveCode, sectionId, body);
+  }
+
+  // The final submit (R1-16): 200 with the submitted view, also for a repeated submit.
+  @Post('submit')
+  @HttpCode(200)
+  submit(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Body() body: unknown,
+  ): Promise<DraftView> {
+    return this.submits.submit(req, driveCode, body);
+  }
+
+  @Get('submit')
+  readSubmit(): never {
+    throw new NotFoundException();
+  }
+
+  @Put('submit')
+  putSubmit(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch('submit')
+  patchSubmit(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete('submit')
+  deleteSubmit(): never {
+    throw new NotFoundException();
   }
 
   @Get('sections/:sectionId')

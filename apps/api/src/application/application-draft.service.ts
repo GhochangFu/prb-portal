@@ -40,6 +40,7 @@ import type { CandidateAccount } from '@prb/accounts';
 import {
   buildDraftView,
   checkSection,
+  formValuesOf,
   parseSaveBody,
   profileFormValues,
   type DraftView,
@@ -66,7 +67,7 @@ import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
-import { profileInputOf } from '../drives/profile-input.js';
+import { profileOf } from '../drives/profile-input.js';
 import {
   DriveConnectionsHolder,
   DriveNotFoundError,
@@ -74,9 +75,11 @@ import {
   DriveUnavailableError,
   type DriveDb,
 } from './drive-connections.provider.js';
+import { readApplication } from './application.store.js';
 import { readCurrentDrive, readDriveVersion, type CurrentDrive } from './drive-reader.js';
 import { insertDraft, readDraft, updateDraft, type DraftRow } from './draft.store.js';
 import { readCheckedFiles } from './file.store.js';
+import { parseSnapshot, snapshotFactsOf } from './snapshot.js';
 import { DRIVE_CONNECTIONS } from './tokens.js';
 
 const OBJECT_TYPE = 'application_draft';
@@ -94,6 +97,18 @@ export interface Drive {
 // The row of a draft that the view needs.
 export type ViewRow = Pick<DraftRow, 'version' | 'fieldValues' | 'savedSections' | 'updatedAt'>;
 
+/** The names of the applicant for the preview (R1-16 P14). */
+export interface Applicant {
+  name: string;
+  fatherName: string | null;
+  motherName: string | null;
+}
+
+// The names of the personal section of a profile view.
+function applicantOf(personal: Applicant): Applicant {
+  return { name: personal.name, fatherName: personal.fatherName, motherName: personal.motherName };
+}
+
 // The draft of the account of a request (planner decision P7).
 export interface DraftContext {
   account: CandidateAccount;
@@ -104,6 +119,8 @@ export interface DraftContext {
   window: 'open' | 'upcoming' | 'closed';
   facts: ProfileFacts;
   profile: ProfileFormValues;
+  // The names of the profile (R1-16).
+  applicant: Applicant;
   // The time of the request: 1 read of the service clock (the window uses it too).
   now: Date;
 }
@@ -213,13 +230,23 @@ export class ApplicationDraftService {
       }
       const db = await this.driveDb(driveCode);
       const { account } = await sessionAccountOf(this.runtime, req);
-      const input = await profileInputOf(this.runtime.db, account);
+      const { input, snapshot } = await profileOf(this.runtime.db, account);
+      const applicant = applicantOf(snapshot.personal);
       const existing = await readDraft(db, account.id);
       if (existing !== undefined) {
         const known = profileFactsOf(input);
-        const own = await this.draftDrive(req, drive, existing.configVersion);
+        const own = await this.versionDrive(req, drive, existing.configVersion);
         const window = windowOf(own.facts, now);
-        const view = await this.viewOf(req, db, account, own, window, existing, known);
+        const view = await this.viewOf(
+          req,
+          db,
+          account.id,
+          own,
+          window,
+          existing,
+          known,
+          applicant,
+        );
         return { created: false, view };
       }
       const facts = newDraftFactsOf(input);
@@ -251,7 +278,10 @@ export class ApplicationDraftService {
         );
       } catch (error) {
         if (!(error instanceof DraftExists)) throw error;
-        return { created: false, view: await this.storedView(req, drive, db, account, facts) };
+        return {
+          created: false,
+          view: await this.storedView(req, drive, db, account.id, facts, applicant),
+        };
       }
       this.logger.info(
         {
@@ -265,7 +295,7 @@ export class ApplicationDraftService {
       const row: ViewRow = { version: 1, fieldValues: values, savedSections: [], updatedAt: now };
       return {
         created: true,
-        view: await this.viewOf(req, db, account, drive, 'open', row, facts),
+        view: await this.viewOf(req, db, account.id, drive, 'open', row, facts, applicant),
       };
     });
   }
@@ -273,6 +303,14 @@ export class ApplicationDraftService {
   /** GET: the draft of the account in the drive, also after the close of the window. */
   read(req: Request, driveCode: string): Promise<DraftView> {
     return this.guarded(req, driveCode, async () => {
+      // A submitted application (R1-16): the view of the application row, not of the profile.
+      const current = await this.currentDrive(req, driveCode);
+      const db = await this.driveDb(driveCode);
+      const { account } = await sessionAccountOf(this.runtime, req);
+      const row = await readDraft(db, account.id);
+      if (row?.submittedAt != null) {
+        return this.submittedView(req, current, db, account.id, row.version);
+      }
       const context = await this.contextOf(req, driveCode);
       return this.viewOfContext(req, context);
     });
@@ -291,12 +329,14 @@ export class ApplicationDraftService {
     if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
     // The draft keeps the version it started with (design §8.4): a new version changes the draft
     // only through the corrigendum re-check, after the approval of a PRB admin.
-    const drive = await this.draftDrive(req, current, row.configVersion);
-    const facts = profileFactsOf(await profileInputOf(this.runtime.db, account));
+    const drive = await this.versionDrive(req, current, row.configVersion);
+    const { input, snapshot } = await profileOf(this.runtime.db, account);
+    const facts = profileFactsOf(input);
     const profile = profileFormValues(facts, drive.rules);
     const now = this.runtime.now();
     const window = windowOf(drive.facts, now);
-    return { account, db, drive, row, window, facts, profile, now };
+    const applicant = applicantOf(snapshot.personal);
+    return { account, db, drive, row, window, facts, profile, applicant, now };
   }
 
   /** The view of a context (or of a newer row of the draft), with the checked files of the account. */
@@ -305,8 +345,8 @@ export class ApplicationDraftService {
     context: DraftContext,
     row: ViewRow = context.row,
   ): Promise<DraftView> {
-    const { db, account, drive, window, facts } = context;
-    return this.viewOf(req, db, account, drive, window, row, facts);
+    const { db, account, drive, window, facts, applicant } = context;
+    return this.viewOf(req, db, account.id, drive, window, row, facts, applicant);
   }
 
   /**
@@ -413,21 +453,70 @@ export class ApplicationDraftService {
     req: Request,
     drive: Drive,
     db: DriveDb,
-    account: CandidateAccount,
+    candidateId: string,
     facts: ProfileFacts,
+    applicant: Applicant,
   ): Promise<DraftView> {
-    const row = await readDraft(db, account.id);
+    const row = await readDraft(db, candidateId);
     if (row === undefined) throw new Error('the draft is not stored');
-    const own = await this.draftDrive(req, drive, row.configVersion);
+    const own = await this.versionDrive(req, drive, row.configVersion);
     const window = windowOf(own.facts, this.runtime.now());
-    return this.viewOf(req, db, account, own, window, row, facts);
+    return this.viewOf(req, db, candidateId, own, window, row, facts, applicant);
   }
 
-  // The drive at the version of a draft: its form and rules. The current drive when the versions
-  // are equal; else the recorded version (404 drive_not_found when it cannot be read, as for the
-  // current version). The dates of the window are those of the current version: the window is
-  // the window of the drive, so the start, the read and the save use 1 window.
-  private async draftDrive(req: Request, current: Drive, version: number): Promise<Drive> {
+  /**
+   * The view of the submitted application of a candidate (R1-16): the drive at the recorded
+   * version, the values of the application row, the profile snapshot and the checked files. It
+   * never reads the current profile. Throws when the row or the snapshot is missing.
+   */
+  async submittedView(
+    req: Request,
+    current: Drive,
+    db: DriveDb,
+    candidateId: string,
+    draftVersion: number,
+  ): Promise<DraftView> {
+    const submitted = await this.submittedOf(req, current, db, candidateId);
+    const { drive, facts, fieldValues, applicant, application } = submitted;
+    const window = windowOf(drive.facts, this.runtime.now());
+    const row: ViewRow = {
+      version: draftVersion,
+      fieldValues,
+      savedSections: drive.rules.form.sections.map((section) => section.id),
+      updatedAt: application.submittedAt,
+    };
+    return this.viewOf(req, db, candidateId, drive, window, row, facts, applicant, {
+      applicationNo: application.applicationNo,
+      submittedAt: application.submittedAt,
+      place: application.place,
+    });
+  }
+
+  // The reads of a submitted application: the row, the drive at its version, the snapshot.
+  private async submittedOf(req: Request, current: Drive, db: DriveDb, candidateId: string) {
+    const application = await readApplication(db, candidateId);
+    if (application === undefined) throw new Error('the application is not stored');
+    const drive = await this.versionDrive(req, current, application.configVersion);
+    const snapshot = parseSnapshot(application.profileSnapshot);
+    const facts = snapshot === null ? null : snapshotFactsOf(snapshot);
+    if (snapshot === null || facts === null) throw new Error('the snapshot is not readable');
+    return {
+      application,
+      drive,
+      facts,
+      fieldValues: formValuesOf(drive.rules, application.columns),
+      applicant: applicantOf(snapshot.personal),
+    };
+  }
+
+  /**
+   * The drive at a recorded version (of a draft or an application): its form and rules. The
+   * current drive when the versions are equal; else the recorded version (404 drive_not_found
+   * when it cannot be read, as for the current version). The dates of the window are those of the
+   * current version: the window is the window of the drive, so the start, the read, the save and
+   * the submit use 1 window.
+   */
+  async versionDrive(req: Request, current: Drive, version: number): Promise<Drive> {
     if (version === current.version) return current;
     const own = this.driveOf(
       req,
@@ -438,8 +527,8 @@ export class ApplicationDraftService {
     return { ...own, facts: { ...own.facts, opensAt, closesAt, opensAtInstant, closesAtInstant } };
   }
 
-  // The current drive: 404 drive_not_found when it is not known, not ready or not readable.
-  private async currentDrive(req: Request, driveCode: string): Promise<Drive> {
+  /** The current drive: 404 drive_not_found when it is not known, not ready or not readable. */
+  async currentDrive(req: Request, driveCode: string): Promise<Drive> {
     return this.driveOf(req, driveCode, await readCurrentDrive(this.runtime.db, driveCode));
   }
 
@@ -460,8 +549,9 @@ export class ApplicationDraftService {
     throw driveNotFound();
   }
 
-  // The connection of the drive database: 404 drive_not_found when the registry has no ready row.
-  private async driveDb(driveCode: string): Promise<DriveDb> {
+  /** The connection of the drive database: 404 drive_not_found when the registry has no ready
+   *  row. */
+  async driveDb(driveCode: string): Promise<DriveDb> {
     try {
       return await this.drives.get(driveCode);
     } catch (error) {
@@ -472,17 +562,20 @@ export class ApplicationDraftService {
     }
   }
 
-  // The view of a row of the draft, with the checked files of the account (R1-15).
+  // The view of a row of the draft, with the checked files of the account (R1-15) and the names
+  // of the applicant; with `submitted`, the view of the submitted application (R1-16).
   private async viewOf(
     req: Request,
     db: DriveDb,
-    account: CandidateAccount,
+    candidateId: string,
     drive: Drive,
     window: 'open' | 'upcoming' | 'closed',
     row: ViewRow,
     facts: ProfileFacts,
+    applicant: Applicant,
+    submitted?: { applicationNo: string; submittedAt: Date; place: string },
   ): Promise<DraftView> {
-    const files = (await readCheckedFiles(db, account.id)).flatMap((file) =>
+    const files = (await readCheckedFiles(db, candidateId)).flatMap((file) =>
       file.checkedAt === null
         ? []
         : [
@@ -502,8 +595,8 @@ export class ApplicationDraftService {
       profile: profileFormValues(facts, drive.rules),
       birthDate: facts.dateOfBirth,
       files,
-      // The names of the profile come with the submit (R1-16 Task 5).
-      applicant: { name: account.name, fatherName: null, motherName: null },
+      applicant,
+      ...(submitted === undefined ? {} : { submitted }),
       onTextError: (ruleId) => {
         this.logger.warn(
           {
@@ -518,9 +611,10 @@ export class ApplicationDraftService {
     });
   }
 
-  // The common error path: an HttpException goes to the caller; each other error gives 1 log line
-  // application_draft_failed (the name and the code of the error, never its message) and 500.
-  private async guarded<T>(req: Request, driveCode: string, run: () => Promise<T>): Promise<T> {
+  /** The common error path: an HttpException goes to the caller; each other error gives 1 log
+   *  line application_draft_failed (the name and the code of the error, never its message) and
+   *  500. */
+  async guarded<T>(req: Request, driveCode: string, run: () => Promise<T>): Promise<T> {
     // The account ID of the session, for the log line. No session gives 401.
     const accountId = sessionOf(req).record.accountId;
     try {
