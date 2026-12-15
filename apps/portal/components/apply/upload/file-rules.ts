@@ -68,6 +68,15 @@ export function fileRulesText(limits: SlotLimits, lang: Lang): string {
 }
 
 /** The caution text of a card with the limits of the drive (upload.photo.caution, upload.signature.caution). */
+/** The caution of the crop window: the same rule, with "the frame" of the window (lead review). */
+export function cropCautionOf(kind: 'photo' | 'signature', limits: SlotLimits, lang: Lang): string {
+  const pixels = pixelsText(limits, lang);
+  const cm = cmText(kind, lang);
+  return kind === 'photo'
+    ? t(lang, 'upload.crop.cautionPhoto', { pixels, cm })
+    : t(lang, 'upload.crop.cautionSignature', { size: sizeText(limits, lang), pixels, cm });
+}
+
 export function cautionOf(kind: 'photo' | 'signature', limits: SlotLimits, lang: Lang): string {
   const pixels = pixelsText(limits, lang);
   const cm = cmText(kind, lang);

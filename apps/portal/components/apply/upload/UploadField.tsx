@@ -9,6 +9,7 @@ import { FileUpload, t, type Lang } from '@prb/ui';
 import { useEffect, useRef, useState, type FocusEvent, type ReactElement } from 'react';
 import { useAnnounce } from '../ApplyLive';
 import { CropDialog, drawCrop, type CropSource } from './CropDialog';
+import { fileSizeText } from './messages';
 import type { CropState } from './crop-math';
 import { encodeWithinLimits } from './encode';
 import { FilePreview } from './FilePreview';
@@ -83,6 +84,7 @@ export interface PictureCardField {
   /** The ids of the chips and the caution. */
   describedBy: string;
   applicantName: string;
+  /** The caution of the crop window ("the frame"; the card keeps the legacy "white box"). */
   caution: string;
 }
 
@@ -308,6 +310,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
         replaceLabel={card?.replaceLabel}
         headless={card === undefined ? undefined : true}
         describedBy={card?.describedBy}
+        formatSize={card === undefined ? undefined : (bytes: number) => fileSizeText(bytes, lang)}
         preview={
           hasPicture && widthPx !== null && heightPx !== null ? (
             <FilePreview

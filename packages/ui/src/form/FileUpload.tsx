@@ -47,6 +47,8 @@ export interface FileUploadProps {
   headless?: boolean | undefined;
   /** More ids for `aria-describedby` of the chooser, after the ids of the zone. */
   describedBy?: string | undefined;
+  /** The size text of the file (R1-60: the unit of the chips of the host). Default formatFileSize. */
+  formatSize?: ((bytes: number) => string) | undefined;
 }
 
 const CHOOSE: Readonly<Record<FileUploadKind, MessageKey>> = {
@@ -73,7 +75,12 @@ export function FileUpload(props: FileUploadProps): ReactElement {
   // The rules of the slot are a part of the description of the chooser (Accessibility.md).
   const specId = headless || spec === undefined || spec.length === 0 ? undefined : `${id}-spec`;
   const errorId = state === 'error' && error !== undefined ? `${id}-error` : undefined;
-  const size = file === undefined ? '' : formatFileSize(file.size, lang);
+  const size =
+    file === undefined
+      ? ''
+      : props.formatSize === undefined
+        ? formatFileSize(file.size, lang)
+        : props.formatSize(file.size);
 
   function choose(event: ChangeEvent<HTMLInputElement>): void {
     const chosen = event.currentTarget.files?.[0];

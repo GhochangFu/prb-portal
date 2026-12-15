@@ -18,7 +18,7 @@ import {
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { cardTitleOf, declarationTextOf, type PictureKind } from './card-texts';
 import { DeclarationCheckbox } from './DeclarationCheckbox';
-import { cautionOf, chipsOf } from './file-rules';
+import { cautionOf, chipsOf, cropCautionOf } from './file-rules';
 import { PhotoRules, SignatureRules } from './RulesList';
 import { RulesWindow, type RulesTab } from './RulesWindow';
 import { UploadField } from './UploadField';
@@ -154,7 +154,7 @@ export function PictureCard(props: PictureCardProps): ReactElement {
           replaceLabel: t(lang, REPLACE_KEYS[kind]),
           describedBy: `${ids.chips} ${ids.caution}`,
           applicantName,
-          caution,
+          caution: cropCautionOf(kind, file.limits, lang),
         }}
       />
       {kind === 'signature' ? <NameCheck lang={lang} applicantName={applicantName} /> : null}

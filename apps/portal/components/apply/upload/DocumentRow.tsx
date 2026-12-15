@@ -6,7 +6,7 @@
 // R1-15 L7). A row that is not needed shows "Not needed" and has no action. The browser file name
 // stays in the state of the row (P18): it is not sent and not logged.
 import type { DraftDocument, DraftFile, FormModel } from '@prb/application/form';
-import { formatFileSize, formatNumber, Icon, t, type Lang } from '@prb/ui';
+import { formatNumber, Icon, t, type Lang } from '@prb/ui';
 import {
   useEffect,
   useId,
@@ -19,6 +19,7 @@ import {
 import { DownloadButton } from './DownloadButton';
 import { shownFileName } from './file-name';
 import { fileRulesText } from './file-rules';
+import { fileSizeText } from './messages';
 import { neededBecauseOf } from './needed-because';
 import { fieldIdOf } from './slot';
 import { checkDocumentSource } from './source';
@@ -89,7 +90,7 @@ function uploadedStatus(lang: Lang, name: string, size: number): ReactElement {
     <>
       <p className="rb-upload-file">
         <Icon name="check" />
-        <span>{t(lang, 'upload.fileLine', { name, size: formatFileSize(size, lang) })}</span>
+        <span>{t(lang, 'upload.fileLine', { name, size: fileSizeText(size, lang) })}</span>
       </p>
       <p>{t(lang, 'upload.docs.uploaded')}</p>
     </>
@@ -237,7 +238,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
           <p className="rb-upload-file">
             {t(lang, 'upload.uploading', {
               name: upload.file.name,
-              size: formatFileSize(upload.file.size, lang),
+              size: fileSizeText(upload.file.size, lang),
               percent: formatNumber(percent, lang),
             })}
           </p>
