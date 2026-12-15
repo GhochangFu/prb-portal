@@ -43,8 +43,12 @@ describe('applicationNumberOf', () => {
   it('TC-R1-16-07 boundaries: no cut, no bad input', () => {
     expect(applicationNumberOf('WC', 999999)).toBe('WC999999');
     expect(applicationNumberOf('ABCDEFG', 9)).toBe('ABCDEFG9');
+    // Gate 2 (design §9.5: 1,003,363 applications in WBP Constable 2024): a value with more digits
+    // than the padding makes a longer number. It never fails and never cuts a digit.
+    expect(applicationNumberOf('WC', 1000000)).toBe('WC1000000');
+    expect(applicationNumberOf('ABCDEFG', 10)).toBe('ABCDEFG10');
+    expect(applicationNumberOf('WC', 1003363)).toBe('WC1003363');
     const bad: [string, number][] = [
-      ['WC', 1000000],
       ['WC', 0],
       ['WC', -1],
       ['WC', 1.5],
@@ -54,7 +58,6 @@ describe('applicationNumberOf', () => {
       ['ABCDEFGH', 1],
       ['WC', Number.NaN],
       ['WC', Number.MAX_SAFE_INTEGER + 1],
-      ['ABCDEFG', 10],
     ];
     for (const [prefix, seq] of bad) {
       expectInvalid(() => applicationNumberOf(prefix, seq), `(${prefix}, ${String(seq)})`);
