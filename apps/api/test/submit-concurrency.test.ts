@@ -120,7 +120,8 @@ describe('the final submit at the same time', () => {
         // (b) The submit came first.
         expect(sent.status, sent.text).toBe(200);
         expect(save.status, save.text).toBe(409);
-        expect(['application_submitted', 'draft_changed']).toContain((save.body as Row).error);
+        // The save waits for the lock of the submit and finds the draft submitted (review fix 2).
+        expect((save.body as Row).error).toBe('application_submitted');
         expect((application?.extra_fields as Row).service_years).toBe(3);
         expect(((await draftRow(w, DBW, p1.id))?.field_values as Row).service_years).toBe(3);
       }
