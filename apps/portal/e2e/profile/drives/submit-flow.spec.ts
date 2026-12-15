@@ -11,11 +11,13 @@ import {
   PREVIEW,
   S,
   applicationRows,
+  changePersonalByApi,
   checkboxes,
   draftD4,
   fillPreview,
   openPreview,
   removeAddress,
+  setAccountName,
   submitButton,
   submitted,
 } from './submit-world';
@@ -248,6 +250,63 @@ test.describe('the final submit', () => {
     const text = await notice.innerText();
     expect(text).not.toContain('409');
     expect(text).not.toContain('profile_incomplete');
+  });
+
+  test('TC-R1-16-36 the profile changes between the preview and the submit', async ({
+    page,
+    drives,
+    apply,
+    upload,
+  }) => {
+    // (a) The name of the account changes after the preview was read (the support desk).
+    const input = await draftD4(page, drives, apply, upload);
+    await openPreview(page);
+    await fillPreview(page, 'Kolkata');
+    await setAccountName(input.mobile, 'ANANYA MONDAL DAS');
+    expect(await submitAndWait(page)).toBe(409);
+    // The preview loads the new values: the heading takes the focus, the live region reads the
+    // message, no box is ticked, and the first box shows the new name.
+    const message =
+      'Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again.';
+    await expect(page.locator('#rb-apply-live')).toHaveText(message);
+    await expect(main(page).locator('#rb-apply-section-title')).toBeFocused();
+    await expect(page).toHaveURL(ORIGIN + PREVIEW);
+    await expect(checkboxes(page).first()).toBeVisible();
+    for (const box of await checkboxes(page).all()) await expect(box).not.toBeChecked();
+    await expect(main(page).locator('#preview-checklist label').first()).toHaveText(
+      'My name is ANANYA MONDAL DAS',
+    );
+    await expect(main(page).locator('#rb-submit-notice')).toHaveCount(0);
+    expect(await applicationRows()).toHaveLength(0);
+    // The candidate ticks again: the submit goes through with the new name.
+    await fillPreview(page, 'Kolkata');
+    expect(await submitAndWait(page)).toBe(200);
+    await expect(page).toHaveURL(ORIGIN + CONF);
+    const rows = await applicationRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.name).toBe('ANANYA MONDAL DAS');
+  });
+
+  test('TC-R1-16-36 the profile changes in another tab through the profile API', async ({
+    page,
+    drives,
+    apply,
+    upload,
+  }) => {
+    await draftD4(page, drives, apply, upload);
+    await openPreview(page);
+    await fillPreview(page, 'Kolkata');
+    // The category of the profile changes in another tab: the category box of the preview is old.
+    await changePersonalByApi(page, { category: 'OBC' });
+    expect(await submitAndWait(page)).toBe(409);
+    await expect(page.locator('#rb-apply-live')).toHaveText(
+      'Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again.',
+    );
+    // The personal step now differs from the profile: the page shows that step, with the focus on
+    // its heading.
+    await expect(main(page).locator('#rb-apply-section-title')).toBeFocused();
+    await expect(main(page).locator('#rb-apply-section-title')).toHaveText(/Personal/);
+    expect(await applicationRows()).toHaveLength(0);
   });
 
   test('TC-R1-16-52 double press of Submit application', async ({

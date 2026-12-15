@@ -2,6 +2,7 @@
 // draft D4 (D3, the 2 files checked and the 2 upload declarations ticked), the draft D4s of
 // wbp_si_2024, the fill of the preview, the submit through page.request, the application rows of a
 // drive database, and the removal of the address of a profile (P1i). The test data is synthetic.
+import { checklistDigestOf, type DraftView } from '@prb/application/form';
 import { J } from '@prb/files/test-support';
 import type { Locator, Page } from '@playwright/test';
 import pg from 'pg';
@@ -120,10 +121,11 @@ export async function submitted(
   return input;
 }
 
-/** The POST of the submit of the draft of W through page.request (200), as another window does. */
+/** The POST of the submit of the draft of W through page.request (200), as another window does:
+ *  the digest of the checklist values of its view (owner decision OQ6). */
 export async function submitByRequest(page: Page): Promise<void> {
   const draft = await page.request.get(`/candidate/v1/drives/${DBW}/application`);
-  const view = (await draft.json()) as { version: number; checklist: { id: string }[] };
+  const view = (await draft.json()) as DraftView;
   const res = await page.request.post(S, {
     headers: { origin: ORIGIN },
     data: {
@@ -132,7 +134,30 @@ export async function submitByRequest(page: Page): Promise<void> {
       declaration: true,
       place: 'Kolkata',
       language: 'en',
+      checklistDigest: checklistDigestOf(view),
     },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+}
+
+/**
+ * The personal section of the profile through the profile API, as another tab does: the values
+ * of the profile with the changes (TC-R1-16-36).
+ */
+export async function changePersonalByApi(
+  page: Page,
+  changes: Record<string, unknown>,
+): Promise<void> {
+  const read = await page.request.get('/candidate/v1/profile');
+  expect(read.status(), await read.text()).toBe(200);
+  const profile = (await read.json()) as {
+    version: number;
+    personal: { fatherName: string; motherName: string; gender: string; category: string };
+  };
+  const { fatherName, motherName, gender, category } = profile.personal;
+  const res = await page.request.put('/candidate/v1/profile/personal', {
+    headers: { origin: ORIGIN },
+    data: { version: profile.version, fatherName, motherName, gender, category, ...changes },
   });
   expect(res.status(), await res.text()).toBe(200);
 }
@@ -159,6 +184,21 @@ async function asAdmin<T>(database: string, fn: (client: pg.Client) => Promise<T
   } finally {
     await client.end();
   }
+}
+
+/**
+ * The name of the account of the mobile number (a test change as the superuser, as a correction
+ * of the support desk; TC-R1-16-36). The name is not a value of the profile API.
+ */
+export async function setAccountName(mobile: string, name: string): Promise<void> {
+  await asAdmin('prb_central', async (c) => {
+    await c.query('set session_replication_role = replica');
+    const result = await c.query(
+      'update public.candidate_account set name = $2 where mobile = $1',
+      [mobile, name],
+    );
+    if (result.rowCount !== 1) throw new Error('setAccountName: no account');
+  });
 }
 
 /** The application rows of the drive database, ordered by id. */

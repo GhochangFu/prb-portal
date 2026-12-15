@@ -2,7 +2,7 @@
 // The preview step (R1-16 Task 8): the groups of the answers, the checklist, the declaration and
 // the place, the checks before the request, a refusal of the server and the escape of the values.
 // submitApplication, loadFileLink and next/navigation are mocks.
-import type { DraftView, FormModel } from '@prb/application/form';
+import { checklistDigestOf, type DraftView, type FormModel } from '@prb/application/form';
 import { t, type Lang } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
@@ -359,8 +359,29 @@ describe('the preview step', () => {
         declaration: true,
         place: 'Kolkata',
         language: 'en',
+        checklistDigest: checklistDigestOf(viewD4()),
       },
     ]);
+  });
+
+  it('TC-R1-16-36 (unit) the request carries the digest of the values that the boxes show', async () => {
+    submitApplication.mockResolvedValue({ status: 'failed' });
+    for (const lang of ['en', 'bn'] as const) {
+      const view = viewD4(CODE, { applicant: { name: 'X Y', fatherName: null, motherName: null } });
+      const page = show(view, lang);
+      fill(page.container);
+      fireEvent.submit(formOf(page.container));
+      await waitFor(() => {
+        expect(submitApplication).toHaveBeenCalledTimes(1);
+      });
+      const digest = submitApplication.mock.calls[0]?.[1].checklistDigest;
+      // The same digest in both languages: the values, not the texts of the boxes.
+      expect(digest).toBe(checklistDigestOf(view));
+      expect(digest).toMatch(/^[0-9a-f]{64}$/);
+      expect(digest).not.toBe(checklistDigestOf(viewD4()));
+      cleanup();
+      submitApplication.mockClear();
+    }
   });
 
   it('TC-R1-16-51 (unit) a server refusal keeps the ticks', async () => {

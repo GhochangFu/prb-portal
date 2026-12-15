@@ -19,6 +19,7 @@ const BODY = {
   declaration: true,
   place: 'Kolkata',
   language: 'en' as const,
+  checklistDigest: '0123456789abcdef'.repeat(4),
 };
 
 /** The codes of the table of codes of the test-case file. */
@@ -38,6 +39,7 @@ const CODES = [
   'place_too_long',
   'place_invalid',
   'application_submitted',
+  'profile_changed',
 ];
 
 function answer(status: number, body: unknown): Response {
@@ -63,6 +65,7 @@ const NOTICE_RESULTS: SubmitResult[] = [
   { status: 'unavailable' },
   { status: 'failed' },
   { status: 'upload_declarations_missing', declarations: ['photo', 'signature'] },
+  { status: 'refused', code: 'profile_changed' },
 ];
 
 describe('the notice of a refused submit', () => {
@@ -101,6 +104,13 @@ describe('the notice of a refused submit', () => {
     );
     expect(submitNoticeOf('en', view, NOTICE_RESULTS[7] as SubmitResult)?.text).toBe(
       t('en', 'submit.error.failed'),
+    );
+    expect(submitNoticeOf('en', view, { status: 'refused', code: 'profile_changed' })).toEqual({
+      text: 'Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again.',
+      links: [],
+    });
+    expect(submitNoticeOf('bn', view, { status: 'refused', code: 'profile_changed' })?.text).toBe(
+      t('bn', 'submit.error.profileChanged'),
     );
     // A slot with no file in the view shows the title of the upload step.
     expect(
@@ -250,6 +260,7 @@ describe('the call of the submit route', () => {
     expect(JSON.parse(init?.body as string)).toEqual(BODY);
     expect(Object.keys(JSON.parse(init?.body as string) as object).sort()).toEqual([
       'checklist',
+      'checklistDigest',
       'declaration',
       'language',
       'place',
@@ -285,6 +296,7 @@ describe('the call of the submit route', () => {
       [409, { error: 'not_eligible', rules: ['age'] }, { status: 'refused', code: 'not_eligible' }],
       [409, { error: 'drive_not_open' }, { status: 'refused', code: 'drive_not_open' }],
       [409, { error: 'draft_changed' }, { status: 'refused', code: 'draft_changed' }],
+      [409, { error: 'profile_changed' }, { status: 'refused', code: 'profile_changed' }],
       [
         422,
         { error: 'checklist_not_ticked', items: ['gender'] },

@@ -4,6 +4,7 @@
 // application and summary_outbox row of each drive database and restarts application_no_seq
 // (planner decision P18). It has the values of the test-case file (B0, LAST, AFTER) and the
 // helpers of the submit route. After each change of the clock, log in again.
+import { checklistDigestOf, type DraftView } from '@prb/application';
 import { F1, J } from '@prb/files/test-support';
 import { driveDb, withAdmin } from '@prb/test-world';
 import type request from 'supertest';
@@ -72,17 +73,40 @@ export function B0(version: number): Record<string, unknown> {
   return { version, checklist: [...CHECKLIST], declaration: true, place: 'Kolkata' };
 }
 
-/** POST SUBMIT(code). */
-export function submit(
+/** A digest of the checklist values that no view has (the form of the key only). */
+export const NO_DIGEST = '0'.repeat(64);
+
+/**
+ * The digest of the checklist values of the current view of the draft (owner decision OQ6), as
+ * the preview sends it; NO_DIGEST when the GET gives no view (no draft, an unknown drive).
+ */
+export async function digestOf(c: ApiApp, cookie: string, code: string): Promise<string> {
+  const res = await readDraft(c, cookie, code);
+  return res.status === 200 ? checklistDigestOf(res.body as DraftView) : NO_DIGEST;
+}
+
+/**
+ * POST SUBMIT(code). A plain object body with no own key checklistDigest gets the digest of the
+ * current view first (digestOf), as the preview sends it; a body with the key keeps its value.
+ */
+export async function submit(
   c: ApiApp,
   cookie: string | undefined,
   code: string,
   body: unknown,
   options: CallOptions = {},
 ): Promise<request.Response> {
+  const sent =
+    cookie !== undefined &&
+    typeof body === 'object' &&
+    body !== null &&
+    !Array.isArray(body) &&
+    !Object.hasOwn(body, 'checklistDigest')
+      ? { ...body, checklistDigest: await digestOf(c, cookie, code) }
+      : body;
   return call(c, 'post', SUBMIT(code), {
     ...(cookie === undefined ? {} : { cookie }),
-    body,
+    body: sent,
     ...options,
   });
 }

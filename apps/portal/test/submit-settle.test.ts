@@ -4,7 +4,7 @@
 // and a save of a submitted application shows the confirmation. In both cases the focus goes to a
 // heading or a notice, and the live region of the page reads the message. The API client and
 // next/navigation are mocks.
-import type { DraftView } from '@prb/application/form';
+import { checklistDigestOf, type DraftView } from '@prb/application/form';
 import { formatDateTime, t } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
@@ -175,5 +175,47 @@ describe('the focus and the message after a refresh of the page', () => {
     const active = document.activeElement;
     expect(active?.id).toBe('rb-apply-section-title');
     expect(active?.textContent).toBe(t('en', 'submitted.title'));
+  });
+
+  it('TC-R1-16-36 (a11y) profile_changed: the preview loads the new values; no box ticked; focus on the heading, message in the live region', async () => {
+    submitApplication.mockResolvedValue({ status: 'refused', code: 'profile_changed' });
+    const view = complete();
+    const page = render(screen(view, 'preview'));
+    const boxes = () => [
+      ...page.container.querySelectorAll<HTMLInputElement>('input[name="checklist"]'),
+    ];
+    for (const box of boxes()) fireEvent.click(box);
+    const declaration = page.container.querySelector<HTMLInputElement>('#preview-declaration');
+    if (declaration === null) throw new Error('no declaration');
+    fireEvent.click(declaration);
+    const place = page.container.querySelector<HTMLInputElement>('#preview-place');
+    if (place === null) throw new Error('no place');
+    fireEvent.change(place, { target: { value: 'Kolkata' } });
+    const form = page.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+    expect(submitApplication.mock.calls[0]?.[1].checklistDigest).toBe(checklistDigestOf(view));
+
+    // The refresh: the same draft version, a new name of the profile.
+    const changed = complete({
+      applicant: { ...view.applicant, name: 'ANANYA MONDAL DAS' },
+    });
+    expect(changed.version).toBe(view.version);
+    page.rerender(screen(changed, 'preview'));
+    const message = t('en', 'submit.error.profileChanged');
+    await waitFor(() => {
+      expect(liveText()).toBe(message);
+    });
+    const active = document.activeElement;
+    expect(active?.id).toBe('rb-apply-section-title');
+    // The candidate ticks again: no box is ticked, and the box shows the new name.
+    expect(boxes().length).toBeGreaterThan(0);
+    for (const box of boxes()) expect(box.checked).toBe(false);
+    expect(boxes()[0]?.closest('label')?.textContent).toBe('My name is ANANYA MONDAL DAS');
+    // No notice of a refusal: the message is read 1 time by the live region.
+    expect(page.container.querySelector('#rb-submit-notice')).toBeNull();
   });
 });

@@ -93,7 +93,7 @@ describe('the texts of the preview step and the final submit', () => {
   });
 
   it('TC-R1-16-58 each text of the item is in en.json and bn.json', () => {
-    expect(new Set(NEW).size).toBe(43);
+    expect(new Set(NEW).size).toBe(44);
     for (const key of [...NEW, ...USED]) {
       expect(en[key], `en ${key}`).toBeTruthy();
       expect(bn[key], `bn ${key}`).toBeTruthy();
