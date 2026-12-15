@@ -153,13 +153,13 @@ describe('the preview step', () => {
       }
       // Only the photo and the signature: no row of a document.
       const files = view.files.map((file) => file.label[lang]);
-      expect(terms.filter((term) => files.includes(term ?? ''))).toHaveLength(2);
+      expect(terms.filter((term) => files.includes(term))).toHaveLength(2);
       const row = [...page.container.querySelectorAll('dt')].find(
         (dt) => dt.textContent === t1.label[lang],
       );
       expect(row?.nextElementSibling?.textContent).toBe(t(lang, 'profile.notGiven'));
       for (const dd of page.container.querySelectorAll('dd')) {
-        const text = (dd.textContent ?? '').trim();
+        const text = dd.textContent.trim();
         expect(text).not.toMatch(/undefined|null/);
         if (dd.querySelector('img') === null) expect(text).not.toBe('');
       }
@@ -192,7 +192,7 @@ describe('the preview step', () => {
 
   it('TC-R1-16-19 Bengali texts of the checklist and declaration', () => {
     let page = show(viewD4(), 'bn');
-    const text = page.container.textContent ?? '';
+    const text = page.container.textContent;
     expect(text).toContain(t('bn', 'preview.checklist.lead'));
     const labels = boxes(page.container).map(labelOf);
     expect(labels).toContain('আমার জন্ম তারিখ: ১৫ জুন ১৯৯৫');
@@ -207,7 +207,7 @@ describe('the preview step', () => {
       ),
     );
     fireEvent.submit(formOf(page.container));
-    const after = page.container.textContent ?? '';
+    const after = page.container.textContent;
     for (const key of [
       'preview.error.checklist',
       'preview.error.declaration',
@@ -372,7 +372,7 @@ describe('the preview step', () => {
       applicant: { ...base.applicant, name },
     };
     const page = show(view);
-    const text = page.container.textContent ?? '';
+    const text = page.container.textContent;
     expect(text).toContain('<b>3</b>');
     expect(text).toContain(name);
     expect(boxes(page.container).map(labelOf)).toContain(`My name is ${name}`);

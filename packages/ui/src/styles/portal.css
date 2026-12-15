@@ -1116,3 +1116,15 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
 .rb-portal .rb-compact .rb-dob .rb-input {
   max-width: none;
 }
+
+/* The preview step (R1-16): the items (a), (b), ... of the declaration, and the space under the
+ * answers of a group. Each box of the checklist is as high as a control (the rule of .rb-choice in
+ * the compact scope above: 44 px on a phone). */
+.rb-portal .rb-declare-list {
+  list-style: lower-alpha;
+  padding-inline-start: 1.5rem;
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-preview-list {
+  margin: 0 0 0.75rem;
+}
