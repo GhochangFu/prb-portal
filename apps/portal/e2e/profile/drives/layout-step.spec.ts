@@ -338,6 +338,33 @@ test.describe('the step card of layout A', () => {
     }
   });
 
+  test('TC-R1-59-58 (review) the 3 boxes of a date field are on 1 line in a grid cell', async ({
+    page,
+    drives,
+    apply,
+  }) => {
+    test.setTimeout(90_000);
+    await draftD1(page, drives, apply);
+    const widths = [1280, 1200, 1199, 1000, 768];
+    for (const lang of ['en', 'bn'] as const) {
+      for (const width of widths) {
+        const where = `${lang} ${String(width)}`;
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(lang === 'bn' ? `/bn${W}?section=service` : `${W}?section=service`);
+        await fillHG8ByValue(page);
+        for (const field of ['msp_from', 'msp_to']) {
+          const tops = await Promise.all(
+            ['day', 'month', 'year'].map(async (part) =>
+              Math.round((await boxOf(page.locator(`#${field}-${part}`))).top),
+            ),
+          );
+          expect(new Set(tops).size, `${where} ${field} ${tops.join(' ')}`).toBe(1);
+        }
+        expect(await cutTexts(page, '.rb-dob .rb-label'), where).toEqual([]);
+      }
+    }
+  });
+
   test('TC-R1-59-27 a step of 6 to 8 fields fits on 1 screen at 1280 px', async ({
     page,
     drives,
