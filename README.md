@@ -1933,25 +1933,26 @@ same function (`checklistOf` of `@prb/application`).
 Each error body is `{ error, requestId }`. Some codes also have 1 list of IDs (the column "Extra
 key"). No body has a value of the form, of the profile or a rule text.
 
-| Code                     | Status | Extra key         | When                                                                                               |
-| ------------------------ | ------ | ----------------- | -------------------------------------------------------------------------------------------------- |
-| `bad_request`            | 400    | -                 | The body form is wrong, or a `checklist` ID is not a box of this application.                      |
-| `drive_not_found`        | 404    | -                 | The drive is not a ready drive.                                                                    |
-| `draft_not_found`        | 404    | -                 | The account has no draft for this drive.                                                           |
-| `drive_not_open`         | 409    | -                 | The application window of the drive is not open.                                                   |
-| `draft_changed`          | 409    | -                 | `version` is not the stored version of the draft.                                                  |
-| `profile_incomplete`     | 409    | `missingSections` | A required section of the profile is missing, or the gender, the category or the state is not set. |
-| `section_incomplete`     | 409    | `sections`        | A section of the form is not complete. The IDs of the sections, in order.                          |
-| `upload_incomplete`      | 409    | `slots`           | A required photo, signature or document has no checked file. The slots, in order.                  |
-| `not_eligible`           | 409    | `rules`           | The rules of the version of the draft do not pass. The failed rule IDs, then the unknown rule IDs. |
-| `checklist_not_ticked`   | 422    | `items`           | A box of the checklist is not ticked. The IDs of the boxes, in order.                              |
-| `declaration_not_ticked` | 422    | -                 | `declaration` is not `true`.                                                                       |
-| `place_required`         | 422    | -                 | `place` is absent, or empty after trim.                                                            |
-| `place_invalid`          | 422    | -                 | `place` has a control character.                                                                   |
-| `place_too_long`         | 422    | -                 | `place` has more than 50 code points (after NFC and trim).                                         |
-| `application_submitted`  | 409    | -                 | A save of a section, an upload link or an upload confirm of a submitted application (the lock).    |
-| `internal_error`         | 500    | -                 | Another error, also a drive with no free application number. No detail.                            |
-| `drive_unavailable`      | 503    | -                 | The drive database does not answer. Try again later.                                               |
+| Code                          | Status | Extra key         | When                                                                                                                              |
+| ----------------------------- | ------ | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `bad_request`                 | 400    | -                 | The body form is wrong, or a `checklist` ID is not a box of this application.                                                     |
+| `drive_not_found`             | 404    | -                 | The drive is not a ready drive.                                                                                                   |
+| `draft_not_found`             | 404    | -                 | The account has no draft for this drive.                                                                                          |
+| `drive_not_open`              | 409    | -                 | The application window of the drive is not open.                                                                                  |
+| `draft_changed`               | 409    | -                 | `version` is not the stored version of the draft.                                                                                 |
+| `profile_incomplete`          | 409    | `missingSections` | A required section of the profile is missing, or the gender, the category or the state is not set.                                |
+| `section_incomplete`          | 409    | `sections`        | A section of the form is not complete. The IDs of the sections, in order.                                                         |
+| `upload_incomplete`           | 409    | `slots`           | A required photo, signature or document has no checked file. The slots, in order.                                                 |
+| `upload_declarations_missing` | 422    | `declarations`    | An upload declaration of R1-60 (`photo`, `signature`) is not stored, or has an old text version. The IDs, in order.               |
+| `not_eligible`                | 409    | `rules`           | The rules of the version of the draft do not pass. The failed rule IDs, then the unknown rule IDs.                                |
+| `checklist_not_ticked`        | 422    | `items`           | A box of the checklist is not ticked. The IDs of the boxes, in order.                                                             |
+| `declaration_not_ticked`      | 422    | -                 | `declaration` is not `true`.                                                                                                      |
+| `place_required`              | 422    | -                 | `place` is absent, or empty after trim.                                                                                           |
+| `place_invalid`               | 422    | -                 | `place` has a control character.                                                                                                  |
+| `place_too_long`              | 422    | -                 | `place` has more than 50 code points (after NFC and trim).                                                                        |
+| `application_submitted`       | 409    | -                 | A save of a section, an upload link, an upload confirm or the PUT of an upload declaration of a submitted application (the lock). |
+| `internal_error`              | 500    | -                 | Another error, also a drive with no free application number. No detail.                                                           |
+| `drive_unavailable`           | 503    | -                 | The drive database does not answer. Try again later.                                                                              |
 
 The order of the checks of a submit is:
 
@@ -1961,7 +1962,8 @@ The order of the checks of a submit is:
    submit, for example after a lost answer);
 4. the window (`409` `drive_not_open`), the `version` (`409` `draft_changed`), the profile (`409`
    `profile_incomplete`), the form sections (`409` `section_incomplete`), the uploads (`409`
-   `upload_incomplete`), the rules (`409` `not_eligible`);
+   `upload_incomplete`), the 2 upload declarations of R1-60 (`422` `upload_declarations_missing`),
+   the rules (`409` `not_eligible`);
 5. the checklist (`400` for an ID that is not a box, then `422` `checklist_not_ticked`), the
    declaration (`422` `declaration_not_ticked`), the place (`422` `place_required`,
    `place_invalid`, `place_too_long`).
@@ -1983,7 +1985,9 @@ submit is the window of the current version, as for the start, the read and the 
 
 After the submit, the draft is locked:
 
-- a save of a section, an upload link and an upload confirm give `409` `application_submitted`;
+- a save of a section, an upload link, an upload confirm and the PUT of an upload declaration
+  (`/application/declarations/<id>`, R1-60) give `409` `application_submitted`, before any other
+  check of the request;
 - the read and the start of the application give the view of the submitted application: the drive
   at the version of the application, the stored values and the profile snapshot, never the current
   profile;
@@ -1991,18 +1995,29 @@ After the submit, the draft is locked:
   the trigger is the second guard. A write that the trigger refuses also gives `409`
   `application_submitted`.
 
-### The drive migration `0010_application_submit`
+### The upload declarations of R1-60
 
-`packages/db/migrations/drive/0010_application_submit.sql` adds to each drive database:
+R1-60 owns the 2 upload declarations (owner decision of 2026-12-15): the upload step stores them in
+`application_draft.declarations` (drive migration `0010_draft_declarations`) as
+`{ photo, signature }`, each `{ textKey, textVersion, lang, tickedAt }`. The submit reads this
+column (`storedDeclarationsOf` of `@prb/application`) and compares each declaration with the
+current text of the API (`DECLARATION_TEXTS`). A declaration that is not stored, or that has an old
+`textVersion`, gives `422` `upload_declarations_missing` with the list `declarations`; the
+candidate ticks it again on the upload step. Else the submit copies both objects into
+`application.declarations`. The preview keeps its own 2 checklist boxes `photo` and `signature`.
+
+### The drive migration `0011_application_submit`
+
+`packages/db/migrations/drive/0011_application_submit.sql` adds to each drive database (it runs
+after `0010_draft_declarations` of R1-60; the runner orders the files by their full name):
 
 - the sequence `application_no_seq` (1 for each drive, gaps are permitted). `prb_app` has only
   `usage` on it;
 - the columns of `application`: `config_version`, `rules_version`, `profile_snapshot`, `place`,
-  `declaration`, `checklist`, `upload_declarations` and `submitted_at`. When `submitted_at` is set,
-  each of these columns except `upload_declarations` must be set;
-- the columns of `application_draft`: `submitted_at`, `application_id` (unique, a foreign key to `application`)
-  and `upload_declarations` (R1-60 writes them; R1-16 only reads them and copies them when the
-  draft has them);
+  `declaration`, `checklist`, `declarations` (a JSON object, the copy of the upload declarations)
+  and `submitted_at`. When `submitted_at` is set, each of these columns must be set;
+- the columns of `application_draft`: `submitted_at` and `application_id` (unique, a foreign key
+  to `application`);
 - the function and the trigger `application_draft_lock` (`before update` on `application_draft`).
 
 The profile snapshot is the profile view without the Aadhaar data and without the list of the
@@ -2064,8 +2079,8 @@ change the meaning of the stored records. A test pins the SHA-256 of the texts o
 
 The submit writes 1 audit event `application.submitted` (actor `candidate`, the account). The
 object is `application` with the `id` of the new row. `new_value` has `applicationNo`,
-`configVersion`, `rulesVersion`, `place`, `checklist`, `declaration` and, when the draft has them,
-`uploadDeclarations`. A repeated submit writes no audit event.
+`configVersion`, `rulesVersion`, `place`, `checklist`, `declaration` and `declarations` (the 2
+copied upload declarations). A repeated submit writes no audit event.
 
 A line has the base fields of the logger and the fields below only. No line has a value of the
 form, of the profile, the place or a declaration text.
@@ -3354,6 +3369,12 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     API before the portal**: the portal needs the 3 new parts of the draft view (the declarations,
     the applicant name and the documents), and the portal schema has no default for them, so a new
     portal on an old API cannot show the upload step.
+21. **The deployment of R1-16.** The drive migration `0011_application_submit` runs after
+    `0010_draft_declarations` (R1-60 first). It adds the sequence `application_no_seq`, the submit
+    columns of `application` (also `declarations`) and the lock of `application_draft` with its
+    trigger. Run `pnpm --filter @prb/db migrate` outside an application window, then deploy the
+    API before the portal (the portal reads the submit state and the new refusal
+    `upload_declarations_missing`).
 
 ## Source control
 
