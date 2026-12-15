@@ -130,23 +130,23 @@ export async function readApplication(
     .where('candidate_id', '=', candidateId)
     .where('submitted_at', 'is not', null)
     .executeTakeFirst();
-  if (row === undefined) return undefined;
-  const { candidate_id, config_version, rules_version, place, submitted_at } = row;
+  // The check application_submitted_check (migration 0010) sets these columns with submitted_at.
   if (
-    candidate_id === null ||
-    config_version === null ||
-    rules_version === null ||
-    place === null ||
-    submitted_at === null
+    row === undefined ||
+    row.candidate_id === null ||
+    row.config_version === null ||
+    row.rules_version === null ||
+    row.place === null ||
+    row.submitted_at === null
   ) {
     return undefined;
   }
   return {
     id: row.id,
     applicationNo: row.application_no,
-    candidateId: candidate_id,
-    configVersion: config_version,
-    rulesVersion: rules_version,
+    candidateId: row.candidate_id,
+    configVersion: row.config_version,
+    rulesVersion: row.rules_version,
     columns: {
       dob: row.dob,
       gender: row[GENDER_COLUMN],
@@ -157,7 +157,7 @@ export async function readApplication(
       extraFields: row.extra_fields as ApplicationColumns['extraFields'],
     },
     profileSnapshot: row.profile_snapshot,
-    place,
-    submittedAt: submitted_at,
+    place: row.place,
+    submittedAt: row.submitted_at,
   };
 }
