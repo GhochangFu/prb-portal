@@ -373,6 +373,14 @@ describe('the form rules of R1-59 (CSS)', () => {
     expect(rulesWith(rules, '.rb-portal .rb-la-card > h2').length).toBeGreaterThan(0);
   });
 
+  it('TC-R1-59-46 (gate) the start-card heading is English + 1 px in Bengali (OQ4 (a))', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    expect(valueOf(rulesWith(rules, '.rb-portal .rb-la-card > h2'), 'font-size')).toBe('1.0625rem');
+    expect(
+      valueOf(rulesWith(rules, "html[lang='bn'] .rb-portal .rb-la-card > h2"), 'font-size'),
+    ).toBe('1.125rem');
+  });
+
   it('TC-R1-59-48 (css) a result badge of the side table can wrap on a phone', () => {
     // At 320 px with 120 % text the badge "Checked in the application form" on 1 line is wider
     // than the side card: on a phone it wraps, in each language.
