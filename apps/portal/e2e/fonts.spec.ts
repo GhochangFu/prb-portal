@@ -60,6 +60,12 @@ for (const viewport of [V1280, V390]) {
 
       await page.goto(`${BASE_URL}${path}`);
       await page.waitForLoadState('networkidle');
+      // The browser can ask for a font after the network is idle (after the layout): wait until the
+      // fonts of the page are loaded and their answers are counted.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      await expect.poll(() => fonts.length).toBeGreaterThan(0);
 
       expect(urls.length).toBeGreaterThan(0);
       for (const url of urls) {
