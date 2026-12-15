@@ -167,7 +167,7 @@ export async function startDraft(driveCode: string): Promise<DraftStartResult> {
 export type DraftSaveResult =
   | { status: 'saved'; view: DraftView }
   | { status: 'invalid'; fields: FieldIssue[] } // 422 draft_invalid
-  | { status: 'too_large' } // 422 draft_too_large (R1-14 review)
+  | { status: 'too_large' } // 422 draft_too_large (R1-14 review) or 413 (R1-59 review)
   | { status: 'changed' } // 409 draft_changed
   | { status: 'closed' } // 409 drive_not_open
   | { status: 'profile_incomplete'; missingSections: MissingSection[] } // 409 profile_incomplete
@@ -221,6 +221,9 @@ export async function saveDraftSection(
       const view = parseDraftView(answer);
       return view === null ? { status: 'failed' } : { status: 'saved', view };
     }
+    // 413: the body is larger than the limit of the API; the same text as draft_too_large (R1-59
+    // review, owner answer of 2026-12-15).
+    if (res.status === 413) return { status: 'too_large' };
     if (res.status === 422) {
       if (isObject(answer) && answer.error === 'draft_too_large') return { status: 'too_large' };
       const fields = issuesOf(answer);
