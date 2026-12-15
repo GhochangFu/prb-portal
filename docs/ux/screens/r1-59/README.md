@@ -1,6 +1,6 @@
 # Screenshots of R1-59 (application form in layout A)
 
-Taken on 2026-12-14 at device pixel ratio 2, for the body of the R1-59 pull request. They show the
+Taken on 2026-12-14 (again on 2026-12-15 after the review fixes of PR #80) at device pixel ratio 2, for the body of the R1-59 pull request. They show the
 live application form on the e2e stack with synthetic accounts (the accounts of the e2e world; no
 real person). The clock of the drives is `T1` (10 March 2024), so the saved text is "12:00 pm".
 
