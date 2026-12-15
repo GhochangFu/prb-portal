@@ -199,8 +199,9 @@ export async function bumpDraftVersion(
 }
 
 /** update ... set declarations, version + 1, updated_at where candidate_id = ? and version = ?
- * (the PUT of an upload declaration, R1-60). The new version, or undefined when the stored
- * version is not expectedVersion. */
+ * and submitted_at is null (the PUT of an upload declaration, R1-60; the lock of R1-16). The new
+ * version, or undefined when the stored version is not expectedVersion or the draft is
+ * submitted. */
 export async function setDraftDeclarations(
   trx: DriveTrx,
   change: {
@@ -219,6 +220,7 @@ export async function setDraftDeclarations(
     }))
     .where('candidate_id', '=', change.candidateId)
     .where('version', '=', change.expectedVersion)
+    .where('submitted_at', 'is', null)
     .returning('version')
     .executeTakeFirst();
   return row?.version;

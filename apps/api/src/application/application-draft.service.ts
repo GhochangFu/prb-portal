@@ -528,7 +528,8 @@ export class ApplicationDraftService {
 
   /**
    * PUT of an upload declaration (R1-60 lead decision L2). The order of the checks: the body
-   * (400), the drive (404), the draft (404), the 4 profile values (409; contextOf), the ID (404
+   * (400), the drive (404), the draft (404), a submitted application (409 application_submitted,
+   * R1-16 lock), the 4 profile values (409; contextOf), the ID (404
    * declaration_not_found; the ID is compared with the constant list and is never in SQL text),
    * the window (409 drive_not_open), the text version (409 declaration_outdated), the same state
    * (200, no write; planner decision P8), the version (409 draft_changed), the update with the
@@ -546,6 +547,8 @@ export class ApplicationDraftService {
       const requestId = requestIdOf(req);
       const context = await this.contextOf(req, driveCode);
       const { account, db, row } = context;
+      // R1-16: a submitted application is locked, as for the save and the upload.
+      if (context.state === 'submitted') throw applicationSubmitted();
       if (!isDeclarationId(declarationId)) {
         throw new CodedHttpException(404, 'declaration_not_found');
       }
@@ -612,6 +615,8 @@ export class ApplicationDraftService {
         // The same state on the moved draft gives its view, else 409.
         const moved = await readDraft(db, account.id);
         if (moved === undefined) throw new Error('the draft is not stored');
+        // The submit came first (R1-16).
+        if (moved.submittedAt !== null) throw applicationSubmitted();
         if (changeOf(moved).kind === 'unchanged') {
           log('application_declaration_saved', { result: 'unchanged' });
           return this.viewOfContext(req, context, moved);
