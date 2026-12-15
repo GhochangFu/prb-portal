@@ -8,8 +8,9 @@
 // The upload link. The order of the checks: the body (400), the drive (404 drive_not_found), the
 // draft (404 draft_not_found), the profile values (409 profile_incomplete), the slot (404
 // slot_not_found; 409 document_not_needed), the window (409 drive_not_open), the declared type
-// and size (422 file_invalid). The link is signed before the transaction (no call to the store).
-// Then 1 transaction with the audit event: the lock of the files of the candidate, the count of
+// and size (422 file_invalid). The link is signed before the transaction (no call to the store);
+// it is given only after the commit. Then 1 transaction with the audit event: the lock of the
+// files of the candidate, the lock of the draft row (409 application_submitted), the count of
 // the links of the last hour (429 too_many_uploads; the count uses the rows of application_file,
 // not Redis), the pending row.
 //
@@ -250,6 +251,10 @@ export class ApplicationFilesService {
         async (trx) => {
           // 1 link request of a candidate at a time: the count and the insert see each other.
           await lockCandidateFiles(trx, account.id);
+          // R1-16: the lock of the draft row waits for a submit at the same time. A submitted
+          // draft gets no pending row, and the signed link is never given (review fix 5).
+          const draft = await lockDraft(trx, account.id);
+          if (draft !== undefined && draft.submittedAt !== null) throw applicationSubmitted();
           const since = new Date(now.getTime() - LINK_WINDOW_MS);
           const recent = await countLinksSince(trx, account.id, since);
           if (recent.count >= config.uploadLinksPerHour) {
