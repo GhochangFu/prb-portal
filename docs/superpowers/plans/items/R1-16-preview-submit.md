@@ -367,7 +367,19 @@ export function applicationPrefixOf(driveCode: string): string;
 //   objectId?: (result: T) => string;
 ```
 
-`0010_application_submit.sql` (exact content; comments as the other files):
+`0010_application_submit.sql` (the content as built; the build changed 2 parts of the first text
+of this plan, commit fe5fb93):
+
+- `application_submitted_check` reads `submitted_at`, not the state: the first text was
+  `check (state is distinct from 'submitted' or (submitted_at is not null and ...))`. The tests of
+  R1-04 and of other packages insert rows with the state `'submitted'` and no submit column; with
+  the first text they fail. The guard that exists: a row with `submitted_at` set and a null submit
+  column fails with `23514` (`application_submitted_check`). The submit code sets the state and
+  `submitted_at` together, and `readApplication` reads only rows with `submitted_at`.
+- No foreign key `application_draft_application_id_fkey` from `application_draft.application_id`
+  to `application (id)`: a foreign key stops the `TRUNCATE` of `application` in the tests of R1-03
+  and R1-42 and adds system triggers. The submit sets `application_id` in the transaction of the
+  insert of the application row; the unique key and `application_draft_submitted_check` stay.
 
 ```sql
 -- R1-16 (lead decision L5): the final submit. 1 sequence for the application numbers of this
@@ -392,18 +404,21 @@ alter table application
   add constraint application_checklist_check check (jsonb_typeof(checklist) = 'array'),
   add constraint application_upload_declarations_check
     check (jsonb_typeof(upload_declarations) = 'array'),
+  -- The submit sets submitted_at and each submit column together. The rows of the tests of
+  -- R1-04 have the state 'submitted' and no submit column: the check reads submitted_at.
   add constraint application_submitted_check check (
-    state is distinct from 'submitted'
-    or (submitted_at is not null and candidate_id is not null and config_version is not null
-      and rules_version is not null and profile_snapshot is not null and place is not null
-      and declaration is not null and checklist is not null));
+    submitted_at is null
+    or (candidate_id is not null and config_version is not null and rules_version is not null
+      and profile_snapshot is not null and place is not null and declaration is not null
+      and checklist is not null));
 
 alter table application_draft
   add column submitted_at        timestamptz,
   add column application_id      bigint,
   add column upload_declarations jsonb,
-  add constraint application_draft_application_id_fkey
-    foreign key (application_id) references application (id),
+  -- No foreign key to application: a foreign key stops a TRUNCATE of application (the tests of
+  -- R1-03 and R1-42) and adds system triggers. The submit sets application_id in the transaction
+  -- of the insert of the application row.
   add constraint application_draft_application_id_key unique (application_id),
   add constraint application_draft_submitted_check
     check ((submitted_at is null) = (application_id is null)),
@@ -453,8 +468,8 @@ A check with a null value passes in PostgreSQL, so the old rows stay valid. The 
   - `application-submit-migration.test.ts` (the world, `withLogin`, `withAdmin`, `withTestActor`, `sqlState` and `historyOf` as in `application-file-migration.test.ts`; the drive `drive_a`, with 1 draft row and 1 `application` row with `state` `'draft'` that exist before the check):
     - `it('R1-16 L5 the migration 0010 is in the history after 0009', ...)`.
     - `it('R1-16 L5 prb_app can take a number and cannot set the sequence', ...)`: as `prb_app`, `select nextval('application_no_seq')` gives `1` then `2`; `select setval('application_no_seq', 1)` fails with SQLSTATE `42501`.
-    - `it('R1-16 L5 a submitted application needs each submit column', ...)`: as `prb_app` in `withTestActor`, an insert with `state` `'submitted'` and no `place` fails with `23514` and the constraint `application_submitted_check`; with each column it passes; a `place` of 51 characters fails with `application_place_check`; a `place` of 50 Bengali code points passes; `checklist` `'{}'` fails with `application_checklist_check`.
-    - `it('R1-16 L5 the lock columns of a draft go together', ...)`: an update that sets only `submitted_at` fails with `application_draft_submitted_check`; an update with `submitted_at` and `application_id` of a row of `application` passes; an `application_id` with no row fails with `23503`; a second draft with the same `application_id` fails with `23505`.
+    - `it('R1-16 L5 a submitted application needs each submit column', ...)`: as `prb_app` in `withTestActor`, an insert with `submitted_at` set and no `place` (or no other submit column) fails with `23514` and the constraint `application_submitted_check`; a row with no `submitted_at` needs no submit column; with each column it passes; a `place` of 51 characters fails with `application_place_check`; a `place` of 50 Bengali code points passes; `checklist` `'{}'` fails with `application_checklist_check`.
+    - `it('R1-16 L5 the lock columns of a draft go together', ...)`: an update that sets only `submitted_at` fails with `application_draft_submitted_check`; an update with `submitted_at` and `application_id` of a row of `application` passes (no foreign key, see above: no `23503` case); a second draft with the same `application_id` fails with `23505`.
     - `it('R1-16 P9 no update of a submitted draft', ...)`: after the mark, `update application_draft set version = version + 1` as `prb_app` and as the superuser fails with `23514` and the constraint name `application_draft_lock`; a draft that is not submitted updates.
     - `it('R1-16 the audit triggers are complete', ...)`: `select * from audit_trigger_problems()` gives 0 rows; the insert of the application and the update of the draft each gave 1 `audit_change` row.
   - `with-audit-result.test.ts`: `it('R1-16 P8 the object ID of the event can come from the result', ...)`: `withAudit(db, { ...context, objectId: 'before' }, async () => ({ id: '42' }), { objectId: (r) => r.id })` writes 1 `audit_event` row with `object_id` `'42'`; with no option the row has `'before'`; an option that returns `''` gives null; an option that throws rolls back the transaction (0 rows).
