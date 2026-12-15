@@ -459,7 +459,7 @@ describe('the submitted view', () => {
       version: 4,
       savedSections: ['personal', 'service', 'education'],
       submitted: {
-        applicationNo: 'WC000001',
+        applicationNo: 'WC24000001',
         submittedAt: new Date('2024-03-10T06:30:00.000Z'),
         place: 'Kolkata',
       },
@@ -467,7 +467,7 @@ describe('the submitted view', () => {
     expect(Object.keys(draft)).toEqual(VIEW_KEYS);
     expect(draft).toMatchObject({
       state: 'submitted',
-      applicationNo: 'WC000001',
+      applicationNo: 'WC24000001',
       submittedAt: '2024-03-10T06:30:00.000Z',
       place: 'Kolkata',
       applicant: APPLICANT,

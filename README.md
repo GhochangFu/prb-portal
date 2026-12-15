@@ -2011,15 +2011,17 @@ complete sections. The declaration record is
 
 ### The application number
 
-The number is the prefix of the drive, then the value of `application_no_seq`, with `0` between
-them to a total of 8 characters (`applicationNumberOf` of `@prb/application`, the only place of the
-format). The prefix is the first letter of each of the first 2 parts of the drive code that start
-with a letter: `wbp_cons_2024` gives `WC000001`. The number is unique in 1 drive only.
+The number is the prefix of the drive, then the 2-digit year of the drive, then the value of
+`application_no_seq` padded with `0` to 6 digits: `wbp_cons_2024` gives `WC24000001`
+(`applicationNumberOf` of `@prb/application`, the only place of the format; owner decision of
+2026-12-15, OQ1 (c)). The prefix is the first letter of each of the first 2 parts of the drive
+code that start with a letter: `WC`, `WS`, `KC`, `KS`. The year is the year of `opensAt` of the
+drive file, as written in IST (`driveYearOf`); the clock is never used. The number is unique in 1
+drive only.
 
-**Large drives:** a prefix of 2 letters gives 8 characters up to the value 999,999. A larger value
-makes a longer number (`WC1000000`): the function never cuts a digit and never fails for a large
-value (design §9.5 has more than 1,000,000 applications in 1 drive). The final format is an open
-question for the owner (PR #83).
+**Large drives:** a value up to 999,999 gives 10 characters. A larger value makes a longer number
+(`WC241000000`): the function never cuts a digit and never fails for a large value (design §9.5
+has more than 1,000,000 applications in 1 drive).
 
 ### The 2 keys of the drive file
 

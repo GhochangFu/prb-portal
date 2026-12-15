@@ -161,7 +161,7 @@ describe('the focus and the message after a refresh of the page', () => {
         {
           ...view,
           state: 'submitted',
-          applicationNo: 'WC000001',
+          applicationNo: 'WC24000001',
           submittedAt: '2024-03-10T06:30:00.000Z',
           place: 'Kolkata',
         },

@@ -55,7 +55,7 @@ function expectSubmittedView(res: request.Response): void {
   const body = res.body as Record<string, unknown>;
   expect(body).toMatchObject({
     state: 'submitted',
-    applicationNo: 'WC000001',
+    applicationNo: 'WC24000001',
     submittedAt: T1,
     place: 'Kolkata',
   });
@@ -151,7 +151,7 @@ describe('the lock after the submit', () => {
     const read = await readDraft(c, other.cookie, DBW);
     expectError(read, 404, 'draft_not_found');
     for (const res of [withId, read]) {
-      expect(res.text).not.toContain('WC000001');
+      expect(res.text).not.toContain('WC24000001');
       expect(res.text).not.toContain('ANANYA');
     }
     expectError(await submit(c, p1.cookie, 'xx_2099', B0(p1.version)), 404, 'drive_not_found');

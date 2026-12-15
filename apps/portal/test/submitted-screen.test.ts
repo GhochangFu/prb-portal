@@ -86,7 +86,7 @@ function complete(changes: Partial<DraftView> = {}): DraftView {
 function submitted(changes: Partial<DraftView> = {}): DraftView {
   return complete({
     state: 'submitted',
-    applicationNo: 'WC000001',
+    applicationNo: 'WC24000001',
     submittedAt: '2024-03-10T06:30:00.000Z',
     place: 'Kolkata',
     ...changes,
@@ -116,7 +116,7 @@ describe('the confirmation', () => {
       textOf(row.querySelector('dt')),
       textOf(row.querySelector('dd')),
     ]);
-    expect(pairs).toContainEqual(['Application number', 'WC000001']);
+    expect(pairs).toContainEqual(['Application number', 'WC24000001']);
     expect(pairs).toContainEqual(["Candidate's name", 'ANANYA MONDAL']);
     expect(textOf(container)).toContain('Submitted on 10 March 2024, 12:00 pm');
     const pay = page.getByRole('button', { name: 'Pay the fee' });
@@ -129,7 +129,7 @@ describe('the confirmation', () => {
     page = render(createElement(SubmittedScreen, { lang: 'bn', view: submitted() }));
     const bn = textOf(page.container);
     expect(bn).toContain('১০ মার্চ ২০২৪');
-    expect(bn).toContain('WC000001');
+    expect(bn).toContain('WC24000001');
     expect(bn).not.toMatch(/10 March|12:00/);
   });
 
@@ -155,7 +155,7 @@ describe('the confirmation', () => {
       ).toHaveLength(0);
       expect(page.queryAllByRole('checkbox')).toHaveLength(0);
       const text = textOf(container);
-      for (const value of ['Home Guard', 'Kolkata', 'WC000001']) expect(text).toContain(value);
+      for (const value of ['Home Guard', 'Kolkata', 'WC24000001']) expect(text).toContain(value);
       const dds = [...container.querySelectorAll('dd')].map((dd) => textOf(dd));
       expect(dds).toContain('3');
       expect(container.querySelectorAll('h1')).toHaveLength(1);

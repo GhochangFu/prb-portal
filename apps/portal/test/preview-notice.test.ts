@@ -197,7 +197,7 @@ describe('the call of the submit route', () => {
   });
 
   it('TC-R1-16-54 (client) the answer of each code, of 401, 500, 503 and a network error', async () => {
-    const view = draftView(CODE, { state: 'submitted', applicationNo: 'WC000001' });
+    const view = draftView(CODE, { state: 'submitted', applicationNo: 'WC24000001' });
     fetchMock.mockResolvedValueOnce(answer(200, view));
     expect(await submitApplication(CODE, BODY)).toEqual({ status: 'submitted', view });
     expect(fetchMock).toHaveBeenCalledTimes(1);

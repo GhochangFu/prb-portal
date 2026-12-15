@@ -58,7 +58,7 @@ async function confirmation(page: Page, phone = false): Promise<void> {
   await expect(main(page).locator('.rb-strip')).toBeVisible();
   const panel = main(page).getByRole('region', { name: 'Application submitted', exact: true });
   await expect(panel.locator('dt', { hasText: 'Application number' })).toBeVisible();
-  await expect(panel.locator('.rb-id')).toHaveText('WC000001');
+  await expect(panel.locator('.rb-id')).toHaveText('WC24000001');
   await expect(
     panel.getByText('Submitted on 10 March 2024, 12:00 pm', { exact: true }),
   ).toBeVisible();
@@ -133,7 +133,7 @@ test.describe('the final submit', () => {
         // The redirect has the frame of the page: the footer holds the address of the board
         // ("Salt Lake City, Kolkata 700091"), which is not a value of the candidate.
         const body = (await res.text()).replaceAll('Salt Lake City, Kolkata 700091', '');
-        for (const word of ['WC000001', 'ANANYA', 'Kolkata', '1995']) {
+        for (const word of ['WC24000001', 'ANANYA', 'Kolkata', '1995']) {
           expect(body.includes(word), `${path} ${word}`).toBe(false);
         }
       }
@@ -193,7 +193,7 @@ test.describe('the final submit', () => {
     ]) {
       await page.goto(path);
       const m = main(page);
-      await expect(m.getByText('WC000001', { exact: true }), path).toBeVisible();
+      await expect(m.getByText('WC24000001', { exact: true }), path).toBeVisible();
       await expect(m.locator('input[name], select[name], textarea[name]'), path).toHaveCount(0);
       for (const name of ['Save and continue', 'Submit application', 'Choose file', 'Replace']) {
         await expect(m.getByRole('button', { name }), `${path} ${name}`).toHaveCount(0);
@@ -243,7 +243,7 @@ test.describe('the final submit', () => {
     await expect(main(page).locator('#preview-declaration')).toBeChecked();
     await expect(main(page).locator('#preview-place')).toHaveValue('Kolkata');
     await expect(page).toHaveURL(ORIGIN + PREVIEW);
-    await expect(main(page).getByText('WC000001')).toHaveCount(0);
+    await expect(main(page).getByText('WC24000001')).toHaveCount(0);
     const text = await main(page).innerText();
     expect(text).not.toContain('409');
     expect(text).not.toContain('profile_incomplete');
@@ -266,7 +266,7 @@ test.describe('the final submit', () => {
     await answer;
     await expect(page).toHaveURL(ORIGIN + CONF);
     await expect(conf(page)).toBeFocused();
-    expect(await visibleCount(page, 'WC000001')).toBe(1);
+    expect(await visibleCount(page, 'WC24000001')).toBe(1);
     expect(posts).toHaveLength(1);
     expect(await applicationRows()).toHaveLength(1);
   });
@@ -298,7 +298,7 @@ test.describe('the final submit', () => {
     await expect(conf(other)).toBeFocused();
     await expect(
       main(other).getByRole('region', { name: 'Application submitted' }).locator('.rb-id'),
-    ).toHaveText('WC000001');
+    ).toHaveText('WC24000001');
     await expect(main(other).getByRole('alert')).toHaveCount(0);
     expect(await applicationRows()).toHaveLength(1);
   });
@@ -323,7 +323,7 @@ test.describe('the final submit', () => {
     await expect(conf(page)).toBeFocused();
     await expect(
       main(page).getByRole('region', { name: 'Application submitted' }).locator('.rb-id'),
-    ).toHaveText('WC000001');
+    ).toHaveText('WC24000001');
 
     // The flow of TC-R1-16-51 with a new account.
     const input = await draftD4(page, drives, apply, upload);
@@ -333,7 +333,7 @@ test.describe('the final submit', () => {
     expect(await submitAndWait(page)).toBe(409);
     await expect(main(page).locator('div#rb-submit-notice')).toBeFocused();
 
-    for (const word of ['ANANYA', '15 June 1995', '1995-06-15', 'Kolkata', 'WC000001']) {
+    for (const word of ['ANANYA', '15 June 1995', '1995-06-15', 'Kolkata', 'WC24000001']) {
       expect(
         logs.filter((text) => text.includes(word)),
         word,
