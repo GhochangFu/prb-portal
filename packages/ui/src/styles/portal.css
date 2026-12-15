@@ -770,6 +770,9 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
   font-size: 1.0625rem;
   line-height: 1.5rem;
 }
+html[lang='bn'] .rb-portal .rb-la-card > h2 {
+  font-size: 1.125rem;
+}
 
 /* ---------- Step card, group heading, read-only field (R1-58 Task 10, revamp §6.2 item 4) ---------- */
 .rb-portal .rb-stepcard {
