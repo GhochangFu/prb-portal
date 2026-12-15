@@ -268,6 +268,11 @@ describe('the crop dialog of R1-60', () => {
     const figure = photo.print.closest('figure');
     expect(figure?.classList.contains('rb-crop-printbox')).toBe(true);
     expect(figure?.querySelector('figcaption')?.textContent).toBe('Print size preview');
+    // Read once (lead review): the name comes from the caption only.
+    expect(photo.print.hasAttribute('aria-label')).toBe(false);
+    const caption = figure?.querySelector('figcaption');
+    expect(caption?.id).not.toBe('');
+    expect(photo.print.getAttribute('aria-labelledby')).toBe(caption?.id);
     expect(figure?.querySelector('p.rb-crop-print-note')?.textContent).toBe(
       'Shown smaller than the print size',
     );

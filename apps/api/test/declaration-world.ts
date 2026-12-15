@@ -10,7 +10,7 @@ import type { DeclarationTextsHolder } from '../src/application/declaration-text
 import { DECLARATION_TEXT_VERSIONS } from '../src/application/tokens.js';
 import type { ApiApp } from './account-world.js';
 import { APP, call, type CallOptions } from './draft-world.js';
-import { logTexts, useFilesWorld } from './files-world.js';
+import { expectNoFileSecret, logTexts, useFilesWorld } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
 
 export * from './files-world.js';
@@ -117,6 +117,8 @@ export function expectCleanLogs(): void {
     ...lines.map((text, i): [string, string] => [`log line ${String(i)}`, text]),
     ...spans.map((text, i): [string, string] => [`span ${String(i)}`, text]),
   ];
+  // No storage key, print key, signed link or file content (lead review, TC-R1-15-17 patterns).
+  expectNoFileSecret(lines, spans);
   const fixed = ['ANANYA', '1995-06-15', '"ticked"', 'textVersion', 'tickedAt', 'X-Amz-'];
   for (const [where, text] of texts) {
     for (const value of [...fixed, ...secrets]) {

@@ -186,6 +186,14 @@ describe('saveDeclaration', () => {
       });
     }
     expect(await call(409, { error: 'other' })).toStrictEqual({ status: 'failed' });
+    // 409 profile_incomplete (lead review): the missing sections, as the save of a section.
+    expect(
+      await call(409, {
+        error: 'profile_incomplete',
+        missingSections: ['address'],
+        requestId: 'r',
+      }),
+    ).toStrictEqual({ status: 'profile_incomplete', missingSections: ['address'] });
     expect(await call(401, { error: 'unauthorized' })).toStrictEqual({ status: 'unauthorized' });
     expect(await call(503, { error: 'drive_unavailable' })).toStrictEqual({ status: 'failed' });
     expect(await call(500, { error: 'internal_error' })).toStrictEqual({ status: 'failed' });

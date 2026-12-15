@@ -381,7 +381,11 @@ test.describe('R1-60 the crop window additions', () => {
           t(lang, 'upload.applicantName', { name: 'ANANYA MONDAL' }),
         );
         const cardCaution = await page.locator(`#rb-upload-${kind}-caution`).innerText();
-        await expect(dialog.locator('.rb-crop-caution'), label).toHaveText(cardCaution);
+        // The crop window says "frame": it has no white box (lead review).
+        const box = { en: ['white box', 'frame'], bn: ['সাদা বাক্সের', 'ফ্রেমের'] } as const;
+        await expect(dialog.locator('.rb-crop-caution'), label).toHaveText(
+          cardCaution.replace(box[lang][0], box[lang][1]),
+        );
         const help = t(
           lang,
           kind === 'photo' ? 'upload.crop.helpPhoto' : 'upload.crop.helpSignature',

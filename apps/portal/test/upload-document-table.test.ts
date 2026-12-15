@@ -31,7 +31,7 @@ const client = await import('../lib/candidate-api.client.js');
 const put = await import('../components/apply/upload/put.js');
 const { ApplyLive } = await import('../components/apply/ApplyLive.js');
 const { DocumentTable } = await import('../components/apply/upload/DocumentTable.js');
-const { fileRulesText, chipsOf, cautionOf } =
+const { fileRulesText, chipsOf, cautionOf, cropCautionOf } =
   await import('../components/apply/upload/file-rules.js');
 const { shownFileName } = await import('../components/apply/upload/file-name.js');
 
@@ -439,6 +439,20 @@ describe('the document table', () => {
       '350 × 63 pixels',
       '9.2 cm × 2.4 cm',
     ]);
+    // The crop window has a frame, not the white box of the legacy text (lead review).
+    expect(cropCautionOf('signature', signature, 'en')).toBe(
+      'Check that your signature fits inside the frame. The tails of letters such as y, g and p, and the tops of letters such as T, E, B and P, must not be cut. If they are cut, scan the signature again and upload it again. Size 10 KB to 30 KB; 350 × 90 pixels, or 9.2 cm × 2.4 cm.',
+    );
+    expect(cropCautionOf('photo', { ...signature, widthPx: 138, heightPx: 177 }, 'en')).toBe(
+      'Check that your photo fits well inside the frame. If it does not, scan the photo again and upload it again. Keep the proportion: 138 × 177 pixels, or 3.5 cm × 4.5 cm.',
+    );
+    for (const lang of ['en', 'bn'] as const) {
+      for (const kind of ['photo', 'signature'] as const) {
+        expect(cropCautionOf(kind, signature, lang)).not.toContain(
+          lang === 'en' ? 'white box' : 'সাদা বাক্স',
+        );
+      }
+    }
     const caution = cautionOf('signature', old, 'en');
     expect(caution).toContain('5 KB to 20 KB');
     expect(caution).toContain('350 × 63 pixels');

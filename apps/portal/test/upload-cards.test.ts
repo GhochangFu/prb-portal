@@ -667,6 +667,20 @@ describe('the declarations of the step', () => {
   });
 });
 
+describe('the size of a file in Bengali', () => {
+  it('TC-R1-60-11 (card) the file line uses the unit of the chips (কেবি)', () => {
+    const page = show(d3f(), 'bn');
+    const line = textOf(page.container.querySelector('#rb-upload-photo .rb-upload-file'));
+    expect(line).toContain('২০ কেবি');
+    expect(line).not.toContain('KB');
+    cleanup();
+    const en = show(d3f());
+    expect(textOf(en.container.querySelector('#rb-upload-photo .rb-upload-file'))).toContain(
+      '20 KB',
+    );
+  });
+});
+
 describe('the read-only view', () => {
   it('TC-R1-60-56 (page) the read-only view after the close', async () => {
     const page = render(

@@ -303,6 +303,24 @@ describe('the hook of a declaration', () => {
     expect(state.ticked).toBe(false);
   });
 
+  it('TC-R1-60-24 (hook) a tick refused with profile_incomplete gives the text of the profile', async () => {
+    saveDeclaration.mockResolvedValueOnce({
+      status: 'profile_incomplete',
+      missingSections: ['address'],
+    });
+    render(createElement(Host, { view: draftView(CODE, { version: 6 }) }));
+    act(() => {
+      state.toggle(true);
+    });
+    await settled();
+    expect(state.ticked).toBe(false);
+    expect(state.error).toBe(
+      t('en', 'drives.profileIncomplete', { sections: t('en', 'profile.section.address') }),
+    );
+    // The page loads again: the server page shows the notice with the link to the profile.
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('TC-R1-60-25 (hook) a second press while the request runs sends nothing', async () => {
     const answer = deferred<Awaited<ReturnType<typeof client.saveDeclaration>>>();
     saveDeclaration.mockReturnValueOnce(answer.promise);

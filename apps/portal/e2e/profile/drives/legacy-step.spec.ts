@@ -130,9 +130,7 @@ test.describe('R1-60 the upload step and its cards', () => {
     await world.logIn(page, input);
     await openStep(page);
     const saved = stepCard(page).locator('.rb-stepcard-saved');
-    const later = 'Draft saved at 12:05 pm';
-
-    const check = async (label: string): Promise<void> => {
+    const check = async (label: string, later: string): Promise<void> => {
       await expect(saved, label).toHaveText(later);
       expect(await visibleCount(page, later), label).toBe(1);
       const holders = await page.evaluate(
@@ -148,16 +146,18 @@ test.describe('R1-60 the upload step and its cards', () => {
 
     // (a) an upload of the photo
     await uploadPhoto(page);
-    await check('(a)');
+    await check('(a)', 'Draft saved at 12:05 pm');
     // (b) a tick of the photo declaration after the rules window
     await openRules(page, 'photo');
     await closeRules(page);
+    // A later clock (lead review): (b) passes only if the tick gives a new saved time.
+    await drives.setClock('2024-03-10T06:40:00.000Z');
     const answer = page.waitForResponse(
       (res) => res.request().method() === 'PUT' && res.url().includes('/declarations/photo'),
     );
     await declarationBox(page, 'photo').check();
     expect((await answer).status()).toBe(200);
-    await check('(b)');
+    await check('(b)', 'Draft saved at 12:10 pm');
   });
 
   test('TC-R1-60-03 the card sizes are rb-compact', async ({ page, drives, apply }) => {

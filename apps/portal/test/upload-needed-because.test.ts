@@ -90,6 +90,11 @@ describe('neededBecauseOf', () => {
       { op: 'eq', field: 'msp', value: 'Y' },
       { op: 'is_true', field: 'category' },
       { op: 'lt', field: 'msp_from', value: '2020-02-30' },
+      // An `all` with an `any` inside, or the reverse (lead review): "A, or B and C" could read as
+      // "A or (B and C)", so the text is the generic one.
+      { op: 'all', of: [{ op: 'any', of: [B, D] }, C] },
+      { op: 'any', of: [{ op: 'all', of: [B, C] }, D] },
+      { op: 'all', of: [C, { op: 'all', of: [{ op: 'any', of: [B, D] }] }] },
     ];
     for (const condition of [...unreadable, ...bad]) {
       const text = en(condition);

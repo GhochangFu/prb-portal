@@ -4,7 +4,7 @@
 // showModal: the test gives small fakes, as the CropDialog tests do.
 import { t, type MessageKey } from '@prb/ui';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PhotoRules, SignatureRules } from '../components/apply/upload/RulesList.js';
 import { RulesWindow, type RulesTab } from '../components/apply/upload/RulesWindow.js';
@@ -326,5 +326,31 @@ describe('the rules and samples window', () => {
       cleanup();
     }
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-60-20 (window) the window stays open in StrictMode (the close event of the first effect run)', async () => {
+    // As a browser: close() queues a close event; the second effect run opens the window again
+    // before the event runs.
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+      setTimeout(() => this.dispatchEvent(new Event('close')), 0);
+    };
+    const onClose = vi.fn();
+    const page = render(
+      createElement(
+        StrictMode,
+        null,
+        createElement(RulesWindow, {
+          lang: 'en',
+          initialTab: 'photo',
+          applicantName: NAME,
+          samples: { photo: createElement('svg'), signature: createElement('svg') },
+          onClose,
+        }),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(page.baseElement.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

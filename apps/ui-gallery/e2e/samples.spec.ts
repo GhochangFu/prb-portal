@@ -47,6 +47,8 @@ function readColours() {
 
 for (const fixture of SAMPLES) {
   test(`TC-R1-60-60 ${fixture} in the 3 themes`, async ({ page }) => {
+    // 6 page opens and 6 axe runs (lead review).
+    test.setTimeout(90_000);
     await page.setViewportSize(V1280);
     for (const lang of ['en', 'bn'] as const) {
       for (const theme of THEMES) {
