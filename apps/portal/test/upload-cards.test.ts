@@ -763,6 +763,7 @@ describe('each new component of the step', () => {
           lang,
           kind: 'signature',
           driveCode: CODE,
+          closesAt: view.closesAt,
           file,
           applicantName: 'ANANYA MONDAL',
           queue,

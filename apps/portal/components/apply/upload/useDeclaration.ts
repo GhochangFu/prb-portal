@@ -5,12 +5,13 @@
 // runs does nothing (planner decision P20). A failure keeps the stored state and gives a plain text
 // (TC-R1-60-24). No body, name or text goes to a log.
 import { DECLARATION_TEXTS, type DeclarationId, type DraftView } from '@prb/application/form';
-import { t, type Lang } from '@prb/ui';
+import { formatDateTime, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { sectionNames } from '../../drives/DriveCard';
 import { saveDeclaration, type DeclarationSaveResult } from '../../../lib/candidate-api.client';
 import { applyLogInHref } from '../../../lib/drive-paths';
+import { requestSettle } from '../ApplyLive';
 import { useUnmountSignal } from '../../../lib/use-unmount-signal';
 import { tickedOf } from './declarations';
 import type { UploadQueue } from './useUpload';
@@ -64,7 +65,10 @@ export function useDeclaration(options: DeclarationOptions): DeclarationState {
           setError(t(lang, 'apply.changed'));
           router.refresh();
         } else if (result.code === 'drive_not_open') {
+          // The page then shows the files with no control, so the checkbox goes. The notice of the
+          // page takes the focus and the live region reads its text (ClosedNotice).
           setError(t(lang, 'upload.error.drive_not_open'));
+          requestSettle(t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) }));
           router.refresh();
         } else {
           setError(t(lang, 'upload.declaration.outdated'));

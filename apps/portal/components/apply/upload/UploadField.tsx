@@ -60,6 +60,8 @@ async function encodeCrop(
 export interface UploadFieldProps {
   lang: Lang;
   driveCode: string;
+  /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
+  closesAt: string;
   file: DraftFile;
   /** The error of "Save and continue" for a missing file: the field shows it too. */
   missing?: string | undefined;
@@ -89,13 +91,25 @@ export interface PictureCardField {
 }
 
 export function UploadField(props: UploadFieldProps): ReactElement {
-  const { lang, driveCode, file, missing, queue, versionOf, setVersion, onChecked, onError, card } =
-    props;
+  const {
+    lang,
+    driveCode,
+    closesAt,
+    file,
+    missing,
+    queue,
+    versionOf,
+    setVersion,
+    onChecked,
+    onError,
+    card,
+  } = props;
   const kind = kindOf(file.slot);
   const title = card?.title ?? file.label[lang];
   const upload = useUpload({
     lang,
     driveCode,
+    closesAt,
     file,
     title,
     queue,

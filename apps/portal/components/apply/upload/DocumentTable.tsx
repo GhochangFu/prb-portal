@@ -72,6 +72,7 @@ export function DocumentTable(props: DocumentTableProps): ReactElement | null {
                 key={document.slot}
                 lang={lang}
                 driveCode={view.driveCode}
+                closesAt={view.closesAt}
                 form={view.form}
                 document={document}
                 file={view.files.find((file) => file.slot === document.slot)}

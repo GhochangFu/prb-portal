@@ -6,13 +6,13 @@
 // in the queue shows the state uploading. No link, key or
 // checksum goes to a log.
 import type { DraftFile } from '@prb/application/form';
-import { formatFileSize, t, type FileUploadState, type Lang } from '@prb/ui';
+import { formatDateTime, formatFileSize, t, type FileUploadState, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmUpload, requestUploadLink } from '../../../lib/candidate-api.client';
 import { applyLogInHref } from '../../../lib/drive-paths';
 import { useUnmountSignal } from '../../../lib/use-unmount-signal';
-import { useAnnounce } from '../ApplyLive';
+import { requestSettle, useAnnounce } from '../ApplyLive';
 import { uploadErrorText } from './messages';
 import { putFile } from './put';
 
@@ -60,6 +60,8 @@ export interface FieldUpload {
 export interface UploadOptions {
   lang: Lang;
   driveCode: string;
+  /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
+  closesAt: string;
   file: DraftFile;
   title: string;
   /** The name of a checked file of the view (R1-60 P18). The default is the title. */
@@ -93,8 +95,18 @@ export function useUpload(options: UploadOptions): FieldUpload & {
   refuse: (code: string, sizeBytes?: number) => void;
   retry: () => void;
 } {
-  const { lang, driveCode, file, title, savedName, queue, versionOf, setVersion, onChecked } =
-    options;
+  const {
+    lang,
+    driveCode,
+    closesAt,
+    file,
+    title,
+    savedName,
+    queue,
+    versionOf,
+    setVersion,
+    onChecked,
+  } = options;
   const router = useRouter();
   const announce = useAnnounce();
   // True from the send until the end of the run: 1 upload of the field at a time.
@@ -127,6 +139,21 @@ export function useUpload(options: UploadOptions): FieldUpload & {
     announce(error);
   };
 
+  // A closed drive (409 drive_not_open): the page then shows the files with no control, so this
+  // field and its chooser go. The notice of the page takes the focus and the live region reads its
+  // text (ClosedNotice, as after the submit). The field error is not announced: it goes away.
+  const closed = (): void => {
+    setField((before) => ({
+      ...before,
+      state: 'error',
+      error: textOf('drive_not_open'),
+      file: undefined,
+      canRetry: false,
+    }));
+    requestSettle(t(lang, 'apply.closed', { date: formatDateTime(closesAt, lang) }));
+    router.refresh();
+  };
+
   const run = async (blob: Blob, contentType: string, name: string): Promise<void> => {
     const signal = signalOf();
     if (signal.aborted) return;
@@ -154,7 +181,10 @@ export function useUpload(options: UploadOptions): FieldUpload & {
         fail(textOf(link.code, link.params, blob.size), true);
         return;
       case 'refused':
-        if (link.code === 'drive_not_open') router.refresh();
+        if (link.code === 'drive_not_open') {
+          closed();
+          return;
+        }
         fail(textOf(link.code), link.code === 'too_many_uploads');
         return;
       case 'unavailable':
@@ -205,7 +235,11 @@ export function useUpload(options: UploadOptions): FieldUpload & {
         fail(textOf(confirmed.code, confirmed.params, blob.size), true);
         return;
       case 'refused':
-        // A change in another window or a closed drive: the page reads the draft again.
+        if (confirmed.code === 'drive_not_open') {
+          closed();
+          return;
+        }
+        // A change in another window: the page reads the draft again.
         if (confirmed.code !== 'upload_expired') router.refresh();
         fail(textOf(confirmed.code), confirmed.code === 'upload_expired');
         return;

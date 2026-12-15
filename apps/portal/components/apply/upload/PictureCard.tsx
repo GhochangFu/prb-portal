@@ -78,6 +78,8 @@ export interface PictureCardProps {
   lang: Lang;
   kind: PictureKind;
   driveCode: string;
+  /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
+  closesAt: string;
   file: DraftFile;
   applicantName: string;
   /** The error of "Save and continue" for a missing file. */
@@ -142,6 +144,7 @@ export function PictureCard(props: PictureCardProps): ReactElement {
       <UploadField
         lang={lang}
         driveCode={driveCode}
+        closesAt={props.closesAt}
         file={file}
         missing={missing}
         queue={props.queue}

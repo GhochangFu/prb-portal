@@ -28,6 +28,8 @@ import { useUpload, type UploadQueue } from './useUpload';
 export interface DocumentRowProps {
   lang: Lang;
   driveCode: string;
+  /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
+  closesAt: string;
   form: FormModel;
   document: DraftDocument;
   /** The file of `view.files` with the slot of the document, if there is one. */
@@ -135,7 +137,8 @@ function StaticRow(props: DocumentRowProps): ReactElement {
 
 /** A needed row of an open draft: the chooser and the upload. */
 function UploadRow(props: DocumentRowProps): ReactElement {
-  const { lang, driveCode, form, document, missing, queue, versionOf, setVersion } = props;
+  const { lang, driveCode, closesAt, form, document, missing, queue, versionOf, setVersion } =
+    props;
   const { onChecked, onError, onDownloadFailed } = props;
   const file = props.file ?? missingFileOf(document);
   const title = document.label[lang];
@@ -146,6 +149,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
   const upload = useUpload({
     lang,
     driveCode,
+    closesAt,
     file,
     title,
     savedName: shownFileName(title, file.contentType),
