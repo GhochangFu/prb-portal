@@ -225,13 +225,14 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     setBusyNow(false);
   };
 
-  const onConfirm = (crop: CropState): void => {
+  const onConfirm = (crop: CropState, picture: CanvasImageSource & CropSource): void => {
     if (source === undefined) return;
     focusAfter.current = true;
     // The bitmap is closed after the JPEG is made (finally), not here.
     shown.current = undefined;
     setSource(undefined);
-    void encodeCrop(source, crop, file.limits)
+    // The picture is the source turned in the dialog (R1-60 P12).
+    void encodeCrop(picture, crop, file.limits)
       .then((encoded) => {
         if (!encoded.ok) {
           upload.refuse(encoded.code, encoded.sizeBytes);

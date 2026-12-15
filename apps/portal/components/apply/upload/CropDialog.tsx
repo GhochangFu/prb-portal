@@ -3,19 +3,33 @@
 // dialog opened with showModal(): the browser keeps the focus in it, and Escape closes it. The
 // pointer moves the picture; the arrow keys move it by 1 % of the source (10 % with Shift); + and
 // - zoom; Enter and the confirm button use the crop area. The canvas is the keyboard crop control
-// (role application): its name is upload.crop.area, and the visible text upload.crop.keys tells the
-// keys. No inline style: the canvas size is in its attributes, the display size in CSS classes.
+// (role application): its name is upload.crop.area, and the visible text upload.crop.keysAll tells
+// the keys. No inline style: the canvas size is in its attributes, the display size in CSS classes.
+// R1-60 (revamp §8.5, L8): [ and ] and 2 buttons turn the picture by 90°; 0 and Reset give the
+// start view. A turn is a turned source (rotatedSourceOf), so the R1-15 crop math stays. An SVG
+// guide over the canvas (an oval for the photo, a base line for the signature), a second canvas
+// with the crop at the print size, the applicant name and the caution text of the card.
 import { t, type Lang } from '@prb/ui';
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactElement,
 } from 'react';
-import { cropArea, initialCrop, moveCrop, type CropState, type PixelSize } from './crop-math';
+import {
+  cropArea,
+  initialView,
+  moveCrop,
+  rotateView,
+  type CropState,
+  type CropView,
+  type PixelSize,
+} from './crop-math';
+import { rotatedSourceOf } from './rotate';
 
 /** The zoom of 1 press of + or -. */
 const ZOOM_STEP = 1.25;
@@ -49,23 +63,55 @@ export interface CropDialogProps {
   kind: 'photo' | 'signature';
   source: CanvasImageSource & CropSource;
   target: PixelSize;
-  onConfirm: (crop: CropState) => void;
+  /** With it: "Applicant name: <NAME>" shows. */
+  applicantName?: string | undefined;
+  /** The caution text of the card. */
+  caution?: string | undefined;
+  /** `picture` is the rotated source: the host draws the JPEG from it with drawCrop. */
+  onConfirm: (crop: CropState, picture: CanvasImageSource & CropSource) => void;
   onCancel: () => void;
 }
 
+/** The guide over the crop canvas: decoration only, the help text tells it. */
+function CropGuide(props: { kind: 'photo' | 'signature' }): ReactElement {
+  return (
+    <svg
+      className="rb-crop-guide"
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+    >
+      {props.kind === 'signature' ? (
+        <line x1="4" x2="96" y1="75" y2="75" />
+      ) : (
+        <ellipse cx="50" cy="45" rx="32" ry="38" />
+      )}
+    </svg>
+  );
+}
+
 export function CropDialog(props: CropDialogProps): ReactElement {
-  const { lang, kind, source, target, onConfirm, onCancel } = props;
+  const { lang, kind, source, target, applicantName, caution, onConfirm, onCancel } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const printRef = useRef<HTMLCanvasElement>(null);
   // 1 answer only: a second press of the confirm button does nothing.
   const answered = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined);
   const titleId = useId();
   const helpId = useId();
   const keysId = useId();
-  const size = { widthPx: source.width, heightPx: source.height };
-  const [crop, setCrop] = useState<CropState>(() => initialCrop(size, target));
-  const help = t(lang, 'upload.crop.help');
+  const sourceSize = { widthPx: source.width, heightPx: source.height };
+  const [view, setView] = useState<CropView>(() => initialView(sourceSize, target));
+  // The turned source: the crop, the 2 canvases and the JPEG of the host use it.
+  const picture = useMemo(() => rotatedSourceOf(source, view.rotation), [source, view.rotation]);
+  const size = { widthPx: picture.width, heightPx: picture.height };
+  const crop = view.crop;
+  const help = t(
+    lang,
+    kind === 'signature' ? 'upload.crop.helpSignature' : 'upload.crop.helpPhoto',
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -78,12 +124,22 @@ export function CropDialog(props: CropDialogProps): ReactElement {
   }, []);
 
   useEffect(() => {
-    const context = canvasRef.current?.getContext('2d');
-    if (context != null) drawCrop(context, source, crop, target);
-  }, [source, crop, target]);
+    for (const canvas of [canvasRef.current, printRef.current]) {
+      const context = canvas?.getContext('2d');
+      if (context != null) drawCrop(context, picture, crop, target);
+    }
+  }, [picture, crop, target]);
 
   const move = (change: { dx?: number; dy?: number; zoomBy?: number }): void => {
-    setCrop((before) => moveCrop(before, change, size, target));
+    setView((before) => ({ ...before, crop: moveCrop(before.crop, change, size, target) }));
+  };
+
+  const rotate = (by: 90 | -90): void => {
+    setView((before) => rotateView(before, by, sourceSize, target));
+  };
+
+  const reset = (): void => {
+    setView(initialView(sourceSize, target));
   };
 
   // The dialog closes first: the browser gives the focus back to the element of before.
@@ -91,14 +147,14 @@ export function CropDialog(props: CropDialogProps): ReactElement {
     if (answered.current) return;
     answered.current = true;
     dialogRef.current?.close();
-    if (confirm) onConfirm(crop);
+    if (confirm) onConfirm(crop, picture);
     else onCancel();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>): void => {
     const share = event.shiftKey ? 0.1 : 0.01;
-    const stepX = source.width * share;
-    const stepY = source.height * share;
+    const stepX = picture.width * share;
+    const stepY = picture.height * share;
     // The picture moves with the key: the crop area moves the other way.
     const moves: Record<string, { dx?: number; dy?: number; zoomBy?: number }> = {
       ArrowLeft: { dx: stepX },
@@ -114,6 +170,21 @@ export function CropDialog(props: CropDialogProps): ReactElement {
     if (change !== undefined) {
       event.preventDefault();
       move(change);
+      return;
+    }
+    const turns: Record<string, () => void> = {
+      '[': () => {
+        rotate(-90);
+      },
+      ']': () => {
+        rotate(90);
+      },
+      '0': reset,
+    };
+    const turn = Object.hasOwn(turns, event.key) ? turns[event.key] : undefined;
+    if (turn !== undefined) {
+      event.preventDefault();
+      turn();
       return;
     }
     // Enter on a button presses that button; Enter elsewhere uses the crop area.
@@ -166,23 +237,73 @@ export function CropDialog(props: CropDialogProps): ReactElement {
       </div>
       <div className="rb-modal-body">
         <p id={helpId}>{help}</p>
-        <p id={keysId}>{t(lang, 'upload.crop.keys')}</p>
-        <canvas
-          ref={canvasRef}
-          className={kind === 'signature' ? 'rb-crop-canvas rb-crop-canvas-sign' : 'rb-crop-canvas'}
-          width={target.widthPx * VIEW_SCALE}
-          height={target.heightPx * VIEW_SCALE}
-          tabIndex={0}
-          role="application"
-          aria-label={t(lang, 'upload.crop.area')}
-          aria-describedby={keysId}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerEnd}
-          onPointerCancel={onPointerEnd}
-        />
+        <p id={keysId}>{t(lang, 'upload.crop.keysAll')}</p>
+        {applicantName === undefined ? null : (
+          <p className="rb-crop-name">{t(lang, 'upload.applicantName', { name: applicantName })}</p>
+        )}
+        <div className="rb-crop-stage">
+          <canvas
+            ref={canvasRef}
+            className={
+              kind === 'signature' ? 'rb-crop-canvas rb-crop-canvas-sign' : 'rb-crop-canvas'
+            }
+            width={target.widthPx * VIEW_SCALE}
+            height={target.heightPx * VIEW_SCALE}
+            tabIndex={0}
+            role="application"
+            aria-label={t(lang, 'upload.crop.area')}
+            aria-describedby={keysId}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerEnd}
+          />
+          <CropGuide kind={kind} />
+        </div>
+        <figure className="rb-crop-printbox">
+          <canvas
+            ref={printRef}
+            className={
+              kind === 'signature'
+                ? 'rb-crop-print rb-crop-print-sign'
+                : 'rb-crop-print rb-crop-print-photo'
+            }
+            width={target.widthPx * VIEW_SCALE}
+            height={target.heightPx * VIEW_SCALE}
+            role="img"
+            aria-label={t(lang, 'upload.crop.printPreview')}
+          />
+          <figcaption>{t(lang, 'upload.crop.printPreview')}</figcaption>
+          <p className="rb-crop-print-note">{t(lang, 'upload.crop.previewSmaller')}</p>
+        </figure>
+        {caution === undefined ? null : (
+          <p className="rb-crop-caution">
+            <strong>{t(lang, 'upload.caution.lead')}</strong> {caution}
+          </p>
+        )}
       </div>
       <div className="rb-modal-foot rb-crop-foot">
+        <button
+          type="button"
+          className="rb-btn rb-btn-secondary"
+          onClick={() => {
+            rotate(-90);
+          }}
+        >
+          {t(lang, 'upload.crop.rotateLeft')}
+        </button>
+        <button
+          type="button"
+          className="rb-btn rb-btn-secondary"
+          onClick={() => {
+            rotate(90);
+          }}
+        >
+          {t(lang, 'upload.crop.rotateRight')}
+        </button>
+        <button type="button" className="rb-btn rb-btn-secondary" onClick={reset}>
+          {t(lang, 'upload.crop.reset')}
+        </button>
         <button
           type="button"
           className="rb-btn rb-btn-secondary"
