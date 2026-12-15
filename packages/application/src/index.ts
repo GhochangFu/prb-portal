@@ -6,10 +6,11 @@ export { auditValuesOf } from './audit.js';
 export type { AuditValues } from './audit.js';
 export { PHOTO_LABEL, SIGNATURE_LABEL, uploadSlotsOf } from './uploads.js';
 export {
-  APPLICATION_NUMBER_LENGTH,
+  APPLICATION_SEQUENCE_DIGITS,
   ApplicationNumberError,
   applicationNumberOf,
   applicationPrefixOf,
+  driveYearOf,
 } from './number.js';
 export { checklistOf } from './checklist.js';
 export { DEFAULT_DECLARATION_SETS, declarationOf } from './declaration.js';

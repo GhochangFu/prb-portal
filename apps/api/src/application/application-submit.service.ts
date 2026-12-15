@@ -31,6 +31,7 @@ import {
   applicationPrefixOf,
   checklistOf,
   declarationOf,
+  driveYearOf,
   effectiveValues,
   parsePlace,
   parseSubmitBody,
@@ -205,7 +206,11 @@ export class ApplicationSubmitService {
     const place = parsePlace(parsed.place);
     if (!place.ok) throw new CodedHttpException(422, place.code);
     const seq = await nextApplicationSeq(trx);
-    const applicationNo = applicationNumberOf(applicationPrefixOf(drive.code), seq);
+    const applicationNo = applicationNumberOf(
+      applicationPrefixOf(drive.code),
+      driveYearOf(drive.facts),
+      seq,
+    );
     const declarationView = declarationOf(drive.facts, rules);
     const declaration: DeclarationRecord = {
       source: declarationView.source,
