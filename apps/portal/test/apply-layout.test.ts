@@ -183,6 +183,12 @@ describe('the application strip of the page', () => {
     ]);
   }
 
+  it('TC-R1-59-12 (gate) a fee that is not whole rupees shows its paise and does not throw', () => {
+    const page = screen(withCategory('G', { fee: { onlinePaise: 17050 } }));
+    expect(pairs(page.container)[2]).toEqual(['Fee', '₹170.50']);
+    cleanup();
+  });
+
   it('TC-R1-59-12 strip values come from the draft', () => {
     // (a)
     let page = screen(withCategory('G', { fee: { onlinePaise: 17000 } }));

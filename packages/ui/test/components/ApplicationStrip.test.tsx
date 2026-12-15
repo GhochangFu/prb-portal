@@ -83,6 +83,15 @@ describe('ApplicationStrip', () => {
 });
 
 describe('ApplicationStrip (R1-59)', () => {
+  it('TC-R1-59-12 (gate) feePaise shows rupees and paise', () => {
+    const host = markup(
+      <ApplicationStrip lang="en" advtNo="A1" feePaise={17050} lastDate={LA.strip.lastDate} />,
+    );
+    expect([...host.querySelectorAll('.rb-strip-value')].map((node) => textOf(node))[1]).toBe(
+      '₹170.50',
+    );
+  });
+
   it('TC-R1-59-12 (c) a pair with no value does not show', () => {
     const dts = (host: HTMLElement) => [...host.querySelectorAll('dt')].map((node) => textOf(node));
     const noFee = markup(
