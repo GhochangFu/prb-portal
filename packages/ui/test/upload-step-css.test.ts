@@ -40,4 +40,13 @@ describe('the upload step rules of portal.css', () => {
     expect(valueOf(sign, 'width')).toContain(`${px(9.2)}px`);
     expect(valueOf(sign, 'aspect-ratio')).toBe(`${px(9.2)} / ${px(2.4)}`);
   });
+
+  it('TC-R1-15-67 (CSS) the buttons of the read-only upload panel are a touch target on a phone', () => {
+    const css = readText(PORTAL_CSS);
+    // The read-only panel of a closed drive is outside `rb-compact`, so its small buttons need
+    // their own phone rule (revamp §6.3: 44 px on a phone).
+    expect(css).toMatch(
+      /@media \(width < 768px\) \{\s*\.rb-portal \.rb-upload-readonly \.rb-btn \{\s*min-height: max\(2\.75rem, var\(--target-min\)\);/,
+    );
+  });
 });
