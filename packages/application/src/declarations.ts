@@ -1,5 +1,6 @@
 // The 2 upload declarations of a draft (R1-60, lead decisions L1 and L2): their IDs, the text key
-// and the text version of each, the check of the body of a PUT and the read of the stored column.
+// and the text version of each, the check of the body of a PUT, the read of the stored column and
+// the change of a PUT (declarationChangeOf).
 // This file is in the entry `./form`: it imports nothing.
 
 export const DECLARATION_IDS = ['photo', 'signature'] as const;
@@ -101,4 +102,67 @@ export function storedDeclarationsOf(value: unknown): DraftDeclarations {
     if (stored !== null) out[id] = stored;
   }
   return out;
+}
+
+/** The result of a PUT of a declaration (planner decisions P7 and P8). */
+export type DeclarationChange =
+  | { kind: 'unchanged' }
+  | {
+      kind: 'changed';
+      action: 'application.declaration_ticked' | 'application.declaration_unticked';
+      next: DraftDeclarations;
+      /** The stored declaration with its ID, or null when nothing is stored. */
+      oldValue: Record<string, unknown> | null;
+      newValue: Record<string, unknown>;
+    };
+
+/**
+ * The change of a declaration. Pure. `text` is the current text of the ID; body.textVersion is
+ * already equal to it. The same state (a tick of a stored declaration of the same text version,
+ * an untick of a declaration that is not stored) is `unchanged`: the stored lang and tickedAt
+ * stay. A tick stores the text, the lang and the time `now`; an untick removes the declaration.
+ */
+export function declarationChangeOf(
+  stored: DraftDeclarations,
+  id: DeclarationId,
+  body: DeclarationBody,
+  text: DeclarationText,
+  now: Date,
+): DeclarationChange {
+  const current = stored[id];
+  const oldValue = current === undefined ? null : { declaration: id, ...current };
+  if (!body.ticked) {
+    if (current === undefined) return { kind: 'unchanged' };
+    const next: DraftDeclarations = {};
+    for (const other of DECLARATION_IDS) {
+      const value = stored[other];
+      if (other !== id && value !== undefined) next[other] = value;
+    }
+    return {
+      kind: 'changed',
+      action: 'application.declaration_unticked',
+      next,
+      oldValue,
+      newValue: { declaration: id },
+    };
+  }
+  if (current?.textVersion === text.textVersion) return { kind: 'unchanged' };
+  const declaration: StoredDeclaration = {
+    textKey: text.textKey,
+    textVersion: text.textVersion,
+    lang: body.lang,
+    tickedAt: now.toISOString(),
+  };
+  return {
+    kind: 'changed',
+    action: 'application.declaration_ticked',
+    next: { ...stored, [id]: declaration },
+    oldValue,
+    newValue: {
+      declaration: id,
+      textKey: declaration.textKey,
+      textVersion: declaration.textVersion,
+      lang: declaration.lang,
+    },
+  };
 }

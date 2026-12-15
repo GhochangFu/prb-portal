@@ -27,12 +27,14 @@ export { parseSlot } from './uploads.js';
 export {
   DECLARATION_IDS,
   DECLARATION_TEXTS,
+  declarationChangeOf,
   isDeclarationId,
   parseDeclarationBody,
   storedDeclarationsOf,
 } from './declarations.js';
 export type {
   DeclarationBody,
+  DeclarationChange,
   DeclarationId,
   DeclarationText,
   DeclarationTexts,

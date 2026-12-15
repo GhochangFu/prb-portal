@@ -15,6 +15,7 @@ import type { ProfileWorld } from './profile-world.js';
 
 export * from './files-world.js';
 export { APP, bodyOf, call, fullDraft } from './draft-world.js';
+export type { Cand } from './draft-world.js';
 
 // The route of a declaration of the draft of a drive.
 export function DECLARATION(code: string, id: string): string {
