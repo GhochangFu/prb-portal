@@ -771,7 +771,11 @@ describe('the crop dialog', () => {
     expect(canvas.getAttribute('aria-label')).toBe('Crop area');
     const keys = document.getElementById(canvas.getAttribute('aria-describedby') ?? '');
     expect(keys?.textContent).toBe(
-      'Use the arrow keys to move the picture, + and - to zoom, and Enter to use it.',
+      'Use the arrow keys to move the picture, + and - to zoom, [ and ] to rotate, 0 to reset, and Enter to use it.',
+    );
+    const help = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
+    expect(help?.textContent).toBe(
+      'Move and zoom the picture until your face fits inside the oval and the frame.',
     );
     expect(view.container.querySelector('[style]')).toBeNull();
     fireEvent.keyDown(dialog, { key: '+' });
@@ -785,6 +789,9 @@ describe('the crop dialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.keyDown(canvas, { key: 'Enter' });
     expect(onConfirm).toHaveBeenCalledTimes(1);
+    // The 2nd argument is the picture of the crop: the source (no rotation).
+    expect(onConfirm.mock.calls[0]).toHaveLength(2);
+    expect(onConfirm.mock.calls[0]?.[1]).toEqual({ width: 1000, height: 1000 });
     const crop = onConfirm.mock.calls[0]?.[0] as { x: number; y: number; zoom: number };
     expect(crop.zoom).toBeCloseTo(1.25, 9);
     // The area of zoom 1.25 is 623.7 × 800 px in the middle; left by 1 %, up by 10 %.
@@ -805,6 +812,11 @@ describe('the crop dialog', () => {
     cleanup();
     const second = dialogWith(vi.fn(), vi.fn(), 'signature');
     expect(second.view.getByRole('dialog', { name: 'Crop the signature' })).toBe(second.dialog);
+    expect(
+      document.getElementById(second.dialog.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe(
+      'Move and zoom the picture until your whole signature fills the frame. Do not cut the tails or tops of letters.',
+    );
     expect(second.view.getByRole('button', { name: 'Use this signature' })).toBeTruthy();
     second.canvas.getBoundingClientRect = () =>
       ({ width: 276, height: 354, top: 0, left: 0, right: 276, bottom: 354 }) as DOMRect;
